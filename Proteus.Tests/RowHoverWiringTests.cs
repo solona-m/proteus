@@ -356,7 +356,9 @@ public class RowHoverWiringTests
     [Trait("Plan", "EDGE-row-hover-highlight-8")]
     public void IsHighlighting_reads_what_Apply_painted_and_the_highlighter_ticks_first()
     {
-        Assert.Contains("public bool IsHighlighting(string leaf) => _appliedLeaves.Contains(leaf);", Gear);
+        // By stem since content-addressed shells (shell-content-addressed): Apply adds Key(m.Leaf) and this reads Key(leaf).
+        Assert.Contains("public bool IsHighlighting(string leaf) => _appliedLeaves.Contains(Key(leaf));", Gear);
+        Assert.Contains("applied.Add(Key(m.Leaf));", Gear);
         var plugin = Source("Plugin.cs");
         int gear = plugin.IndexOf("new ColorTableHighlighter(", StringComparison.Ordinal);
         int applier = plugin.IndexOf("new ShellColorsetApplier(", StringComparison.Ordinal);
