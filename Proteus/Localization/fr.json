@@ -4008,7 +4008,7 @@
     "description": ""
   },
   "Parts.Retarget.Yas.WornDiffers.Fmt": {
-    "message": "Vous portez {0} ; ajusté sur {1}, sa version YAS, car « Utiliser la version YAS d'un corps quand il en a une » est coché.",
+    "message": "Vous portez {0} ; ajusté sur {1}, la version YAS de la taille choisie, car « Utiliser la version YAS d'un corps quand il en a une » est coché.",
     "description": ""
   },
   "Parts.Retarget.Yas.Available.Fmt": {

@@ -197,6 +197,40 @@ public class StudioYasTests
     }
 
     [Fact]
+    [Trait("Plan", "AC-yas-version-bust-3")]
+    [Trait("Plan", "EDGE-yas-version-bust-1")]
+    public void Notes_never_contradict_or_claim_an_unread_rig()
+    {
+        // [AC-yas-version-bust-3] [EDGE-yas-version-bust-1] Ambiguous is never followed by "has no YAS version"; a size
+        // that could not be read or was never looked up gets no "isn't YAS" claim; a legs garment no bust wording.
+        var ambiguous = new YasVersion.Result(YasVersion.Kind.Ambiguous, Sugar, Tied: [YiggleSugar, O("YAS - Sugar")]);
+        Assert.Equal([StudioYas.Note.Ambiguous], StudioYas.NotesFor(ambiguous, box: true, garmentYas: true, wornRel: null));
+        foreach (var kind in new[] { YasVersion.Kind.Unreadable, YasVersion.Kind.NotLooked })
+            Assert.Empty(StudioYas.NotesFor(new YasVersion.Result(kind, Sugar), box: true, garmentYas: true, wornRel: null));
+
+        var none = new YasVersion.Result(YasVersion.Kind.None, Small);
+        Assert.Empty(StudioYas.NotesFor(none, box: true, garmentYas: true, wornRel: null, chest: false));
+        Assert.Equal([StudioYas.Note.Swapped],
+                     StudioYas.NotesFor(Found(Small, YiggleSmall), box: true, garmentYas: false, wornRel: null, chest: false));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-yas-version-bust-4")]
+    [Trait("Plan", "EDGE-yas-version-bust-29")]
+    public void A_pick_whose_answer_was_dropped_is_looked_up_again()
+    {
+        // [AC-yas-version-bust-4] [EDGE-yas-version-bust-29] After a rescan (answers cleared) or a refill of the rows, every
+        // pick with no answer and none running is asked for again, the frame after — never left "Looking" for good.
+        var to = To(("_top", [Sugar]), ("_dwn", [Small]));
+        var known = new HashSet<string> { Sugar.Rel };
+        var again = StudioYas.ToLookUp(to, (_, pick) => known.Contains(pick.Rel));
+        Assert.Equal(("_dwn", Small), Assert.Single(again));
+
+        known.Clear();                                           // a rescan
+        Assert.Equal(2, StudioYas.ToLookUp(to, (_, pick) => known.Contains(pick.Rel)).Count);
+    }
+
+    [Fact]
     [Trait("Plan", "EDGE-yas-version-bust-22")]
     public void Plain_garment_on_yas_target_gets_the_muted_note()
     {

@@ -4008,7 +4008,7 @@
     "description": ""
   },
   "Parts.Retarget.Yas.WornDiffers.Fmt": {
-    "message": "Du trägst {0}; angepasst an {1}, seine YAS-Version, weil „Die YAS-Version eines Körpers nutzen, wo es eine gibt“ angehakt ist.",
+    "message": "Du trägst {0}; angepasst an {1}, die YAS-Version der gewählten Größe, weil „Die YAS-Version eines Körpers nutzen, wo es eine gibt“ angehakt ist.",
     "description": ""
   },
   "Parts.Retarget.Yas.Available.Fmt": {

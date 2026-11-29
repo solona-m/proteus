@@ -99,8 +99,8 @@ public class YasVersionTests
         var rigs = new Rigs();
         var shape = new BodyOption("Chest", "", "Shape A", "common/1/c0201e0000_top.mdl" + BodySizeCatalog.ShapeMark + "A", Top, "_top");
         var ownBody = new BodyOption(BodySizeCatalog.DefaultGroupName, "", BodySizeCatalog.DefaultSizeName, "c.mdl", Top, "_top");
-        Assert.Equal(YasVersion.Kind.None, YasVersion.Find([shape], shape, "_top", rigs.Of).Kind);
-        Assert.Equal(YasVersion.Kind.None, YasVersion.Find([ownBody], ownBody, "_top", rigs.Of).Kind);
+        Assert.Equal(YasVersion.Kind.NotLooked, YasVersion.Find([shape], shape, "_top", rigs.Of).Kind);
+        Assert.Equal(YasVersion.Kind.NotLooked, YasVersion.Find([ownBody], ownBody, "_top", rigs.Of).Kind);
         Assert.Empty(rigs.Read);
 
         var single = O("Sugar");
@@ -165,6 +165,20 @@ public class YasVersionTests
         // [EDGE-yas-version-bust-30]
         Assert.False(YasVersion.Rig("_top", ["iv_shiri_l", "ya_daitai_phys_l", "j_mune_l"]));
         Assert.True(YasVersion.Rig("_top", ["iv_c_mune_r"]));
-        Assert.True(YasVersion.Rig("_dwn", ["iv_shiri_l"]));
+        // Legs: a YAS physics bone, never an IVCS one alone — plain NSFW legs weight IVCS genital and buttock bones.
+        Assert.True(YasVersion.Rig("_dwn", ["j_kosi", "ya_daitai_phys_l"]));
+        Assert.False(YasVersion.Rig("_dwn", ["j_kosi", "iv_shiri_l", "iv_kintama_phys_l"]));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-yas-version-bust-3")]
+    public void An_unreadable_size_in_the_deciding_tier_stops_the_lookup()
+    {
+        // [EDGE-yas-version-bust-3] "Yiggle - Sugar" cannot be read: never swapped to the tier after it.
+        BodyOption[] options = [O("Sugar"), O("Cupcake"), O("Yiggle - Sugar"), O("Yiggle - Cupcake"),
+                                O("Yiggle - Sugar Soft"), O("Cupcake Soft"), O("Yiggle - Cupcake Soft")];
+        var r = YasVersion.Find(options, options[0], "_top",
+                                o => o.Name == "Yiggle - Sugar" ? null : o.Name.StartsWith("Yiggle", StringComparison.Ordinal) ? YasChest : PlainChest);
+        Assert.Equal(YasVersion.Kind.Unreadable, r.Kind);
     }
 }

@@ -48,6 +48,26 @@ public class MidnightMirageYasDiagnosticTests(ITestOutputHelper output)
             output.WriteLine($"refit {(row.Skin ? "skin" : "cloth")} part, {row.Vertices} points: iv_c_mune {row.Yas:0.0}, j_mune {row.Plain:0.0}");
     }
 
+    /// <summary>
+    /// [AC-yas-version-bust-5] (in-game QA) The drawn top of a harness posedump copied under <c>PROTEUS_POSES</c> as
+    /// <c>yas-bust/</c>: per part its vertex count and bust weights. Prints no file name, folder or path — a dump lists
+    /// the owner's mod files.
+    /// </summary>
+    [LocalDataFact(LocalData.Poses + ":yas-bust/pose.json")]
+    [Trait("Plan", "AC-yas-version-bust-5")]
+    public void Dumped_top_bust_weights()
+    {
+        string dir = System.IO.Path.GetDirectoryName(LocalData.Path(LocalData.Poses + ":yas-bust/pose.json"))!;
+        using var json = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "pose.json")));
+        string? file = json.RootElement.GetProperty("Models").EnumerateArray()
+                           .Select(m => m.GetString()!.Split('\t'))
+                           .FirstOrDefault(f => f.Length > 1 && f[1].EndsWith("_top.mdl", StringComparison.OrdinalIgnoreCase))?[0];
+        Assert.True(file != null, "the dump holds no drawn top");
+        var bytes = System.IO.File.ReadAllBytes(System.IO.Path.Combine(dir, file!));
+        foreach (var row in MirageRefit.Bust(bytes))
+            output.WriteLine($"drawn {(row.Skin ? "skin" : "cloth")} part, {row.Vertices} points: iv_c_mune {row.Yas:0.00}, j_mune {row.Plain:0.00}");
+    }
+
     [LocalDataFact(LocalData.TreMod, LocalData.LavaBodMod)]
     [Trait("Plan", "AC-yas-version-bust-6")]
     public void Weighted_bones_of_the_bodies()

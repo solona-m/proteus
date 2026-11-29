@@ -69,7 +69,10 @@ internal static class StudioYas
     /// <summary>The notes under a row for one pick.</summary>
     /// <param name="garmentYas">The garment is weighted to YAS; null while not known.</param>
     /// <param name="wornRel">The size the player wears in that slot's body, when known.</param>
-    internal static IReadOnlyList<Note> NotesFor(YasVersion.Result? result, bool box, bool? garmentYas, string? wornRel)
+    /// <param name="chest">The garment is a chest piece: the notes that say what happens to the cloth on the bust (the
+    /// bust pass moves only the bust bones) are said only of it.</param>
+    internal static IReadOnlyList<Note> NotesFor(YasVersion.Result? result, bool box, bool? garmentYas, string? wornRel,
+                                                 bool chest = true)
     {
         if (result == null) return box ? [Note.Looking] : [];
         bool yasGarment = garmentYas == true, plainGarment = garmentYas == false;
@@ -79,18 +82,30 @@ internal static class StudioYas
             {
                 var swapped = wornRel != null && !string.Equals(wornRel, result.Yas!.Rel, StringComparison.OrdinalIgnoreCase)
                     ? Note.SwappedFromWorn : Note.Swapped;
-                return plainGarment ? [swapped, Note.PlainGarmentOnYas] : [swapped];
+                return plainGarment && chest ? [swapped, Note.PlainGarmentOnYas] : [swapped];
             }
             case YasVersion.Kind.Found:
                 return yasGarment ? [Note.YasGarmentPlainHasYas] : [];
             case YasVersion.Kind.PickedIsYas:
-                return plainGarment ? [Note.PlainGarmentOnYas] : [];
+                return plainGarment && chest ? [Note.PlainGarmentOnYas] : [];
             case YasVersion.Kind.Ambiguous:
-                return yasGarment ? [Note.Ambiguous, Note.YasGarmentPlainNoYas] : [Note.Ambiguous];
+                // Never beside a note saying there is no YAS version: there are several.
+                return [Note.Ambiguous];
+            case YasVersion.Kind.None:
+                return yasGarment && chest ? [Note.YasGarmentPlainNoYas] : [];
             default:
-                return yasGarment ? [Note.YasGarmentPlainNoYas] : [];
+                // Unreadable, or never looked up: nothing is known of the size's rig, so nothing is claimed of it.
+                return [];
         }
     }
+
+    /// <summary>
+    /// The picks of every slot that still need a lookup: neither answered nor running. Asked every frame, so a pick whose
+    /// answer a rescan or a refill of the rows dropped is looked up again rather than left waiting for good.
+    /// </summary>
+    internal static IReadOnlyList<(string Slot, BodyOption Pick)> ToLookUp(IReadOnlyDictionary<string, List<BodyOption>> to,
+                                                                       Func<string, BodyOption, bool> knownOrRunning)
+        => to.SelectMany(p => p.Value.Select(o => (Slot: p.Key, Pick: o))).Where(x => !knownOrRunning(x.Slot, x.Pick)).ToList();
 
     /// <summary>A note drawn in the warning colour, rather than muted.</summary>
     internal static bool IsWarning(Note note)

@@ -4008,7 +4008,7 @@
     "description": ""
   },
   "Parts.Retarget.Yas.WornDiffers.Fmt": {
-    "message": "你穿着的是 {0}；因为已勾选“体型有 YAS 版本时使用 YAS 版本”，已适配到它的 YAS 版本 {1}。",
+    "message": "你穿着的是 {0}；因为已勾选“体型有 YAS 版本时使用 YAS 版本”，已适配到所选尺码的 YAS 版本 {1}。",
     "description": ""
   },
   "Parts.Retarget.Yas.Available.Fmt": {

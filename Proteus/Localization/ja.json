@@ -4008,7 +4008,7 @@
     "description": ""
   },
   "Parts.Retarget.Yas.WornDiffers.Fmt": {
-    "message": "着用中は{0}です。「YAS版があるボディはYAS版を使う」がオンのため、そのYAS版である{1}にフィットしました。",
+    "message": "着用中は{0}です。「YAS版があるボディはYAS版を使う」がオンのため、選んだサイズのYAS版である{1}にフィットしました。",
     "description": ""
   },
   "Parts.Retarget.Yas.Available.Fmt": {

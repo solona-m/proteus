@@ -26,6 +26,9 @@ internal sealed partial class BodyRetargetPanel
     private byte[]? garmentYasOf;
     private Task<bool>? garmentYasTask;
 
+    /// <summary>The garment is worn in the chest slot: the notes about the cloth on the bust are said only of it.</summary>
+    private bool garmentIsChest = true;
+
     private bool? lastYasBox;
     private IReadOnlyDictionary<string, string> lastYasTargets = new Dictionary<string, string>(StringComparer.Ordinal);
     private readonly StudioYas.WornCache wornCache = new();
@@ -98,6 +101,7 @@ internal sealed partial class BodyRetargetPanel
             }
         }
 
+        garmentIsChest = WornSlot(ctx) == "_top";
         if (!ReferenceEquals(garmentYasOf, ctx.GarmentBytes))
         {
             garmentYasOf = ctx.GarmentBytes;
@@ -112,6 +116,13 @@ internal sealed partial class BodyRetargetPanel
             garmentYasTask = null;
             garmentYas = gt.IsCompletedSuccessfully ? gt.Result : null;
         }
+
+        // Every pick with no answer and none on its way — a rescan dropped it, or the rows were refilled — looked up again.
+        if (StudioYas.Applies(race))
+            foreach (string slot in StudioYas.ToLookUp(to, (s, pick) => yasFound.ContainsKey(YasKey(PartTarget(s).Dir, pick))
+                                                                       || yasTasks.ContainsKey(YasKey(PartTarget(s).Dir, pick)))
+                                             .Select(x => x.Slot).Distinct().ToList())
+                StartYasLookup(slot);
 
         var slotsWithTargets = to.Where(p => p.Value.Count > 0).Select(p => p.Key).ToList();
         wornCache.Ensure(slotsWithTargets, s => PartTarget(s).Dir,
@@ -149,7 +160,7 @@ internal sealed partial class BodyRetargetPanel
         foreach (var pick in Targets(slot))
         {
             var result = YasLookup(slot, pick);
-            var notes = StudioYas.NotesFor(result, box, garmentYas, dir == null ? null : wornCache.Get(dir, slot));
+            var notes = StudioYas.NotesFor(result, box, garmentYas, dir == null ? null : wornCache.Get(dir, slot), garmentIsChest);
             shown.AddRange(notes);
             foreach (var note in notes)
             {
@@ -178,7 +189,8 @@ internal sealed partial class BodyRetargetPanel
 
         if (!StudioYas.ShowsBox(shown)) return;
         bool on = config.SizeSetYas;
-        if (ImGui.Checkbox(ps.RetargetYasBox, ref on))
+        // One box per row that shows it, each its own ImGui ID; all of them the one setting.
+        if (ImGui.Checkbox(ps.RetargetYasBox + slot, ref on))
         {
             config.SizeSetYas = on;
             config.Save();

@@ -4008,7 +4008,7 @@
     "description": ""
   },
   "Parts.Retarget.Yas.WornDiffers.Fmt": {
-    "message": "Llevas {0}; ajustado a {1}, su versión YAS, porque «Usar la versión YAS de un cuerpo cuando la tenga» está marcado.",
+    "message": "Llevas {0}; ajustado a {1}, la versión YAS de la talla elegida, porque «Usar la versión YAS de un cuerpo cuando la tenga» está marcado.",
     "description": ""
   },
   "Parts.Retarget.Yas.Available.Fmt": {

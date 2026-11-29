@@ -96,6 +96,27 @@ public class YasVersionLocalTests(ITestOutputHelper output)
         Assert.Contains(options, o => o.Name == "Small");
     }
 
+    [LocalDataFact(LocalData.RueMod, Bibo, LocalData.LavaBodMod)]
+    [Trait("Plan", "EDGE-yas-version-bust-10")]
+    public void Plain_legs_never_read_as_yas()
+    {
+        // [EDGE-yas-version-bust-10] The legs rule (a weighted ya_ bone): plain NSFW legs weight IVCS genital and buttock
+        // bones, and must not be taken for a YAS version.
+        foreach (string mod in new[] { LocalData.RueMod, Bibo, LocalData.LavaBodMod })
+        {
+            var catalog = BodySizeCatalog.Read(LocalData.Path(mod));
+            foreach (var o in catalog.For("_dwn", "0201"))
+            {
+                if (WeightedAt(catalog, o) is not { } bones) continue;
+                bool yas = YasVersion.Rig("_dwn", bones);
+                bool named = o.Name.Contains("Yiggle", StringComparison.OrdinalIgnoreCase)
+                             || o.Name.Contains("YAS", StringComparison.Ordinal);
+                output.WriteLine($"{o.Label}: {(yas ? "YAS" : "plain")}");
+                if (!named) Assert.False(yas, $"{o.Label} reads as YAS");
+            }
+        }
+    }
+
     [LocalDataFact(Neolithe)]
     [Trait("Plan", "AC-yas-version-bust-3")]
     public void Neolithe_sizes_have_no_yas_version()

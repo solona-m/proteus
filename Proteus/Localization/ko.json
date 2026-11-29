@@ -4008,7 +4008,7 @@
     "description": ""
   },
   "Parts.Retarget.Yas.WornDiffers.Fmt": {
-    "message": "{0}을(를) 착용 중입니다. \"YAS 버전이 있는 바디는 YAS 버전 사용\"이 체크되어 있어 그 YAS 버전인 {1}에 맞췄습니다.",
+    "message": "{0}을(를) 착용 중입니다. \"YAS 버전이 있는 바디는 YAS 버전 사용\"이(가) 체크되어 있어 고른 사이즈의 YAS 버전인 {1}에 맞췄습니다.",
     "description": ""
   },
   "Parts.Retarget.Yas.Available.Fmt": {

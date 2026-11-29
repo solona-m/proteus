@@ -3794,7 +3794,8 @@ public sealed class PartsStrings
         "On: replace the garment's skin with the new body's.\n"
       + "Off: resize the garment's own skin, keeping its shaping (push-up, skindenting).");
 
-    /// <summary>The size set's YAS box, drawn again under a "Refit onto" row: the same text and setting.</summary>
+    /// <summary>The size set's YAS box, drawn again under a "Refit onto" row: the same text and setting. The row appends
+    /// its slot, so each row's box has an ID of its own.</summary>
     public string RetargetYasBox => Strings.SizeSet.YasText + "###retargetYas";
 
     /// <summary>Under a "Refit onto" row. {0} is the YAS version ("Omit · Yiggle - Sugar"), {1} the size picked.</summary>
@@ -3803,7 +3804,7 @@ public sealed class PartsStrings
 
     /// <summary>A warning under a "Refit onto" row. {0} is the size worn, {1} the YAS version refitted onto.</summary>
     public readonly string RetargetYasWornDiffersFmt = ProteusLoc.Localize("Parts.Retarget.Yas.WornDiffers.Fmt",
-        "You're wearing {0}; refitted onto {1}, its YAS version, because \"Use a body's YAS version where it has one\" is ticked.");
+        "You're wearing {0}; refitted onto {1}, the YAS version of the size picked, because \"Use a body's YAS version where it has one\" is ticked.");
 
     /// <summary>A warning under a "Refit onto" row. {0} is the size picked, {1} its YAS version.</summary>
     public readonly string RetargetYasAvailableFmt = ProteusLoc.Localize("Parts.Retarget.Yas.Available.Fmt",

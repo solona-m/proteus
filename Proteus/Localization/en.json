@@ -4008,7 +4008,7 @@
     "description": "Under a refit's target size. {0} is the YAS version of the size (\"Omit · Yiggle - Sugar\"), {1} the size picked. The quoted text is the YAS checkbox (SizeSet.Yas): use its translation. YAS is Yet Another Skeleton: keep the name."
   },
   "Parts.Retarget.Yas.WornDiffers.Fmt": {
-    "message": "You're wearing {0}; refitted onto {1}, its YAS version, because \"Use a body's YAS version where it has one\" is ticked.",
+    "message": "You're wearing {0}; refitted onto {1}, the YAS version of the size picked, because \"Use a body's YAS version where it has one\" is ticked.",
     "description": "A warning under a refit's target size. {0} is the size the character wears, {1} the YAS version refitted onto. The quoted text is the YAS checkbox (SizeSet.Yas): use its translation."
   },
   "Parts.Retarget.Yas.Available.Fmt": {

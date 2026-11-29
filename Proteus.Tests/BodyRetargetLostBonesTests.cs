@@ -229,7 +229,7 @@ public class BodyRetargetLostBonesTests
 
         Assert.True(plan.BustMoved > 0);
         Assert.Equal(0, plan.BustMovedRigKept);
-        Assert.Equal(["iv_c_mune_l"], plan.HeldOnLostBust);
+        Assert.Equal(["mt_c0201e6125_top_a.mtrl #2 (iv_c_mune_l)"], plan.HeldOnLostBust);
         Assert.All(heldPart, v => Assert.Null(plan.For(0)?[v]));
 
         // [EDGE-yas-version-bust-35] Skinless cloth on j_mune onto YAS, the made-for weighting no j_mune: left, and said.
@@ -244,7 +244,8 @@ public class BodyRetargetLostBonesTests
         BodyRetarget.LogBust(plan, lines.Add, warned.Add);
         BodyRetarget.LogBust(unmoved, lines.Add, warned.Add);
         Assert.Contains(lines, l => l.StartsWith("bust bones the new body doesn't weight: iv_c_mune_l → j_mune_l", StringComparison.Ordinal));
-        Assert.Contains(warned, l => l.Contains("held parts still on bust bones", StringComparison.Ordinal));
+        Assert.Contains(warned, l => l.Contains("held parts still on bust bones", StringComparison.Ordinal)
+                                     && l.Contains("#2 (iv_c_mune_l)", StringComparison.Ordinal));
         Assert.Contains(warned, l => l.StartsWith("carried j_mune not moved: no old body weighted it (j_mune_l on", StringComparison.Ordinal));
     }
 
@@ -342,6 +343,7 @@ public class BodyRetargetLostBonesTests
         var reverse = BodyRetarget.PlanWeights(reverseGarment, [yasChest, oddHands])!;
         Assert.Equal("iv_c_mune_l", reverse.BustMoves!["j_mune_l"]);
         Assert.Equal(0, reverse.BustMoved);
+        Assert.Null(BodyRetarget.DescribeBustMoves(reverse));                  // nothing moved: no "on 0 points" line
         Assert.All(VerticesOf(reverseGarment, Cloth, 0), v => Assert.Equal(0.5f, PlannedOn(reverse, reverseGarment, 0, v, "j_mune_l"), 2));
     }
 

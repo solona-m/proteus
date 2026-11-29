@@ -24,7 +24,9 @@ namespace Proteus.Services;
 /// </summary>
 internal static partial class YasVersion
 {
-    internal enum Kind { PickedIsYas, Found, None, Ambiguous, Unreadable }
+    /// <summary>How a lookup ended. <see cref="NotLooked"/>: a size never looked up (a NIRÆ chest entry, the mod's own
+    /// body), whose rig was not read either.</summary>
+    internal enum Kind { PickedIsYas, Found, None, Ambiguous, Unreadable, NotLooked }
 
     /// <param name="Yas">The YAS version, when found.</param>
     /// <param name="Tied">The candidates that tied, when ambiguous.</param>
@@ -57,11 +59,13 @@ internal static partial class YasVersion
     }
 
     /// <summary>Whether a model of <paramref name="slot"/> weighting <paramref name="weighted"/> is rigged to YAS: a chest
-    /// weights <c>iv_c_mune</c>; anything else any <c>iv_</c>/<c>ya_</c> bone.</summary>
+    /// weights <c>iv_c_mune</c>; anything else a YAS physics bone (<c>ya_</c>: the thighs, the buttocks). Never an
+    /// <c>iv_</c> bone alone there: plain NSFW legs and IVCS bodies weight IVCS genital and buttock bones without
+    /// YAS.</summary>
     internal static bool Rig(string slot, IReadOnlyCollection<string> weighted)
         => slot == "_top"
             ? weighted.Contains("iv_c_mune_l") || weighted.Contains("iv_c_mune_r")
-            : SupportedBodies.IsYas(weighted);
+            : weighted.Any(b => b.StartsWith("ya_", StringComparison.Ordinal));
 
     /// <summary>Whether a size takes part at all: never a NIRÆ chest entry, nor the mod's own body.</summary>
     private static bool Lookable(BodyOption o)
@@ -109,20 +113,22 @@ internal static partial class YasVersion
     internal static Result Find(IReadOnlyList<BodyOption> options, BodyOption picked, string slot,
                                 Func<BodyOption, IReadOnlyCollection<string>?> weightedBonesOf)
     {
-        if (!Lookable(picked)) return new Result(Kind.None, picked);
+        if (!Lookable(picked)) return new Result(Kind.NotLooked, picked);
         if (weightedBonesOf(picked) is not { } own) return new Result(Kind.Unreadable, picked);
         if (Rig(slot, own)) return new Result(Kind.PickedIsYas, picked);
 
-        int candidates = 0, unread = 0;
         foreach (var tier in NameTiers(options, picked))
         {
             var confirmed = new List<(BodyOption Option, IReadOnlyList<string> Added)>();
+            bool unread = false;
             foreach (var c in tier)
             {
-                candidates++;
-                if (weightedBonesOf(c.Option) is not { } bones) { unread++; continue; }
+                if (weightedBonesOf(c.Option) is not { } bones) { unread = true; continue; }
                 if (Rig(slot, bones)) confirmed.Add(c);
             }
+            // A tier with a size that could not be read decides nothing further on: the unread one may be the YAS
+            // version, and a later tier's longer name would be the wrong swap.
+            if (confirmed.Count == 0 && unread) return new Result(Kind.Unreadable, picked);
             if (confirmed.Count == 0) continue;
 
             var survivors = confirmed.Where(c => Systematic(options, picked, c.Added)).ToList();
@@ -133,6 +139,6 @@ internal static partial class YasVersion
                 _ => new Result(Kind.Ambiguous, picked, Tied: survivors.Select(s => s.Option).ToList()),
             };
         }
-        return candidates > 0 && unread == candidates ? new Result(Kind.Unreadable, picked) : new Result(Kind.None, picked);
+        return new Result(Kind.None, picked);
     }
 }

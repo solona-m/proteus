@@ -76,7 +76,8 @@ internal static partial class BodyRetarget
     /// reverse; null when none were.</param>
     /// <param name="BustMoved">Points the bust pass moved.</param>
     /// <param name="BustMovedRigKept">Of those, points of a slot that kept its rig.</param>
-    /// <param name="HeldOnLostBust">Bust bones the new body does not weight that parts the user held still ride.</param>
+    /// <param name="HeldOnLostBust">The parts the user held that still ride a bust bone the new body does not weight,
+    /// each named with those bones ("mt_c0201e6125_top_a.mtrl #2 (iv_c_mune_l)").</param>
     /// <param name="UnmovedJMune"><c>j_mune</c> bones carried onto a YAS body that no old body weighted, so the reverse
     /// move left them, with their point counts.</param>
     internal sealed record WeightPlan(
@@ -364,17 +365,7 @@ internal static partial class BodyRetarget
         BustPass? bust = null;
         if (!tuned.NoLostBoneMoves)
         {
-            var newWeighted = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var (_, skin) in targets) newWeighted.UnionWith(WeightedBones(skin));
-            var oldWeighted = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var pair in pairs)
-                if (ModelSkinReader.Read(pair.SourceModel!, null, null) is { } sourceSkin)
-                    oldWeighted.UnionWith(WeightedBones(sourceSkin));
-            oldWeighted.UnionWith(WeightedBones(own, SkinVertices(model)));
-            if (before != null && ModelPartReader.Read(before) is { } beforeParts
-                && ModelSkinReader.Read(before, null, null) is { } beforeSkin
-                && beforeSkin.VertexCount * 3 == beforeParts.Positions.Length)
-                oldWeighted.UnionWith(WeightedBones(beforeSkin, SkinVertices(beforeParts)));
+            var (oldWeighted, newWeighted) = BustBoneSets(pairs, targets.Select(t => t.Skin), model, own, before);
             bust = MoveLostBustBones(model, own, result, userHeld, rigKeptOnly, oldWeighted, newWeighted);
         }
 

@@ -131,7 +131,7 @@ internal static partial class BodyRetarget
     {
         var vertices = ClothVertices(model).Concat(SkinVertices(model)).Distinct().ToList();
         var carried = new HashSet<string>(StringComparer.Ordinal);
-        var heldOn = new SortedSet<string>(StringComparer.Ordinal);
+        var heldOn = new List<(int Vertex, string Bone)>();
         foreach (int v in vertices)
         {
             IReadOnlyList<(string Bone, float W)> w = result[v] is { } r ? r : Influences(own, v);
@@ -139,14 +139,14 @@ internal static partial class BodyRetarget
             foreach (var (bone, weight) in w)
             {
                 if (weight <= 0f || !BustTwins.ContainsKey(bone)) continue;
-                if (held) heldOn.Add(bone);
+                if (held) heldOn.Add((v, bone));
                 else carried.Add(bone);
             }
         }
 
         var map = LostBustMoves(carried, oldWeighted, newWeighted);
-        // Held vertices still on a bone the new body does not weight, while it weights the twin: said, never moved.
-        var heldLeft = heldOn.Where(b => !newWeighted.Contains(b) && newWeighted.Contains(BustTwins[b])).ToList();
+        // Held parts still on a bone the new body does not weight, while it weights the twin: said by part, never moved.
+        var heldLeft = HeldPartsOn(model, heldOn.Where(h => !newWeighted.Contains(h.Bone) && newWeighted.Contains(BustTwins[h.Bone])));
         if (!map.Any && map.Unmoved.Count == 0 && heldLeft.Count == 0) return null;
 
         int moved = 0, movedRigKept = 0;
@@ -173,6 +173,51 @@ internal static partial class BodyRetarget
                             unmovedPoints.Where(p => p.Value > 0).Select(p => (p.Key, p.Value)).ToList());
     }
 
+    /// <summary>The parts the given vertices belong to, each named by its material file and its place among that
+    /// material's parts ("mt_c0201e6125_top_a.mtrl #2"), with the bust bones they ride: "… #2 (iv_c_mune_l)".</summary>
+    private static IReadOnlyList<string> HeldPartsOn(ModelParts model, IEnumerable<(int Vertex, string Bone)> on)
+    {
+        var bonesOf = new Dictionary<int, SortedSet<string>>();
+        foreach (var (v, bone) in on)
+            (bonesOf.TryGetValue(v, out var set) ? set : bonesOf[v] = new SortedSet<string>(StringComparer.Ordinal)).Add(bone);
+        if (bonesOf.Count == 0) return [];
+
+        var seen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var named = new List<string>();
+        foreach (var part in model.Parts.Where(p => p.Island < 0))
+        {
+            string file = part.Material.TrimStart('/');
+            int n = seen[file] = seen.GetValueOrDefault(file) + 1;
+            var bones = part.Triangles.Distinct().Where(bonesOf.ContainsKey).SelectMany(v => bonesOf[v])
+                            .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+            if (bones.Count > 0) named.Add($"{file} #{n} ({string.Join(", ", bones)})");
+        }
+        return named;
+    }
+
+    /// <summary>
+    /// What the old bodies weighted and what the new ones weight, for the bust pass: read from the files and the garment's
+    /// own skin directly, never from the pass's readings of them, which drop out whenever a correspondence or the authored
+    /// garment does not line up.
+    /// </summary>
+    private static (HashSet<string> Old, HashSet<string> New) BustBoneSets(
+        IReadOnlyList<SlotPair> pairs, IEnumerable<XivLiveMesh.SkinnedMesh> targetSkins, ModelParts model,
+        XivLiveMesh.SkinnedMesh own, byte[]? before)
+    {
+        var newWeighted = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var skin in targetSkins) newWeighted.UnionWith(WeightedBones(skin));
+        var oldWeighted = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var pair in pairs)
+            if (ModelSkinReader.Read(pair.SourceModel!, null, null) is { } sourceSkin)
+                oldWeighted.UnionWith(WeightedBones(sourceSkin));
+        oldWeighted.UnionWith(WeightedBones(own, SkinVertices(model)));
+        if (before != null && ModelPartReader.Read(before) is { } beforeParts
+            && ModelSkinReader.Read(before, null, null) is { } beforeSkin
+            && beforeSkin.VertexCount * 3 == beforeParts.Positions.Length)
+            oldWeighted.UnionWith(WeightedBones(beforeSkin, SkinVertices(beforeParts)));
+        return (oldWeighted, newWeighted);
+    }
+
     /// <summary>
     /// The bust pass's lines: the moves to <paramref name="log"/>; what it left — parts the user held still on a bust bone
     /// the new body does not weight, and <c>j_mune</c> no old body weighted — to <paramref name="warn"/>, else the log.
@@ -191,7 +236,8 @@ internal static partial class BodyRetarget
     /// <summary>The bust pass as the log says it, or null when it did nothing worth a line.</summary>
     internal static string? DescribeBustMoves(WeightPlan plan)
     {
-        if (plan.BustMoves is not { Count: > 0 } moves) return null;
+        // Moves planned but no point moved (only rig-kept points carried the bone, which the reverse move leaves): no line.
+        if (plan.BustMoves is not { Count: > 0 } moves || plan.BustMoved == 0) return null;
         string list = string.Join(", ", moves.OrderBy(m => m.Key, StringComparer.Ordinal).Select(m => $"{m.Key} → {m.Value}"));
         return $"bust bones the new body doesn't weight: {list} on {plan.BustMoved} points ({plan.BustMovedRigKept} rig-kept)";
     }
