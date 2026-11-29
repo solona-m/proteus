@@ -4003,6 +4003,34 @@
     "message": "An: ersetzt die Haut des Kleidungsstücks durch die des neuen Körpers.\nAus: skaliert die eigene Haut, Formung bleibt erhalten (Push-up, Skindenting).",
     "description": ""
   },
+  "Parts.Retarget.Yas.Swapped.Fmt": {
+    "message": "Angepasst an {0}, die YAS-Version von {1}: „Die YAS-Version eines Körpers nutzen, wo es eine gibt“ ist angehakt.",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.WornDiffers.Fmt": {
+    "message": "Du trägst {0}; angepasst an {1}, die YAS-Version der gewählten Größe, weil „Die YAS-Version eines Körpers nutzen, wo es eine gibt“ angehakt ist.",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.Available.Fmt": {
+    "message": "Dieses Teil ist auf YAS gewichtet, {0} nicht. {1} ist seine YAS-Version: Hake das Kästchen an, um es daran anzupassen.",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.None.Fmt": {
+    "message": "Dieses Teil ist auf YAS gewichtet, {0} nicht, und {0} hat in diesem Körper-Mod keine YAS-Version: Der Stoff an der Brust wird auf die normalen Brustknochen gelegt.",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.PlainOnYas.Fmt": {
+    "message": "Dieses Teil ist nicht auf YAS gewichtet, {0} schon: Der Stoff an der Brust wird auf seine YAS-Brustknochen gelegt.",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.Ambiguous.Fmt": {
+    "message": "{0} hat in diesem Körper-Mod mehr als eine YAS-Version ({1}): an {0} wie gewählt angepasst. Wähle eine davon, um sie zu verwenden.",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.Looking": {
+    "message": "Suche nach einer YAS-Version …",
+    "description": ""
+  },
   "Parts.Retarget.CutHidden": {
     "message": "Verdeckte Haut entfernen",
     "description": ""
@@ -5364,7 +5392,7 @@
     "description": ""
   },
   "SizeSet.Yas.Tip": {
-    "message": "Rue, YAB und Tre gibt es in Yet-Another-Skeleton-Versionen. Neolithe und Bibo nicht – sie behalten ihre normalen Größen. Ein Teil, das schon auf YAS gewichtet ist, bekommt immer YAS-Größen.",
+    "message": "Rue, YAB und Tre gibt es in Yet-Another-Skeleton-Versionen. Neolithe und Bibo nicht – sie behalten ihre normalen Größen. Hier bekommt ein Teil, das schon auf YAS gewichtet ist, immer YAS-Größen. Bei der Anpassung eines einzelnen Teils oben wird eine Größe aus einem Körper-Mod, der im selben Körper-Mod eine YAS-Version davon hat (die Yiggle-Größen von LavaBod+), an diese Version angepasst.",
     "description": ""
   },
   "SizeSet.Ends": {

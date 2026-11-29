@@ -4003,6 +4003,34 @@
     "message": "Вкл.: заменяет кожу одежды кожей нового тела.\nВыкл.: изменяет размер собственной кожи одежды, сохраняя её форму (пуш-ап, Skindenting).",
     "description": ""
   },
+  "Parts.Retarget.Yas.Swapped.Fmt": {
+    "message": "Подогнано под {0}, YAS-версию {1}: отмечено «Использовать YAS-версию тела, если она есть».",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.WornDiffers.Fmt": {
+    "message": "На вас надето {0}; подогнано под {1}, YAS-версию выбранного размера, потому что отмечено «Использовать YAS-версию тела, если она есть».",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.Available.Fmt": {
+    "message": "Эта вещь привязана к YAS, а {0} — нет. {1} — его YAS-версия: отметьте флажок, чтобы подогнать под неё.",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.None.Fmt": {
+    "message": "Эта вещь привязана к YAS, а {0} — нет, и у {0} нет YAS-версии в этом моде тела: ткань на груди переносится на обычные кости груди.",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.PlainOnYas.Fmt": {
+    "message": "Эта вещь не привязана к YAS, а {0} — да: ткань на груди переносится на его YAS-кости груди.",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.Ambiguous.Fmt": {
+    "message": "У {0} больше одной YAS-версии в этом моде тела ({1}): подогнано под {0}, как выбрано. Выберите одну из них, чтобы использовать её.",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.Looking": {
+    "message": "Поиск YAS-версии…",
+    "description": ""
+  },
   "Parts.Retarget.CutHidden": {
     "message": "Убрать скрытую кожу",
     "description": ""
@@ -5364,7 +5392,7 @@
     "description": ""
   },
   "SizeSet.Yas.Tip": {
-    "message": "У Rue, YAB и Tre есть версии для Yet Another Skeleton. У Neolithe и Bibo их нет, и они сохраняют обычные размеры. Вещь, уже привязанная к YAS, всегда получает YAS-размеры.",
+    "message": "У Rue, YAB и Tre есть версии для Yet Another Skeleton. У Neolithe и Bibo их нет, и они сохраняют обычные размеры. Здесь вещь, уже привязанная к YAS, всегда получает YAS-размеры. При подгонке одной вещи выше размер из мода тела, у которого в том же моде тела есть его YAS-версия (размеры Yiggle у LavaBod+), подгоняется под эту версию.",
     "description": ""
   },
   "SizeSet.Ends": {

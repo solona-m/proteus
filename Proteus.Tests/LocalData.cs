@@ -135,6 +135,15 @@ internal static class LocalData
     /// Neolithe SFW Almond XS — the layer order sank its bodice into Rue+'s bigger breasts. Only ever read.</summary>
     internal const string SlayRideMod = Mods + ":Slay Ride";
 
+    /// <summary>"LavaBod+" 2.2, installed: chest sizes in plain ("Sugar", <c>common/8</c>, on <c>j_mune</c>) and YAS
+    /// ("Yiggle - Sugar", <c>common/36</c>, on <c>iv_c_mune</c>) versions, every option under the file-less "Omit"
+    /// heading. Only ever read.</summary>
+    internal const string LavaBodMod = Mods + ":LavaBod+ 2.2";
+
+    /// <summary>"[SB] Catcraft's Midnight Mirage for Tre", packed: a top (e6125) made on YAS Tre, whose LavaBod size made
+    /// by the Studio put its skin on <c>j_mune</c> and left a cloth part on <c>iv_c_mune</c>. Only ever read.</summary>
+    internal const string MidnightMiragePack = ModPacks + ":[SB] Catcraft's Midnight Mirage for Tre.pmp";
+
     /// <summary>"charmed - by solona", installed: the Enaretos bracelet (a0153 wrs). A Single group "Enaretos Bracelet" /
     /// "Everything" ships <c>mt_c0201a0153_wrs_a.mtrl</c> (moved to character.shpk by the gear shader upgrade, index/mask
     /// form, no mask) with its <c>_n</c>/<c>_id</c>/<c>_m</c>, the still-legacy <c>mt_c0101a0153_wrs_a.mtrl</c> and
