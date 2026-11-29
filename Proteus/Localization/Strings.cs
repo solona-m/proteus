@@ -391,11 +391,16 @@ public sealed class SizeSetStrings
     public readonly string AuthorsMensStillReplacedFmt = ProteusLoc.Localize("SizeSet.AuthorsMensStillReplaced.Fmt",
         "{0}: the mod has its own men's model of it, and this run left that model as it is, but a men's version made from this women's piece in an earlier run still replaces it in the “{1}” group wherever that men's body is picked. To show the author's model there, pick Original in “{1}” or remove that option.");
 
-    public readonly string Yas = ProteusLoc.Localize("SizeSet.Yas", "Use a body's YAS version where it has one") + "###sizeSetYas";
+    /// <summary>The YAS box's text without its ID: the Studio's Body size row draws the same box (see
+    /// <see cref="PartsStrings.RetargetYasBox"/>).</summary>
+    public readonly string YasText = ProteusLoc.Localize("SizeSet.Yas", "Use a body's YAS version where it has one");
+
+    public string Yas => YasText + "###sizeSetYas";
 
     public readonly string YasTip = ProteusLoc.Localize("SizeSet.Yas.Tip",
-        "Rue, YAB and Tre come in Yet Another Skeleton versions. Neolithe and Bibo don't, and keep their plain sizes. A "
-      + "piece already weighted to YAS always gets YAS sizes.");
+        "Rue, YAB and Tre come in Yet Another Skeleton versions. Neolithe and Bibo don't, and keep their plain sizes. Here, a "
+      + "piece already weighted to YAS always gets YAS sizes. In the one-piece refit above, a size picked from a body mod "
+      + "that has a YAS version of it in the same body mod (LavaBod+'s Yiggle sizes) is refitted onto that version.");
 
     public readonly string Piercings = ProteusLoc.Localize("SizeSet.Piercings", "Add the new bodies' piercings")
                                      + "###sizeSetPiercings";
@@ -3788,6 +3793,36 @@ public sealed class PartsStrings
     public readonly string RetargetReplaceSkinTip = ProteusLoc.Localize("Parts.Retarget.SwapSkin.Tip",
         "On: replace the garment's skin with the new body's.\n"
       + "Off: resize the garment's own skin, keeping its shaping (push-up, skindenting).");
+
+    /// <summary>The size set's YAS box, drawn again under a "Refit onto" row: the same text and setting.</summary>
+    public string RetargetYasBox => Strings.SizeSet.YasText + "###retargetYas";
+
+    /// <summary>Under a "Refit onto" row. {0} is the YAS version ("Omit · Yiggle - Sugar"), {1} the size picked.</summary>
+    public readonly string RetargetYasSwappedFmt = ProteusLoc.Localize("Parts.Retarget.Yas.Swapped.Fmt",
+        "Refitted onto {0}, the YAS version of {1}: \"Use a body's YAS version where it has one\" is ticked.");
+
+    /// <summary>A warning under a "Refit onto" row. {0} is the size worn, {1} the YAS version refitted onto.</summary>
+    public readonly string RetargetYasWornDiffersFmt = ProteusLoc.Localize("Parts.Retarget.Yas.WornDiffers.Fmt",
+        "You're wearing {0}; refitted onto {1}, its YAS version, because \"Use a body's YAS version where it has one\" is ticked.");
+
+    /// <summary>A warning under a "Refit onto" row. {0} is the size picked, {1} its YAS version.</summary>
+    public readonly string RetargetYasAvailableFmt = ProteusLoc.Localize("Parts.Retarget.Yas.Available.Fmt",
+        "This piece is weighted to YAS and {0} isn't. {1} is its YAS version: tick the box to refit onto it.");
+
+    /// <summary>A warning under a "Refit onto" row. {0} is the size picked.</summary>
+    public readonly string RetargetYasNoneFmt = ProteusLoc.Localize("Parts.Retarget.Yas.None.Fmt",
+        "This piece is weighted to YAS and {0} isn't, and {0} has no YAS version in this body mod: the cloth on the bust is moved onto the plain bust bones.");
+
+    /// <summary>Under a "Refit onto" row. {0} is the YAS size refitted onto.</summary>
+    public readonly string RetargetYasPlainOnYasFmt = ProteusLoc.Localize("Parts.Retarget.Yas.PlainOnYas.Fmt",
+        "This piece isn't weighted to YAS and {0} is: the cloth on the bust is moved onto its YAS bust bones.");
+
+    /// <summary>Under a "Refit onto" row. {0} is the size picked, {1} its YAS versions, comma-separated.</summary>
+    public readonly string RetargetYasAmbiguousFmt = ProteusLoc.Localize("Parts.Retarget.Yas.Ambiguous.Fmt",
+        "{0} has more than one YAS version in this body mod ({1}): refitted onto {0} as picked. Pick one of them to use it.");
+
+    /// <summary>Under a "Refit onto" row while its YAS version is being looked up; Preview waits.</summary>
+    public readonly string RetargetYasLooking = ProteusLoc.Localize("Parts.Retarget.Yas.Looking", "Looking for a YAS version…");
 
     public readonly string RetargetCutHidden = ProteusLoc.Localize("Parts.Retarget.CutHidden", "Remove hidden skin")
                                              + "###partsRetargetCutHidden";

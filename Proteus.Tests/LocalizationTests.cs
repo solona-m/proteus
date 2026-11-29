@@ -133,6 +133,41 @@ public sealed partial class LocalizationTests
         }
     }
 
+    /// <summary>[AC-yas-version-bust-8] The Studio's YAS version notes and the size set's updated YAS tooltip are
+    /// translated, not copied; the notes quote the YAS box by its own label in that language.</summary>
+    [Theory]
+    [MemberData(nameof(Translations))]
+    [Trait("Plan", "AC-yas-version-bust-8")]
+    public void Yas_version_strings_are_translated_not_copied(string lang)
+    {
+        var en = Load(Source);
+        var tr = Load(lang);
+        foreach (string key in new[]
+                 {
+                     "Parts.Retarget.Yas.Swapped.Fmt", "Parts.Retarget.Yas.WornDiffers.Fmt", "Parts.Retarget.Yas.Available.Fmt",
+                     "Parts.Retarget.Yas.None.Fmt", "Parts.Retarget.Yas.PlainOnYas.Fmt", "Parts.Retarget.Yas.Ambiguous.Fmt",
+                     "Parts.Retarget.Yas.Looking", "SizeSet.Yas.Tip",
+                 })
+        {
+            Assert.True(tr.ContainsKey(key), $"[{lang}] has no {key}");
+            Assert.NotEqual(en[key].Message, tr[key].Message);
+        }
+        foreach (string key in new[] { "Parts.Retarget.Yas.Swapped.Fmt", "Parts.Retarget.Yas.WornDiffers.Fmt" })
+            Assert.Contains(tr["SizeSet.Yas"].Message, tr[key].Message);
+    }
+
+    /// <summary>[AC-yas-version-bust-8] Each README's YAS line says the Studio's Body size refit follows the box.</summary>
+    [Theory]
+    [MemberData(nameof(AllLocales))]
+    [Trait("Plan", "AC-yas-version-bust-8")]
+    public void Readme_says_the_studio_uses_a_body_s_yas_version(string lang)
+    {
+        string label = "**" + Load(lang)["SizeSet.Yas"].Message + "**";
+        string bullet = ReadmeText(lang).Split('\n').Single(l => l.StartsWith("- " + label, StringComparison.Ordinal));
+        Assert.Contains("LavaBod+", bullet);
+        Assert.Contains("Yiggle", bullet);
+    }
+
     /// <summary>What the automatic refit says about a garment on an accessory slot, and the Body refit section's intro
     /// that now names them, are translated, not copied.</summary>
     [Theory]

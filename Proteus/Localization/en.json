@@ -4003,6 +4003,34 @@
     "message": "On: replace the garment's skin with the new body's.\nOff: resize the garment's own skin, keeping its shaping (push-up, skindenting).",
     "description": ""
   },
+  "Parts.Retarget.Yas.Swapped.Fmt": {
+    "message": "Refitted onto {0}, the YAS version of {1}: \"Use a body's YAS version where it has one\" is ticked.",
+    "description": "Under a refit's target size. {0} is the YAS version of the size (\"Omit · Yiggle - Sugar\"), {1} the size picked. The quoted text is the YAS checkbox (SizeSet.Yas): use its translation. YAS is Yet Another Skeleton: keep the name."
+  },
+  "Parts.Retarget.Yas.WornDiffers.Fmt": {
+    "message": "You're wearing {0}; refitted onto {1}, its YAS version, because \"Use a body's YAS version where it has one\" is ticked.",
+    "description": "A warning under a refit's target size. {0} is the size the character wears, {1} the YAS version refitted onto. The quoted text is the YAS checkbox (SizeSet.Yas): use its translation."
+  },
+  "Parts.Retarget.Yas.Available.Fmt": {
+    "message": "This piece is weighted to YAS and {0} isn't. {1} is its YAS version: tick the box to refit onto it.",
+    "description": "A warning under a refit's target size. {0} is the size picked, {1} its YAS version. 'The box' is the YAS checkbox drawn just under it."
+  },
+  "Parts.Retarget.Yas.None.Fmt": {
+    "message": "This piece is weighted to YAS and {0} isn't, and {0} has no YAS version in this body mod: the cloth on the bust is moved onto the plain bust bones.",
+    "description": "A warning under a refit's target size. {0} is the size picked."
+  },
+  "Parts.Retarget.Yas.PlainOnYas.Fmt": {
+    "message": "This piece isn't weighted to YAS and {0} is: the cloth on the bust is moved onto its YAS bust bones.",
+    "description": "Under a refit's target size. {0} is the YAS size refitted onto."
+  },
+  "Parts.Retarget.Yas.Ambiguous.Fmt": {
+    "message": "{0} has more than one YAS version in this body mod ({1}): refitted onto {0} as picked. Pick one of them to use it.",
+    "description": "Under a refit's target size. {0} is the size picked, {1} its YAS versions, comma-separated."
+  },
+  "Parts.Retarget.Yas.Looking": {
+    "message": "Looking for a YAS version…",
+    "description": "Under a refit's target size while its YAS version is being looked up; Preview waits meanwhile."
+  },
   "Parts.Retarget.CutHidden": {
     "message": "Remove hidden skin",
     "description": ""
@@ -5364,7 +5392,7 @@
     "description": "Checkbox. YAS is Yet Another Skeleton, a skeleton mod: keep the name."
   },
   "SizeSet.Yas.Tip": {
-    "message": "Rue, YAB and Tre come in Yet Another Skeleton versions. Neolithe and Bibo don't, and keep their plain sizes. A piece already weighted to YAS always gets YAS sizes.",
+    "message": "Rue, YAB and Tre come in Yet Another Skeleton versions. Neolithe and Bibo don't, and keep their plain sizes. Here, a piece already weighted to YAS always gets YAS sizes. In the one-piece refit above, a size picked from a body mod that has a YAS version of it in the same body mod (LavaBod+'s Yiggle sizes) is refitted onto that version.",
     "description": "Tooltip of the YAS checkbox. Body mod names stay as they are."
   },
   "SizeSet.Ends": {

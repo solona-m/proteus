@@ -4003,6 +4003,34 @@
     "message": "开：用新体型的皮肤替换服装自带皮肤。\n关：调整服装自身皮肤尺寸，保留其塑形（聚拢、Skindenting）。",
     "description": ""
   },
+  "Parts.Retarget.Yas.Swapped.Fmt": {
+    "message": "已改适配到 {0}，即 {1} 的 YAS 版本：已勾选“体型有 YAS 版本时使用 YAS 版本”。",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.WornDiffers.Fmt": {
+    "message": "你穿着的是 {0}；因为已勾选“体型有 YAS 版本时使用 YAS 版本”，已适配到它的 YAS 版本 {1}。",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.Available.Fmt": {
+    "message": "这件部件按 YAS 绑定权重，而 {0} 不是。{1} 是它的 YAS 版本：勾选此框即可适配到它。",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.None.Fmt": {
+    "message": "这件部件按 YAS 绑定权重，而 {0} 不是，且此身体模组中没有 {0} 的 YAS 版本：胸部的布料会移到普通胸部骨骼上。",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.PlainOnYas.Fmt": {
+    "message": "这件部件没有按 YAS 绑定权重，而 {0} 是：胸部的布料会移到它的 YAS 胸部骨骼上。",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.Ambiguous.Fmt": {
+    "message": "{0} 在此身体模组中有不止一个 YAS 版本（{1}）：已按所选适配到 {0}。要使用其中之一，请选择它。",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.Looking": {
+    "message": "正在查找 YAS 版本…",
+    "description": ""
+  },
   "Parts.Retarget.CutHidden": {
     "message": "移除隐藏皮肤",
     "description": ""
@@ -5364,7 +5392,7 @@
     "description": ""
   },
   "SizeSet.Yas.Tip": {
-    "message": "Rue、YAB 和 Tre 有 Yet Another Skeleton 版本。Neolithe 和 Bibo 没有，保留普通尺码。已经按 YAS 绑定权重的部件总会得到 YAS 尺码。",
+    "message": "Rue、YAB 和 Tre 有 Yet Another Skeleton 版本。Neolithe 和 Bibo 没有，保留普通尺码。在这里，已经按 YAS 绑定权重的部件总会得到 YAS 尺码。在上方的单件适配中，若所选尺码所在的身体模组在同一身体模组里有它的 YAS 版本（LavaBod+ 的 Yiggle 尺码），就会适配到该版本。",
     "description": ""
   },
   "SizeSet.Ends": {

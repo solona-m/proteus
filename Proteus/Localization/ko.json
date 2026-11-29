@@ -4003,6 +4003,34 @@
     "message": "켬: 의상의 피부를 새 체형의 피부로 교체합니다.\n끔: 의상 자체 피부를 크기만 조정해 형태(푸시업, Skindenting)를 유지합니다.",
     "description": ""
   },
+  "Parts.Retarget.Yas.Swapped.Fmt": {
+    "message": "{1}의 YAS 버전인 {0}에 맞췄습니다: \"YAS 버전이 있는 바디는 YAS 버전 사용\"이 체크되어 있습니다.",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.WornDiffers.Fmt": {
+    "message": "{0}을(를) 착용 중입니다. \"YAS 버전이 있는 바디는 YAS 버전 사용\"이 체크되어 있어 그 YAS 버전인 {1}에 맞췄습니다.",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.Available.Fmt": {
+    "message": "이 파츠는 YAS로 웨이트되어 있고 {0}은(는) 그렇지 않습니다. {1}이(가) 그 YAS 버전입니다: 체크하면 그쪽에 맞춥니다.",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.None.Fmt": {
+    "message": "이 파츠는 YAS로 웨이트되어 있고 {0}은(는) 그렇지 않으며, 이 바디 모드에는 {0}의 YAS 버전이 없습니다: 가슴 부분의 천은 일반 가슴 본으로 옮겨집니다.",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.PlainOnYas.Fmt": {
+    "message": "이 파츠는 YAS로 웨이트되어 있지 않고 {0}은(는) YAS입니다: 가슴 부분의 천은 그 YAS 가슴 본으로 옮겨집니다.",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.Ambiguous.Fmt": {
+    "message": "{0}에는 이 바디 모드 안에 YAS 버전이 둘 이상 있습니다({1}): 선택한 대로 {0}에 맞췄습니다. 사용하려면 그중 하나를 고르세요.",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.Looking": {
+    "message": "YAS 버전을 찾는 중…",
+    "description": ""
+  },
   "Parts.Retarget.CutHidden": {
     "message": "숨겨진 피부 제거",
     "description": ""
@@ -5364,7 +5392,7 @@
     "description": ""
   },
   "SizeSet.Yas.Tip": {
-    "message": "Rue, YAB, Tre에는 Yet Another Skeleton 버전이 있습니다. Neolithe와 Bibo에는 없으므로 일반 사이즈를 유지합니다. 이미 YAS로 웨이트된 파츠는 항상 YAS 사이즈를 받습니다.",
+    "message": "Rue, YAB, Tre에는 Yet Another Skeleton 버전이 있습니다. Neolithe와 Bibo에는 없으므로 일반 사이즈를 유지합니다. 여기서는 이미 YAS로 웨이트된 파츠가 항상 YAS 사이즈를 받습니다. 위의 단일 파츠 맞춤에서는 같은 바디 모드 안에 YAS 버전이 있는 바디 모드의 사이즈(LavaBod+의 Yiggle 사이즈)를 고르면 그 YAS 버전에 맞춥니다.",
     "description": ""
   },
   "SizeSet.Ends": {
