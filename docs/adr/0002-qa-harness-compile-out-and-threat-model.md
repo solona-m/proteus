@@ -171,7 +171,9 @@ check what Proteus reads from the drive while nothing changes:
 drive issue sweep D's recovery flows on demand:
 - `output-lock` either holds read-only handles (no write or delete sharing) on up
   to 32 existing files of Proteus's **own** output mod for at most 120 s, or makes
-  the next N (at most 20) moves of matching output files fail in memory. It writes
+  the next N (at most 60 — raised from 20 when shell output became content-addressed
+  and a give-up could only be driven this way) moves of matching output files fail
+  in memory. It writes
   nothing; handles die with the process and are released at expiry, on release, at
   put-back, on `off` and on unload.
 - `shell-fault` leaves one shell texture redirect out of Proteus's **own** manifest

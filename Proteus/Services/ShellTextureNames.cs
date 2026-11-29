@@ -1,19 +1,20 @@
 using System;
+using System.Collections.Generic;
 
 namespace Proteus.Services;
 
 /// <summary>
-/// The file names a second-skin shell's normal map is published under, and the one place that reads them
-/// back. A shell normal is <c>ss_{letter}_norm.tex</c>, or content-addressed as
-/// <c>ss_{letter}_norm_{16 hex}.tex</c> when it carries a reinforced toe (the game caches textures by path).
-/// Everything that recognises a shell normal, or derives its index or material from it, must go through here.
+/// The normal-map side of <see cref="ShellOutputNames"/>. A shell normal is published content-addressed as
+/// <c>ss_{letter}_norm_{16 hex}.tex</c> (the game caches textures by path); the legacy <c>ss_{letter}_norm.tex</c>
+/// still parses, because the game may hold last session's handles. Everything that recognises a shell normal, or
+/// finds its index or material from it, must go through here.
 /// </summary>
 internal static class ShellTextureNames
 {
     private const int HashHexLength = 16;
 
     /// <summary>The content-addressed name for a shell normal whose content hash is <paramref name="hash"/>.</summary>
-    public static string ContentAddressedNormal(char letter, ulong hash) => $"ss_{letter}_norm_{hash:x16}.tex";
+    public static string ContentAddressedNormal(char letter, ulong hash) => ShellOutputNames.Texture(letter, "norm", hash);
 
     /// <summary>
     /// The shell stem (<c>ss_{letter}</c>) of a normal map's file name, in either form. False for anything
@@ -60,12 +61,25 @@ internal static class ShellTextureNames
         return TryNormalStem(leaf, out var stem) ? p[..^leaf.Length] + stem : path;
     }
 
-    /// <summary>The shell's index texture, beside its normal: <c>…/ss_{letter}_id.tex</c>.</summary>
-    public static string IndexBeside(string normalPath)
+    /// <summary>
+    /// The shell's index texture among the live material's own textures (<paramref name="siblingPaths"/>): the one
+    /// with the normal's stem and slot <c>id</c>, in either name form. Null when there is none. Read off the live
+    /// handle rather than derived, because the index is content-addressed and only the drawn material knows which
+    /// generation the game holds.
+    /// </summary>
+    public static string? PickIndexSibling(string normalLeaf, IEnumerable<string> siblingPaths)
     {
-        var p = normalPath.Trim().Trim('"');
-        var leaf = LeafOf(p);
-        return TryNormalStem(leaf, out var stem) ? p[..^leaf.Length] + stem + "_id.tex" : normalPath;
+        if (!TryNormalStem(normalLeaf, out var stem)) return null;
+        foreach (var sibling in siblingPaths)
+        {
+            if (string.IsNullOrEmpty(sibling)) continue;
+            var leaf = LeafOf(sibling);
+            if (ShellOutputNames.TryShellSlot(leaf, out var s, out var slot)
+             && string.Equals(s, stem, StringComparison.OrdinalIgnoreCase)
+             && string.Equals(slot, "id", StringComparison.OrdinalIgnoreCase))
+                return sibling.Trim().Trim('"');
+        }
+        return null;
     }
 
     /// <summary>The material leaf a shell normal belongs to: <c>ss_{letter}.mtrl</c>.</summary>

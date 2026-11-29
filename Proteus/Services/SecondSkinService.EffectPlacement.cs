@@ -81,7 +81,8 @@ public sealed partial class SecondSkinService
                     manipulations.Add(ImcManipulation(host.Prefix, host.SetId, variant, host.EqdpSlot,
                         vanilla with { VfxId = (byte)a.VfxId }));
 
-                    var disk = Path.Combine(outputRoot, "vfx", $"effect_{host.Slot}.avfx");
+                    // Content-addressed like every shell output: the effect key can change source while the slot stays.
+                    var disk = Path.Combine(outputRoot, "vfx", ShellOutputNames.Effect(host.Slot, ShellOutputNames.ContentHash(bytes)));
                     Directory.CreateDirectory(Path.GetDirectoryName(disk)!);
                     shellChanged |= WriteIfChanged(disk, bytes);
                     var gamePath = VfxGamePath(host.Prefix, host.SetId, a.VfxId);

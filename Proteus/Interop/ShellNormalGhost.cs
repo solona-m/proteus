@@ -39,9 +39,9 @@ public sealed unsafe class ShellNormalGhost : IDisposable
     private volatile char _aboveLetter = (char)('a' - 1);
 
     // Ghosted normal bytes per shell disk path (decoded + blue-scaled off-thread, reused across frames).
-    // Stamp = file write-time+length at build; a recomposite rewrites ss_{letter}_norm.tex in place, so a
-    // path-only cache would serve stale transparency — reuse only while the stamp still matches. One entry
-    // per path (a changed stamp replaces it), so the cache stays bounded to the live shell layers.
+    // Stamp = file write-time+length at build. Keyed by shell (ShellKey), not file: a recomposite publishes a new
+    // content-addressed ss_{letter}_norm_{hash}.tex, which replaces the entry — reuse only while the stamp still
+    // matches. One entry per shell, so the cache stays bounded to the live shell layers.
     private sealed class Ghosted { public volatile byte[]? Bgra; public int W, H; public long Stamp; }
     private readonly Dictionary<string, Ghosted> _ghostByPath = new(StringComparer.OrdinalIgnoreCase);
 
@@ -179,7 +179,7 @@ public sealed unsafe class ShellNormalGhost : IDisposable
     }
 
     // Walk the character's materials → normal textures that are OUR shell layers (\Proteus\textures\ +
-    // ss_{letter}_norm.tex). Returns false if the character isn't drawable this frame.
+    // ss_{letter}_norm_{hash}.tex). Returns false if the character isn't drawable this frame.
     private bool ForEachShellNormal(nint addr, Action<nint /*Texture** slot*/, string /*name*/, char /*letter*/> visit)
     {
         var chara = (Character*)addr;
@@ -208,8 +208,8 @@ public sealed unsafe class ShellNormalGhost : IDisposable
                         name.IndexOf("\\Proteus\\textures\\", StringComparison.OrdinalIgnoreCase) >= 0;
                     if (!underProteus) continue;
 
-                    // Shell layer normal: basename "ss_{letter}_norm.tex", or its content-addressed form for a
-                    // reinforced toe — see ShellTextureNames. Letter encodes stack order.
+                    // Shell layer normal: content-addressed "ss_{letter}_norm_{hash}.tex", or the legacy
+                    // "ss_{letter}_norm.tex" — see ShellTextureNames. Letter encodes stack order.
                     var baseName = Path.GetFileName(name.Trim().Trim('"'));
                     if (!Services.ShellTextureNames.TryNormalStem(baseName, out var stem))
                         continue;

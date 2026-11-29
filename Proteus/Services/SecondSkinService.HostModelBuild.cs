@@ -181,8 +181,10 @@ public sealed partial class SecondSkinService
                 // is filtered out of that vote at its source.
                 mdlGamePath = host.ModelPath
                     ?? $"chara/{host.Tree}/{host.Prefix}{host.SetId:D4}/model/c{publishCode}{host.Prefix}{host.SetId:D4}_{host.Slot}.mdl";
-                mdlDisk = Path.Combine(build.modelsDir, $"secondskin_{h}.mdl");
                 var tModelWrite = PhaseCounter.Begin();
+                // Content-addressed: the game keeps a model it already loaded from a disk path, so host h's file must never
+                // be rewritten in place with another host's shell (the a0053/ril shell drawn on a0081/nek, 2026-11-29).
+                mdlDisk = Path.Combine(build.modelsDir, ShellOutputNames.Model(h, ShellOutputNames.ContentHash(shell)));
                 bool modelChanged;
                 try { modelChanged = WriteIfChanged(mdlDisk, shell); }
                 catch (OutputWriteException)
@@ -198,8 +200,8 @@ public sealed partial class SecondSkinService
                     throw;
                 }
 
-                // What the model ON DISK asks the game for, read back from the FILE, not the built bytes: shell files are keyed by
-                // host index and the host list changes between composites, so only the file catches a write that did not land.
+                // What the model ON DISK asks the game for, read back from the FILE, not the built bytes: only the file catches a
+                // write that did not land.
                 try
                 {
                     // Re-read only after a write; an unchanged WriteIfChanged has already proven the file equals `shell`.

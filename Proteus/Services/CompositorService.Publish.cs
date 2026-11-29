@@ -79,7 +79,9 @@ public partial class CompositorService
     /// down while another composite is in flight. A dangling live redirect makes the body invisible. Safe for files in
     /// SecondSkinService's hash cache: the write path re-checks File.Exists.
     /// </summary>
-    private void PruneSupersededOutput()
+    /// <param name="epoch">The calling composite's epoch: the prune stops once any newer composite has started, even one
+    /// that already finished (it may have reused, and published, an old file).</param>
+    private void PruneSupersededOutput(long epoch)
     {
         // >1 because this composite has already counted itself in.
         var others = Volatile.Read(ref _compositesInFlight) - 1;
@@ -98,23 +100,22 @@ public partial class CompositorService
                     keep.Add(rel.Replace('\\', '/'));   // Rel() emits backslashes, the skin path forward slashes
         }
 
-        PruneManagedOutput(keep);
+        PruneManagedOutput(keep, epoch);
     }
 
     /// <summary>
-    /// Delete any file under textures/ materials/ models/ whose <c>sub/name</c> is not in <paramref name="keep"/>, which
-    /// callers build from every manifest that could still be live.
+    /// Delete any file under textures/ materials/ models/ vfx/ whose <c>sub/name</c> is not in <paramref name="keep"/>
+    /// (built from every manifest that could still be live) and that is past the grace, stopping as soon as another
+    /// composite starts. See <see cref="ManagedOutputPrune"/>.
     /// </summary>
-    private void PruneManagedOutput(HashSet<string> keep)
+    private void PruneManagedOutput(HashSet<string> keep, long epoch)
     {
-        foreach (var sub in new[] { "textures", "materials", "models" })
-        {
-            var dir = Path.Combine(managedModDir, sub);
-            if (!Directory.Exists(dir)) continue;
-            foreach (var f in Directory.GetFiles(dir))
-                if (!keep.Contains(sub + "/" + Path.GetFileName(f)))
-                    try { File.Delete(f); } catch { }
-        }
+        // Still alone: no other composite in flight, and none started since this one (Superseded sees even a quick one).
+        var report = ManagedOutputPrune.Run(managedModDir, keep, DateTime.UtcNow,
+                                            () => Volatile.Read(ref _compositesInFlight) <= 1 && !Superseded(epoch));
+        log.Debug("[Proteus] prune: deleted {0}; output holds {1} file(s), {2:F1} MB{3}",
+            report.Deleted, report.FilesLeft, report.BytesLeft / (1024.0 * 1024.0),
+            report.StoppedEarly ? " (stopped: another composite started)" : "");
     }
 
     /// <param name="userRequested">See <see cref="RefreshPlayerTextures"/>: the redraw is the action, so auto redraw does not gate it.</param>
@@ -170,8 +171,9 @@ public partial class CompositorService
     }
 
     /// <summary>
-    /// True when the last run wrote a second-skin shell: Glamourer's in-place reload only re-requests textures, so a
-    /// changed .mdl or .mtrl needs a real redraw.
+    /// True when the last run changed a second-skin shell's model (or its host set, shapes or effects): a .mdl is cached
+    /// by its file and never re-fetched by Glamourer's in-place reload, so it needs a real redraw. A material/texture-only
+    /// change takes the in-place reload (whether that re-requests an accessory host's materials is settled in game QA).
     /// </summary>
     private volatile bool _needFullRedraw;
 
@@ -184,6 +186,13 @@ public partial class CompositorService
     /// <summary>The shell host model paths redirected last composite; when the set changes the vacated accessory needs a
     /// full redraw to reload its real model.</summary>
     private HashSet<string> _lastShellHostPaths = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The shell redirect map the last composite PUBLISHED (written only in CommitLocators, so a superseded build never
+    /// becomes "last"). Diffed against each new build (<see cref="ShellRedirectDiff"/>): with content-addressed output, a
+    /// revert to files still on disk writes nothing yet changes redirects, and still needs the reload.
+    /// </summary>
+    private Dictionary<string, string> _lastShellRedirects = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The face models rewritten into the doubled layout by the last composite. A set that shrinks forces a
     /// redraw so the face reloads its real model.</summary>
@@ -444,8 +453,8 @@ public partial class CompositorService
 
     /// <summary>
     /// Block until Penumbra resolves a path this composite changed to the file we just wrote for it
-    /// (<paramref name="previous"/> is the manifest being replaced). Compares full paths (shell output names equal their
-    /// game path's filename), and probes a changed entry (content-hashed names make unchanged ones prove nothing).
+    /// (<paramref name="previous"/> is the manifest being replaced). Compares full paths (shell output is content-addressed,
+    /// so a disk name never equals its game path's filename), and probes a changed entry (unchanged ones prove nothing).
     /// </summary>
     /// <returns>True only when a probe confirmed the manifest is live; "nothing to wait for" and a timeout return false.</returns>
     private bool WaitForManifestLive(IDictionary<string, string> redirects,

@@ -9,8 +9,9 @@ namespace Proteus.Interop;
 /// Makes a colorset row's mesh "glow" on the local player by hue-cycling its live colour-table texture,
 /// like Penumbra's Advanced Material Editing target button. A target is a set of game colour-table rows
 /// (0-31, as a <see cref="ColorRowMask"/>) across a SET of shell materials (a mod/option can carry several
-/// gear overlays that all bake the same rows) — identified by their <c>ss_{letter}.mtrl</c> file names, which
-/// is what the live resource handle reports after Penumbra redirects the accessory path. Each framework tick
+/// gear overlays that all bake the same rows) — identified by the stem (<c>ss_{letter}</c>) of their
+/// <c>ss_{letter}_{hash}.mtrl</c> file names, which is what the live resource handle reports after Penumbra
+/// redirects the accessory path. Each framework tick
 /// walks the character's materials once: it rebuilds each targeted material's table from its own baseline
 /// (DataSet) so only the rows change, and restores any material it previously highlighted that is no longer
 /// targeted.
@@ -70,23 +71,30 @@ public sealed class ColorTableHighlighter : IDisposable
     public void SetPreview(IReadOnlyList<string> materialLeaves, uint rowMask)
     {
         var cur = _preview;
-        if (cur == null || cur.RowMask != rowMask || cur.Leaves.Count != materialLeaves.Count
-            || !cur.Leaves.SetEquals(materialLeaves))
+        // By stem, as the target stores them: raw hashed leaves would never equal it and rebuild it every frame.
+        if (cur == null || cur.RowMask != rowMask || !ShellOutputNames.SameKeys(cur.Leaves, materialLeaves))
             _preview = new GearTarget(ToSet(materialLeaves), rowMask);
         _keep.Renew(RowHighlightClock.NowMs());
     }
 
     public void EndPreview() => _preview = null;
 
+    /// <summary>
+    /// The shell stems (<c>ss_{letter}</c>) of these material leaves. A shell material is content-addressed, so its
+    /// name changes with every colour edit while the game still holds the previous one for a moment: matching by stem
+    /// keeps a pinned Glow on through the edit.
+    /// </summary>
     private static HashSet<string> ToSet(IReadOnlyList<string> leaves)
     {
         var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var leaf in leaves) set.Add(leaf);
+        foreach (var leaf in leaves) set.Add(Key(leaf));
         return set;
     }
 
+    private static string Key(string leaf) => ShellOutputNames.ShellKeyOf(leaf);
+
     // Highest ss_{letter} among the target's shell materials — the layers ABOVE it are what must ghost.
-    private static char? MaxLetter(IReadOnlyList<string> leaves)
+    internal static char? MaxLetter(IReadOnlyList<string> leaves)
     {
         char? max = null;
         foreach (var leaf in leaves)
@@ -103,13 +111,13 @@ public sealed class ColorTableHighlighter : IDisposable
     public bool IsTarget(IReadOnlyList<string> materialLeaves, int gameRow)
     {
         var p = _pinned;
-        return p != null && p.RowMask == ColorRowMask.Row(gameRow) && p.Leaves.Count == materialLeaves.Count
-            && p.Leaves.SetEquals(materialLeaves);
+        // Called per row the editor draws, every frame: compared by stem without building a set.
+        return p != null && p.RowMask == ColorRowMask.Row(gameRow) && ShellOutputNames.SameKeys(p.Leaves, materialLeaves);
     }
 
     /// <summary>True while this shell material leaf was glow-painted this tick, so another live colour-table writer
     /// (ShellColorsetApplier, which ticks after this) can leave its slot alone and not fight the glow.</summary>
-    public bool IsHighlighting(string leaf) => _appliedLeaves.Contains(leaf);
+    public bool IsHighlighting(string leaf) => _appliedLeaves.Contains(Key(leaf));
 
     private void OnFramework(IFramework fw)
     {
@@ -129,19 +137,20 @@ public sealed class ColorTableHighlighter : IDisposable
         if (eff == null && _appliedLeaves.Count == 0) return;
 
         var targetLeaves = eff?.Leaves;
+        // By stem (see ToSet): both the target and the applied set hold ss_{letter}.
         var mats = ColorTableInterop.FindColorTableMaterials(addr,
-            leaf => (targetLeaves != null && targetLeaves.Contains(leaf)) || _appliedLeaves.Contains(leaf));
+            leaf => (targetLeaves != null && targetLeaves.Contains(Key(leaf))) || _appliedLeaves.Contains(Key(leaf)));
 
         var applied = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var (r, g, b) = HueNow();
         foreach (var m in mats)
         {
-            if (targetLeaves != null && targetLeaves.Contains(m.Leaf))
+            if (targetLeaves != null && targetLeaves.Contains(Key(m.Leaf)))
             {
                 var table = (byte[])m.Baseline.Clone();
                 PaintRows(table, eff!.RowMask, r, g, b);
                 ColorTableInterop.Upload(m.Slot, table);
-                applied.Add(m.Leaf);
+                applied.Add(Key(m.Leaf));
             }
             else
             {
