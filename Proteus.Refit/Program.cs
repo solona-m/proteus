@@ -78,6 +78,9 @@ internal static class Program
                        (Small as S, and so on); a skinless shoe's own sizes are read there by where its shaft
                        sits on that body's legs, else by their option names; and a skinless shoe's or glove's men's
                        version is read there first)
+                      [--made-on-size <size>]   (with --made-on: the size of that body a chest or legs piece was made
+                       on, used only when the piece hasn't enough skin to tell its sizes by and none of its option
+                       names gives a size: S, M, L, or WC as the body names them; never for shoes or gloves)
                       (--men: a women's mod's chest, legs, shoes and gloves get men's versions; --no-ends leaves
                        shoes and gloves out)
                       keys: neolithe, bibo, rue, yab, yab-buff, tre, rosaline, tbse, tbse-x ("all" = every women's body)

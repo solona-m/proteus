@@ -308,7 +308,9 @@ internal static partial class SizeSetRefit
     /// <param name="On">The body's option it was placed on: the size's own model, or, for legs following a chest, the
     /// legs that chest size is worn with.</param>
     /// <param name="Legs">For a chest, the legs its hem sits on; null to leave the hips as they are.</param>
-    internal sealed record TrustedSize(string Key, string Size, BodyOption On, BodyOption? Legs);
+    /// <param name="Given">Placed by the size the CLI's --made-on-size gave (<see cref="TrustOnOrGiven"/>), not by the
+    /// option's own name.</param>
+    internal sealed record TrustedSize(string Key, string Size, BodyOption On, BodyOption? Legs, bool Given = false);
 
     /// <summary>
     /// Whether a size whose reading on the "Made on" body came to <paramref name="fit"/> is placed there by its name: only
@@ -336,17 +338,8 @@ internal static partial class SizeSetRefit
         if (option == null) return (null, MadeOnFit.NoMatch, "no option name");
         if (SupportedBodies.NamesOtherBody(option, table.Key) is { } other)
             return (null, MadeOnFit.NoMatch, $"names another body ({other})");
-        string name = option.Trim();
-        var size = table.Sizes.FirstOrDefault(s => s.Name.Length > 0
-                                                   && (string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)
-                                                       || string.Equals(SupportedBodies.OptionName(table, s), name,
-                                                                        StringComparison.OrdinalIgnoreCase)));
-        if (size == null && SupportedBodies.SizeToken(name) is { } token)
-        {
-            var byWord = table.Sizes.Where(s => SupportedBodies.SizeToken(s.Name) == token).ToList();
-            if (byWord.Count == 1) size = byWord[0];
-        }
-        if (size == null) return (null, MadeOnFit.NoMatch, $"its name gives no size of {table.Label}");
+        if (SupportedBodies.SizeNamed(option, table) is not { } size)
+            return (null, MadeOnFit.NoMatch, $"its name gives no size of {table.Label}");
 
         string label = SupportedBodies.OptionName(table, size);
         if (followsChest)
@@ -362,6 +355,48 @@ internal static partial class SizeSetRefit
         string why = slot == "_top" && legs == null ? $"{label}, hips left as they are" : label;
         return (new TrustedSize(table.Key, size.Name, on, legs), MadeOnFit.Trusted, why);
     }
+
+    /// <summary>
+    /// Whether an option name gives a size, of <paramref name="table"/> or of anything (<see cref="SupportedBodies.AnySizeWord"/>):
+    /// a piece any of whose options does is never placed by --made-on-size.
+    /// </summary>
+    internal static bool GivesSize(string? name, SupportedBodies.Body table)
+        => SupportedBodies.SizeNamed(name, table) != null || SupportedBodies.AnySizeWord(name);
+
+    /// <summary>
+    /// <see cref="TrustOn"/>, and, when it places nothing, the size the CLI's --made-on-size gave — only for a chest or legs
+    /// piece no option name of which gives a size (<see cref="GivesSize"/>), on an option naming no other body, and only a
+    /// size of this piece's table. Without a given size it is <see cref="TrustOn"/> exactly. Headless only: the Studio
+    /// never gives one (<see cref="Request.MadeOnSize"/>).
+    /// </summary>
+    /// <param name="pieceOptions">Every option name of the piece, this one among them.</param>
+    /// <param name="madeOnSize">The size given; null for none.</param>
+    internal static (TrustedSize? Trusted, MadeOnFit Fit, string Why) TrustOnOrGiven(string? option,
+                                                                                       IReadOnlyList<string?> pieceOptions,
+                                                                                       string? madeOnSize,
+                                                                                       SupportedBodies.Body? table,
+                                                                                       BodySizeCatalog madeOn, string slot,
+                                                                                       string race, bool followsChest)
+    {
+        var byName = TrustOn(option, table, madeOn, slot, race, followsChest);
+        if (byName.Trusted != null || madeOnSize == null || IsEnd(slot) || table == null || byName.Fit == MadeOnFit.NoTable)
+            return byName;
+        if (SupportedBodies.NamesOtherBody(option, table.Key) != null) return byName;
+        string nor = $"{byName.Why}; nor does --made-on-size {madeOnSize}";
+        if (pieceOptions.Any(o => GivesSize(o, table)))
+            return (null, byName.Fit, $"{nor}: an option name of the piece gives a size");
+        if (SupportedBodies.SizeNamed(madeOnSize, table) == null)
+            return (null, MadeOnFit.NoMatch, $"{nor}: {table.Label} has no such size for this piece");
+        var given = TrustOn(madeOnSize, table, madeOn, slot, race, followsChest);
+        return given.Trusted is { } t
+            ? (t with { Given = true }, given.Fit, given.Why)
+            : (null, given.Fit, $"{nor}: {given.Why}");
+    }
+
+    /// <summary>What "Check in game" says of a size cut from a placed one: by the option's name, or by --made-on-size.</summary>
+    internal static string TrustedWarning(string piece, string madeOnName, TrustedSize trusted)
+        => trusted.Given ? string.Format(Strings.SizeSet.MadeOnGivenFmt, piece, madeOnName, trusted.Size)
+                         : string.Format(Strings.SizeSet.MadeOnTrustedFmt, piece, madeOnName);
 
     /// <summary>
     /// The author's option placed by name (<see cref="TrustOn"/>) on the very size a target is — the same table body and
@@ -462,7 +497,8 @@ internal static partial class SizeSetRefit
     /// <param name="followsChest">Legs following a chest: named by the chest group (see <see cref="TrustOn"/>).</param>
     private static SourceReading ReadOn(ModelParts garment, IReadOnlySet<string> bones, string slot, string race,
                                         BodyModIndex.Entry body, Vector3[] skinProbes, string name, Action<string> note,
-                                        string? option, bool yas, bool followsChest)
+                                        string? option, bool yas, bool followsChest, IReadOnlyList<string?> pieceOptions,
+                                        string? madeOnSize)
     {
         var options = body.Catalog.For(slot, race);
         if (options.Count == 0) return new SourceReading(null, true, MadeOnFit.NoSizes);
@@ -471,7 +507,8 @@ internal static partial class SizeSetRefit
         var fit = JudgeMadeOn(options.Count, ranking, own);
         // Nothing on the garment to read it by: the author's name for the size says which of the body's it is (KAN-6).
         if (Trusts(ranking.Confidence, fit))
-            return PlaceByName(body, slot, race, name, note, option, yas, followsChest, ranking.Confidence.ToString());
+            return PlaceByName(body, slot, race, name, note, option, yas, followsChest, ranking.Confidence.ToString(),
+                               pieceOptions, madeOnSize);
         string said = ranking.Best is { } b
             ? $"{b.Option.Label} ({ranking.Confidence}{(ranking.FromCloth ? ", from the cloth" : "")}, rms {b.Rms * 1000f:F2} mm"
               + (own is { } o ? $", own body {o * 1000f:F1} mm" : "") + ")"
@@ -490,14 +527,20 @@ internal static partial class SizeSetRefit
     /// placing logged.
     /// </summary>
     /// <param name="read">What the reading on the body came to, for the log.</param>
+    /// <param name="pieceOptions">Every option name of the piece (see <see cref="TrustOnOrGiven"/>).</param>
+    /// <param name="madeOnSize">The size --made-on-size gave; null for none.</param>
     private static SourceReading PlaceByName(BodyModIndex.Entry body, string slot, string race, string name,
-                                             Action<string> note, string? option, bool yas, bool followsChest, string read)
+                                             Action<string> note, string? option, bool yas, bool followsChest, string read,
+                                             IReadOnlyList<string?> pieceOptions, string? madeOnSize)
     {
         var table = SupportedBodies.MadeOnTable(body, followsChest ? "_top" : slot, race, yas);
-        var (trusted, placed, why) = TrustOn(option, table, body.Catalog, slot, race, followsChest);
+        var (trusted, placed, why) = TrustOnOrGiven(option, pieceOptions, madeOnSize, table, body.Catalog, slot, race,
+                                                    followsChest);
         if (trusted is { } t)
         {
-            note($"{name} hasn't enough skin to tell its size by ({read}): taken as {body.Name} {t.On.Label} by its name ({why})");
+            note(t.Given
+                ? $"{name} hasn't enough skin to tell its size by ({read}): taken as {body.Name} {t.On.Label} by --made-on-size {madeOnSize} ({why})"
+                : $"{name} hasn't enough skin to tell its size by ({read}): taken as {body.Name} {t.On.Label} by its name ({why})");
             return new SourceReading(new AutoRefitDecisions.Pick(body.Dir, t.On, Confidence.NoBodyMesh, false), true,
                                      MadeOnFit.Trusted, t);
         }
@@ -633,6 +676,8 @@ internal static partial class SizeSetRefit
         private readonly BodyModIndex.Entry? madeOn;
         private readonly Action<string> note;
         private readonly Dictionary<string, Candidate?> byFile = new(StringComparer.Ordinal);
+        // Every option name of the piece: none giving a size lets --made-on-size place it (TrustOnOrGiven).
+        private readonly IReadOnlyList<string?> pieceOptions;
 
         /// <summary>The ones a size chooses among, in the author's order.</summary>
         public List<Candidate> Choices { get; } = [];
@@ -667,6 +712,7 @@ internal static partial class SizeSetRefit
                 ? request.Bodies.FirstOrDefault(b => string.Equals(b.Dir, dir, StringComparison.OrdinalIgnoreCase))
                 : null;
             this.note = note;
+            pieceOptions = piece.Options.Select(o => (string?)o.Option).ToList();
 
             var clock = System.Diagnostics.Stopwatch.StartNew();
             int order = 0, extras = 0, unread = 0;
@@ -778,7 +824,8 @@ internal static partial class SizeSetRefit
                 // Too bare to read, whoever reads it; but where it goes by name depends on this piece's option and on
                 // whether it follows a chest (one file can be both a follower and a piece of its own: Equinox's legs).
                 if (ByName(known) && madeOn != null)
-                    return PlaceByName(madeOn, slot, race, c.Name, note, c.Option, c.Yas, followsChest, "read before");
+                    return PlaceByName(madeOn, slot, race, c.Name, note, c.Option, c.Yas, followsChest, "read before",
+                                       pieceOptions, request.MadeOnSize);
                 return known;
             }
             if (madeOn == null)
@@ -788,7 +835,7 @@ internal static partial class SizeSetRefit
                 return madeOnReadings[key] = new SourceReading(null, true, null);
             }
             return madeOnReadings[key] = ReadOn(c.Garment, c.Bones, slot, race, madeOn, c.SkinProbes, c.Name, note,
-                                                c.Option, c.Yas, followsChest);
+                                                c.Option, c.Yas, followsChest, pieceOptions, request.MadeOnSize);
         }
     }
 

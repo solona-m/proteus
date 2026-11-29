@@ -5511,6 +5511,10 @@
     "message": "{0}: Es hat nicht genug Haut, um seine Größen daran zu erkennen, daher wurden seine Größen als die Größen von {1} genommen, die ihre Namen nennen (Small als S usw.); solche, deren Name keine nennt, wurden nicht verwendet.",
     "description": ""
   },
+  "SizeSet.MadeOnGiven.Fmt": {
+    "message": "{0}: Es hat zu wenig Haut, um seine Größen zu erkennen, und keiner seiner Optionsnamen nennt eine Größe; daher wurde es wie mit --made-on-size angegeben als auf der Größe {2} von {1} gemacht behandelt.",
+    "description": ""
+  },
   "SizeSet.LeftOut": {
     "message": "Ausgelassen:",
     "description": ""

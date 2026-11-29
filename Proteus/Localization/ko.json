@@ -5511,6 +5511,10 @@
     "message": "{0}: 사이즈를 구별할 만큼 피부가 충분하지 않아, 각 사이즈를 그 이름이 나타내는 {1} 사이즈로 간주했습니다(Small은 S 등). 이름이 어떤 사이즈도 나타내지 않는 것은 사용하지 않았습니다.",
     "description": ""
   },
+  "SizeSet.MadeOnGiven.Fmt": {
+    "message": "{0}: 사이즈를 구별할 만큼 피부가 없고 옵션 이름도 사이즈를 나타내지 않아, --made-on-size에 지정된 대로 {1}의 {2} 사이즈로 만들어진 것으로 처리했습니다.",
+    "description": ""
+  },
   "SizeSet.LeftOut": {
     "message": "만들지 않은 것:",
     "description": ""

@@ -5511,6 +5511,10 @@
     "message": "{0}：サイズを見分けるだけの肌がないため、各サイズはその名前が示す{1}のサイズとして扱われました（SmallはS、など）。名前がどのサイズも示さないものは使われていません。",
     "description": ""
   },
+  "SizeSet.MadeOnGiven.Fmt": {
+    "message": "{0}：サイズを見分けるだけの肌がなく、オプション名もサイズを示していないため、--made-on-size の指定どおり {1} の {2} サイズで作られたものとして扱われました。",
+    "description": ""
+  },
   "SizeSet.LeftOut": {
     "message": "作成しなかったもの：",
     "description": ""

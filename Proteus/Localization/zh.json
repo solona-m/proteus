@@ -5511,6 +5511,10 @@
     "message": "{0}：它没有足够的皮肤来分辨尺码，因此其尺码按名称对应的 {1} 尺码处理（Small 即 S，依此类推）；名称不对应任何尺码的未被使用。",
     "description": ""
   },
+  "SizeSet.MadeOnGiven.Fmt": {
+    "message": "{0}：皮肤太少，无法分辨其尺码，且其选项名称都没有给出尺码，因此按 --made-on-size 的指定，视为基于 {1} 的 {2} 尺码制作。",
+    "description": ""
+  },
   "SizeSet.LeftOut": {
     "message": "未制作：",
     "description": ""

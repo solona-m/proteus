@@ -338,6 +338,65 @@ internal static class SupportedBodies
         return tokens.Count == 1 ? tokens.First() : null;
     }
 
+    /// <summary>Every size name the tables give (XS, S, M, L, WC, SC, Medium, Large, Coconut…), case aside.</summary>
+    internal static readonly IReadOnlySet<string> AllSizeNames =
+        All.SelectMany(b => b.Sizes).Select(s => s.Name).Where(n => n.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    // A digit next to a size word ("2XL", "3 XS"), or "size" before a number ("Size 1").
+    private static readonly System.Text.RegularExpressions.Regex NumberedSize =
+        new(@"\d\s*-?\s*x*(s|m|l|xs|xl|small|medium|large)(?![\p{L}])|(?<![\p{L}])size\s*\d",
+            System.Text.RegularExpressions.RegexOptions.Compiled | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// Whether an option name says anything of a size at all — looser than <see cref="SizeToken"/>, which wants exactly one
+    /// size it can place: a size word, any body's size name as a whole word ("WC", "Coconut"), a multiplied size ("XXL",
+    /// "XX-Large"), a number with a size ("2XL", "Size 1"), or several sizes ("S/M"). What --made-on-size must never
+    /// overrule (<see cref="SizeSetRefit.GivesSize"/>).
+    /// </summary>
+    internal static bool AnySizeWord(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return false;
+        if (SizeToken(name) != null || NumberedSize.IsMatch(name)) return true;
+        // A letter after an apostrophe is no size: "Women's" names no S.
+        string unpossessed = System.Text.RegularExpressions.Regex.Replace(name, @"['’]\p{L}", " ");
+        if (AllSizeNames.Any(n => HasWord(unpossessed, n))) return true;
+        string text = SizeFold.Replace(name.ToLowerInvariant(), "$1x$2");
+        int words = 0, i = 0;
+        while (i < text.Length)
+        {
+            if (!char.IsLetter(text[i])) { i++; continue; }
+            int start = i;
+            while (i < text.Length && char.IsLetter(text[i])) i++;
+            string run = text[start..i];
+            if (run.Length == 1 && start > 0 && text[start - 1] is '\'' or '’') continue;
+            if (run == "x" || Multiplied.IsMatch(run)) return true;
+            if (run is "xs" or "xsmall" or "s" or "small" or "m" or "med" or "medium" or "l" or "large" or "xl" or "xlarge")
+                words++;
+        }
+        return words > 0;
+    }
+
+    /// <summary>
+    /// The size of <paramref name="table"/> an option name gives (KAN-6): the table size named so exactly ("WC",
+    /// "Rue WC"), else the one size word it carries (<see cref="SizeToken"/>) when one size of the table has it. Null for
+    /// none, and for a name of another body (<see cref="NamesOtherBody"/>).
+    /// </summary>
+    internal static Size? SizeNamed(string? name, Body table)
+    {
+        if (string.IsNullOrWhiteSpace(name) || NamesOtherBody(name, table.Key) != null) return null;
+        string trimmed = name.Trim();
+        var size = table.Sizes.FirstOrDefault(s => s.Name.Length > 0
+                                                   && (string.Equals(s.Name, trimmed, StringComparison.OrdinalIgnoreCase)
+                                                       || string.Equals(OptionName(table, s), trimmed,
+                                                                        StringComparison.OrdinalIgnoreCase)));
+        if (size == null && SizeToken(trimmed) is { } token)
+        {
+            var byWord = table.Sizes.Where(s => SizeToken(s.Name) == token).ToList();
+            if (byWord.Count == 1) size = byWord[0];
+        }
+        return size;
+    }
+
     /// <summary>
     /// The label of another supported body than <paramref name="madeOnKey"/> an option name carries as a whole word or
     /// phrase — its label or a name hint ("Rue Small", "TBSE Large") — or null. A body whose hints the "Made on" body

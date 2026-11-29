@@ -5511,6 +5511,10 @@
     "message": "{0}: no tiene suficiente piel para distinguir sus tallas, así que sus tallas se tomaron como las tallas de {1} que indican sus nombres (Small como S, etc.); las que no indican ninguna no se usaron.",
     "description": ""
   },
+  "SizeSet.MadeOnGiven.Fmt": {
+    "message": "{0}: no tiene piel suficiente para distinguir sus tallas y ningún nombre de sus opciones indica una talla, así que se tomó como hecho sobre la talla {2} de {1}, como indica --made-on-size.",
+    "description": ""
+  },
   "SizeSet.LeftOut": {
     "message": "Omitidas:",
     "description": ""

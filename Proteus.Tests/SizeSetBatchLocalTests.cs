@@ -45,6 +45,9 @@ internal static class SizeSetBatchData
     /// <summary>Tutting (KAN-6): its "Pant Size" Small/Medium/Large are loose sweatpants with no skin at all, made on
     /// Bibo+; its "Top Size" is read automatically.</summary>
     internal const string DancePack = LocalData.ModPacks + ":Dance - by Solona.pmp";
+    /// <summary>Belts and Bullets as it shipped, v3 with no groups: leather legs (e6116) with no skin to read, made on
+    /// Bibo+ Small, in default data — no option name to give a size (--made-on-size). It ships a men's model too.</summary>
+    internal const string BeltsPack = LocalData.ModPacks + ":Belts and Bullets - by Solona.pmp";
     /// <summary>Oops I Did It Again as it shipped, v3: its "Boot Size" Small/Medium/Large are Wild Rose boots with no skin
     /// at all, made on Bibo+ (not the "[Chaele]" add-on pack of the same name).</summary>
     internal const string OopsPack = LocalData.ModPacks + ":Oops I Did It Again - by Solona.pmp";
@@ -102,14 +105,16 @@ internal static class SizeSetBatchData
     internal static (SizeSetBatch.Outcome Outcome, SizeSetRefit.RunLog Log) Batch(
         string copy, IReadOnlyList<string> keys, bool men, string[] bodyMods, bool ends = true, string? uvmaps = null,
         Func<string, byte[]?>? readGame = null, Action<string>? progress = null, CancellationToken ct = default,
-        string? modsRoot = null, string? madeOn = null, Dalamud.Plugin.Services.IPluginLog? log = null)
+        string? modsRoot = null, string? madeOn = null, Dalamud.Plugin.Services.IPluginLog? log = null,
+        string? madeOnSize = null)
     {
         log ??= Substitute.For<Dalamud.Plugin.Services.IPluginLog>();
         var runLog = new SizeSetRefit.RunLog();
         var outcome = SizeSetBatch.Run(
             new SizeSetBatch.Inputs(copy, modsRoot ?? LocalData.Path(LocalData.Mods), keys, men, ends, readGame ?? (_ => null),
                                     new UVRemapService(log, uvmaps ?? LocalData.Path(LocalData.UvMaps)), log,
-                                    ModDirs: modsRoot == null ? bodyMods.Select(Folder).ToList() : bodyMods, MadeOn: madeOn),
+                                    ModDirs: modsRoot == null ? bodyMods.Select(Folder).ToList() : bodyMods, MadeOn: madeOn,
+                                    MadeOnSize: madeOnSize),
             runLog, progress ?? (_ => { }), ct);
         return (outcome, runLog);
     }

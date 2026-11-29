@@ -503,6 +503,12 @@ public sealed class SizeSetStrings
         "{0}: it hasn't enough skin to tell its sizes by, so its sizes were taken as the {1} sizes their names give (Small "
       + "as S, and so on); any whose name gives none weren't used.");
 
+    /// <summary>{0} is the piece, {1} the body chosen under "Made on", {2} the size the CLI's --made-on-size gave. Said
+    /// under "Check in game"; headless only.</summary>
+    public readonly string MadeOnGivenFmt = ProteusLoc.Localize("SizeSet.MadeOnGiven.Fmt",
+        "{0}: it hasn't enough skin to tell its sizes by and none of its option names gives a size, so it was taken as "
+      + "made on {1}'s {2} size, as --made-on-size says.");
+
     public readonly string LeftOut = ProteusLoc.Localize("SizeSet.LeftOut", "Left out:");
 
     public readonly string FailedFmt = ProteusLoc.Localize("SizeSet.Failed.Fmt", "Couldn't add the sizes: {0}");
