@@ -503,6 +503,12 @@ public sealed class SizeSetStrings
         "{0}: it hasn't enough skin to tell its sizes by, so its sizes were taken as the {1} sizes their names give (Small "
       + "as S, and so on); any whose name gives none weren't used.");
 
+    /// <summary>{0} is the piece, {1} the body chosen under "Made on", {2} the size the CLI's --made-on-size gave. Said
+    /// under "Check in game"; headless only.</summary>
+    public readonly string MadeOnGivenFmt = ProteusLoc.Localize("SizeSet.MadeOnGiven.Fmt",
+        "{0}: it hasn't enough skin to tell its sizes by and none of its option names gives a size, so it was taken as "
+      + "made on {1}'s {2} size, as --made-on-size says.");
+
     public readonly string LeftOut = ProteusLoc.Localize("SizeSet.LeftOut", "Left out:");
 
     public readonly string FailedFmt = ProteusLoc.Localize("SizeSet.Failed.Fmt", "Couldn't add the sizes: {0}");
@@ -3284,6 +3290,27 @@ public sealed class PartsStrings
     public readonly string ShowModelViewTip = ProteusLoc.Localize("Parts.ShowModelView.Tip",
         "Paint on the model in this window instead of on your character.");
 
+    /// <summary>The snowflake toggle under Show model view: freezing tools hold the character still.</summary>
+    public readonly string FreezeCharacter = ProteusLoc.Localize("Parts.Freeze.Label", "Freeze character") + "###studioFreeze";
+
+    public readonly string FreezeTip = ProteusLoc.Localize("Parts.Freeze.Tip",
+        "Hold your character's body still while this tool works on it, so its idle animation doesn't move the garment "
+      + "under the brush. Hair, skirts and other swaying parts may still move. Moving, an emote, sitting, combat or "
+      + "GPose lets go.");
+
+    /// <summary>Under the toggle while the freeze waits for the character to settle (after moving, an emote, a redraw).</summary>
+    public readonly string FreezeMoving = ProteusLoc.Localize("Parts.Freeze.Moving", "Holding still again in a moment.");
+
+    public readonly string FreezeBusy = ProteusLoc.Localize("Parts.Freeze.Busy",
+        "Not frozen while sitting, emoting, performing, in combat, casting, mounted, talking to someone, crafting or "
+      + "gathering, or in a cutscene.");
+
+    public readonly string FreezeGpose = ProteusLoc.Localize("Parts.Freeze.Gpose",
+        "Not frozen in GPose: use GPose's own motion pause.");
+
+    public readonly string FreezeUnavailable = ProteusLoc.Localize("Parts.Freeze.Unavailable",
+        "Freezing isn't available on this game version.");
+
     public readonly string LiveHint = ProteusLoc.Localize("Parts.Live.Hint",
         "Paint on your character. Hold Alt to move the camera. Each stroke is saved when you let go.");
 
@@ -3485,7 +3512,10 @@ public sealed class PartsStrings
     public readonly string BrushSaveNothingTip = ProteusLoc.Localize("Parts.Brush.Save.Nothing.Tip",
         "Everything is already saved. Changes save on their own a moment after you stop painting.");
 
-    /// <summary>Added under <see cref="BrushRevertTip"/>: the button is armed only while a modifier is held.</summary>
+    /// <summary>
+    /// The shared arm tip of every destructive one-click button, added under its own tip by
+    /// <see cref="Proteus.Gui.ProteusStyle.ArmedButton"/>: the button is armed only while a modifier is held.
+    /// </summary>
     public readonly string BrushRevertArmTip = ProteusLoc.Localize("Parts.Brush.Revert.Arm.Tip",
         "Hold Ctrl or Shift and click.");
 

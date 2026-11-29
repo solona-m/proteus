@@ -76,8 +76,14 @@ internal sealed class FakeFrameworkDispatcher : IFrameworkDispatcher, IDisposabl
     /// sidecar lock).</summary>
     public Func<bool>? RefuseHopWhen { get; set; }
 
+    /// <summary>How many <see cref="RunAsync{T}"/> hops and unabandonable posts were asked for.</summary>
+    public int Hops => Volatile.Read(ref hops);
+    public int Unabandonables => Volatile.Read(ref unabandonables);
+    private int hops, unabandonables;
+
     public Task<T> RunAsync<T>(Func<T> work, TimeSpan startTimeout, CancellationToken ct = default)
     {
+        Interlocked.Increment(ref hops);
         if (RefuseHopWhen?.Invoke() == true)
             throw new InvalidOperationException("a framework hop was asked for while the sidecar lock is held");
         var ticket = new DispatchTicket();
@@ -93,6 +99,7 @@ internal sealed class FakeFrameworkDispatcher : IFrameworkDispatcher, IDisposabl
 
     public Task<bool> RunUnabandonable(Action work, Func<bool> skip)
     {
+        Interlocked.Increment(ref unabandonables);
         if (FaultNextUnabandonable)
         {
             FaultNextUnabandonable = false;
@@ -306,9 +313,33 @@ internal sealed partial class FakeGame : IHarnessGame
         return ([CollectionName], CharacterName);
     }
 
+    /// <summary>Run before each <see cref="Mods"/> answer with its call number (1, 2, …): a test that removes a mod between
+    /// a route's two framework hops.</summary>
+    public Action<int>? OnMods { get; set; }
+    private int modsCalls;
+
+    /// <summary>What Penumbra answers to an install, and the folders (dir, mod name) that appear in the mod list on the
+    /// <see cref="Mods"/> call after <see cref="InstallAppearsAfter"/> more calls.</summary>
+    public Penumbra.Api.Enums.PenumbraApiEc InstallAnswer { get; set; } = Penumbra.Api.Enums.PenumbraApiEc.Success;
+    public List<(string Dir, string Name)> InstallAdds { get; set; } = [];
+    public int InstallAppearsAfter { get; set; } = 1;
+    public List<string> Installs { get; } = [];
+    private int installCountdown = -1;
+
+    public Penumbra.Api.Enums.PenumbraApiEc InstallMod(string pmpPath)
+    {
+        Fw(nameof(InstallMod));
+        Installs.Add(pmpPath);
+        if (InstallAnswer == Penumbra.Api.Enums.PenumbraApiEc.Success) installCountdown = InstallAppearsAfter;
+        return InstallAnswer;
+    }
+
     public ModList? Mods()
     {
         Fw(nameof(Mods));
+        if (installCountdown > 0 && --installCountdown == 0)
+            foreach (var (dir, name) in InstallAdds) ModFolders[dir] = name;
+        OnMods?.Invoke(++modsCalls);
         return PenumbraUp ? new ModList(new Dictionary<string, string>(ModFolders), ModsRoot) : null;
     }
 

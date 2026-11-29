@@ -32,10 +32,13 @@ internal static class SizeSetBatch
     /// For tests.</param>
     /// <param name="MadeOn">The body mod's folder under <paramref name="ModsRoot"/> the chest and legs were made on, for the
     /// sizes the automatic reading cannot place (<see cref="SizeSetRefit.Request.MadeOn"/>); null for none.</param>
+    /// <param name="MadeOnSize">The size of <paramref name="MadeOn"/> a skinless chest or legs piece with no size in its
+    /// option names was made on (<see cref="SizeSetRefit.Request.MadeOnSize"/>), checked by <see cref="MadeOnSize"/>; null
+    /// for none. Unused without <paramref name="MadeOn"/>.</param>
     internal sealed record Inputs(string ModRoot, string ModsRoot, IReadOnlyList<string> Keys, bool Men, bool Ends,
                                   Func<string, byte[]?> ReadGameFile, UVRemapService? UvRemap, IPluginLog Log,
                                   string? MensSkeleton = null, IReadOnlyCollection<string>? ModDirs = null,
-                                  string? MadeOn = null);
+                                  string? MadeOn = null, string? MadeOnSize = null);
 
     /// <summary>A body file the run found for a key, by its folder; null when none is installed.</summary>
     internal sealed record BodyMod(string Key, string Slot, bool Yas, string? Folder);
@@ -44,10 +47,12 @@ internal static class SizeSetBatch
     /// <param name="RefusalCode">Set when nothing ran: "manifest-unreadable", "version-too-old", "migration-failed" or
     /// "made-on-not-a-body".</param>
     /// <param name="MadeOn">The body mod's folder chosen as "Made on", or null.</param>
+    /// <param name="MadeOnSize">The size given as --made-on-size, or null.</param>
     internal sealed record Outcome(IReadOnlyList<string> Keys, string? RefusalCode, string? Refusal,
                                    PenumbraModMeta.MigrationOutcome? Migrated, bool Cancelled,
                                    IReadOnlyList<BodyMod> BodyMods, IReadOnlyList<string> MissingBodies,
-                                   double Seconds, double ScanSeconds, double MigrateSeconds, string? MadeOn = null);
+                                   double Seconds, double ScanSeconds, double MigrateSeconds, string? MadeOn = null,
+                                   string? MadeOnSize = null);
 
     /// <summary>The women's bodies, by key, in the table's order: what "all" means.</summary>
     internal static IReadOnlyList<string> WomensKeys
@@ -75,6 +80,35 @@ internal static class SizeSetBatch
             return null;
         }
         return SupportedBodies.Choices.Select(c => c.Key).Where(asked.Contains).ToList();
+    }
+
+    /// <summary>
+    /// The --made-on-size given, trimmed, when it is a named size of <paramref name="body"/> in any of its tables (chest
+    /// and legs, plain and YAS, both races) by <see cref="SupportedBodies.SizeNamed"/>: "S", "small" and "Bibo S" are
+    /// Bibo+'s S, "Rue S" is not. Null, with why naming the body's sizes, for any other — or when Proteus knows no named
+    /// sizes of it.
+    /// </summary>
+    internal static string? MadeOnSize(string size, BodyModIndex.Entry body, out string? error)
+    {
+        error = null;
+        string given = size.Trim();
+        var tables = new[] { "_top", "_dwn" }
+                     .SelectMany(slot => new[] { "0201", "0101" }.SelectMany(race => new[] { false, true }
+                         .Select(yas => SupportedBodies.MadeOnTable(body, slot, race, yas))))
+                     .OfType<SupportedBodies.Body>()
+                     .Where(t => t.Sizes.Any(s => s.Name.Length > 0))
+                     .Distinct()
+                     .ToList();
+        if (tables.Count == 0)
+        {
+            error = $"--made-on-size {given}: Proteus knows no named sizes of {body.Name}";
+            return null;
+        }
+        if (tables.Any(t => SupportedBodies.SizeNamed(given, t) != null)) return given;
+        var names = tables.SelectMany(t => t.Sizes).Select(s => s.Name).Where(n => n.Length > 0)
+                          .Distinct(StringComparer.OrdinalIgnoreCase);
+        error = $"--made-on-size {given} is no size of {body.Name}; one of: {string.Join(", ", names)}";
+        return null;
     }
 
     /// <summary>
@@ -162,7 +196,7 @@ internal static class SizeSetBatch
             // this mod. Said as "unexpected", with the exception, which the log has in full.
             inputs.Log.Error(e, "[Proteus] size set: {0} stopped", inputs.ModRoot);
             return new Outcome(inputs.Keys, "unexpected", $"{e.GetType().Name}: {e.Message}", null, false, [], [],
-                               total.Elapsed.TotalSeconds, 0, 0);
+                               total.Elapsed.TotalSeconds, 0, 0, inputs.MadeOn, inputs.MadeOnSize);
         }
     }
 
@@ -171,7 +205,8 @@ internal static class SizeSetBatch
     {
         string root = inputs.ModRoot;
         Outcome Refused(string code, string why, IReadOnlyList<string>? keys = null)
-            => new(keys ?? inputs.Keys, code, why, null, false, [], [], total.Elapsed.TotalSeconds, 0, 0, inputs.MadeOn);
+            => new(keys ?? inputs.Keys, code, why, null, false, [], [], total.Elapsed.TotalSeconds, 0, 0, inputs.MadeOn,
+                   inputs.MadeOnSize);
         if (!PenumbraModMeta.HasReadableManifest(root))
             return Refused("manifest-unreadable", $"{PenumbraModMeta.MetaFile} could not be read");
         if (PenumbraModMeta.ReadFileVersion(root) is var version && version < PenumbraModMeta.LegacyFileVersion)
@@ -206,7 +241,7 @@ internal static class SizeSetBatch
             SizeSetRefit.SayEndsLeftOut(runLog, endsLeftOut);
             SizeSetRefit.NoPieces(runLog);
             return new Outcome(keys, null, null, null, false, bodyMods, missing, total.Elapsed.TotalSeconds, scanSeconds, 0,
-                               inputs.MadeOn);
+                               inputs.MadeOn, inputs.MadeOnSize);
         }
 
         // ── a v3 work copy becomes v4, now that there is something to write ──
@@ -236,7 +271,7 @@ internal static class SizeSetBatch
             cancelled = true;
         }
         return new Outcome(keys, null, null, migrated, cancelled, bodyMods, missing, total.Elapsed.TotalSeconds,
-                           scanSeconds, migrateSeconds, inputs.MadeOn);
+                           scanSeconds, migrateSeconds, inputs.MadeOn, inputs.MadeOnSize);
     }
 
     private static SizeSetRefit.Request Request(Inputs inputs, IReadOnlyList<string> keys, IReadOnlyList<BodyModIndex.Entry> bodies)
@@ -250,7 +285,7 @@ internal static class SizeSetBatch
             : null;
         return new SizeSetRefit.Request(inputs.ModRoot, keys, Yas: true, Remake: false, bodies, inputs.ReadGameFile,
                                         inputs.Ends, race => gameBodies.GetValueOrDefault(race), Piercings: false, across,
-                                        inputs.MadeOn);
+                                        inputs.MadeOn, MadeOnSize: inputs.MadeOn != null ? inputs.MadeOnSize : null);
     }
 
     /// <summary>

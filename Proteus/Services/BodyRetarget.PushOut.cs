@@ -580,6 +580,13 @@ internal static partial class BodyRetarget
         /// <summary>Where node <paramref name="n"/> stands now.</summary>
         public Vector3 At(int n, Vec3[] nodeDelta) => Placed(sets, nodeDelta, n);
 
+        /// <summary>The longest edge of a face where it stands now (see <see cref="ClearFaceCap(float)"/>).</summary>
+        public float LongestEdge((int A, int B, int C, bool EdgeA, bool EdgeB, bool EdgeC) face, Vec3[] nodeDelta)
+        {
+            Vector3 a = At(face.A, nodeDelta), b = At(face.B, nodeDelta), c = At(face.C, nodeDelta);
+            return MathF.Max(Vector3.Distance(a, b), MathF.Max(Vector3.Distance(b, c), Vector3.Distance(c, a)));
+        }
+
         /// <summary>Where node <paramref name="n"/> stands with <paramref name="delta"/> applied.</summary>
         public Vector3 AtWith(int n, Vec3 delta)
             => new(sets.NodeAt[n].X + delta.X, sets.NodeAt[n].Y + delta.Y, sets.NodeAt[n].Z + delta.Z);
@@ -625,6 +632,21 @@ internal static partial class BodyRetarget
             float standoff = clearBody ? Clearance
                            : MathF.Min(Clearance, MathF.Min(authored[face.A], MathF.Min(authored[face.B], authored[face.C])));
             return (depth + standoff, outward);
+        }
+
+        /// <summary>
+        /// How far each corner of the face has to go out for the drawn skin to stand <paramref name="standoff"/> behind it,
+        /// which way is out, and the skin's raw depth through it (positive: out through the face); no push when no skin is
+        /// under it or it already stands that far off (the knee standoff, see <see cref="KneeFaces"/>).
+        /// </summary>
+        public (float Push, Vector3 Outward, float RawDepth) NeedOff((int A, int B, int C, bool EdgeA, bool EdgeB, bool EdgeC) face,
+                                                                    Vec3[] nodeDelta, float standoff)
+        {
+            var (depth, outward) = Through(drawn, Placed(sets, nodeDelta, face.A), Placed(sets, nodeDelta, face.B),
+                                           Placed(sets, nodeDelta, face.C), face.EdgeA, face.EdgeB, face.EdgeC);
+            if (outward == default) return (0f, default, 0f);
+            float push = depth + standoff;
+            return push <= SettleTolerance ? (0f, default, depth) : (push, outward, depth);
         }
 
         // The skin's points, bucketed so a face only looks at the skin near it.
@@ -1043,11 +1065,60 @@ internal static partial class BodyRetarget
     /// faces. Chasing it pushed the rim out by up to 20 mm — "Sirius" refitted to Neolithe S had cloth movement over the
     /// top of the cups 13 mm out of line with its neighbours (5.9 without the pass), onto Rue+ Large 19: the jagged top
     /// edge of the cups in game, back again after the layer guard.
+    /// <para/>
+    /// The floor of <see cref="ClearFaceCap"/>: a COARSE face sags deeper than this between its corners, by about the
+    /// sagitta of its longest edge over the body's curve (see <see cref="ClearFaceSagRadius"/>).
     /// </summary>
     internal const float ClearFaceDeepest = 0.002f;
 
-    /// <summary>The most <see cref="ClearFaces"/> moves any one node in all, over every round (3 mm).</summary>
+    /// <summary>The most <see cref="ClearFaces"/> moves any one node in all, over every round, for a face at the
+    /// <see cref="ClearFaceDeepest"/> floor (3 mm); a coarser face's own budget is <see cref="ClearFaceBudget"/>.</summary>
     internal const float ClearFaceMost = 0.003f;
+
+    /// <summary>
+    /// The most any face may ask of <see cref="ClearFaces"/>, however coarse (7 mm): under what the face test can read
+    /// (it sees skin no deeper than <see cref="ClearDepth"/>, 8 mm, through a face, and a push adds the clearance), so a
+    /// face the skin is deeper through than it can be measured is refused as too deep rather than chased round by round
+    /// as each lift brings deeper skin into view. Starlight's stockings asked at most 5.7 mm.
+    /// </summary>
+    internal const float ClearFaceSagMax = 0.007f;
+
+    /// <summary>
+    /// The curve a coarse face's sag is read against (50 mm): <see cref="ClearFaceCap"/> lets a face ask for L²/8r, the
+    /// sagitta of its longest edge L over a curve of this radius. An empirical fit to the sag measured at coarse faces'
+    /// edge midpoints, not a body radius — the deepest point of a well-shaped face is its middle, which sags a third more.
+    /// <para/>
+    /// Measured on "Starlight"'s Valentione Skirt, whose stockings are drawn in faces 40-80 mm across over the author's
+    /// equally coarse skin (Tight&amp;Firm Gen2 Large): refitted onto rounder, finer bodies the skin came up through the
+    /// middle of the faces 2-6 mm while every corner stood clear. Skin standing through the stockings, Tre Medium 658
+    /// points, YAB Skull Crushers 508, Neolithe M 215 — every one of the twelve sizes clipped in game. A face of 20 mm
+    /// or less asks no more than the old 2 mm at any radius down to 25.5 mm, so garments drawn finer are untouched.
+    /// </summary>
+    internal const float ClearFaceSagRadius = 0.05f;
+
+    /// <summary>
+    /// How deep the skin may be through a face whose longest edge is <paramref name="longestEdge"/> for
+    /// <see cref="ClearFaces"/> to lift it: max(<see cref="ClearFaceDeepest"/>, min(<see cref="ClearFaceSagMax"/>,
+    /// L²/(8·<see cref="ClearFaceSagRadius"/>))). The floor is returned as the constant itself whenever the sag does not
+    /// pass it, so a fine face takes exactly the old cap and budget, bit for bit.
+    /// </summary>
+    internal static float ClearFaceCap(float longestEdge) => ClearFaceCap(longestEdge, ClearFaceSagRadius);
+
+    /// <summary><see cref="ClearFaceCap(float)"/> read against a given curve (tests).</summary>
+    internal static float ClearFaceCap(float longestEdge, float radius)
+    {
+        float sag = longestEdge * longestEdge / (8f * radius);
+        if (!(sag > ClearFaceDeepest)) return ClearFaceDeepest;
+        return MathF.Min(ClearFaceSagMax, sag);
+    }
+
+    /// <summary>
+    /// How far in all, over every round, a corner pushed for a face whose cap is <paramref name="cap"/> may be moved:
+    /// <see cref="ClearFaceMost"/> exactly for the floor, else the cap plus the same 1 mm of headroom. Per face, not per
+    /// node: a fine face beside a coarse one never takes a shared corner past 3 mm on its own account.
+    /// </summary>
+    internal static float ClearFaceBudget(float cap)
+        => cap == ClearFaceDeepest ? ClearFaceMost : cap + (ClearFaceMost - ClearFaceDeepest);
 
     /// <summary>
     /// How far off the underside of the breast <see cref="LiftUnderbust"/> holds the cloth, whether or not the skin is
@@ -1377,10 +1448,22 @@ internal static partial class BodyRetarget
     /// <returns>How many nodes it pushed that nothing before it had.</returns>
     internal static int ClearFaces(FaceCheck check, Vec3[] nodeDelta, float[] pushedBy, ref float worst,
                                    bool[]? stay = null)
+        => ClearFaces(check, nodeDelta, pushedBy, ref worst, stay, null, out _);
+
+    /// <inheritdoc cref="ClearFaces(FaceCheck, Vec3[], float[], ref float, bool[])"/>
+    /// <param name="goal">A second, opt-in pass (the knee standoff): only these faces, in every round; each asked to stand
+    /// its standoff off the skin rather than to clear it; left as too deep when the skin's raw depth through it (the
+    /// standoff not added) is past its <see cref="ClearFaceCap(float)"/>; every corner within the goal's budget. Null: the
+    /// face settle as it always ran.</param>
+    /// <param name="tally">With a goal, the distinct nodes the pass moved and its largest move of one.</param>
+    internal static int ClearFaces(FaceCheck check, Vec3[] nodeDelta, float[] pushedBy, ref float worst,
+                                   bool[]? stay, FaceGoal? goal, out KneeTally tally)
     {
+        string tag = goal == null ? "" : "knee-";
         int count = pushedBy.Length;
         var need = new float[count];
         var dir = new Vector3[count];
+        var budgetOf = new float[count];   // the budget of the face that set need[n] this round
         var held = stay != null ? (bool[])stay.Clone() : new bool[count];
         var cleared = new float[count];
         var touched = new List<int>();
@@ -1391,7 +1474,8 @@ internal static partial class BodyRetarget
         for (int t = 0; t < check.Tris.Count; t++) foldedBefore[t] = check.TurnedOver(t, nodeDelta);
 
         var candidates = new HashSet<int>();
-        for (int f = 0; f < check.Faces.Count; f++) candidates.Add(f);
+        if (goal != null) candidates.UnionWith(goal.Faces);
+        else for (int f = 0; f < check.Faces.Count; f++) candidates.Add(f);
 
         for (int round = 0; round < ClearFaceRounds && candidates.Count > 0; round++)
         {
@@ -1400,23 +1484,43 @@ internal static partial class BodyRetarget
             foreach (int f in candidates)
             {
                 var face = check.Faces[f];
-                var (push, outward) = check.Need(face, nodeDelta, SettleTolerance);
-                if (push <= 0f || push > ClearFaceDeepest)   // not sag: see ClearFaceDeepest
+                float push, cap, budget;
+                Vector3 outward;
+                bool tooDeep;
+                if (goal == null)
                 {
-                    FaceTrace.Value?.Invoke(Sorted(face.A, face.B, face.C), push <= 0f ? "clear" : "too-deep");
+                    (push, outward) = check.Need(face, nodeDelta, SettleTolerance);
+                    // How deep a face this coarse may sag: see ClearFaceCap.
+                    cap = Tuned.NoCoarseSag ? ClearFaceDeepest : ClearFaceCap(check.LongestEdge(face, nodeDelta));
+                    budget = ClearFaceBudget(cap);
+                    tooDeep = push > cap;   // not sag: see ClearFaceDeepest
+                }
+                else
+                {
+                    // Held off by the standoff; too deep only by the skin's own depth through it, never the standoff added.
+                    float raw;
+                    (push, outward, raw) = check.NeedOff(face, nodeDelta, goal.Standoff);
+                    cap = ClearFaceCap(check.LongestEdge(face, nodeDelta));
+                    budget = goal.Budget;
+                    tooDeep = raw > cap;
+                }
+                if (push <= 0f || tooDeep)
+                {
+                    FaceTrace.Value?.Invoke(Sorted(face.A, face.B, face.C), tag + (push <= 0f ? "clear" : "too-deep"));
                     continue;
                 }
-                FaceTrace.Value?.Invoke(Sorted(face.A, face.B, face.C), "pushed");
+                FaceTrace.Value?.Invoke(Sorted(face.A, face.B, face.C), tag + "pushed");
                 foreach (int n in new[] { face.A, face.B, face.C })
                 {
-                    if (held[n]) { FaceTrace.Value?.Invoke(Sorted(face.A, face.B, face.C), "held"); continue; }
-                    // Never more than ClearFaceMost in all, over every round.
-                    float allowed = MathF.Min(push, ClearFaceMost - cleared[n]);
-                    if (allowed <= 0f) { FaceTrace.Value?.Invoke(Sorted(face.A, face.B, face.C), "capped"); continue; }
+                    if (held[n]) { FaceTrace.Value?.Invoke(Sorted(face.A, face.B, face.C), tag + "held"); continue; }
+                    // Never more than this face's budget in all, over every round (see ClearFaceBudget).
+                    float allowed = MathF.Min(push, budget - cleared[n]);
+                    if (allowed <= 0f) { FaceTrace.Value?.Invoke(Sorted(face.A, face.B, face.C), tag + "capped"); continue; }
                     if (need[n] == 0f) touched.Add(n);
                     if (allowed <= need[n]) continue;
                     need[n] = allowed;
                     dir[n] = outward;
+                    budgetOf[n] = budget;
                 }
             }
             if (touched.Count == 0) break;
@@ -1430,11 +1534,12 @@ internal static partial class BodyRetarget
             {
                 int n = touched[i], p = check.WallPartner[n];
                 if (p < 0 || held[p]) continue;
-                float carried = MathF.Min(need[n], ClearFaceMost - cleared[p]);
+                float carried = MathF.Min(need[n], budgetOf[n] - cleared[p]);
                 if (carried <= need[p]) continue;
                 if (need[p] == 0f) touched.Add(p);
                 need[p] = carried;
                 dir[p] = dir[n];
+                budgetOf[p] = budgetOf[n];
             }
 
             // How deep the skin is through each triangle beside a push that nothing would lift again, before the push.
@@ -1487,9 +1592,9 @@ internal static partial class BodyRetarget
                     if (FaceTrace.Value is { } traceGuard)
                     {
                         foreach (int f in check.FacesOf[n])
-                            traceGuard(Sorted(check.Faces[f].A, check.Faces[f].B, check.Faces[f].C), "layer-guard");
+                            traceGuard(Sorted(check.Faces[f].A, check.Faces[f].B, check.Faces[f].C), tag + "layer-guard");
                         var (xa, xb, xc) = check.Tris[crossed];
-                        traceGuard(Sorted(xa, xb, xc), "crossed-by:" + n);
+                        traceGuard(Sorted(xa, xb, xc), tag + "crossed-by:" + n);
                     }
                 }
 
@@ -1512,7 +1617,7 @@ internal static partial class BodyRetarget
                             if (FaceTrace.Value is { } traceBack)
                                 foreach (int f in check.FacesOf[m])
                                     traceBack(Sorted(check.Faces[f].A, check.Faces[f].B, check.Faces[f].C),
-                                              folds ? "turned-over" : "sinks");
+                                              tag + (folds ? "turned-over" : "sinks"));
                         }
                     }
                 }
@@ -1526,9 +1631,16 @@ internal static partial class BodyRetarget
                 pushedBy[n] += need[n];
                 cleared[n] += need[n];
                 if (pushedBy[n] > worst) worst = pushedBy[n];
-                foreach (int f in check.FacesOf[n]) candidates.Add(f);
+                foreach (int f in check.FacesOf[n]) if (goal == null || goal.Faces.Contains(f)) candidates.Add(f);
             }
         }
+        // The pass's own tally (never newly, which skips nodes an earlier pass pushed, nor the shared worst).
+        int moved = 0;
+        float most = 0f;
+        if (goal != null)
+            for (int n = 0; n < count; n++)
+                if (cleared[n] > 1e-5f) { moved++; most = MathF.Max(most, cleared[n]); }
+        tally = new KneeTally(moved, most);
         return newly;
     }
 

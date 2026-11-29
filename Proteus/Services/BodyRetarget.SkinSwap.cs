@@ -73,11 +73,20 @@ internal static partial class BodyRetarget
     /// otherwise show (see <see cref="TuckSeeReach"/>); none of them is counted in <paramref name="Opened"/>.</param>
     /// <param name="Spanned">Of <paramref name="Added"/>, triangles a slot the garment only reaches onto drew in the open
     /// inside the author's own skin, which the cut had left out (see <see cref="GrowSpannedOpenSkin"/>).</param>
+    /// <param name="Switched">Triangles of the new body's genitals written as copies under the garment's switch sets,
+    /// every copy counted (see <see cref="Bulge.GenitalSwitches"/>).</param>
+    /// <param name="SwitchFringe">Triangles of a submesh the new body's genitals are merged into with some but not all
+    /// corners on them, left untagged.</param>
+    /// <param name="SwitchCopies">Submeshes the writer emitted as switched copies.</param>
+    /// <param name="HostSetSubmeshes">The garment's own submeshes in the meshes the rebuild keeps whose tags hold a whole
+    /// switch set — what the rebuilt model holds besides the copies.</param>
     internal readonly record struct SwapReport(int Removed, int Added, int Kept, int LostShapes,
                                                int Reweighted = 0, int Trimmed = 0, int ExtrasDropped = 0,
                                                int Unplaced = 0, int Posed = 0, int Cut = 0, int Slotted = 0,
                                                int Adorned = 0, int Tucked = 0, int TuckUnread = 0, int Opened = 0,
-                                               int Smallclothes = 0, int SeenInto = 0, int Spanned = 0);
+                                               int Smallclothes = 0, int SeenInto = 0, int Spanned = 0,
+                                               int Switched = 0, int SwitchFringe = 0, int SwitchCopies = 0,
+                                               int HostSetSubmeshes = 0);
 
     /// <summary>
     /// Swap the garment's skin for the new body's, one body slot at a time: every skin mesh of the garment that belongs
@@ -141,6 +150,9 @@ internal static partial class BodyRetarget
     /// <param name="carryPubes">Bring the new body's pubes in with its skin (see <see cref="IsBodyPubeMaterial"/>), on
     /// skin it draws and no cloth covers; the garment's own body-family pubes of a material that came in give way to them.
     /// Off, the default, carries none and leaves the garment's own as they were.</param>
+    /// <param name="genitalSwitches">By slot, the garment's own penis switch sets (see <see cref="Bulge.GenitalSwitches"/>):
+    /// that slot's new genitals, and the piercings on them, are written once per set, each copy tagged so. Null for none.</param>
+    /// <param name="switchLog">Where a slot whose switches could not be written says why.</param>
     /// <returns>The rebuilt model, or null when there was nothing to change.</returns>
     internal static byte[]? Rebuild(byte[] garment, IReadOnlyList<SlotPair> pairs, bool swapSkin, WeightPlan? weights,
                                     out SwapReport report, bool cutHidden = true, bool acrossBodies = false,
@@ -148,7 +160,9 @@ internal static partial class BodyRetarget
                                     bool carryPiercings = false, IReadOnlySet<int>? parted = null,
                                     bool seeInside = false, bool openSkin = false,
                                     IReadOnlySet<string>? swappedSkinTags = null,
-                                    Dictionary<string, int>? addedBySlot = null, bool carryPubes = false)
+                                    Dictionary<string, int>? addedBySlot = null, bool carryPubes = false,
+                                    IReadOnlyDictionary<string, IReadOnlyList<IReadOnlySet<string>>>? genitalSwitches = null,
+                                    Action<string>? switchLog = null)
     {
         report = default;
         var swappable = swapSkin ? pairs.Where(p => p.Swaps).ToList() : [];
@@ -359,6 +373,67 @@ internal static partial class BodyRetarget
                 if (carriedPubes.Contains(PubeFileName(material)) && dropped.Add(mesh)) extras += tris;
         }
 
+        // The garment's own penis switches, given to each slot's new genitals (see Bulge.GenitalSwitches). Read after the
+        // block above, the last that adds to `dropped`: the garment's submeshes still holding a whole set after the rebuild
+        // are those in the meshes it keeps, and Plan's read-back counts them beside the copies.
+        var switchesOf = new Dictionary<int, (IReadOnlyList<IReadOnlySet<string>> Sets, Bulge.GenitalParts.Reading Reading,
+                                              XivLiveMesh.SkinnedMesh? Skin)>();
+        int hostSetParts = 0;
+        if (genitalSwitches is { Count: > 0 })
+        {
+            foreach (int s in claimedBy.OrderBy(s => s))
+            {
+                if (!genitalSwitches.TryGetValue(swappable[s].Slot, out var sets) || sets.Count == 0) continue;
+                string slot = swappable[s].Slot;
+                // The garment's switched pieces must go with its skin: kept, both penises would draw.
+                bool keptPiece = model.Parts.Any(p => p.Island < 0 && SecondSkinWriter.IsBodySkinMaterial(p.Material)
+                                                      && !dropped.Contains(p.Mesh)
+                                                      && sets.Any(set => set.IsSubsetOf(Bulge.GenitalSwitches.Names(model, p.AttributeMask))));
+                if (keptPiece)
+                {
+                    switchLog?.Invoke($"genital switches: {slot} left as today — the garment's switched pieces stay in a skin mesh this refit keeps");
+                    continue;
+                }
+                if (sets.Any(set => set.Any(n => !model.AttributeNames.Contains(n))))
+                {
+                    switchLog?.Invoke($"genital switches: {slot} left as today — a tag has no attribute slot");
+                    continue;
+                }
+                var targetSkin = ModelSkinReader.Read(swappable[s].TargetModel!, null, null);
+                if (targetSkin == null || Bulge.GenitalParts.Read(swappable[s].Target, targetSkin) is not { Penis: true, Genitals.Count: > 0 } reading)
+                    continue;   // no penis comes in: nothing to switch (a flat crotch piece switched off would be a hole)
+                switchesOf[s] = (sets, reading, targetSkin);
+            }
+            if (switchesOf.Count > 0)
+            {
+                var keptMeshes = model.Parts.Select(p => p.Mesh).Where(m => !dropped.Contains(m)).ToHashSet();
+                hostSetParts = Bulge.GenitalSwitches.CountSetParts(model, keptMeshes,
+                                                                   switchesOf.Values.SelectMany(v => v.Sets).ToList());
+            }
+        }
+        int switchFringe = 0;
+        IReadOnlyList<SubmeshSwitch>? SwitchesFor(int s, Func<string, bool> keep)
+        {
+            if (!switchesOf.TryGetValue(s, out var sw)) return null;
+            var specs = Bulge.GenitalSwitches.For(swappable[s].Target, sw.Skin, sw.Reading, sw.Sets, keep, out int fringe, out _);
+            // The switches name the new body's file's submeshes and triangle ordinals; the body drawn may be that file with its
+            // skin pulled back to the author's edge (PullToEdge), which moves positions only. Held to that: a body drawn with
+            // its submeshes changed fails here, and Plan rebuilds without switches.
+            if (!ReferenceEquals(bodyOf[s], swappable[s].TargetModel) && specs.Count > 0)
+            {
+                var drawn = ModelPartReader.Read(bodyOf[s]) ?? throw new InvalidOperationException("the body drawn cannot be read");
+                foreach (var spec in specs)
+                {
+                    var was = swappable[s].Target.Parts.First(p => p.Island < 0 && p.Mesh == spec.Mesh && p.Submesh == spec.Submesh);
+                    var now = drawn.Parts.FirstOrDefault(p => p.Island < 0 && p.Mesh == spec.Mesh && p.Submesh == spec.Submesh);
+                    if (now == null || !now.Ordinals.AsSpan().SequenceEqual(was.Ordinals))
+                        throw new InvalidOperationException("the new body's genitals are not where its file has them in the body drawn");
+                }
+            }
+            switchFringe += fringe;
+            return specs.Count > 0 ? specs : null;
+        }
+
         // One layer per slot whose skin came out: its body's skin meshes, under the right skin material.
         var layers = claimedBy.OrderBy(s => s).Select(s => new SecondSkinLayer
         {
@@ -373,7 +448,8 @@ internal static partial class BodyRetarget
             Geometry = [new ContentGeometry(bodyOf[s], SecondSkinWriter.IsBodySkinMaterial,
                                             HiddenAttributes: swappable[s].TargetHidden,
                                             DropVariantAttributes: true, DrawOnly: cuts[s],
-                                            DropAttributes: SkinTagsDropped(swappable[s], swappedSkinTags))],
+                                            DropAttributes: SkinTagsDropped(swappable[s], swappedSkinTags),
+                                            Switches: SwitchesFor(s, SecondSkinWriter.IsBodySkinMaterial))],
         }).ToList();
         // The new body's smallclothes, where it draws them in place of skin: each a layer of its own, under the garment's
         // own name for the copy of its material the save publishes (see ReadySmallclothes), cut as its skin is.
@@ -387,7 +463,8 @@ internal static partial class BodyRetarget
                     Geometry = [new ContentGeometry(bodyOf[s], m => string.Equals(m, bodyMaterial, StringComparison.Ordinal),
                                                     HiddenAttributes: swappable[s].TargetHidden,
                                                     DropVariantAttributes: true, DrawOnly: cuts[s],
-                                                    DropAttributes: swappable[s].TargetSwitched)],
+                                                    DropAttributes: swappable[s].TargetSwitched,
+                                                    Switches: SwitchesFor(s, m => string.Equals(m, bodyMaterial, StringComparison.Ordinal)))],
                 });
                 smallclothesTris += swappable[s].Target.Parts
                     .Where(p => p.Island < 0 && string.Equals(p.Material, bodyMaterial, StringComparison.Ordinal))
@@ -403,7 +480,8 @@ internal static partial class BodyRetarget
                     MaterialName = material,
                     Geometry = [new ContentGeometry(bodyOf[s], m => string.Equals(m, material, StringComparison.Ordinal),
                                                     HiddenAttributes: swappable[s].TargetHidden,
-                                                    DropVariantAttributes: true, DrawOnly: cuts[s])],
+                                                    DropVariantAttributes: true, DrawOnly: cuts[s],
+                                                    Switches: SwitchesFor(s, m => string.Equals(m, material, StringComparison.Ordinal)))],
                 });
         var reskinned = new SecondSkinWriter.ReskinReport();
         var rebuilt = SecondSkinWriter.Build(Array.Empty<SecondSkinWriter.SourceSpec>(), layers, garment, out _,
@@ -417,7 +495,8 @@ internal static partial class BodyRetarget
         report = new SwapReport(removed, keptTris, kept, SecondSkinWriter.Parse(garment).Shapes.Count,
                                 weights?.Reweighted ?? 0, weights?.Trimmed ?? 0, extras, reskinned.Dropped, posed,
                                 cutTris, reskinned.Trimmed, adorned, tuckedTris, tuckUnreadSlots, openedTris,
-                                smallclothesTris, seenIntoTris, spannedTris);
+                                smallclothesTris, seenIntoTris, spannedTris, reskinned.SwitchTriangles, switchFringe,
+                                reskinned.SwitchCopies, reskinned.SwitchCopies > 0 ? hostSetParts : 0);
         if (addedBySlot != null)
             foreach (int s in claimedBy)
                 addedBySlot[swappable[s].Slot] = addedBySlot.GetValueOrDefault(swappable[s].Slot) + addedBy.GetValueOrDefault(s);
@@ -505,10 +584,28 @@ internal static partial class BodyRetarget
         var baseOf = new Dictionary<int, int>();
         foreach (var span in parts.MeshSpans) baseOf[span.Mesh] = span.BaseVertex;
 
+        // What the author's skin covers, by the chord rule (Covers); what the cut keeps and draws (drawnBy) also takes in
+        // the skin the author pressed in under a band (PressedUnder). The tuck and the open skin are told what the cut
+        // drew — drawnBy — so a triangle kept for a pressed corner is never counted as newly drawn again.
         var covered = new bool[parts.Positions.Length / 3];
+        var drawnBy = new bool[covered.Length];
+        var normals = Tuned.NoPressedSkinCut ? null : SkinVertexNormals(parts);
+        var onBody = normals == null ? null : new BodySurface(parts, BodySurface.CellFor(MeanEdgeOf(parts)));
+        var standsOff = new Dictionary<int, float>();
+        float Pressed(int laid)
+        {
+            if (standsOff.TryGetValue(laid, out float known)) return known;
+            var q = drawn.PositionOf(laid);
+            // Into the new body only (behind its surface); a corner with no body near reads as not pressed.
+            return standsOff[laid] = onBody!.Nearest(q, CutSagMax, out var h) && Vector3.Dot(q - h.Point, h.Normal) < 0f
+                ? h.Distance : 0f;
+        }
         foreach (int v in parts.Parts.Where(p => p.Island < 0 && SecondSkinWriter.IsBodySkinMaterial(p.Material))
                                      .SelectMany(p => p.Triangles).Distinct())
+        {
             covered[v] = Covers(drawn, At(parts, v), edges);
+            drawnBy[v] = covered[v] || (normals != null && PressedUnder(drawn, At(parts, v), normals[v], edges, Pressed));
+        }
 
         var sets = new Dictionary<int, HashSet<ushort>>();
         var drawnCorners = new HashSet<int>();
@@ -530,9 +627,9 @@ internal static partial class BodyRetarget
                 // every corner of one fell under a strap — cut, with its middle in the open between them. Kept when
                 // its middle or an edge's lies on the author's skin with no cloth crowding it there: under cloth (the
                 // Pioneer's Bottoms' coarse hem) the triangle and the ones around its corners came through the hem.
-                bool inside = !covered[a] && !covered[b] && !covered[c] && !Tuned.NoCutInside
+                bool inside = !drawnBy[a] && !drawnBy[b] && !drawnBy[c] && !Tuned.NoCutInside
                            && OpenInside(drawn, edges, cloth, parts, a, b, c);
-                if (!covered[a] && !covered[b] && !covered[c] && !inside) { cut++; continue; }
+                if (!drawnBy[a] && !drawnBy[b] && !drawnBy[c] && !inside) { cut++; continue; }
                 kept++;
                 // The emit loop reads MESH-LOCAL indices, which is what the file stores. A triangle kept for its inside
                 // has no corner the author drew, and the writer draws a triangle only for a corner in the set.
@@ -552,7 +649,7 @@ internal static partial class BodyRetarget
         {
             // Never on a slot the tuck runs on: the tuck draws open skin by its own rule, and its snapshot of the author's
             // cut below would take this skin for the author's.
-            var (spannedSets, spannedTris) = GrowSpannedOpenSkin(drawn, edges, cloth, parts, covered, keptTris, movedAt,
+            var (spannedSets, spannedTris) = GrowSpannedOpenSkin(drawn, edges, cloth, parts, drawnBy, keptTris, movedAt,
                                                                  baseOf);
             if (spannedTris > 0)
             {
@@ -569,7 +666,7 @@ internal static partial class BodyRetarget
         }
         if (!tuck) return sets;
 
-        var (grown, added, open, seen, unread) = TuckUnderCloth(drawn, cloth, body, parts, covered, keptTris, movedAt,
+        var (grown, added, open, seen, unread) = TuckUnderCloth(drawn, cloth, body, parts, drawnBy, keptTris, movedAt,
                                                                 baseOf, edges, seeInside);
         tuckUnread = unread;
         if (added == 0) return sets;
@@ -588,7 +685,7 @@ internal static partial class BodyRetarget
 
         void Keep(HashSet<ushort> set, int v, int bv, bool always)
         {
-            if ((covered[v] || always) && v - bv is >= 0 and <= ushort.MaxValue) set.Add((ushort)(v - bv));
+            if ((drawnBy[v] || always) && v - bv is >= 0 and <= ushort.MaxValue) set.Add((ushort)(v - bv));
         }
     }
 
@@ -604,6 +701,94 @@ internal static partial class BodyRetarget
         var normal = NormalAt(parts, a) + NormalAt(parts, b) + NormalAt(parts, c);
         bool Open(Vector3 p) => Covers(drawn, p, edges) && !cloth.Crowds(p, normal);
         return Open((pa + pb + pc) / 3f) || Open((pa + pb) * 0.5f) || Open((pb + pc) * 0.5f) || Open((pc + pa) * 0.5f);
+    }
+
+    /// <summary>
+    /// How squarely the author's laid skin must face the way a body vertex does for <see cref="PressedUnder"/> to count
+    /// it (cosine 0.5, 60°): the skin of the other thigh, as near across the gap between the legs, faces the other way.
+    /// </summary>
+    internal const float PressedSkinFacing = 0.5f;
+
+    /// <summary>
+    /// How far into the new body (behind its surface) a corner of the author's laid skin must stand for
+    /// <see cref="PressedUnder"/> to read the triangle as pressed in (2 mm): laid skin sits on the new body, save where the author pressed it in further than
+    /// the lay reaches — Starlight's stocking crease, 7-8 mm inside the rounder thighs. A triangle whose corners all sit
+    /// on the body spans the body's own detail, which the author never drew over.
+    /// </summary>
+    internal const float PressedCornerOff = 0.002f;
+
+    /// <summary>
+    /// Whether the author's laid skin draws over a body vertex <see cref="Covers"/> rejects, because the author pressed
+    /// that skin in: the nearest laid skin within <see cref="CutSagMax"/> lands inside one of its triangles or on an edge
+    /// two of them share (<see cref="ChordUnder"/>, never the author's own edge or a corner, so a cut the author made
+    /// stands); that triangle touches none of the author's edge; a corner of it stands at least
+    /// <see cref="PressedCornerOff"/> into the new body, far enough that the gap left over is within the chord rule; the
+    /// new body stands out through it, not behind it; and it faces the vertex's way (<see cref="PressedSkinFacing"/>).
+    /// <para/>
+    /// "Starlight"'s Valentione Skirt presses the thighs in under its stocking band, in coarse skin (chords 29-35 mm).
+    /// Laid onto a rounder body that skin sat 7-8 mm inside it, past the chord rule's 20% of the chord, and the cut took
+    /// the new body's skin out at the front of the thighs (Tre), the hip sides (YAB Skull Crushers) and the inner thigh
+    /// (Neolithe M) though the author's skin there was whole. A zero normal on either side gives the old rule.
+    /// </summary>
+    /// <param name="drawn">The author's skin, laid onto the new body.</param>
+    /// <param name="p">The body vertex.</param>
+    /// <param name="normal">Its normal (see <see cref="SkinVertexNormals"/>); zero for none.</param>
+    /// <param name="edges">Which of <paramref name="drawn"/>'s edges two of its triangles share.</param>
+    /// <param name="standsOff">How far a vertex of <paramref name="drawn"/> stands into the new body, behind its surface
+    /// (metres; 0 on it, outside it, or with no body near).</param>
+    internal static bool PressedUnder(BodySurface drawn, Vector3 p, Vector3 normal, SkinEdges? edges, Func<int, float> standsOff)
+    {
+        if (normal.LengthSquared() <= 1e-12f) return false;
+        if (!drawn.Nearest(p, CutSagMax, out var hit) || ChordUnder(drawn, hit, edges) is not float chord) return false;
+        // A reshape inside the author's skin, never at its edge: a triangle with a corner on the author's own edge is the
+        // rim of a cut — Tre's crotch, inside the skirt's crotch hole, landed on the inner thighs' rim triangles.
+        if (edges == null || edges.OnBoundary(hit.A) || edges.OnBoundary(hit.B) || edges.OnBoundary(hit.C)) return false;
+        // No direction the author gave: a triangle whose corners carry no normal of their own is not judged by its faces.
+        if (drawn.NormalOf(hit.A).LengthSquared() <= 1e-12f && drawn.NormalOf(hit.B).LengthSquared() <= 1e-12f
+            && drawn.NormalOf(hit.C).LengthSquared() <= 1e-12f) return false;
+        // The author's skin itself pressed in, and pressed far enough to explain the gap: what is left once the press is
+        // taken off is within the chord rule. Not a chord laid over the new body's own detail (every corner on the body),
+        // nor skin a little off it reaching across to detail further away — the skirt's crotch on Rue, YAB and Neolithe,
+        // the new body's genitals 10-12 mm from inner-thigh skin pressed 2-4 mm, inside the author's crotch cut.
+        float press = MathF.Max(standsOff(hit.A), MathF.Max(standsOff(hit.B), standsOff(hit.C)));
+        if (press < PressedCornerOff || hit.Distance - press > MathF.Min(CutSagMax, CutSagShare * chord)) return false;
+        var laidNormal = Vector3.Normalize(hit.Normal);
+        // The new body standing out through the author's skin, not tucked behind it: under the skirt's crotch the skin
+        // faces down and the new body's genitals sat 10 mm above it, inside — the author's cut.
+        if (Vector3.Dot(p - hit.Point, laidNormal) <= 0f) return false;
+        return Vector3.Dot(laidNormal, Vector3.Normalize(normal)) >= PressedSkinFacing;
+    }
+
+    /// <summary>
+    /// Per vertex of a body model, its normal on the skin: its own, or — where the file has none — the sum of its skin
+    /// triangles' faces; zero where neither gives a direction (and for every vertex off the skin).
+    /// </summary>
+    internal static Vector3[] SkinVertexNormals(ModelParts parts)
+    {
+        int vc = parts.Positions.Length / 3;
+        var faceSum = new Vector3[vc];
+        foreach (var part in parts.Parts)
+        {
+            if (part.Island >= 0 || !SecondSkinWriter.IsBodySkinMaterial(part.Material)) continue;
+            for (int t = 0; t + 2 < part.Triangles.Length; t += 3)
+            {
+                int a = part.Triangles[t], b = part.Triangles[t + 1], c = part.Triangles[t + 2];
+                var face = Vector3.Cross(At(parts, b) - At(parts, a), At(parts, c) - At(parts, a));
+                faceSum[a] += face;
+                faceSum[b] += face;
+                faceSum[c] += face;
+            }
+        }
+        var normals = new Vector3[vc];
+        for (int v = 0; v < vc; v++)
+        {
+            var n = v * 3 + 2 < parts.Normals.Length
+                ? new Vector3(parts.Normals[v * 3], parts.Normals[v * 3 + 1], parts.Normals[v * 3 + 2])
+                : Vector3.Zero;
+            normals[v] = n.LengthSquared() > 1e-12f ? Vector3.Normalize(n)
+                       : faceSum[v].LengthSquared() > 1e-20f ? Vector3.Normalize(faceSum[v]) : Vector3.Zero;
+        }
+        return normals;
     }
 
     private static Vector3 NormalAt(ModelParts m, int v)

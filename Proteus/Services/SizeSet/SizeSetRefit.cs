@@ -58,11 +58,14 @@ internal static partial class SizeSetRefit
     /// <see cref="Configuration.SizeSetKeepHiddenSkin"/>. Off by default.</param>
     /// <param name="Pubes">Bring each new body's pubes in with its skin (see <see cref="BodyRetarget.Rebuild"/>):
     /// <see cref="Configuration.SizeSetPubes"/>. Off by default.</param>
+    /// <param name="MadeOnSize">The size of <paramref name="MadeOn"/> a chest or legs piece was made on, for a piece with
+    /// too little skin to read and no option name giving a size (<see cref="TrustOnOrGiven"/>): the CLI's
+    /// --made-on-size. Headless only; null in game, where the Studio never sets it.</param>
     internal sealed record Request(string ModRoot, IReadOnlyList<string> Keys, bool Yas, bool Remake,
                                    IReadOnlyList<BodyModIndex.Entry> Bodies, Func<string, byte[]?>? ReadGameFile = null,
                                    bool Ends = true, Func<string, BodySizeCatalog?>? GameBody = null,
                                    bool Piercings = false, AcrossInputs? Across = null, string? MadeOn = null,
-                                   bool KeepHiddenSkin = false, bool Pubes = false)
+                                   bool KeepHiddenSkin = false, bool Pubes = false, string? MadeOnSize = null)
     {
         /// <summary>
         /// Whether a mod is one the size table resolves a body to (<see cref="SupportedBodies.Recognised"/>, women's and
@@ -1031,8 +1034,8 @@ internal static partial class SizeSetRefit
                 Out(SizeStatus.Made, null, null, fromLabel, Measures.Of(plan, folded), sourceOption);
                 WarnOtherBody(chosen);
                 if (chosen.Trusted != null)
-                    AddWarningOnce(runLog, string.Format(Strings.SizeSet.MadeOnTrustedFmt, piece.Label,
-                                                         sources.MadeOnName ?? request.MadeOn));
+                    AddWarningOnce(runLog, TrustedWarning(piece.Label, sources.MadeOnName ?? request.MadeOn!,
+                                                          chosen.Trusted));
                 if (lead && sourceOption != null)
                     leadSources[leadKey] = sourceOption;
             }

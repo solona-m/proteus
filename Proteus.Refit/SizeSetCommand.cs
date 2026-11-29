@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Threading;
 using Dalamud.Plugin.Services;
@@ -27,10 +28,23 @@ internal static class SizeSetCommand
         string? skeleton = opts.GetValueOrDefault("skeleton");
         var keys = SizeSetBatch.ParseKeys(required(opts, "bodies"), out var keyError)
                    ?? throw new Program.UsageException(keyError!);
+        string? madeOnSize = opts.GetValueOrDefault("made-on-size");
+        if (madeOnSize != null && !opts.ContainsKey("made-on"))
+            throw new Program.UsageException("--made-on-size needs --made-on: the size is of the body the piece was made on");
+        if (madeOnSize != null && string.IsNullOrWhiteSpace(madeOnSize))
+            throw new Program.UsageException("--made-on-size needs a size: S, M, L, or WC as the body names them");
         if (SizeSetBatch.Validate(modRoot, modsRoot, game, skeleton) is { } error) throw new Program.UsageException(error);
         string? madeOn = opts.TryGetValue("made-on", out var madeOnArg)
             ? SizeSetBatch.MadeOnFolder(madeOnArg, modsRoot, out var madeOnError) ?? throw new Program.UsageException(madeOnError!)
             : null;
+        // Checked against the body's own sizes now, before anything is converted. A folder that is no body is let through:
+        // the run refuses it as made-on-not-a-body, as it does without --made-on-size.
+        if (madeOnSize != null && madeOn != null
+            && SizeSetBatch.ScanBodies(modsRoot, [madeOn]).FirstOrDefault() is { } madeOnBody)
+            madeOnSize = SizeSetBatch.MadeOnSize(madeOnSize, madeOnBody, out var sizeError)
+                         ?? throw new Program.UsageException(sizeError!);
+        else if (madeOnSize != null)
+            madeOnSize = madeOnSize.Trim();
         // The report names this machine's folders: never inside the mod that ships, nor among the installed mods.
         if (opts.TryGetValue("report", out var reportAt)
             && (PenumbraModMeta.IsAtOrUnder(reportAt, modRoot) || PenumbraModMeta.IsAtOrUnder(reportAt, modsRoot)))
@@ -71,7 +85,7 @@ internal static class SizeSetCommand
         {
             outcome = SizeSetBatch.Run(new SizeSetBatch.Inputs(modRoot, modsRoot, keys, men, ends, ReadGame, uvRemap, log,
                                                                skeleton == null ? null : Path.GetFullPath(skeleton),
-                                                               MadeOn: madeOn),
+                                                               MadeOn: madeOn, MadeOnSize: madeOnSize),
                                        runLog, p => stderr.WriteLine(p), cancel.Token);
         }
         finally

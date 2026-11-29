@@ -73,15 +73,15 @@ four requests were open at once: retry when one finishes; it is never a busy run
 | `GET /hair-port?mod=<folder>&hair=<hair model game path>` | Read-only: what the Studio's "Port to all races" lists for that hairstyle — `{modDir, hair, source, sourceRace, id, otherSexNote, rows:[{race:"c0101", state: open\|covered\|ported\|stale\|no-style\|other-sex-authored\|ported-elsewhere, otherSex, ownVersion, ownSkeleton, tickable, defaultTicked, declined, stateText, warning, portedFrom}], ports:[{race, targetGamePath, sourceGamePath, group, option, file, auto, est, skeletonFrom, portVersion}]}`. `hair` may use either slash and any case; a port of ours stands for the author's hairstyle it was made from (`source`). `warning` is set only on `ported`/`stale` rows. `ported-elsewhere`: another hairstyle of the mod has a port of that race in a place this one is published from — tickable, never default-ticked; `portedFrom` is that hairstyle's game path (null otherwise). 404 `hair-not-in-mod`, 409 `legacy-mod`, 409 `mod-unreadable`. |
 | `POST /actions/hair-port` | `{"mod":"<folder>","hair":"<hair model game path>","races":["c0101","c0401"]}` → 202 `{job, modDir, state}`: the Studio's **Port** button for those races (leave `races` out for the Studio's default ticks), after a backup; then reloads the mod and redraws. `{"mod","hair","remove":true}` is the **Remove ports** button. Only races the Studio lets you tick are ported; the rest come back in `result.skippedRaces` (`not-listed`, `covered`, `ported`, `no-style`, `other-sex-authored`, `own-version`, `own-skeleton`). Job kinds `hair-port` / `hair-remove`; `result` = `{action, summary: ported\|nothing-to-port\|nothing-ported\|removed\|nothing-to-remove, resultLine, source, asked, skippedRaces, ported:[{race, group, option, est, skeletonFrom}], stripped, refused:[{race, reason}], warnings, current, saved, replaced:[{race, from}]}` — `replaced` lists races whose port replaced another hairstyle's (`from`, its game path); a `ported-elsewhere` race is ported only when listed in `races` (remove: `removed, message, remaining`). No backup is taken when nothing would be written. 400 `invalid-field` for a bad `hair`, `races` that are not playable `cNNNN` codes, `remove` other than `true`, or both; 409 `hair-port-busy` (below). |
 | `POST /actions/equip` | `{"slot":"Body","item":12345}` or `{"slot":"Body","set":317,"variant":2}`, optionally `"dyes":[stain1,stain2]` (Glamourer stain ids 0–255; default none; put-back restores the original's) → 200 `{slot, sent, item, set, variant, dyes, previous, original}` (`readBack:false` when the worn item could not be read back). Equips through Glamourer for this session only (no lock, no design). Slots: Head, Body, Hands, Legs, Feet, Ears, Neck, Wrists, RFinger, LFinger (any case). `set`/`variant` equip that model even when no item uses it. 400 `invalid-field` / `item-invalid`; 409 `busy`, `auto-refit-busy`, `not-logged-in`, `carrier-slot`, `glamourer-refused`; 503 `glamourer-unavailable`, `harness-stopping`. |
-| `POST /actions/mod-settings` | `{"mod":"<folder>","enabled":false}` and/or `"priority":1000` → 200 `{mod, collection, enabled, priority, before, redrawRequested}`. Holds the mod in the player's collection with a Penumbra **temporary** setting (its options kept), never saved. 409 `held-elsewhere` when another plugin (Glamourer, design binding) holds it; 404 `mod-not-found`; 400 `managed-mod`; 409 `no-collection`, `penumbra-refused`; 503 `penumbra-unavailable`, `harness-stopping`. |
+| `POST /actions/mod-settings` | `{"mod":"<folder>","enabled":false}`, `"priority":1000` and/or `"options":{"<group>":["<option>"]}` (any combination, at least one) → 200 `{mod, collection, enabled, priority, options:[{group,options}], before, redrawRequested}`. Holds the mod in the player's collection with a Penumbra **temporary** setting, never saved: `options` selects options for the hold (each named group's selection replaced; every other group kept as it is; a Single group takes exactly one option, a Multi/Imc/Combining group any number), else its options are kept. Names resolve as `/bindings` resolves them (exact, else one case-insensitive match, in the mod's spelling); the answer echoes the whole selection sent, names scrubbed (assert on the status and `/state.models`, not the echo). Put-back removes the whole hold: the collection's own options show again. `options` alone leaves an unconfigured mod off: send `"enabled":true` too. Never with `"permanent"`. 400 `invalid-field` (bad `options` shape, a Single group without exactly one option, an option or group named twice, a case-ambiguous name, `options` with `permanent`); 404 `option-not-found` (an unknown group lists the mod's groups, an unknown option its group's options); 409 `mod-unreadable` (its `meta.json` or a group file cannot be read); 409 `held-elsewhere` when another plugin (Glamourer, design binding) holds it; 404 `mod-not-found`; 400 `managed-mod`; 409 `no-collection`, `penumbra-refused` (Penumbra's code, e.g. `OptionMissing`); 503 `penumbra-unavailable`, `harness-stopping`. `/state.harnessChanges.holds[].options`: the groups the harness selected (`[{group,options}]`, null when none). |
 | `POST /actions/mod-settings` with `"permanent":true` | `{"mod":"<Proteus mod folder>","enabled":false,"permanent":true}` → 200 `{mod, collection, permanent:true, enabled, priority, before:{enabled,priority}, redrawRequested}`. Writes a **Proteus** mod's own enabled/priority (not a hold), recorded for put-back (see **Design bindings**). 409 `not-a-proteus-mod`, `penumbra-refused`; 503 `record-failed`. |
 | `POST /actions/put-back` | `{}` → 200 `{gear:[{slot,result}], holds:[{mod,result}], sweep, redrawRequested, studio:[{mod,files,panel,code,kept}], binding}`. Undoes every equip and hold of this session, then ends the Studio session (see *The Studio*), then the binding session (`binding` is null when there is none: see **Design bindings**). `output` is `{locks:[{file,result: released\|gone}], moveFault:{result: disarmed\|none}, fault:{result: cleared\|none}, autoRedraw:{result: cleared\|none}}` for the shell output routes (a cleared shell fault recomposites). 409 `busy` only while a design apply is settling. |
 | `GET /bindings?mod=<folder>&group=<g>&option=<o>&design=<guid>&names=1` | Read-only design-binding state: `{enabled, followsAutomation, restoresCharacterMods, unequipUnset, echoWindowOpen, echoMsLeft, active:{id, fields}, storeSha256, bindings:[{id, capturedUtc, mods, sha256}], designs:[{id, bound}], mod, design}`. With `mod` (and `group`+`option`): `{mod, governed, presetDriven, live:[{row,diffuse,emissive}], stored:[…], settings:{enabled,priority,options,temporary}}`; with `design`: its applied `fields`. Names appear only with `names=1`, scrubbed. `group`/`option` are looked up in the mod's own groups: an exact name wins, else a single case-insensitive match is used and echoed in the mod's spelling (`mod.group`, `mod.option`). Only these five query keys are taken. 400 `invalid-field` (an unknown query key; a name matching several groups/options when case is ignored); 404 `mod-not-found`, `design-not-found`, `option-not-found` (no such group or option, a simple mod included); 409 `mod-unreadable` (its groups can't be read); 503 `glamourer-unavailable`. |
 | `POST /actions/glamourer-apply` | `{"design":"<guid>"}` (optionally `"allowAutoWriters":true`) → 200 `{design, activeBefore, activeAfter, finalizedSeen, settled, echoWindowOpen, echoMsLeft}`. Applies a Glamourer design to the character through Glamourer's own `ApplyDesign` IPC, as a user or plugin does (Proteus sees `finalized=DesignApplied`), and answers once its deferred work has settled. 409 `busy`, `auto-refit-busy`, `shader-upgrade-busy`, `variant-repoint-busy`, `hair-port-busy`, `not-logged-in`, `presets-pinned`, `put-back-first`, `auto-writers-on`, `model-change`, `glamourer-refused`; 404 `design-not-found`; 503 `glamourer-unavailable`, `record-failed`, `harness-stopping`. |
 | `POST /actions/binding-edit` | `{"mod","group","option","row":<n>,"diffuse":"#RRGGBB"}` sets one live colour row (sub-row A) of a mod the active binding captured, through the colour editor's path; `{"mod","group","option","clear":true}` clears that option's live override, through **Reset to defaults**' (live-only) path. Leave `group`/`option` out for a simple mod's top level. → 200 `{mod, group, option, governed, live}`. Never writes the binding store or the mod's files. `group`/`option` resolve as on `GET /bindings` (wrong case edits the mod's own option). 409 `binding-off`, `no-active-binding`, `not-bound`, `preset-driven`, `no-override-rows`, `busy`, `mod-unreadable`; 404 `row-not-found`, `mod-not-found`, `option-not-found`. |
-| `GET /studio` | The Studio's state: `open {modDir,file,gamePath}`, `window`, `tool`, `mode` (parts/polygons/all), `view`, `settings {mirror,adjacent,falloffMm,moveSkin}`, `effective {mirrorNow,adjacentNow,falloffMm,skinMovesNow,followReady}` (`effective.falloffMm` is 0 when the falloff does not apply: All mode, or adjacent off), `parts [{label,material,island,skin,locked,moves}]`, `chosen`, `all {seeds,movingRows,rows,includesSkin,pivot}`, `pivot`, `help`, `edit {dirty,canUndo,worstMm,saveOwed,editVersion}`, `status`, `matcapPreview {state: none|building|shown|note, note, drawnNote, gamePaths}` (the Matcaps click preview), `harnessOpened`, `session`. Positions are model space, metres. |
+| `GET /studio` | The Studio's state: `open {modDir,file,gamePath}`, `freeze` (the character freeze — see **Freeze character**), `window`, `tool`, `mode` (parts/polygons/all), `view`, `settings {mirror,adjacent,falloffMm,moveSkin}`, `effective {mirrorNow,adjacentNow,falloffMm,skinMovesNow,followReady}` (`effective.falloffMm` is 0 when the falloff does not apply: All mode, or adjacent off), `parts [{label,material,island,skin,locked,moves}]`, `chosen`, `all {seeds,movingRows,rows,includesSkin,pivot}`, `pivot`, `help`, `edit {dirty,canUndo,worstMm,saveOwed,editVersion}`, `status`, `matcapPreview {state: none|building|shown|note, note, drawnNote, gamePaths}` (the Matcaps click preview), `harnessOpened`, `session`. Positions are model space, metres. |
 | `POST /actions/studio-open` | `{"mod":"<folder>","model":"<file or game path>","show":true}` → 200 the `/studio` body. Opens the model as picking it does; `show` brings the window up on the Studio tab. Refused: `managed-mod`, `mod-not-found`, `model-not-in-mod` (the message lists the models), `model-ambiguous` (give the file), `legacy-mod`, `studio-has-edits`, `studio-busy`, `put-back-first` (a session is already recorded), `busy`, `auto-refit-busy`, `harness-stopping`. |
-| `POST /actions/studio-set` | Any of `{"tool":"move\|rotate\|scale","mode":"parts\|polygons\|all","view":"character\|model","mirror":b,"adjacent":b,"falloffMm":1..300,"moveSkin":b,"unlockAll":true,"lock":[label],"unlock":[label],"part":"<label>"}`, applied in that order → 200 `{applied, locks:[{label,result}], chosen, state}`. Refused: `invalid-field`, `wrong-tool` (locks outside Move, Rotate or Scale), `no-studio-session`, `studio-changed`, `dragging`, `busy`, `auto-refit-busy`, `harness-stopping`. |
+| `POST /actions/studio-set` | Any of `{"tool":"move\|rotate\|scale\|inflate\|deflate\|navigate","mode":"parts\|polygons\|all","view":"character\|model","mirror":b,"adjacent":b,"falloffMm":1..300,"moveSkin":b,"unlockAll":true,"lock":[label],"unlock":[label],"part":"<label>","freeze":b}`, applied in that order → 200 `{applied, locks:[{label,result}], chosen, state}`. `freeze` is a memory-only override of the Studio's Freeze character setting for the session (never saved; put-back clears it, `output.freeze`). Refused: `invalid-field`, `wrong-tool` (locks outside Move, Rotate or Scale), `no-studio-session`, `studio-changed`, `dragging`, `busy`, `auto-refit-busy`, `harness-stopping`. |
 | `POST /actions/studio-drag` | One of `{"offsetMm":[x,y,z]}` (Move), `{"axis":"x\|y\|z" or [x,y,z],"degrees":d}` (Rotate), `{"factor":f}` / `{"factors":[x,y,z]}` (Scale), `{"undo":true}` → 200 `{kind, moved, nodes, worstMm, pivot, saved, status, state}`. Runs the gizmo's own drag about its pivot and saves at once. Refused: `invalid-field`, `wrong-tool`, `nothing-to-move`, `nothing-to-undo`, `no-studio-session`, `studio-changed`, `dragging`, `busy`, `auto-refit-busy`, `harness-stopping`. |
 | `GET /matcaps` | `[?refresh=1][&retry=1][&mod=<folder>&model=<file or game path>]` → 200 `{scanned, scanning, images:[{name,path,source: global\|proteus}], pack:{state: idle\|downloading\|ready\|failed, have, total, detail}, libraries:[{mod,name,website,group,texture,options:[{name}],selected,enabled,inherited,heldBy,providers}], model}`; with `mod`+`model`, `model` is `{model, gamePath, images:[{name,fromMod,fromPack}], parts:[{label,material,skin,onMatcap,tickable,horn,island,alphaTested}] (every part but skin is `tickable`, matcap parts too — ticked to change their matcap; on a face only `horn` parts), siblings:[{file,linesUp}] (`linesUp` against the tickable parts not on a matcap: what a new Apply reaches), group (the apply group: what an Undo here restores with it), entries:[{name,gamePaths,meshes,source,state: ok\|superseded\|edited}], materialRoom}`. `refresh=1` rescans every mod. Asking starts the download of Proteus's own matcaps (first use, as showing the pane does) into the plugin's config folder — never a mod, nothing to put back; `retry=1` re-arms a failed or finished download (QA only). `pack` is reported even with Penumbra unavailable (in the 503 body). 400 `invalid-field`; 404 `mod-not-found`, `model-not-in-mod`; 409 `model-ambiguous`, `legacy-mod`; 503 `penumbra-unavailable`, `studio-unavailable`. |
 | `POST /actions/matcap-image` | `{"name":"qa-<x>.png","color":"#RRGGBB"}` → 200 `{name, path}`. Writes a generated 256×256 shaded sphere into the global matcap folder; put-back deletes it while unchanged (`matcap.images`: `deleted`, `changed`, `gone`). 400 `invalid-field`; 409 `exists`; 503 `harness-stopping`. |
@@ -95,6 +95,10 @@ four requests were open at once: retry when one finishes; it is never a busy run
 | `POST /actions/output-lock` | `{"files":["textures/ss_*_*.tex"],"ms":1..120000}` (hold the files), `{"files":[…],"failMoves":1..20}` (fail their next moves) or `{"release":true}` → 200 `{mode:"lock", held:[{file,bytes}], untilUtc}` / `{mode:"fail-moves", patterns, failMoves, untilUtc}` / `{released:[file], movesLeft}`. Paths are into Proteus's **own** output mod: `textures`, `materials` or `models`, a slash, and a leaf that may hold `*`. `ms` holds up to 32 existing files read-only (no write or delete sharing): a replace fails as when the game holds them. `failMoves` makes the next N moves of matching files into place fail with a sharing violation (patterns may name files not yet written); only moves into Proteus's own output folder are ever failed, never a user's mod. One set at a time; released at expiry, on release, at put-back, on `off` and on unload. 400 `invalid-field`; 404 `no-match` (`ms` only); 409 `locks-held`; 503 `harness-stopping`. |
 | `POST /actions/shell-fault` | `{"shell":"ss_1"\|"any","slot":"norm\|mask\|id\|base\|catc" (default norm),"until":"auto-redraw\|put-back"}` or `{"clear":true}` → 200 `{armed, shell, slot, until}` / `{cleared, recomposite}`. Every publishing composite while armed leaves that shell texture out of Proteus's own manifest, so the shell's material fails to load and the shell is partly drawn. `auto-redraw`: healed just before Proteus's automatic redraw (manifest rebuilt from the live one, manipulations kept), so the redraw draws it; `put-back`: stays withheld, so the named message follows. Clear, put-back and `off` clear it and recomposite; an unload or a stop off the framework thread clears it without one (the next composite after reload publishes in full). Never counts as a write failure. 400 `invalid-field`; 409 `fault-armed`; 503 `harness-stopping`. |
 | `POST /actions/auto-redraw` | `{"enabled":true\|false}` → 200 `{config, harnessOverride, effective, before, recomposite}`. Switches auto redraw for the compositor for this harness session only: in memory, never saved; put-back or unload clears it. Switching it back on recomposites (`recomposite: true`), as the Settings checkbox does. 400 `invalid-field`; 503 `harness-stopping`. |
+| `POST /actions/emote` | `{"emote":"sit"\|"groundsit"}` → 200 `{applied, emote, mode, settled}` after ~3 s. Plays an allowlisted looping emote (other players see it). 400 `emote-not-allowed`, `invalid-field`; 409 `busy`, `no-player`, `emote-blocked:<condition>`, `emote-unavailable`, `emote-busy` (already in an emote loop), `emote-table-changed`; 429 `emote-settling` (one every 3 s; or still sitting down / standing up); 503 `harness-stopping`. See **Poses and the camera**. |
+| `POST /actions/camera` | `{"yaw":deg,"pitch":deg,"distance":m}` (any of them; yaw relative to the character's facing, 0 = in front, 180 = behind) → 200 `{applied:{yaw,pitch,distance}, settled:{…}, clamped:[field…]}` after ~0.5 s. 400 `bad-value`, `invalid-field`; 409 `busy`, `camera-unavailable` (GPose, a cutscene, no camera); 503 `harness-stopping`. |
+| `POST /actions/posedump` | `{"label":"[a-z0-9-]{1,32}"}` → 200 `{folder, bones, models}` (folder relative to the harness data folder). 400 `bad-label`; 409 `exists`, `no-player`; 429 `posedump-settling` (one every 5 s). Never refused by `busy`. |
+| `POST /actions/install-mod` | `{"pmp":"<absolute path to a .pmp>"}` → 202 `{job}`; the job's result is `{modDir, candidates}`. Penumbra's own installer (`Penumbra.InstallMod.V5`, §6 H3 of ipc-contract.md) imports the pack into its mod root; the job waits up to 60 s for a new mod carrying the pack's meta.json `Name`. Proteus writes and deletes nothing under the mod root, and the installed mod stays (never put back). 400 `invalid-field` (not an absolute .pmp path, no meta.json `Name`, an unknown field); 404 `not-found`; 409 `exists` with `modDir` (a mod of that name is already listed: nothing installed, reuse it), `busy`; 500 `install-failed` (Penumbra's code); 503 `penumbra-unavailable`. The job fails `install-timeout` (look in `/state` before installing again: Penumbra may still be importing) or `install-ambiguous` (`candidates`). |
 | `GET /jobs/{id}` | `{id, kind, modDir, state: queued\|running\|done\|failed\|cancelled, progress, backup, reloaded, redrawRequested, redrawObserved, autoRefitFollowed, result, restored, error}` |
 
 `mod` is the **folder name** Penumbra keeps the mod in (case-insensitive), never its
@@ -198,6 +202,45 @@ Equips and holds change the shared character for everyone, so:
   cannot, and logs what it left).
 - Start with a smoke check: one equip and put-back of one slot, one hold and
   put-back, with `/state` read before and after each.
+
+### Checking other sizes
+
+A mod's size (or any option) can be switched for the check through the hold's
+`"options"` — never saved, removed by put-back. A worn mod switched this way is an
+equip as far as auto refit, the gear shader upgrade and Gear variants are concerned,
+and put-back does not undo their writes, so:
+
+- Send group names with non-ASCII characters as ASCII escapes: an em dash is `\u2014`
+  (`"Body \u2014 Valentione Skirt / Model(s)"`). Windows PowerShell 5.1 does not send a
+  plain string body as UTF-8; a body file read as UTF-8 also works.
+- First `POST /actions/auto-refit {"enabled":false}` for the session, and check auto
+  redraw is effectively on (`POST /actions/auto-redraw {"enabled":true}` for the
+  session if not).
+- Copy the mod's `meta.json`, group files and `Proteus/` to the scratchpad (the whole
+  mod if it is small) and hash every file, and every other mod you hold (body mods
+  too; a worn hat or hair mod as well). Record whether `Proteus/shaderupgrade.json` or
+  `Proteus/variantrepoint.json` existed before you start.
+- Baseline: the legs (or the slot's) row of `/state.models` — its `loaded` and
+  `resolved` — is the option file the mod's `meta.json` maps for the selection the
+  collection has. If another mod serves it, stop and report what does.
+- Per option: hold it, wait for `compositor.phase` `idle`, `autoRefit.busy`,
+  `variantRepoint.busy` and `shaderUpgrade.busy` false, and `redraws.count` to rise
+  since the hold; then poll the row's **`loaded`** file (`slot` ≥ 0) for up to 10 s
+  until it is that option's file — still another file after that is a mismatch; a row
+  that never settles is reported as `timed-out`. A screenshot counts as drawn only if
+  it shows the piece; otherwise that option's look is UNVERIFIED.
+- To judge fit on another body, prefer holding the worn body mod off (`enabled:false`)
+  and the target body on over a priority stack, and say which you used. That covers
+  the piece's shape only: skin look and UV on that body stay UNVERIFIED.
+  A body mod Proteus's own design restore holds (an active design binding) answers
+  `held-elsewhere` with or without `options`: then raise the target body by priority
+  instead (it outranks Proteus's composited skin textures, so the skin look is not
+  representative) and say so.
+- If any file of a held mod, its `meta.json` or a `Proteus/` record changed: **STOP and report**.
+  Never run `undoWorn` on a mod that held shader-upgrade or Gear-variants state
+  before the session: it would undo the user's own earlier work. The scratchpad copy is
+  the restore.
+- Back and side views need a camera route (#125): UNVERIFIED.
 
 ## Design bindings
 
@@ -339,6 +382,24 @@ check `moved`, `nodes` and a screenshot, `{"tool":"rotate"}` and
 that: only the visual judgement of the handle against a whole garment on a posed
 character, and the radio row in German and Russian (screenshot both for the user).
 
+### Freeze character
+
+The brushes and Move/Rotate/Scale hold the character still in character view
+(`/studio.freeze`). It holds only while the character **stands** in normal mode and is
+not busy (`busyReason` names why: a sit, an emote, combat, an NPC, a cutscene — the AFK
+idle camera counts as one, `WatchingCutscene`). A parasol does not stop it.
+- **Still:** `state == "frozen"`, `held` non-empty, each held slot's `slotSpeeds` entry 0;
+  compare `pose.kosi`/`pose.seboB` across reads (`pose.kao` is information only: the
+  head's look-at and physics bones still move).
+- **Let go:** model view, Toggle parts, closing the window or put-back → `idle` within
+  about 300 ms, `lastRelease.restored ≥ 1`, the bones moving again.
+- **Override:** `studio-set {"freeze":false}`, then re-read `GET /studio` (the set's own
+  answer is taken before the freeze's next update) → `state == "off"`; put-back answers
+  `output.freeze.result == "cleared"`.
+- `learned` lists the timelines learned as idle (slot 0 within ~10 s of standing still);
+  `unknownReleases` counts freezes let go for an action. A one-shot emote cannot be
+  played (the `emote` allowlist is sit and groundsit), so that check is the owner's.
+
 ## Matcaps
 
 The matcap routes run the Studio's Matcaps tool through the panel's own entry
@@ -475,7 +536,12 @@ lastHeal: healed|gave-up}` and `moveFault {patterns, movesLeft}`.
 - **Write retry:** `output-lock {"files":["textures/ss_*_*.tex"],"failMoves":2}`, toggle → `/log` "was locked; written
   after 2 retr(ies)", no `Failed to write`, `moveFault` null after.
 - **Latch:** `failMoves: 6`, toggle → "output write failed … retrying in 1500ms (attempt 1/3)", then
-  `writeRetry.lastDecision: clean`; never "skipped — inputs unchanged" while `outputIncomplete` is true.
+  `writeRetry.lastDecision: clean`; never "skipped — inputs unchanged" while `outputIncomplete` is true. A write
+  makes 6 move attempts before it fails, so `failMoves` below 6 is absorbed inside one write (models included); and
+  a model is moved only when its bytes changed, so change that host's layers before each attempt.
+- **Glasses carrier on a failed facewear write:** `output-lock {"files":["models/secondskin_0.mdl"],"failMoves":6}`
+  (the facewear host is host 0), toggle a facewear-host layer → "removed our injected glasses … could not be
+  written"; `/state.models` never shows e5521 `_met` resolving to the game's own file.
 - **Give-up without a loop:** `output-lock {"files":["textures/ss_*_*.tex"],"ms":60000}`, toggle → three retries, a
   Warning and one chat line naming the accessory; `/state.redraws.count` stops rising. Release, toggle, recovered.
 - **Redraw heals it:** `shell-fault {"shell":"any","until":"auto-redraw"}`, toggle, confirm the fault took, then
@@ -484,6 +550,39 @@ lastHeal: healed|gave-up}` and `moveFault {patterns, movesLeft}`.
   further toggle gives no second redraw and no second line.
 - **Auto redraw off:** `auto-redraw {"enabled":false}` → no automatic redraw and the "Auto redraw is off" message; no
   retry timer and `scheduledRetries60s` unchanged.
+
+## Poses and the camera
+
+For fit checks from behind and in a bent pose (knee standoff). Other players see an
+emote: keep it to what the check needs.
+
+- `POST /actions/emote {"emote":"groundsit"}` (or `sit`; nothing else) sits the
+  character; the answer comes after ~3 s with `settled: true` once `mode` is the loop.
+  One emote every 3 s; refused while sitting down or standing up (`emote-settling`),
+  when already in an emote loop (`emote-busy`: put back first), and in combat, duty,
+  mounted, casting, occupied or a cutscene (`emote-blocked:<condition>`).
+- `POST /actions/camera {"yaw":180}` turns the camera to look at the back (90 / -90:
+  the sides; `pitch` and `distance` too, clamped and listed in `clamped`). The game's
+  auto-adjusting camera options may move it again later: a put-back then reports
+  `changed` and leaves it.
+- Recipe for a back/side screenshot: `emote` (or not), `camera {"yaw":180}`, wait for
+  the answer, `/screenshot`, `camera {"yaw":90}`, `/screenshot`, then `put-back`.
+- While an emote or camera change settles, or a put-back confirms, other changes
+  answer 409 `busy` ("a pose change is still settling; wait for its answer"); reads and
+  `posedump` still answer.
+- HTTP `put-back` stands the character up (the emote played again) and puts the camera
+  back while they are still what the harness left, then confirms ~4 s later:
+  `pose.emote` `stood` / `failed` / `changed` / `none`, `pose.camera` `restored` /
+  `changed` / `none`. A `failed` stand-up stays recorded: read `/state.pose` again after
+  5 s, and put back again if still seated. `stand-requested` is only ever seen in the
+  log after a stop on the framework thread (`off`), never in an HTTP answer; a stop off
+  it (an unload) sends nothing and logs `emote:<name>` and `camera` as left.
+- `POST /actions/posedump {"label":"idle"}` writes the live pose and drawn models under
+  the harness data folder (`posedumps/<session>/<label>/`), with `harness.json` beside it saying what the character
+  was doing (emote, mode, camera): check it before using a dump as a sit (Windows device names such as `con` are
+  refused as labels). `/state.pose.emote` names an emote only while seated. The harness never deletes
+  them: delete them by hand when done. They list your mod files:
+  never quote a posedump path in a report, issue or commit.
 
 ## Waiting for the game
 
@@ -593,5 +692,5 @@ lastHeal: healed|gave-up}` and `moveFault {patterns, movesLeft}`.
   that group Off is unmeasured. First, with the owner's Rue+ "Pubes" group set Off in Penumbra and the legs slot empty,
   check that Rue+'s own bare legs (`c0201e0000_dwn.mdl`, which name `_bibopube` themselves) still draw. Then, with the
   group still Off, `POST /actions/refit {"mod":"<a Bibo+ legs garment>","bodies":["rue"],"pubes":true}`, equip a made
-  Rue+ size and confirm the legs draw. `/actions/mod-settings` cannot pick an option group; if this needs automating, add
-  the route.
+  Rue+ size and confirm the legs draw. To set the group Off for the check only, hold Rue+ with
+  `/actions/mod-settings` `"options"` (see **Checking other sizes**).

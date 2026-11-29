@@ -36,6 +36,7 @@ internal static class SizeSetReport
             ["bodies"] = new JsonArray(outcome.Keys.Select(k => (JsonNode?)JsonValue.Create(k)).ToArray()),
             ["men"] = men, ["yas"] = true, ["ends"] = ends,
             ["madeOn"] = outcome.MadeOn,
+            ["madeOnSize"] = outcome.MadeOnSize,
             ["refusal"] = outcome.Refusal, ["refusalCode"] = outcome.RefusalCode,
             ["migrated"] = outcome.Migrated is { } mig
                 ? new JsonObject

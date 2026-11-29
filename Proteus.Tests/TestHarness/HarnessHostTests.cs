@@ -445,6 +445,24 @@ public class HarnessHostTests : IDisposable
     }
 
     [Fact]
+    [Trait("Plan", "AC-harness-option-hold-2")]
+    [Trait("Plan", "EDGE-harness-option-hold-20")]
+    public async Task Off_puts_back_an_options_hold()
+    {
+        string root = System.IO.Path.Combine(game.ModsRoot, "Skirt");
+        System.IO.Directory.CreateDirectory(root);
+        System.IO.File.WriteAllText(System.IO.Path.Combine(root, "meta.json"),
+            """{"FileVersion":3,"Groups":[{"Name":"Size","Type":"Single","Options":[{"Name":"S"},{"Name":"L"}]}]}""");
+        game.ModFolders["Skirt"] = "Skirt";
+        using var host = Host();
+        host.Command("on");
+        await Post(SessionFile!, "/actions/mod-settings", """{"mod":"Skirt","options":{"Size":["L"]}}""");
+        Assert.NotEmpty(game.Temporary);
+        dispatcher.Run(() => host.Command("off"));
+        Assert.Empty(game.Temporary);
+    }
+
+    [Fact]
     public async Task Dispose_OnFramework_PutsBackBeforeReturning()
     {
         // [AC-harness-equip-7] [EDGE-harness-equip-32]
@@ -514,6 +532,55 @@ public class HarnessHostTests : IDisposable
         var warned = Logged("Warning");
         Assert.Contains(warned, w => w.Contains("not put back"));
         Assert.Contains(warned, w => w.Contains("glamourer state") && w.Contains("binding.json"));
+    }
+
+    private static readonly HarnessTimings PoseTimings = HarnessFixture.FastTimings with
+    {
+        EmoteSettle = TimeSpan.FromMilliseconds(40), CameraSettle = TimeSpan.FromMilliseconds(30),
+        PutBackConfirm = TimeSpan.FromMilliseconds(40), EmoteInterval = TimeSpan.Zero,
+    };
+
+    private HarnessHost PoseHost() => new(configDir, true, game, dispatcher, o => observer = o, log, 1411, "stamp", PoseTimings);
+
+    [Fact]
+    [Trait("Plan", "AC-knee-standoff-8")]
+    [Trait("Plan", "EDGE-knee-standoff-22")]
+    public async Task On_thread_stop_requests_the_stand_up_without_waiting()
+    {
+        using var host = PoseHost();
+        host.Command("on");
+        await Post(SessionFile!, "/actions/emote", """{"emote":"groundsit"}""");
+        await Post(SessionFile!, "/actions/camera", """{"yaw":180}""");
+        int hops = dispatcher.Hops;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        dispatcher.Run(() => host.Command("off"));
+        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(1));
+        Assert.Equal([(ushort)52, 52], game.Played);
+        Assert.Equal(2, game.CameraWrites.Count);
+        Assert.Equal(hops, dispatcher.Hops);   // no confirming hop
+        Assert.Contains(Logged("Information"), l => l.Contains("pose: emote stand-requested, camera restored"));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-knee-standoff-8")]
+    [Trait("Plan", "AC-knee-standoff-9")]
+    [Trait("Plan", "EDGE-knee-standoff-22")]
+    [Trait("Plan", "EDGE-knee-standoff-23")]
+    public async Task Off_thread_stop_calls_no_game_method_and_queues_nothing()
+    {
+        var host = PoseHost();
+        host.Command("on");
+        await Post(SessionFile!, "/actions/emote", """{"emote":"groundsit"}""");
+        await Post(SessionFile!, "/actions/camera", """{"yaw":180}""");
+        int hops = dispatcher.Hops, posts = dispatcher.Unabandonables, played = game.Played.Count, writes = game.CameraWrites.Count;
+        await Task.Run(host.Dispose);
+        dispatcher.Run(() => 0);   // drain
+        Assert.Equal(played, game.Played.Count);
+        Assert.Equal(writes, game.CameraWrites.Count);
+        Assert.Equal(hops, dispatcher.Hops);
+        Assert.Equal(posts, dispatcher.Unabandonables);
+        var warned = Logged("Warning");
+        Assert.Contains(warned, w => w.Contains("emote:groundsit") && w.Contains("camera"));
     }
 
     [Fact]

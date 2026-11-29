@@ -39,6 +39,18 @@ internal static class LocalData
     /// <summary>The game's data, under <see cref="Game"/>: what Lumina opens.</summary>
     internal const string GameData = Game + ":game/sqpack";
 
+    /// <summary><c>PROTEUS_POSES</c>: copies of the owner's live pose dumps (<c>/proteus posedump</c> or the harness's
+    /// <c>posedump</c>), one folder each; never committed (a dump lists local mod paths).</summary>
+    internal const string Poses = "PROTEUS_POSES";
+
+    /// <summary>The owner's idle stance (the coldcase2 dump of 2026-11-21, c0201 with IVCS bones).</summary>
+    internal const string IdlePose = Poses + ":idle/pose.json";
+
+    /// <summary>Captured through the harness in the knee standoff's Phase A: a fresh idle, sitting, sitting on the ground.</summary>
+    internal const string IdleFreshPose = Poses + ":idle-fresh/pose.json";
+    internal const string SitPose = Poses + ":sit/pose.json";
+    internal const string GroundsitPose = Poses + ":groundsit/pose.json";
+
     /// <summary>The sample content pack, under <see cref="ModPacks"/>.</summary>
     internal const string PiercingsPack = ModPacks + ":Neolithe Piercings for Proteus.pmp";
 
@@ -52,6 +64,11 @@ internal static class LocalData
     /// <summary>"[YAS] Muse+": a Bibo-layout body whose SFW legs options model boxers (<c>mt_c0201e0000_dwn_b.mtrl</c>,
     /// a sheet of their own) where the hips, butt and crotch skin would be — that skin is cut away under them.</summary>
     internal const string MusePack = ModPacks + ":[YAS] Muse+.pmp";
+
+    /// <summary>red's "[HS] Beach Briefs (TBSE)" v3.1.0: e0194 legs made on The Body SE, whose own skin carries Gen A–D's
+    /// penises each behind an IMC variant tag (<c>atr_dv_e…f</c> with <c>atr_dv_j</c>); its "Briefs" option turns
+    /// <c>j</c> off and hides them all (plan genital-switches).</summary>
+    internal const string BeachBriefsPack = ModPacks + ":Beach Briefs (TBSE) v3.1.0.pmp";
 
     /// <summary>Bijeon's "Frost Veil Plus+": an invisible a0002 bracelet whose whole look is an item effect, in the v3 layout.</summary>
     internal const string FrostVeilPack = ModPacks + ":Frost Veil Plus+.pmp";
@@ -97,6 +114,26 @@ internal static class LocalData
 
     /// <summary>"Rue+" 2.2.7 (y0f), installed: the body of Sarelle's Rue waist. Only ever read.</summary>
     internal const string RueMod = Mods + ":hs-Rue+-2.2.7-y0f";
+
+    /// <summary>"Starlight - by Solona", installed: the Valentione Skirt (e0145 dwn), coarse stockings over the author's
+    /// equally coarse skin pressed in under the stocking band, made on Tight&amp;Firm Gen2 Large. Only ever read.</summary>
+    internal const string StarlightMod = Mods + ":Starlight - by Solona";
+
+    /// <summary>Tight&amp;Firm Gen2 (the NSFW installer), installed: the body the Valentione Skirt was made on (hip size
+    /// large). Only ever read.</summary>
+    internal const string TightFirmMod = Mods + ":tight&firmgen2body-nsfw-installer";
+
+    /// <summary>"Rosaline" 1.1.2 (hM5N), installed: the Valentione Skirt's Rosaline size (HIP DIPS · Vagina A). Only ever
+    /// read.</summary>
+    internal const string RosalineMod = Mods + ":hs-Rosaline-1.1.2-hM5N";
+
+    /// <summary>"Neolithe [ALL IN ONE]", installed: the body Slay Ride's top was made on (SFW Almond XS). Only ever
+    /// read.</summary>
+    internal const string NeolitheMod = Mods + ":Neolithe [ALL IN ONE]";
+
+    /// <summary>"Slay Ride", installed: a strapless bodice with a fur trim of alpha cards rooted in the chest, made on
+    /// Neolithe SFW Almond XS — the layer order sank its bodice into Rue+'s bigger breasts. Only ever read.</summary>
+    internal const string SlayRideMod = Mods + ":Slay Ride";
 
     /// <summary>"charmed - by solona", installed: the Enaretos bracelet (a0153 wrs). A Single group "Enaretos Bracelet" /
     /// "Everything" ships <c>mt_c0201a0153_wrs_a.mtrl</c> (moved to character.shpk by the gear shader upgrade, index/mask

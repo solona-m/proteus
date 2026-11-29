@@ -135,6 +135,28 @@ check what Proteus reads from the drive while nothing changes:
 - `mod-settings` takes another collection: still a Penumbra temporary hold under the
   harness key, never saved; put-back's sweep covers every collection Penumbra lists.
   `/state` lists collection ids only, never names.
+- 2026-11-25: `mod-settings` takes `options`, selecting a mod's options for the same
+  temporary hold: never saved, never with `permanent`; put-back removes it whole. The
+  answer, `/state.harnessChanges.holds[].options` and the refusals carry the mod's
+  group and option names, scrubbed of session names; the hold's log line carries them
+  too (the same class of data as the mod folder names already logged).
+- 2026-11-25 (knee standoff): `emote`, `camera` and `posedump`. `emote` is the first
+  harness route whose effect leaves the client: other players see the character sit.
+  It plays only an allowlisted looping emote (`sit`, `groundsit`, by pinned Emote-sheet
+  rows checked at the first call; a mismatch refuses every emote), at most one every
+  3 s, and refuses in combat, bound by duty, mounted, casting, occupied, in a cutscene,
+  an emote the player started, an unavailable emote and one still settling. `camera`
+  orbits the active camera (yaw, pitch, distance, clamped to the game's limits), held
+  in memory only; `posedump` writes the live pose and drawn models under
+  `test-harness/posedumps/<session>/<label>/`, at most one every 5 s (each dump writes
+  several MB on the framework thread: a frame hitch), never logs its folder, and is
+  never deleted by the harness. Threading: no framework-thread wait; every settle is one
+  hop, one off-thread wait, one hop, with a busy gate (`PoseSettling`) refusing emote,
+  camera, equip, hold, design apply and put-back meanwhile. Put-back stays one hop: the
+  stand-up (the emote played again) and the camera's Before are sent there only while
+  still what the harness left, and confirmed on one later hop; a stop on the framework
+  thread sends them unconfirmed (`stand-requested`); a stop off it posts nothing and
+  logs `emote:<name>` and `camera` as left. All of it compiled out of CI.
 - `auto-refit` switches auto refit for the session in memory only. It is never
   written to the configuration, so no save can keep it; put-back or unload clears
   it, and put-back lists any mod a refit wrote into while it stood (those writes are
@@ -197,6 +219,38 @@ the slot for the session and put-back restores the slot's original item and dyes
 for any equip. `/state` gains read-only `materials` (gear material game paths and the
 files Penumbra resolves them to, scrubbed like `models`). A glass part's row cut is
 written by the same `matcap` job and backup as before.
+
+**Amendment (2026-11-25, install a local mod pack).** `install-mod` asks Penumbra to
+install a local `.pmp` with Penumbra's own importer (`Penumbra.InstallMod.V5`, a
+harness-only gate created in `GameHarnessAdapter`, docs/ipc-contract.md §6 H3; never
+in the shipped bridge or `IpcContract.Entries`), so QA can try a mod the owner has as
+a file but not installed (the owner allowed it, plan genital-switches). The threat: a
+local caller with the token can add a mod to the owner's Penumbra. Mitigations: the
+token; local builds only, compiled out of every CI build like the rest of the harness;
+the path must be an existing absolute `.pmp` with a `meta.json` `Name`; a mod of that
+name already listed is reused (409 `exists`), never installed twice; the new folder is
+found by that name in Penumbra's list, never by count alone; Proteus itself writes and
+deletes nothing under the mod root. The installed mod stays: it is never put back.
+
+**Amendment (2026-11-25, studio freeze).** The Studio holds the player character still
+while a brush or Move/Rotate/Scale works on it (`CharacterFreeze`, which sets the
+player's own action-timeline slot speeds to 0 and writes back each held slot still at
+0 on release). For QA:
+- `GET /studio` gains a read-only `freeze` block: the effective setting and the
+  harness override, the state (`off`, `idle`, `unavailable`, `no-character`, `gpose`,
+  `busy`, `settling`, `frozen`), `busyReason`, the slot speeds and the held slots, the
+  timelines learned as idle, the write/restore counters, the four timeline arrays and
+  a pose sample of `j_kosi`, `j_sebo_b` and `j_kao`.
+- `studio-set` takes `tool: inflate | deflate | navigate` besides move/rotate/scale (a
+  lock under any of them is refused `wrong-tool`, never mapped to Move), and
+  `freeze: true | false`: a **memory-only** override of the user's setting for the
+  session, never saved. It is recorded with its Before, listed among what is left,
+  and cleared inside the memory-only output put-back — so by put-back with or without
+  a Studio session, on `off`, on unload and in the off-thread stop; the put-back
+  answer's `output.freeze` says `cleared` or `none`. `EndSession` clears it too.
+- The freeze itself is client-side, writes nothing persistent, and lapses by itself
+  250 ms (and 3 framework updates) after the Studio stops asking.
+- Compiled out of every CI build like the rest of the harness.
 
 ## Consequences
 

@@ -16,8 +16,8 @@ public class HarnessTimingCollectionTests
 {
     private static readonly Type[] Expected =
     [
-        typeof(DispatchTicketTests), typeof(HarnessAutoRefitNowTests), typeof(HarnessBindingsHttpTests), typeof(HarnessBindingsTests), typeof(HarnessChangesHttpTests), typeof(HarnessChangesTests),
-        typeof(HarnessHairPortTests), typeof(HarnessHostTests), typeof(HarnessJobsTests), typeof(HarnessMatcapTests), typeof(HarnessMoveFaultTests), typeof(HarnessOutputRoutesTests), typeof(HarnessQaRoutesTests), typeof(HarnessRouterTests),
+        typeof(DispatchTicketTests), typeof(HarnessAutoRefitNowTests), typeof(HarnessBindingsHttpTests), typeof(HarnessBindingsTests), typeof(HarnessChangesHttpTests), typeof(HarnessChangesTests), typeof(HarnessFreezeOverrideTests),
+        typeof(HarnessHairPortTests), typeof(HarnessHostTests), typeof(HarnessInstallModTests), typeof(HarnessJobsTests), typeof(HarnessMatcapTests), typeof(HarnessMoveFaultTests), typeof(HarnessOptionHoldTests), typeof(HarnessOutputRoutesTests), typeof(HarnessPoseRoutesTests), typeof(HarnessQaRoutesTests), typeof(HarnessRouterTests),
         typeof(HarnessServerTests), typeof(HarnessStudioRouteTests), typeof(OffThreadTests),
     ];
 

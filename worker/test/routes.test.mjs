@@ -7,6 +7,9 @@
  * working exactly as before.
  *
  * Run with `npm test` from worker/. No network, no wrangler, no account needed.
+ *
+ * [AC-static-repo-json-3] Every route suite below is unchanged by the static-asset move of /repo.json: the release,
+ * Camera Tools, Milieu and Pickles routes and the documents still resolve to the same upstreams through the Worker.
  */
 import worker, { pickLanguage } from '../src/index.js';
 import { renderMarkdown, stripTags } from '../src/render.js';
@@ -117,6 +120,64 @@ await check('milieu rejects hyphenated stem', '/milieu/backdrops-v2/living-room.
 await check('milieu rejects atex under a zip tag', '/milieu/v1.0/moon.atex', 404, null);
 await check('milieu rejects zip under a backdrops tag', '/milieu/backdrops-v2/latest.zip', 404, null);
 await check('milieu rejects over-long backdrops tag', '/milieu/backdrops-v1234567/moon.atex', 404, null);
+
+// Unlisted plugins come from R2 under the secret key, never from GitHub.
+const KEY = '0123456789abcdef0123456789abcdef';
+const objects = new Map([
+  ['repo.json', '[{"InternalName":"VfxBrowser"}]'],
+  ['vfxbrowser-v2611.53.0.0/latest.zip', 'ZIPBYTES'],
+  ['vfxbrowser/thumbs-v1/shard-a.vfxp', '0123456789'],
+  ['README.md', '# Unlisted plugins\n\nHello **friend**.'],
+]);
+const bucket = {
+  async head(k) { return objects.has(k) ? { size: objects.get(k).length, httpEtag: '"e"' } : null; },
+  async get(k, opts) {
+    if (!objects.has(k)) return null;
+    const v = objects.get(k);
+    const m = /bytes=(\d+)-(\d*)/.exec(opts?.range?.get?.('range') ?? '');
+    const range = m ? { offset: +m[1], length: (m[2] ? +m[2] : v.length - 1) - +m[1] + 1 } : undefined;
+    const body = range ? v.slice(range.offset, range.offset + range.length) : v;
+    return { size: v.length, httpEtag: '"e"', range, body };
+  },
+};
+const env = { UNLISTED: bucket, UNLISTED_KEY: KEY };
+async function unl(name, path, want, { headers = {}, method = 'GET', e = env, body, range } = {}) {
+  fetched = [];
+  const res = await worker.fetch(new Request('https://dl.example.com' + path, { method, headers }), e, ctx);
+  const text = method === 'HEAD' ? '' : await res.text();
+  const ok = res.status === want && fetched.length === 0 && (body === undefined || text === body)
+    && (range === undefined || res.headers.get('content-range') === range);
+  if (ok) { pass++; console.log(`  ok   ${name}`); }
+  else { fail++; console.log(`  FAIL ${name}: status ${res.status} (want ${want}), body ${text}, range ${res.headers.get('content-range')}, fetched ${fetched.length}`); }
+}
+console.log('unlisted plugins (R2, secret prefix):');
+await unl('unlisted repo.json', `/u/${KEY}/repo.json`, 200, { body: '[{"InternalName":"VfxBrowser"}]' });
+await unl('unlisted zip', `/u/${KEY}/vfxbrowser-v2611.53.0.0/latest.zip`, 200, { body: 'ZIPBYTES' });
+await unl('unlisted pack shard', `/u/${KEY}/vfxbrowser/thumbs-v1/shard-a.vfxp`, 200, { body: '0123456789' });
+await unl('unlisted range', `/u/${KEY}/vfxbrowser/thumbs-v1/shard-a.vfxp`, 206, { headers: { range: 'bytes=2-5' }, body: '2345', range: 'bytes 2-5/10' });
+await unl('unlisted head', `/u/${KEY}/repo.json`, 200, { method: 'HEAD' });
+await unl('unlisted readme as markdown', `/u/${KEY}/README.md`, 200, { body: '# Unlisted plugins\n\nHello **friend**.' });
+{
+  const res = await worker.fetch(new Request(`https://dl.example.com/u/${KEY}/README.md`, { headers: { accept: 'text/html' } }), env, ctx);
+  const html = await res.text();
+  const ok = res.status === 200 && res.headers.get('content-type').startsWith('text/html') && html.includes('<strong>friend</strong>')
+    && res.headers.get('x-robots-tag') === 'noindex, nofollow';
+  if (ok) { pass++; console.log('  ok   unlisted readme rendered for browsers, noindex'); }
+  else { fail++; console.log(`  FAIL unlisted readme rendered: ${res.status} ${res.headers.get('content-type')}`); }
+}
+await unl('unlisted readme wrong key', `/u/${'f'.repeat(32)}/README.md`, 404);
+await unl('unlisted rejects lowercase readme', `/u/${KEY}/readme.md`, 404);
+await unl('unlisted wrong key', `/u/${'f'.repeat(32)}/repo.json`, 404);
+await unl('unlisted short key', `/u/0123/repo.json`, 404);
+await unl('unlisted no bucket bound', `/u/${KEY}/repo.json`, 404, { e: {} });
+await unl('unlisted no key configured', `/u/${KEY}/repo.json`, 404, { e: { UNLISTED: bucket } });
+await unl('unlisted missing object', `/u/${KEY}/vfxbrowser-v1.0/latest.zip`, 404);
+await unl('unlisted rejects other files', `/u/${KEY}/secrets.txt`, 404);
+await unl('unlisted rejects encoded slash', `/u/${KEY}/vfxbrowser%2Fthumbs-v1%2Fshard-a.vfxp`, 404);
+await unl('unlisted rejects pins.txt', `/u/${KEY}/vfxbrowser/thumbs-v1/pins.txt`, 404);
+await unl('unlisted rejects untagged zip', `/u/${KEY}/v1.0/latest.zip`, 404);
+await check('old github unlisted route is gone', '/unlisted/vfxbrowser-v1.0/latest.zip', 404, null);
+await check('old github pack route is gone', '/vfxbrowser/thumbs-v1/manifest.json', 404, null);
 await check('milieu rejects traversal', '/milieu/backdrops-v2/../../etc/passwd', 404, null);
 await check('milieu rejects encoded traversal', '/milieu/backdrops-v2/%2e%2e/moon.atex', 404, null);
 await check('milieu rejects encoded slash', '/milieu/backdrops-v2%2Fmoon.atex', 404, null);
@@ -766,6 +827,56 @@ console.log('heading ids:');
     if (got === want && !/<[^>]*>/.test(got)) { pass++; console.log(`  ok   stripTags ${JSON.stringify(input)}`); }
     else { fail++; console.log(`  FAIL stripTags ${JSON.stringify(input)}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`); }
   }
+}
+
+// repo.json is normally a static asset (worker/static/, see assets.test.mjs) and never reaches this code. When a deploy
+// shipped no repo.json, the request falls through to the Worker, which must answer exactly as it did before assets.
+console.log('repo.json fallback through the Worker:');
+{
+  const t = (name, ok, detail = '') => {
+    if (ok) { pass++; console.log(`  ok   ${name}`); }
+    else { fail++; console.log(`  FAIL ${name}${detail ? ': ' + detail : ''}`); }
+  };
+  const UP = 'https://raw.githubusercontent.com/solona-m/plugins/main/repo.json';
+
+  // [AC-static-repo-json-2] [EDGE-static-repo-json-1]
+  store.clear();
+  fetched = [];
+  const res = await worker.fetch(new Request('https://dl.example.com/repo.json'), {}, ctx);
+  t('fallback proxies plugins main with the same headers as before',
+    res.status === 200 && fetched[0] === UP
+      && res.headers.get('content-type') === 'application/json; charset=utf-8'
+      && res.headers.get('cache-control') === 'public, max-age=300'
+      && res.headers.get('x-proteus-mirror') === 'raw',
+    `${res.status} ${fetched[0]} ${res.headers.get('content-type')} ${res.headers.get('cache-control')} ` +
+    `${res.headers.get('x-proteus-mirror')}`);
+
+  // [AC-static-repo-json-2] An upstream failure passes through, uncached, and the next request asks again.
+  for (const status of [404, 503]) {
+    store.clear();
+    const saved = globalThis.fetch;
+    globalThis.fetch = async (url) => { fetched.push(url); return new Response('down', { status }); };
+    fetched = [];
+    const first = await worker.fetch(new Request('https://dl.example.com/repo.json'), {}, ctx);
+    await worker.fetch(new Request('https://dl.example.com/repo.json'), {}, ctx);
+    globalThis.fetch = saved;
+    t(`fallback upstream ${status} passes through uncached`,
+      first.status === status && (first.headers.get('cache-control') ?? '').includes('no-store') && fetched.length === 2,
+      `${first.status} ${first.headers.get('cache-control')} fetched ${fetched.length}`);
+  }
+  store.clear();
+}
+
+// Paths the assets layer must never answer either reach a route here or get this Worker's own 404. `/_headers` is
+// Cloudflare's config file for the assets: it is parsed, never served, so it falls through to here like any unknown path.
+console.log('paths next to the assets reach the Worker 404:');
+// [AC-static-repo-json-3] [EDGE-static-repo-json-4] [EDGE-static-repo-json-7] [EDGE-static-repo-json-8]
+for (const p of ['/_headers', '/index.html', '/404.html', '/nope', '/repo', '/repo.json/', '/REPO.JSON']) {
+  fetched = [];
+  const res = await worker.fetch(new Request('https://dl.example.com' + p), {}, ctx);
+  const body = await res.text();
+  if (res.status === 404 && body === 'Not found' && fetched.length === 0) { pass++; console.log(`  ok   ${p} -> Not found`); }
+  else { fail++; console.log(`  FAIL ${p}: ${res.status} "${body}" fetched ${fetched[0]}`); }
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

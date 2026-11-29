@@ -16,7 +16,10 @@ internal sealed record GearRecord(string Slot, Worn Original, Worn Applied, (int
 /// <summary>A mod's effective state before the harness first held it this session.</summary>
 internal sealed record HoldBefore(bool Enabled, int Priority, bool Temporary, bool Configured);
 
-internal sealed record HoldRecord(Guid Collection, string ModDir, bool Enabled, int Priority, HoldBefore Before, DateTime AtUtc);
+/// <param name="Options">The groups the harness selected this session (group → options, the mod's spelling), accumulated
+/// across holds; null when it selected none. Put-back clears the whole temporary setting, so there is no option Before.</param>
+internal sealed record HoldRecord(Guid Collection, string ModDir, bool Enabled, int Priority, HoldBefore Before, DateTime AtUtc,
+                                  IReadOnlyDictionary<string, IReadOnlyList<string>>? Options = null);
 
 /// <summary>One undone change: its slot or mod, and restored / cleared / changed / gone / failed (with a code).</summary>
 internal sealed record UndoEntry(string Name, string Result, string? Code = null);
@@ -48,14 +51,21 @@ internal sealed record PutBackReport(IReadOnlyList<UndoEntry> Gear, IReadOnlyLis
 
     /// <summary>Mods the worn-refit trigger refitted, each with the job to restore it by (put-back leaves their files).</summary>
     public IReadOnlyList<UndoEntry> JobBackedMods { get; init; } = [];
+
+    /// <summary>What put-back sent for the pose routes (knee standoff QA): the emote and the camera.</summary>
+    public PoseSent Pose { get; init; } = PoseSent.Nothing;
 }
 
 /// <summary>What put-back did about the shell output routes: each held file, the move fault, the shell fault (cleared and
 /// recomposited) and the auto-redraw override.</summary>
-internal sealed record OutputPutBack(IReadOnlyList<UndoEntry> Locks, string MoveFault, string Fault, string AutoRedraw)
+internal sealed record OutputPutBack(IReadOnlyList<UndoEntry> Locks, string MoveFault, string Fault, string AutoRedraw,
+                                     string Freeze = "none")
 {
     public static readonly OutputPutBack Nothing = new([], "none", "none", "none");
 }
+
+/// <summary>The harness's session-only Studio freeze switch: what it set, and the effective setting before the first set.</summary>
+internal sealed record FreezeOverrideRecord(bool Enabled, bool BeforeEffective, DateTime AtUtc);
 
 /// <summary>The harness's session-only auto-redraw switch: what it set, and the effective state before the first set.</summary>
 internal sealed record AutoRedrawOverrideRecord(bool Enabled, bool BeforeEffective, DateTime AtUtc);
@@ -81,7 +91,7 @@ internal sealed record ChangeResult(int Status, string? Code, string? Message, o
 /// <para/>
 /// Framework thread only, except <see cref="Stopping"/>, which the host sets from wherever <c>Stop</c> runs.
 /// </summary>
-internal sealed class HarnessChanges(IHarnessGame game, SessionNames names, IPluginLog? log, string? recordRoot = null,
+internal sealed partial class HarnessChanges(IHarnessGame game, SessionNames names, IPluginLog? log, string? recordRoot = null,
                                      string session = "", int build = 0)
 {
     /// <summary>The harness's temporary-setting key: negative (it locks nobody out) and distinct from design binding's.</summary>
@@ -197,6 +207,11 @@ internal sealed class HarnessChanges(IHarnessGame game, SessionNames names, IPlu
 
     private bool shellFaultArmed;
     private AutoRedrawOverrideRecord? autoRedrawOverride;
+    private FreezeOverrideRecord? freezeOverride;
+
+    /// <summary>Record the session override <c>studio-set</c>'s freeze set; the first set keeps its Before.</summary>
+    public FreezeOverrideRecord NoteFreezeOverride(bool enabled, bool beforeEffective)
+        => freezeOverride = new FreezeOverrideRecord(enabled, freezeOverride?.BeforeEffective ?? beforeEffective, DateTime.UtcNow);
 
     /// <summary>Record that the shell-fault route armed the fault (cleared at put-back, with a recomposite).</summary>
     public void NoteShellFault(bool armed) => shellFaultArmed = armed;
@@ -212,6 +227,22 @@ internal sealed class HarnessChanges(IHarnessGame game, SessionNames names, IPlu
     /// </summary>
     internal OutputPutBack PutBackOutput()
     {
+        // The memory-only overrides first: nothing below that can throw ever leaves one set.
+        string redraw = "none";
+        if (autoRedrawOverride != null)
+        {
+            game.SetAutoRedrawOverride(null);
+            autoRedrawOverride = null;
+            redraw = "cleared";
+        }
+        // The Studio freeze override: memory only, cleared here whether or not a Studio session is left.
+        string freeze = "none";
+        if (freezeOverride != null)
+        {
+            game.SetFreezeOverride(null);
+            freezeOverride = null;
+            freeze = "cleared";
+        }
         try
         {
             var (released, _, moveFault) = OutputLocks.ReleaseAll("put back");
@@ -222,19 +253,12 @@ internal sealed class HarnessChanges(IHarnessGame game, SessionNames names, IPlu
                 fault = "cleared";
             }
             shellFaultArmed = false;
-            string redraw = "none";
-            if (autoRedrawOverride != null)
-            {
-                game.SetAutoRedrawOverride(null);
-                autoRedrawOverride = null;
-                redraw = "cleared";
-            }
-            return new OutputPutBack(released.Select(r => new UndoEntry(r.File, r.Result)).ToList(), moveFault, fault, redraw);
+            return new OutputPutBack(released.Select(r => new UndoEntry(r.File, r.Result)).ToList(), moveFault, fault, redraw, freeze);
         }
         catch (Exception ex)
         {
             log?.Warning(ex, "[Proteus] test harness: putting back the output routes failed");
-            return OutputPutBack.Nothing;
+            return OutputPutBack.Nothing with { AutoRedraw = redraw, Freeze = freeze };
         }
     }
 
@@ -279,12 +303,18 @@ internal sealed class HarnessChanges(IHarnessGame game, SessionNames names, IPlu
 
     internal string Scrub(string source) => LogAnonymizer.Scrub(names.Scrub(source));
 
+    /// <summary>A hold's options as <c>{group, options}</c> pairs, every name scrubbed (<see cref="Scrub"/>): a list, so two
+    /// names scrubbing to one placeholder never collide as keys. Penumbra is always sent the real names.</summary>
+    private List<object> OptionPairs<TList>(IEnumerable<KeyValuePair<string, TList>> options) where TList : IEnumerable<string>
+        => options.Select(e => (object)new { group = Scrub(e.Key), options = e.Value.Select(Scrub).ToList() }).ToList();
+
     /// <summary>The gate equips and holds share, in the contract's order; null when they may go ahead.</summary>
     public ChangeResult? Gate(bool jobBusy, bool autoRefitBusy)
     {
         if (stopping) return ChangeResult.Fail(503, "harness-stopping", "the test harness is stopping");
         if (jobBusy) return ChangeResult.Fail(409, "busy", "a harness job is running");
         if (applySettling) return ChangeResult.Fail(409, "busy", "a design apply is still settling; wait for its answer");
+        if (poseSettling) return ChangeResult.Fail(409, "busy", SettlingMessage);
         if (autoRefitBusy) return ChangeResult.Fail(409, "auto-refit-busy", "auto refit is working; wait for /state autoRefit.busy == false");
         return null;
     }
@@ -336,7 +366,10 @@ internal sealed class HarnessChanges(IHarnessGame game, SessionNames names, IPlu
     /// Hold a mod in a collection with a temporary setting, its options kept. Checks in one order: the temporary-setting
     /// query, someone else's hold, the effective-settings read, the write. A failed read never falls back to "off".
     /// </summary>
-    public ChangeResult Hold(Guid collection, string modDir, bool? enabled, int? priority)
+    /// <param name="select">Groups to select for the hold (group → options, already resolved in the mod's spelling): each
+    /// replaces that group's selection; every other group is sent as read. Null keeps every group as read.</param>
+    public ChangeResult Hold(Guid collection, string modDir, bool? enabled, int? priority,
+                             IReadOnlyDictionary<string, List<string>>? select = null)
     {
         if (game.QueryHold(collection, modDir) is not { } q)
             return ChangeResult.Fail(503, "penumbra-unavailable", "Penumbra could not say whether the mod is held");
@@ -359,7 +392,12 @@ internal sealed class HarnessChanges(IHarnessGame game, SessionNames names, IPlu
         var s = read.Settings;
         bool baseEnabled = s?.Enabled ?? false;
         int basePriority = s?.Priority ?? 0;
-        var options = s?.Options ?? new Dictionary<string, List<string>>();
+        // A new dictionary: the snapshot Penumbra returned is never changed. Penumbra resets a group a temporary setting
+        // leaves out to its default, so every group read is sent, the selected ones replaced.
+        var options = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (var (group, chosen) in s?.Options ?? new Dictionary<string, List<string>>()) options[group] = [.. chosen];
+        if (select != null)
+            foreach (var (group, chosen) in select) options[group] = [.. chosen];
 
         bool newEnabled = enabled ?? baseEnabled;
         int newPriority = priority ?? basePriority;
@@ -369,15 +407,26 @@ internal sealed class HarnessChanges(IHarnessGame game, SessionNames names, IPlu
         var key = (collection, modDir);
         var before = holds.TryGetValue(key, out var old) ? old.Before
                    : new HoldBefore(baseEnabled, basePriority, q.Present || s?.Temporary == true, s != null);
-        holds[key] = new HoldRecord(collection, modDir, newEnabled, newPriority, before, DateTime.UtcNow);
+        Dictionary<string, IReadOnlyList<string>>? selected = old?.Options?.ToDictionary(e => e.Key, e => e.Value, StringComparer.Ordinal);
+        if (select != null)
+        {
+            selected ??= new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+            foreach (var (group, chosen) in select) selected[group] = [.. chosen];
+        }
+        holds[key] = new HoldRecord(collection, modDir, newEnabled, newPriority, before, DateTime.UtcNow, selected);
         // Only a hold in the player's own collection changes what the character draws; a redraw for another collection's
         // would itself wake every watcher and hide what QA is checking (that they ignore other collections).
         bool redraw = game.PlayerCollection() == collection;
         if (redraw) game.RequestRedraw();
-        log?.Information("[Proteus] test harness: holding {0} enabled={1} priority={2}", modDir, newEnabled, newPriority);
+        if (select == null)
+            log?.Information("[Proteus] test harness: holding {0} enabled={1} priority={2}", modDir, newEnabled, newPriority);
+        else
+            log?.Information("[Proteus] test harness: holding {0} enabled={1} priority={2}, options {3}", modDir, newEnabled,
+                             newPriority, string.Join("; ", select.Select(e => $"{e.Key}: {string.Join(", ", e.Value)}")));
         return ChangeResult.Ok(new Dictionary<string, object?>
         {
             ["mod"] = modDir, ["collection"] = collection, ["enabled"] = newEnabled, ["priority"] = newPriority,
+            ["options"] = OptionPairs(options),
             ["before"] = new { enabled = before.Enabled, priority = before.Priority, temporary = before.Temporary,
                                configured = before.Configured },
             ["redrawRequested"] = redraw,
@@ -513,10 +562,15 @@ internal sealed class HarnessChanges(IHarnessGame game, SessionNames names, IPlu
         catch (Exception ex) { log?.Warning(ex, "[Proteus] test harness: putting back the matcap images failed"); images = []; }
         var mods = matcapMods.ToList();
         matcapMods.Clear();
+
+        // After the existing steps, in the same call: the camera back and the emote stood up (sent only; confirmed later).
+        PoseSent pose;
+        try { pose = PutBackPose(); }
+        catch (Exception ex) { log?.Warning(ex, "[Proteus] test harness: putting back the pose failed"); pose = PoseSent.Nothing; }
         return new PutBackReport(gearResults, holdResults, sweep, redraw || binding?.Restored == true, binding)
                { Studio = studioResults, MatcapImages = images, MatcapMods = mods, Sidecar = sidecars, AutoRefit = autoRefit,
                  Output = output, AutoRefitPreference = preference,
-                 JobBackedMods = TakeJobBackedMods() };
+                 JobBackedMods = TakeJobBackedMods(), Pose = pose };
     }
 
     // ── the Studio ──────────────────────────────────────────────────────────
@@ -558,17 +612,26 @@ internal sealed class HarnessChanges(IHarnessGame game, SessionNames names, IPlu
         var o = game.Studio!.Set(request, studio!);
         if (o.Refused is { } r) return ChangeResult.Fail(r.Status, r.Code, r.Message);
         studio!.EditVersion = o.EditVersion;
+        var state = o.State;
+        if (request.Freeze is { } fz)
+        {
+            // Applied last; memory only, never the user's saved setting.
+            var before = game.FreezeSetting();
+            game.SetFreezeOverride(fz);
+            NoteFreezeOverride(fz, before.Override ?? before.Setting);
+            state = game.Studio.View();
+        }
         return ChangeResult.Ok(new Dictionary<string, object?>
         {
             ["applied"] = new
             {
                 tool = request.Tool, mode = request.Mode, view = request.View, mirror = request.Mirror, adjacent = request.Adjacent, falloffMm = request.FalloffMm,
                 moveSkin = request.MoveSkin, unlockAll = request.UnlockAll ? true : (bool?)null,
-                part = request.Part,
+                part = request.Part, freeze = request.Freeze,
             },
             ["locks"] = o.Locks.Select(l => new { label = l.Label, result = l.Result }).ToList(),
             ["chosen"] = o.Chosen,
-            ["state"] = WithSession(o.State),
+            ["state"] = WithSession(state),
         });
     }
 
@@ -670,11 +733,15 @@ internal sealed class HarnessChanges(IHarnessGame game, SessionNames names, IPlu
             mod = h.ModDir, collection = h.Collection, enabled = h.Enabled, priority = h.Priority,
             before = new { enabled = h.Before.Enabled, priority = h.Before.Priority, temporary = h.Before.Temporary,
                            configured = h.Before.Configured },
+            options = h.Options == null ? null : OptionPairs(h.Options),
             atUtc = h.AtUtc,
         }).ToList(),
         studio = StudioSessionView(),
         binding = bindings?.View(),
         applySettling,
+        poseSettling,
+        emote = emote is { } em ? new { name = em.Name, mode = em.Mode, settled = em.Settled, atUtc = em.AtUtc } : null,
+        camera = camera is { } cr ? new { atUtc = cr.AtUtc } : null,
         sidecar = sidecar.View(),
         autoRefitOverride = autoRefitOverride is { } o ? new { enabled = o.Enabled, before = o.BeforeEffective, atUtc = o.AtUtc } : null,
         autoRefitPubesOverride = autoRefitPubesOverride is { } po
@@ -685,6 +752,7 @@ internal sealed class HarnessChanges(IHarnessGame game, SessionNames names, IPlu
             shellFault = shellFaultArmed,
             autoRedrawOverride = autoRedrawOverride is { } r ? new { enabled = r.Enabled, before = r.BeforeEffective, atUtc = r.AtUtc } : null,
         },
+        freezeOverride = freezeOverride is { } fo ? new { enabled = fo.Enabled, before = fo.BeforeEffective, atUtc = fo.AtUtc } : null,
     };
 
     /// <summary>The slots and mods still recorded, for the warning when put-back cannot run.</summary>
@@ -699,11 +767,13 @@ internal sealed class HarnessChanges(IHarnessGame game, SessionNames names, IPlu
                                  .Concat(OutputLocks.Active ? ["output locks"] : [])
                                  .Concat(shellFaultArmed ? ["the shell fault"] : [])
                                  .Concat(autoRedrawOverride != null ? ["the auto-redraw override"] : [])
+                                 .Concat(freezeOverride != null ? ["the freeze override"] : [])
                                  .Concat(autoRefitPreference?.Recorded == true ? ["the auto refit preference (the worn-refit trigger's)"] : [])
-                                 .Concat(jobBackedMods.Select(kv => $"{kv.Key}: restore by job {kv.Value}")));
+                                 .Concat(jobBackedMods.Select(kv => $"{kv.Key}: restore by job {kv.Value}"))
+                                 .Concat(PoseLeftovers()));
 
     internal bool Empty => gear.Count == 0 && holds.Count == 0 && bindings?.HasSession != true && studio == null
                         && sidecar.Empty && autoRefitOverride == null && autoRefitPubesOverride == null
-                        && !OutputLocks.Active && !shellFaultArmed && autoRedrawOverride == null
-                        && autoRefitPreference?.Recorded != true && jobBackedMods.Count == 0;
+                        && !OutputLocks.Active && !shellFaultArmed && autoRedrawOverride == null && freezeOverride == null
+                        && autoRefitPreference?.Recorded != true && jobBackedMods.Count == 0 && PoseEmpty;
 }
