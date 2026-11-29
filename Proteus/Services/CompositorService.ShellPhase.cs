@@ -59,6 +59,7 @@ public partial class CompositorService
                 run.shellNeedsReload = false;
                 run.nextSecondSkinActive = false;
                 run.nextShellHostPaths = null;
+                run.nextShellRedirects = null;
                 run.nextAppendHosts = null;
                 // The three UI-facing locators are built into locals and published in one step after the gear phase, never cleared
                 // mid-composite: the editor's Glow locator reads them every frame and would fire a warmup recomposite on an empty map.
@@ -411,8 +412,9 @@ public partial class CompositorService
                     run.nextSecondSkinActive = true;   // an accessory model was redirected — disable must full-redraw
                     run.nextBodyAtrUses = shells.BodyAtrUses;
 
-                    // Only new geometry forces the heavy path: an in-place reload applies a colorset-only .mtrl change. An enabled
-                    // shape-key change is a redraw trigger in its own right (ModelChanged can miss it).
+                    // Only new geometry forces the heavy path: a material/texture-only change takes the in-place reload (whether
+                    // that re-requests an accessory host's materials is settled in game QA). An enabled shape-key change is a
+                    // redraw trigger in its own right (ModelChanged can miss it).
                     var shapeSig = BodyShapeSignature(bodyShapes);
                     // Compared, not stored: the publish below records the signature.
                     bool shapesChanged = !string.Equals(shapeSig, run.compositor._lastCompositedBodyShapeSig, StringComparison.Ordinal);
@@ -422,17 +424,25 @@ public partial class CompositorService
                     bool hostsChanged = !hostPaths.SetEquals(run.compositor._lastShellHostPaths);
                     run.nextShellHostPaths = hostPaths;
 
+                    // Shell output is content-addressed, so a revert to files still on disk writes nothing yet retargets
+                    // redirects: diff against the map last PUBLISHED, ORed with the write flags (which also carry the effect
+                    // IMC key and smoothed-body writes). It can only add a reload, never lose one. Committed at publish.
+                    var diff = ShellRedirectDiff.Compare(run.compositor._lastShellRedirects, shells.Redirects);
+                    run.nextShellRedirects = new Dictionary<string, string>(shells.Redirects, StringComparer.OrdinalIgnoreCase);
+                    bool modelChanged = shells.ModelChanged || diff.ModelChanged;
+                    bool shellChanged = shells.ShellChanged || diff.AnyChanged;
+
                     // A forced trigger producing no change: the in-place reload cannot repair a shell whose host the game never
                     // reloaded, so redraw. Gated on "nothing changed" (colour edits are forced too), and skipped once the drawn check
                     // has confirmed this shell is on the character.
-                    bool nothingChanged = !shells.ModelChanged && !shapesChanged && !hostsChanged
-                                       && !shells.ShellChanged;
+                    bool nothingChanged = !modelChanged && !shapesChanged && !hostsChanged
+                                       && !shellChanged;
                     // Read against the probe still standing (the shell worn now); a changed shell no longer matches its key.
                     var standing = run.compositor._shellDrawnCheck;
                     bool confirmedDrawn = standing != null
                         && string.Equals(run.compositor._shellConfirmedDrawnKey, ShellProbeKey(standing), StringComparison.Ordinal);
                     bool unstickShell = run.force && nothingChanged && !confirmedDrawn;
-                    run.nextNeedFullRedraw = shells.ModelChanged || shapesChanged || hostsChanged
+                    run.nextNeedFullRedraw = modelChanged || shapesChanged || hostsChanged
                                       || unstickShell;
                     run.shellNeedsReload = run.nextNeedFullRedraw;
                     if (unstickShell)
@@ -442,13 +452,14 @@ public partial class CompositorService
                     else if (run.force && nothingChanged)
                         run.compositor.log.Debug("[Proteus] second skin unchanged on a forced composite and already "
                                 + "confirmed drawn — no redraw needed");
-                    if (shells.ModelChanged)
-                        run.compositor.log.Debug("[Proteus] second skin model changed — forcing a full redraw");
+                    if (modelChanged)
+                        run.compositor.log.Debug("[Proteus] second skin model changed — forcing a full redraw{0}",
+                            diff.ModelChanged && diff.FirstChange != null ? $" ({diff.FirstChange})" : "");
                     else if (shapesChanged)
                         run.compositor.log.Debug("[Proteus] second skin body shapes changed — forcing a full redraw");
                     else if (hostsChanged)
                         run.compositor.log.Debug("[Proteus] second skin host set changed — forcing a full redraw");
-                    else if (shells.ShellChanged)
+                    else if (shellChanged)
                         run.compositor.log.Debug("[Proteus] second skin material/textures changed — in-place reload");
                     run.nextShellMaterials = shells.ShellMaterials;
                     run.nextContentMaterials = shells.ContentMaterials;

@@ -34,13 +34,24 @@ public class ShellTextureNamesTests
     public void TryNormalStem_RejectsEverythingElse(string leaf)
         => Assert.False(ShellTextureNames.TryNormalStem(leaf, out _));
 
-    /// <summary>The index sits beside the normal under its FIXED name, whichever form the normal took.</summary>
-    [Theory]
-    [InlineData(@"E:\Penumbradt\Proteus\textures\ss_2_norm.tex", @"E:\Penumbradt\Proteus\textures\ss_2_id.tex")]
-    [InlineData(@"E:\Penumbradt\Proteus\textures\ss_2_norm_" + Hex + ".tex", @"E:\Penumbradt\Proteus\textures\ss_2_id.tex")]
-    [InlineData("E:/Penumbradt/Proteus/textures/ss_2_norm_" + Hex + ".tex", "E:/Penumbradt/Proteus/textures/ss_2_id.tex")]
-    public void IndexBeside_FindsTheFixedIndex(string normal, string expected)
-        => Assert.Equal(expected, ShellTextureNames.IndexBeside(normal));
+    /// <summary>
+    /// The index is content-addressed too, so it is read off the live material's own textures: the same shell's
+    /// <c>id</c> slot, in either form; another shell's is ignored; null when there is none.
+    /// </summary>
+    [Fact]
+    [Trait("Plan", "EDGE-shell-content-addressed-15")]
+    public void PickIndexSibling_finds_the_same_shells_id()
+    {
+        // [EDGE-shell-content-addressed-15]
+        const string dir = @"E:\Penumbradt\Proteus\textures\";
+        var hashedId = dir + "ss_2_id_fedcba9876543210.tex";
+        Assert.Equal(hashedId, ShellTextureNames.PickIndexSibling("ss_2_norm_" + Hex + ".tex",
+            [dir + "ss_2_norm_" + Hex + ".tex", dir + "ss_3_id_1111111111111111.tex", dir + "ss_2_mask_" + Hex + ".tex", hashedId]));
+        Assert.Equal(dir + "ss_2_id.tex", ShellTextureNames.PickIndexSibling("ss_2_norm.tex", [dir + "ss_2_id.tex"]));
+        Assert.Null(ShellTextureNames.PickIndexSibling("ss_2_norm_" + Hex + ".tex", [dir + "ss_3_id_1111111111111111.tex"]));
+        Assert.Null(ShellTextureNames.PickIndexSibling("ss_2_norm_" + Hex + ".tex", []));
+        Assert.Null(ShellTextureNames.PickIndexSibling("eye01_norm.tex", [hashedId]));
+    }
 
     [Theory]
     [InlineData("ss_2_norm.tex")]
@@ -53,19 +64,27 @@ public class ShellTextureNamesTests
     /// full-resolution buffer per revision and never replace one.
     /// </summary>
     [Fact]
+    [Trait("Plan", "EDGE-shell-content-addressed-16")]
     public void ShellKey_IsTheSameForEveryRevisionOfOneShell()
     {
+        // [EDGE-shell-content-addressed-16]
         var a = ShellTextureNames.ShellKey(@"E:\P\textures\ss_2_norm.tex");
         var b = ShellTextureNames.ShellKey(@"E:\P\textures\ss_2_norm_" + Hex + ".tex");
         var c = ShellTextureNames.ShellKey(@"""E:\P\textures\ss_2_norm_fedcba9876543210.tex"" ");
+        var d = ShellTextureNames.ShellKey(@"E:\P\textures\ss_2_norm_1111222233334444.tex");
         Assert.Equal(a, b);
         Assert.Equal(a, c);
+        Assert.Equal(a, d);
         Assert.NotEqual(a, ShellTextureNames.ShellKey(@"E:\P\textures\ss_3_norm.tex"));
     }
 
     [Fact]
+    [Trait("Plan", "EDGE-shell-content-addressed-7")]
     public void ContentAddressedNormal_RoundTripsThroughTheParser()
     {
+        // [EDGE-shell-content-addressed-7] Same form as ShellOutputNames.Texture(letter, "norm", hash).
+        Assert.Equal(ShellOutputNames.Texture('k', "norm", 0xDEADBEEF12345678ul),
+                     ShellTextureNames.ContentAddressedNormal('k', 0xDEADBEEF12345678ul));
         var name = ShellTextureNames.ContentAddressedNormal('k', 0xDEADBEEF12345678ul);
         Assert.Equal("ss_k_norm_deadbeef12345678.tex", name);
         Assert.True(ShellTextureNames.TryNormalStem(name, out var stem));

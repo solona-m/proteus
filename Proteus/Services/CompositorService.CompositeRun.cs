@@ -128,6 +128,8 @@ public partial class CompositorService
         private bool shellNeedsReload;
         private bool nextSecondSkinActive;
         private HashSet<string>? nextShellHostPaths;
+        // The shell redirect map this run built, committed as _lastShellRedirects at publish (see ShellRedirectDiff).
+        private Dictionary<string, string>? nextShellRedirects;
         private HashSet<string>? nextAppendHosts;
         private Dictionary<(string ModDir, string? Group, string? Option), List<string>>? nextShellMaterials;
         private Dictionary<string, ShellLightProfile>? nextShellLight;
@@ -287,6 +289,7 @@ public partial class CompositorService
 
                 compositor._secondSkinActive = false;
                 compositor._lastShellHostPaths = new(StringComparer.OrdinalIgnoreCase);
+                compositor._lastShellRedirects = new(StringComparer.OrdinalIgnoreCase);
                 compositor._lastBodyAtrUses = [];   // no shell, nothing cut from a body to watch
                 compositor._lastSkinMaterialRedirects = new(StringComparer.OrdinalIgnoreCase);
                 compositor._lastHeadRedirects = new(StringComparer.OrdinalIgnoreCase);
@@ -1245,6 +1248,8 @@ public partial class CompositorService
             compositor._needFullRedraw    = nextNeedFullRedraw;
             compositor._secondSkinActive  = nextSecondSkinActive;
             if (nextShellHostPaths != null) compositor._lastShellHostPaths = nextShellHostPaths;
+            // What this run published for the shell, so the next diff is against what is live (null: no shell built).
+            compositor._lastShellRedirects = nextShellRedirects ?? new(StringComparer.OrdinalIgnoreCase);
 
             // Only on a real change (a settings write), under the config's gate like every other off-thread change.
             if (nextAppendHosts != null && !nextAppendHosts.SetEquals(compositor._appendHostModelPaths))

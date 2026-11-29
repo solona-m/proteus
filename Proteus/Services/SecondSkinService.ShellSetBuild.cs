@@ -312,7 +312,8 @@ public sealed partial class SecondSkinService
         {
             redirects = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             manipulations = new List<object>();
-            // Gear overlay identity → its shell material disk names (ss_{letter}.mtrl), for the colorset editor's glow button.
+            // Gear overlay identity → its shell material disk names (ss_{letter}_{hash}.mtrl), for the colorset editor's glow
+            // button, which matches them by stem (ss_{letter}).
             // A key can hold several: one mod/option's gear overlays all bake the same colour table.
             shellMaterials = new Dictionary<(string, string?, string?), List<string>>();
             // Shell material leaf → its light response, for the runtime applier (only materials that ask; see ShellLightProfile.Any).
@@ -1441,7 +1442,8 @@ public sealed partial class SecondSkinService
                     mtrl = GearMaterialWriter.PatchColorTable(unit.Mtrl, unit.Rows);
                 }
 
-                var matDisk = Path.Combine(materialsDir, $"ss_{diskChar}.mtrl");
+                // Content-addressed by its own bytes, like a gear shell's (see ShellOutputNames).
+                var matDisk = Path.Combine(materialsDir, ShellOutputNames.Material(diskChar, ShellOutputNames.ContentHash(mtrl)));
                 try { shellChanged |= WriteIfChanged(matDisk, mtrl); }
                 catch (OutputWriteException ex)
                 {
@@ -1462,8 +1464,9 @@ public sealed partial class SecondSkinService
                     : unit.TexFiles.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase);
                 foreach (var (texGamePath, srcDisk) in republish)
                 {
-                    // The number is spent either way, so a shared texture does not rename the ones after it.
-                    var dstDisk = Path.Combine(texturesDir, $"ct_{diskChar}_{texIdx++}.tex");
+                    // The number is spent either way, so a shared texture does not rename the ones after it. The stem;
+                    // the published file adds the source's stamp (see RepublishPackTexture).
+                    var dstStem = Path.Combine(texturesDir, $"ct_{diskChar}_{texIdx++}");
 
                     // An earlier unit already serves this path from this very file: nothing to copy, nothing to say.
                     bool claimed = texSource.TryGetValue(texGamePath, out var from);
@@ -1471,7 +1474,8 @@ public sealed partial class SecondSkinService
 
                     // Re-encoded rather than byte-copied when the author left it uncompressed and we are compressing,
                     // so a viewer's sync client has nothing left to convert — see RepublishPackTexture.
-                    try { shellChanged |= service.RepublishPackTexture(unit.Entry.ModRoot, texGamePath, srcDisk, dstDisk); }
+                    string dstDisk;
+                    try { shellChanged |= service.RepublishPackTexture(unit.Entry.ModRoot, texGamePath, srcDisk, dstStem, out dstDisk); }
                     catch (Exception ex)
                     {
                         // Only a file that could not be put in place is worth a retry (#91); a missing source is not.
@@ -1500,7 +1504,7 @@ public sealed partial class SecondSkinService
                     var cKey = (oEntry.ModDirectory, oContent.OptionGroup, oContent.Option);
                     if (!shellMaterials.TryGetValue(cKey, out var cList))
                         shellMaterials[cKey] = cList = new List<string>();
-                    cList.Add($"ss_{diskChar}.mtrl");
+                    cList.Add(Path.GetFileName(matDisk));
                 }
 
                 perHostLayers[hIdx].Add(new SecondSkinLayer

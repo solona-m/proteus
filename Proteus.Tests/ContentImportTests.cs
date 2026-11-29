@@ -744,6 +744,40 @@ public partial class ContentImportTests
     }
 
     /// <summary>
+    /// A republished pack texture is named by the stamp of the file it copies (path, write time, length — stat only,
+    /// so 290 MB of art is never re-read) and its route, so a changed source never reuses a name the game may still hold.
+    /// </summary>
+    [Fact]
+    [Trait("Plan", "AC-shell-content-addressed-7")]
+    [Trait("Plan", "EDGE-shell-content-addressed-17")]
+    public void Pack_copy_name_follows_the_source_stamp()
+    {
+        // [AC-shell-content-addressed-7] [EDGE-shell-content-addressed-17]
+        var dir = TempDir();
+        try
+        {
+            var src = Path.Combine(dir, "print_d.tex");
+            File.WriteAllBytes(src, new byte[] { 1, 2, 3, 4 });
+            var stamp = SecondSkinService.PackCopyStamp(src, SecondSkinService.PackCopyBytes);
+            Assert.Equal(stamp, SecondSkinService.PackCopyStamp(src, SecondSkinService.PackCopyBytes));
+
+            // Edited in place: same length, new write time.
+            File.WriteAllBytes(src, new byte[] { 5, 6, 7, 8 });
+            File.SetLastWriteTimeUtc(src, File.GetLastWriteTimeUtc(src).AddSeconds(5));
+            var edited = SecondSkinService.PackCopyStamp(src, SecondSkinService.PackCopyBytes);
+            Assert.NotEqual(stamp, edited);
+
+            // Another route (compression on) is another file.
+            Assert.NotEqual(edited, SecondSkinService.PackCopyStamp(src, SecondSkinService.PackCopySidecar));
+            Assert.NotEqual(edited, SecondSkinService.PackCopyStamp(src, SecondSkinService.PackCopyReencoded));
+
+            var stem = Path.Combine(dir, "ct_a_0");
+            Assert.NotEqual(ShellOutputNames.PackCopy(stem, stamp), ShellOutputNames.PackCopy(stem, edited));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    /// <summary>
     /// Only a piece that came out WRONG counts as a fault. Pieces arriving switched off is the design, and a
     /// body mesh left to the character's own skin is the wanted outcome — neither is a shortfall.
     /// <para/>

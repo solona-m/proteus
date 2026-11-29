@@ -102,7 +102,7 @@ public static partial class ColorTableEditor
         private void DrawLocator()
         {
             // ── glow / target: hue-cycle this sub-row's mesh on the live character ──
-            // The overlay's colour table is baked into its shell material(s) ss_{letter}.mtrl; game row for
+            // The overlay's colour table is baked into its shell material(s) ss_{letter}_{hash}.mtrl; game row for
             // this sub-row is (row-1)*2 + (A?0:1). Click-toggle: clicking again (or another sub-row) moves the
             // glow. A mod/option with several gear overlays shares one colour table, so all of them glow.
             // Routed like the row hover (RowHighlightRoute), so the button and the hover never disagree.
