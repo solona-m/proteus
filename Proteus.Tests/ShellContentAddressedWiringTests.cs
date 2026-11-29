@@ -167,7 +167,8 @@ public class ShellContentAddressedWiringTests
         // [AC-shell-content-addressed-5]
         var prune = Method(Source("Services/CompositorService.Publish.cs"), "private void PruneManagedOutput(");
         Assert.Contains("ManagedOutputPrune.Run(managedModDir, keep, DateTime.UtcNow,", prune);
-        Assert.Contains("Volatile.Read(ref _compositesInFlight) <= 1", prune);
+        Assert.Contains("Volatile.Read(ref _compositesInFlight) <= 1 && !Superseded(epoch)", prune);
+        Assert.Contains("compositor.PruneSupersededOutput(epoch);", Source("Services/CompositorService.CompositeRun.cs"));
         Assert.Contains("report.FilesLeft", prune);
         Assert.Contains("report.BytesLeft", prune);
     }
@@ -181,10 +182,10 @@ public class ShellContentAddressedWiringTests
         var hl = Source("Interop/ColorTableHighlighter.cs");
         Assert.Contains("ShellOutputNames.ShellKeyOf(leaf)", hl);
         Assert.Contains("foreach (var leaf in leaves) set.Add(Key(leaf));", Method(hl, "private static HashSet<string> ToSet("));
-        Assert.Contains("!cur.Leaves.SetEquals(wanted)", Method(hl, "public void SetPreview("));
+        Assert.Contains("!ShellOutputNames.SameKeys(cur.Leaves, materialLeaves)", Method(hl, "public void SetPreview("));
         Assert.Contains("targetLeaves.Contains(Key(m.Leaf))", Method(hl, "private void Apply("));
         Assert.Contains("_appliedLeaves.Contains(Key(leaf))", hl);
-        Assert.Contains("p.Leaves.SetEquals(ToSet(materialLeaves))", Method(hl, "public bool IsTarget("));
+        Assert.Contains("ShellOutputNames.SameKeys(p.Leaves, materialLeaves)", Method(hl, "public bool IsTarget("));
 
         // Expression-bodied: read from the signature to the end of its statement.
         var comp = Source("Services/CompositorService.cs");
@@ -208,6 +209,36 @@ public class ShellContentAddressedWiringTests
         Assert.Contains("Path.Combine(texturesDir, $\"ss_{letter}_{slot}\"), out var disk)", glow);
         var republish = Method(SecondSkin, "internal bool RepublishPackTexture(");
         Assert.Contains("ShellOutputNames.PackCopy(dstStemPath, PackCopyStamp(", republish);
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-shell-content-addressed-7")]
+    [Trait("Plan", "EDGE-shell-content-addressed-17")]
+    public void Pack_copies_skip_a_stamped_file_that_exists()
+    {
+        // [AC-shell-content-addressed-7] [EDGE-shell-content-addressed-17] After a restart the memo is empty; the stamped
+        // name alone proves the copy, so 290 MB of pack art is never re-read. Every route.
+        var republish = Method(SecondSkin, "internal bool RepublishPackTexture(");
+        Assert.Contains("return !File.Exists(dstDisk) && CopyPackFile(cached, dstDisk);", republish);
+        Assert.Contains("return !File.Exists(dstDisk) && CopyPackFile(srcDisk, dstDisk);", republish);
+        var compressed = Method(SecondSkin, "internal bool? RepublishCompressed(");
+        Before(compressed, "dstDisk = ShellOutputNames.PackCopy(dstStemPath, PackCopyStamp(srcFile,", "if (File.Exists(dstDisk)) return false;");
+        Before(compressed, "if (File.Exists(dstDisk)) return false;", "textureLoader.LoadTexAsRgba(srcFile)");
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-shell-content-addressed-2")]
+    public void Texture_names_carry_the_writer_salt()
+    {
+        // [AC-shell-content-addressed-2] An existing texture is trusted across sessions, so a writer change must rename.
+        Assert.Contains("ShellOutputNames.TextureWriterSalt(compress, TextureLoader.NativeEncoderAvailable)",
+                        Method(SecondSkin, "private WriteOutcome WriteShellSlot("));
+        Assert.Contains("ShellOutputNames.TextureWriterSalt(compressing, TextureLoader.NativeEncoderAvailable)",
+                        Method(SecondSkin, "private byte[]? BuildContentGlowMaterial("));
+        Assert.Contains("ShellOutputNames.EncoderSalt(TextureLoader.NativeEncoderAvailable)",
+                        Method(SecondSkin, "internal bool? RepublishCompressed("));
+        Assert.Contains("ShellOutputNames.TextureWriterSalt(compressing: false, nativeEncoder: false)",
+                        Method(SecondSkin, "internal static ulong PackCopyStamp("));
     }
 
     [Fact]

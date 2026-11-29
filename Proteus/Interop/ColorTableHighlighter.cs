@@ -72,9 +72,8 @@ public sealed class ColorTableHighlighter : IDisposable
     {
         var cur = _preview;
         // By stem, as the target stores them: raw hashed leaves would never equal it and rebuild it every frame.
-        var wanted = ToSet(materialLeaves);
-        if (cur == null || cur.RowMask != rowMask || !cur.Leaves.SetEquals(wanted))
-            _preview = new GearTarget(wanted, rowMask);
+        if (cur == null || cur.RowMask != rowMask || !ShellOutputNames.SameKeys(cur.Leaves, materialLeaves))
+            _preview = new GearTarget(ToSet(materialLeaves), rowMask);
         _keep.Renew(RowHighlightClock.NowMs());
     }
 
@@ -112,7 +111,8 @@ public sealed class ColorTableHighlighter : IDisposable
     public bool IsTarget(IReadOnlyList<string> materialLeaves, int gameRow)
     {
         var p = _pinned;
-        return p != null && p.RowMask == ColorRowMask.Row(gameRow) && p.Leaves.SetEquals(ToSet(materialLeaves));
+        // Called per row the editor draws, every frame: compared by stem without building a set.
+        return p != null && p.RowMask == ColorRowMask.Row(gameRow) && ShellOutputNames.SameKeys(p.Leaves, materialLeaves);
     }
 
     /// <summary>True while this shell material leaf was glow-painted this tick, so another live colour-table writer

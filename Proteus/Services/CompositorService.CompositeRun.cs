@@ -251,7 +251,7 @@ public partial class CompositorService
             texturesDirEarly = Path.Combine(compositor.managedModDir, "textures");
 
             // Collect what the last published manifest no longer names, one composite late (see PruneSupersededOutput).
-            compositor.PruneSupersededOutput();
+            compositor.PruneSupersededOutput(epoch);
 
             // Nothing is unpublished here, and nothing may be: clearing the manifest blacks out every redirect (EQDP
             // included) until the republish, across a whole trigger burst. ResolveUpstream and PrimeUpstreamCache keep

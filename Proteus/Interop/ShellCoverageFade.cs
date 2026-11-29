@@ -105,7 +105,7 @@ public sealed unsafe class ShellCoverageFade : IDisposable
         if (!on && _applied.Count == 0) return;
 
         var seen = new HashSet<nint>();
-        bool walked = ForEachShellNormal(addr, (slot, path, leaf, idPath) =>
+        bool walked = ForEachShellNormal(addr, (slot, path, leaf, mat) =>
         {
             seen.Add(slot);
             var cur = *(nint*)slot;
@@ -119,7 +119,8 @@ public sealed unsafe class ShellCoverageFade : IDisposable
                 // Already showing this step: exit before GetOrBuild, which stats the file.
                 if (haveApplied && cur == ap.Ours && ap.Step == step) return;
 
-                var f = GetOrBuild(path, idPath, step, profile!);
+                // Looked up only past the early exit: it allocates a string per texture of the material.
+                var f = GetOrBuild(path, IndexSiblingOf((FFXIVClientStructs.FFXIV.Client.Graphics.Render.Material*)mat, leaf), step, profile!);
                 var bgra = f.Bgra;
                 if (bgra == null || f.Step != step) return;      // still building, or built for another step
 
@@ -251,10 +252,31 @@ public sealed unsafe class ShellCoverageFade : IDisposable
     private static string MaterialLeaf(string textureLeaf)
         => Services.ShellTextureNames.MaterialLeaf(textureLeaf);
 
-    // Walk the character's materials → normal textures of our shell layers, with the same material's index texture
-    // (null when it has none); false if not drawable this frame.
+    /// <summary>
+    /// The shell's index texture among <paramref name="mat"/>'s own textures (null when it has none): read off the live
+    /// material because the index is content-addressed and only the drawn material knows which generation the game holds.
+    /// Only Proteus's own output counts: a withheld index resolves to the bare game path, which is not a file.
+    /// </summary>
+    private static string? IndexSiblingOf(FFXIVClientStructs.FFXIV.Client.Graphics.Render.Material* mat, string normalLeaf)
+    {
+        var siblings = new List<string>();
+        foreach (ref var other in mat->TexturesSpan)
+        {
+            if (other.Texture == null) continue;
+            var name = other.Texture->FileName.ToString();
+            if (IsUnderProteus(name)) siblings.Add(name);
+        }
+        return Services.ShellTextureNames.PickIndexSibling(normalLeaf, siblings);
+    }
+
+    private static bool IsUnderProteus(string name)
+        => name.IndexOf("/Proteus/textures/", StringComparison.OrdinalIgnoreCase) >= 0
+        || name.IndexOf("\\Proteus\\textures\\", StringComparison.OrdinalIgnoreCase) >= 0;
+
+    // Walk the character's materials → normal textures of our shell layers, with the material they sit in; false if
+    // not drawable this frame.
     private bool ForEachShellNormal(nint addr,
-        Action<nint /*Texture** slot*/, string /*path*/, string /*leaf*/, string? /*idPath*/> visit)
+        Action<nint /*Texture** slot*/, string /*path*/, string /*leaf*/, nint /*Material* */> visit)
     {
         var chara = (Character*)addr;
         var draw  = chara->GameObject.DrawObject;
@@ -277,10 +299,7 @@ public sealed unsafe class ShellCoverageFade : IDisposable
                     var name = handle->FileName.ToString();
                     if (string.IsNullOrEmpty(name)) continue;
 
-                    bool underProteus =
-                        name.IndexOf("/Proteus/textures/", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        name.IndexOf("\\Proteus\\textures\\", StringComparison.OrdinalIgnoreCase) >= 0;
-                    if (!underProteus) continue;
+                    if (!IsUnderProteus(name)) continue;
 
                     var path = name.Trim().Trim('"');
                     var leaf = Path.GetFileName(path);
@@ -288,14 +307,7 @@ public sealed unsafe class ShellCoverageFade : IDisposable
                     if (!Services.ShellTextureNames.TryNormalStem(leaf, out _))
                         continue;
 
-                    // The index from the same live material: only it knows which generation the game holds.
-                    var siblings = new List<string>();
-                    foreach (ref var other in mat->TexturesSpan)
-                        if (other.Texture != null && other.Texture->FileName.ToString() is { Length: > 0 } otherName)
-                            siblings.Add(otherName);
-                    var idPath = Services.ShellTextureNames.PickIndexSibling(leaf, siblings);
-
-                    visit((nint)(&handle->Texture), path, leaf, idPath);
+                    visit((nint)(&handle->Texture), path, leaf, (nint)mat);
                 }
             }
         }

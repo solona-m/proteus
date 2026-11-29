@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Proteus.Services;
 
@@ -45,9 +46,15 @@ internal static class ShellOutputNames
     /// <summary>
     /// The shell stem (<c>ss_{letter}</c>) of a shell material or texture leaf, in any form: <c>ss_X.mtrl</c>,
     /// <c>ss_X_{hex}.mtrl</c>, <c>ss_X_{slot}.tex</c>, <c>ss_X_{slot}_{hex}.tex</c>. Case-insensitive. False for
-    /// anything else.
+    /// anything else. Allocation-free (the per-frame light and highlight lookups call it): stems are interned.
     /// </summary>
-    public static bool TryShellStem(string leaf, out string stem) => TryShellSlot(leaf, out stem, out _);
+    public static bool TryShellStem(string leaf, out string stem)
+    {
+        stem = "";
+        if (!Parse(leaf, out char letter, out _, out _)) return false;
+        stem = StemOf(letter);
+        return true;
+    }
 
     /// <summary>
     /// <see cref="TryShellStem"/>, plus the texture slot (<c>norm</c>, <c>id</c>, …) for a texture leaf; empty for
@@ -56,6 +63,54 @@ internal static class ShellOutputNames
     public static bool TryShellSlot(string leaf, out string stem, out string slot)
     {
         stem = ""; slot = "";
+        if (!Parse(leaf, out char letter, out int slotStart, out int slotLength)) return false;
+        stem = StemOf(letter);
+        slot = slotLength > 0 ? leaf.Substring(slotStart, slotLength) : "";
+        return true;
+    }
+
+    /// <summary>The shell stem of <paramref name="leaf"/>, or the leaf unchanged when it is not a shell output.</summary>
+    public static string ShellKeyOf(string leaf) => TryShellStem(leaf, out var stem) ? stem : leaf;
+
+    /// <summary>
+    /// Whether <paramref name="leaves"/>, taken by <see cref="ShellKeyOf"/>, are exactly the set <paramref name="keys"/>.
+    /// Allocation-free, for the editor's per-frame target checks (a handful of leaves).
+    /// </summary>
+    internal static bool SameKeys(ISet<string> keys, IReadOnlyList<string> leaves)
+    {
+        int distinct = 0;
+        for (int i = 0; i < leaves.Count; i++)
+        {
+            var k = ShellKeyOf(leaves[i]);
+            if (!keys.Contains(k)) return false;
+            bool seen = false;
+            for (int j = 0; j < i && !seen; j++)
+                seen = string.Equals(ShellKeyOf(leaves[j]), k, StringComparison.OrdinalIgnoreCase);
+            if (!seen) distinct++;
+        }
+        return distinct == keys.Count;
+    }
+
+    // Interned "ss_0".."ss_z"; a stem is a lookup key, so lower case.
+    private static readonly string[] Stems = BuildStems();
+
+    private static string[] BuildStems()
+    {
+        var s = new string[36];
+        for (int i = 0; i < 36; i++) s[i] = "ss_" + (char)(i < 10 ? '0' + i : 'a' + i - 10);
+        return s;
+    }
+
+    private static string StemOf(char letter)
+    {
+        char c = char.ToLowerInvariant(letter);
+        return c is >= '0' and <= '9' ? Stems[c - '0'] : c is >= 'a' and <= 'z' ? Stems[c - 'a' + 10] : "ss_" + c;
+    }
+
+    /// <summary>The grammar behind <see cref="TryShellStem"/>, on spans: the letter, and where the slot sits.</summary>
+    private static bool Parse(string leaf, out char letter, out int slotStart, out int slotLength)
+    {
+        letter = '\0'; slotStart = 0; slotLength = 0;
         if (string.IsNullOrEmpty(leaf) || leaf.Length < 4 || !leaf.StartsWith("ss_", StringComparison.OrdinalIgnoreCase))
             return false;
 
@@ -64,11 +119,11 @@ internal static class ShellOutputNames
         else if (leaf.EndsWith(".tex", StringComparison.OrdinalIgnoreCase)) material = false;
         else return false;
 
-        var body = leaf[..leaf.LastIndexOf('.')];
+        var body = leaf.AsSpan(0, leaf.LastIndexOf('.'));
         // "ss_" + one letter, then nothing or "_…".
-        if (body.Length < 4 || !char.IsLetterOrDigit(body[3])) return false;
+        if (body.Length < 4 || !char.IsAsciiLetterOrDigit(body[3])) return false;
         if (body.Length > 4 && body[4] != '_') return false;
-        var rest = body.Length > 4 ? body[5..] : "";
+        var rest = body.Length > 4 ? body[5..] : ReadOnlySpan<char>.Empty;
 
         if (material)
         {
@@ -80,22 +135,36 @@ internal static class ShellOutputNames
             int cut = rest.LastIndexOf('_');
             if (cut > 0 && IsHash(rest[(cut + 1)..])) rest = rest[..cut];
             if (rest.Length == 0 || rest.Contains('_')) return false;
-            slot = rest;
+            slotStart = 5;
+            slotLength = rest.Length;
         }
 
-        // Lower case: disk letters are 0-9a-z, and a stem is a lookup key.
-        stem = "ss_" + char.ToLowerInvariant(body[3]);
+        letter = body[3];
         return true;
     }
 
-    /// <summary>The shell stem of <paramref name="leaf"/>, or the leaf unchanged when it is not a shell output.</summary>
-    public static string ShellKeyOf(string leaf) => TryShellStem(leaf, out var stem) ? stem : leaf;
-
-    private static bool IsHash(string s)
+    private static bool IsHash(ReadOnlySpan<char> s)
     {
         if (s.Length != HashHexLength) return false;
         foreach (var c in s)
-            if (!Uri.IsHexDigit(c)) return false;
+            if (!char.IsAsciiHexDigit(c)) return false;
         return true;
     }
+
+    /// <summary>
+    /// Bump when a texture writer's output changes for the same input (encoder, mips, header, the index snap): every
+    /// shell texture and pack copy is named by its INPUT, and an existing file is trusted across sessions, so only a new
+    /// name puts a writer fix on disk. The old files are pruned.
+    /// </summary>
+    internal const ulong TextureWriterVersion = 1;
+
+    /// <summary>
+    /// Folded into every generated or re-encoded texture's name: the writer version and, when compressing, which BC7
+    /// encoder ran (native and managed differ byte for byte; the skin compositor salts the same way).
+    /// </summary>
+    internal static ulong TextureWriterSalt(bool compressing, bool nativeEncoder)
+        => (TextureWriterVersion * 0xD6E8FEB86659FD93ul) ^ (compressing ? EncoderSalt(nativeEncoder) : 0ul);
+
+    /// <summary>Which BC7 encoder ran, alone (for a name that carries the writer version already).</summary>
+    internal static ulong EncoderSalt(bool nativeEncoder) => nativeEncoder ? 0x9FB21C651E98DF25ul : 0xC13FA9A902A6328Ful;
 }

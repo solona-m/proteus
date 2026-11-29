@@ -79,7 +79,9 @@ public partial class CompositorService
     /// down while another composite is in flight. A dangling live redirect makes the body invisible. Safe for files in
     /// SecondSkinService's hash cache: the write path re-checks File.Exists.
     /// </summary>
-    private void PruneSupersededOutput()
+    /// <param name="epoch">The calling composite's epoch: the prune stops once any newer composite has started, even one
+    /// that already finished (it may have reused, and published, an old file).</param>
+    private void PruneSupersededOutput(long epoch)
     {
         // >1 because this composite has already counted itself in.
         var others = Volatile.Read(ref _compositesInFlight) - 1;
@@ -98,7 +100,7 @@ public partial class CompositorService
                     keep.Add(rel.Replace('\\', '/'));   // Rel() emits backslashes, the skin path forward slashes
         }
 
-        PruneManagedOutput(keep);
+        PruneManagedOutput(keep, epoch);
     }
 
     /// <summary>
@@ -106,10 +108,11 @@ public partial class CompositorService
     /// (built from every manifest that could still be live) and that is past the grace, stopping as soon as another
     /// composite starts. See <see cref="ManagedOutputPrune"/>.
     /// </summary>
-    private void PruneManagedOutput(HashSet<string> keep)
+    private void PruneManagedOutput(HashSet<string> keep, long epoch)
     {
+        // Still alone: no other composite in flight, and none started since this one (Superseded sees even a quick one).
         var report = ManagedOutputPrune.Run(managedModDir, keep, DateTime.UtcNow,
-                                            () => Volatile.Read(ref _compositesInFlight) <= 1);
+                                            () => Volatile.Read(ref _compositesInFlight) <= 1 && !Superseded(epoch));
         log.Debug("[Proteus] prune: deleted {0}; output holds {1} file(s), {2:F1} MB{3}",
             report.Deleted, report.FilesLeft, report.BytesLeft / (1024.0 * 1024.0),
             report.StoppedEarly ? " (stopped: another composite started)" : "");

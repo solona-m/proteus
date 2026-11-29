@@ -121,6 +121,31 @@ public class ShellOutputNamesTests
     }
 
     [Fact]
+    [Trait("Plan", "AC-shell-content-addressed-6")]
+    [Trait("Plan", "EDGE-shell-content-addressed-14")]
+    public void SameKeys_compares_by_stem_across_renames()
+    {
+        // [AC-shell-content-addressed-6] [EDGE-shell-content-addressed-14] A pinned Glow survives a colour edit's rename.
+        var pinned = new System.Collections.Generic.HashSet<string>(System.StringComparer.OrdinalIgnoreCase) { "ss_c", "ss_d" };
+        Assert.True(ShellOutputNames.SameKeys(pinned, ["ss_c_1111111111111111.mtrl", "ss_d.mtrl"]));
+        Assert.True(ShellOutputNames.SameKeys(pinned, ["ss_c_2222222222222222.mtrl", "ss_c.mtrl", "ss_d_" + Hex + ".mtrl"]));
+        Assert.False(ShellOutputNames.SameKeys(pinned, ["ss_c_1111111111111111.mtrl"]));                 // ss_d missing
+        Assert.False(ShellOutputNames.SameKeys(pinned, ["ss_c.mtrl", "ss_d.mtrl", "ss_e.mtrl"]));        // extra
+        Assert.Same(ShellOutputNames.ShellKeyOf("ss_c_" + Hex + ".mtrl"), ShellOutputNames.ShellKeyOf("SS_C.MTRL")); // interned
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-shell-content-addressed-2")]
+    public void Writer_salt_moves_with_the_encoder_and_compression()
+    {
+        // [AC-shell-content-addressed-2]
+        var none = ShellOutputNames.TextureWriterSalt(false, true);
+        Assert.Equal(none, ShellOutputNames.TextureWriterSalt(false, false));   // uncompressed: no encoder ran
+        Assert.NotEqual(none, ShellOutputNames.TextureWriterSalt(true, true));
+        Assert.NotEqual(ShellOutputNames.TextureWriterSalt(true, true), ShellOutputNames.TextureWriterSalt(true, false));
+    }
+
+    [Fact]
     [Trait("Plan", "AC-shell-content-addressed-2")]
     public void Names_carry_sixteen_lowercase_hex()
     {

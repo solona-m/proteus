@@ -780,7 +780,9 @@ public sealed partial class SecondSkinService
             if (!File.Exists(srcFile)) return null;
         }
         catch { return null; }
-        dstDisk = ShellOutputNames.PackCopy(dstStemPath, PackCopyStamp(srcFile, PackCopyReencoded));
+        // Re-encoded here, so the encoder in use is part of the name (PackCopyStamp adds the writer version).
+        dstDisk = ShellOutputNames.PackCopy(dstStemPath, PackCopyStamp(srcFile,
+            PackCopyReencoded ^ ShellOutputNames.EncoderSalt(TextureLoader.NativeEncoderAvailable)));
         if (File.Exists(dstDisk)) return false;
 
         if (textureLoader.LoadTexAsRgba(srcFile) is not { } decoded) return null;
@@ -816,11 +818,13 @@ public sealed partial class SecondSkinService
 
     /// <summary>
     /// The stamp a republished pack texture is named by: the copied file's path, write time and length (stat only, so
-    /// an unchanged source is never re-read), XOR the route <paramref name="marker"/>. A file that cannot be stat'ed
-    /// gets the marker alone; its copy then fails and reports properly.
+    /// an unchanged source is never re-read), XOR the route <paramref name="marker"/> and the texture writer version
+    /// (<see cref="ShellOutputNames.TextureWriterVersion"/>). A file that cannot be stat'ed gets the markers alone; its
+    /// copy then fails and reports properly.
     /// </summary>
     internal static ulong PackCopyStamp(string file, ulong marker)
     {
+        marker ^= ShellOutputNames.TextureWriterSalt(compressing: false, nativeEncoder: false);
         try
         {
             var info = new FileInfo(file);
@@ -1780,10 +1784,13 @@ public sealed partial class SecondSkinService
         // The name is the content, encoding and size: the same three always give the same file, so an existing file
         // is this slot already written (files are placed whole, temp then move). Hashed on the buffer handed in,
         // before any snap: the snap is a function of it, so identical input still means identical output.
+        // The writer salt (version and BC7 encoder) too: an existing file is trusted across sessions, so only a new name
+        // carries a writer change to disk.
         var hash = content
                  ^ ((ulong)((int)encoding + 1) * 0x9E3779B97F4A7C15ul)
                  ^ ((ulong)w * 0xBF58476D1CE4E5B9ul)
-                 ^ ((ulong)h * 0x94D049BB133111EBul);
+                 ^ ((ulong)h * 0x94D049BB133111EBul)
+                 ^ ShellOutputNames.TextureWriterSalt(compress, TextureLoader.NativeEncoderAvailable);
         disk = Path.Combine(texturesDir, ShellOutputNames.Texture(letter, slot, hash));
         if (!File.Exists(disk))
         {
@@ -1961,7 +1968,8 @@ public sealed partial class SecondSkinService
             var plan = TextureLoader.IndexPlan.Uncompressed;
             byte[]? snapped = null;
             var encoding = TexEncoding.Uncompressed;
-            if (config.EnableCompression && textureLoader.CompressionAffordable())
+            bool compressing = config.EnableCompression && textureLoader.CompressionAffordable();
+            if (compressing)
             {
                 if (IsIndexSlot(slot))
                 {
@@ -1979,7 +1987,8 @@ public sealed partial class SecondSkinService
             var hash = content
                      ^ ((ulong)((int)encoding + 1) * 0x9E3779B97F4A7C15ul)
                      ^ ((ulong)w * 0xBF58476D1CE4E5B9ul)
-                     ^ ((ulong)h * 0x94D049BB133111EBul);
+                     ^ ((ulong)h * 0x94D049BB133111EBul)
+                     ^ ShellOutputNames.TextureWriterSalt(compressing, TextureLoader.NativeEncoderAvailable);
             // Content-addressed like every shell texture: an existing file is these bytes already written.
             var disk = Path.Combine(texturesDir, ShellOutputNames.Texture(letter, slot, hash));
             if (!File.Exists(disk))
