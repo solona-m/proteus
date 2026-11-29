@@ -911,6 +911,7 @@ internal static partial class BodyRetarget
             if (weights.CrotchEased > 0)
                 log?.Invoke($"crotch: {weights.CrotchEased} cloth points between the legs eased off them");
         }
+        if (weights != null) LogBust(weights, log, warn);
         if (replaceSkin || weights != null)
         {
             bool see = seeInside && tuckSlot != null && !Tuned.NoSeeInside;
