@@ -330,6 +330,22 @@ public partial class ShaderUpgradeWriterTests
             Assert.False(ShaderUpgradeWriter.OwnedByAnother(new ShaderUpgradeWriter.Record { Files = [sib] }, mask, Own("Colour", "Red"), null));
     }
 
+    [Fact]
+    [Trait("Plan", "EDGE-gh119-shared-mask-undo-4")]
+    public void A_record_with_null_entries_reads_without_throwing()
+    {
+        using var kit = new Kit();
+        var mod = kit.Dress("D", Kit.FormB(), withSpec: true);
+        Assert.True(kit.Upgrade(mod, WornRed(mod), _ => Spec(mod)).ChangedAny);
+        PatchRecord(mod, n => { n["Files"]!.AsArray().Add(null); n["Declined"] = new JsonArray(null, "x.mtrl"); });
+
+        var record = ShaderUpgradeWriter.ReadRecord(mod);
+
+        Assert.Equal(Red, Assert.Single(record!.Files).Rel);
+        Assert.Equal(["x.mtrl"], record.Declined);
+        Assert.Equal(ShaderUpgradeWriter.Undone.Restored, ShaderUpgradeWriter.RevertOrForget(mod, Red, false, out _));
+    }
+
     private static void PatchRecord(string mod, Action<JsonNode> edit)
     {
         var at = Path.Combine(mod, "Proteus", ShaderUpgradeWriter.RecordFile);
