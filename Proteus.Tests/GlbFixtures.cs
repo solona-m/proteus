@@ -284,19 +284,81 @@ internal sealed class GlbFile
         return Image(Root.GetProperty("textures")[tex].GetProperty("source").GetInt32());
     }
 
-    private float[] Floats(int accessor, int width)
+    /// <summary>Per-component tolerance for positions read back from a quantized export (0.1 mm, plus float slack).</summary>
+    public const float PositionTolerance = 1e-4f + 1e-6f;
+
+    /// <summary>Tolerance for UVs read back from a USHORT/SHORT export (half a step, plus slack).</summary>
+    public const float UvTolerance = 2e-5f;
+
+    /// <summary>
+    /// An accessor decoded to floats: FLOAT as stored; BYTE/UNSIGNED_BYTE/SHORT/UNSIGNED_SHORT as glTF reads them
+    /// (normalized: max(c/127,−1), c/255, max(c/32767,−1), c/65535; otherwise the integer value), honouring byteOffset and
+    /// the view's byteStride.
+    /// </summary>
+    public float[] Accessor(int accessor, int width)
     {
         var a = Root.GetProperty("accessors")[accessor];
         int count = a.GetProperty("count").GetInt32();
+        int type = a.GetProperty("componentType").GetInt32();
+        bool normalized = a.TryGetProperty("normalized", out var nz) && nz.GetBoolean();
         var span = View(a.GetProperty("bufferView").GetInt32());
         int off = a.TryGetProperty("byteOffset", out var o) ? o.GetInt32() : 0;
+        int size = type switch { 5120 or 5121 => 1, 5122 or 5123 => 2, _ => 4 };
         var bv = Root.GetProperty("bufferViews")[a.GetProperty("bufferView").GetInt32()];
-        int stride = bv.TryGetProperty("byteStride", out var s) ? s.GetInt32() : width * 4;
+        int stride = bv.TryGetProperty("byteStride", out var s) ? s.GetInt32() : width * size;
         var r = new float[count * width];
         for (int i = 0; i < count; i++)
             for (int k = 0; k < width; k++)
-                r[i * width + k] = BitConverter.ToSingle(span[(off + i * stride + k * 4)..]);
+            {
+                var at = span[(off + i * stride + k * size)..];
+                r[i * width + k] = type switch
+                {
+                    5120 => normalized ? MathF.Max((sbyte)at[0] / 127f, -1f) : (sbyte)at[0],
+                    5121 => normalized ? at[0] / 255f : at[0],
+                    5122 => normalized ? MathF.Max(BitConverter.ToInt16(at) / 32767f, -1f) : BitConverter.ToInt16(at),
+                    5123 => normalized ? BitConverter.ToUInt16(at) / 65535f : BitConverter.ToUInt16(at),
+                    _ => BitConverter.ToSingle(at),
+                };
+            }
         return r;
+    }
+
+    /// <summary>A primitive's raw accessor for <paramref name="attribute"/>.</summary>
+    public JsonElement RawAccessor(JsonElement primitive, string attribute)
+        => Root.GetProperty("accessors")[primitive.GetProperty("attributes").GetProperty(attribute).GetInt32()];
+
+    /// <summary>
+    /// The local transform of the one root node that holds the mesh (the exporter writes a flat scene: one node, no
+    /// parent, scale and translation only). Asserted, so a node hierarchy fails loudly instead of being misread.
+    /// </summary>
+    public Matrix4x4 MeshNodeMatrix
+    {
+        get
+        {
+            var nodes = Root.GetProperty("nodes").EnumerateArray().Where(n => n.TryGetProperty("mesh", out _)).ToList();
+            var node = Assert.Single(nodes);
+            Assert.False(node.TryGetProperty("children", out _));
+            int nodeIndex = Root.GetProperty("nodes").EnumerateArray().ToList().FindIndex(n => n.TryGetProperty("mesh", out _));
+            int scene = Root.TryGetProperty("scene", out var sc0) ? sc0.GetInt32() : 0;
+            Assert.Contains(nodeIndex, Root.GetProperty("scenes")[scene].GetProperty("nodes").EnumerateArray().Select(n => n.GetInt32()));
+            Assert.False(node.TryGetProperty("matrix", out _));
+            Assert.False(node.TryGetProperty("rotation", out _));
+            var sc = node.TryGetProperty("scale", out var sv) ? new Vector3(sv[0].GetSingle(), sv[1].GetSingle(), sv[2].GetSingle()) : Vector3.One;
+            var tr = node.TryGetProperty("translation", out var tv) ? new Vector3(tv[0].GetSingle(), tv[1].GetSingle(), tv[2].GetSingle()) : Vector3.Zero;
+            return Matrix4x4.CreateScale(sc) * Matrix4x4.CreateTranslation(tr);
+        }
+    }
+
+    /// <summary>The binary chunk's length minus every image's buffer view: what the geometry costs.</summary>
+    public long GeometryBytes
+    {
+        get
+        {
+            long images = Root.TryGetProperty("images", out var im)
+                ? im.EnumerateArray().Sum(i => (long)Root.GetProperty("bufferViews")[i.GetProperty("bufferView").GetInt32()].GetProperty("byteLength").GetInt32())
+                : 0;
+            return Bytes.Length - BinStart - images;
+        }
     }
 
     public int[] Indices(JsonElement primitive)
@@ -317,16 +379,25 @@ internal sealed class GlbFile
         return r;
     }
 
+    /// <summary>Pack-space positions: decoded, with the mesh node's transform applied.</summary>
     public Vector3[] Positions(JsonElement primitive)
     {
-        var f = Floats(primitive.GetProperty("attributes").GetProperty("POSITION").GetInt32(), 3);
-        return [.. Enumerable.Range(0, f.Length / 3).Select(i => new Vector3(f[i * 3], f[i * 3 + 1], f[i * 3 + 2]))];
+        var f = Accessor(primitive.GetProperty("attributes").GetProperty("POSITION").GetInt32(), 3);
+        var m = MeshNodeMatrix;
+        return [.. Enumerable.Range(0, f.Length / 3).Select(i => Vector3.Transform(new Vector3(f[i * 3], f[i * 3 + 1], f[i * 3 + 2]), m))];
     }
 
+    /// <summary>Decoded unit normals (a uniform node scale doesn't turn them).</summary>
     public Vector3[] Normals(JsonElement primitive)
     {
-        var f = Floats(primitive.GetProperty("attributes").GetProperty("NORMAL").GetInt32(), 3);
-        return [.. Enumerable.Range(0, f.Length / 3).Select(i => new Vector3(f[i * 3], f[i * 3 + 1], f[i * 3 + 2]))];
+        var f = Accessor(primitive.GetProperty("attributes").GetProperty("NORMAL").GetInt32(), 3);
+        return [.. Enumerable.Range(0, f.Length / 3).Select(i => Vector3.Normalize(new Vector3(f[i * 3], f[i * 3 + 1], f[i * 3 + 2])))];
+    }
+
+    public Vector2[] Uvs(JsonElement primitive)
+    {
+        var f = Accessor(primitive.GetProperty("attributes").GetProperty("TEXCOORD_0").GetInt32(), 2);
+        return [.. Enumerable.Range(0, f.Length / 2).Select(i => new Vector2(f[i * 2], f[i * 2 + 1]))];
     }
 
     public int TriangleCount => Primitives.Sum(p => Indices(p).Length / 3);

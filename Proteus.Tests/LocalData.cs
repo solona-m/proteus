@@ -89,6 +89,15 @@ internal static class LocalData
     /// material (the glb exporter's legacy default-dye case). Not the older 2024 <c>Cristal - by Solona.pmp</c>.</summary>
     internal const string CristalSitePack = ModPacks + ":Cristal - by Solona (solona-art).pmp";
 
+    /// <summary>The six solona-art packs whose GLBs were over the site's 15 MiB cap before compact geometry (#157), copied
+    /// from solona-art's <c>out/</c> folders.</summary>
+    internal const string BlackRoseSitePack = ModPacks + ":Black Rose - by Solona (solona-art).pmp";
+    internal const string ClockworkAlchemistSitePack = ModPacks + ":Clockwork Alchemist - by Solona (solona-art).pmp";
+    internal const string FallenSitePack = ModPacks + ":Fallen - by Solona (solona-art).pmp";
+    internal const string FarfallaSitePack = ModPacks + ":Farfalla - by Solona (solona-art).pmp";
+    internal const string ReboundSitePack = ModPacks + ":Rebound - by Solona (solona-art).pmp";
+    internal const string ValkyrieSitePack = ModPacks + ":Valkyrie - by Solona (solona-art).pmp";
+
     /// <summary>Bijeon's "Frost Veil Plus+": an invisible a0002 bracelet whose whole look is an item effect, in the v3 layout.</summary>
     internal const string FrostVeilPack = ModPacks + ":Frost Veil Plus+.pmp";
 
