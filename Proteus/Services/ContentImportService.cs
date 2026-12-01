@@ -740,8 +740,11 @@ public sealed partial class ContentImportService
         foreach (var g in pack.Groups.Where(g =>
                      string.Equals(g.Type, "Imc", StringComparison.OrdinalIgnoreCase)))
         {
-            var opts = g.Options.Where(o => o.AttributeMask != 0)
-                .ToDictionary(o => o.Name, o => (int)o.AttributeMask, StringComparer.Ordinal);
+            // A name the group lists twice resolves to its first option, as Penumbra resolves an option name (a duplicate
+            // used to throw here and fail the whole import).
+            var opts = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var o in g.Options)
+                if (o.AttributeMask != 0) opts.TryAdd(o.Name, o.AttributeMask);
             if (opts.Count == 0 && g.DefaultAttributeMask == 0) continue;
             (result ??= []).Add(new ContentAttributeGroup
             {
