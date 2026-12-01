@@ -365,14 +365,14 @@ public sealed partial class GlbExportTests
         Assert.Equal((255, 255, 255), Texel(pack, 0));
     }
 
-    // [EDGE-glb-variant-dye-12]
+    // [EDGE-glb-variant-dye-12] [AC-glb-legacy-id-4] [EDGE-glb-legacy-id-4]
     [Theory]
     [InlineData("characterlegacy.shpk")]
     [InlineData("characterglass.shpk")]
     public void Glb_Dye_OtherShaders_Undyed(string shader)
     {
-        // Every row white and the normal's alpha on pair 16, so a legacy material samples row 30 (white, dyeable):
-        // only the shader gate keeps the dye off.
+        // Every row white and the normal's alpha on pair 16, so a legacy material without an _id samples row 30 (white,
+        // dyeable) through its normal-alpha fallback: that fallback is never dyed (glass never is).
         var table = new Dictionary<int, Row>();
         for (int i = 0; i < 32; i++) table[i] = new Row(Vector3.One);
         var dye = new Dictionary<int, uint> { [0] = 0x05F00003, [30] = 0x05F00003, [31] = 0x05F00003 };

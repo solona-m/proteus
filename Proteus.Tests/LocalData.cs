@@ -85,6 +85,10 @@ internal static class LocalData
     /// <summary>Solona's "Jean Jacket": hard alpha cuts that a small <c>--max-texture</c> blurs (#158 QA).</summary>
     internal const string JeanJacketPack = ModPacks + ":Jean Jacket - by Solona.pmp";
 
+    /// <summary>solona-art's <c>out/cristal/</c> pack: characterlegacy garments with an <c>_id</c>, one white dyeable
+    /// material (the glb exporter's legacy default-dye case). Not the older 2024 <c>Cristal - by Solona.pmp</c>.</summary>
+    internal const string CristalSitePack = ModPacks + ":Cristal - by Solona (solona-art).pmp";
+
     /// <summary>Bijeon's "Frost Veil Plus+": an invisible a0002 bracelet whose whole look is an item effect, in the v3 layout.</summary>
     internal const string FrostVeilPack = ModPacks + ":Frost Veil Plus+.pmp";
 

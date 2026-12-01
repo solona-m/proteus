@@ -515,6 +515,59 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
             Assert.Equal(["BLEND"], Modes(Export(LocalData.FireworksPack, extra).Glb));
     }
 
+    // [AC-glb-legacy-id-5]
+    [LocalDataFact(LocalData.CristalSitePack)]
+    public void GlbLocal_Cristal_LegacyIdColour()
+    {
+        // Cristal's only table-shader garment materials are characterlegacy, so a Dalamud Red one can only come from its _id path.
+        using (var view = GlbPackView.Open(LocalData.Path(LocalData.CristalSitePack), null, GlbLimits.Default))
+        {
+            var edits = ContentImcEdits.From(view.Contents);
+            int legacy = 0;
+            foreach (var model in view.Models)
+            {
+                if (view.ReadGameFile(model.GamePath) is not { } mdl) continue;
+                var names = SecondSkinWriter.MaterialNames(mdl).Distinct(StringComparer.Ordinal)
+                                            .Take(GlbLimits.Default.MaxMaterialsPerModel).ToList();
+                view.ChooseVariant(model, names, edits);
+                foreach (var name in names)
+                {
+                    if (GlbMaterialBaker.BodyNamespace(name) != null) continue;
+                    if (view.MaterialPath(model, name, edits) is not { } path || view.ReadGameFile(path) is not { } mtrl) continue;
+                    // The default dye only reaches table shaders; glass (no table) can't be Dalamud Red.
+                    string? shader = MatcapMaterial.ReadHeader(mtrl)?.Shader.ToLowerInvariant();
+                    Assert.DoesNotContain(shader, new[] { "character.shpk", "characterscroll.shpk" });
+                    if (shader == "characterlegacy.shpk") legacy++;
+                }
+            }
+            Assert.True(legacy > 0);
+        }
+
+        var glb = Export(LocalData.CristalSitePack).Glb;
+        bool dyedRed = false, allWhite = true;
+        foreach (var m in glb.Materials.Where(m => !GlbExportTests.IsMannequin(m)))
+        {
+            if (glb.TextureOf(m, "pbrMetallicRoughness", "baseColorTexture") is not { } img) continue;
+            long drawn = 0, chroma = 0, white = 0, r = 0, g = 0, b = 0;
+            for (int p = 0; p < img.Width * img.Height; p++)
+            {
+                if (img.Data[p * 4 + 3] == 0) continue;
+                byte pr = img.Data[p * 4], pg = img.Data[p * 4 + 1], pb = img.Data[p * 4 + 2];
+                drawn++; r += pr; g += pg; b += pb;
+                if (Math.Max(pr, Math.Max(pg, pb)) - Math.Min(pr, Math.Min(pg, pb)) > 20) chroma++;
+                if (pr >= 245 && pg >= 245 && pb >= 245) white++;
+            }
+            if (drawn == 0) continue;
+            var avg = (r / drawn, g / drawn, b / drawn);
+            output.WriteLine($"material avg {avg}, chromatic {(double)chroma / drawn:P0}, near-white {(double)white / drawn:P0}");
+            if (chroma * 10 >= drawn * 9 && Math.Abs(avg.Item1 - 120) <= 8 && Math.Abs(avg.Item2 - 26) <= 8 && Math.Abs(avg.Item3 - 26) <= 8)
+                dyedRed = true;
+            if (white * 100 < drawn * 95) allWhite = false;
+        }
+        Assert.True(dyedRed, "no garment material came out Dalamud Red");
+        Assert.False(allWhite, "every garment material is near-white");
+    }
+
     // [AC-glb-variant-dye-3]
     [LocalDataFact(LocalData.GameData)]
     public void GlbLocal_DefaultDye_IsDalamudRed()

@@ -169,7 +169,7 @@ public sealed partial class GlbExportTests
         Assert.Equal(0.6f, BaseFactor(none.Materials[0]), 3);
     }
 
-    // [EDGE-glb-export-11]
+    // [EDGE-glb-export-11] [AC-glb-legacy-id-4] [EDGE-glb-legacy-id-3]
     [Fact]
     public void Glb_NoId_Rows()
     {
@@ -268,7 +268,7 @@ public sealed partial class GlbExportTests
         Assert.Equal(doubleSided, m.TryGetProperty("doubleSided", out var d) && d.GetBoolean());
     }
 
-    // [EDGE-glb-export-35]
+    // [EDGE-glb-export-35] [EDGE-glb-legacy-id-8] (the no-_id legacy path)
     [Fact]
     public void Glb_ShaderDispatch()
     {
