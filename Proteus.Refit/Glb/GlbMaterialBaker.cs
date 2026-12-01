@@ -164,13 +164,17 @@ internal static class GlbMaterialBaker
         if (overBudget) return null;
 
         uint flags = GearMaterialWriter.ShaderFlags(mtrl) ?? 0;
-        var (alpha, cutoff) = AlphaMode(normal != null, header.AlphaThreshold, (flags & GearMaterialWriter.FlagTransparency) != 0);
+        var (alpha, cutoff, divide) = AlphaMode(shader, normal != null, header.AlphaThreshold,
+                                                (flags & GearMaterialWriter.FlagTransparency) != 0);
         bool doubleSided = (flags & GearMaterialWriter.FlagHideBackfaces) == 0;
 
         // No colour table this exporter understands, or another shader: the base texture if any, else the flat grey.
         if (table == null)
         {
-            if (diffuse == null) return BakedMaterial.Fallback with { Alpha = alpha, Cutoff = cutoff, DoubleSided = doubleSided };
+            // No base texture carries an alpha to blend by: a flat factor is never BLEND.
+            if (diffuse == null)
+                return BakedMaterial.Fallback with { Alpha = alpha == GlbAlpha.Blend ? GlbAlpha.Opaque : alpha, Cutoff = cutoff,
+                                                     DoubleSided = doubleSided };
             var size0 = BakeSize(maxTexture, diffuse, normal);
             var d0 = Fit(diffuse, size0, ResampleFilter.Auto);
             var n0 = normal != null ? Fit(normal, size0, ResampleFilter.Auto) : null;
@@ -178,8 +182,9 @@ internal static class GlbMaterialBaker
             for (int p = 0; p < size0.W * size0.H; p++)
             {
                 base0[p * 4] = d0[p * 4]; base0[p * 4 + 1] = d0[p * 4 + 1]; base0[p * 4 + 2] = d0[p * 4 + 2];
-                base0[p * 4 + 3] = alpha == GlbAlpha.Opaque || n0 == null ? (byte)255 : n0[p * 4 + 2];
+                base0[p * 4 + 3] = alpha == GlbAlpha.Opaque || n0 == null ? (byte)255 : Opacity(n0[p * 4 + 2], divide);
             }
+            if (alpha == GlbAlpha.Blend && NearBinary(base0)) (alpha, cutoff) = (GlbAlpha.Mask, 0.5f);
             return new BakedMaterial(GlbMaterialKind.Baked, Png(base0, size0), Vector4.One, null, 0f, 0.8f,
                                      n0 != null ? Png(NormalMap(n0), size0) : null, null, Vector3.Zero, 1f,
                                      alpha, cutoff, doubleSided);
@@ -232,7 +237,7 @@ internal static class GlbMaterialBaker
 
         bool textured = id != null || nrm != null || dif != null;
 
-        // Base colour (sRGB) with the normal's blue as alpha.
+        // Base colour (sRGB) with the normal's blue as alpha (divided, for a blending character.shpk material).
         byte[]? basePng = null;
         var baseFactor = Vector4.One;
         if (textured)
@@ -241,8 +246,9 @@ internal static class GlbMaterialBaker
             for (int p = 0; p < pixels; p++)
             {
                 rgba[p * 4] = ToSrgb8(baseLinear[p].X); rgba[p * 4 + 1] = ToSrgb8(baseLinear[p].Y); rgba[p * 4 + 2] = ToSrgb8(baseLinear[p].Z);
-                rgba[p * 4 + 3] = alpha == GlbAlpha.Opaque || nrm == null ? (byte)255 : nrm[p * 4 + 2];
+                rgba[p * 4 + 3] = alpha == GlbAlpha.Opaque || nrm == null ? (byte)255 : Opacity(nrm[p * 4 + 2], divide);
             }
+            if (alpha == GlbAlpha.Blend && NearBinary(rgba)) (alpha, cutoff) = (GlbAlpha.Mask, 0.5f);
             basePng = Png(rgba, size);
         }
         else baseFactor = new Vector4(Unit(baseLinear[0].X), Unit(baseLinear[0].Y), Unit(baseLinear[0].Z), 1f);
@@ -302,18 +308,62 @@ internal static class GlbMaterialBaker
     }
 
     /// <summary>
-    /// alphaMode from <c>g_AlphaThreshold</c> (t) and the transparency flag (F), after character.shpk's discard rule
-    /// ("discards where normal BLUE × vertex alpha is below it", <see cref="MatcapMaterial.ConstAlphaThreshold"/>):
-    /// t in (0,1) → MASK at t; t ≥ 1 with F → BLEND; t ≥ 1 without F → MASK just under 1; t 0 or absent → OPAQUE, or
-    /// with F a MASK cutting only fully clear texels. Without a normal map there is nothing to cut by: OPAQUE.
+    /// alphaMode from <c>g_AlphaThreshold</c> (t), the transparency flag (F) and the shader. Rule D6 (plan glb-export),
+    /// after character.shpk's alpha-test discard ("discards where normal BLUE × vertex alpha is below it",
+    /// <see cref="MatcapMaterial.ConstAlphaThreshold"/>): t in (0,1) → MASK at t; t ≥ 1 with F → BLEND; t ≥ 1 without F →
+    /// MASK just under 1; t 0, absent or non-finite → OPAQUE, or with F a MASK cutting only fully clear texels. Without a
+    /// normal map there is nothing to cut by: OPAQUE.
+    /// <para/>
+    /// A character.shpk material with F and a finite t &gt; 0 blends instead (#158): the game's blending pixel shaders
+    /// (character.shpk disassembled, g_AlphaThreshold = g_MaterialParameter[0].w) write opacity
+    /// <c>t &gt; 0 ? saturate(a / t) : a</c> with a = normal blue × vertex alpha, discarding only near-zero dissolve texels.
+    /// That mapping from F was inferred from Fireworks' own screenshot (sheer sleeves), not from the shader's selector
+    /// tables, and only character.shpk was measured, so every other shader keeps D6. The returned divisor is t: the
+    /// base alpha is <see cref="Opacity"/> of the resampled blue. A BLEND whose divided alpha is
+    /// <see cref="NearBinary"/> is demoted to MASK at 0.5 after the bake: the game shows the same picture, and glTF
+    /// viewers neither write depth for BLEND nor sort within a mesh.
     /// </summary>
-    internal static (GlbAlpha Mode, float Cutoff) AlphaMode(bool hasNormal, float? threshold, bool transparency)
+    internal static (GlbAlpha Mode, float Cutoff, float? Divide) AlphaMode(string shader, bool hasNormal, float? threshold,
+                                                                         bool transparency)
     {
-        if (!hasNormal) return (GlbAlpha.Opaque, 0.5f);
+        if (!hasNormal) return (GlbAlpha.Opaque, 0.5f, null);
         float t = threshold is { } v && float.IsFinite(v) ? v : 0f;
-        if (t > 0f && t < 1f) return (GlbAlpha.Mask, t);
-        if (t >= 1f) return transparency ? (GlbAlpha.Blend, 0.5f) : (GlbAlpha.Mask, MathF.Min(t, 1f) - 1f / 512f);
-        return transparency ? (GlbAlpha.Mask, 0.004f) : (GlbAlpha.Opaque, 0.5f);
+        if (shader == Character && transparency && t > 0f) return (GlbAlpha.Blend, 0.5f, t);
+        if (t > 0f && t < 1f) return (GlbAlpha.Mask, t, null);
+        if (t >= 1f) return transparency ? (GlbAlpha.Blend, 0.5f, null) : (GlbAlpha.Mask, MathF.Min(t, 1f) - 1f / 512f, null);
+        return transparency ? (GlbAlpha.Mask, 0.004f, null) : (GlbAlpha.Opaque, 0.5f, null);
+    }
+
+    /// <summary>
+    /// One texel's opacity: the blue itself without a divisor, else saturate(blue / divide), saturated explicitly so a
+    /// tiny or subnormal divisor gives 255, never the 0 a non-finite quotient would round to.
+    /// </summary>
+    internal static byte Opacity(byte blue, float? divide)
+    {
+        if (divide is not { } t) return blue;
+        if (blue == 0) return 0;
+        float q = blue / 255f / t;
+        return !(q < 1f) ? (byte)255 : (byte)MathF.Round(q * 255f);
+    }
+
+    /// <summary>Alpha bytes within this far of either end count as cut-like for <see cref="NearBinary"/>.</summary>
+    internal const int NearBinaryBand = 13;
+
+    /// <summary>The percentage of texels that must be cut-like for a BLEND to be demoted to MASK.</summary>
+    internal const int NearBinaryShare = 99;
+
+    /// <summary>
+    /// Whether at least <see cref="NearBinaryShare"/>% of an RGBA buffer's alpha bytes are within
+    /// <see cref="NearBinaryBand"/> of 0 or 255 (the band absorbs the resample's in-between texels along hard edges).
+    /// All texels count, unused UV space included, so a sheer region under 1% of the texture is cut at 0.5.
+    /// </summary>
+    internal static bool NearBinary(ReadOnlySpan<byte> rgba)
+    {
+        long pixels = rgba.Length / 4, count = 0;
+        if (pixels == 0) return false;
+        for (int i = 3; i < rgba.Length; i += 4)
+            if (rgba[i] <= NearBinaryBand || rgba[i] >= 255 - NearBinaryBand) count++;
+        return count * 100L >= pixels * NearBinaryShare;
     }
 
     /// <summary>glTF normal: the <c>_n</c> red and green (green flipped per <see cref="FlipNormalGreen"/>), Z rebuilt.</summary>

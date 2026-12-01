@@ -221,24 +221,38 @@ public sealed partial class GlbExportTests
         for (int i = 0; i < capped.ImageCount; i++) Assert.Equal((100, 50), (capped.Image(i).Width, capped.Image(i).Height));
     }
 
-    // [EDGE-glb-export-15]
+    // [EDGE-glb-export-15] (amended by 158-glb-blend-alpha: a transparency-flagged character.shpk material divides)
+    // [AC-158-glb-blend-alpha-3] [AC-158-glb-blend-alpha-4] [AC-158-glb-blend-alpha-5] [AC-158-glb-blend-alpha-6]
+    // [EDGE-158-glb-blend-alpha-1] [EDGE-158-glb-blend-alpha-2] [EDGE-158-glb-blend-alpha-3] [EDGE-158-glb-blend-alpha-4]
+    // [EDGE-158-glb-blend-alpha-8]
+    // -1 marks an absent threshold; every other value (NaN, infinity, negatives included) is written to the material.
     [Theory]
-    [InlineData(0.3f, 0u, "MASK", 0.3f)]
-    [InlineData(0.3f, 0x10u, "MASK", 0.3f)]
-    [InlineData(1f, 0x10u, "BLEND", 0f)]
-    [InlineData(1f, 0u, "MASK", 1f - 1f / 512f)]
-    [InlineData(0f, 0u, "OPAQUE", 0f)]
-    [InlineData(-1f, 0u, "OPAQUE", 0f)]
-    [InlineData(0f, 0x10u, "MASK", 0.004f)]
-    [InlineData(-1f, 0x10u, "MASK", 0.004f)]
-    public void Glb_AlphaModes(float threshold, uint flags, string mode, float cutoff)
+    [InlineData(0.3f, 0u, "MASK", 0.3f, 100)]
+    [InlineData(0.3f, 0x0Du, "MASK", 0.3f, 100)]
+    [InlineData(0.3f, 0x10u, "MASK", 0.5f, 255)]    // divided flat blue saturates: near-binary, so a cut at 0.5
+    [InlineData(0.5f, 0x10u, "BLEND", 0f, 200)]
+    [InlineData(1f, 0x10u, "BLEND", 0f, 100)]
+    [InlineData(2f, 0x10u, "BLEND", 0f, 50)]
+    [InlineData(1f, 0u, "MASK", 1f - 1f / 512f, 100)]
+    [InlineData(2f, 0u, "MASK", 1f - 1f / 512f, 100)]
+    [InlineData(0f, 0u, "OPAQUE", 0f, 255)]
+    [InlineData(-1f, 0u, "OPAQUE", 0f, 255)]
+    [InlineData(0f, 0x10u, "MASK", 0.004f, 100)]
+    [InlineData(-1f, 0x10u, "MASK", 0.004f, 100)]
+    [InlineData(-0.5f, 0x10u, "MASK", 0.004f, 100)]
+    [InlineData(float.NaN, 0x10u, "MASK", 0.004f, 100)]
+    [InlineData(float.PositiveInfinity, 0x10u, "MASK", 0.004f, 100)]
+    [InlineData(1e-4f, 0x10u, "MASK", 0.5f, 255)]
+    [InlineData(1e-45f, 0x10u, "MASK", 0.5f, 255)]
+    public void Glb_AlphaModes(float threshold, uint flags, string mode, float cutoff, int alpha)
     {
-        float? t = threshold < 0 ? null : threshold;
+        float? t = threshold == -1f ? null : threshold;
         var glb = Bake(Basic(Material(rows: RedRow, threshold: t, flags: flags), FlatNormal(blue: 100), Flat(4, 4, 0, 255, 0)));
         var m = glb.Materials[0];
         Assert.Equal(mode, m.TryGetProperty("alphaMode", out var a) ? a.GetString() : "OPAQUE");
         if (mode == "MASK") Assert.Equal(cutoff, m.TryGetProperty("alphaCutoff", out var c) ? c.GetSingle() : 0.5f, 3);
-        Assert.Equal(mode == "OPAQUE" ? 255 : 100, Px(BaseImage(glb), 0).A);
+        else Assert.False(m.TryGetProperty("alphaCutoff", out _));
+        Assert.Equal(alpha, Px(BaseImage(glb), 0).A);
 
         var noNormal = Bake(Basic(Material(normal: null, rows: RedRow, threshold: 0.3f, flags: flags), null, Flat(4, 4, 0, 255, 0)));
         Assert.False(noNormal.Materials[0].TryGetProperty("alphaMode", out var none) && none.GetString() != "OPAQUE");

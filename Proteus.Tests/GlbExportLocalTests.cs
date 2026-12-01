@@ -13,7 +13,9 @@ using Proteus.Services.Matcap;
 using Xunit;
 using Xunit.Abstractions;
 using static Proteus.Tests.GlbFixtures;
+using GlbAlpha = RefitCli::Proteus.Refit.Glb.GlbAlpha;
 using GlbBakeBudget = RefitCli::Proteus.Refit.Glb.GlbBakeBudget;
+using GlbMaterialKind = RefitCli::Proteus.Refit.Glb.GlbMaterialKind;
 using GlbLimits = RefitCli::Proteus.Refit.Glb.GlbLimits;
 using GlbMaterialBaker = RefitCli::Proteus.Refit.Glb.GlbMaterialBaker;
 using GlbPackView = RefitCli::Proteus.Refit.Glb.GlbPackView;
@@ -318,6 +320,156 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
         output.WriteLine($"cloth {clothRed}/{cloth} red, print {printWhite}/{print} white");
         Assert.True(cloth > 0 && clothRed * 10 >= cloth * 9, $"cloth {clothRed}/{cloth}");
         Assert.True(print > 0 && printWhite * 10 >= print * 9, $"print {printWhite}/{print}");
+    }
+
+    // [AC-158-glb-blend-alpha-1] [EDGE-158-glb-blend-alpha-6] [EDGE-158-glb-blend-alpha-9]
+    [LocalDataFact(LocalData.FireworksPack)]
+    public void GlbLocal_Fireworks_SheerClothNotCut()
+    {
+        var glb = Export(LocalData.FireworksPack).Glb;
+        var garment = glb.Materials.Single(m => !GlbExportTests.IsMannequin(m));
+        Assert.Equal("BLEND", garment.GetProperty("alphaMode").GetString());
+        Assert.False(garment.TryGetProperty("alphaCutoff", out _));
+        var img = glb.TextureOf(garment, "pbrMetallicRoughness", "baseColorTexture")!;
+
+        using var view = GlbPackView.Open(LocalData.Path(LocalData.FireworksPack), null, GlbLimits.Default);
+        var loader = new TextureLoader(Substitute.For<IDataManager>(), Substitute.For<IPluginLog>());
+        (byte[] Rgba, int W, int H) Load(string path)
+        {
+            var t = loader.LoadTexBytesAsRgba(view.ReadGameFile(path)!, "tex")!.Value;
+            return (t.rgba, t.width, t.height);
+        }
+        var id = Load("chara/equipment/e0485/texture/v05_c0201e0485_top_b_id_2774667971.tex");
+        var nrm = Load("chara/equipment/e0485/texture/v05_c0201e0485_top_b_norm_2774667971.tex");
+        var idFit = TextureLoader.Resample(id.Rgba, id.W, id.H, img.Width, img.Height, ResampleFilter.Nearest);
+        var nFit = TextureLoader.Resample(nrm.Rgba, nrm.W, nrm.H, img.Width, img.Height, ResampleFilter.Auto);
+
+        var clothTexels = new List<int>();
+        var printAlpha = new int[4];
+        int binary = 0, pixels = img.Width * img.Height;
+        for (int p = 0; p < pixels; p++)
+        {
+            byte a = img.Data[p * 4 + 3];
+            if (a <= 13 || a >= 242) binary++;
+            int pair = ContentIndexTexture.RowOf(idFit[p * 4]);
+            if (pair == 16 && idFit[p * 4 + 1] > 127) clothTexels.Add(p);
+            else if (pair == 15) printAlpha[a / 64]++;
+        }
+        Assert.NotEmpty(clothTexels);
+
+        var rng = new Random(158);
+        for (int s = 0; s < 2000; s++)
+        {
+            int p = clothTexels[rng.Next(clothTexels.Count)];
+            int expected = GlbMaterialBaker.Opacity(nFit[p * 4 + 2], 0.5f);
+            Assert.True(Math.Abs(expected - img.Data[p * 4 + 3]) <= 1,
+                        $"cloth texel {p}: alpha {img.Data[p * 4 + 3]}, expected saturate(blue {nFit[p * 4 + 2]} / 0.5) = {expected}");
+        }
+        int kept = clothTexels.Count(p => img.Data[p * 4 + 3] >= 127);
+        int sheer = clothTexels.Count(p => img.Data[p * 4 + 3] <= 250);
+        output.WriteLine($"cloth {clothTexels.Count}: alpha >= 127 {kept} ({(double)kept / clothTexels.Count:P1}), "
+                         + $"alpha <= 250 {sheer} ({(double)sheer / clothTexels.Count:P1}); whole image near-binary "
+                         + $"{(double)binary / pixels:P1}; print alpha quarters {string.Join('/', printAlpha)}");
+
+        var mdlPath = view.Models.Select(m => m.GamePath).Single(g => g.Contains("e0485", StringComparison.Ordinal));
+        var (vaMin, vaMax, vaCount) = VertexAlpha(view.ReadGameFile(mdlPath)!);
+        output.WriteLine(vaCount > 0 ? $"top mesh vertex alpha {vaMin:F3}..{vaMax:F3} over {vaCount} vertices"
+                                     : "top mesh has no vertex colours");
+
+        Assert.True(kept * 10 >= clothTexels.Count * 9, $"only {kept}/{clothTexels.Count} cloth texels kept");
+        Assert.True(sheer * 2 >= clothTexels.Count, $"only {sheer}/{clothTexels.Count} cloth texels sheer");
+    }
+
+    /// <summary>The alpha range of the first vertex colour (usage 7) over the LOD0 meshes; log only.</summary>
+    private static (float Min, float Max, long Count) VertexAlpha(byte[] mdl)
+    {
+        var src = SecondSkinWriter.Parse(mdl);
+        var s = src.S;
+        float min = float.MaxValue, max = float.MinValue;
+        long count = 0;
+        Span<float> tmp = stackalloc float[4];
+        int end = Math.Min(src.Lod0MeshIndex + src.Lod0MeshCount, src.MeshCount);
+        for (int m = src.Lod0MeshIndex; m < end; m++)
+        {
+            int mo = src.MeshStart + m * 36;
+            int vc = BitConverter.ToUInt16(s, mo);
+            var decl = m < src.Decls.Length ? src.Decls[m] : [];
+            SecondSkinWriter.VElem? ce = null;
+            foreach (var el in decl) if (el.Usage == 7) { ce = el; break; }
+            if (ce is not { } c) continue;
+            for (int k = 0; k < vc; k++)
+            {
+                int at = src.Vb + (int)BitConverter.ToUInt32(s, mo + 20 + c.Stream * 4) + k * s[mo + 32 + c.Stream] + c.Offset;
+                SecondSkinWriter.ReadTyped(s, at, c.Type, tmp);
+                min = MathF.Min(min, tmp[3]); max = MathF.Max(max, tmp[3]); count++;
+            }
+        }
+        return (min, max, count);
+    }
+
+    // [AC-158-glb-blend-alpha-6] [AC-158-glb-blend-alpha-4]
+    [LocalDataFact(LocalData.DeiGratiaPack, LocalData.StarlightLingeriePack, LocalData.FireworksPack)]
+    public void GlbLocal_AlphaModeCensus()
+    {
+        var loader = new TextureLoader(Substitute.For<IDataManager>(), Substitute.For<IPluginLog>());
+        int checkedMaterials = 0, flaggedCharacter = 0;
+        foreach (var need in new[] { LocalData.DeiGratiaPack, LocalData.StarlightLingeriePack, LocalData.FireworksPack })
+        {
+            using var view = GlbPackView.Open(LocalData.Path(need), null, GlbLimits.Default);
+            var edits = ContentImcEdits.From(view.Contents);
+            var counts = new Dictionary<GlbAlpha, int>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var budget = new GlbBakeBudget(GlbLimits.Default);
+            foreach (var model in view.Models)
+            {
+                if (view.ReadGameFile(model.GamePath) is not { } mdl) continue;
+                // The scene writer's own loop: capped names, the item's variant folder, body-namespace parts skipped.
+                var names = SecondSkinWriter.MaterialNames(mdl).Distinct(StringComparer.Ordinal)
+                                            .Take(GlbLimits.Default.MaxMaterialsPerModel).ToList();
+                view.ChooseVariant(model, names, edits);
+                foreach (var name in names)
+                {
+                    if (GlbMaterialBaker.BodyNamespace(name) != null) continue;
+                    if (view.MaterialPath(model, name, edits) is not { } path || !seen.Add(path)
+                        || view.ReadGameFile(path) is not { } mtrl || MatcapMaterial.ReadHeader(mtrl) is not { } header) continue;
+                    var baked = GlbMaterialBaker.Bake(path, p => view.ReadGameFile(p), loader, Substitute.For<IDataManager>(),
+                                                      budget, 2048, GlbLimits.Default);
+                    if (baked.Kind != GlbMaterialKind.Baked && baked.Kind != GlbMaterialKind.Fallback) continue;
+                    string shader = header.Shader.ToLowerInvariant();
+                    uint flags = GearMaterialWriter.ShaderFlags(mtrl) ?? 0;
+                    bool flagged = (flags & 0x10) != 0;
+                    float t = header.AlphaThreshold is { } v && float.IsFinite(v) ? v : 0f;
+                    double share = -1;
+                    if (baked.BaseColor != null)
+                    {
+                        var img = StbImageSharp.ImageResult.FromMemory(baked.BaseColor, StbImageSharp.ColorComponents.RedGreenBlueAlpha);
+                        int binary = 0, px = img.Width * img.Height;
+                        for (int p = 0; p < px; p++) { byte a = img.Data[p * 4 + 3]; if (a <= 13 || a >= 242) binary++; }
+                        share = (double)binary / px;
+                    }
+                    bool nearBinary = share >= 0.99;
+                    output.WriteLine($"{Path.GetFileName(LocalData.Path(need))}: {shader} flags 0x{flags:X} t {t} "
+                                     + $"binary {(share < 0 ? "n/a" : share.ToString("P1"))} -> {baked.Alpha}");
+                    counts[baked.Alpha] = counts.GetValueOrDefault(baked.Alpha) + 1;
+                    checkedMaterials++;
+                    bool character = shader == "character.shpk";
+                    if (character && flagged && t > 0f) flaggedCharacter++;
+
+                    if (baked.Alpha == GlbAlpha.Blend)
+                        Assert.True((character && flagged && t > 0f && !nearBinary) || (!character && flagged && t >= 1f),
+                                    $"unexpected BLEND: {shader} flags 0x{flags:X} t {t} binary {share:P1}");
+                    if (character && flagged && t > 0f && baked.BaseColor != null && nearBinary)
+                    {
+                        Assert.Equal(GlbAlpha.Mask, baked.Alpha);
+                        Assert.Equal(0.5f, baked.Cutoff, 3);
+                    }
+                }
+            }
+            output.WriteLine($"{Path.GetFileName(LocalData.Path(need))}: "
+                             + string.Join(", ", counts.Select(kv => $"{kv.Key} {kv.Value}")));
+        }
+        Assert.True(checkedMaterials > 0);
+        Assert.True(flaggedCharacter > 0, "no transparency-flagged character.shpk material with a threshold was checked");
     }
 
     // [AC-glb-variant-dye-3]
