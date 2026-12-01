@@ -230,7 +230,42 @@ public class CarrierRealSlotTests
     [Trait("Plan", "AC-carrier-real-slot-8")]
     [Trait("Plan", "EDGE-carrier-real-slot-18")]
     public void HeadSetZeroHidesNothing()
-        => Assert.Empty(EqpVisibility.HiddenAccessories(0, 0, 0, Throwing));
+    {
+        Assert.Empty(EqpVisibility.HiddenAccessories(0, 0, 0, Throwing));
+        // Hat off, top still worn and showing the head: the head entry is never read (set 0 would throw).
+        Assert.Empty(EqpVisibility.HiddenAccessories(0, 100, 0, (set, slot) =>
+            set == 100 && slot == EqpVisibility.SlotBody ? AllBody : throw new InvalidOperationException($"read {set}/{slot}")));
+    }
+
+    /// <summary>A top that keeps BodyShowHead / BodyShowHand: the head and hands bits come from the hat's and gloves' own
+    /// sets, never the top's (set-discriminating: reading the head or hands off the top throws).</summary>
+    [Fact]
+    [Trait("Plan", "AC-carrier-real-slot-1")]
+    [Trait("Plan", "AC-carrier-real-slot-2")]
+    [Trait("Plan", "EDGE-carrier-real-slot-7")]
+    [Trait("Plan", "EDGE-carrier-real-slot-23")]
+    public void A_top_showing_head_and_hands_reads_them_off_the_hat_and_gloves()
+    {
+        ulong Entry(int set, byte slot) => (set, slot) switch
+        {
+            (100, EqpVisibility.SlotBody) => AllBody,
+            (626, EqpVisibility.SlotHead) => AllHead & ~HeadShowNecklace,
+            (200, EqpVisibility.SlotHands) => AllHands & ~HandShowRingR,
+            _ => throw new InvalidOperationException($"read {set}/{slot}"),
+        };
+        Assert.Equal(["nek", "rir"], EqpVisibility.HiddenAccessories(626, 100, 200, Entry).Order().ToList());
+
+        // The top's own head/hands entries would show everything: the hat and gloves still decide.
+        ulong TopShows(int set, byte slot) => (set, slot) switch
+        {
+            (100, EqpVisibility.SlotBody) => AllBody,
+            (100, _) => ulong.MaxValue,
+            (626, EqpVisibility.SlotHead) => AllHead & ~HeadShowNecklace,
+            (200, EqpVisibility.SlotHands) => AllHands,
+            _ => throw new InvalidOperationException($"read {set}/{slot}"),
+        };
+        Assert.Equal(["nek"], EqpVisibility.HiddenAccessories(626, 100, 200, TopShows).ToList());
+    }
 
     [Fact]
     [Trait("Plan", "AC-carrier-real-slot-9")]

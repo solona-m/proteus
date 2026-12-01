@@ -73,6 +73,10 @@ public class CarrierRealSlotWiringTests
         var sweep = Method(Carriers, "private void SweepCarriers(");
         Before(sweep, "CarrierDecisions.UnclaimedConfirmed(", "_unclaimedRingSlots.TryAdd(");
         Assert.Contains("walkSettledSinceRemoval", sweep);
+        // At most one Glamourer read per walk tick per slot (EDGE-15): the per-walk guard comes before the read.
+        Assert.Matches(@"readAt == walkTick\) break;\s*_unclaimedReadForWalk\[slot\] = walkTick;\s*var there = Glamourer\(eqdpSlot\);", sweep);
+        // Settled means the walk ran past the removal plus the settle time, not before it.
+        Assert.Contains("walkTick > at + CarrierDecisions.SettleMs", sweep);
     }
 
     [Fact]
@@ -142,6 +146,6 @@ public class CarrierRealSlotWiringTests
     public void IsEmperorItemTreatsMissingRowAsReal()
     {
         var m = Method(Source("Services/InvisibleRing.cs"), "public static bool IsEmperorItem(");
-        Assert.Contains("TryGetRow(", m);
+        Assert.Matches(@"sheet\.TryGetRow\(\(uint\)itemId, out var row\)\s*&&", m);   // no row: false, i.e. real
     }
 }

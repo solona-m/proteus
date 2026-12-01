@@ -123,7 +123,14 @@ public static class InvisibleRing
                 emperorItems[itemId] = emperor;
                 return emperor;
             }
-            catch (System.Exception) { return false; }
+            catch (System.Exception ex)
+            {
+                // Fail-safe (reads as a real piece: no carrier goes over the slot), said once so a refused slot has a why.
+                if (warnedSlots.Add("emperor-item-check"))
+                    Plugin.Log?.Warning("[Proteus] invisible carrier: Item sheet read failed while telling a carrier from a "
+                                      + "real piece ({0}); the slot is treated as held", ex.GetType().Name);
+                return false;
+            }
         }
     }
 
