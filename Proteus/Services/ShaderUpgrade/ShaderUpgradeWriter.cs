@@ -166,6 +166,9 @@ internal static class ShaderUpgradeWriter
     /// <summary>The refusal an undo returns for a file a recorded row matcap depends on (<see cref="HeldByRowMatcap"/>).</summary>
     internal static string RowMatcapMessage(string rel, Matcap.MatcapRowCut.RowHold hold) => hold.Kind switch
     {
+        Matcap.MatcapRowCut.RowHoldKind.LaterFeature when hold.InTurns => string.Format(ProteusLoc.Localize("Settings.GearShaders.RowMatcapInTurns.Fmt",
+            "{0} has a row matcap cut from its upgraded material, and {1} and that matcap changed {2} in turns, so neither can be undone on its own and this stays as it is. For reference, the model as it was before both is kept at {3}."),
+            rel, hold.Later ?? "", hold.Model, hold.OriginalAt ?? ""),
         Matcap.MatcapRowCut.RowHoldKind.LaterFeature => string.Format(ProteusLoc.Localize("Settings.GearShaders.RowMatcapLater.Fmt",
             "{0} has a row matcap cut from its upgraded material, and {1} changed {2} after that matcap. Undo {1} first, then the matcap, then this."),
             rel, hold.Later ?? "", hold.Model),
@@ -361,6 +364,7 @@ internal static class ShaderUpgradeWriter
             }
 
             PenumbraModMeta.AtomicWrite(path, w.Bytes);
+            ModelBackupOrder.NoteEdit(modRoot, BackupSubdir, w.Rel, current, w.Bytes);
             AfterStep?.Invoke("material");
             entry.Pending = false;
             WriteRecord(modRoot, record);
@@ -510,7 +514,7 @@ internal static class ShaderUpgradeWriter
                 }
                 return Undone.Nothing;
             }
-            if (ModelBackupOrder.LaterFeature(modRoot, BackupSubdir, rel) is { } later)
+            if (ModelBackupOrder.LaterEdit(modRoot, BackupSubdir, rel) is { } later)
             {
                 message = ModelBackupOrder.BlockedMessage(later);
                 return Undone.Refused;
@@ -567,6 +571,7 @@ internal static class ShaderUpgradeWriter
                 if (decline && !record.Declined.Contains(rel, StringComparer.OrdinalIgnoreCase)) record.Declined.Add(rel);
                 WriteRecord(modRoot, record);
                 CleanFolders(modRoot, record);
+                ModelBackupOrder.ForgetUndone(modRoot, BackupSubdir);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException
                                              or ArgumentException or JsonException)

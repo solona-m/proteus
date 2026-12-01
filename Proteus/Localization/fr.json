@@ -3075,6 +3075,10 @@
     "message": "Annulez d'abord {0} : il a modifié le même modèle après, donc annuler ceci maintenant l'annulerait aussi.",
     "description": ""
   },
+  "ModelBackups.InTurns.Fmt": {
+    "message": "{0} et cette modification ont changé {1} à tour de rôle : aucune des deux ne peut être annulée seule sans annuler aussi une partie de l'autre. Rien n'a été modifié. Pour information, le fichier tel qu'il était avant les deux est conservé dans {2}.",
+    "description": ""
+  },
   "Parts.Selected.Fmt": {
     "message": "{0} pièce(s) cochée(s)",
     "description": ""
@@ -6217,6 +6221,10 @@
   },
   "Settings.GearShaders.RowMatcapLater.Fmt": {
     "message": "Un matcap de ligne a été découpé dans le matériau mis à niveau de {0}, et {1} a modifié {2} après ce matcap. Annule d'abord {1}, puis le matcap, puis ceci.",
+    "description": ""
+  },
+  "Settings.GearShaders.RowMatcapInTurns.Fmt": {
+    "message": "Un matcap de ligne a été découpé dans le matériau mis à niveau de {0}, et {1} et ce matcap ont modifié {2} à tour de rôle : aucun des deux ne peut être annulé seul, donc ceci reste tel quel. Pour information, le modèle tel qu'il était avant les deux est conservé dans {3}.",
     "description": ""
   },
   "Settings.GearShaders.Busy": {

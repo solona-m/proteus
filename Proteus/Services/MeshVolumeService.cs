@@ -109,7 +109,12 @@ internal static class MeshVolumeService
                 var target = ModPath.Resolve(modRoot, rel);
                 var backup = ModPath.Backup(modRoot, BackupSubdir, rel);
                 Backup(target, backup);
+                // Stamped only when the save changes the file (ModelBackupOrder). Lengths first: a stat, no read; the
+                // equal-length read hits the OS cache the previous save's write just filled.
+                bool changed = !File.Exists(target) || new FileInfo(target).Length != written.Model.Length
+                            || !File.ReadAllBytes(target).AsSpan().SequenceEqual(written.Model);
                 PenumbraModMeta.AtomicWrite(target, written.Model);
+                if (changed) ModelBackupOrder.NoteChanged(modRoot, BackupSubdir, rel);
 
                 var record = ReadRecord(modRoot) ?? new MeshVolumeRecord();
                 if (!record.Files.Contains(rel, StringComparer.OrdinalIgnoreCase)) record.Files.Add(rel);
@@ -552,6 +557,7 @@ internal static class MeshVolumeService
 
                 Backup(path, backupPath);
                 PenumbraModMeta.AtomicWrite(path, after);
+                ModelBackupOrder.NoteChanged(modRoot, BackupSubdir, rel);   // after differs from before (checked above)
                 record ??= ReadRecord(modRoot) ?? new MeshVolumeRecord();
                 if (!record.Files.Contains(rel, StringComparer.OrdinalIgnoreCase)) record.Files.Add(rel);
                 record.Versions[rel] = MeshVolumeSolve.Version;
@@ -686,6 +692,7 @@ internal static class MeshVolumeService
             if (record.Files.Count == 0) Delete(() => { if (Directory.Exists(backupDir)) Directory.Delete(backupDir, true); });
             else foreach (var rel in repaired)
                     if (ModPath.TryBackup(modRoot, BackupSubdir, rel, out var backup)) Delete(() => File.Delete(backup));
+            if (repaired.Count > 0) ModelBackupOrder.ForgetUndone(modRoot, BackupSubdir);
             return repaired;
         }
     }
@@ -718,11 +725,13 @@ internal static class MeshVolumeService
             return new Outcome(false, ProteusLoc.Localize("MeshVolume.Revert.Nothing",
                 "The brush has not changed anything in this mod."), 0);
 
-        foreach (var rel in record.Files)
-            if (ModelBackupOrder.LaterFeature(modRoot, BackupSubdir, rel) is { } other)
-                return new Outcome(false, string.Format(ProteusLoc.Localize("MeshVolume.Revert.Blocked.Fmt",
+        // A file edited in turns with another feature is reported first, over every file: that undo can never succeed.
+        if (ModelBackupOrder.FirstBlocker(modRoot, BackupSubdir, record.Files) is { } other)
+            return new Outcome(false, other.InTurns
+                ? ModelBackupOrder.InTurnsMessage(other)
+                : string.Format(ProteusLoc.Localize("MeshVolume.Revert.Blocked.Fmt",
                     "Undo {0} first: it was applied to the same model after the brush was, so putting the "
-                  + "brush back now would also undo it."), other), 0);
+                  + "brush back now would also undo it."), other.Name), 0);
 
         int restored = 0;
         var reason = "";
@@ -765,6 +774,7 @@ internal static class MeshVolumeService
         if (record.Files.Count == 0)
             foreach (var dir in new[] { Path.Combine(modRoot, SidecarDiscoveryService.SidecarSubdir, BackupSubdir) })
                 try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch { /* harmless */ }
+        ModelBackupOrder.ForgetUndone(modRoot, BackupSubdir);
 
         _ = reason;
         return new Outcome(true, "", restored);
