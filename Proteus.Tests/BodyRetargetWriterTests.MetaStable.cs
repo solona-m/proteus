@@ -27,13 +27,19 @@ public partial class BodyRetargetWriterTests
     private static bool ValidId(JsonNode? node)
         => node?["Id"] is JsonValue v && v.TryGetValue<string>(out var s) && Guid.TryParseExact(s, "D", out var g) && g != Guid.Empty;
 
-    /// <summary>Sizes saved one at a time into our group, as <c>SizeSetRefit.SizeGroup</c> does.</summary>
+    /// <summary>Sizes saved one at a time into our group, as <c>SizeSetRefit.SizeGroup</c> does: each with
+    /// <c>sourceFilesWin</c>, then the group's default put back to what it was ("Original" for a new group).</summary>
     private void RemakeRun(string group = Group, string path = GamePath, params string[] sizes)
     {
         if (sizes.Length == 0) sizes = ["Neolithe SFW S", "Neolithe SFW M", "Neolithe SFW L"];
+        string defaultBefore = PenumbraModMeta.SingleDefault(root, group) ?? BodyRetargetWriter.OriginalOption;
         foreach (var s in sizes)
-            Assert.True(BodyRetargetWriter.Save(root, group, s, path, [1, 2, (byte)s.Length], "Neolithe", "SFW M", s).Ok);
+            Assert.True(BodyRetargetWriter.Save(root, group, path, "Neolithe", "SFW M",
+                [new BodyRetargetWriter.Refit(s, [1, 2, (byte)s.Length], s)], sourceFilesWin: true).Ok);
+        PenumbraModMeta.SetSingleDefault(root, group, defaultBefore);
     }
+
+    private const string NoGroupText = "There is no retarget group in this mod.";
 
     /// <summary>An author's multi group claiming <paramref name="path"/> at <paramref name="priority"/> (none when null).</summary>
     private void AuthorGroup(string name, string path, int? priority = null, string type = "Multi")
@@ -218,6 +224,7 @@ public partial class BodyRetargetWriterTests
     [Trait("Plan", "AC-gh142-sizeset-meta-stable-5")]
     [Trait("Plan", "AC-gh142-sizeset-meta-stable-9")]
     [Trait("Plan", "EDGE-gh142-sizeset-meta-stable-25")]
+    [Trait("Plan", "EDGE-gh142-sizeset-meta-stable-13")]
     public void A_size_saved_again_into_the_author_s_group_keeps_its_id_and_only_ours_get_ids()
     {
         AuthorGroup("Size", GamePath, priority: 4, type: "Single");
@@ -255,6 +262,11 @@ public partial class BodyRetargetWriterTests
         var undo = BodyRetargetWriter.Undo(root, Group, "Neolithe SFW S");
         Assert.False(save.Ok);
         Assert.False(undo.Ok);
+        // Refused as unreadable — never "no retarget group" (the old Undo's answer).
+        const string unreadable = "could not be read, so it was not changed";
+        Assert.Contains(unreadable, save.Message);
+        Assert.Contains(unreadable, undo.Message);
+        Assert.DoesNotContain(NoGroupText, undo.Message);
         Assert.Equal("{not json", File.ReadAllText(MetaPath));
     }
 
@@ -269,8 +281,15 @@ public partial class BodyRetargetWriterTests
         var before = File.ReadAllBytes(MetaPath);
         using (new FileStream(MetaPath, FileMode.Open, FileAccess.Read, FileShare.None))
         {
-            Assert.False(BodyRetargetWriter.Save(root, Group, "Neolithe SFW XL", GamePath, [9], "Neolithe", "SFW M", "SFW XL").Ok);
-            Assert.False(BodyRetargetWriter.Undo(root, Group, "Neolithe SFW S").Ok);
+            var save = BodyRetargetWriter.Save(root, Group, "Neolithe SFW XL", GamePath, [9], "Neolithe", "SFW M", "SFW XL");
+            var undo = BodyRetargetWriter.Undo(root, Group, "Neolithe SFW S");
+            Assert.False(save.Ok);
+            Assert.False(undo.Ok);
+            // Refused as in use on the FIRST read — never "no retarget group" (the old Undo's answer).
+            const string inUse = "is in use by another program";
+            Assert.Contains(inUse, save.Message);
+            Assert.Contains(inUse, undo.Message);
+            Assert.DoesNotContain(NoGroupText, undo.Message);
         }
         Assert.Equal(before, File.ReadAllBytes(MetaPath));
 

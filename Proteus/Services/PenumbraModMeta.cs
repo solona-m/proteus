@@ -922,7 +922,7 @@ internal static class PenumbraModMeta
         if (index < 0) index = 0;
         if (defaultIndex < 0 || defaultIndex >= options.Count) defaultIndex = 0;
 
-        var manifest = ReadManifestForWrite(modRoot);
+        var manifest = ReadManifestForWriteOrRefuse(modRoot);
         WriteMergedFileGroup(modRoot, manifest, RawGroupsOf(manifest), index, name, priority, options, defaultIndex);
     }
 
