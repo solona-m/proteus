@@ -130,7 +130,9 @@ public class HandsAlongWiringTests
         // [AC-top-hands-along-5] The slots asked for, never the pairs that survived.
         string panel = Code(Panel);
         Assert.Contains("var handsAsked = RefitCore.AskedSlots(garmentSlot, RetargetInputs.Chosen(Slots(ctx), from, to), []);", panel);
-        Assert.Contains("RefitCore.AskedSlots(primary, others.Select(o => o.Slot), otherFrom.Keys)", Code(Watcher));
+        string watcher = Code(Watcher);
+        Assert.Contains("var handsAsked = RefitCore.AskedSlots(primary, others.Select(o => o.Slot), otherFrom.Keys);", watcher);
+        Assert.Contains("RefitCore.HandsAlongPair(primary, true, handsAsked,", watcher);
         Assert.Contains("RefitCore.AskedSlots(piece.Slot, [], [])", Code(SizeSet));
         Assert.Contains("RefitCore.AskedSlots(slot, legs != null ? [\"_dwn\"] : [], [])", Code(Cli));
         foreach (string file in new[] { Panel, SizeSet, Watcher, Cli })

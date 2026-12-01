@@ -504,6 +504,14 @@ public class HandsAlongTests : IDisposable
         Assert.True(Along(b, garment, out var fresh));
         Assert.Equal(Plan(garment, [top, fresh]).Model, Plan(garment, [top, again]).Model);
         Assert.Equal(Plan(garment, [top, first]).Model, Plan(garment, [top, again]).Model);
+
+        // Two hands options on one file are two pairs: each is taken onto its own option's attributes.
+        var nails = b.Target with { Options = [.. b.Target.Options, Option("Long", "hands.mdl", "_glv")] };
+        Assert.True(RefitCore.HandsAlongPair("_top", true, RefitCore.AskedSlots("_top", [], []), b.SourceDir, b.Source,
+                                             b.TopFrom, b.TargetDir, nails, b.TopTo with { Name = "Long" }, Race, false,
+                                             null, null, null, _ => { }, out _, out var picked, memo));
+        Assert.Equal("Long", picked!.Value.To.Name);
+        Assert.Equal(2, memo.Count);
     }
 
     [Fact]
