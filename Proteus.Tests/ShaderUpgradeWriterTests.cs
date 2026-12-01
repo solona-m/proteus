@@ -425,6 +425,7 @@ public partial class ShaderUpgradeWriterTests
     [Fact]
     [Trait("Plan", "EDGE-dt-shader-upgrade-19")]
     [Trait("Plan", "EDGE-issue-sweep-a-1")]
+    [Trait("Plan", "EDGE-gh119-shared-mask-undo-8")]
     public void Material_write_failure_leaves_file_and_takes_out_its_mask()
     {
         using var kit = new Kit();
@@ -575,6 +576,7 @@ public partial class ShaderUpgradeWriterTests
 
     [Fact]
     [Trait("Plan", "EDGE-dt-shader-upgrade-65")]
+    [Trait("Plan", "EDGE-gh119-shared-mask-undo-8")]
     public void Identical_masks_share_a_file_and_survive_a_partial_undo()
     {
         using var kit = new Kit();
