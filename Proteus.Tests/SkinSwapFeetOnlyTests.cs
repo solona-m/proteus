@@ -349,6 +349,28 @@ public class SkinSwapFeetOnlyTests
         Assert.Equal(0, plan.Report.Folded);
     }
 
+    [Fact]
+    [Trait("Plan", "AC-skin-swap-feet-only-7")]
+    [Trait("Plan", "EDGE-skin-swap-feet-only-1")]
+    public void Cloth_tucked_under_a_sunk_mesh_laid_whole_stays_under_the_new_skin()
+    {
+        // The bust sunk 20 mm into the body, a lining tucked 2 mm under it: the skin is laid 20 mm out onto the body, and
+        // the lining is let out with it, never put outside the new skin where it would show.
+        var body = Body();
+        var skinPos = Grid(Proud(-0.02f));
+        var lining = new List<Vector3>();
+        for (int j = 6; j <= 13; j++)
+            for (int i = 5; i <= 10; i++) lining.Add(skinPos[j * Cols + i] with { Z = -0.022f });
+        var garment = SyntheticModel.BuildSurface([], Mesh(Skin, skinPos, GridTris(Cols, Rows)), Mesh(Cloth, lining, GridTris(6, 8)));
+        var pair = Pair("_top", body, body);
+        var plan = PlanIt(garment, [pair], "_top");
+        AssertSwappedAndCovered(garment, plan, pair.Target);
+        var parts = ModelPartReader.Read(garment)!;
+        int first = parts.MeshSpans.First(s => s.Mesh == 1).BaseVertex;
+        for (int v = first; v < first + lining.Count; v++)
+            Assert.True(SkinSwapCoverage.Final(parts, plan, v).Z < 0f, $"lining point {v - first} came out over the new skin");
+    }
+
     [Theory]
     [InlineData(168, true)]
     [InlineData(169, false)]
