@@ -185,8 +185,10 @@ internal static class ModelBackupOrder
         var dir = Path.Combine(root, subdir);
         try
         {
-            if (!Directory.Exists(dir) || IsLink(dir)) return;
-            // Never through a junction or link: only what physically sits under the stamp folder.
+            // Never through a junction or link — the stamp folder, edit-times or Proteus/ being one included: only what
+            // physically sits under the mod's own stamp folder.
+            var sidecar = Path.Combine(modRoot, SidecarDiscoveryService.SidecarSubdir);
+            if (!Directory.Exists(dir) || IsLink(sidecar) || IsLink(root) || IsLink(dir)) return;
             var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
             foreach (var stamp in Directory.EnumerateFiles(dir, "*" + StampExtension, options))
             {

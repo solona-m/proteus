@@ -95,6 +95,8 @@ public partial class ModelBackupOrderTests
         Assert.Contains(Rel, toggles.Message);
         Assert.Contains($"Proteus/{Brush}/{Rel}", toggles.Message);
         Assert.DoesNotContain("copy it back", toggles.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.True(char.IsUpper(toggles.Message[0]));   // "The brush and …", never "the brush and …"
+        Assert.True(char.IsUpper(brush.Message[0]));
         Assert.Equal(snapshot, Directory.GetFiles(root, "*", SearchOption.AllDirectories)
                                         .ToDictionary(f => f, f => Convert.ToHexString(File.ReadAllBytes(f))));
     }
