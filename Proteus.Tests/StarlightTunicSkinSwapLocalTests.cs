@@ -29,8 +29,12 @@ public class StarlightTunicSkinSwapLocalTests(ITestOutputHelper output)
     internal const string NeolitheXs = LocalData.NeolitheMod + "/DEFAULT CHEST - The Emperor's New Robe/NSFW XS.mdl";
     internal const string NeolitheL = LocalData.NeolitheMod + "/DEFAULT CHEST - The Emperor's New Robe/NSFW L.mdl";
 
+    /// <summary>The body the user refitted onto: DEFAULT ALMOND · NSFW Almond XS.</summary>
+    internal const string NeolitheAlmondXs = LocalData.NeolitheMod + "/extra chest - smallclothes/nsfw almond xs.mdl";
+
     public static TheoryData<string, string> Runs() => new()
     {
+        { FreyjaLarge, NeolitheAlmondXs },
         { FreyjaLarge, NeolitheXs },
         { AbLSoft, NeolitheXs },
         { FreyjaLarge, NeolitheL },
@@ -48,7 +52,7 @@ public class StarlightTunicSkinSwapLocalTests(ITestOutputHelper output)
         => BodyRetarget.Plan(garment, bytes, [pair], "_top", replaceSkin: true, acrossBodies: true, clearBody: true,
                              log: log.Add, warn: log.Add);
 
-    [LocalDataTheory(Tunic, FreyjaLarge, AbLSoft, NeolitheXs, NeolitheL, LocalData.UvMaps)]
+    [LocalDataTheory(Tunic, FreyjaLarge, AbLSoft, NeolitheXs, NeolitheL, NeolitheAlmondXs, LocalData.UvMaps)]
     [MemberData(nameof(Runs))]
     public void Starlight_tunic_swaps_its_skin(string sourceNeed, string targetNeed)
     {
@@ -149,7 +153,7 @@ public class StarlightTunicSkinSwapLocalTests(ITestOutputHelper output)
             (int)MathF.Round(m.Positions[3 * v + 2] * 2000f));
 
     /// <summary>Step 0: the tunic's skin mesh measured on the body it was made on, against the loose rule's gates.</summary>
-    [LocalDataTheory(Tunic, FreyjaLarge, AbLSoft, NeolitheXs, NeolitheL)]
+    [LocalDataTheory(Tunic, FreyjaLarge, AbLSoft, NeolitheXs, NeolitheL, NeolitheAlmondXs)]
     [MemberData(nameof(Runs))]
     [Trait("Suite", "Diagnostic")]
     public void Step0_the_tunic_skin_on_its_made_on_body(string sourceNeed, string targetNeed)
