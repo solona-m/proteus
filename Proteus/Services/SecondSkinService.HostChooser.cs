@@ -22,13 +22,22 @@ public sealed partial class SecondSkinService
         private readonly int? emperorRingVariant;
         private readonly int? invisibleGlassesVariant;
         private readonly bool earringsShown;
+        /// <summary>Every slot the worn gear hides: "ear" under a hat, and the necklace/bracelet/rings per EQP (#160).</summary>
+        private readonly HashSet<string> hiddenSlots;
+        /// <summary>Per carrier slot, whether a real piece is held there (Glamourer, else the draw object); null = unknown.</summary>
+        private readonly IReadOnlyDictionary<string, bool?>? heldSlots;
+        private readonly List<string> heldUnseen = new();
         private List<HostAccessory> hosts = null!;
         private List<(HostAccessory Host, ShellHostPolicy.Candidate Candidate)> candidates = null!;
         private List<(HostAccessory Host, string By)> claimedCarriers = null!;
 
-        public HostChooser(SecondSkinService service, string cutCode, string equipCode, string wearerCode, IReadOnlyDictionary<string, string>? equipped, IReadOnlyList<string>? metModels, int? invisibleGlassesSet, string outputRoot, IReadOnlySet<string> hostedPackRoots, int? emperorRingVariant, int? invisibleGlassesVariant, bool earringsShown)
+        public HostChooser(SecondSkinService service, string cutCode, string equipCode, string wearerCode, IReadOnlyDictionary<string, string>? equipped, IReadOnlyList<string>? metModels, int? invisibleGlassesSet, string outputRoot, IReadOnlySet<string> hostedPackRoots, int? emperorRingVariant, int? invisibleGlassesVariant, bool earringsShown,
+                           IReadOnlySet<string>? hiddenAccessories = null, IReadOnlyDictionary<string, bool?>? heldSlots = null)
         {
             this.earringsShown = earringsShown;
+            hiddenSlots = new HashSet<string>(hiddenAccessories ?? new HashSet<string>(), StringComparer.OrdinalIgnoreCase);
+            if (!earringsShown) hiddenSlots.Add("ear");
+            this.heldSlots = heldSlots;
             this.service = service;
             this.cutCode = cutCode;
             this.equipCode = equipCode;
@@ -123,9 +132,23 @@ public sealed partial class SecondSkinService
                 service.log.Information("[Proteus] host: ear — the head item hides earrings for this race, not offered");
             else if (earringsShown) LogLineChanged(ref service.lastEarringHiddenLog, null);
 
+            var hiddenAcc = hiddenSlots.Where(s => s != "ear").OrderBy(s => s, StringComparer.Ordinal).ToList();
+            if (LogLineChanged(ref service.lastAccessoryHiddenLog, hiddenAcc.Count > 0 ? string.Join(",", hiddenAcc) : null)
+                && hiddenAcc.Count > 0)
+                service.log.Information("[Proteus] host: {0} — the worn gear's EQP hides them, not offered (worn or carrier)",
+                    string.Join(", ", hiddenAcc));
+
             foreach (var (slot, eqdp) in new[] { ("rir", "RFinger"), ("ril", "LFinger"), ("wrs", "Wrists"), ("nek", "Neck"), ("ear", "Ears") })
             {
-                if (slot == "ear" && !earringsShown) continue;
+                if (hiddenSlots.Contains(slot)) continue;
+                var walked = equipped != null && equipped.TryGetValue(slot, out var w) ? w : null;
+                if (walked == null && heldSlots != null && heldSlots.TryGetValue(slot, out var held) && held == true)
+                {
+                    // A real piece is there (Glamourer, else the draw object) but no model loaded: still loading, or hidden.
+                    service.log.Information("[Proteus] host: {0} — worn (a real piece is held there) but its model is not "
+                                  + "drawn (still loading, or hidden by the worn gear) — not offered", slot);
+                    continue;
+                }
                 if (Consider(slot, eqdp) is not { } acc) continue;
                 var loadCode = acc.ModelPath != null ? PathCharCode(acc.ModelPath) : null;
                 var role = ShellHostPolicy.Classify(loadCode, cutCode, wearerCode);
@@ -182,10 +205,22 @@ public sealed partial class SecondSkinService
             claimedCarriers = new List<(HostAccessory Host, string By)>();
             foreach (var (slot, eqdpSlot, _) in InvisibleRing.CarrierSlots)
             {
-                if (slot == "ear" && !earringsShown) continue;
                 var worn = equipped != null && equipped.TryGetValue(slot, out var wp) ? wp : null;
-                // Ours counts as free: it is the piece we equipped for exactly this on an earlier composite.
-                if (worn != null && ParseSetId(worn, 'a') != EmperorSetId) continue;
+                bool? held = heldSlots != null && heldSlots.TryGetValue(slot, out var h) ? h : null;
+                // Ours counts as free: it is the piece we equipped for exactly this on an earlier composite — unless a real
+                // piece is held there while the walk is stale (#145), or the worn gear hides the slot (#160).
+                switch (ShellHostPolicy.CarrierOffer(hiddenSlots.Contains(slot), worn,
+                            worn != null && ParseSetId(worn, 'a') == EmperorSetId, held))
+                {
+                    case ShellHostPolicy.Offer.Hidden:
+                    case ShellHostPolicy.Offer.Worn:
+                        continue;
+                    case ShellHostPolicy.Offer.HeldUnseen:
+                        heldUnseen.Add(slot);
+                        service.log.Information("[Proteus] host: {0} — a real piece is held there that the walk {1}; no "
+                                      + "carrier over it", slot, worn == null ? "can't see (still loading, or hidden)" : "reads as ours (stale)");
+                        continue;
+                }
                 if (carrierFor(slot) is not { } id) continue;
 
                 var host = new HostAccessory(id.ModelSet, slot, eqdpSlot, null, 0, "accessory", 'a',
@@ -214,7 +249,7 @@ public sealed partial class SecondSkinService
                     + "mod (see the lines above) and the rest hold the player's own pieces"
                     : anyPieceExists
                     ? "[Proteus] host: every accessory slot holds the player's own piece — no free slot for an "
-                    + "invisible carrier"
+                    + "invisible carrier" + ShellHostPolicy.NoHostCause(HiddenCarrierSlots(), heldUnseen)
                     : "[Proteus] host: no invisible carrier item could be resolved for any accessory slot — see "
                     + "the \"invisible carrier\" lines above; nothing can host a natively-authored surface");
             }
@@ -225,7 +260,7 @@ public sealed partial class SecondSkinService
             // The fill order, the last resort (a held-back accessory, a shell a race-size wrong beating no shell) and the
             // claimed carriers (nothing else at all; the notice has already named the mod involved): ShellHostPolicy.Order.
             var order = ShellHostPolicy.Order(candidates.Select(c => c.Candidate).ToList(),
-                facewearHost: hosts.Count > 0, earringsShown);
+                facewearHost: hosts.Count > 0, hiddenSlots);
             foreach (var p in order)
             {
                 var (host, cand) = candidates[p.Candidate];
@@ -248,7 +283,7 @@ public sealed partial class SecondSkinService
 
             if (!hosts.Exists(h => !h.NativeOnly))
                 service.log.Warning("[Proteus] host: nothing can host the shell — no free facewear, ring or earring slot, "
-                          + "and no worn accessory to append to");
+                          + "and no worn accessory to append to" + ShellHostPolicy.NoHostCause(HiddenCarrierSlots(), heldUnseen));
 
             service.log.Information("[Proteus] host: {0} host(s) in fill order: {1}", hosts.Count,
                 string.Join(" -> ", hosts.Select(h => $"{h.Prefix}{h.SetId:D4}/{h.Slot}(cap {SecondSkinWriter.MaxMaterials - h.BaseMatCount}"
@@ -295,6 +330,9 @@ public sealed partial class SecondSkinService
                 return null;
             }
         }
+
+        private List<string> HiddenCarrierSlots()
+            => InvisibleRing.CarrierSlots.Select(c => c.Slot).Where(hiddenSlots.Contains).ToList();
 
         // True when the model has no real geometry to append onto (an invisible item); such a host is REPLACED instead.
         private bool IsDegenerate(byte[] bytes) => bytes.Length < DegenerateModelBytes;

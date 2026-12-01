@@ -448,6 +448,7 @@ public partial class CompositorService : IDisposable
     // The last earring-EQP state logged ("hidden:…", "shown", or "unread:<reason>"), so each change logs once. Plain, not
     // volatile: it is only ever swapped through Interlocked.
     private string? lastEarringEqpLog;
+    private string? lastAccessoryEqpLog;
 
     /// <summary>A "displayed race|snapshot races" pair, and the tick after which the observation goes stale.</summary>
     private sealed record UnsettledRace(string Pair, long ExpiresAtTick);

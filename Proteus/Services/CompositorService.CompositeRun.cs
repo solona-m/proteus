@@ -149,6 +149,9 @@ public partial class CompositorService
         internal bool facewearWriteFailed;
         // GlassesChurn.Resting, read ONCE per run: the fingerprint and ShellPhase's chooser offer must agree.
         internal bool glassesResting;
+        /// <summary>Per carrier slot, whether a real piece is held there (read once at the gate); null when no host is wanted.</summary>
+        internal IReadOnlyDictionary<string, bool?>? accessoryHeld;
+        internal IReadOnlySet<string>? accessoryUnseenHeld;
         private List<string> shellCarrierSlots = null!;
         private long tGear;
         private string reloadKind = null!;
@@ -992,9 +995,19 @@ public partial class CompositorService
             // An ambient trigger can stop here when the inputs hash to what is already published. Placed after resolution and
             // the design-binding overrides so the fingerprint covers them; nothing persistent is mutated before the return.
             glassesResting = compositor._glassesChurn.Resting(Environment.TickCount64);
+            // Who holds the accessory slots beyond the walk (#145, #160), read ONCE per run so the fingerprint and the
+            // chooser agree; only when a host is wanted.
+            if (gearOverlays.Count > 0 || contentLayers.Count > 0)
+            {
+                accessoryHeld = CompositorService.HeldSlots(compositor.ReadAccessoryHolders());
+                compositor.NoteGateHolders(accessoryHeld);
+                accessoryUnseenHeld = CarrierDecisions.UnseenHeld(accessoryHeld, compositor._equippedAccessoryModels,
+                    p => p.Contains($"a{InvisibleRing.EmperorSetId:D4}", StringComparison.OrdinalIgnoreCase));
+            }
             fingerprint = compositor.BuildCompositeFingerprint(
                 byMaterial, gearOverlays, maskPathsByMod, maskAssetsByMod, maskRowsByMod, maskDescByMod,
-                maskShellMods, baseKeys, contentLayers, toeCapMods, glassesResting: glassesResting);
+                maskShellMods, baseKeys, contentLayers, toeCapMods, glassesResting: glassesResting,
+                accessoryUnseenHeld: accessoryUnseenHeld, accessoryHeldRead: accessoryHeld != null);
 
             // The same inputs minus those only the shell reads (see the skin-reuse gate below).
             skinFingerprint = compositor.BuildCompositeFingerprint(
