@@ -211,9 +211,9 @@ public class HandsAlongTests : IDisposable
         var garment = Garment(withCuff: false);
         var notes = new List<string>();
         Assert.False(Along(b, garment, out _, notes));
+        // No pair is added, so the plan is given the very list it always was: BodyRetarget.Plan hands PlanWeights that same
+        // list when no pair is geometry-only, and the golden baselines pin that output at release.
         Assert.Empty(notes);
-        var top = TopPair(b);
-        Assert.Equal(Plan(garment, [top]).Model, Plan(garment, [TopPair(b)]).Model);
     }
 
     [Fact]

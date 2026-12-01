@@ -85,6 +85,25 @@ public class HandsAlongWiringTests
 
     [Fact]
     [Trait("Plan", "AC-top-hands-along-4")]
+    [Trait("Plan", "EDGE-top-hands-along-23")]
+    public void Hands_are_read_only_behind_the_gate_and_never_under_a_racial_bake()
+    {
+        // [EDGE-top-hands-along-23] The automatic refit under a racial bake goes alone, said — as the Studio's bent catalog,
+        // which has no hands, leaves them out. The hands' masks are read only for a top that reaches the hand, so a refit
+        // that never wants them never reads them.
+        string watcher = Code(Watcher);
+        int bake = At(watcher, "if (reachesHands && route.Any)");
+        int call = At(watcher, Call);
+        Assert.True(bake < call);
+        Assert.Contains("else if (reachesHands", watcher[bake..call]);
+        Assert.Contains("bool reachesHands = primary == \"_top\" && RefitCore.ClothReachesHands(garment, bytes);", watcher);
+        string cli = Code(Cli);
+        Assert.Contains("if (reachesHands && " + Call, cli);
+        Assert.Contains("bool reachesHands = slot == \"_top\" && !opts.ContainsKey(\"no-hands\")", cli);
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-top-hands-along-4")]
     [Trait("Plan", "EDGE-top-hands-along-20")]
     [Trait("Plan", "EDGE-top-hands-along-18")]
     public void Every_path_goes_through_the_one_helper()

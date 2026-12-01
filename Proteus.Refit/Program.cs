@@ -1203,7 +1203,7 @@ internal static class Program
 
             string? handsNote = null;
             object? hands = null;
-            if (RefitCore.HandsAlongPair(slot, reachesHands, RefitCore.AskedSlots(slot, legs != null ? ["_dwn"] : [], []),
+            if (reachesHands && RefitCore.HandsAlongPair(slot, true, RefitCore.AskedSlots(slot, legs != null ? ["_dwn"] : [], []),
                                          acrossBodies ? sourceRoot : targetRoot, src, from, targetRoot, dst, option,
                                          race ?? "", male, MaskOf(src, RefitCore.HandsSlot, race),
                                          MaskOf(dst, RefitCore.HandsSlot, race), uvRemap,

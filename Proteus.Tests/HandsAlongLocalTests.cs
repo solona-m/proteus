@@ -326,11 +326,13 @@ public class HandsAlongLocalTests(ITestOutputHelper output)
                     continue;
                 }
                 ring++;
-                if (!chest.Nearest(q, 0.05f, out var hc)) continue;
-                if (chestEdges.OnBoundary(hc.A) || chestEdges.OnBoundary(hc.B) || chestEdges.OnBoundary(hc.C))
+                // No chest within 50 mm to judge it by: as undecided as one on both open edges.
+                bool nearChest = chest.Nearest(q, 0.05f, out var hc);
+                if (!nearChest || chestEdges.OnBoundary(hc.A) || chestEdges.OnBoundary(hc.B) || chestEdges.OnBoundary(hc.C))
                 {
                     undecided++;
-                    output.WriteLine($"   open ring v{v}: on both open edges, new chest {Vector3.Dot(q - hc.Point, hc.Normal) * 1000f:F2} mm");
+                    output.WriteLine($"   open ring v{v}: hand {-hq.Distance * 1000f:F2} mm, new chest "
+                                     + (nearChest ? $"{Vector3.Dot(q - hc.Point, hc.Normal) * 1000f:F2} mm" : "none within 50 mm"));
                     continue;
                 }
                 if (fails == null) continue;
@@ -386,6 +388,7 @@ public class HandsAlongLocalTests(ITestOutputHelper output)
     {
         // [AC-top-hands-along-3] The weights come out as the move alone makes them: no finger bones from the hands.
         var r = RowFor(garment, body);
+        if (body == "YAB") AssertYas();
         float bound = Bounds[r.Name].Weight;
         var with = ModelSkinReader.Read(r.With.Model, null, null)!;
         var without = ModelSkinReader.Read(r.Without.Model, null, null)!;

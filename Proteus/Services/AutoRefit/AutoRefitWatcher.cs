@@ -1628,8 +1628,13 @@ public sealed partial class AutoRefitWatcher : IDisposable
         }
         if (chestBeneathTo != null) pairs.Add(chestBeneathPair);
         // A top whose cloth reaches over the hand takes the lead body's hands along, for where its cuff goes (see
-        // RefitCore.HandsAlongPair) — never the worn hands, so it matches the Studio and the size set. Not recorded.
-        if (RefitCore.HandsAlongPair(primary, primary == "_top" && RefitCore.ClothReachesHands(garment, bytes),
+        // RefitCore.HandsAlongPair) — never the worn hands, so it matches the Studio and the size set. Not recorded. Not
+        // under a racial bake: the Studio's bent catalogs carry no hands, and every path makes the same refit.
+        bool reachesHands = primary == "_top" && RefitCore.ClothReachesHands(garment, bytes);
+        if (reachesHands && route.Any)
+            log.Information("[Proteus] auto refit: {0}: hands left out: a racial bake is refitted with the chest alone", item);
+        else if (reachesHands
+            && RefitCore.HandsAlongPair(primary, true,
                                      RefitCore.AskedSlots(primary, others.Select(o => o.Slot), otherFrom.Keys),
                                      pick.Dir, sourceCat, pick.Option, lead.Dir, lead.Catalog, target, race, male,
                                      SourceMask(RefitCore.HandsSlot),

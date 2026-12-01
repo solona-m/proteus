@@ -84,7 +84,9 @@ internal static partial class RefitCore
             note($"hands left out: both bodies have \"{to.Label}\"");
             return false;
         }
-        var key = (sourceDir ?? "", Normal(from.Rel), targetDir ?? "", Normal(to.Rel));
+        // The options' labels as well as their files: two hands options sharing a file may switch different attributes,
+        // and the target mask is taken onto the option.
+        var key = (sourceDir ?? "", from.FullLabel + "|" + Normal(from.Rel), targetDir ?? "", to.FullLabel + "|" + Normal(to.Rel));
         if (memo != null && memo.TryGetValue(key, out var known))
         {
             note(known.Note);
