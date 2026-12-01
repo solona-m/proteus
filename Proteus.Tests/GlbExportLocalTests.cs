@@ -407,19 +407,27 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
         return (min, max, count);
     }
 
+    private static readonly string[] CensusPacks =
+    [
+        LocalData.DeiGratiaPack, LocalData.StarlightLingeriePack, LocalData.FireworksPack, LocalData.FrayedPack,
+        LocalData.JeanJacketPack,
+    ];
+
     // [AC-158-glb-blend-alpha-6] [AC-158-glb-blend-alpha-4]
-    [LocalDataFact(LocalData.DeiGratiaPack, LocalData.StarlightLingeriePack, LocalData.FireworksPack)]
+    [LocalDataFact(LocalData.DeiGratiaPack, LocalData.StarlightLingeriePack, LocalData.FireworksPack, LocalData.FrayedPack,
+                   LocalData.JeanJacketPack)]
     public void GlbLocal_AlphaModeCensus()
     {
         var loader = new TextureLoader(Substitute.For<IDataManager>(), Substitute.For<IPluginLog>());
-        int checkedMaterials = 0, flaggedCharacter = 0;
-        foreach (var need in new[] { LocalData.DeiGratiaPack, LocalData.StarlightLingeriePack, LocalData.FireworksPack })
+        int checkedMaterials = 0, flaggedCharacter = 0, sheerBlend = 0, cutMask = 0;
+        foreach (var need in CensusPacks)
         {
             using var view = GlbPackView.Open(LocalData.Path(need), null, GlbLimits.Default);
             var edits = ContentImcEdits.From(view.Contents);
             var counts = new Dictionary<GlbAlpha, int>();
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var budget = new GlbBakeBudget(GlbLimits.Default);
+            var normalUsers = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             foreach (var model in view.Models)
             {
                 if (view.ReadGameFile(model.GamePath) is not { } mdl) continue;
@@ -432,6 +440,8 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
                     if (GlbMaterialBaker.BodyNamespace(name) != null) continue;
                     if (view.MaterialPath(model, name, edits) is not { } path || !seen.Add(path)
                         || view.ReadGameFile(path) is not { } mtrl || MatcapMaterial.ReadHeader(mtrl) is not { } header) continue;
+                    if (TextureLoader.ParseMtrlBytes(mtrl).Normal is { } usedNormal)
+                        normalUsers[usedNormal] = normalUsers.GetValueOrDefault(usedNormal) + 1;
                     var baked = GlbMaterialBaker.Bake(path, p => view.ReadGameFile(p), loader, Substitute.For<IDataManager>(),
                                                       budget, 2048, GlbLimits.Default);
                     if (baked.Kind != GlbMaterialKind.Baked && baked.Kind != GlbMaterialKind.Fallback) continue;
@@ -439,44 +449,66 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
                     uint flags = GearMaterialWriter.ShaderFlags(mtrl) ?? 0;
                     bool flagged = (flags & 0x10) != 0;
                     float t = header.AlphaThreshold is { } v && float.IsFinite(v) ? v : 0f;
-                    double share = -1, midShare = -1;
-                    if (baked.BaseColor != null)
+                    bool character = shader == "character.shpk";
+
+                    // The sheer share, measured as the baker does: the pack's normal at its own resolution, divided by t.
+                    double sheerShare = -1;
+                    if (character && flagged && t > 0f && TextureLoader.ParseMtrlBytes(mtrl).Normal is { } np
+                        && view.ReadGameFile(np) is { } nb && loader.LoadTexBytesAsRgba(nb, "n") is { } n)
                     {
-                        var img = StbImageSharp.ImageResult.FromMemory(baked.BaseColor, StbImageSharp.ColorComponents.RedGreenBlueAlpha);
-                        int binary = 0, mid = 0, px = img.Width * img.Height;
-                        for (int p = 0; p < px; p++)
-                        {
-                            byte a = img.Data[p * 4 + 3];
-                            if (a <= 13 || a >= 242) binary++;
-                            if (a >= 40 && a <= 215) mid++;
-                        }
-                        share = (double)binary / px;
-                        midShare = (double)mid / px;
+                        var (sheer, drawn) = GlbMaterialBaker.SheerCounts(n.rgba, n.width, n.height, t);
+                        sheerShare = drawn > 0 ? (double)sheer / drawn : 0;
                     }
-                    bool nearBinary = share >= 0.99;
                     output.WriteLine($"{Path.GetFileName(LocalData.Path(need))}: {shader} flags 0x{flags:X} t {t} "
-                                     + $"binary {(share < 0 ? "n/a" : share.ToString("P1"))} "
-                                     + $"mid 40-215 {(midShare < 0 ? "n/a" : midShare.ToString("P1"))} -> {baked.Alpha}");
+                                     + $"sheer {(sheerShare < 0 ? "n/a" : sheerShare.ToString("P2"))} -> {baked.Alpha}");
                     counts[baked.Alpha] = counts.GetValueOrDefault(baked.Alpha) + 1;
                     checkedMaterials++;
-                    bool character = shader == "character.shpk";
-                    if (character && flagged && t > 0f) flaggedCharacter++;
 
                     if (baked.Alpha == GlbAlpha.Blend)
-                        Assert.True((character && flagged && t > 0f && !nearBinary) || (!character && flagged && t >= 1f),
-                                    $"unexpected BLEND: {shader} flags 0x{flags:X} t {t} binary {share:P1}");
-                    if (character && flagged && t > 0f && baked.BaseColor != null && nearBinary)
+                        Assert.True((character && flagged && t > 0f && sheerShare * 100 >= GlbMaterialBaker.SheerShare)
+                                    || (!character && flagged && t >= 1f),
+                                    $"unexpected BLEND: {shader} flags 0x{flags:X} t {t} sheer {sheerShare:P2}");
+                    if (sheerShare >= 0 && baked.BaseColor != null && baked.Normal != null)
                     {
-                        Assert.Equal(GlbAlpha.Mask, baked.Alpha);
-                        Assert.Equal(0.5f, baked.Cutoff, 3);
+                        flaggedCharacter++;
+                        bool expectBlend = sheerShare * 100 >= GlbMaterialBaker.SheerShare;
+                        Assert.Equal(expectBlend ? GlbAlpha.Blend : GlbAlpha.Mask, baked.Alpha);
+                        if (expectBlend) sheerBlend++;
+                        else { cutMask++; Assert.Equal(0.5f, baked.Cutoff, 3); }
                     }
                 }
             }
             output.WriteLine($"{Path.GetFileName(LocalData.Path(need))}: "
-                             + string.Join(", ", counts.Select(kv => $"{kv.Key} {kv.Value}")));
+                             + string.Join(", ", counts.Select(kv => $"{kv.Key} {kv.Value}"))
+                             + $"; normals shared by several materials: {normalUsers.Count(kv => kv.Value > 1)}");
         }
         Assert.True(checkedMaterials > 0);
         Assert.True(flaggedCharacter > 0, "no transparency-flagged character.shpk material with a threshold was checked");
+        Assert.True(sheerBlend > 0 && cutMask > 0, $"both outcomes must be exercised: {sheerBlend} BLEND, {cutMask} MASK");
+    }
+
+    // [AC-158-glb-blend-alpha-7] [AC-158-glb-blend-alpha-1] [EDGE-158-glb-blend-alpha-13]
+    // QA's regressions: a solid garment with soft cut edges (Frayed), and hard cuts that a small --max-texture blurs
+    // (Jean Jacket at 512), export as MASK; Fireworks' sheer cloth stays BLEND at either size.
+    [LocalDataFact(LocalData.FrayedPack, LocalData.JeanJacketPack, LocalData.FireworksPack)]
+    public void GlbLocal_SolidGarments_StayMask()
+    {
+        static string[] Modes(GlbFile glb) => glb.Materials.Where(m => !GlbExportTests.IsMannequin(m))
+            .Select(m => m.TryGetProperty("alphaMode", out var a) ? a.GetString()! : "OPAQUE").ToArray();
+
+        var frayed = Modes(Export(LocalData.FrayedPack).Glb);
+        output.WriteLine($"Frayed: {string.Join(", ", frayed)}");
+        Assert.DoesNotContain("BLEND", frayed);
+        Assert.Contains("MASK", frayed);
+
+        var jj = Modes(Export(LocalData.JeanJacketPack).Glb);
+        var jj512 = Modes(Export(LocalData.JeanJacketPack, "--max-texture", "512").Glb);
+        output.WriteLine($"Jean Jacket: {string.Join(", ", jj)} | at 512: {string.Join(", ", jj512)}");
+        Assert.DoesNotContain("BLEND", jj);
+        Assert.Equal(jj, jj512);
+
+        foreach (var extra in new[] { Array.Empty<string>(), new[] { "--max-texture", "512" } })
+            Assert.Equal(["BLEND"], Modes(Export(LocalData.FireworksPack, extra).Glb));
     }
 
     // [AC-glb-variant-dye-3]

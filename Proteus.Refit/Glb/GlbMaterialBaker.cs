@@ -184,7 +184,7 @@ internal static class GlbMaterialBaker
                 base0[p * 4] = d0[p * 4]; base0[p * 4 + 1] = d0[p * 4 + 1]; base0[p * 4 + 2] = d0[p * 4 + 2];
                 base0[p * 4 + 3] = alpha == GlbAlpha.Opaque || n0 == null ? (byte)255 : Opacity(n0[p * 4 + 2], divide);
             }
-            if (divide != null && alpha == GlbAlpha.Blend && NearBinary(base0)) (alpha, cutoff) = (GlbAlpha.Mask, 0.5f);
+            if (divide is { } dv0 && alpha == GlbAlpha.Blend && !Sheer(normal!, dv0)) (alpha, cutoff) = (GlbAlpha.Mask, 0.5f);
             return new BakedMaterial(GlbMaterialKind.Baked, Png(base0, size0), Vector4.One, null, 0f, 0.8f,
                                      n0 != null ? Png(NormalMap(n0), size0) : null, null, Vector3.Zero, 1f,
                                      alpha, cutoff, doubleSided);
@@ -248,7 +248,7 @@ internal static class GlbMaterialBaker
                 rgba[p * 4] = ToSrgb8(baseLinear[p].X); rgba[p * 4 + 1] = ToSrgb8(baseLinear[p].Y); rgba[p * 4 + 2] = ToSrgb8(baseLinear[p].Z);
                 rgba[p * 4 + 3] = alpha == GlbAlpha.Opaque || nrm == null ? (byte)255 : Opacity(nrm[p * 4 + 2], divide);
             }
-            if (divide != null && alpha == GlbAlpha.Blend && NearBinary(rgba)) (alpha, cutoff) = (GlbAlpha.Mask, 0.5f);
+            if (divide is { } dv1 && alpha == GlbAlpha.Blend && !Sheer(normal!, dv1)) (alpha, cutoff) = (GlbAlpha.Mask, 0.5f);
             basePng = Png(rgba, size);
         }
         else baseFactor = new Vector4(Unit(baseLinear[0].X), Unit(baseLinear[0].Y), Unit(baseLinear[0].Z), 1f);
@@ -320,7 +320,7 @@ internal static class GlbMaterialBaker
     /// That mapping from F was inferred from Fireworks' own screenshot (sheer sleeves), not from the shader's selector
     /// tables, and only character.shpk was measured, so every other shader keeps D6. The returned divisor is t: the
     /// base alpha is <see cref="Opacity"/> of the resampled blue. Such a BLEND (character.shpk only) whose divided alpha
-    /// is <see cref="NearBinary"/> is demoted to MASK at 0.5 after the bake: the game shows the same picture, and glTF
+    /// has no <see cref="Sheer"/> region is demoted to MASK at 0.5 after the bake: a cut looks the same there, and glTF
     /// viewers neither write depth for BLEND nor sort within a mesh. D6's own BLEND on other shaders is left as it was.
     /// </summary>
     internal static (GlbAlpha Mode, float Cutoff, float? Divide) AlphaMode(string shader, bool hasNormal, float? threshold,
@@ -346,24 +346,65 @@ internal static class GlbMaterialBaker
         return !(q < 1f) ? (byte)255 : (byte)MathF.Round(q * 255f);
     }
 
-    /// <summary>Alpha bytes within this far of either end count as cut-like for <see cref="NearBinary"/>.</summary>
-    internal const int NearBinaryBand = 13;
+    /// <summary>Divided alpha above this is drawn; between it and 255 minus it, in between (neither clear nor solid).</summary>
+    internal const int SheerBand = 13;
 
-    /// <summary>The percentage of texels that must be cut-like for a BLEND to be demoted to MASK.</summary>
-    internal const int NearBinaryShare = 99;
+    /// <summary>The percentage of drawn texels that must sit in a sheer region for a material to stay BLEND.</summary>
+    internal const int SheerShare = 2;
+
+    /// <summary>A sheer texel's whole (2r+1)² neighbourhood is in between: 5×5, so soft cut edges don't count.</summary>
+    internal const int SheerRadius = 2;
 
     /// <summary>
-    /// Whether at least <see cref="NearBinaryShare"/>% of an RGBA buffer's alpha bytes are within
-    /// <see cref="NearBinaryBand"/> of 0 or 255 (the band absorbs the resample's in-between texels along hard edges).
-    /// All texels count, unused UV space included, so a sheer region under 1% of the texture is cut at 0.5.
+    /// Whether the normal's divided opacity, at the normal's own resolution (so neither <c>--max-texture</c> nor the
+    /// bake size changes the answer), has a real sheer region: at least <see cref="SheerShare"/>% of its drawn texels
+    /// (opacity above <see cref="SheerBand"/>) are in between with their whole <see cref="SheerRadius"/> neighbourhood
+    /// in between too, a neighbour past the image's edge counting as its nearest edge texel. Soft or resampled cut edges
+    /// and fine dithered mesh have almost none (measured: solid garments 0–0.6%, Amidala's sleeves 4.6%, Fireworks 57%).
     /// </summary>
-    internal static bool NearBinary(ReadOnlySpan<byte> rgba)
+    private static bool Sheer(Texture normal, float divide)
     {
-        long pixels = rgba.Length / 4, count = 0;
-        if (pixels == 0) return false;
-        for (int i = 3; i < rgba.Length; i += 4)
-            if (rgba[i] <= NearBinaryBand || rgba[i] >= 255 - NearBinaryBand) count++;
-        return count * 100L >= pixels * NearBinaryShare;
+        var (sheer, drawn) = SheerCounts(normal.Rgba, normal.Width, normal.Height, divide);
+        return SheerEnough(sheer, drawn);
+    }
+
+    /// <summary>At least <see cref="SheerShare"/>% of the drawn texels are sheer; nothing drawn is never sheer.</summary>
+    internal static bool SheerEnough(long sheer, long drawn) => drawn > 0 && sheer * 100L >= drawn * SheerShare;
+
+    /// <summary>The <see cref="Sheer"/> measurement of an RGBA normal: its sheer and drawn texel counts.</summary>
+    internal static (long Sheer, long Drawn) SheerCounts(byte[] rgba, int w, int h, float divide)
+    {
+        int r = SheerRadius;
+        var lut = new byte[256];
+        for (int b = 0; b < 256; b++) lut[b] = Opacity((byte)b, divide);
+        var mid = new bool[w * h];
+        long drawn = 0;
+        for (int p = 0; p < w * h; p++)
+        {
+            byte a = lut[rgba[p * 4 + 2]];
+            if (a > SheerBand) drawn++;
+            mid[p] = a > SheerBand && a < 255 - SheerBand;
+        }
+        if (drawn == 0) return (0, 0);
+        // Rows first: a texel whose 2r+1 horizontal neighbours (clamped) are all in between; then the same down columns.
+        var row = new bool[w * h];
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                bool all = true;
+                for (int dx = -r; dx <= r && all; dx++) all = mid[y * w + Math.Clamp(x + dx, 0, w - 1)];
+                row[y * w + x] = all;
+            }
+        long sheer = 0;
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                if (!row[y * w + x]) continue;
+                bool all = true;
+                for (int dy = -r; dy <= r && all; dy++) all = row[Math.Clamp(y + dy, 0, h - 1) * w + x];
+                if (all) sheer++;
+            }
+        return (sheer, drawn);
     }
 
     /// <summary>glTF normal: the <c>_n</c> red and green (green flipped per <see cref="FlipNormalGreen"/>), Z rebuilt.</summary>
