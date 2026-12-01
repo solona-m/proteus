@@ -71,7 +71,10 @@ internal sealed class GlbPackView : IDisposable
 
         try
         {
-            var entries = CheckEntries(zip, limits);
+            Dictionary<string, ZipArchiveEntry> entries;
+            // The central directory is read lazily: a malformed one throws here, not at OpenRead.
+            try { entries = CheckEntries(zip, limits); }
+            catch (InvalidDataException) { throw new GlbRefusal(GlbRefusal.NotAPack); }
             var contents = ReadContents(entries, limits);
             var defaults = GlbDefaultFiles.Resolve(contents);
             var view = new GlbPackView(zip, entries, contents, defaults, limits);
@@ -114,11 +117,18 @@ internal sealed class GlbPackView : IDisposable
     private static PenumbraPackage.Contents ReadContents(Dictionary<string, ZipArchiveEntry> entries, GlbLimits limits)
     {
         var manifests = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (name, entry) in entries)
+        var names = entries.Keys.Where(IsManifest).ToList();
+        if (names.Count(n => n.StartsWith("group_", StringComparison.OrdinalIgnoreCase)) > limits.MaxGroupFiles)
+            throw new GlbRefusal(GlbRefusal.NotAPack);
+        long total = 0;
+        foreach (var name in names)
         {
-            if (!IsManifest(name)) continue;
-            manifests[name] = ReadCapped(entry, name, limits.MaxManifestBytes, limits, out _)
+            // Each manifest under its own cap, and all of them under one total: a pack of padded group files can't
+            // make the parse start from gigabytes.
+            long cap = Math.Min(limits.MaxManifestBytes, limits.MaxManifestTotalBytes - total);
+            manifests[name] = ReadCapped(entries[name], name, cap, limits, out long read)
                               ?? throw new GlbRefusal(GlbRefusal.NotAPack);
+            total += read;
         }
         if (!manifests.ContainsKey("meta.json")) throw new GlbRefusal(GlbRefusal.NotAPack);
         try

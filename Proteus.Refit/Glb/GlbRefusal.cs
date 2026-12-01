@@ -40,6 +40,12 @@ internal sealed record GlbLimits
     /// <summary>Most bytes one manifest (meta.json, default_mod.json, a group file) may inflate to.</summary>
     public long MaxManifestBytes { get; init; } = 16L << 20;
 
+    /// <summary>Most bytes all the manifests together may inflate to; past it the pack is refused.</summary>
+    public long MaxManifestTotalBytes { get; init; } = 64L << 20;
+
+    /// <summary>Most v3 group files a pack may carry; past it the pack is refused.</summary>
+    public int MaxGroupFiles { get; init; } = 1024;
+
     /// <summary>Most bytes any other entry may inflate to; past it the entry counts as unreadable.</summary>
     public long MaxEntryBytes { get; init; } = 256L << 20;
 

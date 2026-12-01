@@ -444,7 +444,14 @@ public static class PenumbraPackage
     /// <summary>Manifest bytes already in memory (<see cref="ReadManifests(string, IReadOnlyDictionary{string, byte[]}, IReadOnlyDictionary{string, long})"/>).</summary>
     private sealed class MemorySource(IReadOnlyDictionary<string, byte[]> files) : Source
     {
+        // Normalised name → the caller's key, so a lookup is one probe, not a walk of every manifest (v3 packs look up
+        // each group file once). The first spelling wins, as the base walk would find it.
+        private readonly Dictionary<string, string> byName = files.Keys
+            .GroupBy(Normalize, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
         public override IEnumerable<(string, long)> List() => files.Select(f => (f.Key, (long)f.Value.Length));
+        public override string? Find(string entryName) => byName.GetValueOrDefault(Normalize(entryName));
         public override Stream Open(string name) => new MemoryStream(files[name], writable: false);
         public override void CopyTo(string name, string dest) => throw new NotSupportedException();
     }

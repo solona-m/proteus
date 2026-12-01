@@ -1059,4 +1059,48 @@ public sealed partial class GlbExportTests : IDisposable
         Assert.Equal(0, r.Code);
         Assert.All(r.Glb.Triangles(), t => Assert.True(t.A.X < 5));
     }
+
+    // [EDGE-glb-export-32]
+    [Fact]
+    public void Glb_ManifestTotalAndGroupCount_Capped()
+    {
+        string V3(string name, int groups, int pad)
+        {
+            var path = Path.Combine(dir, name);
+            using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
+            GlbPackBuilder.Put(zip, "meta.json", Encoding.UTF8.GetBytes("{\"FileVersion\":3,\"Name\":\"n\"}"));
+            GlbPackBuilder.Put(zip, "default_mod.json", Encoding.UTF8.GetBytes("{\"Files\":{" + GlbPackBuilder.Q(TopModel) + ":\"m.mdl\","
+                + GlbPackBuilder.Q(TopMaterialPath) + ":\"m.mtrl\"}}"));
+            GlbPackBuilder.Put(zip, "m.mdl", Model(Quad(TopMaterial)));
+            GlbPackBuilder.Put(zip, "m.mtrl", Material());
+            for (int i = 0; i < groups; i++)
+                GlbPackBuilder.Put(zip, $"group_{i:D3}_g.json", Encoding.UTF8.GetBytes(
+                    "{\"Type\":\"Single\",\"Name\":\"g" + i + "\",\"Options\":[]}" + new string(' ', pad)));
+            return path;
+        }
+        var ok = V3("ok.pmp", 4, 100);
+        Assert.Equal(0, Run(ok, Out("ok.glb"), GlbLimits.Default with { MaxManifestTotalBytes = 4096, MaxGroupFiles = 4 }).Code);
+
+        var heavy = Run(V3("heavy.pmp", 4, 2000), Out("heavy.glb"), GlbLimits.Default with { MaxManifestTotalBytes = 4096 });
+        Assert.Equal("{\"why\":\"not-a-pack\"}\n", heavy.Stdout);
+        var many = Run(V3("many.pmp", 5, 0), Out("many.glb"), GlbLimits.Default with { MaxGroupFiles = 4 });
+        Assert.Equal("{\"why\":\"not-a-pack\"}\n", many.Stdout);
+    }
+
+    // [EDGE-glb-export-1]
+    [Fact]
+    public void Glb_CorruptCentralDirectory_NotAPack()
+    {
+        var path = Pack(Coloured());
+        var b = File.ReadAllBytes(path);
+        int cd = -1;
+        for (int i = 0; i + 4 <= b.Length; i++)
+            if (BitConverter.ToUInt32(b, i) == 0x02014b50) { cd = i; break; }
+        Assert.True(cd > 0);
+        b[cd + 2] = 0x7F;   // break the first central-directory record's signature, leave the end record intact
+        File.WriteAllBytes(path, b);
+        var r = Run(path, Out());
+        Assert.Equal(2, r.Code);
+        Assert.Equal("{\"why\":\"not-a-pack\"}\n", r.Stdout);
+    }
 }
