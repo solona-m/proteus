@@ -441,12 +441,19 @@ public partial class ModelBackupOrderTests
     [Trait("Plan", "EDGE-146-backup-order-21")]
     public void Coarse_mode_never_adds_a_refusal()
     {
+        // Fx (the toggles' backup) on a whole second: coarse comparisons. For brush stamps on either side of it, a block
+        // is reported only when the exact comparison (written > Fx) would also make it.
         var rng = new Random(146);
-        for (int i = 0; i < 10_000; i++)
+        var fx = new DateTime(2026, 1, 1, 0, 0, 10, DateTimeKind.Utc);
+        for (int i = 0; i < 200; i++)
         {
-            long a = rng.NextInt64(1, long.MaxValue / 4), b = a + rng.NextInt64(-40_000_000, 40_000_000);
-            bool coarse = (a - a % TwoSecondTicks) > (b - b % TwoSecondTicks);
-            if (coarse) Assert.True(a > b);
+            try { Directory.Delete(root, true); } catch { }
+            Backup(Brush, fx.AddSeconds(-30));
+            var written = fx.AddTicks(rng.NextInt64(-40_000_000, 40_000_000));
+            Write(Brush, written, 1);
+            Backup(Toggles, fx);
+            var later = ModelBackupOrder.LaterEdit(root, Toggles, Rel);
+            if (later != null) Assert.True(written > fx, $"refused for a stamp at {written:O} not after {fx:O}");
         }
     }
 

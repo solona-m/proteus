@@ -285,6 +285,7 @@ public static class HatCompatService
             else WriteRecord(modRoot, record);
         }
         catch (Exception ex) { return $"the record could not be updated: {ex.Message}"; }
+        ModelBackupOrder.ForgetUndone(modRoot, BackupSubdir);
         return null;
     }
 

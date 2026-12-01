@@ -692,6 +692,7 @@ internal static class MeshVolumeService
             if (record.Files.Count == 0) Delete(() => { if (Directory.Exists(backupDir)) Directory.Delete(backupDir, true); });
             else foreach (var rel in repaired)
                     if (ModPath.TryBackup(modRoot, BackupSubdir, rel, out var backup)) Delete(() => File.Delete(backup));
+            if (repaired.Count > 0) ModelBackupOrder.ForgetUndone(modRoot, BackupSubdir);
             return repaired;
         }
     }

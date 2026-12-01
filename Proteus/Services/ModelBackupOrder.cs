@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using CheapLoc;
 
 namespace Proteus.Services;
@@ -179,24 +180,30 @@ internal static class ModelBackupOrder
         var dir = Path.Combine(root, subdir);
         try
         {
-            if (!Directory.Exists(dir)) return;
-            foreach (var stamp in Directory.EnumerateFiles(dir, "*" + StampExtension, SearchOption.AllDirectories))
+            if (!Directory.Exists(dir) || IsLink(dir)) return;
+            // Never through a junction or link: only what physically sits under the stamp folder.
+            var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
+            foreach (var stamp in Directory.EnumerateFiles(dir, "*" + StampExtension, options))
             {
                 var rel = Path.GetRelativePath(dir, stamp).Replace('\\', '/');
                 rel = rel[..^StampExtension.Length];
                 if (ModPath.TryBackup(modRoot, subdir, rel, out var backup) && File.Exists(backup)) continue;
                 File.Delete(stamp);
             }
-            foreach (var d in new[] { dir, root }) PruneEmpty(d);
+            PruneEmpty(dir);
+            // The edit-times folder itself only when it is now empty: other features' folders are theirs.
+            if (Directory.Exists(root) && !IsLink(root) && !Directory.EnumerateFileSystemEntries(root).Any()) Directory.Delete(root);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* inert leftovers */ }
     }
 
+    private static bool IsLink(string dir) => (File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0;
+
     private static void PruneEmpty(string dir)
     {
-        if (!Directory.Exists(dir)) return;
+        if (!Directory.Exists(dir) || IsLink(dir)) return;
         foreach (var sub in Directory.GetDirectories(dir)) PruneEmpty(sub);
-        if (!Directory.EnumerateFileSystemEntries(dir).GetEnumerator().MoveNext()) Directory.Delete(dir);
+        if (!Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir);
     }
 
     /// <summary>Y (backup <paramref name="fy"/>, stamp <paramref name="sy"/>) edited the file after X's backup.</summary>

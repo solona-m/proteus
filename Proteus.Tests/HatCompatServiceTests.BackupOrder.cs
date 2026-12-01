@@ -66,14 +66,15 @@ public partial class HatCompatServiceTests
         var mdl = mod.Model();
         var parts = ModelPartReader.Read(mdl)!;
         Assert.True(HatCompatService.Apply(mod.Root, mdl, Proposal(mdl, parts), [PartOf(parts, 1)]).Ok);
-        var stamp = StampOf(mod.Root, HatCompatService.BackupSubdir, ModelRel);
-        var text = File.ReadAllText(stamp);
-
-        System.Threading.Thread.Sleep(20);
         var fitted = mod.Model();
-        ModelBackupOrder.NoteEdit(mod.Root, HatCompatService.BackupSubdir, ModelRel, fitted, fitted);
+        Assert.True(HatCompatService.Revert(mod.Root).Ok);
+        Assert.False(File.Exists(StampOf(mod.Root, HatCompatService.BackupSubdir, ModelRel)));
 
-        Assert.Equal(text, File.ReadAllText(stamp));
-        Assert.Null(ModelBackupOrder.LaterEdit(mod.Root, HatCompatService.BackupSubdir, ModelRel));
+        // The file already holds exactly what the fit writes (a watcher's re-fit over its own output): Apply writes the
+        // same bytes, which is no edit — no stamp.
+        File.WriteAllBytes(Path.Combine(mod.Root, ModelRel.Replace('/', Path.DirectorySeparatorChar)), fitted);
+        Assert.True(HatCompatService.Apply(mod.Root, mdl, Proposal(mdl, parts), [PartOf(parts, 1)]).Ok);
+        Assert.Equal(fitted, mod.Model());
+        Assert.False(File.Exists(StampOf(mod.Root, HatCompatService.BackupSubdir, ModelRel)));
     }
 }

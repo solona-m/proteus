@@ -136,6 +136,48 @@ public class ModelBackupOrderWriterTests
     }
 
     [Fact]
+    [Trait("Plan", "EDGE-146-backup-order-12")]
+    public void In_turns_row_hold_ranks_first()
+    {
+        var plain = new MatcapRowCut.RowEntryDeps(["mat/a.mtrl"], [], ["model/a.mdl"]);
+        var inTurns = new MatcapRowCut.RowEntryDeps(["mat/a.mtrl"], [], ["model/b.mdl"]);
+        foreach (var order in new[] { new[] { plain, inTurns }, new[] { inTurns, plain } })
+        {
+            var deps = new MatcapRowCut.RowDependencies(false, order, e => e == plain
+                ? new MatcapRowCut.RowHold(MatcapRowCut.RowHoldKind.LaterFeature, "model/a.mdl", "hat fitting")
+                : new MatcapRowCut.RowHold(MatcapRowCut.RowHoldKind.LaterFeature, "model/b.mdl", "the brush", true, "Proteus/x"));
+            var hold = deps.HoldOf("mat/a.mtrl", null, null)!;
+            Assert.True(hold.InTurns);
+            Assert.Equal("model/b.mdl", hold.Model);
+        }
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-146-backup-order-4")]
+    public void Matcap_and_brush_in_turns_refuse_both()
+    {
+        using var f = new MatcapFixture();
+        var full = MatcapWriter.Full(f.ModRoot, MatcapFixture.ModelRel);
+        File.SetLastWriteTimeUtc(full, DateTime.UtcNow.AddMinutes(-30));
+        MatcapWriterTests.Brush(f);                                      // the brush first (older backup)
+        File.SetLastWriteTimeUtc(MatcapWriter.BackupPath(f.ModRoot, MeshVolumeService.BackupSubdir, MatcapFixture.ModelRel),
+                                 DateTime.UtcNow.AddMinutes(-30));
+        File.SetLastWriteTimeUtc(full, DateTime.UtcNow.AddMinutes(-20));
+        ModelBackupOrder.NoteChanged(f.ModRoot, MeshVolumeService.BackupSubdir, MatcapFixture.ModelRel);
+        f.Apply(MatcapChoice.OfImage(f.Image("gem.tex")), "1.2");          // then the matcap (stamped by Apply)
+        File.SetLastWriteTimeUtc(full, DateTime.UtcNow.AddMinutes(10));   // then the brush saves again
+        ModelBackupOrder.NoteChanged(f.ModRoot, MeshVolumeService.BackupSubdir, MatcapFixture.ModelRel);
+        var bytes = File.ReadAllBytes(full);
+
+        var undo = MatcapWriter.Undo(f.ModRoot, MatcapFixture.ModelRel);
+
+        Assert.False(undo.Ok);
+        Assert.Contains("in turns", undo.Message);
+        Assert.False(MeshVolumeService.Revert(f.ModRoot).Ok);
+        Assert.Equal(bytes, File.ReadAllBytes(full));
+    }
+
+    [Fact]
     [Trait("Plan", "AC-146-backup-order-4")]
     public void Row_hold_in_turns_gives_the_in_turns_text()
     {
