@@ -258,6 +258,14 @@ internal sealed partial class FakeGame : IHarnessGame
     }
     public bool RetryPending { get; set; }
     public bool CarrierRetryPending() { Fw(nameof(CarrierRetryPending)); return RetryPending; }
+    public List<string> ForgottenCarriers { get; } = [];
+    public void ForgetCarrierRecord(string glamourerSlot)
+    {
+        Fw(nameof(ForgetCarrierRecord));
+        ForgottenCarriers.Add(glamourerSlot);
+        CarrierItemIds.Remove(glamourerSlot);
+        Carriers.Remove(glamourerSlot);
+    }
 
     public Guid? PlayerCollection() { Fw(nameof(PlayerCollection)); return PenumbraUp ? Collection : null; }
 

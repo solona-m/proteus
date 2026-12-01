@@ -212,6 +212,8 @@ internal sealed class GameHarnessAdapter : IHarnessGame, IDisposable
 
     public bool CarrierRetryPending() => compositor.CarrierRetryPending;
 
+    public void ForgetCarrierRecord(string glamourerSlot) => compositor.ForgetCarrierRecord(glamourerSlot);
+
     public Guid? PlayerCollection() => penumbra.GetPlayerCollectionId();
 
     public PenumbraBridge.TemporaryHold? QueryHold(Guid collection, string modDir)

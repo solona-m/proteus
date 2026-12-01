@@ -220,6 +220,18 @@ public sealed class ShellHostPolicyTests
     }
 
     [Fact]
+    [Trait("Plan", "AC-earring-native-hosts-10")]
+    [Trait("Plan", "EDGE-earring-native-hosts-32")]
+    public void RecordedCarrierSlotNeedsTheRecordForThatSlot()
+    {
+        Assert.Equal("ear", InvisibleRing.RecordedCarrierSlot("Ears", ["ear"]));
+        Assert.Null(InvisibleRing.RecordedCarrierSlot("Ears", ["rir"]));          // unrecorded
+        Assert.Null(InvisibleRing.RecordedCarrierSlot("RFinger", ["ril"]));       // the other hand's record
+        Assert.Equal("ril", InvisibleRing.RecordedCarrierSlot("LFinger", ["ril"]));
+        Assert.Null(InvisibleRing.RecordedCarrierSlot("Head", ["ear"]));          // not a carrier slot
+    }
+
+    [Fact]
     [Trait("Plan", "AC-earring-native-hosts-3")]
     public void AccessorySlotForMapsEarToEars()
     {

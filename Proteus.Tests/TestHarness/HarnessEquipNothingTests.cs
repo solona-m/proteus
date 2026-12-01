@@ -119,6 +119,45 @@ public class HarnessEquipNothingTests : IDisposable
         Assert.Equal("restored", body.GetProperty("gear")[0].GetProperty("result").GetString());
         Assert.Equal(new Worn(RealEarring, 0, 0), Game.Gear["Ears"]);
         Assert.Equal(("Ears", RealEarring), (Game.GearSets[^1].Slot, Game.GearSets[^1].Id));
+        // Proteus's record of that carrier is dropped, so its teardown on unload won't take the earring off again.
+        Assert.Equal(["Ears"], Game.ForgottenCarriers);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-earring-native-hosts-32")]
+    public void UnloadPutBack_OverOurCarrier_DropsTheRecordBeforeTeardown()
+    {
+        fx.Dispatcher.Run(() => fx.Changes.Equip("Ears", 0, null, 0, 0, nothing: true));
+        CarrierLands();
+        var report = fx.Dispatcher.Run(() => fx.Changes.PutBack());
+        Assert.Equal("restored", report.Gear.Single().Result);
+        Assert.Equal(["Ears"], Game.ForgottenCarriers);
+        Assert.Null(Game.RecordedCarrierItemId("Ears"));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-earring-native-hosts-34")]
+    public async Task Equip_NothingThenItem_ClearsTheEmptiedMark_PutBackNotHeldBack()
+    {
+        await fx.Post("/actions/equip", """{"slot":"Ears","nothing":true}""");
+        await fx.Post("/actions/equip", """{"slot":"Ears","item":777}""");
+        Game.Idle = false;
+        Game.RetryPending = true;
+        var (status, _) = await fx.Post("/actions/put-back", "{}");
+        Assert.Equal(200, status);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-earring-native-hosts-34")]
+    public async Task Equip_NothingThenItem_SlotFoundEmpty_IsChanged_NoWrite()
+    {
+        await fx.Post("/actions/equip", """{"slot":"Ears","nothing":true}""");
+        await fx.Post("/actions/equip", """{"slot":"Ears","item":777}""");
+        Game.Gear["Ears"] = new Worn(EarsNothing, 0, 0);   // the item was taken off since: not the harness's to restore
+        int writes = Count(nameof(IHarnessGame.SetGear));
+        var (_, body) = await fx.Post("/actions/put-back", "{}");
+        Assert.Equal("changed", body.GetProperty("gear")[0].GetProperty("result").GetString());
+        Assert.Equal(writes, Count(nameof(IHarnessGame.SetGear)));
     }
 
     [Fact]

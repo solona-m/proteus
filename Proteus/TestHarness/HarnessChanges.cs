@@ -711,11 +711,15 @@ internal sealed partial class HarnessChanges(IHarnessGame game, SessionNames nam
         if (!StillOurs(rec, worn)) return new UndoEntry(rec.Slot, "changed");
         // The slot was empty before the session and Proteus's carrier sits there now: empty from the player's side, and
         // taking the carrier off would only strip a hosted shell until Proteus re-equips it.
-        if (rec.Nothing && GlamourerItemIds.IsEmpty(rec.Original.Item) && IsOurCarrier(rec.Slot, worn))
+        bool overOurCarrier = rec.Nothing && IsOurCarrier(rec.Slot, worn);
+        if (overOurCarrier && GlamourerItemIds.IsEmpty(rec.Original.Item))
             return new UndoEntry(rec.Slot, "restored");
-        return game.SetGear(rec.Slot, rec.Original.Item, rec.Original.Dye1, rec.Original.Dye2) is { } ec
-            ? new UndoEntry(rec.Slot, "failed", ec)
-            : new UndoEntry(rec.Slot, "restored");
+        if (game.SetGear(rec.Slot, rec.Original.Item, rec.Original.Dye1, rec.Original.Dye2) is { } ec)
+            return new UndoEntry(rec.Slot, "failed", ec);
+        // The player's piece is back over Proteus's carrier: drop Proteus's record of it now, or its teardown on unload
+        // (which reads a walk taken before this write) would take the player's piece off again.
+        if (overOurCarrier) game.ForgetCarrierRecord(rec.Slot);
+        return new UndoEntry(rec.Slot, "restored");
     }
 
     /// <summary>

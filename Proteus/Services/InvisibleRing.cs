@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Dalamud.Plugin.Services;
 using Lumina.Excel.Sheets;
@@ -36,6 +37,16 @@ public static class InvisibleRing
         ("nek", "Neck",    10),
         ("ear", "Ears",     9),
     };
+
+    /// <summary>
+    /// The carrier slot suffix ("ear", "rir", …) for a Glamourer slot name ("Ears", "RFinger", …) when that slot is among
+    /// <paramref name="recordedSlots"/>; null for an unknown name or an unrecorded slot. Pure.
+    /// </summary>
+    public static string? RecordedCarrierSlot(string glamourerSlot, IEnumerable<string> recordedSlots)
+    {
+        var row = System.Array.Find(CarrierSlots, c => string.Equals(c.EqdpSlot, glamourerSlot, System.StringComparison.Ordinal));
+        return row.Slot != null && recordedSlots.Contains(row.Slot, System.StringComparer.Ordinal) ? row.Slot : null;
+    }
 
     private static readonly object Gate = new();
     private static Identity? cached;

@@ -596,10 +596,21 @@ public partial class CompositorService
     /// the item agreeing is the proof.
     /// </summary>
     internal ulong? RecordedCarrierItemId(string glamourerSlot)
+        => InvisibleRing.RecordedCarrierSlot(glamourerSlot, _injectedCarrierSlots) is { } slot
+            ? InvisibleRing.ResolveFor(Plugin.DataManager, log, slot)?.ItemId
+            : null;
+
+    /// <summary>
+    /// Forget the carrier recorded in one Glamourer slot, with no gear write: the harness put-back has put the player's own
+    /// piece back over it, so a teardown must not take that piece off on the strength of a walk from before the write.
+    /// </summary>
+    internal void ForgetCarrierRecord(string glamourerSlot)
     {
-        var row = Array.Find(InvisibleRing.CarrierSlots, c => string.Equals(c.EqdpSlot, glamourerSlot, StringComparison.Ordinal));
-        if (row.Slot == null || !_injectedCarrierSlots.Contains(row.Slot, StringComparer.Ordinal)) return null;
-        return InvisibleRing.ResolveFor(Plugin.DataManager, log, row.Slot)?.ItemId;
+        if (InvisibleRing.RecordedCarrierSlot(glamourerSlot, _injectedCarrierSlots) is { } slot)
+        {
+            MarkCarrierRemoved(slot);
+            log.Information("[Proteus] invisible carrier: \"{0}\" record dropped — the test harness put the player's piece back over it", slot);
+        }
     }
 
     /// <summary>A carrier re-ask is scheduled for some slot (glasses included): Proteus may still equip a carrier.</summary>

@@ -189,6 +189,12 @@ internal interface IHarnessGame
     /// <summary>Whether a carrier re-ask is still scheduled, so Proteus may yet equip a carrier. Framework thread.</summary>
     bool CarrierRetryPending();
 
+    /// <summary>
+    /// Drop Proteus's record of the carrier in <paramref name="glamourerSlot"/> (no gear write): the harness has just put
+    /// the player's own piece back over it. Framework thread.
+    /// </summary>
+    void ForgetCarrierRecord(string glamourerSlot);
+
     /// <summary>The player's effective collection, or null. Framework thread.</summary>
     Guid? PlayerCollection();
 
