@@ -591,12 +591,16 @@ public partial class CompositorService
         => _injectedGlasses ? InvisibleGlasses.Resolve(Plugin.DataManager, log)?.ItemId : null;
 
     /// <summary>
-    /// The carrier item of every slot Proteus RECORDED equipping, whatever the (possibly stale) walk says: for a caller
-    /// that compares against a fresh Glamourer read of the slot, where the record plus the item agreeing is the proof.
+    /// The carrier item Proteus RECORDED equipping in one Glamourer slot ("Ears", "RFinger", …), whatever the (possibly
+    /// stale) walk says, or null: for a caller comparing against a fresh Glamourer read of that slot, where the record and
+    /// the item agreeing is the proof.
     /// </summary>
-    internal IReadOnlyList<ulong> RecordedCarrierItemIds
-        => _injectedCarrierSlots.Select(s => InvisibleRing.ResolveFor(Plugin.DataManager, log, s)?.ItemId)
-            .Where(id => id != null).Select(id => id!.Value).ToList();
+    internal ulong? RecordedCarrierItemId(string glamourerSlot)
+    {
+        var row = Array.Find(InvisibleRing.CarrierSlots, c => string.Equals(c.EqdpSlot, glamourerSlot, StringComparison.Ordinal));
+        if (row.Slot == null || !_injectedCarrierSlots.Contains(row.Slot, StringComparer.Ordinal)) return null;
+        return InvisibleRing.ResolveFor(Plugin.DataManager, log, row.Slot)?.ItemId;
+    }
 
     /// <summary>A carrier re-ask is scheduled for some slot (glasses included): Proteus may still equip a carrier.</summary>
     internal bool CarrierRetryPending

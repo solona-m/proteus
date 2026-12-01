@@ -208,7 +208,7 @@ internal sealed class GameHarnessAdapter : IHarnessGame, IDisposable
 
     public IReadOnlyCollection<string> CarrierSlots() => compositor.InjectedCarrierSlots;
 
-    public IReadOnlyCollection<ulong> InjectedCarrierItemIds() => compositor.RecordedCarrierItemIds;
+    public ulong? RecordedCarrierItemId(string glamourerSlot) => compositor.RecordedCarrierItemId(glamourerSlot);
 
     public bool CarrierRetryPending() => compositor.CarrierRetryPending;
 

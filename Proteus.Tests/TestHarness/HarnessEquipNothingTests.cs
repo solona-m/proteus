@@ -38,7 +38,7 @@ public class HarnessEquipNothingTests : IDisposable
     {
         Game.Gear["Ears"] = new Worn(EarringCarrier, 0, 0);
         Game.Carriers.Add("Ears");
-        Game.CarrierItemIds.Add(EarringCarrier);
+        Game.CarrierItemIds["Ears"] = EarringCarrier;
     }
 
     [Fact]
@@ -182,6 +182,34 @@ public class HarnessEquipNothingTests : IDisposable
         await fx.Post("/actions/equip", """{"slot":"Ears","item":777}""");
         await fx.Post("/actions/put-back", "{}");
         Assert.Equal(new Worn(RealEarring, 0, 0), Game.Gear["Ears"]);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-earring-native-hosts-34")]
+    public async Task Equip_NothingThenItem_OnEmptyOriginal_PutBackEmptiesItAgain()
+    {
+        Game.Gear["Ears"] = new Worn(EarsNothing, 0, 0);
+        await fx.Post("/actions/equip", """{"slot":"Ears","nothing":true}""");
+        await fx.Post("/actions/equip", """{"slot":"Ears","item":777}""");
+        int writes = Count(nameof(IHarnessGame.SetGear));
+        var (_, body) = await fx.Post("/actions/put-back", "{}");
+        Assert.Equal("restored", body.GetProperty("gear")[0].GetProperty("result").GetString());
+        Assert.Equal(writes + 1, Count(nameof(IHarnessGame.SetGear)));   // the QA item is taken off
+        Assert.Equal(new Worn(EarsNothing, 0, 0), Game.Gear["Ears"]);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-earring-native-hosts-32")]
+    public async Task PutBack_NothingRecord_OtherSlotsCarrierDoesNotCount()
+    {
+        // Both rings share one item id: a carrier recorded in the LEFT hand never vouches for the right.
+        Game.Gear["RFinger"] = new Worn(6139, 0, 0);
+        await fx.Post("/actions/equip", """{"slot":"RFinger","nothing":true}""");
+        Game.Gear["RFinger"] = new Worn(9295, 0, 0);
+        Game.CarrierItemIds["LFinger"] = 9295;
+        var (_, body) = await fx.Post("/actions/put-back", "{}");
+        Assert.Equal("changed", body.GetProperty("gear")[0].GetProperty("result").GetString());
+        Assert.Equal(new Worn(9295, 0, 0), Game.Gear["RFinger"]);
     }
 
     [Fact]

@@ -261,8 +261,8 @@ equip, so QA can watch Proteus put its invisible carrier into an empty slot (the
 earring carrier). `nothing` must be the literal `true` and comes alone (no item, model
 or dyes). Put-back restores the slot's original as for any equip, with one narrowed
 exception for these records only, on the slot the record emptied: the slot still counts
-as the harness's when it is empty or holds one of Proteus's **recorded** carriers by the
-item id of the same Glamourer read (a carrier slot alone never counts, so a piece the
+as the harness's when it is empty or holds the carrier Proteus **recorded** in that very
+slot, by the item id of the same Glamourer read (a carrier slot alone never counts, so a piece the
 player put on since is reported `changed` and left). The original is then put back over
 Proteus's carrier, or nothing is written when the original was itself empty. While such
 a record exists, the `put-back` route answers 409 `busy` until the compositor is idle and

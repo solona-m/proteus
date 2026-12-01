@@ -347,10 +347,9 @@ internal sealed partial class HarnessChanges(IHarnessGame game, SessionNames nam
         bool verified = readBack != null;
         var applied = readBack ?? new Worn(sentId, dye1, dye2);
         var original = gear.TryGetValue(slot, out var existing) ? existing.Original : prev;
-        // Nothing sticks to the record once set: a later item equip keeps the first original, and put-back must still
-        // look past a carrier that landed while the slot was empty.
-        bool wasNothing = nothing || (gear.TryGetValue(slot, out var earlier) && earlier.Nothing);
-        gear[slot] = new GearRecord(slot, original, applied, requested, verified, DateTime.UtcNow, wasNothing);
+        // Only the equip that empties the slot marks it: after an item equip the slot holds a real piece, where no carrier
+        // can land (and an equip into a carrier slot is refused), so the ordinary rules apply again.
+        gear[slot] = new GearRecord(slot, original, applied, requested, verified, DateTime.UtcNow, nothing);
         if (nothing) log?.Information("[Proteus] test harness: emptied {0}: worn {1}, was {2}", slot, applied.Item, prev.Item);
         else log?.Information("[Proteus] test harness: equipped {0}: sent {1}, worn {2}, was {3}", slot, sentId, applied.Item, prev.Item);
 
@@ -712,7 +711,7 @@ internal sealed partial class HarnessChanges(IHarnessGame game, SessionNames nam
         if (!StillOurs(rec, worn)) return new UndoEntry(rec.Slot, "changed");
         // The slot was empty before the session and Proteus's carrier sits there now: empty from the player's side, and
         // taking the carrier off would only strip a hosted shell until Proteus re-equips it.
-        if (rec.Nothing && GlamourerItemIds.IsEmpty(rec.Original.Item) && !GlamourerItemIds.IsEmpty(worn.Item))
+        if (rec.Nothing && GlamourerItemIds.IsEmpty(rec.Original.Item) && IsOurCarrier(rec.Slot, worn))
             return new UndoEntry(rec.Slot, "restored");
         return game.SetGear(rec.Slot, rec.Original.Item, rec.Original.Dye1, rec.Original.Dye2) is { } ec
             ? new UndoEntry(rec.Slot, "failed", ec)
@@ -729,11 +728,15 @@ internal sealed partial class HarnessChanges(IHarnessGame game, SessionNames nam
         // An emptied slot: still empty, or holding one of Proteus's RECORDED carriers by this very read's item id. Being a
         // carrier slot never counts alone: a piece the player put on since is theirs.
         if (rec.Nothing)
-            return GlamourerItemIds.IsEmpty(worn.Item) || game.InjectedCarrierItemIds().Contains(worn.Item);
+            return GlamourerItemIds.IsEmpty(worn.Item) || IsOurCarrier(rec.Slot, worn);
         if (!rec.Verified) return !game.CarrierSlots().Contains(rec.Slot, StringComparer.OrdinalIgnoreCase);
         return rec.Requested is { } req && HarnessGear.TryDecode(worn.Item) == req
             && worn.Dye1 == rec.Applied.Dye1 && worn.Dye2 == rec.Applied.Dye2;
     }
+
+    /// <summary>The slot holds the carrier Proteus recorded equipping in THAT slot (both rings share one item id).</summary>
+    private bool IsOurCarrier(string slot, Worn worn)
+        => game.RecordedCarrierItemId(slot) is { } id && worn.Item == id;
 
     // ── views ───────────────────────────────────────────────────────────────
 
