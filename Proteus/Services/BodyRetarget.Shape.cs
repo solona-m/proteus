@@ -103,6 +103,10 @@ internal static partial class BodyRetarget
     /// yas-version-bust did (see <see cref="MoveLostBustBones"/>).</param>
     /// <param name="NoLooseSkinSwap">Judge and lay every skin mesh by the whole-mesh rule, as builds before
     /// skin-swap-feet-only did (see <see cref="SwappedSkinMeshes"/>).</param>
+    /// <param name="NoWholeRead">Never read a sampled body pack whole when a one-size mod out-shares its samples, as builds
+    /// before made-on-reading did (see <see cref="AutoRefitDecisions.ReadWhole"/>).</param>
+    /// <param name="NoNearerTwin">Among the author's options read as one size, keep the first, as builds before
+    /// made-on-reading did (see <see cref="SizeSetRefit.SitsNearer"/>).</param>
     internal sealed record Tuning(bool NoFollow = false, bool NoOwnSkinWeights = false,
                                   float OwnSkinReach = OwnSkinReachDefault, float CopyReach = CopyReachDefault,
                                   float CopyTolerance = CopyToleranceDefault, bool NoGiveUp = false,
@@ -124,7 +128,7 @@ internal static partial class BodyRetarget
                                   bool NoCoarseSag = false, bool NoPressedSkinCut = false, bool NoKneeStandoff = false,
                                   bool NoGenitalSwitches = false, bool NoHoleRestitch = false,
                                   SwitchFault GenitalSwitchFault = SwitchFault.None, bool NoLostBoneMoves = false,
-                                  bool NoLooseSkinSwap = false);
+                                  bool NoLooseSkinSwap = false, bool NoWholeRead = false, bool NoNearerTwin = false);
 
     /// <summary>Where the tests make the genital switches fail (see <see cref="Tuning.GenitalSwitchFault"/>).</summary>
     internal enum SwitchFault

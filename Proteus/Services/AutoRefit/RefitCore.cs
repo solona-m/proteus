@@ -987,6 +987,39 @@ internal static partial class RefitCore
             sampled.Add(ShareOf(dir, share));
             if (contents.All(c => c != null)) geometry[dir] = options.Count + "|" + string.Join("|", contents);
         }
+        // 1b. A mod read whole that clearly out-shares a body pack's samples may be a copy of one of the pack's sizes
+        //     (#143): read those packs whole, one member per fork, so the pack's own size is in the running.
+        var wholeRead = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // The preferred body, then one switched on, first; once a size shares 100% nothing can share more, so the rest
+        // are not read (measured: Slay Ride read Neolithe YAS's 114 sizes to 99.5% before Neolithe's own hit 100% at 9).
+        bool fullMatch = false;
+        if (!BodyRetarget.Tuned.NoWholeRead)
+            foreach (var read in AutoRefitDecisions.ReadWhole(sampled, geometry)
+                                                   .Select((r, i) => (r, i, s: sampled.First(m => m.Dir == r.Dir)))
+                                                   .OrderByDescending(x => x.s.Preferred).ThenByDescending(x => x.s.Enabled)
+                                                   .ThenBy(x => x.i).Select(x => x.r))
+            {
+                if (fullMatch) break;
+                var options = catalogs[read.Dir].For(slot, race);
+                float share = 0f;
+                int count = 0;
+                foreach (var option in options)
+                {
+                    count++;
+                    share = Math.Max(share, BodySizeMatch.Shared(probes, catalogs[read.Dir].PathOf(option), out _));
+                    if (share >= 1f) break;
+                }
+                var dirs = new[] { read.Dir }.Concat(read.Forks).ToList();
+                for (int i = 0; i < sampled.Count; i++)
+                    if (dirs.Contains(sampled[i].Dir, StringComparer.OrdinalIgnoreCase))
+                        sampled[i] = sampled[i] with { Share = share };
+                wholeRead.UnionWith(dirs);
+                fullMatch = share >= 1f;
+                note?.Invoke($"read whole, as a mod read whole shares more than their samples: {read.Dir} {share:P1} "
+                             + $"({count} of {options.Count} sizes read)"
+                             + string.Concat(read.Forks.Select(f => $", {f} {share:P1} (copied)")));
+            }
+
         var family = AutoRefitDecisions.Family(sampled);
         if (family.Count == 0)
         {
@@ -1002,7 +1035,7 @@ internal static partial class RefitCore
                          .GroupBy(m => geometry.TryGetValue(m.Dir, out var g) ? g : m.Dir, StringComparer.Ordinal)
                          .Select(g => g.OrderByDescending(m => m.Preferred).ThenByDescending(m => m.Enabled).First())
                          .ToList();
-        var full = kept.Select(m => m.Sizes <= AutoRefitDecisions.Samples
+        var full = kept.Select(m => m.Sizes <= AutoRefitDecisions.Samples || wholeRead.Contains(m.Dir)
                                         ? m
                                         : m with
                                         {

@@ -14,7 +14,7 @@ namespace Proteus.Tests;
 /// The choices the automatic body refit makes without asking: which size goes with which, which body a garment was made
 /// on, and which newly worn pieces it may touch at all.
 /// </summary>
-public class AutoRefitDecisionsTests
+public partial class AutoRefitDecisionsTests
 {
     private static BodyOption Opt(string name, string rel, string section = "", string group = "Chest",
                                   string slot = "_top", string race = "0201")

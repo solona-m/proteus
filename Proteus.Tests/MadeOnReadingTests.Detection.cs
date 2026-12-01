@@ -1,0 +1,208 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using Proteus.Services;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Proteus.Tests;
+
+/// <summary>
+/// #143 on synthetic body mods written to disk: a body is a set of numbered skin islands, so the share of a garment's
+/// skin lying on a size is the share of its islands that size draws.
+/// </summary>
+public partial class MadeOnReadingTests : IDisposable
+{
+    private const string Skin = "/mt_c0201b0001_bibo.mtrl";
+    private const string TopPath = "chara/equipment/e0000/model/c0201e0000_top.mdl";
+    private readonly string root = Directory.CreateTempSubdirectory("proteus-made-on").FullName;
+    private readonly ITestOutputHelper? output;
+
+    public MadeOnReadingTests(ITestOutputHelper output) => this.output = output;
+
+    public void Dispose()
+    {
+        try { Directory.Delete(root, recursive: true); } catch { /* a test folder */ }
+        GC.SuppressFinalize(this);
+    }
+
+    /// <summary>A skin mesh drawing islands <paramref name="ids"/>: one small triangle each, 1 cm apart.</summary>
+    private static byte[] Body(IEnumerable<int> ids)
+    {
+        var corners = new List<(float, float, float)>();
+        foreach (int id in ids)
+        {
+            float x = (id % 40) * 0.01f - 0.2f, y = 0.9f + (id / 40) * 0.01f;
+            corners.Add((x, y, 0f));
+            corners.Add((x + 0.003f, y, 0f));
+            corners.Add((x, y + 0.003f, 0.001f));
+        }
+        return SyntheticModel.Build([], new SyntheticModel.Mesh(Skin, new SyntheticModel.Sub(0, Corners: corners.ToArray())));
+    }
+
+    private static string ProteusDir([System.Runtime.CompilerServices.CallerFilePath] string here = "")
+        => Path.Combine(Path.GetDirectoryName(here)!, "..", "Proteus");
+
+    private static IEnumerable<int> Range(int from, int count) => Enumerable.Range(from, count);
+
+    /// <summary>A v4 body mod with one Single group, an option per size (null bytes: a zero-byte file).</summary>
+    private (string Dir, BodySizeCatalog Catalog) Mod(string name, params byte[]?[] sizes)
+    {
+        string dir = Path.Combine(root, name);
+        Directory.CreateDirectory(Path.Combine(dir, "sizes"));
+        var options = new StringBuilder();
+        for (int i = 0; i < sizes.Length; i++)
+        {
+            File.WriteAllBytes(Path.Combine(dir, "sizes", $"s{i}.mdl"), sizes[i] ?? []);
+            if (i > 0) options.Append(',');
+            options.Append($$"""{ "Name": "Size {{i}}", "Files": { "{{TopPath}}": "sizes/s{{i}}.mdl" }, "FileSwaps": {}, "Manipulations": [] }""");
+        }
+        File.WriteAllText(Path.Combine(dir, "meta.json"), $$"""
+            { "FileVersion": 4, "Name": "{{name}}", "Author": "a", "Version": "1",
+              "DefaultData": { "Files": {}, "Manipulations": [] },
+              "Groups": [ { "Name": "Size", "Type": "Single", "Priority": 0, "DefaultSettings": 0, "Options": [ {{options}} ] } ] }
+            """);
+        return (name, BodySizeCatalog.Read(dir));
+    }
+
+    /// <summary>A pack of <paramref name="count"/> sizes: common islands 0–7 and eight of its own per size.</summary>
+    private static byte[] PackSize(int size) => Body(Range(0, 8).Concat(Range(8 + size * 8, 8)));
+
+    private (AutoRefitDecisions.Pick? Pick, List<string> Notes) Detect(byte[] garmentBytes,
+        IReadOnlyList<(string Dir, BodySizeCatalog Catalog)> mods, string preferred = "", Func<string, bool>? enabled = null,
+        bool noWholeRead = false)
+    {
+        var garment = ModelPartReader.Read(garmentBytes)!;
+        var notes = new List<string>();
+        var pick = BodyRetarget.WithTuning(new BodyRetarget.Tuning(NoWholeRead: noWholeRead),
+            () => RefitCore.DetectSource(garment, new HashSet<string>(), "_top", "0201", mods, preferred, enabled ?? (_ => false), notes.Add));
+        foreach (var n in notes) output?.WriteLine(n);
+        output?.WriteLine($"=> {pick?.Dir} / {pick?.Option.Label} ({pick?.Confidence})");
+        return (pick, notes);
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-made-on-reading-1")]
+    [Trait("Plan", "AC-made-on-reading-2")]
+    [Trait("Plan", "EDGE-made-on-reading-5")]
+    public void A_pack_read_whole_wins_over_its_one_size_copy()
+    {
+        var pack = Mod("Pack", Range(0, 5).Select(PackSize).ToArray());
+        var copy = Mod("Copy", Body(Range(0, 8).Concat(Range(16, 7))));   // pack size 1 minus one island
+        var garment = PackSize(1);                                         // never sampled (0, 2, 4)
+
+        var (pick, _) = Detect(garment, [pack, copy]);
+        Assert.Equal("Pack", pick?.Dir);
+        Assert.Equal("Size 1", pick!.Option.Label);
+        Assert.Equal("Copy", Detect(garment, [pack, copy], noWholeRead: true).Pick?.Dir);
+
+        // EDGE-5: the copy really is the closer body — the pack, read whole, still shares less.
+        var shifted = Mod("Shifted", Range(0, 5).Select(s => Body(Range(0, 8).Concat(Range(200 + s * 8, 8)))).ToArray());
+        var own = Mod("Own", Body(Range(0, 8).Concat(Range(16, 8))));
+        Assert.Equal("Own", Detect(garment, [shifted, own]).Pick?.Dir);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-made-on-reading-7")]
+    [Trait("Plan", "EDGE-made-on-reading-22")]
+    public void A_whole_read_share_survives_step_two_and_a_full_match_stops_the_read()
+    {
+        // Size 1 of 20 is in neither the 3 nor the 12 samples.
+        var pack = Mod("Pack", Range(0, 20).Select(PackSize).ToArray());
+        var copy = Mod("Copy", Body(Range(0, 8).Concat(Range(16, 7))));
+        var (pick, notes) = Detect(PackSize(1), [pack, copy]);
+        Assert.Equal("Pack", pick?.Dir);
+        Assert.Contains(notes, n => n.StartsWith("read whole", StringComparison.Ordinal) && n.Contains("Pack 100.0% (2 of 20 sizes read)"));
+        Assert.Contains(notes, n => n.StartsWith("family", StringComparison.Ordinal) && n.Contains("Pack 100.0%"));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-made-on-reading-8")]
+    public void An_unreadable_size_during_the_whole_read_counts_nothing()
+    {
+        // Seven sizes, sampled 0, 3, 6: the whole read meets the zero-byte size 1 before the garment's size 2.
+        var sizes = Range(0, 7).Select(s => (byte[]?)PackSize(s)).ToArray();
+        sizes[1] = null;
+        var pack = Mod("Pack", sizes);
+        var copy = Mod("Copy", Body(Range(0, 8).Concat(Range(24, 7))));   // pack size 2 minus one island
+        var (pick, notes) = Detect(PackSize(2), [pack, copy]);
+        Assert.Equal("Pack", pick?.Dir);
+        Assert.Equal("Size 2", pick!.Option.Label);
+        Assert.Contains(notes, n => n.Contains("Pack 100.0% (3 of 7 sizes read)"));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-made-on-reading-20")]
+    public void A_whole_read_never_lifts_a_garment_out_of_nearness()
+    {
+        var garmentIds = Range(0, 25).ToList();
+        var copy = Mod("Copy", Body(Range(0, 5).Concat(Range(500, 20))));           // 20%
+        var sizes = Range(0, 40).Select(s => Body(new[] { 0 }.Concat(Range(1000 + s * 30, 24)))).ToArray();   // samples: 4%
+        sizes[7] = Body(Range(0, 10).Concat(Range(2000, 15)));                     // one unsampled size: 40%
+        var pack = Mod("Ancestor", sizes);
+        var garment = Body(garmentIds);
+
+        var (pick, notes) = Detect(garment, [copy, pack]);
+        var (old, _) = Detect(garment, [copy, pack], noWholeRead: true);
+        Assert.DoesNotContain(notes, n => n.StartsWith("read whole", StringComparison.Ordinal));
+        Assert.Equal(old?.Dir, pick?.Dir);
+        Assert.Equal(old?.Option.Label, pick?.Option.Label);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-made-on-reading-21")]
+    public void Forks_are_read_once()
+    {
+        var sizes = Range(0, 5).Select(PackSize).ToArray();
+        var a = Mod("Pack A", sizes);
+        var b = Mod("Pack B", sizes);
+        var copy = Mod("Copy", Body(Range(0, 8).Concat(Range(16, 7))));
+
+        var (_, notes) = Detect(PackSize(1), [a, b, copy]);
+        var line = Assert.Single(notes, n => n.StartsWith("read whole", StringComparison.Ordinal));
+        Assert.Contains("Pack A 100.0%", line);
+        Assert.Contains("Pack B 100.0% (copied)", line);
+
+        (_, notes) = Detect(PackSize(1), [a, b, copy], preferred: "Pack B");
+        Assert.Contains("Pack A 100.0% (copied)", Assert.Single(notes, n => n.StartsWith("read whole", StringComparison.Ordinal)));
+        (_, notes) = Detect(PackSize(1), [a, b, copy], enabled: d => d == "Pack B");
+        Assert.Contains("Pack A 100.0% (copied)", Assert.Single(notes, n => n.StartsWith("read whole", StringComparison.Ordinal)));
+    }
+
+    /// <summary>A body switching its shapes by option is dropped from the mods before step 1, so the whole read (which
+    /// works off step 1's samples) never sees it. Pinned in the source: building one needs NIRÆ's Atr manipulations.</summary>
+    [Fact]
+    [Trait("Plan", "EDGE-made-on-reading-9")]
+    public void A_shape_switching_body_is_never_read_whole()
+    {
+        string src = File.ReadAllText(Path.Combine(ProteusDir(), "Services", "AutoRefit", "RefitCore.cs"));
+        int detect = src.IndexOf("private static AutoRefitDecisions.Pick? Detect(", StringComparison.Ordinal);
+        int dropped = src.IndexOf("mods = mods.Where(m => !switching.Contains(m.Dir)).ToList();", detect, StringComparison.Ordinal);
+        int whole = src.IndexOf("AutoRefitDecisions.ReadWhole(sampled, geometry)", detect, StringComparison.Ordinal);
+        Assert.True(detect >= 0 && dropped > detect && whole > dropped, "the switching bodies must be dropped before the whole read");
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-made-on-reading-23")]
+    public void A_small_body_mod_and_a_pack_bundling_its_size()
+    {
+        var sizeA = Body(Range(0, 8).Concat(Range(300, 8)));
+        var small = Mod("Small", sizeA, Body(Range(0, 8).Concat(Range(400, 8))));
+        var bundleSizes = Range(0, 6).Select(PackSize).ToArray();
+        bundleSizes[1] = sizeA;   // byte-identical, unsampled (0, 3, 5)
+        var bundle = Mod("Bundle", bundleSizes);
+        var mods = new[] { small, bundle };
+
+        byte[] Chosen(AutoRefitDecisions.Pick? p) => File.ReadAllBytes(mods.Single(m => m.Dir == p!.Dir).Catalog.PathOf(p!.Option));
+
+        var none = Detect(sizeA, mods).Pick;
+        Assert.Equal("Bundle", none?.Dir);
+        var on = Detect(sizeA, mods, enabled: d => d == "Small").Pick;
+        Assert.Equal("Small", on?.Dir);
+        var preferred = Detect(sizeA, mods, preferred: "Small").Pick;
+        Assert.Equal("Small", preferred?.Dir);
+        Assert.All(new[] { none, on, preferred }, p => Assert.Equal(sizeA, Chosen(p)));
+    }
+}

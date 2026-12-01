@@ -254,6 +254,19 @@ public class DetectionCacheTests : IDisposable
     }
 
     [Fact]
+    [Trait("Plan", "AC-made-on-reading-2")]
+    [Trait("Plan", "EDGE-made-on-reading-10")]
+    public void A_reading_saved_before_made_on_reading_is_not_reused()
+    {
+        string key = DetectionCache.KeyOf([1, 2, 3], "_top", "0201", "Rue", "v1");
+        Assert.StartsWith("4|", key);
+        var cache = Open();
+        cache.Put("3|" + key[2..], Read("chest/proteusdress.mdl"));
+        cache.Flush();
+        Assert.Null(Open().TryGet(key));
+    }
+
+    [Fact]
     public void The_file_is_written_once_a_batch_not_once_a_reading()
     {
         var cache = Open();

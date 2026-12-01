@@ -45,7 +45,16 @@ public class ChestBeneathLocalTests(ITestOutputHelper output)
     {
         var bodies = new[] { Body(FixPubes), Body(IvcsBibo), Body(Bibo), Body(Rue) }.ToList();
         var (_, skirt, bones) = Load(Geometric, Skirt);
-        var pick = RefitCore.DetectSource(skirt, bones, "_dwn", Race, bodies, bodies[3].Dir, _ => true)!;
+        // "fix pubes" is a one-size copy of one of Bibo+'s legs. Since made-on-reading (#143) the skin's own pack is read
+        // whole and ties it, and the tie goes to the larger pack (Bibo+, AutoRefitDecisions.Prefer); the reading as the
+        // copy — what this test is about, a body with legs and no chest — is the one builds before it made.
+        var whole = new List<string>();
+        var read = RefitCore.DetectSource(skirt, bones, "_dwn", Race, bodies, bodies[3].Dir, _ => true, whole.Add)!;
+        whole.ForEach(output.WriteLine);
+        Assert.Equal("Bibo+", read.Dir);
+        Assert.Contains(whole, n => n.StartsWith("read whole", StringComparison.Ordinal) && n.Contains("Bibo+", StringComparison.Ordinal));
+        var pick = BodyRetarget.WithTuning(new BodyRetarget.Tuning(NoWholeRead: true),
+            () => RefitCore.DetectSource(skirt, bones, "_dwn", Race, bodies, bodies[3].Dir, _ => true)!);
         Assert.Equal("fix pubes", pick.Dir);
         var notes = new List<string>();
 

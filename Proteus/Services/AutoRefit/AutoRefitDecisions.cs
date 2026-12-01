@@ -392,6 +392,56 @@ internal static class AutoRefitDecisions
         return sampled.Where(m => m.Share >= best - FamilyMargin).Select(m => m.Dir).ToList();
     }
 
+    /// <summary>A body mod to read every size of (<see cref="ReadWhole"/>); its share also stands for each fork.</summary>
+    internal sealed record WholeRead(string Dir, IReadOnlyList<string> Forks);
+
+    /// <summary>
+    /// Which sampled mods to read every size of before the family is formed (#143): those a mod read whole clearly
+    /// out-shares. Three samples of Neolithe's 114 chests shared 61.2% with Slay Ride's top, while ProteusDress — a
+    /// one-size copy of Neolithe's SFW smallclothes body — was read whole and shared 97.8%, so Neolithe never entered the
+    /// family and the copy was taken for the body the top was made on (its own Almond XS shares 100%).
+    /// <para/>
+    /// A leader is a mod every size of which was sampled: never the game's body (one size per race: every game garment
+    /// would trigger, and its reading is exact already). It must share at least <see cref="WeakShare"/> (so the best
+    /// share after the read stays non-weak and nearness is reached exactly as before), more than <see cref="TieMargin"/>
+    /// above every partly-sampled mod, and — when the game's body is in the search order — more than the tie margin above
+    /// it: a copy that only ties the game's own body proves no sampling miss. A tie between a copy and its pack goes to
+    /// <see cref="Prefer"/> as before; triggering on ties would read Neolithe whole for every Neolithe garment.
+    /// <para/>
+    /// Read whole: every partly-sampled mod sharing at least <paramref name="floor"/>, one member per step-1 geometry
+    /// key (forks: the preferred, then the switched-on, then the first given); groups in the order of their first member.
+    /// Empty when nothing leads.
+    /// </summary>
+    internal static List<WholeRead> ReadWhole(IReadOnlyList<ModShare> sampled, IReadOnlyDictionary<string, string> geometry,
+                                              float floor = MinShared, int samples = Samples)
+    {
+        var leaders = sampled.Where(m => m.Sizes <= samples
+                                         && !string.Equals(m.Dir, VanillaBodyCatalog.Key, StringComparison.OrdinalIgnoreCase))
+                             .ToList();
+        var partial = sampled.Where(m => m.Sizes > samples).ToList();
+        if (leaders.Count == 0 || partial.Count == 0) return [];
+        float lead = leaders.Max(m => m.Share);
+        // "At most the tie margin above" is inclusive: 1e-6 absorbs float rounding at the boundary (0.612 + 0.02).
+        if (lead < WeakShare || lead <= partial.Max(m => m.Share) + TieMargin + 1e-6f) return [];
+        foreach (var m in sampled)
+            if (string.Equals(m.Dir, VanillaBodyCatalog.Key, StringComparison.OrdinalIgnoreCase) && lead <= m.Share + TieMargin + 1e-6f)
+                return [];
+
+        return partial.Where(m => m.Share >= floor)
+                      .Select((m, i) => (m, i))
+                      .GroupBy(x => geometry.TryGetValue(x.m.Dir, out var g) ? g : "\0" + x.m.Dir, StringComparer.Ordinal)
+                      .OrderBy(g => g.Min(x => x.i))
+                      .Select(g =>
+                      {
+                          var read = g.OrderByDescending(x => x.m.Preferred).ThenByDescending(x => x.m.Enabled)
+                                      .ThenBy(x => x.i).First().m;
+                          return new WholeRead(read.Dir, g.Select(x => x.m.Dir)
+                                                          .Where(d => !string.Equals(d, read.Dir, StringComparison.OrdinalIgnoreCase))
+                                                          .ToList());
+                      })
+                      .ToList();
+    }
+
     /// <summary>
     /// The one mod to rank the garment's sizes in, from each family mod's best share over every size: the highest, and
     /// among those within <see cref="TieMargin"/> of it, the preferred body, then one switched on, then the larger pack.
