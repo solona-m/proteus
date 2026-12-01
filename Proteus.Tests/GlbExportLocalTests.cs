@@ -236,16 +236,14 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
     [LocalDataFact(LocalData.BeachBriefsPack)]
     public void GlbLocal_BeachBriefs_NoGenitals()
     {
-        // Its default options hide the briefs (Imc groups), leaving the legs' skin alone: a body, never published.
-        var with = Run(LocalData.Path(LocalData.BeachBriefsPack), Path.Combine(dir, "on.glb"));
+        // Its default options hide the briefs (Imc groups), leaving the legs' skin alone: a body, never published. The
+        // seam lets the skin through so the genital rule is still checked on real data.
+        var refused = Run(LocalData.Path(LocalData.BeachBriefsPack), Path.Combine(dir, "refused.glb"));
+        Assert.True(refused.Code == 0 || refused.Stdout == "{\"why\":\"no-geometry\"}\n", refused.Stdout + refused.Stderr);
+        var skinOk = GlbLimits.Default with { AllowSkinOnlyScene = true };
+        var with = Run(LocalData.Path(LocalData.BeachBriefsPack), Path.Combine(dir, "on.glb"), skinOk);
         var without = Run(LocalData.Path(LocalData.BeachBriefsPack), Path.Combine(dir, "off.glb"),
-                          GlbLimits.Default with { SkipGenitalRule = true });
-        if (with.Code == 2)
-        {
-            Assert.Equal("{\"why\":\"no-geometry\"}\n", with.Stdout);
-            Assert.Equal(with.Stdout, without.Stdout);
-            return;
-        }
+                          skinOk with { SkipGenitalRule = true });
         Assert.Equal(0, with.Code);
         Assert.Equal(0, without.Code);
 

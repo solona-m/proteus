@@ -248,6 +248,7 @@ public sealed partial class GlbExportTests : IDisposable
         foreach (char c in "\u001b\u202E\u2028\u0085") Assert.DoesNotContain(c, r.Stderr);
         Assert.Contains("evil?[31m?text?x?y", r.Stderr);
         Assert.Equal("a\nb", RefitCli::Proteus.Refit.Glb.GlbCommand.Sanitize("a\nb"));
+        Assert.Equal("a\nb?c", RefitCli::Proteus.Refit.Glb.GlbCommand.Sanitize("a\r\nb\rc"));
     }
 
     // [EDGE-glb-export-1]
@@ -962,6 +963,8 @@ public sealed partial class GlbExportTests : IDisposable
         Assert.Equal(6, Run(Pack(three, "three0.pmp"), Out("three.glb")).Glb.TriangleCount);
         var two = Run(Pack(three, "three.pmp"), Out("two.glb"), GlbLimits.Default with { MaxModels = 2 });
         Assert.Equal(4, two.Glb.TriangleCount);
+        // Slots in ordinal order (dwn, sho, top): the cap keeps the first two. Real packs hold at most ten slots against 64.
+        Assert.All(two.Glb.Triangles(), t => Assert.True(t.A.X >= 10));
 
         // Materials past the per-model cap are left out of that model.
         var many = Coloured().File(TopModel, Model(Quad(TopMaterial, 0), Quad("/mt_c0201e9001_top_b.mtrl", 10), Quad("/mt_c0201e9001_top_c.mtrl", 20)));
@@ -1029,5 +1032,31 @@ public sealed partial class GlbExportTests : IDisposable
         var r = Run(path, Out());
         Assert.Equal(0, r.Code);
         Assert.All(r.Glb.Triangles(), t => Assert.True(t.A.X >= 30));
+    }
+
+    // [AC-glb-export-3] [EDGE-glb-export-4]
+    [Fact]
+    public void Glb_SwappedFallbackRace_StopsWalk()
+    {
+        // --race c0401 falls to c0201, which a default option swaps: the walk stops there, never reaching the shipped c0101.
+        var b = new GlbPackBuilder().File(TopMaterialPath, Material())
+            .File("chara/equipment/e9001/model/c0101e9001_top.mdl", Model(Quad(TopMaterial, 10)));
+        b.Group("{\"Type\":\"Single\",\"Name\":\"S\",\"DefaultSettings\":0,\"Options\":[{\"Name\":\"A\",\"FileSwaps\":{"
+              + GlbPackBuilder.Q(TopModel) + ":\"chara/equipment/e0001/model/c0201e0001_top.mdl\"}}]}");
+        var r = Run(Pack(b), Out(), "--race", "c0401");
+        Assert.Equal("{\"why\":\"race-not-covered\"}\n", r.Stdout);
+    }
+
+    // [AC-glb-export-3]
+    [Fact]
+    public void Glb_LowestSetCantDraw_NextSetWins()
+    {
+        // e0500 ships only c0101 and its c0201 is swapped: it can't draw c0201, so the slot goes to e9001.
+        var b = Coloured().File("chara/equipment/e0500/model/c0101e0500_top.mdl", Model(Quad(TopMaterial, 20)));
+        b.Group("{\"Type\":\"Single\",\"Name\":\"S\",\"DefaultSettings\":0,\"Options\":[{\"Name\":\"A\",\"FileSwaps\":{"
+              + "\"chara/equipment/e0500/model/c0201e0500_top.mdl\":\"chara/equipment/e0001/model/c0201e0001_top.mdl\"}}]}");
+        var r = Run(Pack(b), Out());
+        Assert.Equal(0, r.Code);
+        Assert.All(r.Glb.Triangles(), t => Assert.True(t.A.X < 5));
     }
 }

@@ -67,6 +67,10 @@ internal sealed record GlbLimits
     /// <summary>Test seam: counts the bytes read from each capped entry.</summary>
     public Action<string, long>? BytesRead { get; init; }
 
+    /// <summary>Test seam: lets a scene of mannequin skin alone be written, so the genital rule can be checked on a real
+    /// pack whose defaults hide its garment.</summary>
+    public bool AllowSkinOnlyScene { get; init; }
+
     /// <summary>Test seam: switches the genital rule off, to compare garment triangle counts with it on.</summary>
     public bool SkipGenitalRule { get; init; }
 }

@@ -80,7 +80,7 @@ internal static class GlbSceneWriter
         }
 
         // Mannequin skin alone is a body, not a garment: never published on its own.
-        if (emitted == 0 || garment == 0) throw new GlbRefusal(GlbRefusal.NoGeometry);
+        if (emitted == 0 || (garment == 0 && !limits.AllowSkinOnlyScene)) throw new GlbRefusal(GlbRefusal.NoGeometry);
         if (limits.SceneFault?.Invoke() is { } sceneFault) throw sceneFault;
 
         var scene = new SceneBuilder();
