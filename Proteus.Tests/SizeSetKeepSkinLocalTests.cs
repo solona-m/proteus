@@ -330,4 +330,52 @@ public class SizeSetKeepSkinLocalTests(ITestOutputHelper output, KeepSkinRuns ru
         Assert.DoesNotContain(runs.Default!.Log, l => l.Template == KeptWhole);
         Assert.DoesNotContain(runs.Off!.Log, l => l.Template == KeptWhole);
     }
+
+    /// <summary>#102: every size's log line says the fold count its report carries; the solver's own count stands beside
+    /// it under its own label.</summary>
+    [Fact]
+    [Trait("Plan", "AC-cloth-fold-count-4")]
+    [Trait("Plan", "AC-cloth-fold-count-5")]
+    [Trait("Plan", "EDGE-cloth-fold-count-14")]
+    [Trait("Plan", "EDGE-cloth-fold-count-15")]
+    [Trait("Plan", "EDGE-cloth-fold-count-17")]
+    public void Every_size_logs_the_fold_count_it_reports()
+    {
+        const string Chest = "onto {1} (moved up to", Ends = "by its {2} (moved up to", Solver = "welded triangles turned";
+        int checkedLines = 0;
+        foreach (var (what, run) in new[] { ("default", runs.Default!), ("shoe", runs.ShoeOff!), ("men", runs.MenOff!) })
+        {
+            foreach (var s in run.RunLog.Sizes.Where(s => s.Status == SizeStatus.Made))
+            {
+                int reported = s.Measures!.Folded;
+                var mine = run.Log.Where(l => l.Args.Length > 1 && l.Args[0] as string == s.Piece && l.Args[1] as string == s.Option).ToList();
+                var chest = mine.Where(l => l.Template.Contains(Chest, StringComparison.Ordinal)).ToList();
+                var ends = mine.Where(l => l.Template.Contains(Ends, StringComparison.Ordinal)).ToList();
+                var men = mine.Where(l => l.Template.Contains("for men: {1}", StringComparison.Ordinal)).ToList();
+                Assert.Equal(1, chest.Count + ends.Count + men.Count);
+                if (chest.Count == 1)
+                {
+                    Assert.Equal(reported, Convert.ToInt32(chest[0].Args[3]));
+                    Assert.Contains(Solver, chest[0].Template);
+                    Assert.True(Convert.ToInt32(chest[0].Args[6]) >= 0);
+                }
+                else if (ends.Count == 1)
+                {
+                    Assert.Equal(reported, Convert.ToInt32(ends[0].Args[6]));
+                    Assert.Contains(Solver, ends[0].Template);
+                    Assert.True(Convert.ToInt32(ends[0].Args[7]) >= 0);
+                    foreach (var ankle in mine.Where(l => l.Template.Contains("ankle join stretched", StringComparison.Ordinal)))
+                        Assert.Equal(reported, Convert.ToInt32(ankle.Args[4]));
+                }
+                else
+                {
+                    string said = (string)men[0].Args[5];
+                    Assert.Equal(reported, int.Parse(said[..said.IndexOf(' ')]));
+                }
+                output.WriteLine($"{what}: {s.Piece} {s.Option}: reported {reported}");
+                checkedLines++;
+            }
+        }
+        Assert.True(checkedLines > 0);
+    }
 }

@@ -1006,11 +1006,17 @@ internal static partial class SizeSetRefit
                                           + $"vertices) where the author put them ({sharedSeam.Label})"
                                         : $"not held — {plan.Report.SeamDropped ?? "every seam place is kept whole, held or skin"}");
                 plan = RefitCore.MatchSkinToBody(plan, chosen.SourcePath, targetPath, uvRemap, male, log);
-                // Folds are said, never refused (cross-sex-tops-yas).
+                // Folds are said, never refused (cross-sex-tops-yas). The one fold count every size reports: cloth faces
+                // turned over on the plan saved — the same number as the report (#102); the solver's own welded count
+                // stands beside it under its own label.
+                int folded = CrossSexRefit.ClothFolded(chosen.Bytes, plan,
+                    debug: line => log.Debug("[Proteus] size set: {0} {1}: {2}", piece.Label, option, line),
+                    warn: line => log.Warning("[Proteus] size set: {0} {1}: {2}", piece.Label, option, line));
                 // The body's skin triangles put in and left out where the author cut theirs (Keep hidden skin).
                 log.Information("[Proteus] size set: {0} onto {1} (moved up to {2:F1} mm, {3} folded; skin {4} added, "
-                              + "{5} cut)", piece.Label, option, plan.Report.WorstMove * 1000f, plan.Report.Folded,
-                                plan.Report.Swap?.Added ?? 0, plan.Report.Swap?.Cut ?? 0);
+                              + "{5} cut; the solve left {6} welded triangles turned)", piece.Label, option,
+                                plan.Report.WorstMove * 1000f, folded,
+                                plan.Report.Swap?.Added ?? 0, plan.Report.Swap?.Cut ?? 0, plan.Report.Folded);
                 if (RefitCore.ReleasedLog(plan.Report, chosen.ShapeNames) is { } released)
                     log.Information("[Proteus] size set: {0} {1}: let go of kept piece(s) that would sink moved whole: {2}",
                                     piece.Label, option, released);
@@ -1022,8 +1028,6 @@ internal static partial class SizeSetRefit
                 ct.ThrowIfCancellationRequested();
                 bool lead = !piece.FollowsChest && !leadSources.ContainsKey(leadKey);
                 string fromLabel = RefitCore.LabelFrom(across ? chosen.Entry.Name : null, [chosen.Pick.Option.Label]);
-                // The one fold count every size reports: cloth faces turned over on the plan saved.
-                int folded = CrossSexRefit.ClothFolded(chosen.Bytes, plan);
                 if (!group.Save(target.Dir, fromLabel,
                                 [new BodyRetargetWriter.Refit(option, plan.Model, toLabel, Materials: plan.Materials)], sourceOption,
                                 notes, sourceFilesWin: request.Remake && lead))

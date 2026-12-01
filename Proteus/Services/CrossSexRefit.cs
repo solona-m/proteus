@@ -270,7 +270,7 @@ internal static class CrossSexRefit
     internal enum FoldLine { None, Report, CrossSex }
 
     /// <summary>
-    /// Which fold line a refit shows: across the sexes, the cloth faces it turned over (<see cref="ClothFolded(byte[], BodyRetarget.Planned, Action{string}?)"/>),
+    /// Which fold line a refit shows: across the sexes, the garment's own cloth faces it turned over (a body mod's extras left out) (<see cref="ClothFolded(byte[], BodyRetarget.Planned, Action{string}?, Action{string}?, Action{string}?)"/>),
     /// said as holes in game; otherwise, or with none of those, the refit's own count of faces left turned over.
     /// One line, so two different counts never stand together.
     /// </summary>
@@ -279,26 +279,65 @@ internal static class CrossSexRefit
          : reportFolded > 0 ? FoldLine.Report
          : FoldLine.None;
 
+    /// <summary>A cloth fold count and what it left out: triangles of non-cloth parts (skin, a body mod's extras), and cloth
+    /// triangles with a corner at no finite position (named by part).</summary>
+    internal readonly record struct ClothFolds(int Folded, int SkippedNonCloth, int SkippedNonFiniteCloth,
+                                               IReadOnlyList<string> NonFiniteParts);
+
     /// <summary>
-    /// Cloth faces of 1 mm² or more that a refit turned over: <paramref name="garment"/> as it went in against the same
-    /// vertices as the plan laid them, before the rebuild. A face turned over is a hole in game. Body skin is left out —
-    /// the skin swap replaces it.
+    /// Cloth faces turned over: the garment's own cloth (<see cref="BodyRetarget.IsGarmentClothMaterial"/>), triangles of
+    /// 1 mm² or more as authored with every corner finite before and after, whose face no longer points the way it did —
+    /// a face collapsed flat included (a hole in game). <paramref name="garment"/> as it went in against the same vertices
+    /// as the plan laid them, before the rebuild. Skin is left out (the skin swap replaces it), and so are a body mod's
+    /// extras the garment carried (the refit drops or collapses them, #130). With <paramref name="debug"/> it says what it
+    /// skipped; with <paramref name="warn"/>, any cloth triangle at a non-finite position (never expected).
     /// </summary>
-    internal static int ClothFolded(byte[] garment, BodyRetarget.Planned plan, Action<string>? where = null)
+    internal static int ClothFolded(byte[] garment, BodyRetarget.Planned plan, Action<string>? where = null,
+                                    Action<string>? debug = null, Action<string>? warn = null)
+    {
+        var folds = ClothFoldsOf(garment, plan, where);
+        debug?.Invoke($"cloth folds: {folds.Folded} counted; skipped {folds.SkippedNonCloth} non-cloth triangles, "
+                      + $"{folds.SkippedNonFiniteCloth} cloth triangles with a non-finite corner");
+        if (folds.SkippedNonFiniteCloth > 0)
+            warn?.Invoke($"cloth folds: {folds.SkippedNonFiniteCloth} cloth triangles with a non-finite corner left uncounted "
+                         + $"({string.Join(", ", folds.NonFiniteParts)})");
+        return folds.Folded;
+    }
+
+    /// <inheritdoc cref="ClothFolded(byte[], BodyRetarget.Planned, Action{string}?, Action{string}?, Action{string}?)"/>
+    internal static ClothFolds ClothFoldsOf(byte[] garment, BodyRetarget.Planned plan, Action<string>? where = null)
     {
         var before = ModelPartReader.Read(garment);
         var after = ModelPartReader.Read(MeshVolumeService.Inflate(garment, plan.Edit).Model);
-        return before == null || after == null ? 0 : ClothFolded(before, after, where);
+        return before == null || after == null ? new ClothFolds(0, 0, 0, []) : ClothFoldsOf(before, after, where);
     }
 
-    /// <inheritdoc cref="ClothFolded(byte[], BodyRetarget.Planned, Action{string}?)"/>
+    /// <inheritdoc cref="ClothFolded(byte[], BodyRetarget.Planned, Action{string}?, Action{string}?, Action{string}?)"/>
     internal static int ClothFolded(ModelParts before, ModelParts after, Action<string>? where = null)
+        => ClothFoldsOf(before, after, where).Folded;
+
+    /// <inheritdoc cref="ClothFolded(byte[], BodyRetarget.Planned, Action{string}?, Action{string}?, Action{string}?)"/>
+    internal static ClothFolds ClothFoldsOf(ModelParts before, ModelParts after, Action<string>? where = null)
     {
-        int folded = 0;
-        foreach (var part in before.Parts.Where(p => p.Island < 0 && !SecondSkinWriter.IsBodySkinMaterial(p.Material)))
+        int folded = 0, nonCloth = 0, nonFinite = 0;
+        var nonFiniteParts = new List<string>();
+        foreach (var part in before.Parts.Where(p => p.Island < 0))
+        {
+            if (!BodyRetarget.IsGarmentClothMaterial(part.Material))
+            {
+                nonCloth += part.Triangles.Length / 3;
+                continue;
+            }
             for (int t = 0; t + 2 < part.Triangles.Length; t += 3)
             {
                 int a = part.Triangles[t], b = part.Triangles[t + 1], c = part.Triangles[t + 2];
+                if (!Finite(At(before.Positions, a)) || !Finite(At(before.Positions, b)) || !Finite(At(before.Positions, c))
+                    || !Finite(At(after.Positions, a)) || !Finite(At(after.Positions, b)) || !Finite(At(after.Positions, c)))
+                {
+                    nonFinite++;
+                    if (!nonFiniteParts.Contains(part.Label)) nonFiniteParts.Add(part.Label);
+                    continue;
+                }
                 var was = System.Numerics.Vector3.Cross(At(before.Positions, b) - At(before.Positions, a),
                                                         At(before.Positions, c) - At(before.Positions, a));
                 if (was.Length() * 0.5f < 1e-6f) continue;
@@ -308,8 +347,11 @@ internal static class CrossSexRefit
                 folded++;
                 where?.Invoke($"{part.Label}: {was.Length() * 0.5f * 1e6f:F1} mm² at {At(after.Positions, a)}");
             }
-        return folded;
+        }
+        return new ClothFolds(folded, nonCloth, nonFinite, nonFiniteParts);
     }
+
+    private static bool Finite(System.Numerics.Vector3 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);
 
     private static System.Numerics.Vector3 At(float[] p, int v) => new(p[v * 3], p[v * 3 + 1], p[v * 3 + 2]);
 }

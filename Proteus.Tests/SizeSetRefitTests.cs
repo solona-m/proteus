@@ -1926,7 +1926,8 @@ public class SizeSetRefitTests(ITestOutputHelper output)
             // The jacket's sizes themselves were made again — sized by the top — not only the top's.
             var remadeLines = remakeLog.ReceivedCalls().Select(c => c.GetArguments())
                                        .Where(a => a.FirstOrDefault() as string is { } t
-                                                   && t.Contains("triangles left folded", StringComparison.Ordinal))
+                                                   && t.Contains("by its {2} (moved up to", StringComparison.Ordinal)
+                                                   && t.Contains("welded triangles turned", StringComparison.Ordinal))
                                        .Select(a => (object[])a[1]!).ToList();
             Assert.Equal(hands.Count, remadeLines.Count(a => (string)a[0] == "Hands — e0068"));
             Assert.Contains(remakeLog.ReceivedCalls().Select(c => c.GetArguments()),
@@ -2054,8 +2055,9 @@ public class SizeSetRefitTests(ITestOutputHelper output)
     /// line, the plan being measured where it was made, not in the saved model.
     /// </summary>
     private List<(string Option, int Folded)> EndRefitsLogged()
-        => lastLog.Where(l => l.Template.Contains("triangles left folded", StringComparison.Ordinal))
-                  .Select(l => ((string)l.Args[1], Convert.ToInt32(l.Args[6]))).ToList();
+        => lastLog.Where(l => l.Template.Contains("by its {2} (moved up to", StringComparison.Ordinal)
+                              && l.Template.Contains("welded triangles turned", StringComparison.Ordinal))
+                  .Select(l => ((string)l.Args[1], Convert.ToInt32(l.Args[7]))).ToList();   // the solver's count (#102)
 
     /// <summary>
     /// A men's top in a "Size" group with only a TBSE option gains "TBSE-X", refitted for a man, and a second run makes

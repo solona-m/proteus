@@ -465,16 +465,20 @@ internal static partial class SizeSetRefit
                                     plan.Report.LayerResidual * 1000f);
                 plan = RefitCore.MatchSkinToBody(plan, sourcePath, targetCat.PathOf(to!), uvRemap, male, log);
                 var (seamEdges, stretched) = KeepEnds.SeamStretch(from.Garment, from.Reading.Ends, plan);
+                // The cloth count the report carries (#102), the solver's own welded count under its own label.
+                int folded = CrossSexRefit.ClothFolded(from.Bytes, plan,
+                    debug: line => log.Debug("[Proteus] size set: {0} {1}: {2}", piece.Label, option, line),
+                    warn: line => log.Warning("[Proteus] size set: {0} {1}: {2}", piece.Label, option, line));
                 log.Information("[Proteus] size set: {0} onto {1} by its {2} (moved up to {3:F1} mm, the seam stretched "
-                              + "up to {4:F1} mm over {5} edges, {6} triangles left folded)", piece.Label, option, limb,
-                                plan.Report.WorstMove * 1000f, stretched * 1000f, seamEdges, plan.Report.Folded);
+                              + "up to {4:F1} mm over {5} edges, {6} folded; the solve left {7} welded triangles turned)",
+                                piece.Label, option, limb, plan.Report.WorstMove * 1000f, stretched * 1000f, seamEdges,
+                                folded, plan.Report.Folded);
                 if (RefitCore.ReleasedLog(plan.Report, from.Reading.FreeNames ?? []) is { } released)
                     log.Information("[Proteus] size set: {0} {1}: let go of kept piece(s) that would sink moved whole: {2}",
                                     piece.Label, option, released);
                 // One save per size, as a chest's: each names the size it was cut from.
                 // Stopped while this size was made: it is not saved — Stop keeps what was saved before it.
                 ct.ThrowIfCancellationRequested();
-                int folded = CrossSexRefit.ClothFolded(from.Bytes, plan);
                 if (from.MadeOn != null)
                 {
                     // A skinless boot's ankle is all cloth, which the seam above never sees: measured here, inside the pass.
