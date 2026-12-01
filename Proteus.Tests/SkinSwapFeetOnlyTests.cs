@@ -529,6 +529,29 @@ public class SkinSwapFeetOnlyTests
     }
 
     [Fact]
+    [Trait("Plan", "AC-skin-swap-feet-only-7")]
+    [Trait("Plan", "AC-skin-swap-feet-only-10")]
+    [Trait("Plan", "EDGE-skin-swap-feet-only-6")]
+    public void A_kept_end_glove_s_proud_arm_mesh_is_laid_whole_or_refused_as_today()
+    {
+        // The KeepEnds route: a glove (_glv) whose arm is refitted on the chest's body (swapSlot _top) and whose hand goes in
+        // for its shape only. There the solve's set is final for the rebuild, so a refused mesh must leave it too.
+        var body = Body();
+        var hand = Body(scale: 0.2f);
+        var garment = Garment(Proud(0.02f));
+        var top = Pair("_top", body, body);
+        var glv = Pair("_glv", hand, hand) with { ShapeOnly = true };
+        var plan = PlanIt(garment, [top, glv], "_glv", swapSlot: "_top");
+        AssertSwappedAndCovered(garment, plan, top.Target);
+        Assert.Equal(0, plan.Report.Folded);
+
+        var holed = Pair("_top", body, body, HoledBody((i, j) => i is >= 6 and <= 8 && j is >= 8 and <= 10));
+        var refused = PlanIt(garment, [holed, glv], "_glv", swapSlot: "_top");
+        Assert.Equal(1, refused.Report.LooseRefused);
+        Assert.Equal(Hash(Today(() => PlanIt(garment, [holed, glv], "_glv", swapSlot: "_top"))), Hash(refused));
+    }
+
+    [Fact]
     [Trait("Plan", "EDGE-skin-swap-feet-only-22")]
     public void A_held_part_inside_a_loose_swapped_mesh_is_swapped_with_it()
     {

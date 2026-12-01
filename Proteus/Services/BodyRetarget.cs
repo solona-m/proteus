@@ -1380,7 +1380,8 @@ internal static partial class BodyRetarget
                                                         BodySurface.CellFor(MeanEdgeOf(p.Correspondence.Source))))
                            .Where(s => !s.IsEmpty)
                            .ToList();
-        var targets = pairs.Select(p => p.TargetSurface()).Where(s => !s.IsEmpty).ToList();
+        // Snapped only onto skin the rebuild draws: a shape-only pair's body is never swapped in.
+        var targets = pairs.Where(p => p.Swaps).Select(p => p.TargetSurface()).Where(s => !s.IsEmpty).ToList();
         var bones = garmentSkin != null ? BodyBonesOf(pairs) : null;
 
         var swap = new HashSet<int>(swapSet);
