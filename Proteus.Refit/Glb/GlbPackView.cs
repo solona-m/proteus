@@ -34,6 +34,7 @@ internal sealed class GlbPackView : IDisposable
     private readonly Dictionary<string, ZipArchiveEntry> entries;
     private readonly Dictionary<string, byte[]?> cache = new(StringComparer.OrdinalIgnoreCase);
     private readonly GlbLimits limits;
+    private long inflated;
 
     public PenumbraPackage.Contents Contents { get; }
     public GlbDefaultFiles Defaults { get; }
@@ -114,7 +115,7 @@ internal sealed class GlbPackView : IDisposable
         foreach (var (name, entry) in entries)
         {
             if (!IsManifest(name)) continue;
-            manifests[name] = ReadCapped(entry, name, limits.MaxManifestBytes, limits)
+            manifests[name] = ReadCapped(entry, name, limits.MaxManifestBytes, limits, out _)
                               ?? throw new GlbRefusal(GlbRefusal.NotAPack);
         }
         if (!manifests.ContainsKey("meta.json")) throw new GlbRefusal(GlbRefusal.NotAPack);
@@ -130,9 +131,14 @@ internal sealed class GlbPackView : IDisposable
         }
     }
 
-    /// <summary>An entry's bytes, or null when it declares or inflates past <paramref name="cap"/> or can't be read.</summary>
-    private static byte[]? ReadCapped(ZipArchiveEntry entry, string name, long cap, GlbLimits limits)
+    /// <summary>
+    /// An entry's bytes, or null when it declares or inflates past <paramref name="cap"/> or can't be read.
+    /// <paramref name="read"/> is how many bytes were inflated, kept or not. .NET's inflater stops at the declared size,
+    /// so the <c>total &gt; cap</c> stop below is defence in depth for a stream that would outrun it.
+    /// </summary>
+    private static byte[]? ReadCapped(ZipArchiveEntry entry, string name, long cap, GlbLimits limits, out long read)
     {
+        read = 0;
         if (entry.Length > cap) return null;
         try
         {
@@ -144,6 +150,7 @@ internal sealed class GlbPackView : IDisposable
             while ((n = src.Read(buf, 0, (int)Math.Min(buf.Length, cap + 1 - total))) > 0)
             {
                 total += n;
+                read = total;
                 if (total > cap)
                 {
                     limits.BytesRead?.Invoke(name, total);
@@ -161,14 +168,26 @@ internal sealed class GlbPackView : IDisposable
     /// The bytes the default options serve at <paramref name="gamePath"/>, or null when the pack doesn't ship it, a swap
     /// claims it, its manifest value could lead outside the pack, or it is over the entry cap.
     /// </summary>
-    public byte[]? ReadGameFile(string gamePath)
+    /// <param name="keep">Cache the bytes for the rest of the run (materials and textures, read again across models);
+    /// false for a model, read once.</param>
+    public byte[]? ReadGameFile(string gamePath, bool keep = true)
     {
         var entry = Defaults.EntryOf(gamePath);
         if (entry == null || !ModPath.IsSafeRel(entry)) return null;
         var name = PenumbraPackage.Normalize(entry);
         if (cache.TryGetValue(name, out var hit)) return hit;
-        var bytes = entries.TryGetValue(name, out var e) ? ReadCapped(e, name, limits.MaxEntryBytes, limits) : null;
-        cache[name] = bytes;
+        if (!entries.TryGetValue(name, out var e)) return null;
+        // The whole run's inflate allowance: a pack of zero-filled entries can't make it inflate without end.
+        long left = limits.MaxInflatedBytes - inflated;
+        if (left <= 0 || e.Length > left) return Remember(name, null, keep);
+        var bytes = ReadCapped(e, name, Math.Min(limits.MaxEntryBytes, left), limits, out long read);
+        inflated += read;
+        return Remember(name, bytes, keep);
+    }
+
+    private byte[]? Remember(string name, byte[]? bytes, bool keep)
+    {
+        if (keep) cache[name] = bytes;
         return bytes;
     }
 
@@ -205,7 +224,7 @@ internal sealed class GlbPackView : IDisposable
                 if (byRace.TryGetValue($"{n:D2}01", out var fallback)) { chosen.Add(fallback); break; }
         }
         if (chosen.Count == 0) throw new GlbRefusal(GlbRefusal.RaceNotCovered);
-        return chosen;
+        return chosen.Take(limits.MaxModels).ToList();
     }
 
     /// <summary>

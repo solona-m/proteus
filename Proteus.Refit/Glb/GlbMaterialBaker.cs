@@ -192,10 +192,10 @@ internal static class GlbMaterialBaker
             else { pair = 1; w = 1f; }
             var a = table[(pair - 1) * 2];
             var b = table[(pair - 1) * 2 + 1];
-            var colour = Finite(Vector3.Lerp(b.Diffuse, a.Diffuse, w));
+            var colour = NonNegativeFinite(Vector3.Lerp(b.Diffuse, a.Diffuse, w));
             if (dif != null) colour *= new Vector3(ToLinear(dif[p * 4]), ToLinear(dif[p * 4 + 1]), ToLinear(dif[p * 4 + 2]));
             baseLinear[p] = colour;
-            emissive[p] = emissiveOn ? Finite(Vector3.Lerp(b.Emissive, a.Emissive, w)) : Vector3.Zero;
+            emissive[p] = emissiveOn ? NonNegativeFinite(Vector3.Lerp(b.Emissive, a.Emissive, w)) : Vector3.Zero;
             if (legacy)
             {
                 float ra = a.Field3 > 0f ? CharacterShaderUpgrade.RoughnessFromShininess(a.Field3) : 1f;
@@ -341,7 +341,7 @@ internal static class GlbMaterialBaker
 
     private static float Unit(float v) => float.IsFinite(v) ? Math.Clamp(v, 0f, 1f) : 0f;
 
-    private static Vector3 Finite(Vector3 v)
+    private static Vector3 NonNegativeFinite(Vector3 v)
         => new(float.IsFinite(v.X) ? MathF.Max(v.X, 0f) : 0f, float.IsFinite(v.Y) ? MathF.Max(v.Y, 0f) : 0f,
                float.IsFinite(v.Z) ? MathF.Max(v.Z, 0f) : 0f);
 

@@ -865,39 +865,88 @@ public sealed partial class GlbExportTests : IDisposable
     [Fact]
     public void Glb_ManifestNaming()
     {
+        // v3 group files with odd names, a tie on 003 and an unnumbered one; each ships the top at its own X, so the
+        // winner the export draws tells the group order apart.
         var v3 = Path.Combine(dir, "named.pmp");
-        var model = Model(Quad(TopMaterial));
+        string[] groups = ["group_001_a?.json", "group_002_b!.json", "group_003_c.json", "group_003_d.json", "group_x.json"];
         using (var zip = ZipFile.Open(v3, ZipArchiveMode.Create))
         {
             GlbPackBuilder.Put(zip, "meta.json", Encoding.UTF8.GetBytes("{\"FileVersion\":3,\"Name\":\"n\"}"));
-            GlbPackBuilder.Put(zip, "default_mod.json", Encoding.UTF8.GetBytes("{\"Files\":{}}"));
-            string G(string name, string entry) => "{\"Type\":\"Single\",\"Name\":" + GlbPackBuilder.Q(name)
-                + ",\"DefaultSettings\":0,\"Options\":[{\"Name\":\"o\",\"Files\":{" + GlbPackBuilder.Q(TopModel) + ":" + GlbPackBuilder.Q(entry) + "}}]}";
-            GlbPackBuilder.Put(zip, "group_001_a?.json", Encoding.UTF8.GetBytes(G("a", "a.mdl")));
-            GlbPackBuilder.Put(zip, "group_002_b!.json", Encoding.UTF8.GetBytes(G("b", "b.mdl")));
-            GlbPackBuilder.Put(zip, "group_003_c.json", Encoding.UTF8.GetBytes(G("c", "c.mdl")));
-            GlbPackBuilder.Put(zip, "group_003_d.json", Encoding.UTF8.GetBytes(G("d", "d.mdl")));
-            GlbPackBuilder.Put(zip, "group_x.json", Encoding.UTF8.GetBytes(G("x", "x.mdl")));
-            foreach (var e in new[] { "a", "b", "c", "d", "x" }) GlbPackBuilder.Put(zip, e + ".mdl", model);
+            GlbPackBuilder.Put(zip, "default_mod.json", Encoding.UTF8.GetBytes("{\"Files\":{" + GlbPackBuilder.Q(TopMaterialPath) + ":\"m.mtrl\"}}"));
+            GlbPackBuilder.Put(zip, "m.mtrl", Material());
+            for (int i = 0; i < groups.Length; i++)
+            {
+                GlbPackBuilder.Put(zip, groups[i], Encoding.UTF8.GetBytes("{\"Type\":\"Single\",\"Name\":\"g" + i
+                    + "\",\"Priority\":0,\"DefaultSettings\":0,\"Options\":[{\"Name\":\"o\",\"Files\":{" + GlbPackBuilder.Q(TopModel) + ":\"" + i + ".mdl\"}}]}"));
+                GlbPackBuilder.Put(zip, i + ".mdl", Model(Quad(TopMaterial, x: i * 10)));
+            }
+            GlbPackBuilder.Put(zip, "group_004_arr.json", Encoding.UTF8.GetBytes("[]"));
         }
+        var original = PenumbraPackage.Read(v3);
+        Assert.Equal(5, original.Groups.Count);   // the array group is skipped, as Penumbra skips it
+
         var r = Run(v3, Out());
         Assert.Equal(0, r.Code);
-        var original = PenumbraPackage.Read(v3).Groups.Select(g => (g.Name, g.Index)).ToList();
-        Assert.Equal(5, original.Count);
+        var winner = GlbDefaultFiles.Resolve(original).EntryOf(TopModel)!;
+        float expectedX = int.Parse(winner[..winner.IndexOf('.')]) * 10;
+        Assert.All(r.Glb.Triangles(), t => Assert.True(MathF.Min(t.A.X, MathF.Min(t.B.X, t.C.X)) == expectedX));
+
+        // The exporter's own manifest read gives the groups PenumbraPackage.Read gives, name and index alike.
+        using (var zip = ZipFile.OpenRead(v3))
+        {
+            var manifests = zip.Entries.Where(e => !e.FullName.Contains('/') && e.FullName.EndsWith(".json", StringComparison.Ordinal))
+                                       .ToDictionary(e => e.FullName, e => { using var st = e.Open(); using var m = new MemoryStream(); st.CopyTo(m); return m.ToArray(); });
+            var mine = PenumbraPackage.ReadManifests("pack.pmp", manifests, new Dictionary<string, long>());
+            Assert.Equal(original.Groups.Select(g => (g.Name, g.Index)), mine.Groups.Select(g => (g.Name, g.Index)));
+        }
 
         var cased = Path.Combine(dir, "cased.pmp");
         Coloured().Write(cased, zip => GlbPackBuilder.Put(zip, "META.JSON", Encoding.UTF8.GetBytes("{}")));
         Assert.Equal("{\"why\":\"not-a-pack\"}\n", Run(cased, Out("c.glb")).Stdout);
 
-        var dup = Coloured();
-        var dupPath = Path.Combine(dir, "dup.pmp");
-        using (var zip = ZipFile.Open(dupPath, ZipArchiveMode.Create))
+        // Duplicate keys, in meta.json and inside an option's Files: an export or not-a-pack, never exit 1.
+        foreach (var (name, json) in new[]
+                 {
+                     ("dup.pmp", Coloured().MetaJson().Replace("\"Name\":", "\"Name\":\"x\",\"Name\":")),
+                     ("dupfiles.pmp", Coloured().Group("{\"Type\":\"Single\",\"Name\":\"G\",\"DefaultSettings\":0,\"Options\":[{\"Name\":\"o\",\"Files\":{\"p/a.tex\":\"a\",\"p/a.tex\":\"b\"}}]}").MetaJson()),
+                 })
         {
-            GlbPackBuilder.Put(zip, "meta.json", Encoding.UTF8.GetBytes(dup.MetaJson().Replace("\"Name\":", "\"Name\":\"x\",\"Name\":")));
-            foreach (var (n, bytes) in dup.Entries) GlbPackBuilder.Put(zip, n, bytes);
+            var path = Path.Combine(dir, name);
+            using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
+            {
+                GlbPackBuilder.Put(zip, "meta.json", Encoding.UTF8.GetBytes(json));
+                foreach (var (n, bytes) in Coloured().Entries) GlbPackBuilder.Put(zip, n, bytes);
+            }
+            var d = Run(path, Out(name + ".glb"));
+            Assert.True(d.Code is 0 or 2, d.Stderr);
+            if (d.Code == 2) Assert.Equal("{\"why\":\"not-a-pack\"}\n", d.Stdout);
         }
-        var d = Run(dupPath, Out("d.glb"));
-        Assert.True(d.Code is 0 or 2, d.Stderr);
-        if (d.Code == 2) Assert.Equal("{\"why\":\"not-a-pack\"}\n", d.Stdout);
+    }
+
+    // [EDGE-glb-export-32]
+    [Fact]
+    public void Glb_RunWideBounds()
+    {
+        // The whole run's inflate allowance: with room for the model and material only, the textures read as unreadable.
+        var pack = Pack(Coloured(), "budget.pmp");
+        var full = Run(pack, Out("full.glb"));
+        Assert.True(full.Glb.ImageCount > 0);
+        long small = Coloured().Entries.Where(e => e.Key.EndsWith(".mdl") || e.Key.EndsWith(".mtrl")).Sum(e => e.Value.Length);
+        var starved = Run(pack, Out("starved.glb"), GlbLimits.Default with { MaxInflatedBytes = small });
+        Assert.Equal(0, starved.Code);
+        Assert.Equal(0, starved.Glb.ImageCount);
+
+        // Models past the cap (in sorted order) are left out.
+        var three = Coloured()
+            .File("chara/equipment/e9002/model/c0201e9002_top.mdl", Model(Quad(TopMaterial, 10)))
+            .File("chara/equipment/e9003/model/c0201e9003_top.mdl", Model(Quad(TopMaterial, 20)));
+        var two = Run(Pack(three, "three.pmp"), Out("two.glb"), GlbLimits.Default with { MaxModels = 2 });
+        Assert.Equal(4, two.Glb.TriangleCount);
+        Assert.All(two.Glb.Triangles(), t => Assert.True(t.A.X < 20));
+
+        // Materials past the per-model cap are left out of that model.
+        var many = Coloured().File(TopModel, Model(Quad(TopMaterial, 0), Quad("/mt_c0201e9001_top_b.mtrl", 10), Quad("/mt_c0201e9001_top_c.mtrl", 20)));
+        var capped = Run(Pack(many, "many.pmp"), Out("many.glb"), GlbLimits.Default with { MaxMaterialsPerModel = 1 });
+        Assert.Equal(2, capped.Glb.TriangleCount);
     }
 }

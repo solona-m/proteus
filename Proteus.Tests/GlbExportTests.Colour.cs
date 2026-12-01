@@ -118,8 +118,10 @@ public sealed partial class GlbExportTests
     {
         var glb = Bake(Basic(Material(rows: RedRow), Tex(1, 1, (_, _) => (128, 200, 255, 0)), Flat(1, 1, 0, 255, 0)));
         var g = Px(glb.TextureOf(glb.Materials[0], "normalTexture")!, 0).G;
-        // GlbLocal_BinormalHandedness measures the rule on real models; this pins the committed choice.
-        Assert.Equal(GlbMaterialBaker.FlipNormalGreen ? 55 : 200, g);
+        // GlbLocal_BinormalHandedness measured it on real models: 6 of 62569 stored binormals agree with +dP/dv
+        // (0.0%), so the game's green already runs as glTF's. Pinned here, where CI runs.
+        Assert.False(GlbMaterialBaker.FlipNormalGreen);
+        Assert.Equal(200, g);
     }
 
     // [AC-glb-export-6]

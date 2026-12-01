@@ -79,11 +79,20 @@ internal static class GlbCommand
     private static string Value(Dictionary<string, string> opts, string key)
         => opts.TryGetValue(key, out var v) && v.Length > 0 ? v : throw new Program.UsageException($"--{key} is required.");
 
-    /// <summary>Control characters (but newlines) replaced, so pack-derived text in an exception can't drive a terminal.</summary>
+    /// <summary>
+    /// Control and format characters (but newlines) replaced: C0/C1 controls, bidi overrides, line and paragraph
+    /// separators. Pack-derived text in an exception can neither drive a terminal nor reorder what it shows.
+    /// </summary>
     internal static string Sanitize(string text)
     {
         var sb = new StringBuilder(text.Length);
-        foreach (char c in text) sb.Append(c == '\n' || !(char.IsControl(c) || c is >= '\u0080' and <= '\u009F') ? c : '?');
+        foreach (char c in text)
+        {
+            var cat = CharUnicodeInfo.GetUnicodeCategory(c);
+            bool unsafeChar = c != '\n' && (char.IsControl(c) || cat is UnicodeCategory.Format
+                                             or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator);
+            sb.Append(unsafeChar ? '?' : c);
+        }
         return sb.ToString();
     }
 

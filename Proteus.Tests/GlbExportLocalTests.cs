@@ -119,7 +119,7 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
                     if (header?.Shader != "character.shpk" || table == null || paths.Diffuse != null || paths.Index == null
                         || view.ReadGameFile(paths.Index) is not { } idBytes || loader.LoadTexBytesAsRgba(idBytes, "id") is not { } id)
                         continue;
-                    var baked = GlbMaterialBaker.Bake(path, view.ReadGameFile, loader, Substitute.For<IDataManager>(),
+                    var baked = GlbMaterialBaker.Bake(path, p => view.ReadGameFile(p), loader, Substitute.For<IDataManager>(),
                                                       new GlbBakeBudget(GlbLimits.Default), 4096, GlbLimits.Default);
                     if (baked.BaseColor == null) continue;
                     var img = StbImageSharp.ImageResult.FromMemory(baked.BaseColor, StbImageSharp.ColorComponents.RedGreenBlueAlpha);

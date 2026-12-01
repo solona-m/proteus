@@ -39,7 +39,7 @@ internal static class GlbSceneWriter
         for (int index = 0; index < view.Models.Count; index++)
         {
             var model = view.Models[index];
-            if (view.ReadGameFile(model.GamePath) is not { } mdl) continue;
+            if (view.ReadGameFile(model.GamePath, keep: false) is not { } mdl) continue;
             try
             {
                 if (limits.ModelFault?.Invoke(index) is { } fault) throw fault;
@@ -49,7 +49,7 @@ internal static class GlbSceneWriter
                                                       (_, _) => null).Hidden;
                 var genital = limits.SkipGenitalRule ? [] : GenitalTriangles(mdl, matNames);
 
-                foreach (var name in matNames.Distinct(StringComparer.Ordinal))
+                foreach (var name in matNames.Distinct(StringComparer.Ordinal).Take(limits.MaxMaterialsPerModel))
                 {
                     var material = GlbMaterialBaker.BodyNamespace(name);
                     if (material?.Kind == GlbMaterialKind.Omit) continue;
@@ -58,7 +58,7 @@ internal static class GlbSceneWriter
                         var path = view.MaterialPath(model, name, edits);
                         string key = path ?? "\0" + name;
                         if (!baked.TryGetValue(key, out material))
-                            baked[key] = material = GlbMaterialBaker.Bake(path, view.ReadGameFile, loader, data, budget,
+                            baked[key] = material = GlbMaterialBaker.Bake(path, p => view.ReadGameFile(p), loader, data, budget,
                                                                           maxTexture, limits);
                     }
                     if (!SecondSkinWriter.TryReadLod0Geometry(mdl, out var pos, out var uv, out var tri, out _, out var nrm,

@@ -25,6 +25,15 @@ internal sealed record GlbLimits
 {
     public static readonly GlbLimits Default = new();
 
+    /// <summary>Most bytes inflated from the archive in one run, every entry together; past it entries read as unreadable.</summary>
+    public long MaxInflatedBytes { get; init; } = 1L << 30;
+
+    /// <summary>Most garment models shown; the rest (in sorted order) are left out.</summary>
+    public int MaxModels { get; init; } = 64;
+
+    /// <summary>Most distinct material names read from one model; its further materials are left out.</summary>
+    public int MaxMaterialsPerModel { get; init; } = 128;
+
     /// <summary>Most entries an archive may list.</summary>
     public int MaxEntries { get; init; } = 65_536;
 
