@@ -434,6 +434,7 @@ public class MatcapUpgradedRowTests
 
     [Fact]
     [Trait("Plan", "EDGE-upgrade-vs-matcap-3")]
+    [Trait("Plan", "AC-gh119-shared-mask-undo-6")]
     public void Sibling_sharing_the_mask_is_held()
     {
         using var f = new UpgradedRowFixture(formB: true);

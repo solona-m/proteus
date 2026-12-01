@@ -97,6 +97,8 @@ public class PartsPanelHarnessTests
         Assert.True(Index(end, "MeshVolumeService.Revert(") < Index(end, "var still = RecordFiles(root)"));
         Assert.Contains("\"still-patched\"", end);
         Assert.Contains("\"blocked:\" + later", end);
+        // #146: ranked over every file of the session, an in-turns partner first.
+        Assert.Contains("ModelBackupOrder.FirstBlocker(root, MeshVolumeService.BackupSubdir, patched.Keys)", end);
         var reload = Method(h, "private void ReloadAfterRevert(");
         // The panel's own refresh (which reselects its model) only when it holds nothing of the user's.
         Assert.True(Index(reload, "if (!byNameOnly && showsMod)") < Index(reload, "AfterModChange(root)"));

@@ -285,6 +285,7 @@ public static class HatCompatService
             else WriteRecord(modRoot, record);
         }
         catch (Exception ex) { return $"the record could not be updated: {ex.Message}"; }
+        ModelBackupOrder.ForgetUndone(modRoot, BackupSubdir);
         return null;
     }
 
@@ -452,7 +453,9 @@ public static class HatCompatService
             var target = ModPath.Resolve(modRoot, proposal.Rel);
             ModPath.Backup(modRoot, BackupSubdir, proposal.Rel);
             Backup(modRoot, proposal.Rel);
+            var onDisk = File.Exists(target) ? File.ReadAllBytes(target) : [];
             PenumbraModMeta.AtomicWrite(target, patched);
+            ModelBackupOrder.NoteEdit(modRoot, BackupSubdir, proposal.Rel, onDisk, patched);
 
             var record = ReadRecord(modRoot) ?? new HatCompatRecord();
             if (!record.Files.Contains(proposal.Rel, StringComparer.OrdinalIgnoreCase))
@@ -494,9 +497,9 @@ public static class HatCompatService
 
         // Refused before anything is restored, while a feature that edited the same model LATER still holds
         // its own backup of it — see ModelBackupOrder. Restoring ours would silently undo that edit too.
-        foreach (var rel in wanted)
-            if (ModelBackupOrder.LaterFeature(modRoot, BackupSubdir, rel) is { } later)
-                return new Outcome(false, ModelBackupOrder.BlockedMessage(later), 0);
+        // An in-turns file is reported first, over every file: that undo can never succeed.
+        if (ModelBackupOrder.FirstBlocker(modRoot, BackupSubdir, wanted) is { } later)
+            return new Outcome(false, ModelBackupOrder.BlockedMessage(later), 0);
 
         var restoredFrom = new List<string>();
         var skipped = new List<string>();
@@ -537,6 +540,7 @@ public static class HatCompatService
 
         foreach (var backup in restoredFrom)
             try { File.Delete(backup); } catch { /* harmless leftover */ }
+        ModelBackupOrder.ForgetUndone(modRoot, BackupSubdir);
 
         return new Outcome(true, "", restoredFrom.Count);
     }
@@ -560,9 +564,8 @@ public static class HatCompatService
             return new WholeUndo(false, 0, 0, ProteusLoc.Localize("HatCompat.Revert.Nothing",
                 "This mod has no Proteus hat-compatibility edits to undo."));
 
-        foreach (var rel in files)
-            if (ModelBackupOrder.LaterFeature(modRoot, BackupSubdir, rel) is { } later)
-                return new WholeUndo(false, 0, 0, ModelBackupOrder.BlockedMessage(later));
+        if (ModelBackupOrder.FirstBlocker(modRoot, BackupSubdir, files) is { } later)
+            return new WholeUndo(false, 0, 0, ModelBackupOrder.BlockedMessage(later));
 
         int restored = 0, forgotten = 0;
         var refusal = "";

@@ -32,6 +32,25 @@ internal static class CarrierWrites
     internal static bool Guarded(Func<Func<bool>, bool> onFramework, Func<bool> goneAway, Func<bool> write)
         => onFramework(() => !goneAway() && write());
 
+    internal enum EquipResult { Written, Failed, Gone, SlotHeld }
+
+    /// <param name="HeldKey">For <see cref="EquipResult.SlotHeld"/>: what holds the slot ("g:&lt;item&gt;" or "d:&lt;set&gt;").</param>
+    internal readonly record struct EquipOutcome(EquipResult Result, string? HeldKey = null);
+
+    /// <summary>
+    /// <see cref="Guarded"/> for a carrier equip, with the slot checked in the same framework tick as the write: gone
+    /// first, then whether a real piece holds the slot (<paramref name="slotHeldKey"/> non-null; never written over,
+    /// #145/#160), then the write.
+    /// </summary>
+    internal static EquipOutcome GuardedEquip(Func<Func<EquipOutcome>, EquipOutcome> onFramework, Func<bool> goneAway,
+                                              Func<string?> slotHeldKey, Func<bool> write)
+        => onFramework(() =>
+        {
+            if (goneAway()) return new EquipOutcome(EquipResult.Gone);
+            if (slotHeldKey() is { } key) return new EquipOutcome(EquipResult.SlotHeld, key);
+            return new EquipOutcome(write() ? EquipResult.Written : EquipResult.Failed);
+        });
+
     /// <summary>
     /// Give up this instance's hold on the player's gear: take the carriers off, and only then stop allowing writes.
     /// <para/>

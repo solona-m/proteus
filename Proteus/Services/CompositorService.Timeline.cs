@@ -196,7 +196,9 @@ public partial class CompositorService
         List<(OverlayEntry Entry, ResolvedContent Content)> contentLayers,
         IReadOnlySet<string> toeCapMods,
         bool skinOnly = false,
-        bool glassesResting = false)
+        bool glassesResting = false,
+        IReadOnlySet<string>? accessoryUnseenHeld = null,
+        bool accessoryHeldRead = false)
     {
         var sb = new System.Text.StringBuilder();
 
@@ -296,6 +298,12 @@ public partial class CompositorService
         // Whether the glasses carrier is resting (GlassesChurn) decides whether the chooser is offered the facewear slot,
         // so entering and leaving rest must re-allocate, never be skipped as "inputs unchanged". Shell-only.
         if (!skinOnly) sb.Append("glassesRest:").Append(glassesResting ? '1' : '0').Append('\n');
+        // The slots holding a real piece the walk can't see (#145, #160): the outcome, not the raw readings, so a zone
+        // load where held pieces are walked (or nothing is) changes nothing. "?" when no reading could be taken. Shell-only.
+        if (!skinOnly && accessoryHeldRead)
+            sb.Append("accunseen:")
+              .Append(accessoryUnseenHeld == null ? "?" : string.Join(",", accessoryUnseenHeld.OrderBy(s => s, StringComparer.Ordinal)))
+              .Append('\n');
         sb.Append("shape:").Append(BodyShapeSignature(_bodyShapeSnapshot)).Append('\n');
         sb.Append("bodytype:").Append(_lastCompositedBodyType).Append('\n');
         // The face-doubling switch decides the layout every face texture is published in, so toggling it must re-blend the face.

@@ -265,6 +265,7 @@ public sealed partial class SecondSkinService
 
     /// <summary>The last "the hat hides earrings, no earring host" line, so it logs once per change.</summary>
     private string? lastEarringHiddenLog;
+    private string? lastAccessoryHiddenLog;
 
     /// <summary>Store <paramref name="outcome"/> for <paramref name="hostKey"/>; true when it differs from the last one.</summary>
     internal static bool OutcomeChanged(Dictionary<string, string> byHost, object gate, string hostKey, string outcome)
@@ -1262,9 +1263,12 @@ public sealed partial class SecondSkinService
         // This composite's toe-cap map per mod (CompositorService.ToeCapWanted); null = no cap anywhere.
         IReadOnlyDictionary<string, ToeCapMap>? toeCaps = null,
         // The run's shared settings reads (#55), so the shell and the skin's bust standoff judge one reading.
-        Func<string, ShellBodyAtr.ModSettings?>? settingsOf = null)
+        Func<string, ShellBodyAtr.ModSettings?>? settingsOf = null,
+        // Per carrier slot, whether a real piece is held there (Glamourer, else the draw object), read once at the
+        // composite's gate (CarrierDecisions.HeldReal); null = unknown, and the walk decides as before (#145, #160).
+        IReadOnlyDictionary<string, bool?>? accessoryHeld = null)
     {
-        var build = new ShellSetBuild(this, charCode, gearOverlays, outputRoot, bodyType, effectsFolder, equippedPartModels, equippedAccessories, gen2Allowed, invisibleGlassesSet, metModels, enabledBodyShapes, maskShellMods, bareBodyModels, drawnRaceCode, activeMaterials, emperorRingVariant, invisibleGlassesVariant, humanPartModels, contentLayers, allEntries, pristineHumanModels, shellTexSize, equippedSlotVariants, hiddenParts)
+        var build = new ShellSetBuild(this, charCode, gearOverlays, outputRoot, bodyType, effectsFolder, equippedPartModels, equippedAccessories, gen2Allowed, invisibleGlassesSet, metModels, enabledBodyShapes, maskShellMods, bareBodyModels, drawnRaceCode, activeMaterials, emperorRingVariant, invisibleGlassesVariant, humanPartModels, contentLayers, allEntries, pristineHumanModels, shellTexSize, equippedSlotVariants, hiddenParts, accessoryHeld)
         {
             WearerIsMan = wearerIsMan, MenMapsReady = menMapsReady, MenAllowed = menAllowed, ToeCaps = toeCaps,
             SettingsReader = settingsOf,
@@ -2171,9 +2175,10 @@ public sealed partial class SecondSkinService
         IReadOnlyList<string>? metModels, int? invisibleGlassesSet, string outputRoot,
         IReadOnlySet<string> hostedPackRoots,
         int? emperorRingVariant, int? invisibleGlassesVariant, bool earringsShown,
-        out List<(HostAccessory Host, string By)> claimedCarriersOut)
+        out List<(HostAccessory Host, string By)> claimedCarriersOut,
+        IReadOnlySet<string>? hiddenAccessories = null, IReadOnlyDictionary<string, bool?>? heldSlots = null)
     {
-        return new HostChooser(this, cutCode, equipCode, wearerCode, equipped, metModels, invisibleGlassesSet, outputRoot, hostedPackRoots, emperorRingVariant, invisibleGlassesVariant, earringsShown).Run(out claimedCarriersOut);
+        return new HostChooser(this, cutCode, equipCode, wearerCode, equipped, metModels, invisibleGlassesSet, outputRoot, hostedPackRoots, emperorRingVariant, invisibleGlassesVariant, earringsShown, hiddenAccessories, heldSlots).Run(out claimedCarriersOut);
     }
 
 }
