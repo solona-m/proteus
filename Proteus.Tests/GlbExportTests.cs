@@ -230,13 +230,14 @@ public sealed partial class GlbExportTests : IDisposable
         var output = Out();
         File.WriteAllBytes(output, [1, 2, 3]);
         var r = Run(Pack(Coloured()), output,
-                    GlbLimits.Default with { SceneFault = () => new NullReferenceException("evil\u001b[31mtext") });
+                    GlbLimits.Default with { SceneFault = () => new NullReferenceException("evil\u001b[31m\u202Etext\u2028x\u0085y") });
         Assert.Equal(1, r.Code);
         Assert.Equal("", r.Stdout);
         Assert.Equal([1, 2, 3], File.ReadAllBytes(output));
         Assert.Equal(["out.glb", "pack.pmp"], Directory.GetFiles(dir).Select(f => Path.GetFileName(f)!).Order().ToArray());
-        Assert.DoesNotContain('\u001b', r.Stderr);
-        Assert.Contains("evil?[31mtext", r.Stderr);
+        foreach (char c in "\u001b\u202E\u2028\u0085") Assert.DoesNotContain(c, r.Stderr);
+        Assert.Contains("evil?[31m?text?x?y", r.Stderr);
+        Assert.Equal("a\nb", RefitCli::Proteus.Refit.Glb.GlbCommand.Sanitize("a\nb"));
     }
 
     // [EDGE-glb-export-1]
@@ -935,6 +936,8 @@ public sealed partial class GlbExportTests : IDisposable
         var starved = Run(pack, Out("starved.glb"), GlbLimits.Default with { MaxInflatedBytes = small });
         Assert.Equal(0, starved.Code);
         Assert.Equal(0, starved.Glb.ImageCount);
+        Assert.Equal(1f, BaseFactor(starved.Glb.Materials[0]), 3);   // the material was read: its red row, not the grey fallback
+        Assert.Equal(0f, starved.Glb.Materials[0].GetProperty("pbrMetallicRoughness").GetProperty("baseColorFactor")[1].GetSingle(), 3);
 
         // Models past the cap (in sorted order) are left out.
         var three = Coloured()
