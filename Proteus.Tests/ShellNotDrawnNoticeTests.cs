@@ -148,12 +148,13 @@ public class ShellNotDrawnNoticeTests
     [Trait("Plan", "AC-issue-sweep-d-12")]
     public void Carrier_hosts_use_carrier_wording()
     {
-        // [AC-issue-sweep-d-12] Proteus's own invisible carriers: the ring, bracelets, necklace, and the glasses.
+        // [AC-issue-sweep-d-12] Proteus's own invisible carriers: the ring, bracelets, necklace, earrings
+        // ([AC-earring-native-hosts-3]) and the glasses.
         Assert.True(IsCarrierHost("chara/accessory/a0053/model/c0101a0053_rir.mdl", null));
         Assert.True(IsCarrierHost("chara/accessory/a0053/model/c0101a0053_ril.mdl", null));
         Assert.True(IsCarrierHost("chara/accessory/a0053/model/c0101a0053_wrs.mdl", null));
         Assert.True(IsCarrierHost("chara/accessory/a0053/model/c0101a0053_nek.mdl", null));
-        Assert.False(IsCarrierHost("chara/accessory/a0053/model/c0101a0053_ear.mdl", null));
+        Assert.True(IsCarrierHost("chara/accessory/a0053/model/c0101a0053_ear.mdl", null));
         Assert.False(IsCarrierHost("chara/accessory/a0211/model/c0201a0211_rir.mdl", null));
         Assert.True(IsCarrierHost("chara/equipment/e5521/model/c0101e5521_met.mdl", 5521));
         Assert.False(IsCarrierHost("chara/equipment/e5521/model/c0101e5521_met.mdl", null));

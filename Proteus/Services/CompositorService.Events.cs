@@ -627,16 +627,18 @@ public partial class CompositorService
                 var metModels = EquippedMetModelsFromModels(modelPaths, InvisibleGlasses.FacewearModelSets(Plugin.DataManager));
                 var bare = BareBodyModelsFromModels(modelPaths);
                 var humanParts = HumanPartModelsFromModels(modelPaths);
+                var headGear = HeadGearModelsFromModels(modelPaths, InvisibleGlasses.FacewearModelSets(Plugin.DataManager));
                 _equippedPartModels = equipped;
                 _equippedAccessoryModels = accessories;
                 NoteAccessoryWalk();
                 _equippedMetModels = metModels;
+                _equippedHeadModels = headGear;
                 _bareBodyModels = bare;
                 _humanPartModels = humanParts;
                 NoteHairChange();
                 // Framework thread (this is the redraw hook), so the owner can be read inline.
                 UpdateDrawnRaceCode(modelPaths, Plugin.ObjectTable.LocalPlayer?.Name.TextValue);
-                var sig = EquipSignature(equipped, accessories, metModels, bare, humanParts);
+                var sig = EquipSignature(equipped, accessories, metModels, bare, humanParts, headGear);
                 equipChanged = _lastEquipSignature != null && !string.Equals(_lastEquipSignature, sig, StringComparison.Ordinal);
                 _lastEquipSignature = sig;
             }

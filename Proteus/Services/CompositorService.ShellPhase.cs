@@ -292,13 +292,57 @@ public partial class CompositorService
                     run.compositor.log.Debug("[Proteus] second skin: live host-variant and EQP read could not run ({0}) — "
                             + "treating every body slot as drawn", ex.GetType().Name);
                 }
+                if (!liveRead) EarringsShownBecause("the live read could not run");
                 hiddenParts = liveRead ? ReadHiddenParts(metaBlob) : null;
+            }
+
+            /// <summary>Earrings count as shown because EQP could not be read: said once per reason, not every composite.</summary>
+            private void EarringsShownBecause(string reason)
+            {
+                if (SecondSkinService.LogLineChanged(ref run.compositor.lastEarringEqpLog, "unread:" + reason))
+                    run.compositor.log.Information("[Proteus] second skin: EQP could not be read ({0}) — earrings count as "
+                                  + "shown", reason);
+            }
+
+            /// <summary>
+            /// Whether the drawn hat hides earrings for this wearer (see <see cref="EqpVisibility.EarringsHidden"/>), logged
+            /// on its own line once per change. The head set is the drawn Head item, never facewear; an empty or
+            /// /displayhead-hidden head slot draws set 0. The race is the drawn race or Glamourer's face code, never the body
+            /// code.
+            /// </summary>
+            private bool EarringsHiddenByHat(IReadOnlyDictionary<(int Set, byte Slot), ulong> overrides, byte[]? vanilla)
+            {
+                int headSet = slotVariants?.FirstOrDefault(s => s.Suffix == "met" && !s.Glasses) is { SetId: > 0 } head
+                    ? head.SetId : 0;
+                var wearer = EqpVisibility.EarringWearerCode(run.compositor._drawnRaceCode, run.compositor._glamourerFaceCode);
+                bool earUnknown = false;
+                bool earHidden = EqpVisibility.EarringsHidden(headSet, wearer, (set, slot) =>
+                {
+                    if (EqpVisibility.Entry(set, slot, overrides, vanilla) is { } e) return e;
+                    earUnknown = true;
+                    return ulong.MaxValue;   // unknown reads as "shows everything"
+                });
+                if (earUnknown)
+                {
+                    EarringsShownBecause("the vanilla EQP table is unreadable");
+                    return false;
+                }
+                var now = earHidden ? $"hidden:{headSet}:{wearer}" : "shown";
+                var before = System.Threading.Interlocked.Exchange(ref run.compositor.lastEarringEqpLog, now);
+                if (earHidden && before != now)
+                    run.compositor.log.Information("[Proteus] second skin: EQP hides earrings (head e{0:D4}, race c{1}) — "
+                                  + "no earring host", headSet, wearer ?? "?");
+                else if (!earHidden && before != null && before != now)
+                    run.compositor.log.Information("[Proteus] second skin: earrings shown (head e{0:D4}, race c{1}) — the "
+                                  + "earring can host again", headSet, wearer ?? "?");
+                return earHidden;
             }
 
             /// <summary>
             /// The body slots the worn gear's EQP hides (see <see cref="EqpVisibility"/>): a top shipping its own legs still
-            /// has the pants model loaded, and a shell cut from it lies over the top's legs. Null, hiding nothing, when the
-            /// override blob cannot be read: a misread must never cost the character a limb.
+            /// has the pants model loaded, and a shell cut from it lies over the top's legs. Plus "ear" when the hat hides
+            /// earrings, so no earring hosts pieces nobody would see. Null, hiding nothing, when the override blob cannot be
+            /// read: a misread must never cost the character a limb (or a host).
             /// </summary>
             private HashSet<string>? ReadHiddenParts(string? metaBlob)
             {
@@ -309,6 +353,7 @@ public partial class CompositorService
                         // PenumbraBridge has already logged why (unavailable, or the IPC threw).
                         run.compositor.log.Information("[Proteus] second skin: Penumbra returned no meta manipulations — "
                                       + "treating every body slot as drawn");
+                        EarringsShownBecause("Penumbra returned no meta manipulations");
                         return null;
                     }
                     var overrides = EqpVisibility.ParsePenumbraEqp(metaBlob);
@@ -316,6 +361,7 @@ public partial class CompositorService
                     {
                         run.compositor.log.Information("[Proteus] second skin: Penumbra's EQP overrides are in a form "
                                       + "Proteus does not read — treating every body slot as drawn");
+                        EarringsShownBecause("Penumbra's EQP overrides are in a form Proteus does not read");
                         return null;
                     }
                     int SetOf(string part)
@@ -340,11 +386,14 @@ public partial class CompositorService
                         run.compositor.log.Information("[Proteus] second skin: EQP hides [{0}] (top e{1:D4}, legs e{2:D4}) — "
                                       + "no shell is cut from those slots",
                             string.Join(", ", hidden.OrderBy(p => p, StringComparer.Ordinal)), top, dwn);
+                    // Only now, after the body-slot line (which lists body slots only): the earring, on its own line.
+                    if (EarringsHiddenByHat(overrides, vanilla)) hidden.Add("ear");
                     return hidden;
                 }
                 catch (Exception ex)
                 {
                     run.compositor.log.Warning(ex, "[Proteus] second skin: EQP visibility read failed — treating every body slot as drawn");
+                    EarringsShownBecause("the EQP visibility read failed");
                     return null;
                 }
             }

@@ -297,7 +297,7 @@ public class Configuration : IPluginConfiguration
 
     /// <summary>
     /// Which accessory slots hold an invisible "Emperor's New" piece that PROTEUS equipped: a comma-joined set of
-    /// "rir", "ril", "wrs", "nek", or null. The name is stale but renaming would lose this ownership record, which is
+    /// "rir", "ril", "wrs", "nek", "ear", or null. The name is stale but renaming would lose this ownership record, which is
     /// the only thing separating our piece from one the player wears by choice.
     /// </summary>
     public string? InjectedRingSlot { get; set; }

@@ -15,11 +15,48 @@ internal static class ShellHostAllocation
     /// <param name="Carrier">An invisible carrier (no base model), whose EQDP is ours to rewrite.</param>
     /// <param name="FacewearCarrier">The facewear carrier (the invisible glasses, or a degenerate pair).</param>
     /// <param name="EffectCarrier">An accessory carrier whose IMC entry may carry an item effect.</param>
-    internal readonly record struct Host(int Capacity, bool Carrier, bool FacewearCarrier, bool EffectCarrier);
+    /// <param name="NativeOnly">A worn accessory loading at the wearer's own race but not in the cut code: it may carry
+    /// only a native surface of its own load code (see <see cref="MayCarry"/>), never the body.</param>
+    /// <param name="LoadCode">The race code a worn (append) host's model loads at; null for a carrier.</param>
+    /// <param name="Earring">The earring slot: native pieces try it first; the body reaches it last (by list order).</param>
+    internal readonly record struct Host(int Capacity, bool Carrier, bool FacewearCarrier, bool EffectCarrier,
+                                         bool NativeOnly = false, string? LoadCode = null, bool Earring = false);
 
     /// <param name="CarrierOnly">Must be published with no race deform (every surface but the body).</param>
     /// <param name="Face">A face surface (the face material).</param>
-    internal readonly record struct Surface(bool CarrierOnly, bool Face);
+    /// <param name="NativeCode">A native (race-specific) surface's race code; null for every other surface.</param>
+    internal readonly record struct Surface(bool CarrierOnly, bool Face, string? NativeCode = null);
+
+    /// <summary>
+    /// The ONE eligibility rule for layers and pieces alike. A carrier-only surface needs a carrier (its EQDP is ours to
+    /// rewrite), or a worn host already loading at exactly that native surface's race code (the game asked for that code,
+    /// so its EQDP already says the model is there: nothing is deformed). Any other surface goes anywhere but a
+    /// native-only host, which would race-size it wrong.
+    /// </summary>
+    internal static bool MayCarry(Host h, Surface s)
+        => s.CarrierOnly
+            ? h.Carrier || (s.NativeCode is { } nc && h.LoadCode is { } lc
+                            && string.Equals(nc, lc, StringComparison.OrdinalIgnoreCase))
+            : !h.NativeOnly;
+
+    /// <summary>
+    /// A chooser host as the allocator sees it, shared by <c>ShellSetBuild</c> and the tests so the mapping is tested by
+    /// behaviour. A host with no base model is a carrier; only an accessory carrier may carry an item effect.
+    /// </summary>
+    internal static Host HostFor(int baseMatCount, bool hasBaseModel, string slot, string tree, char prefix,
+                                 string? modelPath, bool nativeOnly)
+        => new(Capacity: SecondSkinWriter.MaxMaterials - baseMatCount,
+               Carrier: !hasBaseModel,
+               FacewearCarrier: !hasBaseModel && slot == "met" && tree == "equipment",
+               EffectCarrier: EffectHostPlanner.CanHostEffectOnly(hasBaseModel, prefix),
+               NativeOnly: nativeOnly,
+               LoadCode: hasBaseModel && modelPath != null ? PenumbraManipulations.PathCharCode(modelPath) : null,
+               Earring: slot == "ear");
+
+    /// <summary>A resolved surface as the allocator sees it.</summary>
+    internal static Surface SurfaceFor(ShellSurfaceKey key)
+        => new(CarrierOnly: key.RequiresNativeHost, Face: key.Kind == ShellSurfaceKind.Face,
+               NativeCode: key.Kind == ShellSurfaceKind.Native ? key.Id : null);
 
     /// <param name="Surface">Index into the surfaces.</param>
     /// <param name="EffectOnly">Only an effect, no geometry: an invisible accessory carrier only.</param>
@@ -72,8 +109,9 @@ internal static class ShellHostAllocation
 
         bool otherHost = false;
         for (int i = 0; i < hosts.Count; i++)
-            if (i != g && hosts[i].Capacity > 0) { otherHost = true; break; }
-        // A face overlay never costs the whole body look: with nothing else to carry it, the body keeps the glasses.
+            if (i != g && hosts[i].Capacity > 0 && !hosts[i].NativeOnly) { otherHost = true; break; }
+        // A face overlay never costs the whole body look: with nothing else to carry it, the body keeps the glasses. A
+        // native-only host cannot carry the body, so it does not count.
         if (!otherHost) return null;
 
         for (int surf = 0; surf < surfaces.Count; surf++)
@@ -183,8 +221,8 @@ internal static class ShellHostAllocation
             for (int i = 0; i < hosts.Count; i++)
             {
                 if (s.Remaining[i] <= 0) continue;
-                // Only a carrier's EQDP may be rewritten, so only a carrier can publish a native surface undeformed.
-                if (carrierOnly && !hosts[i].Carrier) continue;
+                // Only a carrier (or a worn host already at that native race) publishes a native surface undeformed.
+                if (!MayCarry(hosts[i], surfaces[surfIdx])) continue;
                 // Already taken by ANOTHER SURFACE. Identity, not cut-code equality: a host is built from exactly one surface's
                 // sources, so sharing it would replace the first surface's geometry.
                 if (s.HostClaim[i] is { } claimed && claimed != surfIdx) continue;
@@ -231,22 +269,28 @@ internal static class ShellHostAllocation
         for (int u = 0; u < units.Count; u++)
         {
             int surfIdx = units[u].Surface;
-            bool carrierOnly = surfaces[surfIdx].CarrierOnly;
             // An effect's IMC entry is only ours to write on an invisible ACCESSORY carrier (see EffectHostPlanner), so its
             // placeholder goes nowhere else: on a worn ring it would rewrite the player's item for nothing visible.
             bool effectOnly = units[u].EffectOnly;
             // A piece with real geometry AND an effect tries the carriers first, so its effect has a host that can carry
             // it; it may still fall back to a worn item, where only its geometry is placed.
-            var order = Enumerable.Range(0, hosts.Count);
+            // A race-specific (native) piece tries the earring first, like the glasses for a face; everything else keeps
+            // list order, where the earring sits last. Both sorts are stable.
+            bool native = surfaces[surfIdx].NativeCode != null;
+            IEnumerable<int> order = Enumerable.Range(0, hosts.Count);
             if (units[u].CarriesEffect && !effectOnly)
-                order = order.OrderBy(h => hosts[h].EffectCarrier ? 0 : 1);
+                order = native
+                    ? order.OrderBy(h => hosts[h].EffectCarrier ? 0 : 1).ThenBy(h => hosts[h].Earring ? 0 : 1)
+                    : order.OrderBy(h => hosts[h].EffectCarrier ? 0 : 1);
+            else if (native)
+                order = order.OrderBy(h => hosts[h].Earring ? 0 : 1);
             int chosen = -1;
             foreach (var h in order)
             {
                 if (Budget(s, surfIdx) <= 0) break;
                 if (s.Remaining[h] <= 0) continue;
-                // Only a carrier's EQDP may be rewritten, so only a carrier can publish a natively-authored piece undeformed.
-                if (carrierOnly && !hosts[h].Carrier) continue;
+                // Only a carrier (or a worn host already at that native race) publishes a natively-authored piece undeformed.
+                if (!MayCarry(hosts[h], surfaces[surfIdx])) continue;
                 if (effectOnly && !hosts[h].EffectCarrier) continue;
                 if (s.HostClaim[h] is { } claimed && claimed != surfIdx) continue;
                 chosen = h;

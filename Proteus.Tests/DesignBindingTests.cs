@@ -1446,6 +1446,20 @@ public class DesignBindingTests
         Assert.True(Matches(OurAccessories(design, "RFinger"), worn));
     }
 
+    // The earring carrier borrows the Ears slot the same way: the player's own earrings there stop deciding the match,
+    // and a design whose Ears slot we don't hold is untouched.
+    [Fact]
+    [Trait("Plan", "AC-earring-native-hosts-3")]
+    public void StripCarriers_BorrowedEarsSlotIsIgnored()
+    {
+        var design = Design(("Head", 1, true), ("Body", 2, true), ("Hands", 3, true), ("Ears", 6139, true));
+        var worn   = State(("Head", 1), ("Body", 2), ("Hands", 3), ("Ears", CarrierRing));
+
+        Assert.False(Matches(design, worn));
+        Assert.True(Matches(OurAccessories(design, "Ears"), worn));
+        Assert.False(Matches(OurAccessories(design, "RFinger"), worn));
+    }
+
     // Only the slots we actually hold are retired: a ring in the other hand still decides the match.
     [Fact]
     public void StripCarriers_LeavesAccessorySlotsWeDoNotHold()

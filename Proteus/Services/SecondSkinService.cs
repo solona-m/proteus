@@ -263,6 +263,9 @@ public sealed partial class SecondSkinService
     private string? lastFacewearHoldLog, lastFacewearDisplacedLog, lastFacewearGuardLog, lastFacewearUnbuiltLog,
                     lastFacewearRestWaitLog;
 
+    /// <summary>The last "the hat hides earrings, no earring host" line, so it logs once per change.</summary>
+    private string? lastEarringHiddenLog;
+
     /// <summary>Store <paramref name="outcome"/> for <paramref name="hostKey"/>; true when it differs from the last one.</summary>
     internal static bool OutcomeChanged(Dictionary<string, string> byHost, object gate, string hostKey, string outcome)
     {
@@ -2133,22 +2136,44 @@ public sealed partial class SecondSkinService
         // Where BaseModel was read from on disk, for an APPEND host: the file of the mod that supplies the worn item, so
         // Studio can say that mod is worn although the game draws our merged copy. Null for carriers and for an item
         // read from the game's own data.
-        string? BaseDisk = null);
+        string? BaseDisk = null,
+        // A worn item loading at the wearer's own race but not in the cut code: it carries that race's native pieces
+        // only, never the body (see ShellHostAllocation.MayCarry).
+        bool NativeOnly = false);
 
     /// <summary>
-    /// Every model the shell can be hosted on, in FILL priority (policy in the method body); a host holds up to
-    /// <c>MaxMaterials - BaseMatCount</c> layers. <paramref name="cutCode"/> is the race code the shell geometry is in;
-    /// a CARRIER may load under another code, a worn item may not. <paramref name="equipCode"/> predicts where our
-    /// not-yet-loaded injected glasses will appear.
+    /// The model paths the model-code vote counts: worn parts, accessories and head models. NEVER the Emperor's pieces
+    /// (our hosts resolve to our own output, so reading their race code is a feedback loop), and never the earring,
+    /// which was never in the vote: counting it could flip a tie and so the cut code of the whole body shell.
+    /// </summary>
+    internal static IEnumerable<string> ModelVotePaths(IReadOnlyDictionary<string, string>? parts,
+        IReadOnlyDictionary<string, string>? accessories, IReadOnlyList<string>? metModels)
+        => (parts?.Values ?? Enumerable.Empty<string>())
+            .Concat(accessories?.Where(kv => kv.Key != "ear").Select(kv => kv.Value) ?? Enumerable.Empty<string>())
+            .Concat(metModels ?? Enumerable.Empty<string>())
+            .Where(pth => !pth.Contains($"a{InvisibleRing.EmperorSetId:D4}", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The surfaces of the pieces no host could take, counted, for the log ("Body ×1, Native:0801 ×2").</summary>
+    internal static string UnplacedSummary(IEnumerable<ShellSurfaceKey> keys)
+        => string.Join(", ", keys.GroupBy(k => k.ToString(), StringComparer.Ordinal)
+            .OrderBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => $"{g.Key} ×{g.Count()}"));
+
+    /// <summary>
+    /// Every model the shell can be hosted on, in FILL priority (see <see cref="ShellHostPolicy.Order"/>); a host holds
+    /// up to <c>MaxMaterials - BaseMatCount</c> layers. <paramref name="cutCode"/> is the race code the shell geometry is
+    /// in; a CARRIER may load under another code, a worn item carries the body only in the cut code and native pieces
+    /// only at the wearer's own race. <paramref name="equipCode"/> predicts where our not-yet-loaded injected glasses
+    /// will appear. <paramref name="earringsShown"/> false (the hat hides earrings) offers no earring host at all.
     /// </summary>
     private List<HostAccessory> ChooseHosts(string cutCode, string equipCode, string wearerCode,
         IReadOnlyDictionary<string, string>? equipped,
         IReadOnlyList<string>? metModels, int? invisibleGlassesSet, string outputRoot,
         IReadOnlySet<string> hostedPackRoots,
-        int? emperorRingVariant, int? invisibleGlassesVariant,
+        int? emperorRingVariant, int? invisibleGlassesVariant, bool earringsShown,
         out List<(HostAccessory Host, string By)> claimedCarriersOut)
     {
-        return new HostChooser(this, cutCode, equipCode, wearerCode, equipped, metModels, invisibleGlassesSet, outputRoot, hostedPackRoots, emperorRingVariant, invisibleGlassesVariant).Run(out claimedCarriersOut);
+        return new HostChooser(this, cutCode, equipCode, wearerCode, equipped, metModels, invisibleGlassesSet, outputRoot, hostedPackRoots, emperorRingVariant, invisibleGlassesVariant, earringsShown).Run(out claimedCarriersOut);
     }
 
 }

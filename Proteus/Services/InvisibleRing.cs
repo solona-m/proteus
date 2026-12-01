@@ -23,8 +23,10 @@ public static class InvisibleRing
     private const uint RingSlotCategory = 12;
 
     /// <summary>
-    /// The accessory slots an invisible carrier can be injected into, in the order the host chooser should
-    /// try them, with the EquipSlotCategory row that names each in the Item sheet. Both rings are RFinger (12).
+    /// The accessory slots an invisible carrier can be injected into, in slot order, with the EquipSlotCategory row
+    /// that names each in the Item sheet. Both rings are RFinger (12). The earring (The Emperor's New Earrings, also
+    /// a0053) is last: the body reaches it only after the others, while race-specific pieces try it first (see
+    /// <see cref="Services.ShellHostPolicy.Order"/> and <c>ShellHostAllocation.PlaceContent</c>).
     /// </summary>
     public static readonly (string Slot, string EqdpSlot, uint Category)[] CarrierSlots =
     {
@@ -32,6 +34,7 @@ public static class InvisibleRing
         ("ril", "LFinger", 12),
         ("wrs", "Wrists",  11),
         ("nek", "Neck",    10),
+        ("ear", "Ears",     9),
     };
 
     private static readonly object Gate = new();

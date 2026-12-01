@@ -915,7 +915,9 @@ public partial class CompositorService
         IReadOnlyDictionary<string, string>? models, IReadOnlyDictionary<string, string>? accessories = null,
         IReadOnlyList<string>? metModels = null, IReadOnlyDictionary<string, string>? bareBody = null,
         // The character's own face/hair/tail/ear models: a shell can be cut from them, so a change must invalidate it.
-        IReadOnlyList<string>? humanParts = null)
+        IReadOnlyList<string>? humanParts = null,
+        // The drawn hat(s): a hat's EQP decides whether earrings show, and so whether the earring may host.
+        IReadOnlyList<string>? headGear = null)
     {
         // Only while we equipped the pair: the carrier's model file is shared by every variant of its set, so a player's
         // own pair of that set must count as a change, or the shell stays redirected onto it and it renders invisible.
@@ -924,6 +926,19 @@ public partial class CompositorService
             => modelPath.Contains($"a{InvisibleRing.EmperorSetId:D4}", StringComparison.OrdinalIgnoreCase)
             || (glassesSet is int gs && modelPath.Contains($"e{gs:D4}", StringComparison.OrdinalIgnoreCase));
 
+        return EquipSignatureOf(models, accessories, metModels, bareBody, humanParts, headGear, IsOurCarrier);
+    }
+
+    /// <summary>
+    /// The equip signature from its parts (see <see cref="EquipSignature"/>), static so it can be tested. Our own carriers
+    /// (<paramref name="isOurCarrier"/>) never count: injecting one must not recomposite.
+    /// </summary>
+    internal static string EquipSignatureOf(
+        IReadOnlyDictionary<string, string>? models, IReadOnlyDictionary<string, string>? accessories,
+        IReadOnlyList<string>? metModels, IReadOnlyDictionary<string, string>? bareBody,
+        IReadOnlyList<string>? humanParts, IReadOnlyList<string>? headGear, Func<string, bool> isOurCarrier)
+    {
+        bool IsOurCarrier(string modelPath) => isOurCarrier(modelPath);
         return string.Join("|",
             (models ?? new Dictionary<string, string>()).Concat(accessories ?? new Dictionary<string, string>())
             .Where(kv => !IsOurCarrier(kv.Value))
@@ -933,7 +948,8 @@ public partial class CompositorService
             .Concat((bareBody ?? new Dictionary<string, string>())
                 .OrderBy(kv => kv.Key, StringComparer.Ordinal)
                 .Select(kv => $"bare:{kv.Key}={kv.Value}"))
-            .Concat((humanParts ?? []).Select(p => $"human={p}")));
+            .Concat((humanParts ?? []).Select(p => $"human={p}"))
+            .Concat((headGear ?? []).Where(p => !IsOurCarrier(p)).Select(p => $"head={p}")));
     }
 
     private static string? BodyTypeKey(HashSet<string> snapshot)
