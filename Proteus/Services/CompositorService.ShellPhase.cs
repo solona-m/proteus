@@ -315,6 +315,7 @@ public partial class CompositorService
                 int headSet = slotVariants?.FirstOrDefault(s => s.Suffix == "met" && !s.Glasses) is { SetId: > 0 } head
                     ? head.SetId : 0;
                 var wearer = EqpVisibility.EarringWearerCode(run.compositor._drawnRaceCode, run.compositor._glamourerFaceCode);
+                var race = wearer?.TrimStart('c', 'C') ?? "?";   // the face code carries a "c"; the drawn code does not
                 bool earUnknown = false;
                 bool earHidden = EqpVisibility.EarringsHidden(headSet, wearer, (set, slot) =>
                 {
@@ -331,10 +332,10 @@ public partial class CompositorService
                 var before = System.Threading.Interlocked.Exchange(ref run.compositor.lastEarringEqpLog, now);
                 if (earHidden && before != now)
                     run.compositor.log.Information("[Proteus] second skin: EQP hides earrings (head e{0:D4}, race c{1}) — "
-                                  + "no earring host", headSet, wearer ?? "?");
-                else if (!earHidden && before != null && before != now)
+                                  + "no earring host", headSet, race);
+                else if (!earHidden && before != null && before.StartsWith("hidden:", StringComparison.Ordinal))
                     run.compositor.log.Information("[Proteus] second skin: earrings shown (head e{0:D4}, race c{1}) — the "
-                                  + "earring can host again", headSet, wearer ?? "?");
+                                  + "earring can host again", headSet, race);
                 return earHidden;
             }
 
