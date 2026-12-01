@@ -410,16 +410,16 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
     private static readonly string[] CensusPacks =
     [
         LocalData.DeiGratiaPack, LocalData.StarlightLingeriePack, LocalData.FireworksPack, LocalData.FrayedPack,
-        LocalData.JeanJacketPack,
+        LocalData.JeanJacketPack, LocalData.CristalSitePack,
     ];
 
-    // [AC-158-glb-blend-alpha-6] [AC-158-glb-blend-alpha-4]
+    // [AC-158-glb-blend-alpha-6] [AC-158-glb-blend-alpha-4] [EDGE-glb-legacy-sheer-8]
     [LocalDataFact(LocalData.DeiGratiaPack, LocalData.StarlightLingeriePack, LocalData.FireworksPack, LocalData.FrayedPack,
-                   LocalData.JeanJacketPack)]
+                   LocalData.JeanJacketPack, LocalData.CristalSitePack)]
     public void GlbLocal_AlphaModeCensus()
     {
         var loader = new TextureLoader(Substitute.For<IDataManager>(), Substitute.For<IPluginLog>());
-        int checkedMaterials = 0, flaggedCharacter = 0, sheerBlend = 0, cutMask = 0;
+        int checkedMaterials = 0, flaggedBlend = 0, flaggedLegacy = 0, sheerBlend = 0, cutMask = 0;
         foreach (var need in CensusPacks)
         {
             using var view = GlbPackView.Open(LocalData.Path(need), null, GlbLimits.Default);
@@ -449,12 +449,12 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
                     uint flags = GearMaterialWriter.ShaderFlags(mtrl) ?? 0;
                     bool flagged = (flags & 0x10) != 0;
                     float t = header.AlphaThreshold is { } v && float.IsFinite(v) ? v : 0f;
-                    bool character = shader == "character.shpk";
+                    bool blendShader = shader is "character.shpk" or "characterlegacy.shpk";   // the blend-divide shaders
 
                     // The sheer share, measured as the baker does: the pack's normal at its own resolution, divided by t.
                     double sheerShare = -1;
                     bool sheerEnough = false;
-                    if (character && flagged && t > 0f && TextureLoader.ParseMtrlBytes(mtrl).Normal is { } np
+                    if (blendShader && flagged && t > 0f && TextureLoader.ParseMtrlBytes(mtrl).Normal is { } np
                         && view.ReadGameFile(np) is { } nb && loader.LoadTexBytesAsRgba(nb, "n") is { } n)
                     {
                         var (sheer, drawn) = GlbMaterialBaker.SheerCounts(n.rgba, n.width, n.height, t);
@@ -467,12 +467,13 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
                     checkedMaterials++;
 
                     if (baked.Alpha == GlbAlpha.Blend)
-                        Assert.True((character && flagged && t > 0f && sheerEnough)
-                                    || (!character && flagged && t >= 1f),
+                        Assert.True((blendShader && flagged && t > 0f && sheerEnough)
+                                    || (!blendShader && flagged && t >= 1f),
                                     $"unexpected BLEND: {shader} flags 0x{flags:X} t {t} sheer {sheerShare:P2}");
                     if (sheerShare >= 0 && baked.BaseColor != null && baked.Normal != null)
                     {
-                        flaggedCharacter++;
+                        flaggedBlend++;
+                        if (shader == "characterlegacy.shpk") flaggedLegacy++;
                         bool expectBlend = sheerEnough;
                         Assert.Equal(expectBlend ? GlbAlpha.Blend : GlbAlpha.Mask, baked.Alpha);
                         if (expectBlend) sheerBlend++;
@@ -487,7 +488,8 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
                 output.WriteLine($"  shared normal {normalPath}: {string.Join(", ", users)}");
         }
         Assert.True(checkedMaterials > 0);
-        Assert.True(flaggedCharacter > 0, "no transparency-flagged character.shpk material with a threshold was checked");
+        Assert.True(flaggedBlend > 0, "no transparency-flagged character/characterlegacy material with a threshold was checked");
+        Assert.True(flaggedLegacy > 0, "no transparency-flagged characterlegacy material was checked");
         Assert.True(sheerBlend > 0 && cutMask > 0, $"both outcomes must be exercised: {sheerBlend} BLEND, {cutMask} MASK");
     }
 
@@ -566,6 +568,30 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
         }
         Assert.True(dyedRed, "no garment material came out Dalamud Red");
         Assert.False(allWhite, "every garment material is near-white");
+    }
+
+    // [AC-glb-legacy-sheer-5]
+    [LocalDataFact(LocalData.CristalSitePack)]
+    public void GlbLocal_Cristal_LegacyTopSheer()
+    {
+        var loader = new TextureLoader(Substitute.For<IDataManager>(), Substitute.For<IPluginLog>());
+        using var view = GlbPackView.Open(LocalData.Path(LocalData.CristalSitePack), null, GlbLimits.Default);
+        const string top = "chara/equipment/e6087/material/v0001/mt_c0201e6087_top_a.mtrl";
+        Assert.Equal("characterlegacy.shpk", MatcapMaterial.ReadHeader(view.ReadGameFile(top)!)?.Shader.ToLowerInvariant());
+        var baked = GlbMaterialBaker.Bake(top, p => view.ReadGameFile(p), loader, Substitute.For<IDataManager>(),
+                                          new GlbBakeBudget(GlbLimits.Default), 2048, GlbLimits.Default);
+        Assert.Equal(GlbAlpha.Blend, baked.Alpha);
+        var img = StbImageSharp.ImageResult.FromMemory(baked.BaseColor!, StbImageSharp.ColorComponents.RedGreenBlueAlpha);
+        long sheer = 0, drawn = 0;
+        for (int p = 0; p < img.Width * img.Height; p++)
+        {
+            byte a = img.Data[p * 4 + 3];
+            if (a > 13) drawn++;
+            if (a > 13 && a < 242) sheer++;
+        }
+        output.WriteLine($"Cristal top: {drawn} drawn texels, {sheer} of them in between ({(double)sheer / Math.Max(1, drawn):P0})");
+        // The bug was the whole top cut away: most of what is drawn must be in between, not clear and not solid.
+        Assert.True(drawn > 0 && sheer * 2 >= drawn, $"only {sheer} of {drawn} drawn texels are sheer");
     }
 
     // [AC-glb-variant-dye-3]

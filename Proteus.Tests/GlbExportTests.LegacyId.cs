@@ -134,14 +134,27 @@ public sealed partial class GlbExportTests
         Assert.Equal(expected, pbr.GetProperty("roughnessFactor").GetSingle(), 2);
     }
 
-    // [EDGE-glb-legacy-id-9]
-    // The _id path leaves the alpha mode alone: D6's BLEND (flagged, t >= 1) on legacy is not demoted.
+    // [EDGE-glb-legacy-id-9] [EDGE-glb-legacy-sheer-3]
+    // A flagged legacy material at t = 1 takes the blend divide (glb-legacy-sheer); all-solid alpha has no sheer region,
+    // so it is cut at 0.5 like character.shpk; the alpha bytes are unchanged.
     [Fact]
-    public void Glb_Legacy_WithId_BinaryBlend_NotDemoted()
+    public void Glb_Legacy_WithId_BinaryBlend_Demoted()
     {
         var glb = Bake(Basic(Material(Legacy, rows: RedRow, threshold: 1f, flags: 0x10), FlatNormal(blue: 255), Flat(4, 4, 0, 255, 0)));
-        Assert.Equal("BLEND", Mode(glb));
+        Assert.Equal("MASK", Mode(glb));
+        Assert.Equal(0.5f, glb.Materials[0].TryGetProperty("alphaCutoff", out var cut) ? cut.GetSingle() : 0.5f, 3);
         Assert.Equal(255, Px(BaseImage(glb), 0).A);
+    }
+
+    // [AC-glb-legacy-sheer-1] [EDGE-glb-legacy-sheer-2]
+    [Fact]
+    public void Glb_Legacy_WithId_SheerBlend()
+    {
+        var glb = Bake(Basic(Material(Legacy, rows: RedRow, threshold: 0.5f, flags: 0x10), FlatNormal(blue: 100), Flat(4, 4, 0, 255, 0)));
+        Assert.Equal("BLEND", Mode(glb));
+        var p = Px(BaseImage(glb), 0);
+        Assert.Equal(200, p.A);
+        Near(255, p.R); Near(0, p.G); Near(0, p.B);
     }
 
     // [AC-glb-legacy-id-1]

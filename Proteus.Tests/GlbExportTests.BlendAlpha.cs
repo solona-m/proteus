@@ -38,22 +38,19 @@ public sealed partial class GlbExportTests
         for (int x = 0; x < 5; x++) { var p = Px(img, x); Near(255, p.R); Near(0, p.G); Near(0, p.B); }
     }
 
-    // [AC-158-glb-blend-alpha-4]
+    // [AC-158-glb-blend-alpha-4] [AC-glb-legacy-sheer-4] (characterlegacy blends too since glb-legacy-sheer)
     [Theory]
-    [InlineData("characterlegacy.shpk")]
     [InlineData("characterscroll.shpk")]
     [InlineData("characterglass.shpk")]
     public void Glb_TransparentOtherShaders_KeepMask(string shader)
     {
         var mtrl = shader switch
         {
-            "characterlegacy.shpk" => Material(shader, index: null, rows: RedRow, threshold: 0.5f, flags: 0x10),
             "characterglass.shpk" => Material(shader, diffuse: DiffuseTex, rows: RedRow, threshold: 0.5f, flags: 0x10),
             _ => Material(shader, rows: RedRow, threshold: 0.5f, flags: 0x10),
         };
         var pack = shader switch
         {
-            "characterlegacy.shpk" => Basic(mtrl, FlatNormal(blue: 100)),
             "characterglass.shpk" => Basic(mtrl, FlatNormal(blue: 100), null, Flat(4, 4, 10, 200, 30)),
             _ => Basic(mtrl, FlatNormal(blue: 100), Flat(4, 4, 0, 255, 0)),
         };
@@ -182,19 +179,110 @@ public sealed partial class GlbExportTests
         }
     }
 
-    // [AC-158-glb-blend-alpha-4] [EDGE-glb-legacy-id-9] (legacy here has no _id; Glb_Legacy_WithId_BinaryBlend_NotDemoted has the _id case)
-    // D6's own BLEND (a flagged non-character material at t >= 1) is not demoted, binary alpha or not.
-    [Theory]
-    [InlineData("characterglass.shpk")]
-    [InlineData("characterlegacy.shpk")]
-    public void Glb_TransparentOtherShaders_BinaryBlend_NotDemoted(string shader)
+    // [AC-158-glb-blend-alpha-4] [AC-glb-legacy-sheer-4]
+    // D6's own BLEND (a flagged glass material at t >= 1) is not demoted, binary alpha or not.
+    [Fact]
+    public void Glb_TransparentOtherShaders_BinaryBlend_NotDemoted()
     {
-        var glb = shader == "characterglass.shpk"
-            ? Bake(Basic(Material(shader, diffuse: DiffuseTex, rows: RedRow, threshold: 1f, flags: 0x10), FlatNormal(blue: 255),
-                         null, Flat(4, 4, 10, 200, 30)))
-            : Bake(Basic(Material(shader, index: null, rows: RedRow, threshold: 1f, flags: 0x10), FlatNormal(blue: 255)));
+        var glb = Bake(Basic(Material("characterglass.shpk", diffuse: DiffuseTex, rows: RedRow, threshold: 1f, flags: 0x10),
+                             FlatNormal(blue: 255), null, Flat(4, 4, 10, 200, 30)));
         Assert.Equal("BLEND", Mode(glb));
         Assert.Equal(255, Px(BaseImage(glb), 0).A);
+    }
+
+    // ---- characterlegacy.shpk (glb-legacy-sheer): the same blend divide as character.shpk ----
+
+    // [AC-glb-legacy-sheer-1] [EDGE-glb-legacy-sheer-1]
+    [Theory]
+    [InlineData(0x10u)]
+    [InlineData(0x1Cu)]
+    public void Glb_TransparentLegacy_BlendScaledAlpha(uint flags)
+    {
+        byte[] blues = [0, 64, 100, 128, 200];
+        var normal = Tex(5, 6, (x, y) => ((byte)128, (byte)128, y == 0 ? blues[x] : (byte)100, (byte)0));
+        var glb = Bake(Basic(Material("characterlegacy.shpk", index: null, rows: RedRow, threshold: 0.5f, flags: flags), normal));
+        Assert.Equal("BLEND", Mode(glb));
+        Assert.False(glb.Materials[0].TryGetProperty("alphaCutoff", out _));
+        var img = BaseImage(glb);
+        Assert.Equal(new byte[] { 0, 128, 200, 255, 255 }, Enumerable.Range(0, 5).Select(x => Px(img, x).A).ToArray());
+    }
+
+    // [AC-glb-legacy-sheer-2]
+    [Fact]
+    public void Glb_TransparentLegacy_SolidDemoted()
+    {
+        var glb = Bake(Basic(Material("characterlegacy.shpk", index: null, rows: RedRow, threshold: 0.5f, flags: 0x10),
+                             BlockNormal(30, 8, 255)));
+        Assert.Equal("MASK", Mode(glb));
+        Assert.Equal(0.5f, glb.Materials[0].TryGetProperty("alphaCutoff", out var cut) ? cut.GetSingle() : 0.5f, 3);
+        var img = BaseImage(glb);
+        Assert.Equal(200, Px(img, 15, 15).A);
+        Assert.Equal(255, Px(img, 0, 0).A);
+    }
+
+    // [AC-glb-legacy-sheer-3]
+    [Fact]
+    public void Glb_UnflaggedLegacy_KeepsD6()
+    {
+        var glb = Bake(Basic(Material("characterlegacy.shpk", index: null, rows: RedRow, threshold: 0.5f, flags: 0x1),
+                             FlatNormal(blue: 100)));
+        Assert.Equal("MASK", Mode(glb));
+        Assert.Equal(0.5f, glb.Materials[0].TryGetProperty("alphaCutoff", out var cut) ? cut.GetSingle() : 0.5f, 3);
+        Assert.Equal(100, Px(BaseImage(glb), 0).A);
+    }
+
+    // [EDGE-glb-legacy-sheer-3] [EDGE-glb-legacy-id-9] (the no-_id case; Glb_Legacy_WithId_BinaryBlend_Demoted has the _id one)
+    [Fact]
+    public void Glb_TransparentLegacy_BinaryBlend_Demoted()
+    {
+        var glb = Bake(Basic(Material("characterlegacy.shpk", index: null, rows: RedRow, threshold: 1f, flags: 0x10),
+                             FlatNormal(blue: 255)));
+        Assert.Equal("MASK", Mode(glb));
+        Assert.Equal(0.5f, glb.Materials[0].TryGetProperty("alphaCutoff", out var cut) ? cut.GetSingle() : 0.5f, 3);
+        Assert.Equal(255, Px(BaseImage(glb), 0).A);
+    }
+
+    // [EDGE-glb-legacy-sheer-4]
+    [Fact]
+    public void Glb_TransparentLegacy_SheerAtOne()
+    {
+        var glb = Bake(Basic(Material("characterlegacy.shpk", index: null, rows: RedRow, threshold: 1f, flags: 0x10),
+                             FlatNormal(blue: 100)));
+        Assert.Equal("BLEND", Mode(glb));
+        Assert.Equal(100, Px(BaseImage(glb), 0).A);
+    }
+
+    // [EDGE-glb-legacy-sheer-5]
+    [Fact]
+    public void Glb_TransparentLegacy_ZeroThreshold()
+    {
+        var glb = Bake(Basic(Material("characterlegacy.shpk", index: null, rows: RedRow, threshold: 0f, flags: 0x10),
+                             FlatNormal(blue: 100)));
+        Assert.Equal("MASK", Mode(glb));
+        Assert.Equal(0.004f, glb.Materials[0].GetProperty("alphaCutoff").GetSingle(), 3);
+        Assert.Equal(100, Px(BaseImage(glb), 0).A);
+    }
+
+    // [EDGE-glb-legacy-sheer-6]
+    [Fact]
+    public void Glb_TransparentLegacy_ShaderNameCase()
+    {
+        var glb = Bake(Basic(Material("CharacterLegacy.SHPK", index: null, rows: RedRow, threshold: 0.5f, flags: 0x10),
+                             FlatNormal(blue: 100)));
+        Assert.Equal("BLEND", Mode(glb));
+        Assert.Equal(200, Px(BaseImage(glb), 0).A);
+    }
+
+    // [EDGE-glb-legacy-sheer-7]
+    [Fact]
+    public void Glb_TransparentLegacy_NoTable_BlendScaled()
+    {
+        var mtrl = Material("characterlegacy.shpk", diffuse: DiffuseTex, tableBytes: 512, additional: 4, threshold: 0.5f, flags: 0x10);
+        var glb = Bake(Basic(mtrl, FlatNormal(blue: 100), null, Flat(4, 4, 10, 200, 30)));
+        Assert.Equal("BLEND", Mode(glb));
+        var p = Px(BaseImage(glb), 0);
+        Assert.Equal(200, p.A);
+        Near(10, p.R); Near(200, p.G); Near(30, p.B);
     }
 
     /// <summary>A raw RGBA normal (blue from <paramref name="blue"/>) for <see cref="GlbMaterialBaker.SheerCounts"/>.</summary>

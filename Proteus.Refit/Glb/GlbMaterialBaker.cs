@@ -241,7 +241,7 @@ internal static class GlbMaterialBaker
 
         bool textured = id != null || nrm != null || dif != null;
 
-        // Base colour (sRGB) with the normal's blue as alpha (divided, for a blending character.shpk material).
+        // Base colour (sRGB) with the normal's blue as alpha (divided, for a blending character/characterlegacy material).
         byte[]? basePng = null;
         var baseFactor = Vector4.One;
         if (textured)
@@ -319,12 +319,13 @@ internal static class GlbMaterialBaker
     /// MASK just under 1; t 0, absent or non-finite → OPAQUE, or with F a MASK cutting only fully clear texels. Without a
     /// normal map there is nothing to cut by: OPAQUE.
     /// <para/>
-    /// A character.shpk material with F and a finite t &gt; 0 blends instead (#158): the game's blending pixel shaders
-    /// (character.shpk disassembled, g_AlphaThreshold = g_MaterialParameter[0].w) write opacity
+    /// A character.shpk or characterlegacy.shpk material with F and a finite t &gt; 0 blends instead (#158,
+    /// glb-legacy-sheer): the game's blending pixel shaders (both disassembled, g_AlphaThreshold =
+    /// g_MaterialParameter[0].w, the same divide and alpha-test families in each) write opacity
     /// <c>t &gt; 0 ? saturate(a / t) : a</c> with a = normal blue × vertex alpha, discarding only near-zero dissolve texels.
     /// That mapping from F was inferred from Fireworks' own screenshot (sheer sleeves), not from the shader's selector
-    /// tables, and only character.shpk was measured, so every other shader keeps D6. The returned divisor is t: the
-    /// base alpha is <see cref="Opacity"/> of the resampled blue. Such a BLEND (character.shpk only) whose divided alpha
+    /// tables, and only those two shaders were measured, so characterscroll, characterglass and the rest keep D6. The
+    /// returned divisor is t: the base alpha is <see cref="Opacity"/> of the resampled blue. Such a BLEND whose divided alpha
     /// has no <see cref="Sheer"/> region is demoted to MASK at 0.5 after the bake: a cut looks the same there, and glTF
     /// viewers neither write depth for BLEND nor sort within a mesh. D6's own BLEND on other shaders is left as it was.
     /// </summary>
@@ -333,7 +334,7 @@ internal static class GlbMaterialBaker
     {
         if (!hasNormal) return (GlbAlpha.Opaque, 0.5f, null);
         float t = threshold is { } v && float.IsFinite(v) ? v : 0f;
-        if (shader == Character && transparency && t > 0f) return (GlbAlpha.Blend, 0.5f, t);
+        if (shader is Character or Legacy && transparency && t > 0f) return (GlbAlpha.Blend, 0.5f, t);
         if (t > 0f && t < 1f) return (GlbAlpha.Mask, t, null);
         if (t >= 1f) return transparency ? (GlbAlpha.Blend, 0.5f, null) : (GlbAlpha.Mask, MathF.Min(t, 1f) - 1f / 512f, null);
         return transparency ? (GlbAlpha.Mask, 0.004f, null) : (GlbAlpha.Opaque, 0.5f, null);
