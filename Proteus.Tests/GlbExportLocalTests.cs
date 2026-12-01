@@ -427,7 +427,7 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
             var counts = new Dictionary<GlbAlpha, int>();
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var budget = new GlbBakeBudget(GlbLimits.Default);
-            var normalUsers = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var normalUsers = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
             foreach (var model in view.Models)
             {
                 if (view.ReadGameFile(model.GamePath) is not { } mdl) continue;
@@ -441,7 +441,7 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
                     if (view.MaterialPath(model, name, edits) is not { } path || !seen.Add(path)
                         || view.ReadGameFile(path) is not { } mtrl || MatcapMaterial.ReadHeader(mtrl) is not { } header) continue;
                     if (TextureLoader.ParseMtrlBytes(mtrl).Normal is { } usedNormal)
-                        normalUsers[usedNormal] = normalUsers.GetValueOrDefault(usedNormal) + 1;
+                        (normalUsers.TryGetValue(usedNormal, out var users) ? users : normalUsers[usedNormal] = []).Add(path);
                     var baked = GlbMaterialBaker.Bake(path, p => view.ReadGameFile(p), loader, Substitute.For<IDataManager>(),
                                                       budget, 2048, GlbLimits.Default);
                     if (baked.Kind != GlbMaterialKind.Baked && baked.Kind != GlbMaterialKind.Fallback) continue;
@@ -453,11 +453,13 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
 
                     // The sheer share, measured as the baker does: the pack's normal at its own resolution, divided by t.
                     double sheerShare = -1;
+                    bool sheerEnough = false;
                     if (character && flagged && t > 0f && TextureLoader.ParseMtrlBytes(mtrl).Normal is { } np
                         && view.ReadGameFile(np) is { } nb && loader.LoadTexBytesAsRgba(nb, "n") is { } n)
                     {
                         var (sheer, drawn) = GlbMaterialBaker.SheerCounts(n.rgba, n.width, n.height, t);
                         sheerShare = drawn > 0 ? (double)sheer / drawn : 0;
+                        sheerEnough = GlbMaterialBaker.SheerEnough(sheer, drawn);
                     }
                     output.WriteLine($"{Path.GetFileName(LocalData.Path(need))}: {shader} flags 0x{flags:X} t {t} "
                                      + $"sheer {(sheerShare < 0 ? "n/a" : sheerShare.ToString("P2"))} -> {baked.Alpha}");
@@ -465,13 +467,13 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
                     checkedMaterials++;
 
                     if (baked.Alpha == GlbAlpha.Blend)
-                        Assert.True((character && flagged && t > 0f && sheerShare * 100 >= GlbMaterialBaker.SheerShare)
+                        Assert.True((character && flagged && t > 0f && sheerEnough)
                                     || (!character && flagged && t >= 1f),
                                     $"unexpected BLEND: {shader} flags 0x{flags:X} t {t} sheer {sheerShare:P2}");
                     if (sheerShare >= 0 && baked.BaseColor != null && baked.Normal != null)
                     {
                         flaggedCharacter++;
-                        bool expectBlend = sheerShare * 100 >= GlbMaterialBaker.SheerShare;
+                        bool expectBlend = sheerEnough;
                         Assert.Equal(expectBlend ? GlbAlpha.Blend : GlbAlpha.Mask, baked.Alpha);
                         if (expectBlend) sheerBlend++;
                         else { cutMask++; Assert.Equal(0.5f, baked.Cutoff, 3); }
@@ -480,7 +482,9 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
             }
             output.WriteLine($"{Path.GetFileName(LocalData.Path(need))}: "
                              + string.Join(", ", counts.Select(kv => $"{kv.Key} {kv.Value}"))
-                             + $"; normals shared by several materials: {normalUsers.Count(kv => kv.Value > 1)}");
+                             + $"; normals shared by several materials: {normalUsers.Count(kv => kv.Value.Count > 1)}");
+            foreach (var (normalPath, users) in normalUsers.Where(kv => kv.Value.Count > 1))
+                output.WriteLine($"  shared normal {normalPath}: {string.Join(", ", users)}");
         }
         Assert.True(checkedMaterials > 0);
         Assert.True(flaggedCharacter > 0, "no transparency-flagged character.shpk material with a threshold was checked");

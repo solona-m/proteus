@@ -184,6 +184,7 @@ internal static class GlbMaterialBaker
                 base0[p * 4] = d0[p * 4]; base0[p * 4 + 1] = d0[p * 4 + 1]; base0[p * 4 + 2] = d0[p * 4 + 2];
                 base0[p * 4 + 3] = alpha == GlbAlpha.Opaque || n0 == null ? (byte)255 : Opacity(n0[p * 4 + 2], divide);
             }
+            // A divisor exists only where AlphaMode saw a normal map, so normal is set here.
             if (divide is { } dv0 && alpha == GlbAlpha.Blend && !Sheer(normal!, dv0)) (alpha, cutoff) = (GlbAlpha.Mask, 0.5f);
             return new BakedMaterial(GlbMaterialKind.Baked, Png(base0, size0), Vector4.One, null, 0f, 0.8f,
                                      n0 != null ? Png(NormalMap(n0), size0) : null, null, Vector3.Zero, 1f,
@@ -248,6 +249,7 @@ internal static class GlbMaterialBaker
                 rgba[p * 4] = ToSrgb8(baseLinear[p].X); rgba[p * 4 + 1] = ToSrgb8(baseLinear[p].Y); rgba[p * 4 + 2] = ToSrgb8(baseLinear[p].Z);
                 rgba[p * 4 + 3] = alpha == GlbAlpha.Opaque || nrm == null ? (byte)255 : Opacity(nrm[p * 4 + 2], divide);
             }
+            // A divisor exists only where AlphaMode saw a normal map, so normal is set here.
             if (divide is { } dv1 && alpha == GlbAlpha.Blend && !Sheer(normal!, dv1)) (alpha, cutoff) = (GlbAlpha.Mask, 0.5f);
             basePng = Png(rgba, size);
         }
