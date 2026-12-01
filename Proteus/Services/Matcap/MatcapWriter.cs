@@ -309,6 +309,8 @@ internal static class MatcapWriter
                 // A hair port with a matcap is kept as it is (HairPortWriter.EditedBy): say so, since nothing else would
                 // until the hairstyle it was made from changes.
                 if (WritesHairPort(modRoot, req)) applied += " " + PortKeptText;
+                // Stamped only here, once nothing can roll the models back (ModelBackupOrder).
+                foreach (var m in written) ModelBackupOrder.NoteEdit(modRoot, BackupSubdir, m.Rel, m.SourceBytes, m.NewBytes);
                 return Outcome.Done(applied, [.. req.Models.Select(m => m.Rel), .. created]);
             }
             catch (Exception ex)
@@ -579,7 +581,7 @@ internal static class MatcapWriter
                     case UndoClass.AlreadyUndone: alreadyUndone.Add(g); break;
                     case UndoClass.Forget: case UndoClass.Remade: forget.Add(g); break;
                     case UndoClass.Keep: break;
-                    case UndoClass.LaterFeature: return Outcome.Refuse(CodeLaterFeature, ModelBackupOrder.BlockedMessage(later!));
+                    case UndoClass.LaterFeature: return Outcome.Refuse(CodeLaterFeature, ModelBackupOrder.BlockedMessage(later!.Value));
                     case UndoClass.Restore: restore.Add((g, backup!)); break;
                     default:
                         return Outcome.Refuse(CodeEdited, string.Format(ProteusLoc.Localize("Matcap.Refused.Edited.Fmt",
@@ -604,6 +606,7 @@ internal static class MatcapWriter
                 touched.Add(g);
             }
             var unretired = forget.Where(g => !Retire(modRoot, g)).ToList();
+            ModelBackupOrder.ForgetUndone(modRoot, BackupSubdir);
 
             var gone = new HashSet<string>(restore.Select(r => r.Rel).Concat(forget).Concat(alreadyUndone), StringComparer.OrdinalIgnoreCase);
             // Read again after the restores: a restored refit or port no longer names what it drew.
@@ -685,10 +688,10 @@ internal static class MatcapWriter
     /// The one place an Undo's per-model decision is made, in its order — also asked by the gear shader upgrade, so what it
     /// tells the user to undo first matches what this Undo then does. Reads the model; writes nothing.
     /// </summary>
-    /// <param name="later">The later feature's name for <see cref="UndoClass.LaterFeature"/>.</param>
+    /// <param name="later">What blocks it, for <see cref="UndoClass.LaterFeature"/> (name, in turns, the copy from before both).</param>
     /// <param name="backup">The model's backup path, when it is inside the mod.</param>
     internal static UndoClass ClassifyForUndo(string modRoot, MatcapRecord record, string g, bool forgetOnly,
-                                              out string? later, out string? backup)
+                                              out ModelBackupOrder.Later? later, out string? backup)
     {
         later = null;
         backup = null;
@@ -706,7 +709,7 @@ internal static class MatcapWriter
             // its backup retired — as Undo does.
             return record.Model(g) is { } w && RemadeRegenerated(modRoot, g, record, w, File.ReadAllBytes(full))
                 ? UndoClass.Remade : UndoClass.Keep;
-        if (ModelBackupOrder.LaterFeature(modRoot, BackupSubdir, g) is { } l) { later = l; return UndoClass.LaterFeature; }
+        if (ModelBackupOrder.LaterEdit(modRoot, BackupSubdir, g) is { } l) { later = l; return UndoClass.LaterFeature; }
         var bytes = File.ReadAllBytes(full);
         var sha = HairPortPlan.Sha8(bytes);
         if (record.Model(g) is { } me && me.WrittenSha8s.Contains(sha) && File.Exists(b)) return UndoClass.Restore;

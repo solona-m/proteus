@@ -3075,6 +3075,10 @@
     "message": "Undo {0} first: it changed the same model after this did, so undoing this now would also undo it.",
     "description": "Refusal when undoing a model edit while a later edit to the same model still stands. {0} names the later feature."
   },
+  "ModelBackups.InTurns.Fmt": {
+    "message": "{0} and this changed {1} in turns, so neither can be undone on its own without also undoing part of the other. Nothing was changed. For reference, the file as it was before both is kept at {2}.",
+    "description": "Refusal when two features edited the same model alternately (A, then B, then A again); neither can be undone alone. {0} = the other Proteus feature's name (see MeshVolume.Feature.*); {1} = the file's path inside the mod; {2} = path inside the mod of the backup holding the file from before both edits (e.g. Proteus/meshvolume-backup/...). Do not translate the paths."
+  },
   "Parts.Selected.Fmt": {
     "message": "{0} part(s) ticked",
     "description": "{0} is a count of the parts currently ticked in the list."
@@ -6218,6 +6222,10 @@
   "Settings.GearShaders.RowMatcapLater.Fmt": {
     "message": "{0} has a row matcap cut from its upgraded material, and {1} changed {2} after that matcap. Undo {1} first, then the matcap, then this.",
     "description": "Result of \"Undo for what I'm wearing\" for one file. {0} = the mod-relative material file; {1} = the name of a later Proteus feature (\"the brush\", \"part switches\"… see MeshVolume.Feature.*); {2} = the mod-relative model file it changed after the row matcap."
+  },
+  "Settings.GearShaders.RowMatcapInTurns.Fmt": {
+    "message": "{0} has a row matcap cut from its upgraded material, and {1} and that matcap changed {2} in turns, so neither can be undone on its own and this stays as it is. For reference, the model as it was before both is kept at {3}.",
+    "description": "Result of \"Undo for what I'm wearing\" for one file when a row matcap and a later feature changed its model in turns. {0} = the mod-relative material file; {1} = the later Proteus feature's name (see MeshVolume.Feature.*); {2} = the mod-relative model file; {3} = path inside the mod of the backup from before both. Do not translate the paths."
   },
   "Settings.GearShaders.Busy": {
     "message": "Working…",

@@ -394,7 +394,7 @@ public sealed partial class PartsPanel : IStudioHarness
         bool keep = false;
         if (plan.Files == "revert")
         {
-            if (patched.Keys.Select(f => ModelBackupOrder.LaterFeature(root, MeshVolumeService.BackupSubdir, f)).FirstOrDefault(o => o != null) is { } later)
+            if (ModelBackupOrder.FirstBlocker(root, MeshVolumeService.BackupSubdir, patched.Keys)?.Name is { } later)
             {
                 files = "failed";
                 code = "blocked:" + later;

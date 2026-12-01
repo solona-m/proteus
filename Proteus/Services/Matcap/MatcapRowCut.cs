@@ -449,7 +449,7 @@ internal static class MatcapRowCut
     internal enum RowHoldKind { Active, KeptForRegenerated, Edited, LaterFeature }
 
     /// <summary>A hold, with the model it names and (for <see cref="RowHoldKind.LaterFeature"/>) the later feature.</summary>
-    internal sealed record RowHold(RowHoldKind Kind, string Model, string? Later);
+    internal sealed record RowHold(RowHoldKind Kind, string Model, string? Later, bool InTurns = false, string? OriginalAt = null);
 
     /// <summary>
     /// One recorded row matcap's dependencies: the mod files its cut was made from, the textures its cut files name, and its
@@ -482,14 +482,15 @@ internal static class MatcapRowCut
             {
                 if (!(e.Files.Contains(rel) || (mr != null && e.Files.Contains(mr)) || (mg != null && e.CutTextures.Contains(mg)))) continue;
                 var h = hold(e);
-                if (best == null || Rank(h.Kind) > Rank(best.Kind)) best = h;
+                if (best == null || Rank(h) > Rank(best)) best = h;
             }
             return best;
         }
 
-        private static int Rank(RowHoldKind k) => k switch
+        // An in-turns later feature is the final answer (neither can be undone alone), so it outranks a plain one.
+        private static int Rank(RowHold h) => h.Kind switch
         {
-            RowHoldKind.LaterFeature => 3, RowHoldKind.Edited => 2, RowHoldKind.KeptForRegenerated => 1, _ => 0,
+            RowHoldKind.LaterFeature => h.InTurns ? 4 : 3, RowHoldKind.Edited => 2, RowHoldKind.KeptForRegenerated => 1, _ => 0,
         };
     }
 
@@ -578,7 +579,7 @@ internal static class MatcapRowCut
     /// already undone (kept for refits or ports), else active (its Undo would succeed).</summary>
     private static RowHold Classify(string modRoot, MatcapRecord record, IReadOnlyList<string> models)
     {
-        var classes = new List<(string Model, MatcapWriter.UndoClass Class, string? Later)>();
+        var classes = new List<(string Model, MatcapWriter.UndoClass Class, ModelBackupOrder.Later? Later)>();
         foreach (var m in models)
         {
             AfterClassify?.Invoke(m);
@@ -589,8 +590,10 @@ internal static class MatcapRowCut
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { classes.Add((m, MatcapWriter.UndoClass.Restore, null)); }
         }
-        if (classes.FirstOrDefault(x => x.Class == MatcapWriter.UndoClass.LaterFeature) is { Model: not null } lf)
-            return new RowHold(RowHoldKind.LaterFeature, lf.Model, lf.Later);
+        var lfs = classes.Where(x => x.Class == MatcapWriter.UndoClass.LaterFeature && x.Later is not null).ToList();
+        if ((lfs.FirstOrDefault(x => x.Later!.Value.InTurns) is { Model: not null } it ? it : lfs.FirstOrDefault()) is { Model: not null } lf)
+            return new RowHold(RowHoldKind.LaterFeature, lf.Model, lf.Later!.Value.Name, lf.Later.Value.InTurns,
+                               lf.Later.Value.InTurns ? lf.Later.Value.OriginalAt : null);
         if (classes.FirstOrDefault(x => x.Class == MatcapWriter.UndoClass.Edited) is { Model: not null } ed)
             return new RowHold(RowHoldKind.Edited, ed.Model, null);
         if (classes.Count > 0 && classes.All(x => x.Class == MatcapWriter.UndoClass.AlreadyUndone))

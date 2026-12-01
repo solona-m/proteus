@@ -10,7 +10,7 @@ namespace Proteus.Tests;
 /// the order they were made, because each keeps its own backup of the file and so each one's "original" is
 /// whatever the previous feature left.
 /// </summary>
-public class ModelBackupOrderTests : IDisposable
+public partial class ModelBackupOrderTests : IDisposable
 {
     private const string Rel = "chara/equipment/e0001/model/c0201e0001_dwn.mdl";
 
