@@ -128,13 +128,17 @@ internal static class CarrierDecisions
                                        baseConf ? confirmedAtTick : hostGoneTick, RewalkFirst: stampBeatsWalk);
     }
 
-    internal enum GlamourerSlotNote { CarrierOff, StillOnNotDrawn, Unreadable }
+    internal enum GlamourerSlotNote { CarrierOff, StillOnNotDrawn, Unreadable, AnotherPiece }
 
-    /// <summary>What Glamourer holds in a slot whose carrier is not drawn: null is unreadable, our item is "still on".</summary>
+    /// <summary>
+    /// What Glamourer holds in a slot whose carrier is not drawn: null is unreadable, our item is "still on", Nothing is
+    /// "carrier off", and any other item is a piece the player put on (not loaded yet) — never asked over.
+    /// </summary>
     public static GlamourerSlotNote NoteGlamourerSlot(ulong? held, ulong ourItemId)
         => held is not { } h ? GlamourerSlotNote.Unreadable
          : h == ourItemId ? GlamourerSlotNote.StillOnNotDrawn
-         : GlamourerSlotNote.CarrierOff;
+         : GlamourerItemIds.IsEmpty(h) ? GlamourerSlotNote.CarrierOff
+         : GlamourerSlotNote.AnotherPiece;
 
     internal enum SweepAction { Leave, Remove, ForgetRecord, RemovalInFlight, Unclaimed }
 

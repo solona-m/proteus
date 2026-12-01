@@ -249,6 +249,15 @@ public class CarrierStaleConfirmTests
         Assert.Equal(GlamourerSlotNote.StillOnNotDrawn, NoteGlamourerSlot(carrier, carrier));
         Assert.Equal(GlamourerSlotNote.CarrierOff, NoteGlamourerSlot(earsNothing, carrier));
         Assert.Equal(GlamourerSlotNote.Unreadable, NoteGlamourerSlot(null, carrier));
+        Assert.Equal(GlamourerSlotNote.CarrierOff, NoteGlamourerSlot(0, carrier));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-carrier-stale-confirm-10")]
+    public void PlayersPieceInGlamourerIsNeverAskedOver()
+    {
+        // The player put their own earring on in place and its model is not drawn yet: not "carrier off".
+        Assert.Equal(GlamourerSlotNote.AnotherPiece, NoteGlamourerSlot(4200, 9293));
     }
 
     [Fact]

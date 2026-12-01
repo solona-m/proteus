@@ -90,7 +90,7 @@ public class CarrierStaleConfirmWiringTests
                               Reconcile.IndexOf("CarrierDecisions.Equip(", System.StringComparison.Ordinal)];
         Assert.Contains("if (RefreshEquippedModels()) continue;", block);
         Assert.Contains("re-walking before asking", block);
-        Assert.Contains("if (pass == 0 && RefreshEquippedModels()) continue;", Reconcile);
+        Assert.Contains("if (pass == 0 && !rewalked && RefreshEquippedModels()) continue;", Reconcile);
     }
 
     [Fact]
@@ -202,6 +202,19 @@ public class CarrierStaleConfirmWiringTests
     {
         Assert.Contains("which is not Proteus's — not equipping", Reconcile);
         Before(Reconcile, "_carrierOccupiedLogged.TryGetValue(", "which is not Proteus's — not equipping");
+        // Glamourer naming another piece on the override path stops the ask before it is counted.
+        Before(Reconcile, "if (note == CarrierDecisions.GlamourerSlotNote.AnotherPiece)", "_carrierAsks.TryBeginAsk(");
+        var block = Reconcile[Reconcile.IndexOf("if (note == CarrierDecisions.GlamourerSlotNote.AnotherPiece)", System.StringComparison.Ordinal)..
+                              Reconcile.IndexOf("_carrierAsks.TryBeginAsk(", System.StringComparison.Ordinal)];
+        Assert.Contains("return;", block);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-carrier-stale-confirm-26")]
+    public void NoSecondWalkInOneReconcile()
+    {
+        Assert.Contains("rewalked = true;", Reconcile);
+        Assert.Contains("if (pass == 0 && !rewalked && RefreshEquippedModels()) continue;", Reconcile);
     }
 
     [Fact]

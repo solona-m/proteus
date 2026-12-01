@@ -388,6 +388,7 @@ internal sealed partial class HarnessChanges(IHarnessGame game, SessionNames nam
         {
             ["slot"] = slot, ["carrierOff"] = true, ["sent"] = 0UL, ["item"] = readBack?.Item,
             ["previous"] = WornJson(prev), ["readBack"] = readBack != null ? null : false,
+            ["nothing"] = false,   // every equip answer carries it
         });
     }
 

@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using NSubstitute;
 using Proteus.TestHarness;
 using Xunit;
 
@@ -94,6 +95,87 @@ public class HarnessCarrierOffTests : IDisposable
         Game.Gear["Ears"] = new Worn(4200, 0, 0);   // the player's own earring is there now
         var (status, body) = await fx.Post("/actions/equip", """{"slot":"Ears","carrierOff":true}""");
         Assert.Equal((409, "no-carrier"), (status, Code(body)));
+        Assert.Equal(0, Count(nameof(IHarnessGame.SetGear)));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-carrier-stale-confirm-7")]
+    public async Task CarrierOff_LogsItsLine_AndCarriesNothingFalse()
+    {
+        var (_, body) = await fx.Post("/actions/equip", """{"slot":"Ears","carrierOff":true}""");
+        Assert.False(body.GetProperty("nothing").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("readBack").ValueKind);
+        fx.Log.Received().Information(Arg.Is<string>(s => s.Contains("took Proteus's carrier off")), Arg.Any<object[]>());
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-carrier-stale-confirm-15")]
+    public async Task CarrierOff_NotLoggedIn_409_NoWrite()
+    {
+        Game.LoggedIn = false;
+        var (status, body) = await fx.Post("/actions/equip", """{"slot":"Ears","carrierOff":true}""");
+        Assert.Equal((409, "not-logged-in"), (status, Code(body)));
+        Assert.Equal(0, Count(nameof(IHarnessGame.SetGear)));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-carrier-stale-confirm-15")]
+    public async Task CarrierOff_GlamourerUnreadable_503_NoWrite()
+    {
+        Game.GlamourerUp = false;
+        var (status, body) = await fx.Post("/actions/equip", """{"slot":"Ears","carrierOff":true}""");
+        Assert.Equal((503, "glamourer-unavailable"), (status, Code(body)));
+        Assert.Equal(0, Count(nameof(IHarnessGame.SetGear)));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-carrier-stale-confirm-15")]
+    public async Task CarrierOff_SlotMissingFromState_503_NoWrite()
+    {
+        Game.Gear.Remove("Ears");
+        var (status, body) = await fx.Post("/actions/equip", """{"slot":"Ears","carrierOff":true}""");
+        Assert.Equal((503, "glamourer-unavailable"), (status, Code(body)));
+        Assert.Equal(0, Count(nameof(IHarnessGame.SetGear)));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-carrier-stale-confirm-15")]
+    public async Task CarrierOff_GlamourerRefuses_409()
+    {
+        Game.SetGearAnswer = (_, _) => "InvalidState";
+        var (status, body) = await fx.Post("/actions/equip", """{"slot":"Ears","carrierOff":true}""");
+        Assert.Equal((409, "glamourer-refused"), (status, Code(body)));
+        Assert.Equal(EarringCarrier, Game.Gear["Ears"].Item);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-carrier-stale-confirm-15")]
+    public async Task CarrierOff_ReadBackFails_ReadBackFalse()
+    {
+        Game.GearReadsBeforeFailure = 1;   // the check's read succeeds, the read back does not
+        var (status, body) = await fx.Post("/actions/equip", """{"slot":"Ears","carrierOff":true}""");
+        Assert.Equal(200, status);
+        Assert.False(body.GetProperty("readBack").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("item").ValueKind);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-carrier-stale-confirm-15")]
+    public async Task CarrierOff_GoesThroughTheGate()
+    {
+        Assert.True(fx.Jobs.TryReserve());
+        var (s1, b1) = await fx.Post("/actions/equip", """{"slot":"Ears","carrierOff":true}""");
+        Assert.Equal((409, "busy"), (s1, Code(b1)));
+        fx.Jobs.Release();
+
+        Game.Activity = new Proteus.Services.AutoRefitWatcher.ActivitySnapshot(false, 1, false, false);
+        var (s2, b2) = await fx.Post("/actions/equip", """{"slot":"Ears","carrierOff":true}""");
+        Assert.Equal((409, "auto-refit-busy"), (s2, Code(b2)));
+        Game.Activity = new Proteus.Services.AutoRefitWatcher.ActivitySnapshot(false, 0, false, false);
+
+        fx.Changes.BeginStop();
+        var (s3, b3) = await fx.Post("/actions/equip", """{"slot":"Ears","carrierOff":true}""");
+        Assert.Equal((503, "harness-stopping"), (s3, Code(b3)));
         Assert.Equal(0, Count(nameof(IHarnessGame.SetGear)));
     }
 

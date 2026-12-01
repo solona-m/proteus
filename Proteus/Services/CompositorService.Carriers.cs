@@ -682,12 +682,15 @@ public partial class CompositorService
     {
         if (InvisibleRing.ResolveFor(Plugin.DataManager, log, ringSlot) is not { } r) return;
         long epoch = Interlocked.Read(ref _hostDecisionEpoch);
+        bool rewalked = false;   // at most one framework walk per reconcile
 
         for (int pass = 0; pass < 2; pass++)
         {
             long now = Environment.TickCount64;
             long lastAsk = _carrierAsks.LastAskTick(ringSlot);
-            // The tick before the map: an old tick paired with a newer map can only miss an override, never fake one.
+            // The tick before the map. Not airtight: a settled sample read earlier can be applied after the redraw hook's
+            // newer walk, pairing a newer tick with an older map for a moment — at worst one ask, still bounded by
+            // AskCap, the cooldown and (on the override path) the Glamourer read below.
             long walkTick = Interlocked.Read(ref _accessoryWalkTick);
             // Players wear these by choice: an invisible piece of that set already in the slot is not claimed.
             bool walkShowsOurs = IsOurRingWorn(ringSlot, r.ModelSet);
@@ -704,6 +707,7 @@ public partial class CompositorService
                     log.Debug("[Proteus] invisible carrier: {0} — drawn-check read at {1} saw the host gone after the walk "
                             + "at {2} that shows our piece — re-walking before asking", ringSlot, ev.AtTick, walkTick);
                 }
+                rewalked = true;
                 if (RefreshEquippedModels()) continue;
             }
 
@@ -713,7 +717,7 @@ public partial class CompositorService
                                            AccessorySnapshotKnown, occupied,
                                            _carrierCooldowns.LeftMs(ringSlot, now, RingInjectCooldownMs),
                                            _carrierAsks.Count(ringSlot, epoch));
-            if (!occupied) _carrierOccupiedLogged.TryRemove(ringSlot, out _);
+            if (!occupied && !ev.Overridden) _carrierOccupiedLogged.TryRemove(ringSlot, out _);
             if (ev.Overridden && d.Action != CarrierDecisions.EquipAction.None
                 && (_carrierOverrideLogged.TryGetValue(ringSlot, out var key) is false || key != ev.KeyTick))
             {
@@ -759,7 +763,8 @@ public partial class CompositorService
                     return;
                 case CarrierDecisions.EquipAction.RewalkFirst:
                     // The held walk predates the last ask's load: look again (a framework-thread resource walk) once.
-                    if (pass == 0 && RefreshEquippedModels()) continue;
+                    // Never a second walk in one reconcile (the evidence re-walk above may have tried already).
+                    if (pass == 0 && !rewalked && RefreshEquippedModels()) continue;
                     log.Debug("[Proteus] invisible carrier: {0} — the walk still predates the last ask; not asking now "
                             + "(the retry or the next composite looks again)", ringSlot);
                     return;
@@ -772,7 +777,21 @@ public partial class CompositorService
             if (ev.Overridden)
             {
                 var eqdpSlot = Array.Find(InvisibleRing.CarrierSlots, c => c.Slot == ringSlot).EqdpSlot;
-                var note = CarrierDecisions.NoteGlamourerSlot(eqdpSlot != null ? GlamourerSlotItem(eqdpSlot) : null, r.ItemId);
+                ulong? held = eqdpSlot != null ? GlamourerSlotItem(eqdpSlot) : null;
+                var note = CarrierDecisions.NoteGlamourerSlot(held, r.ItemId);
+                if (note == CarrierDecisions.GlamourerSlotNote.AnotherPiece)
+                {
+                    // The player put their own piece there and its model is not drawn yet: never asked over.
+                    var other = $"item #{held}";
+                    if (_carrierOccupiedLogged.TryGetValue(ringSlot, out var was) is false || was != other)
+                    {
+                        _carrierOccupiedLogged[ringSlot] = other;
+                        log.Information("[Proteus] invisible carrier: {0} holds {1} in Glamourer, which is not Proteus's — "
+                                      + "not equipping over it; what Proteus hosts there shows once it is taken off",
+                                        ringSlot, other);
+                    }
+                    return;
+                }
                 log.Information("[Proteus] invisible carrier: {0} — {1}", ringSlot, note switch
                 {
                     CarrierDecisions.GlamourerSlotNote.CarrierOff => "carrier off — asking",

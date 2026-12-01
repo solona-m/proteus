@@ -51,8 +51,8 @@ public class StutterFixesWiringTests
     {
         var body = Method(Carriers, "private void ReconcileOneCarrier(");
         // The Equip decision's own re-walk (the evidence re-walk before Equip is CarrierStaleConfirmWiringTests').
-        Before(body, "EquipAction.RewalkFirst", "if (pass == 0 && RefreshEquippedModels()) continue;");
-        Before(body, "if (pass == 0 && RefreshEquippedModels()) continue;", "TryBeginAsk(");
+        Before(body, "EquipAction.RewalkFirst", "if (pass == 0 && !rewalked && RefreshEquippedModels()) continue;");
+        Before(body, "if (pass == 0 && !rewalked && RefreshEquippedModels()) continue;", "TryBeginAsk(");
     }
 
     // [AC-stutter-fixes-2] [EDGE-stutter-fixes-9]
