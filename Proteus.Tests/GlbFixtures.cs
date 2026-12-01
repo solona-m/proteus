@@ -24,7 +24,8 @@ namespace Proteus.Tests;
 /// </summary>
 internal static class GlbFixtures
 {
-    internal const uint SamplerDiffuse = 0x1E6FEF9Cu, SamplerNormal = 0x0C5EC1F1u, SamplerIndex = 0x565F8FD8u;
+    internal const uint SamplerDiffuse = 0x1E6FEF9Cu, SamplerNormal = 0x0C5EC1F1u, SamplerIndex = 0x565F8FD8u,
+                        SamplerMask = 0x8A4E82B6u;
 
     internal const string TopModel = "chara/equipment/e9001/model/c0201e9001_top.mdl";
     internal const string TopMaterial = "/mt_c0201e9001_top_a.mtrl";
@@ -63,7 +64,7 @@ internal static class GlbFixtures
                                     string? diffuse = null, float? threshold = null, uint flags = 0,
                                     IReadOnlyDictionary<int, Row>? rows = null, int tableBytes = 2048,
                                     uint additional = 0x534, int extraConstants = 0,
-                                    IReadOnlyDictionary<int, uint>? dye = null, int? dataSetSize = null)
+                                    IReadOnlyDictionary<int, uint>? dye = null, int? dataSetSize = null, string? mask = null)
     {
         var textures = new List<string>();
         var samplers = new List<(uint, int)>();
@@ -76,6 +77,7 @@ internal static class GlbFixtures
         Add(normal, SamplerNormal);
         Add(index, SamplerIndex);
         Add(diffuse, SamplerDiffuse);
+        Add(mask, SamplerMask);
         var consts = new List<(uint, float[])>();
         if (threshold is { } t) consts.Add((MatcapMaterial.ConstAlphaThreshold, [t]));
         for (int i = 0; i < extraConstants; i++) consts.Add((0x10000000u + (uint)i, new float[16]));

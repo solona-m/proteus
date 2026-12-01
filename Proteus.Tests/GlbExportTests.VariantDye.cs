@@ -81,7 +81,7 @@ public sealed partial class GlbExportTests
         var masked = new GlbPackBuilder().File(TopModel, Model(Quad(TopMaterial)));
         Variant(masked, 1, 16, new Vector3(0.1f, 0, 0));
         Variant(masked, 3, 16, new Vector3(0.5f, 0, 0), maskSide: 256);
-        masked.File(Mat(3), Material(normal: Tx(3, "n"), index: Tx(3, "id"), diffuse: null,
+        masked.File(Mat(3), Material(normal: Tx(3, "n"), index: Tx(3, "id"), diffuse: null, mask: Tx(3, "m"),
                                      rows: new Dictionary<int, Row> { [0] = new Row(new Vector3(0.5f, 0, 0)) }));
         masked.DefaultManipulations = ImcManip(1);
         var m = Run(Pack(masked, "masked.pmp"), Out("masked.glb"));
@@ -252,6 +252,7 @@ public sealed partial class GlbExportTests
         var s = Run(pack, Out("s.glb"), GlbLimits.Default with { MaxInflatedBytes = spent, HeaderPeek = (n, c) => starved[n] = c });
         Assert.Equal(0, s.Code);
         Assert.Empty(starved);
+        Assert.Equal(0.6f, BaseFactor(s.Glb.Materials[0]), 3);   // no allowance left to bake either: the flat fallback
     }
 
     // [EDGE-glb-variant-dye-7]
@@ -524,5 +525,75 @@ public sealed partial class GlbExportTests
         var dye = new uint[32];
         dye[0] = 0x05F00003;
         Assert.False(GlbDye.ShouldDye(table, dye, new HashSet<int> { 0 }, namesDiffuse: false));
+    }
+
+    // [AC-glb-variant-dye-2] [EDGE-glb-variant-dye-3]
+    [Fact]
+    public void Glb_Variant_DecodeLimitsBoundScoring()
+    {
+        // An honest 64 px v0002 against 16 px v0001: it wins normally, but not past the decode side limit (32 here), and
+        // not when its entries are over the per-entry cap.
+        GlbPackBuilder Two()
+        {
+            var b = new GlbPackBuilder().File(TopModel, Model(Quad(TopMaterial)));
+            Variant(b, 1, 16, new Vector3(0.1f, 0, 0), key: "a");
+            Variant(b, 2, 64, new Vector3(0.2f, 0, 0), key: "b");
+            return b;
+        }
+        Near(GlbMaterialBaker.ToSrgb8((float)(Half)0.2f), (byte)BaseRed(Run(Pack(Two(), "a.pmp"), Out("a.glb")).Glb));
+        var side = Run(Pack(Two(), "b.pmp"), Out("b.glb"), GlbLimits.Default with { MaxTextureSide = 32 });
+        Near(GlbMaterialBaker.ToSrgb8((float)(Half)0.1f), (byte)BaseRed(side.Glb));
+        var entry = Run(Pack(Two(), "c.pmp"), Out("c.glb"), GlbLimits.Default with { MaxEntryBytes = 8000 });
+        Near(GlbMaterialBaker.ToSrgb8((float)(Half)0.1f), (byte)BaseRed(entry.Glb));
+    }
+
+    // [AC-glb-variant-dye-2]
+    [Fact]
+    public void Glb_Variant_DiffuseCounts()
+    {
+        // Same normal and _id everywhere; v0002's only advantage is a larger diffuse, and it wins.
+        var b = new GlbPackBuilder().File(TopModel, Model(Quad(TopMaterial)))
+            .File(NormalTex, FlatNormal(16, 16)).File(IndexTex, Flat(16, 16, 0, 255, 0))
+            .File(Tx(1, "d"), Flat(16, 16, 255, 255, 255)).File(Tx(2, "d"), Flat(64, 64, 255, 255, 255));
+        var white = new Dictionary<int, Row> { [0] = new Row(new Vector3(1, 1, 1)) };
+        b.File(Mat(1), Material(diffuse: Tx(1, "d"), rows: white));
+        b.File(Mat(2), Material(diffuse: Tx(2, "d"), rows: white));
+        var r = Run(Pack(b), Out());
+        Assert.Equal(0, r.Code);
+        Assert.Equal(64, BaseImage(r.Glb).Width);
+    }
+
+    // [AC-glb-variant-dye-2] [EDGE-glb-variant-dye-1]
+    [Theory]
+    [InlineData(32, 48, 2)]    // the IMC folder (v0002) is a real colourway, under 4x poorer: kept
+    [InlineData(16, 64, 1)]    // 16x poorer: a placeholder, replaced by the richest (v0001)
+    public void Glb_Variant_ImcKeptUnlessPlaceholder(int imcSide, int otherSide, int expected)
+    {
+        var b = new GlbPackBuilder().File(TopModel, Model(Quad(TopMaterial)));
+        Variant(b, 1, otherSide, new Vector3(0.1f, 0, 0), key: "a");
+        Variant(b, 2, imcSide, new Vector3(0.2f, 0, 0), key: "b");
+        b.DefaultManipulations = ImcManip(2);
+        var r = Run(Pack(b), Out());
+        Assert.Equal(0, r.Code);
+        Near(GlbMaterialBaker.ToSrgb8((float)(Half)(expected / 10f)), (byte)BaseRed(r.Glb));
+    }
+
+    // [EDGE-glb-variant-dye-3]
+    [Fact]
+    public void Glb_Variant_UnknownFormatHeaderScoresZero()
+    {
+        var b = new GlbPackBuilder().File(TopModel, Model(Quad(TopMaterial)));
+        Variant(b, 1, 16, new Vector3(0.1f, 0, 0), key: "a");
+        Variant(b, 2, 16, new Vector3(0.2f, 0, 0), key: "b");
+        var liar = new byte[80];
+        BitConverter.TryWriteBytes(liar.AsSpan(4), 0xDEADu);
+        BitConverter.TryWriteBytes(liar.AsSpan(8), (ushort)4096);
+        BitConverter.TryWriteBytes(liar.AsSpan(10), (ushort)4096);
+        BitConverter.TryWriteBytes(liar.AsSpan(28), 80u);
+        b.Entries[Tx(2, "n", "b")] = liar;
+        b.Entries[Tx(2, "id", "b")] = liar;
+        var r = Run(Pack(b), Out());
+        Assert.Equal(0, r.Code);
+        Near(GlbMaterialBaker.ToSrgb8((float)(Half)0.1f), (byte)BaseRed(r.Glb));
     }
 }

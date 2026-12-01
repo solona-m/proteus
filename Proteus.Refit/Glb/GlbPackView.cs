@@ -42,6 +42,9 @@ internal sealed class GlbPackView : IDisposable
     /// <summary>A candidate material's bytes are read under this cap: the format's own u16 file size can't exceed it.</summary>
     private const long CandidateMaterialCap = 64 * 1024;
 
+    /// <summary>How many times richer another folder must be to replace the IMC entry's folder (a placeholder).</summary>
+    private const long PlaceholderRatio = 4;
+
     public PenumbraPackage.Contents Contents { get; }
     public GlbDefaultFiles Defaults { get; }
     public IReadOnlyList<GlbModel> Models { get; private set; }
@@ -370,6 +373,15 @@ internal sealed class GlbPackView : IDisposable
         }
         var scored = candidates.Select(f => (Folder: f, Score: Score(f))).ToList();
         var best = scored.Max(x => x.Score);
+        // The author's IMC colourway stands unless it is a placeholder: a folder shipping as many of the item's materials
+        // with more than PlaceholderRatio times its pixels (Fireworks' 16×16 v0001 against v0005's 4096 px maps).
+        if (imc is { } kept && scored.FirstOrDefault(x => x.Folder == kept) is { Folder: > 0 } own
+            && own.Score.Count == best.Count && own.Score.Pixels >= 0
+            && own.Score.Pixels * PlaceholderRatio >= best.Pixels)
+        {
+            variantOf[model.GamePath] = kept;
+            return;
+        }
         var tied = scored.Where(x => x.Score == best).Select(x => x.Folder).ToList();
         variantOf[model.GamePath] = imc is { } t && tied.Contains(t) ? t : tied.Min();
     }
@@ -419,8 +431,11 @@ internal sealed class GlbPackView : IDisposable
                     uint format = BitConverter.ToUInt32(head, 4);
                     int w = BitConverter.ToUInt16(head, 8), h = BitConverter.ToUInt16(head, 10);
                     long at = Math.Max(80L, BitConverter.ToUInt32(head, 28));
+                    long mip0 = TextureLoader.Mip0ByteSize(format, w, h);
+                    // Also loadable at bake: an entry over the per-entry cap would win here and then fall back.
                     if (w >= 1 && h >= 1 && w <= limits.MaxTextureSide && h <= limits.MaxTextureSide
-                        && at + TextureLoader.Mip0ByteSize(format, w, h) <= e.Length)
+                        && e.Length <= limits.MaxEntryBytes
+                        && mip0 > 0 && at + mip0 <= e.Length)   // a format the size table doesn't know can't vouch for its size
                         pixels = (long)w * h;
                 }
             }
