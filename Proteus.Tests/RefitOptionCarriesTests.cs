@@ -86,7 +86,7 @@ public class RefitOptionCarriesTests(ITestOutputHelper output) : IDisposable
                 "{{Texture}}": "size/medium/tex.tex",
                 "{{OtherRace}}": "size/medium/other.mdl"
                 """
-            : $$""""{{Model}}": "size/medium/model.mdl"""";
+            : $"\"{Model}\": \"size/medium/model.mdl\"";   // (was an unterminated string: an unreadable manifest)
         string defaults = sizeCarriesEverything
             ? ""
             : $$"""
