@@ -66,7 +66,9 @@ internal sealed class GlbBakeBudget(GlbLimits limits)
 /// Colour: per texel, the <c>_id</c> red picks a row pair (<see cref="ContentIndexTexture.RowOf"/>, rounded, as the
 /// matcap row cut reads game ids) and its green the blend of sub-row A (255) against B (0); the two rows are lerped in
 /// linear float, multiplied by the base texture when the material has one, and converted to sRGB once. Undyed, unless the material
-/// is pure white and dyeable (<see cref="GlbDye"/>).
+/// is pure white and dyeable (<see cref="GlbDye"/>). Dawntrail's characterlegacy.shpk reads its rows from the <c>_id</c> the
+/// same way (its pixel shaders sample g_SamplerIndex .xy); only a legacy material without a usable <c>_id</c> falls back to the
+/// normal's alpha (pair, weight 1), and that fallback is never dyed.
 /// </summary>
 internal static class GlbMaterialBaker
 {
@@ -159,7 +161,7 @@ internal static class GlbMaterialBaker
         }
 
         var normal = Load(paths.Normal);
-        var index = table != null && shader is Character or Scroll ? Load(paths.Index) : null;
+        var index = table != null && shader is Character or Scroll or Legacy ? Load(paths.Index) : null;
         var diffuse = Load(paths.Diffuse);
         if (overBudget) return null;
 
@@ -201,8 +203,9 @@ internal static class GlbMaterialBaker
         var nrm = normal != null ? Fit(normal, size, ResampleFilter.Auto) : null;
         var dif = diffuse != null ? Fit(diffuse, size, ResampleFilter.Auto) : null;
 
-        // A dyeable material whose undyed colours are pure white gets the default dye on channel 0 (GlbDye).
-        if (!legacy && GearMaterialWriter.ReadDyeRows(mtrl) is { } dye
+        // A dyeable material whose undyed colours are pure white gets the default dye on channel 0 (GlbDye). SampledRows models
+        // the _id read only, so a legacy material on its normal-alpha fallback is never dyed.
+        if (!(legacy && id == null) && GearMaterialWriter.ReadDyeRows(mtrl) is { } dye
             && GlbDye.ShouldDye(table, dye, GlbDye.SampledRows(id, pixels), paths.Diffuse != null))
             table = GlbDye.Apply(table, dye);
 
@@ -213,7 +216,7 @@ internal static class GlbMaterialBaker
         for (int p = 0; p < pixels; p++)
         {
             int pair; float w;
-            if (legacy) { pair = nrm != null ? ContentIndexTexture.RowOf(nrm[p * 4 + 3]) : 1; w = 1f; }
+            if (legacy && id == null) { pair = nrm != null ? ContentIndexTexture.RowOf(nrm[p * 4 + 3]) : 1; w = 1f; }
             else if (id != null) { pair = ContentIndexTexture.RowOf(id[p * 4]); w = id[p * 4 + 1] / 255f; }
             else { pair = 1; w = 1f; }
             var a = table[(pair - 1) * 2];
