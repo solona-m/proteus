@@ -208,6 +208,10 @@ internal sealed class GameHarnessAdapter : IHarnessGame, IDisposable
 
     public IReadOnlyCollection<string> CarrierSlots() => compositor.InjectedCarrierSlots;
 
+    public IReadOnlyCollection<ulong> InjectedCarrierItemIds() => compositor.RecordedCarrierItemIds;
+
+    public bool CarrierRetryPending() => compositor.CarrierRetryPending;
+
     public Guid? PlayerCollection() => penumbra.GetPlayerCollectionId();
 
     public PenumbraBridge.TemporaryHold? QueryHold(Guid collection, string modDir)

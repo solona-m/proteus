@@ -180,6 +180,12 @@ internal interface IHarnessGame
     /// <summary>The Glamourer slot names Proteus's invisible carriers occupy. Framework thread.</summary>
     IReadOnlyCollection<string> CarrierSlots();
 
+    /// <summary>The item ids of the carriers Proteus recorded equipping (compared with a fresh Glamourer read). Framework thread.</summary>
+    IReadOnlyCollection<ulong> InjectedCarrierItemIds();
+
+    /// <summary>Whether a carrier re-ask is still scheduled, so Proteus may yet equip a carrier. Framework thread.</summary>
+    bool CarrierRetryPending();
+
     /// <summary>The player's effective collection, or null. Framework thread.</summary>
     Guid? PlayerCollection();
 

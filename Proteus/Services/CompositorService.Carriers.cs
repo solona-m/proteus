@@ -590,6 +590,18 @@ public partial class CompositorService
     public ulong? InjectedGlassesItemId
         => _injectedGlasses ? InvisibleGlasses.Resolve(Plugin.DataManager, log)?.ItemId : null;
 
+    /// <summary>
+    /// The carrier item of every slot Proteus RECORDED equipping, whatever the (possibly stale) walk says: for a caller
+    /// that compares against a fresh Glamourer read of the slot, where the record plus the item agreeing is the proof.
+    /// </summary>
+    internal IReadOnlyList<ulong> RecordedCarrierItemIds
+        => _injectedCarrierSlots.Select(s => InvisibleRing.ResolveFor(Plugin.DataManager, log, s)?.ItemId)
+            .Where(id => id != null).Select(id => id!.Value).ToList();
+
+    /// <summary>A carrier re-ask is scheduled for some slot (glasses included): Proteus may still equip a carrier.</summary>
+    internal bool CarrierRetryPending
+        => InvisibleRing.CarrierSlots.Any(c => _carrierRetry.PendingFor(c.Slot)) || _carrierRetry.PendingFor("glasses");
+
     /// <inheritdoc cref="InjectedGlassesItemId"/>
     /// <remarks>A list: each carrier slot is a different item row, so one id could not cover them all.</remarks>
     public IReadOnlyList<ulong> InjectedCarrierItemIds

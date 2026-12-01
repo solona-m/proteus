@@ -96,10 +96,10 @@ internal static class EqpVisibility
         };
 
     /// <summary>
-    /// Whether the worn head item hides earrings for this wearer: a hidden earring's model still loads and reads as
-    /// drawn, so a host there would carry pieces nobody sees. False for an empty (or /displayhead-hidden) head slot, an
-    /// unknown race, or an unreadable entry (<paramref name="entry"/> answering <c>ulong.MaxValue</c>): a misread must
-    /// never cost the player a host. <paramref name="entry"/> answers one set's entry for one slot, masked to it.
+    /// Whether the worn head item hides earrings for this wearer: pieces on an earring host would never draw (in game a
+    /// hidden earring is not loaded at all, so nothing else tells the chooser the slot is unusable). False for an empty
+    /// (or /displayhead-hidden) head slot, an unknown race, or an unreadable entry (<paramref name="entry"/> answering
+    /// <c>ulong.MaxValue</c>): a misread must never cost the player a host. <paramref name="entry"/> answers one set's entry for one slot, masked to it.
     /// </summary>
     internal static bool EarringsHidden(int headSet, string? wearerCode, Func<int, byte, ulong> entry)
     {

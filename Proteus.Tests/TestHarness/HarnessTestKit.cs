@@ -249,6 +249,11 @@ internal sealed partial class FakeGame : IHarnessGame
     }
 
     public IReadOnlyCollection<string> CarrierSlots() { Fw(nameof(CarrierSlots)); return Carriers.ToList(); }
+    /// <summary>The item ids of Proteus's recorded carriers.</summary>
+    public HashSet<ulong> CarrierItemIds { get; } = [];
+    public IReadOnlyCollection<ulong> InjectedCarrierItemIds() { Fw(nameof(InjectedCarrierItemIds)); return CarrierItemIds.ToList(); }
+    public bool RetryPending { get; set; }
+    public bool CarrierRetryPending() { Fw(nameof(CarrierRetryPending)); return RetryPending; }
 
     public Guid? PlayerCollection() { Fw(nameof(PlayerCollection)); return PenumbraUp ? Collection : null; }
 

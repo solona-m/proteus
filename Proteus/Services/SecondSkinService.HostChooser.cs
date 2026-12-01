@@ -323,10 +323,11 @@ public sealed partial class SecondSkinService
                 return null;
             }
 
-            // The Emperor's New Ring loads a model only via our EQDP edit: it is the FALLBACK, never an append host.
+            // An Emperor's New piece loads a model only via our EQDP edit: it is a CARRIER slot (step 3), never an append host.
             if (prefix == 'a' && ParseSetId(gamePath, prefix) == EmperorSetId)
             {
-                service.log.Information("[Proteus] host: {0} is the Emperor's ring (a{1:D4}) — reserved for fallback, skipping", slot, EmperorSetId);
+                service.log.Information("[Proteus] host: {0} holds an Emperor's New piece (a{1:D4}) — a carrier slot, not an "
+                              + "append host", slot, EmperorSetId);
                 return null;
             }
 
