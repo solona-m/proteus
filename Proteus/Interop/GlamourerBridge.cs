@@ -172,10 +172,19 @@ public class GlamourerBridge : IDisposable
         try
         {
             var (ec, data) = getState.Invoke(objectIndex);
+            if (Interlocked.Exchange(ref getStateFailing, 0) == 1) log.Information("[Proteus] GetState recovered");
             return ec == GlamourerApiEc.Success ? data : null;
         }
-        catch (Exception ex) { log.Warning(ex, "[Proteus] GetState failed"); return null; }
+        catch (Exception ex)
+        {
+            // Read every composite (the accessory holders, #145): a Warning once per run of failures, Debug after it.
+            if (Interlocked.Exchange(ref getStateFailing, 1) == 0) log.Warning(ex, "[Proteus] GetState failed");
+            else log.Debug("[Proteus] GetState failed again ({0})", ex.GetType().Name);
+            return null;
+        }
     }
+
+    private int getStateFailing;
 
     /// <summary>
     /// Reapply the local player's Glamourer equipment state, reloading each slot in place without a full redraw.
