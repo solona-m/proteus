@@ -6,18 +6,16 @@ using System.Numerics;
 using Dalamud.Plugin.Services;
 using Proteus.Services;
 using Proteus.Services.Bulge;
-using SharpGLTF.Geometry;
-using SharpGLTF.Geometry.VertexTypes;
 using SharpGLTF.Materials;
 using SharpGLTF.Memory;
-using SharpGLTF.Scenes;
 
 namespace Proteus.Refit.Glb;
 
 /// <summary>
 /// The chosen models' LOD0 geometry, in bind pose, with one glTF material per pack material: positions, normals and
-/// the first UV set only (no joints, weights, morphs or vertex colours). Every name and extra is stripped afterwards,
-/// whatever the toolkit filled in, and the generator is a neutral string.
+/// the first UV set only (no joints, weights, morphs or vertex colours). This stage decides what to draw; how it is
+/// stored (quantized attributes, 16-bit indices) is <see cref="GlbMeshEncoder"/>'s. Every name and extra is stripped
+/// afterwards, whatever the toolkit filled in, and the generator is a neutral string.
 /// </summary>
 internal static class GlbSceneWriter
 {
@@ -33,7 +31,7 @@ internal static class GlbSceneWriter
         var budget = new GlbBakeBudget(limits);
         var baked = new Dictionary<string, BakedMaterial>(StringComparer.OrdinalIgnoreCase);
         var builders = new Dictionary<BakedMaterial, MaterialBuilder>(ReferenceEqualityComparer.Instance);
-        var mesh = new MeshBuilder<VertexPositionNormal, VertexTexture1>();
+        var geometry = new GlbGeometry();
         int emitted = 0, garment = 0;
 
         for (int index = 0; index < view.Models.Count; index++)
@@ -69,7 +67,7 @@ internal static class GlbSceneWriter
                         continue;
                     if (!builders.TryGetValue(material, out var builder))
                         builders[material] = builder = ToBuilder(material);
-                    int added = Emit(mesh.UsePrimitive(builder), name, pos, uv, tri, nrm, genital);
+                    int added = Emit(geometry, builder, name, pos, uv, tri, nrm, genital);
                     emitted += added;
                     if (material.Kind != GlbMaterialKind.Mannequin) garment += added;
                 }
@@ -85,13 +83,12 @@ internal static class GlbSceneWriter
         if (emitted == 0 || (garment == 0 && !limits.AllowSkinOnlyScene)) throw new GlbRefusal(GlbRefusal.NoGeometry);
         if (limits.SceneFault?.Invoke() is { } sceneFault) throw sceneFault;
 
-        var scene = new SceneBuilder();
-        scene.AddRigidMesh(mesh, Matrix4x4.Identity);
-        var gltf = scene.ToGltf2();
+        var gltf = SharpGLTF.Schema2.ModelRoot.CreateModel();
+        var bounds = GlbMeshEncoder.Write(gltf, geometry, limits.FloatGeometry);
         Scrub(gltf);
         using var mem = new MemoryStream();
         gltf.WriteGLB(mem);
-        return mem.ToArray();
+        return GlbBoundsPatch.Apply(mem.ToArray(), bounds);
     }
 
     /// <summary>
@@ -141,12 +138,12 @@ internal static class GlbSceneWriter
     }
 
     /// <summary>
-    /// One material's triangles into its primitive: genital, non-finite and zero-area triangles dropped, zero normals
+    /// One material's triangles into the geometry: genital, non-finite and zero-area triangles dropped, zero normals
     /// rebuilt from the faces, and the winding flipped when fewer than half the faces agree with the stored normals.
     /// Returns how many triangles were added.
     /// </summary>
-    private static int Emit(IPrimitiveBuilder primitive, string material, float[] pos, float[] uv, int[] tri, float[] nrm,
-                            HashSet<TriangleKey> genital)
+    private static int Emit(GlbGeometry geometry, MaterialBuilder builder, string material, float[] pos, float[] uv, int[] tri,
+                            float[] nrm, HashSet<TriangleKey> genital)
     {
         Vector3 P(int v) => new(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]);
         Vector2 T(int v) => new(uv[v * 2], uv[v * 2 + 1]);
@@ -184,12 +181,13 @@ internal static class GlbSceneWriter
         int agree = kept.Count(t => Vector3.Dot(t.Face, normals[t.A] + normals[t.B] + normals[t.C]) > 0f);
         bool flip = agree * 2 < kept.Count;
 
-        VertexBuilder<VertexPositionNormal, VertexTexture1, VertexEmpty> V(int v)
-            => new(new VertexPositionNormal(P(v), normals[v]), new VertexTexture1(T(v)));
+        GlbCorner V(int v) => new(P(v), normals[v], T(v));
+        var corners = geometry.For(builder);
         foreach (var (a, b, c, _) in kept)
         {
-            if (flip) primitive.AddTriangle(V(a), V(c), V(b));
-            else primitive.AddTriangle(V(a), V(b), V(c));
+            corners.Add(V(a));
+            if (flip) { corners.Add(V(c)); corners.Add(V(b)); }
+            else { corners.Add(V(b)); corners.Add(V(c)); }
         }
         return kept.Count;
     }

@@ -61,6 +61,10 @@ internal sealed record GlbLimits
     /// <summary>Largest side a .tex header may declare and still be decoded.</summary>
     public int MaxTextureSide { get; init; } = 4096;
 
+    /// <summary>Test seam: store every attribute as float32 and every index as uint32 (no KHR_mesh_quantization), through
+    /// the same grouping, order and chunking, so tests can compare the quantized export against it.</summary>
+    public bool FloatGeometry { get; init; }
+
     /// <summary>Test seam: thrown while one model is read (by sorted index), to prove containment.</summary>
     public Func<int, Exception?>? ModelFault { get; init; }
 

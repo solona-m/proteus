@@ -594,6 +594,95 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
         Assert.True(drawn > 0 && sheer * 2 >= drawn, $"only {sheer} of {drawn} drawn texels are sheer");
     }
 
+    private Result ExportWith(string need, GlbLimits limits, params string[] extra)
+    {
+        var r = Run(LocalData.Path(need), Path.Combine(dir, Guid.NewGuid().ToString("N") + ".glb"), limits, extra);
+        Assert.True(r.Code == 0, r.Stdout + r.Stderr);
+        return r;
+    }
+
+    /// <summary>
+    /// A real pack exported quantized and with the float seam: every corner of each material's triangle sequence within
+    /// 0.1 mm per component, 1° and half a UV step, every POSITION accessor with min/max; prints the maxima.
+    /// </summary>
+    private void MatchesFloatSeam(string need)
+    {
+        var q = ExportWith(need, GlbLimits.Default).Glb;
+        var f = ExportWith(need, GlbLimits.Default with { FloatGeometry = true }).Glb;
+        var tq = q.MaterialSequence(); var tf = f.MaterialSequence();
+        Assert.Equal(tf.Count, tq.Count);
+        float pos = 0, uv = 0, cosMin = 1;
+        static float Axis(Vector3 e, Vector3 g) => MathF.Max(MathF.Abs(e.X - g.X), MathF.Max(MathF.Abs(e.Y - g.Y), MathF.Abs(e.Z - g.Z)));
+        static float Uv(Vector2 e, Vector2 g) => MathF.Max(MathF.Abs(e.X - g.X), MathF.Abs(e.Y - g.Y));
+        for (int i = 0; i < tq.Count; i++)
+        {
+            Assert.Equal(tf[i].Material, tq[i].Material);
+            pos = MathF.Max(pos, MathF.Max(Axis(tf[i].PA, tq[i].PA), MathF.Max(Axis(tf[i].PB, tq[i].PB), Axis(tf[i].PC, tq[i].PC))));
+            uv = MathF.Max(uv, MathF.Max(Uv(tf[i].TA, tq[i].TA), MathF.Max(Uv(tf[i].TB, tq[i].TB), Uv(tf[i].TC, tq[i].TC))));
+            cosMin = MathF.Min(cosMin, MathF.Min(Vector3.Dot(tf[i].NA, tq[i].NA), MathF.Min(Vector3.Dot(tf[i].NB, tq[i].NB), Vector3.Dot(tf[i].NC, tq[i].NC))));
+        }
+        foreach (var p in q.Primitives)
+        {
+            var a = q.RawAccessor(p, "POSITION");
+            Assert.True(a.TryGetProperty("min", out _) && a.TryGetProperty("max", out _));
+        }
+        output.WriteLine($"{Path.GetFileName(LocalData.Path(need))}: {tq.Count} triangles, max position error {pos * 1000:F4} mm, "
+                         + $"max uv error {uv:E2}, max normal angle {MathF.Acos(MathF.Min(1, cosMin)) * 180 / MathF.PI:F2}°");
+        Assert.InRange(pos, 0f, GlbFile.PositionTolerance);
+        Assert.InRange(uv, 0f, GlbFile.UvTolerance);
+        Assert.True(cosMin >= MathF.Cos(MathF.PI / 180f));
+    }
+
+    // [AC-glb-quantize-2]
+    [LocalDataFact(LocalData.DeiGratiaPack)] public void GlbLocal_Quantize_MatchesFloatSeam_DeiGratia() => MatchesFloatSeam(LocalData.DeiGratiaPack);
+    // [AC-glb-quantize-2]
+    [LocalDataFact(LocalData.StarlightLingeriePack)] public void GlbLocal_Quantize_MatchesFloatSeam_Starlight() => MatchesFloatSeam(LocalData.StarlightLingeriePack);
+    // [AC-glb-quantize-2]
+    [LocalDataFact(LocalData.FireworksPack)] public void GlbLocal_Quantize_MatchesFloatSeam_Fireworks() => MatchesFloatSeam(LocalData.FireworksPack);
+    // [AC-glb-quantize-2]
+    [LocalDataFact(LocalData.BlackRoseSitePack)] public void GlbLocal_Quantize_MatchesFloatSeam_BlackRose() => MatchesFloatSeam(LocalData.BlackRoseSitePack);
+    // [AC-glb-quantize-2]
+    [LocalDataFact(LocalData.ClockworkAlchemistSitePack)] public void GlbLocal_Quantize_MatchesFloatSeam_Clockwork() => MatchesFloatSeam(LocalData.ClockworkAlchemistSitePack);
+    // [AC-glb-quantize-2]
+    [LocalDataFact(LocalData.FallenSitePack)] public void GlbLocal_Quantize_MatchesFloatSeam_Fallen() => MatchesFloatSeam(LocalData.FallenSitePack);
+    // [AC-glb-quantize-2]
+    [LocalDataFact(LocalData.FarfallaSitePack)] public void GlbLocal_Quantize_MatchesFloatSeam_Farfalla() => MatchesFloatSeam(LocalData.FarfallaSitePack);
+    // [AC-glb-quantize-2]
+    [LocalDataFact(LocalData.ReboundSitePack)] public void GlbLocal_Quantize_MatchesFloatSeam_Rebound() => MatchesFloatSeam(LocalData.ReboundSitePack);
+    // [AC-glb-quantize-2]
+    [LocalDataFact(LocalData.ValkyrieSitePack)] public void GlbLocal_Quantize_MatchesFloatSeam_Valkyrie() => MatchesFloatSeam(LocalData.ValkyrieSitePack);
+
+    /// <summary>
+    /// A site pack's geometry against the float seam (at most 0.62×), with the handover breakdown: total, JSON, geometry,
+    /// PNG image bytes, geometry saved, and the longest printable run in the vertex data (as written, and per attribute
+    /// as the site's sanitiser rebuilds it).
+    /// </summary>
+    private void GeometryHalved(string need)
+    {
+        var q = ExportWith(need, GlbLimits.Default).Glb;
+        var f = ExportWith(need, GlbLimits.Default with { FloatGeometry = true }).Glb;
+        long json = BitConverter.ToUInt32(q.Bytes, 12);
+        long images = q.Bytes.Length - q.BinStart - q.GeometryBytes;
+        var (written, perAttribute) = q.VertexPrintableRuns();
+        output.WriteLine($"{Path.GetFileName(LocalData.Path(need))}: total {q.Bytes.Length:N0}, JSON {json:N0}, geometry {q.GeometryBytes:N0} "
+                         + $"(float {f.GeometryBytes:N0}, {(double)q.GeometryBytes / f.GeometryBytes:P0}, saved {f.GeometryBytes - q.GeometryBytes:N0}), "
+                         + $"PNG images {images:N0}; longest printable vertex run {written} as written, {perAttribute} per attribute");
+        Assert.True(q.GeometryBytes <= f.GeometryBytes * 0.62, $"{need}: {q.GeometryBytes} vs {f.GeometryBytes}");
+    }
+
+    // [AC-glb-quantize-7]
+    [LocalDataFact(LocalData.BlackRoseSitePack)] public void GlbLocal_SitePacks_GeometryHalved_BlackRose() => GeometryHalved(LocalData.BlackRoseSitePack);
+    // [AC-glb-quantize-7]
+    [LocalDataFact(LocalData.ClockworkAlchemistSitePack)] public void GlbLocal_SitePacks_GeometryHalved_Clockwork() => GeometryHalved(LocalData.ClockworkAlchemistSitePack);
+    // [AC-glb-quantize-7]
+    [LocalDataFact(LocalData.FallenSitePack)] public void GlbLocal_SitePacks_GeometryHalved_Fallen() => GeometryHalved(LocalData.FallenSitePack);
+    // [AC-glb-quantize-7]
+    [LocalDataFact(LocalData.FarfallaSitePack)] public void GlbLocal_SitePacks_GeometryHalved_Farfalla() => GeometryHalved(LocalData.FarfallaSitePack);
+    // [AC-glb-quantize-7]
+    [LocalDataFact(LocalData.ReboundSitePack)] public void GlbLocal_SitePacks_GeometryHalved_Rebound() => GeometryHalved(LocalData.ReboundSitePack);
+    // [AC-glb-quantize-7]
+    [LocalDataFact(LocalData.ValkyrieSitePack)] public void GlbLocal_SitePacks_GeometryHalved_Valkyrie() => GeometryHalved(LocalData.ValkyrieSitePack);
+
     // [AC-glb-variant-dye-3]
     [LocalDataFact(LocalData.GameData)]
     public void GlbLocal_DefaultDye_IsDalamudRed()
