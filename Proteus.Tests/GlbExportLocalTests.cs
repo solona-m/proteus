@@ -449,7 +449,7 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
                     uint flags = GearMaterialWriter.ShaderFlags(mtrl) ?? 0;
                     bool flagged = (flags & 0x10) != 0;
                     float t = header.AlphaThreshold is { } v && float.IsFinite(v) ? v : 0f;
-                    bool character = shader == "character.shpk";
+                    bool character = shader is "character.shpk" or "characterlegacy.shpk";   // the blend-divide shaders
 
                     // The sheer share, measured as the baker does: the pack's normal at its own resolution, divided by t.
                     double sheerShare = -1;
@@ -566,6 +566,24 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
         }
         Assert.True(dyedRed, "no garment material came out Dalamud Red");
         Assert.False(allWhite, "every garment material is near-white");
+    }
+
+    // [AC-glb-legacy-sheer-5]
+    [LocalDataFact(LocalData.CristalSitePack)]
+    public void GlbLocal_Cristal_LegacyTopSheer()
+    {
+        var loader = new TextureLoader(Substitute.For<IDataManager>(), Substitute.For<IPluginLog>());
+        using var view = GlbPackView.Open(LocalData.Path(LocalData.CristalSitePack), null, GlbLimits.Default);
+        const string top = "chara/equipment/e6087/material/v0001/mt_c0201e6087_top_a.mtrl";
+        Assert.Equal("characterlegacy.shpk", MatcapMaterial.ReadHeader(view.ReadGameFile(top)!)?.Shader.ToLowerInvariant());
+        var baked = GlbMaterialBaker.Bake(top, p => view.ReadGameFile(p), loader, Substitute.For<IDataManager>(),
+                                          new GlbBakeBudget(GlbLimits.Default), 2048, GlbLimits.Default);
+        Assert.Equal(GlbAlpha.Blend, baked.Alpha);
+        var img = StbImageSharp.ImageResult.FromMemory(baked.BaseColor!, StbImageSharp.ColorComponents.RedGreenBlueAlpha);
+        long sheer = 0;
+        for (int p = 0; p < img.Width * img.Height; p++) { byte a = img.Data[p * 4 + 3]; if (a > 13 && a < 242) sheer++; }
+        output.WriteLine($"Cristal top: {sheer} sheer texels of {img.Width * img.Height}");
+        Assert.True(sheer > 0, "no sheer texels");
     }
 
     // [AC-glb-variant-dye-3]
