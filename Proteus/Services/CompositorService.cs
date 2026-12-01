@@ -367,6 +367,9 @@ public partial class CompositorService : IDisposable
     // path but is a different slot and is filtered OUT (see EquippedMetModelsFromModels) — only facewear can
     // host the shell. A list because real glasses + our injected pair are both facewear and could coexist.
     private volatile IReadOnlyList<string>? _equippedMetModels;
+    // The drawn HAT models, sorted (see HeadGearModelsFromModels): the head item's EQP decides whether earrings show, so
+    // a hat change must recomposite. Set wherever _equippedMetModels is.
+    private volatile IReadOnlyList<string>? _equippedHeadModels;
     // The character's own face/hair/tail/ear models, sorted (see HumanPartModelsFromModels). Captured by the
     // same walk as the maps above. Currently observed only — logged, and folded into the equip signature so
     // a face or hairstyle change triggers a recomposite the way an equipment change does.
@@ -441,6 +444,10 @@ public partial class CompositorService : IDisposable
     // The same customization read as the wearer's HEAD code (e.g. "c0801" for a Miqo'te female, whose body
     // code above is "c0201"). Face, hair, tail and ears are published under this one, not the body's.
     private volatile string? _glamourerFaceCode;
+
+    // The last earring-EQP state logged ("hidden:…", "shown", or "unread:<reason>"), so each change logs once. Plain, not
+    // volatile: it is only ever swapped through Interlocked.
+    private string? lastEarringEqpLog;
 
     /// <summary>A "displayed race|snapshot races" pair, and the tick after which the observation goes stale.</summary>
     private sealed record UnsettledRace(string Pair, long ExpiresAtTick);

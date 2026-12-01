@@ -28,6 +28,7 @@ public class AccessoryRefitTests
     [Trait("Plan", "AC-jacket-refit-9")]
     [Trait("Plan", "EDGE-jacket-refit-11")]
     [Trait("Plan", "EDGE-jacket-refit-12")]
+    [Trait("Plan", "AC-earring-native-hosts-7")]
     public void Every_accessory_slot_is_walked_and_the_emperors_set_is_kept()
     {
         var drawn = new HashSet<string>
@@ -40,8 +41,26 @@ public class AccessoryRefitTests
         Assert.Equal(["ear", "nek", "ril", "rir", "wrs"], garments.Keys.Order());
         Assert.Equal("chara/accessory/a0053/model/c0201a0053_nek.mdl", garments["nek"]);
 
-        // The second skin's hosts are unchanged: no earrings.
-        Assert.Equal(["nek", "ril", "rir", "wrs"], DrawnModelPaths.EquippedAccessoryModelsFromModels(drawn).Keys.Order());
+        // The second skin's hosts now include the earring.
+        Assert.Equal(["ear", "nek", "ril", "rir", "wrs"], DrawnModelPaths.EquippedAccessoryModelsFromModels(drawn).Keys.Order());
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-earring-native-hosts-7")]
+    public void HeadGearModelsAreHatsOnly()
+    {
+        var drawn = new HashSet<string>
+        {
+            "chara/equipment/e6101/model/c0801e6101_met.mdl",   // a hat
+            "chara/equipment/e5521/model/c0801e5521_met.mdl",   // facewear
+            "chara/equipment/e0000/model/c0801e0000_met.mdl",   // bare
+            "chara/equipment/e6020/model/c0201e6020_top.mdl",
+        };
+        Assert.Equal(["chara/equipment/e6101/model/c0801e6101_met.mdl"],
+            DrawnModelPaths.HeadGearModelsFromModels(drawn, [5521]));
+        Assert.Equal(["chara/equipment/e5521/model/c0801e5521_met.mdl", "chara/equipment/e6101/model/c0801e6101_met.mdl"],
+            DrawnModelPaths.HeadGearModelsFromModels(drawn, null));
+        Assert.Empty(DrawnModelPaths.HeadGearModelsFromModels(null, [5521]));
     }
 
     [Fact]

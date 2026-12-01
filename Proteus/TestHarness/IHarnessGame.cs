@@ -180,6 +180,21 @@ internal interface IHarnessGame
     /// <summary>The Glamourer slot names Proteus's invisible carriers occupy. Framework thread.</summary>
     IReadOnlyCollection<string> CarrierSlots();
 
+    /// <summary>
+    /// The item id of the carrier Proteus recorded equipping in <paramref name="glamourerSlot"/> ("Ears", "RFinger", …),
+    /// or null; compared with a fresh Glamourer read of that slot. Framework thread.
+    /// </summary>
+    ulong? RecordedCarrierItemId(string glamourerSlot);
+
+    /// <summary>Whether a carrier re-ask is still scheduled, so Proteus may yet equip a carrier. Framework thread.</summary>
+    bool CarrierRetryPending();
+
+    /// <summary>
+    /// Drop Proteus's record of the carrier in <paramref name="glamourerSlot"/> (no gear write): the harness has just put
+    /// the player's own piece back over it. Framework thread.
+    /// </summary>
+    void ForgetCarrierRecord(string glamourerSlot);
+
     /// <summary>The player's effective collection, or null. Framework thread.</summary>
     Guid? PlayerCollection();
 

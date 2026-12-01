@@ -590,6 +590,33 @@ public partial class CompositorService
     public ulong? InjectedGlassesItemId
         => _injectedGlasses ? InvisibleGlasses.Resolve(Plugin.DataManager, log)?.ItemId : null;
 
+    /// <summary>
+    /// The carrier item Proteus RECORDED equipping in one Glamourer slot ("Ears", "RFinger", …), whatever the (possibly
+    /// stale) walk says, or null: for a caller comparing against a fresh Glamourer read of that slot, where the record and
+    /// the item agreeing is the proof.
+    /// </summary>
+    internal ulong? RecordedCarrierItemId(string glamourerSlot)
+        => InvisibleRing.RecordedCarrierSlot(glamourerSlot, _injectedCarrierSlots) is { } slot
+            ? InvisibleRing.ResolveFor(Plugin.DataManager, log, slot)?.ItemId
+            : null;
+
+    /// <summary>
+    /// Forget the carrier recorded in one Glamourer slot, with no gear write: the harness put-back has put the player's own
+    /// piece back over it, so a teardown must not take that piece off on the strength of a walk from before the write.
+    /// </summary>
+    internal void ForgetCarrierRecord(string glamourerSlot)
+    {
+        if (InvisibleRing.RecordedCarrierSlot(glamourerSlot, _injectedCarrierSlots) is { } slot)
+        {
+            MarkCarrierRemoved(slot);
+            log.Information("[Proteus] invisible carrier: \"{0}\" record dropped — the test harness put the player's piece back over it", slot);
+        }
+    }
+
+    /// <summary>A carrier re-ask is scheduled for some slot (glasses included): Proteus may still equip a carrier.</summary>
+    internal bool CarrierRetryPending
+        => InvisibleRing.CarrierSlots.Any(c => _carrierRetry.PendingFor(c.Slot)) || _carrierRetry.PendingFor("glasses");
+
     /// <inheritdoc cref="InjectedGlassesItemId"/>
     /// <remarks>A list: each carrier slot is a different item row, so one id could not cover them all.</remarks>
     public IReadOnlyList<ulong> InjectedCarrierItemIds
@@ -915,7 +942,9 @@ public partial class CompositorService
         IReadOnlyDictionary<string, string>? models, IReadOnlyDictionary<string, string>? accessories = null,
         IReadOnlyList<string>? metModels = null, IReadOnlyDictionary<string, string>? bareBody = null,
         // The character's own face/hair/tail/ear models: a shell can be cut from them, so a change must invalidate it.
-        IReadOnlyList<string>? humanParts = null)
+        IReadOnlyList<string>? humanParts = null,
+        // The drawn hat(s): a hat's EQP decides whether earrings show, and so whether the earring may host.
+        IReadOnlyList<string>? headGear = null)
     {
         // Only while we equipped the pair: the carrier's model file is shared by every variant of its set, so a player's
         // own pair of that set must count as a change, or the shell stays redirected onto it and it renders invisible.
@@ -924,6 +953,19 @@ public partial class CompositorService
             => modelPath.Contains($"a{InvisibleRing.EmperorSetId:D4}", StringComparison.OrdinalIgnoreCase)
             || (glassesSet is int gs && modelPath.Contains($"e{gs:D4}", StringComparison.OrdinalIgnoreCase));
 
+        return EquipSignatureOf(models, accessories, metModels, bareBody, humanParts, headGear, IsOurCarrier);
+    }
+
+    /// <summary>
+    /// The equip signature from its parts (see <see cref="EquipSignature"/>), static so it can be tested. Our own carriers
+    /// (<paramref name="isOurCarrier"/>) never count: injecting one must not recomposite.
+    /// </summary>
+    internal static string EquipSignatureOf(
+        IReadOnlyDictionary<string, string>? models, IReadOnlyDictionary<string, string>? accessories,
+        IReadOnlyList<string>? metModels, IReadOnlyDictionary<string, string>? bareBody,
+        IReadOnlyList<string>? humanParts, IReadOnlyList<string>? headGear, Func<string, bool> isOurCarrier)
+    {
+        bool IsOurCarrier(string modelPath) => isOurCarrier(modelPath);
         return string.Join("|",
             (models ?? new Dictionary<string, string>()).Concat(accessories ?? new Dictionary<string, string>())
             .Where(kv => !IsOurCarrier(kv.Value))
@@ -933,7 +975,8 @@ public partial class CompositorService
             .Concat((bareBody ?? new Dictionary<string, string>())
                 .OrderBy(kv => kv.Key, StringComparer.Ordinal)
                 .Select(kv => $"bare:{kv.Key}={kv.Value}"))
-            .Concat((humanParts ?? []).Select(p => $"human={p}")));
+            .Concat((humanParts ?? []).Select(p => $"human={p}"))
+            .Concat((headGear ?? []).Where(p => !IsOurCarrier(p)).Select(p => $"head={p}")));
     }
 
     private static string? BodyTypeKey(HashSet<string> snapshot)

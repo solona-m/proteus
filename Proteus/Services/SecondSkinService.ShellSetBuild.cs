@@ -349,12 +349,7 @@ public sealed partial class SecondSkinService
 
             // Equipment is keyed to a MODEL race, not the character's race (Viera and Hrothgar wear c0201 models), so the
             // shell, cut from equipment and hosted on accessories, uses the model code; charCode stays for the body itself.
-            var equippedPaths = (equippedPartModels?.Values ?? Enumerable.Empty<string>())
-                .Concat(equippedAccessories?.Values ?? Enumerable.Empty<string>())
-                .Concat(metModels ?? Enumerable.Empty<string>())
-                // NEVER count the Emperor's ring: it is our host and resolves to our own output, so reading its race code is a
-                // feedback loop.
-                .Where(pth => !pth.Contains($"a{EmperorSetId:D4}", StringComparison.OrdinalIgnoreCase));
+            var equippedPaths = ModelVotePaths(equippedPartModels, equippedAccessories, metModels);
 
             // Resolve the winner, breaking an exact tie with evidence the main vote didn't see (a 1-1 split across two
             // accessories is ordinary, since many vanilla accessories ship at c0101 only).
@@ -1104,9 +1099,10 @@ public sealed partial class SecondSkinService
                 unitSurface[i] = surfaces.Count - 1;
             }
 
-            // Accessories the shell can spill across, in fill priority (glasses -> rings -> bracelet -> necklace -> Emperor
-            // fallback), each holding MaxMaterials - BaseMatCount layers. An equipped host APPENDS; the Emperor REPLACES.
-            // Chosen against the body's cut space.
+            // Accessories the shell can spill across, in fill priority (ShellHostPolicy.Order: glasses -> worn rings,
+            // bracelet, necklace -> their carriers -> the earring -> worn accessories at the wearer's race -> fallback), each
+            // holding MaxMaterials - BaseMatCount layers. An equipped host APPENDS; a carrier REPLACES. Chosen against the
+            // body's cut space; the earring only while the hat lets earrings show (ReadHiddenParts adds "ear" when not).
             // The packs whose geometry this build places: a carrier slot holding one of their own leftover .mdl redirects must
             // not be vetoed as "another mod".
             var hostedPackRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -1115,7 +1111,8 @@ public sealed partial class SecondSkinService
 
             hosts = service.ChooseHosts(bodySurface.CutCode, equipCode, drawnRaceCode ?? charCode,
                 equippedAccessories, metModels, invisibleGlassesSet, outputRoot, hostedPackRoots,
-                emperorRingVariant, invisibleGlassesVariant, out claimedCarriers);
+                emperorRingVariant, invisibleGlassesVariant, earringsShown: hiddenParts?.Contains("ear") != true,
+                out claimedCarriers);
 
             // Which surface each host carries: one model, one path, one EQDP entry, so only layers agreeing on a race code.
             hostSurface = new int[hosts.Count];
@@ -1166,13 +1163,9 @@ public sealed partial class SecondSkinService
             // natively-authored surface needs a CARRIER host, whose metadata is ours to change. The body never yields a host
             // to a human part, with ONE exception: a mod on the face material holds the facewear carrier before the body
             // fills the rest (ShellHostAllocation.FacewearReservation), since the face can only ride a carrier.
-            allocHosts = hosts.Select(h => new ShellHostAllocation.Host(
-                Capacity: SecondSkinWriter.MaxMaterials - h.BaseMatCount,
-                Carrier: h.BaseModel == null,
-                FacewearCarrier: h.BaseModel == null && h.Slot == "met" && h.Tree == "equipment",
-                EffectCarrier: EffectHostPlanner.CanHostEffectOnly(h.BaseModel != null, h.Prefix))).ToList();
-            allocSurfaces = surfaces.Select(sf => new ShellHostAllocation.Surface(
-                CarrierOnly: sf.Key.RequiresNativeHost, Face: sf.Key.Kind == ShellSurfaceKind.Face)).ToList();
+            allocHosts = hosts.Select(h => ShellHostAllocation.HostFor(h.BaseMatCount, h.BaseModel != null, h.Slot, h.Tree,
+                h.Prefix, h.ModelPath, h.NativeOnly)).ToList();
+            allocSurfaces = surfaces.Select(sf => ShellHostAllocation.SurfaceFor(sf.Key)).ToList();
             var units = contentUnits.Select((cu, u) => new ShellHostAllocation.Unit(
                 Surface: unitSurface[u],
                 EffectOnly: cu.EffectOnly,
@@ -1589,9 +1582,9 @@ public sealed partial class SecondSkinService
                     _ = Plugin.Framework.RunOnFrameworkThread(
                         () => Plugin.ChatGui.Print(new SeStringBuilder().AddUiForeground(msg, 25).Build()));
                 }
-                service.log.Warning("[Proteus] content: {0} piece material(s) could not be placed — every host is full or "
-                          + "cannot carry their surface. Free an accessory slot, or turn off a layer",
-                    contentUnhosted.Count);
+                service.log.Warning("[Proteus] content: {0} piece material(s) could not be placed [{1}] — every host is "
+                          + "full or cannot carry their surface. Free an accessory slot, or turn off a layer",
+                    contentUnhosted.Count, UnplacedSummary(contentUnhosted.Select(u => surfaces[unitSurface[u]].Key)));
             }
             else service._lastUnhostedContent = -1;
 

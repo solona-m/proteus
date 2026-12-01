@@ -291,7 +291,7 @@ public partial class CompositorService
           .Append(skinOnly
               ? EquipSignature(null, null, null, _bareBodyModels, _humanPartModels)
               : EquipSignature(_equippedPartModels, _equippedAccessoryModels, _equippedMetModels,
-                               _bareBodyModels, _humanPartModels))
+                               _bareBodyModels, _humanPartModels, _equippedHeadModels))
           .Append('\n');
         // Whether the glasses carrier is resting (GlassesChurn) decides whether the chooser is offered the facewear slot,
         // so entering and leaving rest must re-allocate, never be skipped as "inputs unchanged". Shell-only.

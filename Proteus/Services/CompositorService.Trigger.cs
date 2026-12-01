@@ -130,6 +130,7 @@ public partial class CompositorService
             _equippedAccessoryModels = EquippedAccessoryModelsFromModels(equipped);
             NoteAccessoryWalk();
             _equippedMetModels = EquippedMetModelsFromModels(equipped, InvisibleGlasses.FacewearModelSets(Plugin.DataManager));
+            _equippedHeadModels = HeadGearModelsFromModels(equipped, InvisibleGlasses.FacewearModelSets(Plugin.DataManager));
             _bareBodyModels = BareBodyModelsFromModels(equipped);
             _humanPartModels = HumanPartModelsFromModels(equipped);
             NoteHairChange();
@@ -436,7 +437,8 @@ public partial class CompositorService
                 EquippedAccessoryModelsFromModels(s.Models!),
                 EquippedMetModelsFromModels(s.Models!, InvisibleGlasses.FacewearModelSets(Plugin.DataManager)),
                 BareBodyModelsFromModels(s.Models!),
-                HumanPartModelsFromModels(s.Models!)),
+                HumanPartModelsFromModels(s.Models!),
+                HeadGearModelsFromModels(s.Models!, InvisibleGlasses.FacewearModelSets(Plugin.DataManager))),
             BodyTypeKey(s.Materials!)              ?? "-",
             CharCodeKey(CharCodeSet(s.Materials!)) ?? "-",
             BodyShapeSignature(s.Shapes));

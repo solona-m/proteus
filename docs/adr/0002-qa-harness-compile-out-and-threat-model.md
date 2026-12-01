@@ -254,6 +254,23 @@ player's own action-timeline slot speeds to 0 and writes back each held slot sti
   250 ms (and 3 framework updates) after the Studio stops asking.
 - Compiled out of every CI build like the rest of the harness.
 
+**Amendment (2026-12-01, earring hosts: empty a slot).** `equip` takes
+`{"slot":…,"nothing":true}` on any of the ten gear slots: it equips Glamourer's Nothing
+(item 0) for the session, through the same gate, carrier-slot 409 and record as any
+equip, so QA can watch Proteus put its invisible carrier into an empty slot (the
+earring carrier). `nothing` must be the literal `true` and comes alone (no item, model
+or dyes). Put-back restores the slot's original as for any equip, with one narrowed
+exception for these records only, on the slot the record emptied: the slot still counts
+as the harness's when it is empty or holds the carrier Proteus **recorded** in that very
+slot, by the item id of the same Glamourer read (a carrier slot alone never counts, so a piece the
+player put on since is reported `changed` and left). The original is then put back over
+Proteus's carrier, or nothing is written when the original was itself empty. While such
+a record exists, the `put-back` route answers 409 `busy` until the compositor is idle and
+no carrier re-ask is pending, so a carrier cannot land over the restored piece; the
+`off`/unload put-back is never refused. No new threat class: emptying a slot gives what
+equipping an Emperor's New piece already could, session-scoped and undone by put-back,
+`off` and unload. Compiled out of every CI build like the rest of the harness.
+
 ## Consequences
 
 Easier: QA can test the plugin in a running game unattended once the user turns

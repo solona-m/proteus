@@ -21,12 +21,14 @@ public sealed partial class SecondSkinService
         private readonly IReadOnlySet<string> hostedPackRoots;
         private readonly int? emperorRingVariant;
         private readonly int? invisibleGlassesVariant;
+        private readonly bool earringsShown;
         private List<HostAccessory> hosts = null!;
-        private List<HostAccessory> foreignAccessories = null!;
+        private List<(HostAccessory Host, ShellHostPolicy.Candidate Candidate)> candidates = null!;
         private List<(HostAccessory Host, string By)> claimedCarriers = null!;
 
-        public HostChooser(SecondSkinService service, string cutCode, string equipCode, string wearerCode, IReadOnlyDictionary<string, string>? equipped, IReadOnlyList<string>? metModels, int? invisibleGlassesSet, string outputRoot, IReadOnlySet<string> hostedPackRoots, int? emperorRingVariant, int? invisibleGlassesVariant)
+        public HostChooser(SecondSkinService service, string cutCode, string equipCode, string wearerCode, IReadOnlyDictionary<string, string>? equipped, IReadOnlyList<string>? metModels, int? invisibleGlassesSet, string outputRoot, IReadOnlySet<string> hostedPackRoots, int? emperorRingVariant, int? invisibleGlassesVariant, bool earringsShown)
         {
+            this.earringsShown = earringsShown;
             this.service = service;
             this.cutCode = cutCode;
             this.equipCode = equipCode;
@@ -57,8 +59,8 @@ public sealed partial class SecondSkinService
                 metModels == null || metModels.Count == 0 ? "(none)" : string.Join(", ", metModels));
 
             hosts = new List<HostAccessory>();
-            // Worn accessories that would host but load under a code the shell was not cut in: kept for the last resort below.
-            foreignAccessories = new List<HostAccessory>();
+            // Every accessory host the policy may use, worn and carrier, in slot order; ordered by ShellHostPolicy.Order.
+            candidates = new List<(HostAccessory Host, ShellHostPolicy.Candidate Candidate)>();
         }
 
         private void AddHeadHosts()
@@ -113,29 +115,38 @@ public sealed partial class SecondSkinService
         {
             // (An empty head/facewear slot we don't fill ourselves loads no model, so there is nothing to redirect.)
 
-            // 2. Worn accessories — rings (right then left), bracelet, necklace — appended so they stay visible, but ONLY when
-            //    they already load in the shell's own space; others are held back for step 4.
-            foreach (var (slot, eqdp) in new[] { ("rir", "RFinger"), ("ril", "LFinger"), ("wrs", "Wrists"), ("nek", "Neck") })
+            // 2. Worn accessories — rings (right then left), bracelet, necklace, earring — appended so they stay visible.
+            //    One loading in the shell's own space takes anything; one loading at the WEARER's own race takes that
+            //    race's native pieces only (drawn at its own size, nothing deformed); any other code is held back for the
+            //    last resort. The earring only while the hat lets earrings show.
+            if (!earringsShown && LogLineChanged(ref service.lastEarringHiddenLog, "hidden"))
+                service.log.Information("[Proteus] host: ear — the head item hides earrings for this race, not offered");
+            else if (earringsShown) LogLineChanged(ref service.lastEarringHiddenLog, null);
+
+            foreach (var (slot, eqdp) in new[] { ("rir", "RFinger"), ("ril", "LFinger"), ("wrs", "Wrists"), ("nek", "Neck"), ("ear", "Ears") })
             {
+                if (slot == "ear" && !earringsShown) continue;
                 if (Consider(slot, eqdp) is not { } acc) continue;
-                if (acc.ModelPath != null && PathCharCode(acc.ModelPath) is { } accCc
-                    && !string.Equals(accCc, cutCode, StringComparison.OrdinalIgnoreCase))
-                {
+                var loadCode = acc.ModelPath != null ? PathCharCode(acc.ModelPath) : null;
+                var role = ShellHostPolicy.Classify(loadCode, cutCode, wearerCode);
+                if (role == ShellHostPolicy.WornRole.WearerRaceOnly)
+                    service.log.Information("[Proteus] host: {0} ({1}{2:D4}) loads as c{3}, the wearer's own race — offered "
+                                  + "for c{3}'s own pieces only, held back from the c{4} shell",
+                        slot, acc.Prefix, acc.SetId, loadCode ?? "?", cutCode);
+                else if (role == ShellHostPolicy.WornRole.HeldBack)
                     service.log.Information("[Proteus] host: {0} ({1}{2:D4}) loads as c{3}, not the shell's c{4} — held back, "
-                                  + "the Emperor's ring hosts in c{4} instead", slot, acc.Prefix, acc.SetId, accCc, cutCode);
-                    foreignAccessories.Add(acc);
-                    continue;
-                }
-                hosts.Add(acc);
+                                  + "an invisible carrier (ring, bracelet, necklace or earring) hosts in c{4} instead",
+                        slot, acc.Prefix, acc.SetId, loadCode ?? "?", cutCode);
+                candidates.Add((acc, new ShellHostPolicy.Candidate(slot, ShellHostPolicy.Kind.Worn, role)));
             }
         }
 
         private void AddCarrierHosts()
         {
             // 3. Invisible "Emperor's New" CARRIERS (replace + EQDP), in every FREE accessory slot — right ring, left ring,
-            //    bracelet, necklace. Offered even when step 2 found hosts, as spill capacity. All free slots are offered,
-            //    since only a carrier can publish a native surface undeformed. A slot whose invisible piece isn't in the sheet
-            //    is not offered.
+            //    bracelet, necklace, earring. Offered even when step 2 found hosts, as spill capacity. All free slots are
+            //    offered, since only a carrier can publish a native surface undeformed. A slot whose invisible piece isn't
+            //    in the sheet is not offered, nor the earring while the hat hides earrings.
             // The invisible piece for a slot. Rings keep the caller's variant; the others resolve their own.
             InvisibleRing.Identity? carrierFor(string slot)
             {
@@ -147,15 +158,12 @@ public sealed partial class SecondSkinService
             }
 
             // Whichever mod already provides an invisible carrier's model, if one does: those pieces have no model of their own,
-            // so an answer means someone put geometry there on purpose. Checked under cut, equipment and wearer codes.
-            // A PLAIN resolve: ResolveUpstream would memoise carrier paths and warn on our own files.
-            // Deduped once, not per slot.
-            var carrierCodes = new[] { cutCode, equipCode, wearerCode }
-                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-
+            // so an answer means someone put geometry there on purpose. Probed per slot (ShellHostPolicy.ClaimProbeCodes): the
+            // earring also under the wearer's fall-through codes. A PLAIN resolve: ResolveUpstream would memoise carrier paths
+            // and warn on our own files.
             string? CarrierClaimedBy(string slot, int setId)
             {
-                foreach (var code in carrierCodes)
+                foreach (var code in ShellHostPolicy.ClaimProbeCodes(slot, cutCode, equipCode, wearerCode))
                 {
                     var gamePath = $"chara/accessory/a{setId:D4}/model/c{code}a{setId:D4}_{slot}.mdl";
                     var disk = service.penumbra.ResolvePlayer(gamePath);
@@ -170,10 +178,11 @@ public sealed partial class SecondSkinService
             }
 
             int freeCarriers = 0;
-            // Carrier slots someone else's mod has claimed, held back for step 5 rather than dropped.
+            // Carrier slots someone else's mod has claimed, held back for the last resort rather than dropped.
             claimedCarriers = new List<(HostAccessory Host, string By)>();
             foreach (var (slot, eqdpSlot, _) in InvisibleRing.CarrierSlots)
             {
+                if (slot == "ear" && !earringsShown) continue;
                 var worn = equipped != null && equipped.TryGetValue(slot, out var wp) ? wp : null;
                 // Ours counts as free: it is the piece we equipped for exactly this on an earlier composite.
                 if (worn != null && ParseSetId(worn, 'a') != EmperorSetId) continue;
@@ -186,12 +195,13 @@ public sealed partial class SecondSkinService
                 if (CarrierClaimedBy(slot, id.ModelSet) is { } owner)
                 {
                     claimedCarriers.Add((host, owner));
+                    candidates.Add((host, new ShellHostPolicy.Candidate(slot, ShellHostPolicy.Kind.ClaimedCarrier)));
                     service.log.Information("[Proteus] host: a{0:D4}/{1} carries another mod's model ({2}) — leaving it "
                                   + "alone so that mod keeps showing", id.ModelSet, slot, owner);
                     continue;
                 }
 
-                hosts.Add(host);
+                candidates.Add((host, new ShellHostPolicy.Candidate(slot, ShellHostPolicy.Kind.Carrier)));
                 freeCarriers++;
             }
             if (freeCarriers == 0)
@@ -212,37 +222,37 @@ public sealed partial class SecondSkinService
 
         private List<HostAccessory> AddFallbackHosts(ref List<(HostAccessory Host, string By)> claimedCarriersOut)
         {
-            // 4. Last resort: host on a held-back accessory anyway; a shell a race-size wrong beats no shell.
-            if (hosts.Count == 0 && foreignAccessories.Count > 0)
+            // The fill order, the last resort (a held-back accessory, a shell a race-size wrong beating no shell) and the
+            // claimed carriers (nothing else at all; the notice has already named the mod involved): ShellHostPolicy.Order.
+            var order = ShellHostPolicy.Order(candidates.Select(c => c.Candidate).ToList(),
+                facewearHost: hosts.Count > 0, earringsShown);
+            foreach (var p in order)
             {
-                var fallback = foreignAccessories[0];
-                WarnForeignAppendHost(fallback.Slot, fallback.Prefix, fallback.SetId, fallback.ModelPath!);
-                hosts.Add(fallback);
-            }
-
-            // 5. Nothing else at all: take the claimed carriers; the notice has already named the mod involved.
-            if (hosts.Count == 0 && claimedCarriers.Count > 0)
-            {
-                foreach (var (host, by) in claimedCarriers)
+                var (host, cand) = candidates[p.Candidate];
+                if (p.NativeOnly) host = host with { NativeOnly = true };
+                if (p.Fallback) WarnForeignAppendHost(host.Slot, host.Prefix, host.SetId, host.ModelPath!);
+                if (cand.Kind == ShellHostPolicy.Kind.ClaimedCarrier)
                 {
+                    var by = claimedCarriers.FirstOrDefault(c => c.Host.Slot == host.Slot).By;
                     service.log.Warning("[Proteus] host: taking a{0:D4}/{1} even though \"{2}\" provides its model — "
                               + "nothing else can host the shell, so that mod's piece will not render",
                         host.SetId, host.Slot, by);
-                    hosts.Add(host);
+                    claimedCarriers.RemoveAll(c => c.Host.Slot == host.Slot);   // taken after all: nothing to say we spared
                 }
-                claimedCarriers.Clear();   // taken after all, so there is nothing to tell the user we spared
+                hosts.Add(host);
             }
 
             // Handed back for the caller to announce only if the shell actually ran short: every free carrier is offered as
             // spill capacity, so most are never needed.
             claimedCarriersOut = claimedCarriers;
 
-            if (hosts.Count == 0)
-                service.log.Warning("[Proteus] host: nothing can host the shell — no free facewear or ring slot, and no "
-                          + "worn accessory to append to");
+            if (!hosts.Exists(h => !h.NativeOnly))
+                service.log.Warning("[Proteus] host: nothing can host the shell — no free facewear, ring or earring slot, "
+                          + "and no worn accessory to append to");
 
             service.log.Information("[Proteus] host: {0} host(s) in fill order: {1}", hosts.Count,
-                string.Join(" -> ", hosts.Select(h => $"{h.Prefix}{h.SetId:D4}/{h.Slot}(cap {SecondSkinWriter.MaxMaterials - h.BaseMatCount})")));
+                string.Join(" -> ", hosts.Select(h => $"{h.Prefix}{h.SetId:D4}/{h.Slot}(cap {SecondSkinWriter.MaxMaterials - h.BaseMatCount}"
+                    + (h.NativeOnly && h.ModelPath != null ? $", c{PathCharCode(h.ModelPath)} pieces only" : "") + ")")));
             return hosts;
         }
 
@@ -299,7 +309,7 @@ public sealed partial class SecondSkinService
             service.log.Warning(
                 "[Proteus] host: {0} ({1}{2:D4}) loads as c{3} but the shell was cut in c{4} — the game "
               + "deforms the body and not this worn item, so the shell will render a race-size wrong. Free "
-              + "a ring slot (either hand) or your facewear slot to let Proteus host it in c{4} instead",
+              + "a ring slot (either hand), your earring slot or your facewear slot to let Proteus host it in c{4} instead",
                 slot, prefix, setId, pathCc, cutCode);
         }
 
@@ -313,10 +323,11 @@ public sealed partial class SecondSkinService
                 return null;
             }
 
-            // The Emperor's New Ring loads a model only via our EQDP edit: it is the FALLBACK, never an append host.
+            // An Emperor's New piece loads a model only via our EQDP edit: it is a CARRIER slot (step 3), never an append host.
             if (prefix == 'a' && ParseSetId(gamePath, prefix) == EmperorSetId)
             {
-                service.log.Information("[Proteus] host: {0} is the Emperor's ring (a{1:D4}) — reserved for fallback, skipping", slot, EmperorSetId);
+                service.log.Information("[Proteus] host: {0} holds an Emperor's New piece (a{1:D4}) — a carrier slot, not an "
+                              + "append host", slot, EmperorSetId);
                 return null;
             }
 

@@ -309,22 +309,28 @@ public class GlamourerBridge : IDisposable
     }
 
     /// <summary>
-    /// Equip an item in an accessory slot ("rir", "ril", "wrs", "nek"), as <see cref="SetGlasses"/>. The slot must
-    /// match the one the shell was published for: the game only loads the one it asked for.
+    /// Glamourer's equip slot for an accessory slot suffix ("rir", "ril", "wrs", "nek", "ear"); Unknown for anything else.
+    /// </summary>
+    internal static ApiEquipSlot AccessorySlotFor(string slotName) => slotName switch
+    {
+        "ril" => ApiEquipSlot.LFinger,
+        "rir" => ApiEquipSlot.RFinger,
+        "wrs" => ApiEquipSlot.Wrists,
+        "nek" => ApiEquipSlot.Neck,
+        "ear" => ApiEquipSlot.Ears,
+        _     => ApiEquipSlot.Unknown,
+    };
+
+    /// <summary>
+    /// Equip an item in an accessory slot ("rir", "ril", "wrs", "nek", "ear"), as <see cref="SetGlasses"/>. The slot
+    /// must match the one the shell was published for: the game only loads the one it asked for.
     /// </summary>
     public bool SetAccessory(ulong itemId, string slotName)
     {
         if (!IsAvailable) return false;
         // Nothing to equip on without a drawn player, and no reason to pay the IPC to be told so.
         if (objectTable.LocalPlayer == null) return false;
-        var slot = slotName switch
-        {
-            "ril" => ApiEquipSlot.LFinger,
-            "rir" => ApiEquipSlot.RFinger,
-            "wrs" => ApiEquipSlot.Wrists,
-            "nek" => ApiEquipSlot.Neck,
-            _     => ApiEquipSlot.Unknown,
-        };
+        var slot = AccessorySlotFor(slotName);
         if (slot == ApiEquipSlot.Unknown)
         {
             log.Warning("[Proteus] SetAccessory: unknown slot \"{0}\"", slotName);
