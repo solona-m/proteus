@@ -8,11 +8,11 @@ public partial class ContentImportTests
 {
     /// <summary>
     /// An Imc group whose options repeat a name ("Dappled Light"'s "Boots Parts": "Hide B" twice, masks 1 and 2) used to
-    /// throw while the sidecar's toggles were read, failing the import and the GLB export. A name resolves to its first
-    /// option, as Penumbra resolves an option name.
+    /// throw while the sidecar's toggles were read, failing the import and the GLB export. Options sharing a name share
+    /// one entry with their bits combined (the selection arrives as names, as ImcEntrySource reads them).
     /// </summary>
     [Fact]
-    public void AttributeGroups_DuplicateOptionName_FirstWins()
+    public void AttributeGroups_DuplicateOptionName_BitsCombined()
     {
         var none = new Dictionary<string, string>();
         var group = new PenumbraPackage.PackGroup("Boots Parts", "Imc", 0,
@@ -30,6 +30,11 @@ public partial class ContentImportTests
         var g = Assert.Single(groups!);
         Assert.Equal(2, g.Options.Count);
         Assert.Equal(4, g.Options["Hide A"]);
-        Assert.Equal(1, g.Options["Hide B"]);
+        Assert.Equal(3, g.Options["Hide B"]);
+
+        // The live selection lists the name once or twice (both ticked); either way both parts hide, never cancel.
+        Assert.Equal(0x3FF & ~3, g.MaskFor(["Hide B"]));
+        Assert.Equal(0x3FF & ~3, g.MaskFor(["Hide B", "Hide B"]));
+        Assert.Equal(0x3FF & ~7, g.MaskFor(["Hide B", "Hide A", "Hide B"]));
     }
 }
