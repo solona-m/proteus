@@ -540,7 +540,7 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
                     if (shader == "characterlegacy.shpk") legacy++;
                 }
             }
-            Assert.True(legacy > 0);
+            Assert.True(legacy > 0, "Cristal has no characterlegacy garment material");
         }
 
         var glb = Export(LocalData.CristalSitePack).Glb;

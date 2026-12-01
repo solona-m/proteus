@@ -182,7 +182,7 @@ public sealed partial class GlbExportTests
         }
     }
 
-    // [AC-158-glb-blend-alpha-4] (legacy here has no _id; see Glb_Legacy_WithId_BinaryBlend_NotDemoted for EDGE-glb-legacy-id-9)
+    // [AC-158-glb-blend-alpha-4] [EDGE-glb-legacy-id-9] (legacy here has no _id; Glb_Legacy_WithId_BinaryBlend_NotDemoted has the _id case)
     // D6's own BLEND (a flagged non-character material at t >= 1) is not demoted, binary alpha or not.
     [Theory]
     [InlineData("characterglass.shpk")]

@@ -62,7 +62,7 @@ public sealed partial class GlbExportTests
     [Fact]
     public void Glb_Dye_Legacy_WithId_UnsampledDyeRows_StayWhite()
     {
-        // Sampled rows (28-31) white; channel-0 dye only on rows 6/7, which the _id never samples; rows 30/31 on channel 1.
+        // Sampled rows (28 and 30) white; channel-0 dye only on rows 6/7, which the _id never samples; rows 30/31 on channel 1.
         var dye = new Dictionary<int, uint> { [6] = 0x05F00003, [7] = 0x05F00003, [30] = 0x0DF00003, [31] = 0x0DF00003 };
         var pack = Dyeable(dye: dye, shader: Legacy);
         foreach (int x in new[] { 0, 1 })
@@ -111,7 +111,8 @@ public sealed partial class GlbExportTests
         var rows = new Dictionary<int, Row>();
         for (int i = 0; i < 32; i++) rows[i] = new Row(Vector3.One);
         rows[2] = new Row(new Vector3(0, 1, 0));
-        var dye = new Dictionary<int, uint> { [0] = 0x05F00003, [30] = 0x05F00003, [31] = 0x05F00003 };
+        // Row 2 (the one the fallback samples) is dyeable too, so a wrongly dyed fallback would turn it red.
+        var dye = new Dictionary<int, uint> { [0] = 0x05F00003, [2] = 0x05F00003, [30] = 0x05F00003, [31] = 0x05F00003 };
         var pack = Basic(Material(Legacy, rows: rows, dye: dye), FlatNormal(alpha: 17), Flat(16, 16, 255, 255, 0));
         var r = Run(Pack(pack, System.Guid.NewGuid().ToString("N") + ".pmp"), Out(System.Guid.NewGuid().ToString("N") + ".glb"),
                     GlbLimits.Default with { MaxTextureSide = 8 });
@@ -141,5 +142,21 @@ public sealed partial class GlbExportTests
         var glb = Bake(Basic(Material(Legacy, rows: RedRow, threshold: 1f, flags: 0x10), FlatNormal(blue: 255), Flat(4, 4, 0, 255, 0)));
         Assert.Equal("BLEND", Mode(glb));
         Assert.Equal(255, Px(BaseImage(glb), 0).A);
+    }
+
+    // [AC-glb-legacy-id-1]
+    // The variant chooser counts a legacy material's _id pixels, as the bake decodes them: the folder with the larger
+    // _id wins (with the _id left out of the score the two folders tie and the lower one would be kept).
+    [Fact]
+    public void Glb_Variant_Legacy_IdCounts()
+    {
+        var b = new GlbPackBuilder().File(TopModel, Model(Quad(TopMaterial))).File(NormalTex, FlatNormal(16, 16))
+            .File(Tx(1, "id"), Flat(16, 16, 0, 255, 0)).File(Tx(2, "id"), Flat(64, 64, 0, 255, 0));
+        var white = new Dictionary<int, Row> { [0] = new Row(new Vector3(1, 1, 1)) };
+        b.File(Mat(1), Material(Legacy, index: Tx(1, "id"), rows: white));
+        b.File(Mat(2), Material(Legacy, index: Tx(2, "id"), rows: white));
+        var r = Run(Pack(b), Out());
+        Assert.Equal(0, r.Code);
+        Assert.Equal(64, BaseImage(r.Glb).Width);
     }
 }

@@ -392,7 +392,7 @@ internal sealed class GlbPackView : IDisposable
     /// <summary>
     /// A candidate material's decoded-texture pixels, or -1 when it can't be read (over the 64 KiB cap, unparsable).
     /// Mirrors what <see cref="GlbMaterialBaker"/> decodes: normal and diffuse always, the index map only for
-    /// character/characterscroll with a gated table. Never cached, so the losers don't stay in memory; the winner's
+    /// character/characterscroll/characterlegacy with a gated table. Never cached, so the losers don't stay in memory; the winner's
     /// materials are read again at bake time (at most 64 KiB each).
     /// </summary>
     /// <param name="cap">At most 64 KiB, and no more than what is left of the item's candidate budget: a material bigger
@@ -403,7 +403,8 @@ internal sealed class GlbPackView : IDisposable
             || Proteus.Services.Matcap.MatcapMaterial.ReadHeader(mtrl) is not { } header) return -1;
         var paths = TextureLoader.ParseMtrlBytes(mtrl);
         string shader = header.Shader.ToLowerInvariant();
-        bool idPath = shader is "character.shpk" or "characterscroll.shpk" && GearMaterialWriter.ReadTable(mtrl) != null;
+        bool idPath = shader is "character.shpk" or "characterscroll.shpk" or "characterlegacy.shpk"
+                      && GearMaterialWriter.ReadTable(mtrl) != null;
         return PeekPixels(paths.Normal) + PeekPixels(paths.Diffuse) + (idPath ? PeekPixels(paths.Index) : 0);
     }
 
