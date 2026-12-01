@@ -439,17 +439,24 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
                     uint flags = GearMaterialWriter.ShaderFlags(mtrl) ?? 0;
                     bool flagged = (flags & 0x10) != 0;
                     float t = header.AlphaThreshold is { } v && float.IsFinite(v) ? v : 0f;
-                    double share = -1;
+                    double share = -1, midShare = -1;
                     if (baked.BaseColor != null)
                     {
                         var img = StbImageSharp.ImageResult.FromMemory(baked.BaseColor, StbImageSharp.ColorComponents.RedGreenBlueAlpha);
-                        int binary = 0, px = img.Width * img.Height;
-                        for (int p = 0; p < px; p++) { byte a = img.Data[p * 4 + 3]; if (a <= 13 || a >= 242) binary++; }
+                        int binary = 0, mid = 0, px = img.Width * img.Height;
+                        for (int p = 0; p < px; p++)
+                        {
+                            byte a = img.Data[p * 4 + 3];
+                            if (a <= 13 || a >= 242) binary++;
+                            if (a >= 40 && a <= 215) mid++;
+                        }
                         share = (double)binary / px;
+                        midShare = (double)mid / px;
                     }
                     bool nearBinary = share >= 0.99;
                     output.WriteLine($"{Path.GetFileName(LocalData.Path(need))}: {shader} flags 0x{flags:X} t {t} "
-                                     + $"binary {(share < 0 ? "n/a" : share.ToString("P1"))} -> {baked.Alpha}");
+                                     + $"binary {(share < 0 ? "n/a" : share.ToString("P1"))} "
+                                     + $"mid 40-215 {(midShare < 0 ? "n/a" : midShare.ToString("P1"))} -> {baked.Alpha}");
                     counts[baked.Alpha] = counts.GetValueOrDefault(baked.Alpha) + 1;
                     checkedMaterials++;
                     bool character = shader == "character.shpk";

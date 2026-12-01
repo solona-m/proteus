@@ -184,7 +184,7 @@ internal static class GlbMaterialBaker
                 base0[p * 4] = d0[p * 4]; base0[p * 4 + 1] = d0[p * 4 + 1]; base0[p * 4 + 2] = d0[p * 4 + 2];
                 base0[p * 4 + 3] = alpha == GlbAlpha.Opaque || n0 == null ? (byte)255 : Opacity(n0[p * 4 + 2], divide);
             }
-            if (alpha == GlbAlpha.Blend && NearBinary(base0)) (alpha, cutoff) = (GlbAlpha.Mask, 0.5f);
+            if (divide != null && alpha == GlbAlpha.Blend && NearBinary(base0)) (alpha, cutoff) = (GlbAlpha.Mask, 0.5f);
             return new BakedMaterial(GlbMaterialKind.Baked, Png(base0, size0), Vector4.One, null, 0f, 0.8f,
                                      n0 != null ? Png(NormalMap(n0), size0) : null, null, Vector3.Zero, 1f,
                                      alpha, cutoff, doubleSided);
@@ -248,7 +248,7 @@ internal static class GlbMaterialBaker
                 rgba[p * 4] = ToSrgb8(baseLinear[p].X); rgba[p * 4 + 1] = ToSrgb8(baseLinear[p].Y); rgba[p * 4 + 2] = ToSrgb8(baseLinear[p].Z);
                 rgba[p * 4 + 3] = alpha == GlbAlpha.Opaque || nrm == null ? (byte)255 : Opacity(nrm[p * 4 + 2], divide);
             }
-            if (alpha == GlbAlpha.Blend && NearBinary(rgba)) (alpha, cutoff) = (GlbAlpha.Mask, 0.5f);
+            if (divide != null && alpha == GlbAlpha.Blend && NearBinary(rgba)) (alpha, cutoff) = (GlbAlpha.Mask, 0.5f);
             basePng = Png(rgba, size);
         }
         else baseFactor = new Vector4(Unit(baseLinear[0].X), Unit(baseLinear[0].Y), Unit(baseLinear[0].Z), 1f);
@@ -319,9 +319,9 @@ internal static class GlbMaterialBaker
     /// <c>t &gt; 0 ? saturate(a / t) : a</c> with a = normal blue × vertex alpha, discarding only near-zero dissolve texels.
     /// That mapping from F was inferred from Fireworks' own screenshot (sheer sleeves), not from the shader's selector
     /// tables, and only character.shpk was measured, so every other shader keeps D6. The returned divisor is t: the
-    /// base alpha is <see cref="Opacity"/> of the resampled blue. A BLEND whose divided alpha is
-    /// <see cref="NearBinary"/> is demoted to MASK at 0.5 after the bake: the game shows the same picture, and glTF
-    /// viewers neither write depth for BLEND nor sort within a mesh.
+    /// base alpha is <see cref="Opacity"/> of the resampled blue. Such a BLEND (character.shpk only) whose divided alpha
+    /// is <see cref="NearBinary"/> is demoted to MASK at 0.5 after the bake: the game shows the same picture, and glTF
+    /// viewers neither write depth for BLEND nor sort within a mesh. D6's own BLEND on other shaders is left as it was.
     /// </summary>
     internal static (GlbAlpha Mode, float Cutoff, float? Divide) AlphaMode(string shader, bool hasNormal, float? threshold,
                                                                          bool transparency)

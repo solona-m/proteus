@@ -117,17 +117,17 @@ public sealed partial class GlbExportTests
 
     // [AC-158-glb-blend-alpha-6] [EDGE-158-glb-blend-alpha-11]
     [Theory]
-    [InlineData("99-binary", 0.5f, "MASK")]
-    [InlineData("98-binary", 0.5f, "BLEND")]
-    [InlineData("121", 0.5f, "MASK")]     // divided 242: inside the band
-    [InlineData("120", 0.5f, "BLEND")]    // divided 240
-    [InlineData("6", 0.5f, "MASK")]       // divided 12
-    [InlineData("7", 0.5f, "BLEND")]      // divided 14
-    [InlineData("13", 1f, "MASK")]        // at t = 1 opacity is the blue: the band's exact edges
-    [InlineData("14", 1f, "BLEND")]
-    [InlineData("241", 1f, "BLEND")]
-    [InlineData("242", 1f, "MASK")]
-    public void Glb_NearBinary_Boundary(string pattern, float threshold, string mode)
+    [InlineData("99-binary", 0.5f, "MASK", -1)]
+    [InlineData("98-binary", 0.5f, "BLEND", -1)]
+    [InlineData("121", 0.5f, "MASK", 242)]     // divided 242: inside the band
+    [InlineData("120", 0.5f, "BLEND", 240)]    // divided 240
+    [InlineData("6", 0.5f, "MASK", 12)]       // divided 12
+    [InlineData("7", 0.5f, "BLEND", 14)]      // divided 14
+    [InlineData("13", 1f, "MASK", 13)]        // at t = 1 opacity is the blue: the band's exact edges
+    [InlineData("14", 1f, "BLEND", 14)]
+    [InlineData("241", 1f, "BLEND", 241)]
+    [InlineData("242", 1f, "MASK", 242)]
+    public void Glb_NearBinary_Boundary(string pattern, float threshold, string mode, int flatAlpha)
     {
         byte[] blues = Enumerable.Range(0, 100).Select(i => pattern switch
         {
@@ -142,6 +142,7 @@ public sealed partial class GlbExportTests
         var img = BaseImage(glb);
         for (int x = 0; x < 100; x++) Assert.Equal(GlbMaterialBaker.Opacity(blues[x], threshold), Px(img, x).A);
         if (pattern == "99-binary") Assert.Equal(128, Px(img, 99).A);
+        if (flatAlpha >= 0) Assert.Equal(flatAlpha, Px(img, 0).A);   // the literal divided byte
     }
 
     // [EDGE-158-glb-blend-alpha-12]
@@ -153,5 +154,20 @@ public sealed partial class GlbExportTests
             Assert.Equal(b, GlbMaterialBaker.Opacity((byte)b, 1f));
             Assert.Equal(b, GlbMaterialBaker.Opacity((byte)b, null));
         }
+    }
+
+    // [AC-158-glb-blend-alpha-4]
+    // D6's own BLEND (a flagged non-character material at t >= 1) is not demoted, binary alpha or not.
+    [Theory]
+    [InlineData("characterglass.shpk")]
+    [InlineData("characterlegacy.shpk")]
+    public void Glb_TransparentOtherShaders_BinaryBlend_NotDemoted(string shader)
+    {
+        var glb = shader == "characterglass.shpk"
+            ? Bake(Basic(Material(shader, diffuse: DiffuseTex, rows: RedRow, threshold: 1f, flags: 0x10), FlatNormal(blue: 255),
+                         null, Flat(4, 4, 10, 200, 30)))
+            : Bake(Basic(Material(shader, index: null, rows: RedRow, threshold: 1f, flags: 0x10), FlatNormal(blue: 255)));
+        Assert.Equal("BLEND", Mode(glb));
+        Assert.Equal(255, Px(BaseImage(glb), 0).A);
     }
 }
