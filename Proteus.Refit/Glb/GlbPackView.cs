@@ -332,13 +332,16 @@ internal sealed class GlbPackView : IDisposable
     }
 
     /// <summary>
-    /// The one material folder an item shows, chosen once per model: among the <c>vNNNN</c> folders of the model's set
-    /// that ship any of its materials (the lowest <see cref="GlbLimits.MaxVariantCandidates"/>, plus the IMC entry's),
-    /// the one shipping the most of them, then the one whose materials carry the most pixels in the textures the bake
-    /// decodes (normal, diffuse, and the <c>_id</c> of a character-shader material with a colour table), read from .tex
-    /// headers alone. Ties keep today's rule: the IMC entry's folder if tied, else the lowest. Placeholder variants
-    /// (Fireworks' 16×16 v0001) lose to the real one. A header that claims more than its entry declares scores 0; an entry
-    /// whose declared size itself lies can still win and then fall back at decode, which only the pack's author can cause.
+    /// The one material folder an item shows, chosen once per model, among the <c>vNNNN</c> folders of the model's set that
+    /// ship any of its materials (the lowest <see cref="GlbLimits.MaxVariantCandidates"/>, plus the IMC entry's). Each is
+    /// scored by how many of the item's materials it ships, then by the pixels of the textures the bake decodes (normal,
+    /// diffuse, and the <c>_id</c> of a character-shader material with a colour table), read from .tex headers alone.
+    /// The author's IMC folder stands unless a folder shipping as many of the item's materials has more than
+    /// <see cref="PlaceholderRatio"/> times its pixels: a placeholder (Fireworks' 16×16 v0001) gives way, a real alternate
+    /// colourway doesn't. Otherwise the best score wins; ties keep today's rule (the IMC folder if tied, else the lowest).
+    /// A header scores 0 when it claims more than its entry declares, names a format the size table doesn't know, or
+    /// sits in an entry over the per-entry cap; an entry whose declared size itself lies can still win and then fall back
+    /// at decode, which only the pack's author can cause.
     /// </summary>
     public void ChooseVariant(GlbModel model, IReadOnlyList<string> materialNames, ContentImcEdits? edits)
     {

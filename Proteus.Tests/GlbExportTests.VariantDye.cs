@@ -566,6 +566,7 @@ public sealed partial class GlbExportTests
     // [AC-glb-variant-dye-2] [EDGE-glb-variant-dye-1]
     [Theory]
     [InlineData(32, 48, 2)]    // the IMC folder (v0002) is a real colourway, under 4x poorer: kept
+    [InlineData(32, 64, 2)]    // exactly 4x poorer: still kept (only MORE than 4x replaces it)
     [InlineData(16, 64, 1)]    // 16x poorer: a placeholder, replaced by the richest (v0001)
     public void Glb_Variant_ImcKeptUnlessPlaceholder(int imcSide, int otherSide, int expected)
     {
@@ -595,5 +596,23 @@ public sealed partial class GlbExportTests
         var r = Run(Pack(b), Out());
         Assert.Equal(0, r.Code);
         Near(GlbMaterialBaker.ToSrgb8((float)(Half)0.1f), (byte)BaseRed(r.Glb));
+    }
+
+    // [AC-glb-variant-dye-2] [EDGE-glb-variant-dye-18]
+    [Fact]
+    public void Glb_Variant_ImcShippingFewerMaterials_Loses()
+    {
+        // The IMC folder (v0002) ships only top_a; v0001 ships top_a and top_b at the same size: v0001 wins on count,
+        // although v0002's pixels are within 4x.
+        const string LeafB = "mt_c0201e9001_top_b.mtrl";
+        var b = new GlbPackBuilder().File(TopModel, Model(Quad(TopMaterial, 0), Quad("/" + LeafB, 10)));
+        Variant(b, 1, 32, new Vector3(0.1f, 0, 0), key: "a");
+        Variant(b, 1, 32, new Vector3(0.1f, 0, 0), LeafB, "b");
+        Variant(b, 2, 32, new Vector3(0.2f, 0, 0), key: "a2");
+        b.DefaultManipulations = ImcManip(2);
+        var r = Run(Pack(b), Out());
+        Assert.Equal(0, r.Code);
+        var first = r.Glb.Primitives.OrderBy(p => r.Glb.Positions(p).Min(v => v.X)).First();
+        Near(GlbMaterialBaker.ToSrgb8((float)(Half)0.1f), (byte)BaseRed(r.Glb, first.GetProperty("material").GetInt32()));
     }
 }
