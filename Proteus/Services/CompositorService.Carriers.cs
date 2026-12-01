@@ -135,6 +135,7 @@ public partial class CompositorService
     private readonly ConcurrentDictionary<string, long> _unclaimedReadForWalk = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>One recomposite per (slot, held piece) after the equip guard refuses a held slot.</summary>
     private readonly CarrierDecisions.HeldRecomposeLatch _heldRecompose = new();
+    private string? _lastHoldersLog;
 
     // The last composite's hosting decision, so the redraw hook can re-run the reconciles without one: carriers are
     // equipped with ApplyFlag.Once and any game redraw reverts them.
@@ -953,6 +954,18 @@ public partial class CompositorService
             }).GetAwaiter().GetResult();
             log.Debug("[Proteus] invisible carrier: accessory holders read in {0:F1} ms on the frame ({1:F1} ms round trip)",
                 h.FrameMs, round.Elapsed.TotalMilliseconds);
+            // What each source says per slot, once per change (also for hidden slots): the probe for whether an EQP-hidden
+            // piece keeps its draw-object id (QA S8). Ids only, never the state object.
+            var line = string.Join(", ", InvisibleRing.CarrierSlots.Select(c =>
+            {
+                var g = h.Glamourer == null ? "unread"
+                      : h.Glamourer.TryGetValue(c.EqdpSlot, out var id) && id is { } v ? "#" + v : "none";
+                var d = h.DrawObjectSets == null ? "unread"
+                      : h.DrawObjectSets.TryGetValue(c.Slot, out var s) && s > 0 ? $"a{s:D4}" : "empty";
+                return $"{c.Slot}: Glamourer {g}, draw object {d}";
+            }));
+            if (SecondSkinService.LogLineChanged(ref _lastHoldersLog, line))
+                log.Information("[Proteus] invisible carrier: accessory holders — {0}", line);
             if (h.FrameMs > 20)
                 log.Information("[Proteus] invisible carrier: slow accessory holders read — {0:F1} ms on the frame", h.FrameMs);
             return h;

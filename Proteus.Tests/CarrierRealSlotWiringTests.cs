@@ -60,7 +60,8 @@ public class CarrierRealSlotWiringTests
         Before(reconcile, "_heldRecompose.TryClaim(", "TriggerRecomposite(\"carrier-slot-held\", force: false, autoRedrawExempt: true)");
         Before(reconcile, "_carrierAsks.TryBeginAsk(", "_carrierCooldowns.Charge(ringSlot, now)");
         Before(reconcile, "_carrierCooldowns.Charge(ringSlot, now)", "EquipCarrierOnFramework(");
-        Assert.Contains("_carrierAsks.Undo(ringSlot);", reconcile);
+        var held = Method(reconcile, "if (outcome.Result == CarrierWrites.EquipResult.SlotHeld)");
+        Assert.Contains("_carrierAsks.Undo(ringSlot);", held);
         Assert.DoesNotContain("_carrierCooldowns.Clear", reconcile);
     }
 
@@ -99,11 +100,15 @@ public class CarrierRealSlotWiringTests
     {
         foreach (var sig in new[] { "internal CarrierDecisions.AccessoryHolders? ReadAccessoryHolders()",
                                     "private IReadOnlyDictionary<string, ulong?>? GlamourerAccessoryItems()",
-                                    "private CarrierWrites.EquipOutcome EquipCarrierOnFramework(" })
+                                    "private CarrierWrites.EquipOutcome EquipCarrierOnFramework(",
+                                    "private IReadOnlyDictionary<string, ulong?>? GlamourerAccessoriesNow()",
+                                    "private string? SlotHeldKey(" })
         {
             var body = Method(Carriers, sig);
             Assert.DoesNotContain("lock (", body);
-            Assert.DoesNotContain("ToString(Newtonsoft", body);
+            // No log call ever formats the Glamourer state object (character data), only ids.
+            var code = Regex.Replace(body, "\"(?:[^\"\\\\]|\\\\.)*\"", "\"\"");   // the message texts may say "state"
+            Assert.DoesNotMatch(new Regex(@"log\.\w+\([^;]*\b(state|GetObjectState\()"), code);
         }
     }
 

@@ -142,13 +142,9 @@ public sealed partial class SecondSkinService
             {
                 if (hiddenSlots.Contains(slot)) continue;
                 var walked = equipped != null && equipped.TryGetValue(slot, out var w) ? w : null;
-                if (walked == null && heldSlots != null && heldSlots.TryGetValue(slot, out var held) && held == true)
-                {
-                    // A real piece is there (Glamourer, else the draw object) but no model loaded: still loading, or hidden.
-                    service.log.Information("[Proteus] host: {0} — worn (a real piece is held there) but its model is not "
-                                  + "drawn (still loading, or hidden by the worn gear) — not offered", slot);
-                    continue;
-                }
+                // A real piece held there with no model loaded (still loading, or hidden): never a worn host; the carrier
+                // step names it (one line per slot, not two).
+                if (walked == null && heldSlots != null && heldSlots.TryGetValue(slot, out var held) && held == true) continue;
                 if (Consider(slot, eqdp) is not { } acc) continue;
                 var loadCode = acc.ModelPath != null ? PathCharCode(acc.ModelPath) : null;
                 var role = ShellHostPolicy.Classify(loadCode, cutCode, wearerCode);

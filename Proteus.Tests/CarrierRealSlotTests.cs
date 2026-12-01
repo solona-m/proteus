@@ -291,6 +291,18 @@ public class CarrierRealSlotTests
         var overrides = new Dictionary<(int Set, byte Slot), ulong> { [(7, EqpVisibility.SlotHands)] = ulong.MaxValue & ~HandShowRingL };
         var vanilla = new byte[16];
         Assert.Equal(AllHands & ~HandShowRingL, EqpVisibility.Entry(7, EqpVisibility.SlotHands, overrides, vanilla));
+
+        // And a hands (slot 5) record in Penumbra's META0002 blob survives the parse.
+        var blob = new List<byte> { 2 };
+        blob.AddRange(System.Text.Encoding.ASCII.GetBytes("META0002"));
+        blob.AddRange(BitConverter.GetBytes(((uint)'E' << 24) | ((uint)'Q' << 16) | ((uint)'P' << 8)));
+        blob.AddRange(BitConverter.GetBytes(1));
+        blob.AddRange(BitConverter.GetBytes((ushort)7));
+        blob.Add(EqpVisibility.SlotHands);
+        blob.Add(0);
+        blob.AddRange(BitConverter.GetBytes(ulong.MaxValue & ~HandShowRingR));
+        var parsed = EqpVisibility.ParseDecompressed(blob.ToArray())!;
+        Assert.Equal(AllHands & ~HandShowRingR, EqpVisibility.Entry(7, EqpVisibility.SlotHands, parsed, vanilla));
     }
 
     [Fact]
@@ -322,6 +334,13 @@ public class CarrierRealSlotTests
         latch.ResetSlot("rir");
         Assert.True(latch.TryClaim("rir", "g:6139"));
         Assert.True(latch.TryClaim("rir", "g:7000"));
+
+        // The kept cooldown: a second reconcile inside the window retries later instead of reading the slot again.
+        var cooldowns = new CarrierCooldowns();
+        cooldowns.Charge("rir", 10_000);
+        Assert.True(cooldowns.LeftMs("rir", 11_000, 5000) > 0);
+        Assert.Equal(CarrierDecisions.EquipAction.RetryAfter,
+            CarrierDecisions.Equip(false, true, false, true, false, cooldowns.LeftMs("rir", 11_000, 5000), 0).Action);
     }
 
     [Fact]
