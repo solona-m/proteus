@@ -134,9 +134,14 @@ internal static class ModelBackupOrder
 
     /// <summary>The refusal when two features changed the file in turns.</summary>
     public static string InTurnsMessage(Later later)
-        => string.Format(ProteusLoc.Localize("ModelBackups.InTurns.Fmt",
+        => Capitalised(string.Format(ProteusLoc.Localize("ModelBackups.InTurns.Fmt",
             "{0} and this changed {1} in turns, so neither can be undone on its own without also undoing part of the other. Nothing was changed. For reference, the file as it was before both is kept at {2}."),
-            later.Name, later.Rel, later.OriginalAt);
+            later.Name, later.Rel, later.OriginalAt));
+
+    /// <summary>The feature name ("the brush") can open the sentence: its first letter capitalised (a no-op in scripts
+    /// without case).</summary>
+    private static string Capitalised(string s)
+        => s.Length == 0 ? s : char.ToUpper(s[0], CultureInfo.CurrentUICulture) + s[1..];
 
     /// <summary>
     /// Record that <paramref name="subdir"/>'s feature just wrote <paramref name="rel"/> in place — only when the bytes
