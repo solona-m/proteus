@@ -43,6 +43,9 @@ internal static class Program
                       [--piercings]   (bring the new body's piercings in with its skin; nails always come)
                       [--keep-default]   (keep the shape of the pieces the Studio ticks by default)
                       [--no-push] [--tune <knob>,...]
+        Proteus.Refit --glb <pack.pmp> --out <file.glb> [--race cNNNN] [--max-texture N]
+                      (one pack as a self-contained .glb for solona.art's viewer: the default options' garment,
+                       bind pose, undyed colours, the pack's own files only; exit 2 prints {"why":"<kind>"})
         Proteus.Refit --list --body-root <body mod> [--slot _top]
                       (a chest size of a body that picks its chest by option is listed as "<file>|<chest>";
                        quote it in a shell, which reads | as a pipe)
@@ -111,6 +114,7 @@ internal static class Program
         try
         {
             var opts = Parse(args);
+            if (opts.ContainsKey("glb")) return Glb.GlbCommand.Run(opts, stdout, stderr);
             // First: --measure also takes --bodies.
             if (opts.ContainsKey("size-set")) return SizeSetCommand.Run(opts, Required, stdout, stderr);
             if (opts.ContainsKey("bake-uvmaps")) return BakeUvMapsCommand.Run(opts, Required);
@@ -135,6 +139,8 @@ internal static class Program
         }
         catch (UsageException ex)
         {
+            // --glb's contract: exit 2 always carries one JSON line, written here and nowhere else.
+            if (args.Any(a => a.StartsWith("--glb", StringComparison.OrdinalIgnoreCase))) stdout.Write(Glb.GlbCommand.UsageLine);
             stderr.WriteLine(ex.Message);
             stderr.WriteLine(Usage);
             return 2;

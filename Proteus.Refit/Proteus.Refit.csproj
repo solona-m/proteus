@@ -44,6 +44,11 @@
     </Reference>
   </ItemGroup>
 
+  <!-- The glb mode only: writes the solona.art preview (Glb/). MIT; never shipped with the plugin. -->
+  <ItemGroup>
+    <PackageReference Include="SharpGLTF.Toolkit" Version="1.0.7" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Proteus.Tests" />
   </ItemGroup>
