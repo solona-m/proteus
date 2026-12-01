@@ -16,7 +16,8 @@ namespace Proteus.Services;
 /// <item>a record (<c>Proteus/shaderupgrade.json</c>) names every file, mask and redirect, written BEFORE the mask,
 /// the redirects and the material, so a crash at any later step leaves something undo can clean;</item>
 /// <item>Form B's derived mask is a new file under <c>Shader Upgrade/</c>, published by redirects added inside the
-/// options (or default data) that already ship the material — no group is ever added, moved or reordered;</item>
+/// options (or default data) that already ship the material — no group is ever added, moved or reordered; a mask's
+/// redirect leaves a container only when no other recorded entry still owns that mask there (siblings share it);</item>
 /// <item>v3 folders and Proteus sidecar packs are never written;</item>
 /// <item>undo restores only a file still as Proteus left it: an author's update is kept, never overwritten by an old
 /// backup, whether met by undo or by the next upgrade. Where that update can't be told from an edit of our output (an
@@ -327,7 +328,7 @@ internal static class ShaderUpgradeWriter
                      || !string.Equals(oldMask.Rel, w.Mask.Rel, StringComparison.OrdinalIgnoreCase)))
             {
                 // A pending entry reused after a crash, now planned with another mask: take the old one out first.
-                RemoveMaskRedirects(modRoot, oldMask);
+                RemoveMaskRedirects(modRoot, oldMask, record, entry);
                 entry.Mask = null;
                 DeleteUnnamedMask(modRoot, oldMask.Rel, record, keep);
             }
@@ -575,7 +576,8 @@ internal static class ShaderUpgradeWriter
     }
 
     /// <summary>
-    /// Drop an entry: its backup first, then its mask redirects (only while they still name our mask), then the mask
+    /// Drop an entry: its backup first, then its mask redirects (only while they still name our mask and no other
+    /// recorded entry still owns them in that container), then the mask
     /// file if nothing names it any more (nor <paramref name="keep"/>). The caller writes the record.
     /// </summary>
     /// <param name="strictBackup">Throw when the backup cannot be deleted (a stale original must never survive).</param>
@@ -596,7 +598,7 @@ internal static class ShaderUpgradeWriter
         record.Files.Remove(entry);
         if (entry.Mask is { } m)
         {
-            RemoveMaskRedirects(modRoot, m);
+            RemoveMaskRedirects(modRoot, m, record, entry);
             DeleteUnnamedMask(modRoot, m.Rel, record, keep);
         }
         return archived;
@@ -631,10 +633,19 @@ internal static class ShaderUpgradeWriter
         return Path.GetRelativePath(root, target).Replace(Path.DirectorySeparatorChar, '/');
     }
 
-    private static void RemoveMaskRedirects(string modRoot, MaskEntry m)
+    /// <summary>
+    /// Take a dropped mask's redirects out of its owners — only where no other recorded entry (<paramref name="self"/>
+    /// excluded) still publishes the same mask (same file, same game path) in that container (#119: siblings on one
+    /// <c>_s</c> share one redirect). The record ships inside the mod: an owner with a null group or option, or a mask
+    /// with no game path, is skipped — nothing is known to remove, so the redirect (and the file it names) stays.
+    /// </summary>
+    private static void RemoveMaskRedirects(string modRoot, MaskEntry m, Record record, FileEntry? self)
     {
-        foreach (var o in m.Owners)
+        if (string.IsNullOrEmpty(m.GamePath)) return;
+        foreach (var o in m.Owners ?? [])
         {
+            if (o is null || o.Group is null || o.Option is null) continue;
+            if (OwnedByAnother(record, m, o, self)) continue;
             try
             {
                 PenumbraModMeta.RemoveOptionRedirects(modRoot, o.Group, o.Option,
@@ -646,6 +657,37 @@ internal static class ShaderUpgradeWriter
                 /* the option is gone: nothing of ours left in it */
             }
         }
+    }
+
+    /// <summary>
+    /// Whether a recorded entry other than <paramref name="self"/> publishes the same mask (same file, same game path)
+    /// in <paramref name="owner"/>: its redirect there is still needed. Author-controlled nulls never match.
+    /// </summary>
+    internal static bool OwnedByAnother(Record record, MaskEntry mask, OwnerRef owner, FileEntry? self)
+    {
+        var rel = MeshVolumeService.Rel(mask.Rel ?? "");
+        var game = NormGame(mask.GamePath);
+        if (rel.Length == 0 || game.Length == 0) return false;
+        foreach (var f in record.Files)
+        {
+            if (f is null || ReferenceEquals(f, self) || f.Mask is not { } fm) continue;
+            if (!string.Equals(MeshVolumeService.Rel(fm.Rel ?? ""), rel, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!string.Equals(NormGame(fm.GamePath), game, StringComparison.OrdinalIgnoreCase)) continue;
+            if (fm.Owners?.Any(o => o != null && SameOwner(o, owner)) == true) return true;
+        }
+        return false;
+    }
+
+    private static string NormGame(string? p) => (p ?? "").Replace('\\', '/');
+
+    /// <summary>One container, as <see cref="PenumbraModMeta.EditOptionFiles"/> resolves it: two empty groups are default
+    /// data (option ignored); otherwise group and option, ignoring case. A null group or option names nothing.</summary>
+    private static bool SameOwner(OwnerRef a, OwnerRef b)
+    {
+        if (a.Group is null || a.Option is null || b.Group is null || b.Option is null) return false;
+        if (a.Group.Length == 0 && b.Group.Length == 0) return true;
+        return string.Equals(a.Group, b.Group, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(a.Option, b.Option, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Delete a mask under <c>Shader Upgrade/</c> that no redirect, no other entry and nothing in <paramref name="keep"/> names.</summary>
