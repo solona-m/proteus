@@ -337,13 +337,37 @@ public partial class ShaderUpgradeWriterTests
         using var kit = new Kit();
         var mod = kit.Dress("D", Kit.FormB(), withSpec: true);
         Assert.True(kit.Upgrade(mod, WornRed(mod), _ => Spec(mod)).ChangedAny);
-        PatchRecord(mod, n => { n["Files"]!.AsArray().Add(null); n["Declined"] = new JsonArray(null, "x.mtrl"); });
+        PatchRecord(mod, n =>
+        {
+            n["Files"]!.AsArray().Add(null);
+            n["Files"]!.AsArray().Add(new JsonObject { ["Rel"] = null, ["SourceSha8"] = "x" });
+            n["Files"]!.AsArray().Add(new JsonObject { ["Rel"] = "", ["SourceSha8"] = "x" });
+            n["Declined"] = new JsonArray(null, "", "x.mtrl");
+        });
 
         var record = ShaderUpgradeWriter.ReadRecord(mod);
 
         Assert.Equal(Red, Assert.Single(record!.Files).Rel);
         Assert.Equal(["x.mtrl"], record.Declined);
         Assert.Equal(ShaderUpgradeWriter.Undone.Restored, ShaderUpgradeWriter.RevertOrForget(mod, Red, false, out _));
+    }
+
+    [Theory]
+    [Trait("Plan", "EDGE-gh119-shared-mask-undo-4")]
+    [InlineData("Files")]
+    [InlineData("Declined")]
+    public void A_record_with_a_null_list_reads_without_throwing(string list)
+    {
+        using var kit = new Kit();
+        var mod = kit.Dress("D", Kit.FormB(), withSpec: true);
+        Assert.True(kit.Upgrade(mod, WornRed(mod), _ => Spec(mod)).ChangedAny);
+        PatchRecord(mod, n => n[list] = null);
+
+        var record = ShaderUpgradeWriter.ReadRecord(mod);
+
+        Assert.NotNull(record);
+        Assert.Equal(list == "Files" ? 0 : 1, record!.Files.Count);
+        Assert.Empty(record.Declined);
     }
 
     private static void PatchRecord(string mod, Action<JsonNode> edit)

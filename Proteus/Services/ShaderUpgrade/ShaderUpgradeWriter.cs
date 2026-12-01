@@ -89,9 +89,9 @@ internal static class ShaderUpgradeWriter
             if (!File.Exists(at)) return null;
             var r = JsonSerializer.Deserialize<Record>(File.ReadAllText(at));
             if (r == null) return null;
-            // Author-controlled: a null list or null entries are dropped, never dereferenced.
-            r.Files = (r.Files ?? []).Where(f => f != null).ToList();
-            r.Declined = (r.Declined ?? []).Where(d => d != null).ToList();
+            // Author-controlled: a null list, null entries and entries naming no file are dropped, never dereferenced.
+            r.Files = (r.Files ?? []).Where(f => f != null && !string.IsNullOrEmpty(f.Rel)).ToList();
+            r.Declined = (r.Declined ?? []).Where(d => !string.IsNullOrEmpty(d)).ToList();
             foreach (var f in r.Files)
             {
                 f.Rel = MeshVolumeService.Rel(f.Rel);
