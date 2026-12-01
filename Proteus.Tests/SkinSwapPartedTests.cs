@@ -54,6 +54,7 @@ public class SkinSwapPartedTests
     }
 
     [Fact]
+    [Trait("Plan", "EDGE-skin-swap-feet-only-7")]
     public void A_mesh_the_solver_did_not_part_is_judged_as_before()
     {
         // Mesh 1 parted and on the legs; mesh 0, partly off them, is not in the set and stays, as a posed foot does.
@@ -79,6 +80,7 @@ public class SkinSwapPartedTests
     }
 
     [Fact]
+    [Trait("Plan", "EDGE-skin-swap-feet-only-7")]
     public void The_held_set_wins_over_parted()
     {
         BodyRetarget.Rebuild(Garment(other: 1), [Resized(Legs)], true, null, out var report, cutHidden: false,

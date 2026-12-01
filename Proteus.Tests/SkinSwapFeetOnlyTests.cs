@@ -125,6 +125,7 @@ public class SkinSwapFeetOnlyTests
         var pair = Pair("_top", body, body);
         var plan = PlanIt(garment, [pair], "_top");
         AssertSwappedAndCovered(garment, plan, pair.Target);
+        Assert.Equal(0, plan.Report.Folded);
 
         // Laid whole before the rebuild: every displaced point ends on the body.
         var parts = ModelPartReader.Read(garment)!;
@@ -211,6 +212,7 @@ public class SkinSwapFeetOnlyTests
         var garment = WithStrip(PastEdge(75f), (_, _) => 0f);
         var pair = Pair("_top", body, body);
         Assert.Contains(0, BodyRetarget.SwappedSkinMeshes(ModelPartReader.Read(garment)!, [pair], feetRule: false));
+        AssertSwappedAndCovered(garment, PlanIt(garment, [pair], "_top"), pair.Target);
     }
 
     [Theory]
@@ -260,6 +262,8 @@ public class SkinSwapFeetOnlyTests
             Mesh(Skin, past.Take(Cols).Concat(Grid(Proud(0.02f))).ToList(), GridTris(Cols, Rows + 1)),
             Mesh(Cloth, Grid((i, j) => Proud(0.02f)(i, j) + 0.003f), GridTris(Cols, Rows)));
         Assert.Contains(0, BodyRetarget.SwappedSkinMeshes(ModelPartReader.Read(stripGarment)!, [pair], feetRule: false));
+        // Through the whole refit: the strip, inside the allowance and never laid whole, leaves no hole.
+        AssertSwappedAndCovered(stripGarment, PlanIt(stripGarment, [pair], "_top"), pair.Target);
     }
 
     [Fact]
@@ -311,9 +315,64 @@ public class SkinSwapFeetOnlyTests
         var swap = Assert.NotNull(plan.Report.Swap);
         Assert.Equal(0, swap.Posed);
         Assert.Equal(SkinTriangles(dress, 0), swap.Removed);
+        Assert.Equal(0, plan.Report.Folded);
         var parts = ModelPartReader.Read(dress)!;
         Assert.True(SkinSwapCoverage.AllVerticesCovered(parts, plan, [top.Target, dwn.Target], new HashSet<int> { 0 },
                                                         out _, out float worst), $"worst {worst * 1000f:0.0} mm");
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-skin-swap-feet-only-2")]
+    [Trait("Plan", "AC-skin-swap-feet-only-7")]
+    public void Cloth_welded_to_a_mesh_laid_whole_follows_it_onto_the_new_skin()
+    {
+        // A cup of cloth over the proud bust, its rim welded to the skin all round the bust's edge (the same points), its
+        // middle 3 mm over the bust. The solve parts the rim from the swapped skin and the cloth follows the laid skin in.
+        var body = Body();
+        var skinPos = Grid(Proud(0.02f));
+        var cup = new List<Vector3>();
+        for (int j = 5; j <= 14; j++)
+            for (int i = 4; i <= 11; i++)
+            {
+                bool rim = i is 4 or 11 || j is 5 or 14;
+                var p = skinPos[j * Cols + i];
+                cup.Add(rim ? p : p with { Z = p.Z + 0.003f });
+            }
+        var garment = SyntheticModel.BuildSurface([], Mesh(Skin, skinPos, GridTris(Cols, Rows)), Mesh(Cloth, cup, GridTris(8, 10)));
+        var pair = Pair("_top", body, body);
+        var plan = PlanIt(garment, [pair], "_top");
+        AssertSwappedAndCovered(garment, plan, pair.Target);
+        float rimGap = StarlightTunicSkinSwapLocalTests.RimGap(ModelPartReader.Read(garment)!, plan, new HashSet<int> { 0 },
+                                                               out int rimPoints);
+        Assert.True(rimPoints > 0);
+        Assert.True(rimGap <= 0.003f, $"the cloth once welded to the skin ends {rimGap * 1000f:0.0} mm off the new skin");
+        Assert.Equal(0, plan.Report.Folded);
+    }
+
+    [Theory]
+    [InlineData(168, true)]
+    [InlineData(169, false)]
+    [Trait("Plan", "EDGE-skin-swap-feet-only-9")]
+    public void The_anchor_holds_at_exactly_half(int proudPoints, bool admitted)
+    {
+        // 336 points, the first proudPoints of them 20 mm proud: on by the old rule at 168 (50%, >=) admits, at 167 not.
+        var body = Body();
+        var garment = Garment((i, j) => j * Cols + i < proudPoints ? 0.02f : 0f);
+        var pair = Pair("_top", body, body);
+        var swapped = BodyRetarget.SwappedSkinMeshes(ModelPartReader.Read(garment)!, [pair], feetRule: false);
+        Assert.Equal(admitted, swapped.Contains(0));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-skin-swap-feet-only-7")]
+    [Trait("Plan", "EDGE-skin-swap-feet-only-11")]
+    public void With_no_parted_set_the_rebuild_stays_strict()
+    {
+        // The rebuild judging on its own (no set from the solve): today's rule, the proud mesh kept.
+        var body = Body();
+        BodyRetarget.Rebuild(Garment(Proud(0.02f)), [Pair("_top", body, body)], true, null, out var report, cutHidden: false);
+        Assert.Equal(0, report.Removed);
+        Assert.Equal(1, report.Posed);
     }
 
     // ── the confirmation ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -424,6 +483,8 @@ public class SkinSwapFeetOnlyTests
         var plan = PlanIt(garment, [pair], "_top");
         var today = Today(() => PlanIt(garment, [pair], "_top"));
         Assert.Equal(1, plan.Report.Swap!.Value.Kept);
+        Assert.Equal(SkinTriangles(garment, 0), plan.Report.Swap!.Value.Removed);   // the loose neighbour really went
+        Assert.Equal(0, plan.Report.LooseRefused);
         var parts = ModelPartReader.Read(garment)!;
         foreach (int v in SkinSwapCoverage.VerticesOf(parts, new HashSet<int> { 1 }))
             Assert.Equal(SkinSwapCoverage.Final(parts, today, v), SkinSwapCoverage.Final(parts, plan, v));
@@ -542,8 +603,8 @@ public class SkinSwapFeetOnlyTests
     {
         // Two facing plates 30 mm apart, the one at z 0 rigged left, the one at z 30 mm rigged right. A point 18 mm off the
         // left plate is nearer the right one: side 0 lands it there, its own (left) side on the left plate. Past the right
-        // plate, 35 mm off its own, it does not land on its own side at all — the confirmation refuses it
-        // (OwnSideOutOfReach) rather than landing it across.
+        // plate, 35 mm off its own, it does not land on its own side at all, though it would across — the case
+        // ConfirmWholeLay reports as OwnSideOutOfReach.
         var pos = new List<Vector3>();
         var weights = new List<(string, float)[]?>();
         foreach (var (z, bone) in new[] { (0f, "j_asi_a_l"), (0.03f, "j_asi_a_r") })

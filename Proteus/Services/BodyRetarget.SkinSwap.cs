@@ -1440,13 +1440,14 @@ internal static partial class BodyRetarget
     /// <summary>
     /// Whether a garment skin point stands over the body further than <see cref="SwapOverReach"/>: author skin there would
     /// read to the cut as not drawn, and the new body's skin under it would be cut away — a hole. Such a point keeps its
-    /// mesh on today's rule.
+    /// mesh on today's rule. At any slant: a point over the body that is neither on it by <see cref="OnBodyLoose"/> nor
+    /// laid would be left standing inside a mesh the rebuild drops and cuts by. Only a point past the body's open edge
+    /// (<see cref="OverBodyLanding"/>) is spared, and counts toward the share allowed off it.
     /// </summary>
     internal static bool StandsOverBeyondReach(BodySurface body, SkinEdges edges, Vector3 p)
     {
         if (!body.Nearest(p, OverBodyCheckReach, out var hit) || hit.Distance <= SwapOverReach) return false;
-        return MathF.Abs(Vector3.Dot((p - hit.Point) / hit.Distance, hit.Normal)) >= LooseOverBody
-            && OverBodyLanding(edges, hit);
+        return OverBodyLanding(edges, hit);
     }
 
     /// <summary>

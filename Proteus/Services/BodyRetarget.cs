@@ -1138,7 +1138,8 @@ internal static partial class BodyRetarget
         // Held skin is left out of what the cloth follows only on the swapSlot path, where the hold is a kept foot: the
         // cloth beside it measured its gap from that foot, which the new legs do not draw. A Studio hold stays as it was.
         if (slotSwapped && laid > 0 && !Tuned.NoFollow)
-            FollowLaidSkin(garment, sets, carried, nodeDelta, snapped, pairs, swapSlot != null ? held : null);
+            FollowLaidSkin(garment, sets, carried, nodeDelta, snapped, pairs, swapSlot != null ? held : null,
+                           wholeLay?.WholeSkin);
         Stage("follow");
 
         // The skin drawn under the cloth as authored: the garment's own body mesh where it has one, and the other slots'
@@ -1339,8 +1340,10 @@ internal static partial class BodyRetarget
     /// <param name="Refused">Meshes sent back to today's rule.</param>
     /// <param name="Unlanded">Nodes laid whole without a confirmed landing: 0 by construction, counted to prove it.</param>
     /// <param name="Rounds">How many times the sets were built.</param>
+    /// <param name="WholeSkin">Per garment vertex, whether its skin mesh is one laid whole (what the cloth follows — see
+    /// <see cref="FollowLaidSkin"/>).</param>
     internal sealed record WholeLay(Sets Sets, IReadOnlySet<int> SwapSet, IReadOnlyDictionary<int, Vector3> NodeLanding,
-                                    IReadOnlyList<Refusal> Refusals, int Refused, int Unlanded, int Rounds);
+                                    IReadOnlyList<Refusal> Refusals, int Refused, int Unlanded, int Rounds, bool[] WholeSkin);
 
     /// <summary>How close a landing must come to the new body's own skin to be snapped onto it (5 mm) — what
     /// <see cref="LaySkin"/> has always allowed.</summary>
@@ -1382,8 +1385,9 @@ internal static partial class BodyRetarget
 
         var swap = new HashSet<int>(swapSet);
         var whole = new HashSet<int>(layWhole.Where(swap.Contains));
+        // A vertex that fails refuses its mesh, whose nodes then hold skin outside layWhole and are never eligible again:
+        // only confirmations need remembering across rounds.
         var confirmed = new Dictionary<(int Vertex, int Side), Vector3>();
-        var failed = new HashSet<(int Vertex, int Side)>();
         var refusals = new List<Refusal>();
         int refusedMeshes = 0, rounds = 0;
         while (true)
@@ -1416,8 +1420,7 @@ internal static partial class BodyRetarget
                     var p = At(garment, v);
                     string? why = null;
                     Vector3 snappedAt = default;
-                    if (failed.Contains(key)) why = "refused before";
-                    else if (!source.TryLand(p, SwapOverReach, out var q, out _, out int slot, side))
+                    if (!source.TryLand(p, SwapOverReach, out var q, out _, out int slot, side))
                         why = side != 0 && source.TryLand(p, SwapOverReach, out _, out _, out _) ? "OwnSideOutOfReach" : "NoLanding";
                     else if (!pairs[slot].Swaps) why = "NotSwappingSlot";
                     else
@@ -1438,7 +1441,6 @@ internal static partial class BodyRetarget
                         confirmed[key] = snappedAt;
                         continue;
                     }
-                    failed.Add(key);
                     if (refused.Add(meshOf[v])) refusals.Add(new Refusal(meshOf[v], v, p, why));
                 }
             }
@@ -1460,7 +1462,9 @@ internal static partial class BodyRetarget
                     if (all) landing[n] = sum / vertsOf[n].Count;
                     else unlanded++;
                 }
-                return new WholeLay(sets, swap, landing, refusals, refusedMeshes, unlanded, rounds);
+                var wholeSkin = new bool[vc];
+                for (int v = 0; v < vc; v++) wholeSkin[v] = meshOf[v] >= 0 && whole.Contains(meshOf[v]);
+                return new WholeLay(sets, swap, landing, refusals, refusedMeshes, unlanded, rounds, wholeSkin);
             }
             refusedMeshes += refused.Count;
             whole.ExceptWith(refused);

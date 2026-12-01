@@ -48,7 +48,7 @@ public class StarlightTunicSkinSwapLocalTests(ITestOutputHelper output)
         => BodyRetarget.Plan(garment, bytes, [pair], "_top", replaceSkin: true, acrossBodies: true, clearBody: true,
                              log: log.Add, warn: log.Add);
 
-    [LocalDataTheory(Tunic, FreyjaLarge, AbLSoft, NeolitheXs, LocalData.UvMaps)]
+    [LocalDataTheory(Tunic, FreyjaLarge, AbLSoft, NeolitheXs, NeolitheL, LocalData.UvMaps)]
     [MemberData(nameof(Runs))]
     public void Starlight_tunic_swaps_its_skin(string sourceNeed, string targetNeed)
     {
@@ -90,6 +90,8 @@ public class StarlightTunicSkinSwapLocalTests(ITestOutputHelper output)
         float rim = RimGap(garment, plan, skinMeshes, out int rimPoints);
         output.WriteLine($"coverage: {judged} judged, worst {worst * 1000f:0.00} mm; footprint {inside} triangles, {cutInside} cut; "
                          + $"rim {rimPoints} points, worst {rim * 1000f:0.00} mm");
+        output.WriteLine($"cloth over the skin, new: {ClothGap(garment, plan)}");
+        output.WriteLine($"cloth over the skin, today: {ClothGap(garment, old)}");
         Assert.True(covered, $"a dropped vertex over the body has no new skin within 4 mm (worst {worst * 1000f:0.0} mm)");
         Assert.True(uncut, $"{cutInside} of the new body's triangles inside the dropped skin's footprint were cut");
         Assert.True(rim <= 0.003f, $"the cloth once welded to the skin ends {rim * 1000f:0.0} mm off the new skin");
@@ -118,12 +120,36 @@ public class StarlightTunicSkinSwapLocalTests(ITestOutputHelper output)
         return worst;
     }
 
+    /// <summary>How far the cloth stands off the skin the plan draws, over the front of the chest (z &gt; 0.06, above the
+    /// waist): the share within 5 / 10 / 20 mm and the 95th percentile and worst, of cloth points with skin under them
+    /// within 50 mm.</summary>
+    private static string ClothGap(ModelParts garment, BodyRetarget.Planned plan)
+    {
+        var rebuilt = ModelPartReader.Read(plan.Model)!;
+        var skin = new BodySurface(rebuilt, BodySurface.CellFor(BodyRetarget.MeanEdgeOf(rebuilt)));
+        var isSkin = new HashSet<int>(garment.Parts.Where(p => p.Island < 0 && SecondSkinWriter.IsBodySkinMaterial(p.Material))
+                                                   .SelectMany(p => p.Triangles));
+        var gaps = new List<float>();
+        foreach (int v in garment.Parts.Where(p => p.Island < 0).SelectMany(p => p.Triangles).Distinct())
+        {
+            if (isSkin.Contains(v)) continue;
+            var at = SkinSwapCoverage.Final(garment, plan, v);
+            if (at.Z < 0.06f || at.Y < 1.15f) continue;
+            if (skin.Nearest(at, 0.05f, out var hit)) gaps.Add(hit.Distance);
+        }
+        gaps.Sort();
+        if (gaps.Count == 0) return "none";
+        string Share(float d) => $"{100.0 * gaps.Count(g => g <= d) / gaps.Count:F0}%";
+        return $"{gaps.Count} points; ≤5 mm {Share(0.005f)}, ≤10 mm {Share(0.01f)}, ≤20 mm {Share(0.02f)}; "
+             + $"p95 {gaps[(int)(gaps.Count * 0.95)] * 1000f:0.0} mm, worst {gaps[^1] * 1000f:0.0} mm";
+    }
+
     private static (int, int, int) Key(ModelParts m, int v)
         => ((int)MathF.Round(m.Positions[3 * v] * 2000f), (int)MathF.Round(m.Positions[3 * v + 1] * 2000f),
             (int)MathF.Round(m.Positions[3 * v + 2] * 2000f));
 
     /// <summary>Step 0: the tunic's skin mesh measured on the body it was made on, against the loose rule's gates.</summary>
-    [LocalDataTheory(Tunic, FreyjaLarge, AbLSoft, NeolitheXs)]
+    [LocalDataTheory(Tunic, FreyjaLarge, AbLSoft, NeolitheXs, NeolitheL)]
     [MemberData(nameof(Runs))]
     [Trait("Suite", "Diagnostic")]
     public void Step0_the_tunic_skin_on_its_made_on_body(string sourceNeed, string targetNeed)
