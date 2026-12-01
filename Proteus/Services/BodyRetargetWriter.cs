@@ -254,8 +254,9 @@ internal static class BodyRetargetWriter
     /// and last. A combining group gives one container of several (<c>CombiningModGroup.AddData</c>), so any of them
     /// counts. Conditions and metadata entries are not looked at.
     /// <para/>
-    /// A new group, or one of ours, is given a priority above every group when saved, and is not asked about here: <see cref="ClashingGroups(IEnumerable{PenumbraModMeta.Redirect}, string, string)"/>
-    /// says what it outranks.
+    /// A group of ours keeps its priority while it still wins every path it publishes, and is raised above every other
+    /// group only when one would win instead (<see cref="OwnGroupPriority"/>); it is not asked about here:
+    /// <see cref="ClashingGroups(IEnumerable{PenumbraModMeta.Redirect}, string, string)"/> says what it outranks.
     /// </summary>
     /// <param name="groups">The mod's raw <c>Groups</c> array (<see cref="PenumbraModMeta.TryReadRawGroups"/>); null:
     /// unknown, and nothing is claimed.</param>
@@ -300,27 +301,76 @@ internal static class BodyRetargetWriter
             }
         }
         return rivals;
+    }
 
-        static string? NameOf(JsonElement e)
-            => e.TryGetProperty("Name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
-        static string? TypeOf(JsonElement e)
-            => e.TryGetProperty("Type", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
-        static IEnumerable<JsonElement> Containers(JsonElement g)
+    private static string? NameOf(JsonElement e)
+        => e.ValueKind == JsonValueKind.Object && e.TryGetProperty("Name", out var n) && n.ValueKind == JsonValueKind.String
+            ? n.GetString() : null;
+
+    private static string? TypeOf(JsonElement e)
+        => e.ValueKind == JsonValueKind.Object && e.TryGetProperty("Type", out var t) && t.ValueKind == JsonValueKind.String
+            ? t.GetString() : null;
+
+    /// <summary>A group's containers: its options, and a combining group's containers.</summary>
+    private static IEnumerable<JsonElement> Containers(JsonElement g)
+    {
+        if (g.ValueKind != JsonValueKind.Object) yield break;
+        foreach (string list in new[] { "Options", "Containers" })
+            if (g.TryGetProperty(list, out var items) && items.ValueKind == JsonValueKind.Array)
+                foreach (var c in items.EnumerateArray())
+                    yield return c;
+    }
+
+    /// <summary>Whether a container redirects or swaps <paramref name="path"/> (slashes and case ignored).</summary>
+    private static bool Claims(JsonElement container, string path)
+    {
+        path = path.Replace('\\', '/');
+        foreach (string map in new[] { "Files", "FileSwaps" })
+            if (container.ValueKind == JsonValueKind.Object && container.TryGetProperty(map, out var m)
+                && m.ValueKind == JsonValueKind.Object
+                && m.EnumerateObject().Any(f => string.Equals(f.Name.Replace('\\', '/'), path, StringComparison.OrdinalIgnoreCase)))
+                return true;
+        return false;
+    }
+
+    /// <summary>
+    /// The priority to write one of OUR groups at (#142), from the same raw <c>Groups</c> snapshot the write reads: its
+    /// own priority (a whole number of at least 1) is kept while it still wins every game path it publishes — the final
+    /// options' files, and the swaps our options already carry — against every other non-Imc group claiming one, by
+    /// Penumbra's order (<see cref="AppliedBefore"/>). Otherwise, or for a new group, one above every other group (at
+    /// least 1). Recomputing from the maximum of ALL groups counted this group too and raised it on every save.
+    /// </summary>
+    internal static int OwnGroupPriority(IReadOnlyList<JsonElement> raw, string groupName,
+                                         IReadOnlyList<PenumbraModMeta.FileOption> final)
+    {
+        int at = -1, othersMax = -1;
+        for (int i = 0; i < raw.Count; i++)
         {
-            foreach (string list in new[] { "Options", "Containers" })
-                if (g.TryGetProperty(list, out var items) && items.ValueKind == JsonValueKind.Array)
-                    foreach (var c in items.EnumerateArray())
-                        yield return c;
+            if (at < 0 && string.Equals(NameOf(raw[i]), groupName, StringComparison.OrdinalIgnoreCase)) { at = i; continue; }
+            othersMax = Math.Max(othersMax, GroupPriority(raw[i]));
         }
-        static bool Claims(JsonElement container, string path)
+        int raise = Math.Max(othersMax + 1, 1);
+        if (at < 0) return raise;
+        if (!(raw[at].TryGetProperty("Priority", out var pp) && pp.ValueKind == JsonValueKind.Number
+              && pp.TryGetInt32(out int p) && p >= 1))
+            return raise;
+
+        var published = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var names = final.Select(o => o.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var o in final)
+            foreach (var key in o.Files.Keys) published.Add(key.Replace('\\', '/'));
+        foreach (var old in Containers(raw[at]))
+            if (NameOf(old) is { } n && names.Contains(n)
+                && old.TryGetProperty("FileSwaps", out var swaps) && swaps.ValueKind == JsonValueKind.Object)
+                foreach (var s in swaps.EnumerateObject()) published.Add(s.Name.Replace('\\', '/'));
+
+        for (int j = 0; j < raw.Count; j++)
         {
-            foreach (string map in new[] { "Files", "FileSwaps" })
-                if (container.TryGetProperty(map, out var m) && m.ValueKind == JsonValueKind.Object
-                    && m.EnumerateObject().Any(f => string.Equals(f.Name.Replace('\\', '/'), path,
-                                                                  StringComparison.OrdinalIgnoreCase)))
-                    return true;
-            return false;
+            if (j == at || string.Equals(TypeOf(raw[j]), "Imc", StringComparison.OrdinalIgnoreCase)) continue;
+            if (AppliedBefore(p, at, GroupPriority(raw[j]), j)) continue;
+            if (Containers(raw[j]).Any(c => published.Any(path => Claims(c, path)))) return raise;
         }
+        return p;
     }
 
     /// <summary>One refitted size to save: the option it becomes, its model, and the size it was refitted onto.</summary>
@@ -412,6 +462,19 @@ internal static class BodyRetargetWriter
         return exists && !ours;
     }
 
+    /// <inheritdoc cref="IsAuthorGroup(string, string)"/>
+    /// <remarks>Over a raw <c>Groups</c> snapshot already read for a write.</remarks>
+    internal static bool IsAuthorGroup(IReadOnlyList<JsonElement> raw, string modRoot, string groupName)
+    {
+        bool exists = raw.Any(g => string.Equals(NameOf(g), groupName, StringComparison.OrdinalIgnoreCase));
+        bool ours = ReadRecord(modRoot)?.OwnGroups.Contains(groupName, StringComparer.OrdinalIgnoreCase) ?? false;
+        return exists && !ours;
+    }
+
+    private static List<PenumbraModMeta.FileOption>? FileOptionsIn(IReadOnlyList<JsonElement> raw, string groupName)
+        => raw.FirstOrDefault(g => string.Equals(NameOf(g), groupName, StringComparison.OrdinalIgnoreCase)) is
+           { ValueKind: JsonValueKind.Object } group ? PenumbraModMeta.FileOptionsOf(group) : null;
+
     /// <summary>
     /// Write every refit into the mod as options of <paramref name="groupName"/> in one manifest write, adding the
     /// group if it is not there and replacing any option of the same name.
@@ -463,8 +526,11 @@ internal static class BodyRetargetWriter
                             "\"{0}\" is no longer in Penumbra's mods: it was renamed or deleted there. Nothing was saved."),
                         Path.GetFileName(modRoot)));
 
-                bool author = IsAuthorGroup(modRoot, groupName);
-                var options = PenumbraModMeta.TryReadFileOptions(modRoot, groupName) ?? [];
+                // One robust read of the groups (shared, retried; a held or unreadable manifest refuses the save): a
+                // transient lock must never read as "no such group" and rewrite the group from nothing (#142).
+                var raw = PenumbraModMeta.ReadRawGroupsForWrite(modRoot);
+                bool author = IsAuthorGroup(raw, modRoot, groupName);
+                var options = FileOptionsIn(raw, groupName) ?? [];
 
                 // An author's option is never overwritten: only one this tool put there earlier may be replaced.
                 if (author)
@@ -489,7 +555,7 @@ internal static class BodyRetargetWriter
                 // has that name then wrote over the file the renamed option still points at, and both showed the model
                 // saved last. An option of a name we are saving is not "other" — saving the same size twice replaces
                 // it, file and all.
-                var claimed = Claimed(modRoot, groupName, refits);
+                var claimed = Claimed(raw, groupName, refits);
 
                 // The option this was refitted from, when it is one of THIS group — the only case in which saving here
                 // switches it off. Shared by FilesFor and ManipulationsFor so the two cannot drift apart again.
@@ -710,11 +776,12 @@ internal static class BodyRetargetWriter
                 // Selected by default: the size saved last, as before.
                 int chosen = final.FindIndex(o => string.Equals(o.Name, written[^1].Refit.Option, StringComparison.OrdinalIgnoreCase));
 
-                // A priority above every other group, which is what decides a game path two groups both claim. The
-                // POSITION is left alone: see Position.
-                int priority = Math.Max(PenumbraModMeta.MaxGroupPriority(modRoot) + 1, 1);
-                PenumbraModMeta.WriteFileOptionGroup(modRoot, Position(modRoot, groupName), groupName, priority, final,
-                                                     chosen);
+                // Priority and place come from the snapshot this write reads: kept while the group still wins every path
+                // it publishes, raised above every other group only when one would win instead. Recomputing from the max
+                // of all groups counted this group too and raised it on every save (#142). The POSITION is where the
+                // group already is, else appended (see the writer).
+                PenumbraModMeta.WriteFileOptionGroup(modRoot, groupName, g => OwnGroupPriority(g, groupName, final),
+                                                     final, chosen);
                 LogNotes();
                 DropStale();
 
@@ -755,17 +822,16 @@ internal static class BodyRetargetWriter
     /// land on. Read from the manifest rather than from our own record, because the record holds the name an option had
     /// when we wrote it and the player may have renamed it since; the manifest is what the game actually reads.
     /// </summary>
-    private static HashSet<string> Claimed(string modRoot, string groupName, IReadOnlyList<Refit> refits)
+    private static HashSet<string> Claimed(IReadOnlyList<JsonElement> raw, string groupName, IReadOnlyList<Refit> refits)
     {
         var mine = refits.Select(r => r.Option).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var claimed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        // The groups once, then each one's options off the element already read: asking for a group at a time re-reads
-        // and re-parses the manifest every time, and this walks all of them.
-        foreach (var (name, group) in PenumbraModMeta.TryReadGroups(modRoot) ?? [])
-            foreach (var option in PenumbraModMeta.FileOptionsOf(group) ?? [])
+        // The groups once (the save's own snapshot), then each one's options off the element already read.
+        foreach (var group in raw)
+            foreach (var option in (NameOf(group) is { } name ? PenumbraModMeta.FileOptionsOf(group) : null) ?? [])
             {
-                bool replacing = string.Equals(name, groupName, StringComparison.OrdinalIgnoreCase)
+                bool replacing = string.Equals(NameOf(group), groupName, StringComparison.OrdinalIgnoreCase)
                               && mine.Contains(option.Name);
                 if (replacing) continue;
                 foreach (string at in option.Files.Values) claimed.Add(at.Replace('\\', '/'));
@@ -861,7 +927,9 @@ internal static class BodyRetargetWriter
                     return new Outcome(true, groupName, optionName, Removed(optionName));
                 }
 
-                var options = PenumbraModMeta.TryReadFileOptions(modRoot, groupName);
+                // The robust read: a held manifest refuses the undo ("Could not undo: … in use") instead of reading as
+                // "no retarget group" (#142).
+                var options = FileOptionsIn(PenumbraModMeta.ReadRawGroupsForWrite(modRoot), groupName);
                 if (options == null)
                     return new Outcome(false, groupName, optionName, ProteusLoc.Localize("Parts.Retarget.Undo.NoGroup",
                                        "There is no retarget group in this mod."));
@@ -884,8 +952,7 @@ internal static class BodyRetargetWriter
                         new(OriginalOption, new Dictionary<string, string>()),
                     };
                     final.AddRange(kept);
-                    int priority = Math.Max(PenumbraModMeta.MaxGroupPriority(modRoot), 1);
-                    PenumbraModMeta.WriteFileOptionGroup(modRoot, Position(modRoot, groupName), groupName, priority,
+                    PenumbraModMeta.WriteFileOptionGroup(modRoot, groupName, g => OwnGroupPriority(g, groupName, final),
                                                          final, 0);
                     ForgetOption(modRoot, groupName, optionName);
                 }
@@ -915,24 +982,6 @@ internal static class BodyRetargetWriter
                     ProteusLoc.Localize("Parts.Retarget.Undo.Failed.Fmt", "Could not undo: {0}"), e.Message));
             }
         }
-    }
-
-    /// <summary>
-    /// Where the group goes in the mod's group list: where it already is, or after everything else when it is new.
-    /// NEVER in front of the author's groups.
-    /// <para/>
-    /// Penumbra carries a mod's settings across a reload by group POSITION. Inserting a group at the front shifts every
-    /// author group down one, and each then inherits its neighbour's selection: on "Seaside" the multi-select group
-    /// that switches the halter and the tanga on inherited the size group's 0, which ticks nothing, and the character
-    /// was left naked the moment the save reloaded the mod. Appending shifts nothing; keeping an existing group where
-    /// it is means saving again, or undoing, shifts nothing either — and a group at the end is removed without moving
-    /// anything above it.
-    /// </summary>
-    internal static int Position(string modRoot, string groupName)
-    {
-        var groups = PenumbraModMeta.TryReadGroups(modRoot) ?? [];
-        int at = groups.FindIndex(g => string.Equals(g.Name, groupName, StringComparison.OrdinalIgnoreCase));
-        return at >= 0 ? at : groups.Count;
     }
 
     /// <summary>
