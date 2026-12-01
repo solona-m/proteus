@@ -249,8 +249,7 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
 
         // Garment triangles (any material but the mannequin) are the same with the rule on and off.
         static int Garment(GlbFile g) => g.Primitives
-            .Where(p => Math.Abs(GlbExportTests.BaseFactor(g.Materials[p.GetProperty("material").GetInt32()]) - 0.8f) > 1e-3
-                        || g.Materials[p.GetProperty("material").GetInt32()].TryGetProperty("normalTexture", out _))
+            .Where(p => !GlbExportTests.IsMannequin(g.Materials[p.GetProperty("material").GetInt32()]))
             .Sum(p => g.Indices(p).Length / 3);
         Assert.Equal(Garment(without.Glb), Garment(with.Glb));
 
@@ -281,5 +280,54 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
     {
         var l = new[] { a, b, c }.OrderBy(v => v.X).ThenBy(v => v.Y).ThenBy(v => v.Z).ToArray();
         return (l[0], l[1], l[2]);
+    }
+
+    // [AC-glb-variant-dye-6] [AC-glb-variant-dye-2] [AC-glb-variant-dye-3] [AC-glb-variant-dye-1]
+    [LocalDataFact(LocalData.FireworksPack)]
+    public void GlbLocal_Fireworks_RedWithWhitePrint()
+    {
+        var r = Export(LocalData.FireworksPack);   // exit 0 also means no game-data read was recorded
+        var glb = r.Glb;
+        var garment = glb.Materials.Select((m, i) => (m, i)).Single(x => !GlbExportTests.IsMannequin(x.m));
+        Assert.Contains(glb.Materials, GlbExportTests.IsMannequin);
+        var img = glb.TextureOf(garment.m, "pbrMetallicRoughness", "baseColorTexture")!;
+        Assert.Equal(2048, Math.Max(img.Width, img.Height));   // v0005's 4096 maps, capped; not the 16×16 placeholder
+
+        // The pack's own v0005 _id, resampled Nearest to the base size, tells cloth (pair 16, A) from print (pair 15).
+        using var view = GlbPackView.Open(LocalData.Path(LocalData.FireworksPack), null, GlbLimits.Default);
+        var idBytes = view.ReadGameFile("chara/equipment/e0485/texture/v05_c0201e0485_top_b_id_2774667971.tex")!;
+        var loader = new TextureLoader(Substitute.For<IDataManager>(), Substitute.For<IPluginLog>());
+        var id = loader.LoadTexBytesAsRgba(idBytes, "id")!.Value;
+        var idFit = TextureLoader.Resample(id.rgba, id.width, id.height, img.Width, img.Height, ResampleFilter.Nearest);
+        int cloth = 0, clothRed = 0, print = 0, printWhite = 0;
+        for (int p = 0; p < img.Width * img.Height; p++)
+        {
+            int pair = ContentIndexTexture.RowOf(idFit[p * 4]);
+            byte r8 = img.Data[p * 4], g8 = img.Data[p * 4 + 1], b8 = img.Data[p * 4 + 2];
+            if (pair == 16 && idFit[p * 4 + 1] > 127)
+            {
+                cloth++;
+                if (Math.Abs(r8 - 120) <= 6 && Math.Abs(g8 - 26) <= 6 && Math.Abs(b8 - 26) <= 6) clothRed++;
+            }
+            else if (pair == 15)
+            {
+                print++;
+                if (r8 >= 245 && g8 >= 245 && b8 >= 245) printWhite++;
+            }
+        }
+        output.WriteLine($"cloth {clothRed}/{cloth} red, print {printWhite}/{print} white");
+        Assert.True(cloth > 0 && clothRed * 10 >= cloth * 9, $"cloth {clothRed}/{cloth}");
+        Assert.True(print > 0 && printWhite * 10 >= print * 9, $"print {printWhite}/{print}");
+    }
+
+    // [AC-glb-variant-dye-3]
+    [LocalDataFact(LocalData.GameData)]
+    public void GlbLocal_DefaultDye_IsDalamudRed()
+    {
+        var data = new Lumina.GameData(LocalData.Path(LocalData.GameData));
+        var sheet = data.GetExcelSheet<Lumina.Excel.Sheets.Stain>(Lumina.Data.Language.English)!;
+        var red = sheet.First(s => s.Name.ExtractText() == "Dalamud Red");
+        var (r, g, b) = RefitCli::Proteus.Refit.Glb.GlbDye.DefaultDyeSrgb;
+        Assert.Equal((uint)((r << 16) | (g << 8) | b), red.Color & 0xFFFFFF);
     }
 }

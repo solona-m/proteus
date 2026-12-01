@@ -193,7 +193,7 @@ public sealed partial class GlbExportTests : IDisposable
         Assert.Equal(0, r.Code);
         Assert.Equal(0, r.Glb.ImageCount);   // the garment's material isn't shipped; no skin texture is embedded
         Assert.Equal(5, r.Glb.TriangleCount / 2);
-        var mannequin = r.Glb.Primitives.Where(p => Math.Abs(BaseFactor(r.Glb.Materials[p.GetProperty("material").GetInt32()]) - 0.8f) < 1e-3);
+        var mannequin = r.Glb.Primitives.Where(p => IsMannequin(r.Glb.Materials[p.GetProperty("material").GetInt32()]));
         Assert.Equal(8, mannequin.Sum(p => r.Glb.Indices(p).Length / 3));
 
         // Skin alone is a body, never published.
@@ -781,8 +781,13 @@ public sealed partial class GlbExportTests : IDisposable
 
     /// <summary>Triangles drawn on materials other than the mannequin.</summary>
     private static int ClothTriangles(GlbFile glb)
-        => glb.Primitives.Where(p => Math.Abs(BaseFactor(glb.Materials[p.GetProperty("material").GetInt32()]) - 0.8f) > 1e-3)
+        => glb.Primitives.Where(p => !IsMannequin(glb.Materials[p.GetProperty("material").GetInt32()]))
                          .Sum(p => glb.Indices(p).Length / 3);
+
+    /// <summary>Whether a glTF material is the mannequin (its base factor's red is the flesh tone's).</summary>
+    internal static bool IsMannequin(JsonElement m)
+        => Math.Abs(BaseFactor(m) - RefitCli::Proteus.Refit.Glb.BakedMaterial.Mannequin.BaseFactor.X) < 1e-3
+           && !m.TryGetProperty("normalTexture", out _);
 
     /// <summary>A material's base colour factor's red, glTF's default 1 when the toolkit left it out.</summary>
     internal static float BaseFactor(JsonElement m)

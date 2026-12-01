@@ -45,7 +45,8 @@ internal static class Program
                       [--no-push] [--tune <knob>,...]
         Proteus.Refit --glb <pack.pmp> --out <file.glb> [--race cNNNN] [--max-texture N]
                       (one pack as a self-contained .glb for solona.art's viewer: the default options' garment,
-                       bind pose, undyed colours, the pack's own files only; exit 2 prints {"why":"<kind>"})
+                       bind pose, undyed colours (a default dye on pure-white dyeable materials), the pack's own
+                       files only; exit 2 prints {"why":"<kind>"})
         Proteus.Refit --list --body-root <body mod> [--slot _top]
                       (a chest size of a body that picks its chest by option is listed as "<file>|<chest>";
                        quote it in a shell, which reads | as a pipe)

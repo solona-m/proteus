@@ -73,6 +73,11 @@ internal static class LocalData
     /// <summary>Cressida's "Starlight Lingerie": lace on alpha-tested Dawntrail materials (the glb exporter's MASK case).</summary>
     internal const string StarlightLingeriePack = ModPacks + ":[♥ Cressida ♥] Starlight Lingerie.pmp";
 
+    /// <summary>Solona's "Fireworks": e0485 top whose real maps sit in variant v0005 (v0001–v0003 hold 16×16 placeholders),
+    /// all rows white, red and print only from the dye (the glb exporter's variant and default-dye case). A copy of
+    /// solona-art's <c>out/fireworks/</c> pack in the <see cref="ModPacks"/> folder.</summary>
+    internal const string FireworksPack = ModPacks + ":Fireworks - by Solona.pmp";
+
     /// <summary>Bijeon's "Frost Veil Plus+": an invisible a0002 bracelet whose whole look is an item effect, in the v3 layout.</summary>
     internal const string FrostVeilPack = ModPacks + ":Frost Veil Plus+.pmp";
 

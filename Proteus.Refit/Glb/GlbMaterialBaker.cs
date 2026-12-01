@@ -29,8 +29,11 @@ internal sealed record BakedMaterial(
     /// <summary>A material the pack doesn't ship, can't be read, or is past a cap: flat grey.</summary>
     public static readonly BakedMaterial Fallback = Flat(GlbMaterialKind.Fallback, new Vector4(0.6f, 0.6f, 0.6f, 1f));
 
-    /// <summary>Body skin, nails and undergarments: one plain colour, never the pack's skin textures.</summary>
-    public static readonly BakedMaterial Mannequin = Flat(GlbMaterialKind.Mannequin, new Vector4(0.80f, 0.72f, 0.66f, 1f));
+    /// <summary>Body skin, nails and undergarments: one flat warm flesh tone (sRGB #E0AC8F, stored linear), never the
+    /// pack's skin textures.</summary>
+    public static readonly BakedMaterial Mannequin = Flat(GlbMaterialKind.Mannequin, new Vector4(
+        GlbMaterialBaker.Linear(GlbMaterialBaker.FleshSrgb.R), GlbMaterialBaker.Linear(GlbMaterialBaker.FleshSrgb.G),
+        GlbMaterialBaker.Linear(GlbMaterialBaker.FleshSrgb.B), 1f));
 
     /// <summary>A body-namespace part that is left out of the GLB (genitals, pubic hair, piercings, anything unrecognised).</summary>
     public static readonly BakedMaterial Omit = Flat(GlbMaterialKind.Omit, Vector4.One);
@@ -72,6 +75,16 @@ internal static class GlbMaterialBaker
     /// means flip. Kept until measured.
     /// </summary>
     internal static readonly bool FlipNormalGreen = false;
+
+    /// <summary>The mannequin's flat flesh tone, in sRGB.</summary>
+    internal static readonly (byte R, byte G, byte B) FleshSrgb = (224, 172, 143);
+
+    /// <summary>An sRGB byte as linear.</summary>
+    internal static float Linear(byte v)
+    {
+        float c = v / 255f;
+        return c <= 0.04045f ? c / 12.92f : MathF.Pow((c + 0.055f) / 1.055f, 2.4f);
+    }
 
     private const string Character = "character.shpk", Scroll = "characterscroll.shpk",
                          Legacy = "characterlegacy.shpk", Skin = "skin.shpk";
@@ -180,6 +193,11 @@ internal static class GlbMaterialBaker
         var id = index != null ? Fit(index, size, ResampleFilter.Nearest) : null;
         var nrm = normal != null ? Fit(normal, size, ResampleFilter.Auto) : null;
         var dif = diffuse != null ? Fit(diffuse, size, ResampleFilter.Auto) : null;
+
+        // A dyeable material whose undyed colours are pure white gets the default dye on channel 0 (GlbDye).
+        if (!legacy && GearMaterialWriter.ReadDyeRows(mtrl) is { } dye
+            && GlbDye.ShouldDye(table, dye, GlbDye.SampledRows(id, pixels), paths.Diffuse != null))
+            table = GlbDye.Apply(table, dye);
 
         var baseLinear = new Vector3[pixels];
         var emissive = new Vector3[pixels];

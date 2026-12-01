@@ -62,7 +62,8 @@ internal static class GlbFixtures
     internal static byte[] Material(string shader = "character.shpk", string? normal = NormalTex, string? index = IndexTex,
                                     string? diffuse = null, float? threshold = null, uint flags = 0,
                                     IReadOnlyDictionary<int, Row>? rows = null, int tableBytes = 2048,
-                                    uint additional = 0x534, int extraConstants = 0)
+                                    uint additional = 0x534, int extraConstants = 0,
+                                    IReadOnlyDictionary<int, uint>? dye = null, int? dataSetSize = null)
     {
         var textures = new List<string>();
         var samplers = new List<(uint, int)>();
@@ -80,7 +81,9 @@ internal static class GlbFixtures
         for (int i = 0; i < extraConstants; i++) consts.Add((0x10000000u + (uint)i, new float[16]));
         if (consts.Count == 0) consts.Add((0x59BDA0B1, [0f]));
 
-        var m = SyntheticMatcapMod.Material(shader, [.. textures], [.. samplers], [.. consts], tableBytes, additional, flags);
+        if (dye != null) additional |= 0x8;
+        var m = SyntheticMatcapMod.Material(shader, [.. textures], [.. samplers], [.. consts], tableBytes, additional, flags,
+                                            dyeBytes: dye != null ? 128 : 0);
         if (tableBytes == 2048)
         {
             int at = GearMaterialWriter.ColorTableStart(m);
@@ -94,6 +97,12 @@ internal static class GlbFixtures
                 H(8, r.Emissive.X); H(9, r.Emissive.Y); H(10, r.Emissive.Z);
                 H(16, r.Roughness); H(18, r.Metalness);
             }
+            if (dye != null)
+            {
+                Array.Clear(m, at + 2048, 128);
+                foreach (var (row, v) in dye) BitConverter.TryWriteBytes(m.AsSpan(at + 2048 + row * 4), v);
+            }
+            if (dataSetSize is { } ds) BitConverter.TryWriteBytes(m.AsSpan(6), (ushort)ds);
         }
         return m;
     }

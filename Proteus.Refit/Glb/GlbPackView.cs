@@ -35,6 +35,11 @@ internal sealed class GlbPackView : IDisposable
     private readonly Dictionary<string, byte[]?> cache = new(StringComparer.OrdinalIgnoreCase);
     private readonly GlbLimits limits;
     private long inflated;
+    private readonly Dictionary<string, int?> variantOf = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, long> peeked = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>A candidate material's bytes are read under this cap: the format's own u16 file size can't exceed it.</summary>
+    private const long CandidateMaterialCap = 64 * 1024;
 
     public PenumbraPackage.Contents Contents { get; }
     public GlbDefaultFiles Defaults { get; }
@@ -182,7 +187,8 @@ internal sealed class GlbPackView : IDisposable
     /// </summary>
     /// <param name="keep">Cache the bytes for the rest of the run (materials and textures, read again across models);
     /// false for a model, read once.</param>
-    public byte[]? ReadGameFile(string gamePath, bool keep = true)
+    /// <param name="cap">A tighter per-entry cap than <see cref="GlbLimits.MaxEntryBytes"/> (variant scoring).</param>
+    public byte[]? ReadGameFile(string gamePath, bool keep = true, long? cap = null)
     {
         var entry = Defaults.EntryOf(gamePath);
         if (entry == null || !ModPath.IsSafeRel(entry)) return null;
@@ -192,7 +198,7 @@ internal sealed class GlbPackView : IDisposable
         // The whole run's inflate allowance: a pack of zero-filled entries can't make it inflate without end.
         long left = limits.MaxInflatedBytes - inflated;
         if (left <= 0 || e.Length > left) return Remember(name, null, keep);
-        var bytes = ReadCapped(e, name, Math.Min(limits.MaxEntryBytes, left), limits, out long read);
+        var bytes = ReadCapped(e, name, Math.Min(cap ?? limits.MaxEntryBytes, left), limits, out long read);
         inflated += read;
         return Remember(name, bytes, keep);
     }
@@ -257,36 +263,156 @@ internal sealed class GlbPackView : IDisposable
     /// <summary>
     /// The game path a model's material name resolves to, or null when it names no gear material. A full
     /// <c>chara/…</c> name is used as it is. A short <c>/mt_c0201e6255_top_a.mtrl</c> goes to its set's
-    /// <c>material/vNNNN/</c> folder: the default-option IMC entry's material id for the item's governing variant when the
-    /// pack writes one and ships the file there, else the lowest folder the pack ships the file in.
+    /// <c>material/vNNNN/</c> folder: the item's chosen variant (<see cref="ChooseVariant"/>) when the file ships there,
+    /// else the default-option IMC entry's material id for the item's governing variant when the pack ships the file
+    /// there, else the lowest folder the pack ships the file in.
     /// </summary>
     public string? MaterialPath(GlbModel model, string materialName, ContentImcEdits? edits)
     {
+        if (Leaf(materialName) is not var (leaf, tag)) return FullPath(materialName);
+        if (variantOf.TryGetValue(model.GamePath, out var chosen) && chosen is { } v && tag == model.SetTag
+            && Ships(At(tag, v, leaf)))
+            return At(tag, v, leaf);
+        if (ImcMaterialId(model, edits) is { } id && Ships(At(tag, id, leaf))) return At(tag, id, leaf);
+        var shipped = Folders(tag, leaf);
+        return shipped.Count > 0 ? At(tag, shipped.Min, leaf) : At(tag, 1, leaf);
+    }
+
+    private static string? FullPath(string materialName)
+    {
         var name = materialName.Replace('\\', '/');
-        if (name.StartsWith("chara/", StringComparison.OrdinalIgnoreCase)) return name.ToLowerInvariant();
+        return name.StartsWith("chara/", StringComparison.OrdinalIgnoreCase) ? name.ToLowerInvariant() : null;
+    }
+
+    /// <summary>A short gear material name's leaf and set tag, or null for a full path or a non-gear name.</summary>
+    private static (string Leaf, string Tag)? Leaf(string materialName)
+    {
+        var name = materialName.Replace('\\', '/');
+        if (name.StartsWith("chara/", StringComparison.OrdinalIgnoreCase)) return null;
         var leaf = name.TrimStart('/');
         if (GearMaterial.Match(leaf) is not { Success: true } m) return null;
-        string tag = (m.Groups["k"].Value + m.Groups["set"].Value).ToLowerInvariant();
-        string folder = $"chara/{(tag[0] == 'a' ? "accessory" : "equipment")}/{tag}/material";
-        string At(int v) => $"{folder}/v{v:D4}/{leaf}".ToLowerInvariant();
+        return (leaf, (m.Groups["k"].Value + m.Groups["set"].Value).ToLowerInvariant());
+    }
 
-        if (edits != null && ContentImcEdits.ItemOf(model.GamePath) is { } item && edits.Names(item))
-        {
-            int governing = edits.GoverningVariant(item);
-            var entry = Defaults.Imc.FirstOrDefault(i =>
-                i.PrimaryId == item.SetId && i.Variant == governing
-                && (item.Kind == 'e' ? "Equipment" : "Accessory").Equals(i.ObjectType, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(ContentSlot.LabelForEquipSlot(i.EquipSlot), item.SlotLabel, StringComparison.Ordinal));
-            if (entry is { MaterialId: > 0 } && Ships(At(entry.MaterialId))) return At(entry.MaterialId);
-        }
+    private static string At(string tag, int v, string leaf)
+        => $"chara/{(tag[0] == 'a' ? "accessory" : "equipment")}/{tag}/material/v{v:D4}/{leaf}".ToLowerInvariant();
 
-        int? lowest = null;
+    /// <summary>The <c>vNNNN</c> folders of <paramref name="tag"/> the pack ships <paramref name="leaf"/> in.</summary>
+    private SortedSet<int> Folders(string tag, string leaf)
+    {
+        var found = new SortedSet<int>();
         foreach (var path in Defaults.Files.Keys)
             if (VariantFolder.Match(path) is { Success: true } v
                 && v.Groups["tag"].Value.Equals(tag, StringComparison.OrdinalIgnoreCase)
                 && v.Groups["leaf"].Value.Equals(leaf, StringComparison.OrdinalIgnoreCase)
                 && Ships(path) && int.TryParse(v.Groups["v"].Value, out int n))
-                lowest = lowest is { } l ? Math.Min(l, n) : n;
-        return lowest is { } low ? At(low) : At(1);
+                found.Add(n);
+        return found;
+    }
+
+    /// <summary>The default-option IMC entry's material id for the item's governing variant, when the pack writes one.</summary>
+    private int? ImcMaterialId(GlbModel model, ContentImcEdits? edits)
+    {
+        if (edits == null || ContentImcEdits.ItemOf(model.GamePath) is not { } item || !edits.Names(item)) return null;
+        int governing = edits.GoverningVariant(item);
+        var entry = Defaults.Imc.FirstOrDefault(i =>
+            i.PrimaryId == item.SetId && i.Variant == governing
+            && (item.Kind == 'e' ? "Equipment" : "Accessory").Equals(i.ObjectType, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(ContentSlot.LabelForEquipSlot(i.EquipSlot), item.SlotLabel, StringComparison.Ordinal));
+        return entry is { MaterialId: > 0 } ? entry.MaterialId : null;
+    }
+
+    /// <summary>
+    /// The one material folder an item shows, chosen once per model: among the <c>vNNNN</c> folders of the model's set
+    /// that ship any of its materials (the lowest <see cref="GlbLimits.MaxVariantCandidates"/>, plus the IMC entry's),
+    /// the one shipping the most of them, then the one whose materials carry the most pixels in the textures the bake
+    /// decodes (normal, diffuse, and the <c>_id</c> of a character-shader material with a colour table), read from .tex
+    /// headers alone. Ties keep today's rule: the IMC entry's folder if tied, else the lowest. Placeholder variants
+    /// (Fireworks' 16×16 v0001) lose to the real one. A header that claims more than its entry declares scores 0; an entry
+    /// whose declared size itself lies can still win and then fall back at decode, which only the pack's author can cause.
+    /// </summary>
+    public void ChooseVariant(GlbModel model, IReadOnlyList<string> materialNames, ContentImcEdits? edits)
+    {
+        if (variantOf.ContainsKey(model.GamePath)) return;
+        variantOf[model.GamePath] = null;
+        var leaves = materialNames.Select(Leaf).OfType<(string Leaf, string Tag)>()
+                                  .Where(l => l.Tag == model.SetTag).Select(l => l.Leaf)
+                                  .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var shippedIn = leaves.ToDictionary(l => l, l => Folders(model.SetTag, l), StringComparer.OrdinalIgnoreCase);
+        var all = new SortedSet<int>(shippedIn.Values.SelectMany(f => f));
+        if (all.Count <= 1) return;
+
+        int? imc = ImcMaterialId(model, edits);
+        var candidates = all.Take(limits.MaxVariantCandidates).ToList();
+        if (imc is { } i && all.Contains(i) && !candidates.Contains(i)) candidates.Add(i);
+
+        (int Count, long Pixels) Score(int folder)
+        {
+            int count = 0;
+            long pixels = 0;
+            foreach (var leaf in leaves.Where(l => shippedIn[l].Contains(folder)))
+            {
+                count++;
+                pixels += MaterialPixels(At(model.SetTag, folder, leaf));
+            }
+            return (count, pixels);
+        }
+        var scored = candidates.Select(f => (Folder: f, Score: Score(f))).ToList();
+        var best = scored.Max(x => x.Score);
+        var tied = scored.Where(x => x.Score == best).Select(x => x.Folder).ToList();
+        variantOf[model.GamePath] = imc is { } t && tied.Contains(t) ? t : tied.Min();
+    }
+
+    /// <summary>
+    /// A candidate material's decoded-texture pixels, or -1 when it can't be read (over the 64 KiB cap, unparsable).
+    /// Mirrors what <see cref="GlbMaterialBaker"/> decodes: normal and diffuse always, the index map only for
+    /// character/characterscroll with a gated table. Never cached, so the losers don't stay in memory.
+    /// </summary>
+    private long MaterialPixels(string gamePath)
+    {
+        if (ReadGameFile(gamePath, keep: false, cap: CandidateMaterialCap) is not { } mtrl
+            || Proteus.Services.Matcap.MatcapMaterial.ReadHeader(mtrl) is not { } header) return -1;
+        var paths = TextureLoader.ParseMtrlBytes(mtrl);
+        string shader = header.Shader.ToLowerInvariant();
+        bool idPath = shader is "character.shpk" or "characterscroll.shpk" && GearMaterialWriter.ReadTable(mtrl) != null;
+        return PeekPixels(paths.Normal) + PeekPixels(paths.Diffuse) + (idPath ? PeekPixels(paths.Index) : 0);
+    }
+
+    /// <summary>
+    /// A texture's pixels from its first 32 inflated bytes, counted in the run's inflate allowance and cached per entry; 0
+    /// when not shipped, too short, outside <see cref="GlbLimits.MaxTextureSide"/>, or when its first surface
+    /// (max(offset, 80) + mip-0 size, as <see cref="GlbMaterialBaker.HoldsFirstMip"/> checks) passes its declared length.
+    /// </summary>
+    private long PeekPixels(string? texPath)
+    {
+        if (texPath == null) return 0;
+        var entry = Defaults.EntryOf(texPath);
+        if (entry == null || !ModPath.IsSafeRel(entry)) return 0;
+        var name = PenumbraPackage.Normalize(entry);
+        if (peeked.TryGetValue(name, out var hit)) return hit;
+        long pixels = 0;
+        if (entries.TryGetValue(name, out var e) && limits.MaxInflatedBytes - inflated >= 32)
+        {
+            try
+            {
+                var head = new byte[32];
+                int n;
+                using (var st = e.Open()) n = st.ReadAtLeast(head, 32, throwOnEndOfStream: false);
+                inflated += n;
+                limits.HeaderPeek?.Invoke(name, n);
+                if (n >= 32)
+                {
+                    uint format = BitConverter.ToUInt32(head, 4);
+                    int w = BitConverter.ToUInt16(head, 8), h = BitConverter.ToUInt16(head, 10);
+                    long at = Math.Max(80L, BitConverter.ToUInt32(head, 28));
+                    if (w >= 1 && h >= 1 && w <= limits.MaxTextureSide && h <= limits.MaxTextureSide
+                        && at + TextureLoader.Mip0ByteSize(format, w, h) <= e.Length)
+                        pixels = (long)w * h;
+                }
+            }
+            catch (Exception ex) when (ex is InvalidDataException or IOException) { pixels = 0; }
+        }
+        peeked[name] = pixels;
+        return pixels;
     }
 }
