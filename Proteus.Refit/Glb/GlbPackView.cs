@@ -96,7 +96,9 @@ internal sealed class GlbPackView : IDisposable
             if (raw.EndsWith('/')) continue;   // directory markers
             if (!ModPath.IsSafeRel(raw)) throw new GlbRefusal(GlbRefusal.NotAPack);
             var name = PenumbraPackage.Normalize(raw);
-            if (!result.TryAdd(name, e) && IsManifest(name)) throw new GlbRefusal(GlbRefusal.NotAPack);
+            // A repeated name: refused for a manifest; otherwise the last copy wins, as an extraction in order keeps it.
+            if (result.ContainsKey(name) && IsManifest(name)) throw new GlbRefusal(GlbRefusal.NotAPack);
+            result[name] = e;
         }
         return result;
     }
@@ -133,8 +135,8 @@ internal sealed class GlbPackView : IDisposable
 
     /// <summary>
     /// An entry's bytes, or null when it declares or inflates past <paramref name="cap"/> or can't be read.
-    /// <paramref name="read"/> is how many bytes were inflated, kept or not. .NET's inflater stops at the declared size,
-    /// so the <c>total &gt; cap</c> stop below is defence in depth for a stream that would outrun it.
+    /// <paramref name="read"/> is how many bytes were inflated, kept or not. The declared size is checked first, but an
+    /// entry can inflate past what it declares: the <c>total &gt; cap</c> stop below is what bounds it.
     /// </summary>
     private static byte[]? ReadCapped(ZipArchiveEntry entry, string name, long cap, GlbLimits limits, out long read)
     {
@@ -197,14 +199,17 @@ internal sealed class GlbPackView : IDisposable
         && entries.ContainsKey(PenumbraPackage.Normalize(entry));
 
     /// <summary>
-    /// One model per (item, slot): at the race, else down the game's race fallback. The race is <paramref name="race"/>,
-    /// else c0201 when a garment model ships at exactly c0201, else the lowest race code shipped.
+    /// One model per slot. The race is <paramref name="race"/>, else c0201 when a garment model ships at exactly c0201,
+    /// else the lowest race code shipped. Per slot, the lowest set that draws that race wins: at the race itself, else
+    /// down the game's race fallback — a fallback step stops at a race path the default options claim without shipping
+    /// (a swap), since the game serves the swap there. Set 0000 is the game's smallclothes, which body mods replace:
+    /// never a garment, so a body mod is <c>no-garment</c>. Several items in one slot would draw on top of each other.
     /// </summary>
     private List<GlbModel> ChooseModels(string? race)
     {
         var shipped = new List<GlbModel>();
         foreach (var path in Defaults.Files.Keys.Where(Ships).OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
-            if (GarmentModel.Match(path) is { Success: true } m)
+            if (GarmentModel.Match(path) is { Success: true } m && m.Groups["set"].Value != "0000")
                 shipped.Add(new GlbModel(path.ToLowerInvariant(), m.Groups["type"].Value.ToLowerInvariant(),
                                          (m.Groups["k"].Value + m.Groups["set"].Value).ToLowerInvariant(),
                                          m.Groups["slot"].Value.ToLowerInvariant(), m.Groups["race"].Value));
@@ -214,15 +219,27 @@ internal sealed class GlbPackView : IDisposable
             : shipped.Any(s => s.RaceCode == "0201") ? "0201"
             : shipped.Select(s => s.RaceCode).Order(StringComparer.Ordinal).First();
 
-        var chosen = new List<GlbModel>();
-        foreach (var item in shipped.GroupBy(s => (s.SetTag, s.Slot)).OrderBy(g => g.Key.SetTag, StringComparer.Ordinal)
-                                    .ThenBy(g => g.Key.Slot, StringComparer.Ordinal))
+        GlbModel? Draw(IGrouping<string, GlbModel> item)
         {
-            var byRace = item.ToDictionary(s => s.RaceCode, StringComparer.Ordinal);
-            if (byRace.TryGetValue(code, out var exact)) { chosen.Add(exact); continue; }
+            var byRace = item.GroupBy(s => s.RaceCode).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+            var any = item.First();
+            bool Claimed(string rc) => Defaults.Files.ContainsKey($"chara/{any.Kind}/{any.SetTag}/model/c{rc}{any.SetTag}_{any.Slot}.mdl");
+            if (byRace.TryGetValue(code, out var exact)) return exact;
+            if (Claimed(code)) return null;
             for (int n = ModelRace.Index(code) is { } i ? ModelRace.Fallback(i) : 0; n > 0; n = ModelRace.Fallback(n))
-                if (byRace.TryGetValue($"{n:D2}01", out var fallback)) { chosen.Add(fallback); break; }
+            {
+                string rc = $"{n:D2}01";
+                if (byRace.TryGetValue(rc, out var fallback)) return fallback;
+                if (Claimed(rc)) return null;
+            }
+            return null;
         }
+
+        var chosen = new List<GlbModel>();
+        foreach (var slot in shipped.GroupBy(s => (s.Kind, s.Slot)).OrderBy(g => g.Key.Kind, StringComparer.Ordinal)
+                                    .ThenBy(g => g.Key.Slot, StringComparer.Ordinal))
+            foreach (var item in slot.GroupBy(s => s.SetTag).OrderBy(g => g.Key, StringComparer.Ordinal))
+                if (Draw(item) is { } model) { chosen.Add(model); break; }
         if (chosen.Count == 0) throw new GlbRefusal(GlbRefusal.RaceNotCovered);
         return chosen.Take(limits.MaxModels).ToList();
     }

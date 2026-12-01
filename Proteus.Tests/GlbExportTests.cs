@@ -177,18 +177,28 @@ public sealed partial class GlbExportTests : IDisposable
     {
         string[] skins = ["/mt_c0201b0001_a.mtrl", "/mt_c0201b0001_bibo.mtrl", "/mt_c0201b0001_rue_skin.mtrl"];
         var skinShpk = "/mt_c0201e9001_top_b.mtrl";
-        var pack = new GlbPackBuilder()
-            .File(TopModel, Model([.. skins.Select((s, i) => Quad(s, i)), Quad(skinShpk, 5)]))
-            .File("chara/equipment/e9001/material/v0001/mt_c0201e9001_top_b.mtrl", Material("skin.shpk"))
-            .File(NormalTex, FlatNormal()).File(IndexTex, Flat(4, 4, 0, 255, 0));
-        foreach (var s in skins)
-            pack.File("chara/human/c0201/obj/body/b0001/material/v0001" + s, Material());
-        var r = Run(Pack(pack), Out());
+        GlbPackBuilder Skins(bool garment)
+        {
+            var meshes = skins.Select((s, i) => Quad(s, i)).Append(Quad(skinShpk, 5)).ToList();
+            if (garment) meshes.Add(Quad(TopMaterial, 20));
+            var pack = new GlbPackBuilder()
+                .File(TopModel, Model([.. meshes]))
+                .File("chara/equipment/e9001/material/v0001/mt_c0201e9001_top_b.mtrl", Material("skin.shpk"))
+                .File(NormalTex, FlatNormal()).File(IndexTex, Flat(4, 4, 0, 255, 0));
+            foreach (var s in skins)
+                pack.File("chara/human/c0201/obj/body/b0001/material/v0001" + s, Material());
+            return pack;
+        }
+        var r = Run(Pack(Skins(garment: true)), Out());
         Assert.Equal(0, r.Code);
-        Assert.Equal(0, r.Glb.ImageCount);
-        Assert.Equal(4, r.Glb.TriangleCount / 2);
-        Assert.All(r.Glb.Materials, m =>
-            Assert.Equal(0.80f, m.GetProperty("pbrMetallicRoughness").GetProperty("baseColorFactor")[0].GetSingle(), 3));
+        Assert.Equal(0, r.Glb.ImageCount);   // the garment's material isn't shipped; no skin texture is embedded
+        Assert.Equal(5, r.Glb.TriangleCount / 2);
+        var mannequin = r.Glb.Primitives.Where(p => Math.Abs(BaseFactor(r.Glb.Materials[p.GetProperty("material").GetInt32()]) - 0.8f) < 1e-3);
+        Assert.Equal(8, mannequin.Sum(p => r.Glb.Indices(p).Length / 3));
+
+        // Skin alone is a body, never published.
+        var skinOnly = Run(Pack(Skins(garment: false), "skin.pmp"), Out("skin.glb"));
+        Assert.Equal("{\"why\":\"no-geometry\"}\n", skinOnly.Stdout);
     }
 
     // [AC-glb-export-7]
@@ -292,6 +302,7 @@ public sealed partial class GlbExportTests : IDisposable
     [InlineData("multi-off")]
     [InlineData("swap")]
     [InlineData("retexture")]
+    [InlineData("smallclothes-body")]
     public void Glb_NoGarment_Refused(string kind)
     {
         var b = new GlbPackBuilder();
@@ -307,6 +318,9 @@ public sealed partial class GlbExportTests : IDisposable
             case "swap":
                 b.Group("{\"Type\":\"Single\",\"Name\":\"S\",\"DefaultSettings\":0,\"Options\":[{\"Name\":\"A\",\"FileSwaps\":{"
                       + GlbPackBuilder.Q(TopModel) + ":\"chara/equipment/e0001/model/c0201e0001_top.mdl\"}}]}");
+                break;
+            case "smallclothes-body":
+                b.File("chara/equipment/e0000/model/c0201e0000_top.mdl", Model(Quad("/mt_c0201b0001_bibo.mtrl"), Quad("/mt_c0201e0000_top_a.mtrl", 2)));
                 break;
             default: b.File(TopMaterialPath, Material()).File(NormalTex, FlatNormal()); break;
         }
@@ -329,6 +343,8 @@ public sealed partial class GlbExportTests : IDisposable
     [InlineData("no-out")]
     [InlineData("--race", "0201")]
     [InlineData("--race", "c9901")]
+    [InlineData("--race", "c0899")]
+    [InlineData("--race", "c0104")]
     [InlineData("--max-texture", "0")]
     [InlineData("--max-texture", "9000")]
     [InlineData("--max-texture", "big")]
@@ -803,7 +819,7 @@ public sealed partial class GlbExportTests : IDisposable
 
         // Two models on two materials; one material allowed: the second in sorted order falls back.
         var two = Coloured()
-            .File("chara/equipment/e9002/model/c0201e9002_top.mdl", Model(Quad("/mt_c0201e9002_top_a.mtrl", 10)))
+            .File("chara/equipment/e9002/model/c0201e9002_dwn.mdl", Model(Quad("/mt_c0201e9002_top_a.mtrl", 10)))
             .File("chara/equipment/e9002/material/v0001/mt_c0201e9002_top_a.mtrl", Material(rows: RedRow));
         var capped = Run(Pack(two, "t.pmp"), Out("t.glb"), GlbLimits.Default with { MaxMaterials = 1 });
         Assert.Equal(0, capped.Code);
@@ -941,15 +957,77 @@ public sealed partial class GlbExportTests : IDisposable
 
         // Models past the cap (in sorted order) are left out.
         var three = Coloured()
-            .File("chara/equipment/e9002/model/c0201e9002_top.mdl", Model(Quad(TopMaterial, 10)))
-            .File("chara/equipment/e9003/model/c0201e9003_top.mdl", Model(Quad(TopMaterial, 20)));
+            .File("chara/equipment/e9002/model/c0201e9002_dwn.mdl", Model(Quad(TopMaterial, 10)))
+            .File("chara/equipment/e9003/model/c0201e9003_sho.mdl", Model(Quad(TopMaterial, 20)));
+        Assert.Equal(6, Run(Pack(three, "three0.pmp"), Out("three.glb")).Glb.TriangleCount);
         var two = Run(Pack(three, "three.pmp"), Out("two.glb"), GlbLimits.Default with { MaxModels = 2 });
         Assert.Equal(4, two.Glb.TriangleCount);
-        Assert.All(two.Glb.Triangles(), t => Assert.True(t.A.X < 20));
 
         // Materials past the per-model cap are left out of that model.
         var many = Coloured().File(TopModel, Model(Quad(TopMaterial, 0), Quad("/mt_c0201e9001_top_b.mtrl", 10), Quad("/mt_c0201e9001_top_c.mtrl", 20)));
         var capped = Run(Pack(many, "many.pmp"), Out("many.glb"), GlbLimits.Default with { MaxMaterialsPerModel = 1 });
         Assert.Equal(2, capped.Glb.TriangleCount);
+    }
+
+    // [AC-glb-export-3]
+    [Fact]
+    public void Glb_OneModelPerSlot_LowestSet()
+    {
+        var b = Coloured()
+            .File("chara/equipment/e9002/model/c0201e9002_top.mdl", Model(Quad(TopMaterial, 10)))
+            .File("chara/equipment/e0500/model/c0201e0500_top.mdl", Model(Quad(TopMaterial, 20)));
+        var r = Run(Pack(b), Out());
+        Assert.Equal(0, r.Code);
+        Assert.Equal(2, r.Glb.TriangleCount);
+        Assert.All(r.Glb.Triangles(), t => Assert.True(t.A.X >= 20));   // e0500 is the lowest set in the slot
+    }
+
+    // [AC-glb-export-3] [EDGE-glb-export-18]
+    [Fact]
+    public void Glb_SwappedRacePath_StopsFallback()
+    {
+        // c0201 is claimed by a default option's swap; the pack's c0101 must not stand in for it.
+        var b = new GlbPackBuilder().File(TopMaterialPath, Material())
+            .File("chara/equipment/e9001/model/c0101e9001_top.mdl", Model(Quad(TopMaterial, 10)))
+            .File("chara/equipment/e9001/model/c0201e9001_sho.mdl", Model(Quad(TopMaterial, 0)));
+        b.Group("{\"Type\":\"Single\",\"Name\":\"S\",\"DefaultSettings\":0,\"Options\":[{\"Name\":\"A\",\"FileSwaps\":{"
+              + GlbPackBuilder.Q(TopModel) + ":\"chara/equipment/e0001/model/c0201e0001_top.mdl\"}}]}");
+        var r = Run(Pack(b), Out());
+        Assert.Equal(0, r.Code);
+        Assert.All(r.Glb.Triangles(), t => Assert.True(t.A.X < 5));   // only the shoes
+    }
+
+    // [EDGE-glb-export-8]
+    [Fact]
+    public void Glb_TruncatedTex_FallsBack()
+    {
+        var shortTex = FlatNormal(64, 64)[..200];   // the header promises 64x64 B8G8R8A8; the data stops early
+        var r = Run(Pack(Basic(Material(rows: RedRow), shortTex, Flat(4, 4, 0, 255, 0))), Out());
+        Assert.Equal(0, r.Code);
+        Assert.False(r.Glb.Materials[0].TryGetProperty("normalTexture", out _));
+    }
+
+    // [EDGE-glb-export-5]
+    [Theory]
+    [InlineData("--glb=x.pmp")]
+    [InlineData("--GLB")]
+    public void Glb_MisspelledFlag_StillUsageJson(string flag)
+    {
+        var stdout = new StringWriter();
+        int code = RefitCli::Proteus.Refit.Program.Dispatch([flag, "x.pmp", "--out", Out()], stdout, new StringWriter());
+        Assert.Equal(2, code);
+        Assert.Equal("{\"why\":\"usage\"}\n", stdout.ToString());
+    }
+
+    // [EDGE-glb-export-1]
+    [Fact]
+    public void Glb_DuplicateEntryName_LastWins()
+    {
+        var path = Pack(Coloured(), "dup.pmp");
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Update))
+            GlbPackBuilder.Put(zip, TopModel, Model(Quad(TopMaterial, 30)));
+        var r = Run(path, Out());
+        Assert.Equal(0, r.Code);
+        Assert.All(r.Glb.Triangles(), t => Assert.True(t.A.X >= 30));
     }
 }

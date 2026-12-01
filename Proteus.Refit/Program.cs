@@ -140,7 +140,7 @@ internal static class Program
         catch (UsageException ex)
         {
             // --glb's contract: exit 2 always carries one JSON line, written here and nowhere else.
-            if (args.Contains("--glb", StringComparer.Ordinal)) stdout.Write(Glb.GlbCommand.UsageLine);
+            if (args.Any(a => a.StartsWith("--glb", StringComparison.OrdinalIgnoreCase))) stdout.Write(Glb.GlbCommand.UsageLine);
             stderr.WriteLine(ex.Message);
             stderr.WriteLine(Usage);
             return 2;

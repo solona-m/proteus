@@ -32,7 +32,8 @@ internal static class GlbCommand
         string? race = null;
         if (opts.TryGetValue("race", out var r))
         {
-            if (r.Length != 5 || (r[0] != 'c' && r[0] != 'C') || !r[1..].All(char.IsAsciiDigit) || ModelRace.Index(r) == null)
+            if (r.Length != 5 || (r[0] != 'c' && r[0] != 'C') || !r[1..].All(char.IsAsciiDigit) || ModelRace.Index(r) == null
+                || r[3..] != "01")
                 throw new Program.UsageException("--race wants c and four digits naming a playable race (c0201).");
             race = "c" + r[1..];
         }
@@ -85,6 +86,7 @@ internal static class GlbCommand
     /// </summary>
     internal static string Sanitize(string text)
     {
+        text = text.Replace("\r\n", "\n", StringComparison.Ordinal);
         var sb = new StringBuilder(text.Length);
         foreach (char c in text)
         {

@@ -137,6 +137,7 @@ internal static class GlbMaterialBaker
             if (path == null || readPackFile(path) is not { Length: >= 80 } bytes) return null;
             int w = BitConverter.ToUInt16(bytes, 8), h = BitConverter.ToUInt16(bytes, 10);
             if (w == 0 || h == 0 || w > limits.MaxTextureSide || h > limits.MaxTextureSide) return null;
+            if (!HoldsFirstMip(bytes, w, h)) return null;
             if (!budget.TakePixels((long)w * h)) { overBudget = true; return null; }
             return loader.LoadTexBytesAsRgba(bytes, "pack texture") is { } t && t.width > 0 && t.height > 0
                    && t.rgba.Length >= t.width * t.height * 4
@@ -268,6 +269,17 @@ internal static class GlbMaterialBaker
         return new BakedMaterial(GlbMaterialKind.Baked, basePng, baseFactor, mrPng, metallicFactor, roughnessFactor,
                                  nrm != null ? Png(NormalMap(nrm), size) : null,
                                  emissivePng, emissiveFactor, strength, alpha, cutoff, doubleSided);
+    }
+
+    /// <summary>
+    /// Whether a .tex holds its whole first mip for the formats the decoder reads, so a file shorter than its header says
+    /// falls back instead of decoding as zeros. An unknown format is left to the decoder.
+    /// </summary>
+    internal static bool HoldsFirstMip(byte[] tex, int w, int h)
+    {
+        long at = BitConverter.ToUInt32(tex, 28);
+        if (at < 80) at = 80;
+        return at + TextureLoader.Mip0ByteSize(BitConverter.ToUInt32(tex, 4), w, h) <= tex.Length;
     }
 
     /// <summary>

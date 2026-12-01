@@ -34,7 +34,7 @@ internal static class GlbSceneWriter
         var baked = new Dictionary<string, BakedMaterial>(StringComparer.OrdinalIgnoreCase);
         var builders = new Dictionary<BakedMaterial, MaterialBuilder>(ReferenceEqualityComparer.Instance);
         var mesh = new MeshBuilder<VertexPositionNormal, VertexTexture1>();
-        int emitted = 0;
+        int emitted = 0, garment = 0;
 
         for (int index = 0; index < view.Models.Count; index++)
         {
@@ -67,7 +67,9 @@ internal static class GlbSceneWriter
                         continue;
                     if (!builders.TryGetValue(material, out var builder))
                         builders[material] = builder = ToBuilder(material);
-                    emitted += Emit(mesh.UsePrimitive(builder), name, pos, uv, tri, nrm, genital);
+                    int added = Emit(mesh.UsePrimitive(builder), name, pos, uv, tri, nrm, genital);
+                    emitted += added;
+                    if (material.Kind != GlbMaterialKind.Mannequin) garment += added;
                 }
             }
             catch (Exception ex) when (ex is IndexOutOfRangeException or ArgumentException or InvalidDataException
@@ -77,7 +79,8 @@ internal static class GlbSceneWriter
             }
         }
 
-        if (emitted == 0) throw new GlbRefusal(GlbRefusal.NoGeometry);
+        // Mannequin skin alone is a body, not a garment: never published on its own.
+        if (emitted == 0 || garment == 0) throw new GlbRefusal(GlbRefusal.NoGeometry);
         if (limits.SceneFault?.Invoke() is { } sceneFault) throw sceneFault;
 
         var scene = new SceneBuilder();
