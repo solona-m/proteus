@@ -254,9 +254,9 @@ public class CarrierStaleConfirmTests
 
     [Fact]
     [Trait("Plan", "EDGE-carrier-stale-confirm-10")]
-    public void PlayersPieceInGlamourerIsNeverAskedOver()
+    public void OtherGlamourerItemIsNotedAsAnotherPiece()
     {
-        // The player put their own earring on in place and its model is not drawn yet: not "carrier off".
+        // Another item in Glamourer is not "carrier off" (the guarded write refuses a real piece; this only labels the log).
         Assert.Equal(GlamourerSlotNote.AnotherPiece, NoteGlamourerSlot(4200, 9293));
     }
 

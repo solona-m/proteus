@@ -132,7 +132,7 @@ internal static class CarrierDecisions
 
     /// <summary>
     /// What Glamourer holds in a slot whose carrier is not drawn: null is unreadable, our item is "still on", Nothing is
-    /// "carrier off", and any other item is a piece the player put on (not loaded yet) — never asked over.
+    /// "carrier off", and any other item is noted as another piece (for the log only: a real piece is refused by the guarded write, SlotHeld).
     /// </summary>
     public static GlamourerSlotNote NoteGlamourerSlot(ulong? held, ulong ourItemId)
         => held is not { } h ? GlamourerSlotNote.Unreadable

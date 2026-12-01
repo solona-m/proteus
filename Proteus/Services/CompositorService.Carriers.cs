@@ -695,7 +695,7 @@ public partial class CompositorService
             long lastAsk = _carrierAsks.LastAskTick(ringSlot);
             // The tick before the map. Not airtight: a settled sample read earlier can be applied after the redraw hook's
             // newer walk, pairing a newer tick with an older map for a moment — at worst one ask, still bounded by
-            // AskCap, the cooldown and (on the override path) the Glamourer read below.
+            // AskCap, the cooldown and the guarded write (which refuses a real piece).
             long walkTick = Interlocked.Read(ref _accessoryWalkTick);
             // Players wear these by choice: an invisible piece of that set already in the slot is not claimed.
             bool walkShowsOurs = IsOurRingWorn(ringSlot, r.ModelSet);
