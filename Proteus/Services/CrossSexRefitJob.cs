@@ -287,7 +287,9 @@ internal static partial class CrossSexRefitJob
             return null;
         }
         // The hand is the body's own: every skin mesh with skin on a hand let go lies on the made-for bodies.
-        var bodyMeshes = BodyRetarget.SwappedSkinMeshes(garment, [pair, hands with { ShapeOnly = false }]);
+        // The strict whole-mesh rule this gate was measured with: the reshaped glove's own swap keeps it too (Plan's feet
+        // rule takes rebuildSwapsShapeOnly), so the gate and the swap still judge alike (plan skin-swap-feet-only).
+        var bodyMeshes = BodyRetarget.SwappedSkinMeshes(garment, [pair, hands with { ShapeOnly = false }], feetRule: true);
         var letGo = reading.Ends.Except(reshaped.Ends).ToHashSet();
         var handMeshes = garment.Parts.Where(p => p.Island < 0 && SecondSkinWriter.IsBodySkinMaterial(p.Material)
                                                   && p.Triangles.Any(letGo.Contains))

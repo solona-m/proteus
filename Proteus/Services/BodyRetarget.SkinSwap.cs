@@ -55,7 +55,9 @@ internal static partial class BodyRetarget
     /// <param name="Trimmed">Of those, vertices whose body weights were cut to fit the eight-influence limit.</param>
     /// <param name="ExtrasDropped">Triangles of the old body's piercings, nails and pubic hair taken out.</param>
     /// <param name="Unplaced">Influences the writer could not place — a bone in no model it was given, or a full table.</param>
-    /// <param name="Posed">Skin meshes only partly on the bodies — a heeled shoe's own foot — which were kept.</param>
+    /// <param name="Posed">Skin meshes only partly on the bodies — a heeled shoe's own foot; elsewhere skin past the body's
+    /// edge, or standing further off it than the loose rule reaches (see <see cref="SwappedSkinMeshes"/>) — which were
+    /// kept.</param>
     /// <param name="Cut">Triangles of the new body's skin left out, because the garment's author deleted the body
     /// there — see <see cref="CutLike"/>.</param>
     /// <param name="Trimmed">Vertices the PLANNER could not fit in eight influences.</param>
@@ -193,7 +195,10 @@ internal static partial class BodyRetarget
             // waist strip is 38 vertices, and two of its corners landed 6 mm off Rue+'s hip: 94.7% within 2 mm, so the
             // vanilla strip was kept over the new body. The posed foot this guards against stands centimetres off.
             // Except a mesh the solver parted (parted), already judged whole on the bodies it was made on: the old body's
-            // legs can reach higher up the waist than the new one's, and laid there its top is off the new legs.
+            // legs can reach higher up the waist than the new one's, and laid there its top is off the new legs. That set
+            // is also the only way the looser rule for everything but feet comes in (plan skin-swap-feet-only): a mesh it
+            // admits was laid whole by the solve (ConfirmWholeLay). Judged here, outside it, the rule stays this strict
+            // one, so no mesh the solve did not lay is swapped.
             int best = -1;
             float bestShare = 0f;
             int onAny = verts.Count(v => surfaces.Any(s => OnBody(s, At(model, v))));
@@ -821,21 +826,58 @@ internal static partial class BodyRetarget
     /// the bodies the skin sits on as authored, the pairs' sources, instead of their targets once it is laid there.
     /// A mesh partly off them (a heeled shoe's foot), or on a slot no pair resizes, is kept.
     /// </summary>
-    internal static HashSet<int> SwappedSkinMeshes(ModelParts garment, IReadOnlyList<SlotPair> pairs)
+    /// <param name="feetRule">Judge every mesh by the rule above alone (see <see cref="FeetRule"/>). Otherwise a mesh that
+    /// fails it is still the body's when it is mostly on the bodies by it (<see cref="AnchorShare"/>), <see cref="OnBodyShare"/>
+    /// of it lies on them by <see cref="OnBodyLoose"/>, and none of it stands over them beyond <see cref="SwapOverReach"/>
+    /// (<see cref="StandsOverBeyondReach"/>) — plan skin-swap-feet-only.</param>
+    /// <param name="layWhole">Filled, when given, with the meshes admitted only by that loose rule: the solve must lay them
+    /// onto the new body whole (see <see cref="ConfirmWholeLay"/>), or they are not swapped after all.</param>
+    internal static HashSet<int> SwappedSkinMeshes(ModelParts garment, IReadOnlyList<SlotPair> pairs, bool feetRule,
+                                                   ISet<int>? layWhole = null)
     {
         var swapped = new HashSet<int>();
-        var sources = pairs.Where(p => p.Swaps)
-                           .Select(p => new BodySurface(p.Correspondence.Source,
-                                                        BodySurface.CellFor(MeanEdgeOf(p.Correspondence.Source))))
-                           .Where(s => !s.IsEmpty)
-                           .ToList();
-        if (sources.Count == 0) return swapped;
+        var swapping = pairs.Where(p => p.Swaps).ToList();
+        var sources = swapping.Select(p => new BodySurface(p.Correspondence.Source,
+                                                           BodySurface.CellFor(MeanEdgeOf(p.Correspondence.Source))))
+                              .ToList();
+        var edges = new SkinEdges?[sources.Count];
+        SkinEdges EdgesOf(int s) => edges[s] ??= SkinEdges.Of(swapping[s].Correspondence.Source);
+        if (sources.All(s => s.IsEmpty)) return swapped;
+        bool loose = !feetRule && !Tuned.NoLooseSkinSwap;
         foreach (var mesh in garment.Parts.Where(p => p.Island < 0 && SecondSkinWriter.IsBodySkinMaterial(p.Material))
                                           .GroupBy(p => p.Mesh))
         {
             var verts = mesh.SelectMany(p => p.Triangles).Distinct().ToList();
-            int on = verts.Count(v => sources.Any(s => OnBody(s, At(garment, v))));
-            if (verts.Count > 0 && on >= verts.Count * OnBodyShare) swapped.Add(mesh.Key);
+            if (verts.Count == 0) continue;
+            var strictOn = verts.Select(v => sources.Any(s => !s.IsEmpty && OnBody(s, At(garment, v)))).ToArray();
+            int on = strictOn.Count(b => b);
+            if (on >= verts.Count * OnBodyShare)
+            {
+                swapped.Add(mesh.Key);
+                continue;
+            }
+            if (!loose || on < verts.Count * AnchorShare) continue;
+            // The loose share: strict misses only, stopping once it can no longer be reached, and any point standing over
+            // the bodies beyond the reach ends it.
+            int looseOn = on, allowed = verts.Count - (int)MathF.Ceiling(verts.Count * OnBodyShare), missed = 0;
+            bool admitted = true;
+            for (int i = 0; i < verts.Count && admitted; i++)
+            {
+                if (strictOn[i]) continue;
+                var p = At(garment, verts[i]);
+                if (sources.Any(s => !s.IsEmpty && OnBodyLoose(s, p)))
+                {
+                    looseOn++;
+                    continue;
+                }
+                bool overBeyond = false;
+                for (int s = 0; s < sources.Count && !overBeyond; s++)
+                    overBeyond = !sources[s].IsEmpty && StandsOverBeyondReach(sources[s], EdgesOf(s), p);
+                if (overBeyond || ++missed > allowed) admitted = false;
+            }
+            if (!admitted || looseOn < verts.Count * OnBodyShare) continue;
+            swapped.Add(mesh.Key);
+            layWhole?.Add(mesh.Key);
         }
         return swapped;
     }
@@ -1335,6 +1377,85 @@ internal static partial class BodyRetarget
         if (hit.Distance <= SwapOnBody) return true;
         return MathF.Abs(Vector3.Dot((p - hit.Point) / hit.Distance, hit.Normal)) >= OverBody;
     }
+
+    /// <summary>
+    /// How far straight over (or under) the body a garment skin point may stand and still count as the body's skin, for
+    /// every garment but feet (30 mm; plan skin-swap-feet-only). Starlight Tunic TF3 L's sculpted bust stood up to 24 mm
+    /// proud of Neolithe XS's chest: under <see cref="LayFull"/> alone its skin mesh was kept, and its uvs converted gen3 →
+    /// bibo vertex by vertex drew lines across the shoulders. A mesh admitted by this reach is laid onto the new body whole
+    /// (see <see cref="ConfirmWholeLay"/>) before the rebuild swaps it. Measured on the bodies it was made on (FreyjaAF
+    /// Large, AB L Soft), its one skin mesh is 77% / 70% on by <see cref="OnBody"/> and 100% within this reach, the
+    /// offsets past <see cref="LayFull"/> at a cosine of 0.996 or more to the body's normal.
+    /// </summary>
+    internal const float SwapOverReach = 0.03f;
+
+    /// <summary>
+    /// How squarely over the body a point between <see cref="LayFull"/> and <see cref="SwapOverReach"/> must stand (0.95,
+    /// about 18°): a bust stands straight off the chest, while skin carrying on past the body's open edge — a top's own
+    /// hands, a long top's hips — and flaring off it at up to ~72° stays off, so another slot's skin keeps its mesh whole.
+    /// Within <see cref="LayFull"/> the old <see cref="OverBody"/> stands.
+    /// </summary>
+    internal const float LooseOverBody = 0.95f;
+
+    /// <summary>
+    /// How much of a skin mesh must lie on the body by the old rule (<see cref="OnBody"/>) for the loose reach to apply at
+    /// all (50%): "mostly on the body". A separate sculpted piece floating off it — Seaside's belly piece 29 mm out — or a
+    /// mesh mostly proud of it is not the body's skin, and keeps today's rule.
+    /// </summary>
+    internal const float AnchorShare = 0.5f;
+
+    /// <summary>How far to look for the body under a point standing beyond <see cref="SwapOverReach"/> (100 mm): beyond
+    /// any body's half-thickness, so a point further out is over nothing in any useful sense.</summary>
+    internal const float OverBodyCheckReach = 0.1f;
+
+    /// <summary>
+    /// <see cref="OnBody"/>, or between <see cref="LayFull"/> and <see cref="SwapOverReach"/> squarely over or under the
+    /// body (<see cref="LooseOverBody"/>): the non-feet rule's "on the body". Within <see cref="LayFull"/> it is exactly
+    /// <see cref="OnBody"/>.
+    /// </summary>
+    internal static bool OnBodyLoose(BodySurface body, Vector3 p)
+    {
+        if (OnBody(body, p)) return true;
+        if (!body.Nearest(p, SwapOverReach, out var hit) || hit.Distance <= LayFull) return false;
+        return MathF.Abs(Vector3.Dot((p - hit.Point) / hit.Distance, hit.Normal)) >= LooseOverBody;
+    }
+
+    /// <summary>
+    /// Whether a landing is over the body rather than past its open edge: inside a triangle, on an edge two triangles share,
+    /// or on a corner that is not on the skin's boundary. Only a landing clamped onto the skin's open edge or one of its
+    /// corners is past the edge. The barycentric threshold is <see cref="ChordUnder"/>'s.
+    /// </summary>
+    internal static bool OverBodyLanding(SkinEdges edges, BodySurface.Hit hit)
+    {
+        const float inside = 0.01f;
+        bool offA = hit.U < inside, offB = hit.V < inside, offC = hit.W < inside;
+        int off = (offA ? 1 : 0) + (offB ? 1 : 0) + (offC ? 1 : 0);
+        if (off == 0) return true;
+        if (off == 1)
+            return offA ? edges.IsShared(hit.B, hit.C) : offB ? edges.IsShared(hit.C, hit.A) : edges.IsShared(hit.A, hit.B);
+        int corner = !offA ? hit.A : !offB ? hit.B : hit.C;
+        return off == 2 && !edges.OnBoundary(corner);
+    }
+
+    /// <summary>
+    /// Whether a garment skin point stands over the body further than <see cref="SwapOverReach"/>: author skin there would
+    /// read to the cut as not drawn, and the new body's skin under it would be cut away — a hole. Such a point keeps its
+    /// mesh on today's rule.
+    /// </summary>
+    internal static bool StandsOverBeyondReach(BodySurface body, SkinEdges edges, Vector3 p)
+    {
+        if (!body.Nearest(p, OverBodyCheckReach, out var hit) || hit.Distance <= SwapOverReach) return false;
+        return MathF.Abs(Vector3.Dot((p - hit.Point) / hit.Distance, hit.Normal)) >= LooseOverBody
+            && OverBodyLanding(edges, hit);
+    }
+
+    /// <summary>
+    /// Whether this refit keeps the whole-mesh rule of builds before skin-swap-feet-only: a shoe (the heeled shoe's posed
+    /// foot shares a mesh with the lower leg), or any refit that swaps a feet body in, where a posed foot sits within reach
+    /// of a flat new one.
+    /// </summary>
+    internal static bool FeetRule(string? garmentSlot, IReadOnlyList<SlotPair> pairs)
+        => garmentSlot == "_sho" || pairs.Any(p => p.Swaps && p.Slot == "_sho");
 
     /// <summary>
     /// The edges of a model's skin that two of its triangles share, with its vertices welded by position: a body mesh

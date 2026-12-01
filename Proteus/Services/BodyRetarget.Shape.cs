@@ -101,6 +101,8 @@ internal static partial class BodyRetarget
     /// <param name="GenitalSwitchFault">Tests only: make the switched rebuild fail, to drive its fallback.</param>
     /// <param name="NoLostBoneMoves">Leave cloth on a bust bone the new body does not weight, as builds before
     /// yas-version-bust did (see <see cref="MoveLostBustBones"/>).</param>
+    /// <param name="NoLooseSkinSwap">Judge and lay every skin mesh by the whole-mesh rule, as builds before
+    /// skin-swap-feet-only did (see <see cref="SwappedSkinMeshes"/>).</param>
     internal sealed record Tuning(bool NoFollow = false, bool NoOwnSkinWeights = false,
                                   float OwnSkinReach = OwnSkinReachDefault, float CopyReach = CopyReachDefault,
                                   float CopyTolerance = CopyToleranceDefault, bool NoGiveUp = false,
@@ -121,7 +123,8 @@ internal static partial class BodyRetarget
                                   bool BulgeFault = false, bool BulgeForceGuard = false, bool NoLayerFloor = false,
                                   bool NoCoarseSag = false, bool NoPressedSkinCut = false, bool NoKneeStandoff = false,
                                   bool NoGenitalSwitches = false, bool NoHoleRestitch = false,
-                                  SwitchFault GenitalSwitchFault = SwitchFault.None, bool NoLostBoneMoves = false);
+                                  SwitchFault GenitalSwitchFault = SwitchFault.None, bool NoLostBoneMoves = false,
+                                  bool NoLooseSkinSwap = false);
 
     /// <summary>Where the tests make the genital switches fail (see <see cref="Tuning.GenitalSwitchFault"/>).</summary>
     internal enum SwitchFault

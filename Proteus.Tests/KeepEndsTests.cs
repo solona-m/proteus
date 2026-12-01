@@ -298,7 +298,7 @@ public class KeepEndsTests
         Assert.Equal(0, report.Removed);
         Assert.Equal(0, report.Added);
         Assert.Empty(BodyRetarget.SwappedSkinMeshes(ModelPartReader.Read(garment)!,
-                                                    [Resized("_sho", feet) with { ShapeOnly = true }]));
+                                                    [Resized("_sho", feet) with { ShapeOnly = true }], feetRule: true));
     }
 
     // ── reading ──────────────────────────────────────────────────────────────────────────────────────────
