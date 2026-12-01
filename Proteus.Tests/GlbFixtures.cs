@@ -323,6 +323,105 @@ internal sealed class GlbFile
         return r;
     }
 
+    /// <summary>An accessor's stored component values, not normalized (integers as integers, floats as stored).</summary>
+    public double[] RawValues(int accessor, int width)
+    {
+        var a = Root.GetProperty("accessors")[accessor];
+        int count = a.GetProperty("count").GetInt32();
+        int type = a.GetProperty("componentType").GetInt32();
+        var span = View(a.GetProperty("bufferView").GetInt32());
+        int off = a.TryGetProperty("byteOffset", out var o) ? o.GetInt32() : 0;
+        int size = type switch { 5120 or 5121 => 1, 5122 or 5123 => 2, _ => 4 };
+        var bv = Root.GetProperty("bufferViews")[a.GetProperty("bufferView").GetInt32()];
+        int stride = bv.TryGetProperty("byteStride", out var s) ? s.GetInt32() : width * size;
+        var r = new double[count * width];
+        for (int i = 0; i < count; i++)
+            for (int k = 0; k < width; k++)
+            {
+                var at = span[(off + i * stride + k * size)..];
+                r[i * width + k] = type switch
+                {
+                    5120 => (sbyte)at[0], 5121 => at[0], 5122 => BitConverter.ToInt16(at), 5123 => BitConverter.ToUInt16(at),
+                    _ => BitConverter.ToSingle(at),
+                };
+            }
+        return r;
+    }
+
+    /// <summary>Every POSITION accessor is normalized SHORT: the quantized path was taken.</summary>
+    public void AssertQuantized()
+    {
+        foreach (var p in Primitives)
+        {
+            var a = RawAccessor(p, "POSITION");
+            Assert.Equal(5122, a.GetProperty("componentType").GetInt32());
+            Assert.True(a.GetProperty("normalized").GetBoolean());
+        }
+    }
+
+    /// <summary>One triangle: its material, and each corner's pack-space position, unit normal and uv.</summary>
+    public readonly record struct Tri(int Material, Vector3 PA, Vector3 PB, Vector3 PC, Vector3 NA, Vector3 NB, Vector3 NC,
+                                      Vector2 TA, Vector2 TB, Vector2 TC);
+
+    /// <summary>Each material's triangles in order across its primitives (split primitives concatenated), by material.</summary>
+    public List<Tri> MaterialSequence()
+    {
+        var r = new List<Tri>();
+        foreach (var p in Primitives)
+        {
+            int m = p.GetProperty("material").GetInt32();
+            var pos = Positions(p); var nrm = Normals(p); var uv = Uvs(p); var idx = Indices(p);
+            for (int i = 0; i + 2 < idx.Length; i += 3)
+            {
+                int a = idx[i], b = idx[i + 1], c = idx[i + 2];
+                r.Add(new Tri(m, pos[a], pos[b], pos[c], nrm[a], nrm[b], nrm[c], uv[a], uv[b], uv[c]));
+            }
+        }
+        return [.. r.OrderBy(t => t.Material)];   // stable: each material keeps its own order
+    }
+
+    /// <summary>The longest run of printable bytes (0x20–0x7E).</summary>
+    public static int LongestPrintableRun(ReadOnlySpan<byte> bytes)
+    {
+        int run = 0, longest = 0;
+        foreach (var b in bytes) { run = b is >= 0x20 and <= 0x7E ? run + 1 : 0; longest = Math.Max(longest, run); }
+        return longest;
+    }
+
+    /// <summary>The bytes of a buffer view.</summary>
+    public ReadOnlySpan<byte> ViewBytes(int bufferView) => View(bufferView);
+
+    /// <summary>
+    /// The longest printable run in the vertex data, as written (interleaved views) and per attribute as the site's
+    /// sanitiser rebuilds it (each accessor's elements packed, every element padded to 4 bytes with zeros).
+    /// </summary>
+    public (int AsWritten, int PerAttribute) VertexPrintableRuns()
+    {
+        int written = 0, packed = 0;
+        foreach (var p in Primitives)
+        {
+            var pa = RawAccessor(p, "POSITION");
+            written = Math.Max(written, LongestPrintableRun(View(pa.GetProperty("bufferView").GetInt32())));
+            foreach (var attr in new[] { "POSITION", "NORMAL", "TEXCOORD_0" })
+            {
+                var a = RawAccessor(p, attr);
+                int count = a.GetProperty("count").GetInt32();
+                int type = a.GetProperty("componentType").GetInt32();
+                int width = a.GetProperty("type").GetString() == "VEC2" ? 2 : 3;
+                int size = type switch { 5120 or 5121 => 1, 5122 or 5123 => 2, _ => 4 };
+                int element = width * size, padded = (element + 3) & ~3;
+                var span = View(a.GetProperty("bufferView").GetInt32());
+                int off = a.TryGetProperty("byteOffset", out var o) ? o.GetInt32() : 0;
+                var bv = Root.GetProperty("bufferViews")[a.GetProperty("bufferView").GetInt32()];
+                int stride = bv.TryGetProperty("byteStride", out var s) ? s.GetInt32() : element;
+                var buf = new byte[count * padded];
+                for (int i = 0; i < count; i++) span.Slice(off + i * stride, element).CopyTo(buf.AsSpan(i * padded));
+                packed = Math.Max(packed, LongestPrintableRun(buf));
+            }
+        }
+        return (written, packed);
+    }
+
     /// <summary>A primitive's raw accessor for <paramref name="attribute"/>.</summary>
     public JsonElement RawAccessor(JsonElement primitive, string attribute)
         => Root.GetProperty("accessors")[primitive.GetProperty("attributes").GetProperty(attribute).GetInt32()];

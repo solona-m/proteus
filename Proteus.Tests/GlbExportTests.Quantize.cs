@@ -86,15 +86,7 @@ public sealed partial class GlbExportTests
         return r;
     }
 
-    private static void AssertQuantizedPositions(GlbFile glb)
-    {
-        foreach (var p in glb.Primitives)
-        {
-            var a = glb.RawAccessor(p, "POSITION");
-            Assert.Equal(5122, a.GetProperty("componentType").GetInt32());
-            Assert.True(a.GetProperty("normalized").GetBoolean());
-        }
-    }
+    private static void AssertQuantizedPositions(GlbFile glb) => glb.AssertQuantized();
 
     private static string[] Extensions(GlbFile glb, string key)
         => glb.Root.TryGetProperty(key, out var e) ? [.. e.EnumerateArray().Select(x => x.GetString()!)] : [];
@@ -118,17 +110,28 @@ public sealed partial class GlbExportTests
             .File(NormalTex, FlatNormal())
             .File(IndexTex, Flat(4, 4, 0, 255, 0));
 
-    /// <summary>Each material's triangles in order, as pack-space corner triples, across its primitives.</summary>
-    private static List<(int Material, Vector3 A, Vector3 B, Vector3 C, Vector3 N, Vector2 T)> TrianglesByMaterial(GlbFile glb)
+    /// <summary>
+    /// The quantized export's material sequence against the float seam's, every corner: positions per component within
+    /// <see cref="GlbFile.PositionTolerance"/>, normals within 1°, UVs within <see cref="GlbFile.UvTolerance"/>.
+    /// </summary>
+    private static void AssertMatchesFloat(GlbFile quantized, GlbFile floats)
     {
-        var r = new List<(int, Vector3, Vector3, Vector3, Vector3, Vector2)>();
-        foreach (var p in glb.Primitives)
+        var tq = quantized.MaterialSequence(); var tf = floats.MaterialSequence();
+        Assert.Equal(tf.Count, tq.Count);
+        float cos1 = MathF.Cos(MathF.PI / 180f);
+        for (int i = 0; i < tq.Count; i++)
         {
-            int m = p.GetProperty("material").GetInt32();
-            var pos = glb.Positions(p); var nrm = glb.Normals(p); var uv = glb.Uvs(p); var idx = glb.Indices(p);
-            for (int i = 0; i + 2 < idx.Length; i += 3) r.Add((m, pos[idx[i]], pos[idx[i + 1]], pos[idx[i + 2]], nrm[idx[i]], uv[idx[i]]));
+            Assert.Equal(tf[i].Material, tq[i].Material);
+            Near(tf[i].PA, tq[i].PA, GlbFile.PositionTolerance); Near(tf[i].PB, tq[i].PB, GlbFile.PositionTolerance);
+            Near(tf[i].PC, tq[i].PC, GlbFile.PositionTolerance);
+            Assert.True(Vector3.Dot(tf[i].NA, tq[i].NA) >= cos1 && Vector3.Dot(tf[i].NB, tq[i].NB) >= cos1
+                        && Vector3.Dot(tf[i].NC, tq[i].NC) >= cos1, $"triangle {i}: a normal is off by more than 1°");
+            foreach (var (e, g) in new[] { (tf[i].TA, tq[i].TA), (tf[i].TB, tq[i].TB), (tf[i].TC, tq[i].TC) })
+            {
+                Assert.InRange(MathF.Abs(e.X - g.X), 0f, GlbFile.UvTolerance);
+                Assert.InRange(MathF.Abs(e.Y - g.Y), 0f, GlbFile.UvTolerance);
+            }
         }
-        return [.. r.OrderBy(t => t.Item1)];   // stable: keeps each material's own order
     }
 
     private static void Near(Vector3 expected, Vector3 actual, float tolerance)
@@ -171,21 +174,9 @@ public sealed partial class GlbExportTests
         var q = Export(SmallMix()).Glb;
         var f = Export(SmallMix(), floatGeometry: true).Glb;
         AssertQuantizedPositions(q);
-        var tq = TrianglesByMaterial(q);
-        var tf = TrianglesByMaterial(f);
-        Assert.Equal(tf.Count, tq.Count);
-        for (int i = 0; i < tq.Count; i++)
-        {
-            Assert.Equal(tf[i].Material, tq[i].Material);
-            Near(tf[i].A, tq[i].A, GlbFile.PositionTolerance);
-            Near(tf[i].B, tq[i].B, GlbFile.PositionTolerance);
-            Near(tf[i].C, tq[i].C, GlbFile.PositionTolerance);
-            Assert.True(Vector3.Dot(tf[i].N, tq[i].N) >= MathF.Cos(MathF.PI / 180f), $"normal {i} off by more than 1°");
-            Assert.InRange(MathF.Abs(tf[i].T.X - tq[i].T.X), 0f, GlbFile.UvTolerance);
-            Assert.InRange(MathF.Abs(tf[i].T.Y - tq[i].T.Y), 0f, GlbFile.UvTolerance);
-        }
+        AssertMatchesFloat(q, f);
         Assert.Equal(f.Materials.Length, q.Materials.Length);
-        Assert.Contains(tq, t => Vector3.Dot(t.N, Vector3.UnitZ) > 0.999f && t.A.Y > 1.99f);   // the rebuilt normal (quad at y 2..3)
+        Assert.Contains(q.MaterialSequence(), t => Vector3.Dot(t.NA, Vector3.UnitZ) > 0.999f && t.PA.Y > 1.99f);   // the rebuilt normal (quad at y 2..3)
     }
 
     // [AC-glb-quantize-3] [EDGE-glb-quantize-6]
@@ -271,10 +262,7 @@ public sealed partial class GlbExportTests
         int expectedTriangles = (32768 - 2) + (total - 32768 - 2);
         Assert.Equal(expectedTriangles, glb.TriangleCount);
 
-        var f = Export(BigPiece(total), floatGeometry: true).Glb;
-        var tq = TrianglesByMaterial(glb); var tf = TrianglesByMaterial(f);
-        Assert.Equal(tf.Count, tq.Count);
-        for (int i = 0; i < tq.Count; i += 997) { Near(tf[i].A, tq[i].A, GlbFile.PositionTolerance); Near(tf[i].C, tq[i].C, GlbFile.PositionTolerance); }
+        AssertMatchesFloat(glb, Export(BigPiece(total), floatGeometry: true).Glb);   // every triangle, the chunk border included
 
         if (total == 65536)   // determinism of the split export
             Assert.Equal(System.IO.File.ReadAllBytes(r.Out), System.IO.File.ReadAllBytes(Export(BigPiece(total)).Out));
@@ -284,9 +272,10 @@ public sealed partial class GlbExportTests
     [Fact]
     public void Glb_Quantize_SmallPrimitives_Uint16()
     {
-        foreach (var pack in new[] { Coloured(), SmallMix(), MaterialMix() })
+        foreach (var (pack, small) in new[] { (Coloured(), true), (SmallMix(), true), (MaterialMix(), false) })
         {
             var glb = Export(pack).Glb;
+            if (small) AssertQuantizedPositions(glb);
             foreach (var p in glb.Primitives)
                 Assert.Equal(5123, glb.Root.GetProperty("accessors")[p.GetProperty("indices").GetInt32()].GetProperty("componentType").GetInt32());
         }
@@ -298,6 +287,7 @@ public sealed partial class GlbExportTests
     [InlineData(13f, false)]   // span 0..14: half-extent 7, float positions, identity node
     public void Glb_Quantize_ErrorBound_FloatFallback(float x, bool quantized)
     {
+        Assert.Equal(6.5534, RefitCli::Proteus.Refit.Glb.GlbMeshEncoder.MaxHalfExtent);   // s/65534 = 0.1 mm per axis
         var pack = new GlbPackBuilder().File(TopModel, Model(Quad(TopMaterial, 0), Quad(TopMaterial, x)))
             .File(TopMaterialPath, Material(rows: RedRow)).File(NormalTex, FlatNormal()).File(IndexTex, Flat(4, 4, 0, 255, 0));
         var glb = Export(pack).Glb;
@@ -337,13 +327,20 @@ public sealed partial class GlbExportTests
             var a = glb.RawAccessor(p, "POSITION");
             int type = a.GetProperty("componentType").GetInt32();
             Assert.Equal(scene == "wide" ? 5126 : 5122, type);
-            var raw = glb.Accessor(p.GetProperty("attributes").GetProperty("POSITION").GetInt32(), 3);
+            var raw = glb.RawValues(p.GetProperty("attributes").GetProperty("POSITION").GetInt32(), 3);
             for (int k = 0; k < 3; k++)
             {
                 var axis = Enumerable.Range(0, raw.Length / 3).Select(i => raw[i * 3 + k]).ToArray();
-                double scale = type == 5122 ? 32767 : 1;   // normalized SHORT: bounds are the raw integers
-                Assert.Equal(axis.Min() * scale, a.GetProperty("min")[k].GetDouble(), 3);
-                Assert.Equal(axis.Max() * scale, a.GetProperty("max")[k].GetDouble(), 3);
+                if (type == 5122)
+                {
+                    Assert.Equal((long)axis.Min(), a.GetProperty("min")[k].GetInt64());
+                    Assert.Equal((long)axis.Max(), a.GetProperty("max")[k].GetInt64());
+                }
+                else
+                {
+                    Assert.Equal(axis.Min(), a.GetProperty("min")[k].GetDouble());
+                    Assert.Equal(axis.Max(), a.GetProperty("max")[k].GetDouble());
+                }
             }
         }
         Assert.Equal(0, glb.Root.GetProperty("scene").GetInt32());
@@ -358,9 +355,12 @@ public sealed partial class GlbExportTests
             .File(TopMaterialPath, Material(rows: RedRow)).File(Mat("mt_c0201e9001_top_b.mtrl"), Material(rows: RedRow))
             .File(NormalTex, FlatNormal()).File(IndexTex, Flat(4, 4, 0, 255, 0));
         var glb = Export(pack).Glb;
+        AssertQuantizedPositions(glb);
         Assert.Single(glb.Materials);
-        Assert.All(glb.Primitives, p => Assert.Equal(0, p.GetProperty("material").GetInt32()));
-        Assert.Equal(4, glb.TriangleCount);
+        Assert.Equal(0, Assert.Single(glb.Primitives).GetProperty("material").GetInt32());   // one material, one primitive run
+        var seq = glb.MaterialSequence();
+        Assert.Equal(4, seq.Count);
+        Assert.True(seq[0].PA.X < 1.5f && seq[3].PA.X > 1.5f, "first-use order: the x=0 quad's triangles before the x=2 quad's");
     }
 
     // [EDGE-glb-quantize-8]
@@ -393,6 +393,7 @@ public sealed partial class GlbExportTests
         var pack = new GlbPackBuilder().File(TopModel, Model(QuadWith(TopMaterial, 0, [new(0, 1), new(1, 1), new(1, 0), new(0, 0)], n)))
             .File(TopMaterialPath, Material(normal: null, index: null, rows: RedRow));
         var glb = Export(pack).Glb;
+        AssertQuantizedPositions(glb);
         Assert.All(glb.Normals(glb.Primitives.Single()), g => Assert.True(Vector3.Dot(g, n) >= MathF.Cos(MathF.PI / 180f)));
     }
 
@@ -445,6 +446,7 @@ public sealed partial class GlbExportTests
             .File(TopMaterialPath, Material(normal: null, index: null, rows: RedRow))
             .File(Mat("mt_c0201e9001_top_b.mtrl"), Material(normal: null, index: null, rows: RedRow, flags: 0x1));
         var r = Export(pack);
+        AssertQuantizedPositions(r.Glb);
         foreach (var bv in r.Glb.Root.GetProperty("bufferViews").EnumerateArray())
             Assert.Equal(0, (bv.TryGetProperty("byteOffset", out var o) ? o.GetInt32() : 0) % 4);
         SharpGLTF.Schema2.ModelRoot.ParseGLB(System.IO.File.ReadAllBytes(r.Out));
@@ -491,6 +493,7 @@ public sealed partial class GlbExportTests
     public void Glb_Quantize_SplitRun_SharesUvKind()
     {
         var glb = Export(BigPiece(65536)).Glb;
+        AssertQuantizedPositions(glb);
         var kinds = glb.Primitives.Select(p => glb.RawAccessor(p, "TEXCOORD_0").GetProperty("componentType").GetInt32()).Distinct().ToArray();
         Assert.Equal([5123], kinds);
     }
@@ -529,7 +532,7 @@ public sealed partial class GlbExportTests
         return b;
     }
 
-    private const string PatchJson = """{"asset":{"generator":"a+b<c>é\"q","version":"2.0"},"accessors":[{"componentType":5122,"count":3,"type":"VEC3","max":[1,2,3],"min":[0,0,0]},{"componentType":5126,"count":3,"type":"VEC2","x":0.30000001192092896}]}""";
+    private const string PatchJson = """{"asset":{"generator":"a+b<c>é\"q","version":"2.0"},"accessors":[{"componentType":5122,"count":3,"type":"VEC3","max":[1,2,3],"min":[0,0,0]},{"componentType":5126,"count":3,"type":"VEC2","x":0.30000001192092896,"y":1e-05,"z":2.50}]}""";
 
     // [EDGE-glb-quantize-16]
     [Fact]
@@ -557,9 +560,24 @@ public sealed partial class GlbExportTests
         Assert.Equal("[-32767,-5,0]", acc.GetProperty("min").GetRawText());
         Assert.Equal("[32767,7,0]", acc.GetProperty("max").GetRawText());
         Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(text, "\"min\"").Count);
-        Assert.Equal("0.30000001192092896", doc.RootElement.GetProperty("accessors")[1].GetProperty("x").GetRawText());
+        var second = doc.RootElement.GetProperty("accessors")[1];
+        Assert.Equal("0.30000001192092896", second.GetProperty("x").GetRawText());
+        Assert.Equal("1e-05", second.GetProperty("y").GetRawText());   // copied as written, not re-formatted
+        Assert.Equal("2.50", second.GetProperty("z").GetRawText());
         Assert.Equal("a+b<c>é\"q", doc.RootElement.GetProperty("asset").GetProperty("generator").GetString());
-        Assert.Equal(bin, outB.AsSpan(28 + jl, bin.Length).ToArray());
+
+        // Padding is spaces; the BIN chunk (header and payload) is copied whole.
+        int textLength = System.Text.Encoding.UTF8.GetByteCount(text);
+        Assert.All(outB.AsSpan(20 + textLength, jl - textLength).ToArray(), b => Assert.Equal((byte)' ', b));
+        var input = MiniGlb(PatchJson, bin);
+        int inJl = (int)BitConverter.ToUInt32(input, 12);
+        Assert.Equal(input.AsSpan(20 + inJl).ToArray(), outB.AsSpan(20 + jl).ToArray());
+
+        // Without the patched keys, the output's JSON equals the input's.
+        var before = System.Text.Json.Nodes.JsonNode.Parse(PatchJson)!;
+        var after = System.Text.Json.Nodes.JsonNode.Parse(text)!;
+        foreach (var n in new[] { before, after }) { n["accessors"]![0]!.AsObject().Remove("min"); n["accessors"]![0]!.AsObject().Remove("max"); }
+        Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(before, after));
     }
 
     // [EDGE-glb-quantize-18]

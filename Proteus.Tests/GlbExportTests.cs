@@ -880,8 +880,14 @@ public sealed partial class GlbExportTests : IDisposable
         var p = r.Glb.Primitives.Single();
         var pos = r.Glb.Positions(p);
         var nrm = r.Glb.Normals(p);
+        int matched = 0;
         for (int i = 0; i < pos.Length; i++)
-            if (pos[i] == new Vector3(1, 1, 0)) Assert.True(Vector3.Distance(Vector3.UnitZ, nrm[i]) < 1e-4f);
+            if (Vector3.Distance(pos[i], new Vector3(1, 1, 0)) <= GlbFile.PositionTolerance)
+            {
+                matched++;
+                Assert.True(Vector3.Distance(Vector3.UnitZ, nrm[i]) < 1e-4f);
+            }
+        Assert.True(matched > 0, "the rebuilt-normal corner at (1,1,0) wasn't found");
     }
 
     // [EDGE-glb-export-37]
@@ -912,7 +918,7 @@ public sealed partial class GlbExportTests : IDisposable
         Assert.Equal(0, r.Code);
         var winner = GlbDefaultFiles.Resolve(original).EntryOf(TopModel)!;
         float expectedX = int.Parse(winner[..winner.IndexOf('.')]) * 10;
-        Assert.All(r.Glb.Triangles(), t => Assert.True(MathF.Min(t.A.X, MathF.Min(t.B.X, t.C.X)) == expectedX));
+        Assert.All(r.Glb.Triangles(), t => Assert.True(MathF.Abs(MathF.Min(t.A.X, MathF.Min(t.B.X, t.C.X)) - expectedX) <= GlbFile.PositionTolerance));
 
         // The exporter's own manifest read gives the groups PenumbraPackage.Read gives, name and index alike.
         using (var zip = ZipFile.OpenRead(v3))
