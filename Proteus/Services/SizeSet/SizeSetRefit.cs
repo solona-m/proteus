@@ -1169,7 +1169,7 @@ internal static partial class SizeSetRefit
             fromHere = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var e in inGroup.Where(e => string.Equals(e.GamePath, this.gamePath, StringComparison.OrdinalIgnoreCase)))
                 fromHere[e.Name] = e.From;
-            // A group of our own is rewritten whole by every save, which selects the size saved last by default: a fresh
+            // Every save into a group of our own sets its default to the size saved last (its keys and Ids are kept): a fresh
             // install, or a pack exported from here, would then draw "Bibo L" instead of the author's model. Its default
             // is put back afterwards — what it was, or "Original" for a group this run makes. The author's group is only
             // added to, and keeps its default untouched.
