@@ -142,6 +142,7 @@ public sealed partial class GlbExportTests
     {
         var glb = Bake(Basic(Material(Legacy, rows: RedRow, threshold: 1f, flags: 0x10), FlatNormal(blue: 255), Flat(4, 4, 0, 255, 0)));
         Assert.Equal("MASK", Mode(glb));
+        Assert.Equal(0.5f, glb.Materials[0].TryGetProperty("alphaCutoff", out var cut) ? cut.GetSingle() : 0.5f, 3);
         Assert.Equal(255, Px(BaseImage(glb), 0).A);
     }
 
