@@ -499,8 +499,8 @@ public sealed partial class GlbExportTests
     public void Glb_Variant_ItemCandidateBudget()
     {
         // Three materials of about 50 KiB in two folders, the candidate cap at 1: the item may spend 1 × 64 KiB on
-        // candidates. top_a is read (50 KiB), top_b too (the budget isn't spent yet), top_c no longer: it is read only
-        // once, by the bake.
+        // candidates. top_a is read (50 KiB); top_b and top_c no longer fit what is left, so each is read only once, by
+        // the bake. The budget is never overshot.
         string[] leaves = ["mt_c0201e9001_top_a.mtrl", "mt_c0201e9001_top_b.mtrl", "mt_c0201e9001_top_c.mtrl"];
         var b = new GlbPackBuilder().File(TopModel, Model(Quad("/" + leaves[0], 0), Quad("/" + leaves[1], 10), Quad("/" + leaves[2], 20)));
         var padded = Material(normal: null, index: null).Concat(new byte[50 * 1024]).ToArray();
@@ -511,8 +511,8 @@ public sealed partial class GlbExportTests
         Assert.Equal(0, r.Code);
         int Count(string leaf) => reads.Count(n => n.EndsWith("v0001/" + leaf, StringComparison.OrdinalIgnoreCase));
         Assert.Equal(2, Count(leaves[0]));   // scored, then baked
-        Assert.Equal(2, Count(leaves[1]));
-        Assert.Equal(1, Count(leaves[2]));   // past the item's budget: baked only
+        Assert.Equal(1, Count(leaves[1]));   // bigger than what is left: scored -1 unread, baked only
+        Assert.Equal(1, Count(leaves[2]));
     }
 
     // [AC-glb-variant-dye-3]

@@ -363,7 +363,7 @@ internal sealed class GlbPackView : IDisposable
                 count++;
                 if (budget <= 0) { pixels -= 1; continue; }
                 long before = inflated;
-                pixels += MaterialPixels(At(model.SetTag, folder, leaf));
+                pixels += MaterialPixels(At(model.SetTag, folder, leaf), Math.Min(CandidateMaterialCap, budget));
                 budget -= Math.Max(1, inflated - before);
             }
             return (count, pixels);
@@ -380,9 +380,11 @@ internal sealed class GlbPackView : IDisposable
     /// character/characterscroll with a gated table. Never cached, so the losers don't stay in memory; the winner's
     /// materials are read again at bake time (at most 64 KiB each).
     /// </summary>
-    private long MaterialPixels(string gamePath)
+    /// <param name="cap">At most 64 KiB, and no more than what is left of the item's candidate budget: a material bigger
+    /// than that scores -1 unread, so the budget is never overshot.</param>
+    private long MaterialPixels(string gamePath, long cap)
     {
-        if (ReadGameFile(gamePath, keep: false, cap: CandidateMaterialCap) is not { } mtrl
+        if (ReadGameFile(gamePath, keep: false, cap: cap) is not { } mtrl
             || Proteus.Services.Matcap.MatcapMaterial.ReadHeader(mtrl) is not { } header) return -1;
         var paths = TextureLoader.ParseMtrlBytes(mtrl);
         string shader = header.Shader.ToLowerInvariant();
