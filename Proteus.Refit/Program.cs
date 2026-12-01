@@ -42,6 +42,8 @@ internal static class Program
                       [--whole]   (the new body's skin in whole, as the automatic refit puts it)
                       [--piercings]   (bring the new body's piercings in with its skin; nails always come)
                       [--keep-default]   (keep the shape of the pieces the Studio ticks by default)
+                      [--no-hands]   (a top whose cloth reaches the hand refitted with the chest alone, as before;
+                                      otherwise the hands that go with both chest sizes come along for its cuff)
                       [--no-push] [--tune <knob>,...]
                       (--slot defaults to _top; a shoe needs --slot _sho to keep a posed foot's skin whole,
                        the whole-mesh rule only feet keep. --tune NoLooseSkinSwap gives every garment that rule)
@@ -1169,6 +1171,11 @@ internal static class Program
             keepShape = RefitCore.ShapePieces(garment, labels, out keepNames);
         }
 
+        // A top whose cloth reaches the hand takes the hands along (RefitCore.HandsAlongPair), as the plugin does.
+        bool reachesHands = slot == "_top" && !opts.ContainsKey("no-hands")
+                            && RefitCore.ClothReachesHands(garment, garmentBytes);
+        var handsPairs = new RefitCore.HandsPairs();
+
         var sizes = new List<object>();
         foreach (var (label, option) in targets)
         {
@@ -1192,6 +1199,23 @@ internal static class Program
                     legsNote = legsRefusal;
                 else
                     pairs.Add(legsPair);
+            }
+
+            string? handsNote = null;
+            object? hands = null;
+            if (RefitCore.HandsAlongPair(slot, reachesHands, RefitCore.AskedSlots(slot, legs != null ? ["_dwn"] : [], []),
+                                         acrossBodies ? sourceRoot : targetRoot, src, from, targetRoot, dst, option,
+                                         race ?? "", male, MaskOf(src, RefitCore.HandsSlot, race),
+                                         MaskOf(dst, RefitCore.HandsSlot, race), uvRemap,
+                                         note =>
+                                         {
+                                             handsNote = note;
+                                             Console.Error.WriteLine($"{label}: {note}");
+                                         }, out var handsPair, out var handsAlong, handsPairs))
+            {
+                pairs.Add(handsPair);
+                hands = new { from = handsAlong!.Value.From.Rel, to = handsAlong.Value.To.Rel };
+                handsNote = null;
             }
 
             // --tune NoSettle,NoStackPush,...: a diagnostic's knobs, each named as BodyRetarget.Tuning names it.
@@ -1253,6 +1277,8 @@ internal static class Program
                 legsNote,
                 chestTo,
                 chestNote,
+                hands,
+                handsNote,
                 written = writtenPath,
                 report = new
                 {
@@ -1358,7 +1384,7 @@ internal static class Program
             if (!args[i].StartsWith("--", StringComparison.Ordinal))
                 throw new UsageException($"Unexpected argument \"{args[i]}\".");
             string key = args[i][2..];
-            opts[key] = key is "list" or "detect" or "finish" or "inspect" or "save" or "measure" or "no-push" or "whole" or "piercings" or "keep-default" or "shares" or "time" or "bands" or "skin-map" or "skin-side" or "off" or "islands" or "face-poke" or "skin-out" or "bake-uvmaps" or "report-only" or "men" or "no-ends" ? "" : i + 1 < args.Length ? args[++i] : throw new UsageException($"--{key} needs a value.");
+            opts[key] = key is "list" or "detect" or "finish" or "inspect" or "save" or "measure" or "no-push" or "whole" or "piercings" or "keep-default" or "shares" or "time" or "bands" or "skin-map" or "skin-side" or "off" or "islands" or "face-poke" or "skin-out" or "bake-uvmaps" or "report-only" or "men" or "no-ends" or "no-hands" ? "" : i + 1 < args.Length ? args[++i] : throw new UsageException($"--{key} needs a value.");
         }
         return opts;
     }

@@ -736,6 +736,15 @@ internal static partial class SizeSetRefit
             // The chest beneath a legs piece's waist, when it lies over the belly (see RefitCore.ChestBeneath).
             return c.Beneath = piece.Slot == "_dwn" ? RefitCore.ChestBeneathOf(c.Garment, c.Pick!, race, mods, CatalogOf, Note) : null;
         }
+        bool ReachesHandsOf(Candidate c)
+        {
+            if (c.HandsRead) return c.Reaches;
+            c.HandsRead = true;
+            // A top's cloth over the hand takes the hands along (see RefitCore.HandsAlongPair).
+            return c.Reaches = piece.Slot == "_top" && RefitCore.ClothReachesHands(c.Garment, c.Bytes);
+        }
+        // The hands pair of each source and target hands, built once per piece.
+        var handsPairs = new RefitCore.HandsPairs();
         // Bodies' probe points and the distances between them, read once per piece.
         var probes = new Dictionary<string, System.Numerics.Vector3[]>(StringComparer.OrdinalIgnoreCase);
         System.Numerics.Vector3[] ProbesOf(string path) => probes.TryGetValue(path, out var p) ? p : probes[path] = BodyProbes(path, Note);
@@ -986,6 +995,21 @@ internal static partial class SizeSetRefit
                     log.Information("[Proteus] size set: {0} {1}: the chest beneath refitted along onto {2}",
                                     piece.Label, option, chestTo.Label);
                 }
+
+                // A top whose cloth reaches over the hand takes the hands along, for where its cuff goes. The size set
+                // never asks for the hands itself on a top, so nothing else is asked for.
+                if (piece.Slot == "_top" && ReachesHandsOf(chosen)
+                    && RefitCore.HandsAlongPair(piece.Slot, true, RefitCore.AskedSlots(piece.Slot, [], []),
+                                                chosen.Pick.Dir, sourceCat, chosen.Pick.Option, target.Dir, targetCat, to,
+                                                race, male,
+                                                RefitCore.MaskOf(chosen.Pick.Dir, sourceCat, RefitCore.HandsSlot, null),
+                                                RefitCore.MaskOf(target.Dir, targetCat, RefitCore.HandsSlot, null,
+                                                                 RefitCore.RaceNumber(race)),
+                                                uvRemap,
+                                                note => log.Information("[Proteus] size set: {0} {1}: {2}", piece.Label,
+                                                                        option, note),
+                                                out var handsPair, out _, handsPairs))
+                    pairs.Add(handsPair);
 
                 // The seam the piece shares with the other piece of a mod split at the waist, held where the author put
                 // it — the same answer every size of either piece gets (see RefitCore.ResolveSeamGate).

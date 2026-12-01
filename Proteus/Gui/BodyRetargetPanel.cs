@@ -2212,6 +2212,18 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
         var ps = Strings.Parts;
         string noEnd = inputs.EndSlot != null ? string.Format(ps.RetargetNeedToFmt, SlotName(inputs.EndSlot)) : "";
         string modelRel = ctx.ModelRel;
+        // A top whose cloth reaches the hand takes the hands along (see RefitCore.HandsAlongPair): the hands of the top's
+        // own bodies, never a part body's, picked from the catalogs the sizes are of and masked from the mods' own — as
+        // MasksFor reads them. Not for a pick for the other sex, nor when the hands were asked for as a part, even one
+        // sitting out (asked before StudioPartBodies.TakingPart drops it).
+        bool handsAllowed = targetMale == null && !crossSex;
+        var handsAsked = RefitCore.AskedSlots(garmentSlot, RetargetInputs.Chosen(Slots(ctx), from, to), []);
+        string? handsSourceDir = SourceDir ?? bodyDir, handsTargetDir = bodyDir, handsMaskSourceDir = SourceDir;
+        var handsSourceMod = fromCatalog ?? catalog;
+        var handsTargetMod = catalog;
+        var handsSourceSelected = SelectedOf(handsMaskSourceDir, handsSourceMod);
+        var handsTargetSelected = SelectedOf(handsTargetDir, handsTargetMod);
+        ushort? handsRace = RefitCore.RaceNumber(race);
 
         planTask = Task.Run(() =>
         {
@@ -2279,6 +2291,13 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
 
                 // ── the whole garment, refitted through its own slot ──
                 if (garmentSource == null) return new PlanResult(key, null, string.Format(ps.RetargetNeedFromFmt, garmentName));
+                bool reachesHands = handsAllowed && garmentSlot == "_top" && RefitCore.ClothReachesHands(garment, bytes);
+                var handsMasks = reachesHands
+                    ? (Source: RefitCore.MaskOf(handsMaskSourceDir, handsSourceMod, RefitCore.HandsSlot, handsSourceSelected),
+                       Target: RefitCore.MaskOf(handsTargetDir, handsTargetMod, RefitCore.HandsSlot, handsTargetSelected,
+                                                handsRace))
+                    : default;
+                var handsPairs = new RefitCore.HandsPairs();
                 foreach (var (option, targetPath) in targets)
                 {
                     if (Build(garmentSource, targetPath, garmentName, male, limbMasks, option, out var pair, out var landed,
@@ -2287,6 +2306,13 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
 
                     var pairs = new List<BodyRetarget.SlotPair> { pair };
                     pairs.AddRange(shared);
+                    if (reachesHands
+                        && RefitCore.HandsAlongPair(garmentSlot, true, handsAsked, handsSourceDir, sources, garmentFrom!,
+                                                    handsTargetDir, snapshot, option, garmentRace ?? "", male,
+                                                    handsMasks.Source, handsMasks.Target, uvRemap,
+                                                    note => log.Information("[Proteus] retarget: {0} {1}", modelRel, note),
+                                                    out var handsPair, out _, handsPairs))
+                        pairs.Add(handsPair);
                     // A top cut and cleared the way the automatic refit treats the game's own: its skin tucked in under
                     // the cloth the same way — and the game's own top refitted exactly as the automatic refit does it.
                     var plan = RetargetInputs.StudioPlan(garment, bytes, pairs, garmentSlot, held, layOnBody, acrossBodies,

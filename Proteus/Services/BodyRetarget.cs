@@ -239,6 +239,9 @@ internal static partial class BodyRetarget
     /// <param name="SourceIsGameChest">The old body is the game's own chest, byte for byte (see
     /// <see cref="VanillaBodyCatalog.IsGameModel"/>): its bust is its bra, read with its skin (see
     /// <see cref="SmallclothesOverHoles"/>).</param>
+    /// <param name="GeometryOnly">The slot is here for where the garment goes alone; its weights are never read
+    /// (<see cref="PlanWeights"/> is not given it). A top's hands (<see cref="RefitCore.HandsAlongPair"/>): read for the
+    /// weights they would put finger bones on a cuff the author weighted to the wrist.</param>
     internal readonly record struct SlotPair(string Slot, IBodyCorrespondence Correspondence, ModelParts Target,
                                              byte[]? TargetModel = null, byte[]? SourceModel = null,
                                              IReadOnlySet<string>? TargetHidden = null, bool ShapeOnly = false,
@@ -246,7 +249,8 @@ internal static partial class BodyRetarget
                                              IReadOnlyDictionary<string, string>? Smallclothes = null,
                                              bool SourceIsGameChest = false,
                                              IReadOnlySet<string>? TargetSwitched = null,
-                                             Func<(SlotPair? Pair, string Why)>? Featureless = null)
+                                             Func<(SlotPair? Pair, string Why)>? Featureless = null,
+                                             bool GeometryOnly = false)
     {
         /// <summary>Whether the swap puts this slot's body skin in: it carries the body's file, and is not
         /// <see cref="ShapeOnly"/>.</summary>
@@ -921,7 +925,9 @@ internal static partial class BodyRetarget
         var whole = keepShape != null && solved.Shapes is { } judged
             ? keepShape.Where((_, k) => k >= judged.Count || !judged[k].Released).ToList()
             : keepShape;
-        var weights = PlanWeights(model, pairs, acrossBodies, before: garmentBytes, held: held, keepShape: whole,
+        // A geometry-only pair moved the garment but never weights it: the same list when there is none.
+        var weightPairs = pairs.Any(p => p.GeometryOnly) ? pairs.Where(p => !p.GeometryOnly).ToList() : pairs;
+        var weights = PlanWeights(model, weightPairs, acrossBodies, before: garmentBytes, held: held, keepShape: whole,
                                   seamFade: seamPin is { Kept: true } ? seamPin.VertexFade : null);
         if (weights?.CrotchNotes is { } crotchNotes)
         {

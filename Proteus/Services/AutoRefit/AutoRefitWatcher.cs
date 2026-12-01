@@ -1627,6 +1627,17 @@ public sealed partial class AutoRefitWatcher : IDisposable
                 targetPaths.Add(otherPath);
         }
         if (chestBeneathTo != null) pairs.Add(chestBeneathPair);
+        // A top whose cloth reaches over the hand takes the lead body's hands along, for where its cuff goes (see
+        // RefitCore.HandsAlongPair) — never the worn hands, so it matches the Studio and the size set. Not recorded.
+        if (RefitCore.HandsAlongPair(primary, primary == "_top" && RefitCore.ClothReachesHands(garment, bytes),
+                                     RefitCore.AskedSlots(primary, others.Select(o => o.Slot), otherFrom.Keys),
+                                     pick.Dir, sourceCat, pick.Option, lead.Dir, lead.Catalog, target, race, male,
+                                     SourceMask(RefitCore.HandsSlot),
+                                     RefitCore.MaskOf(lead.Dir, lead.Catalog, RefitCore.HandsSlot,
+                                                      OptionsOf(g.Settings, lead.Dir), RefitCore.RaceNumber(race)),
+                                     uvRemap, note => log.Information("[Proteus] auto refit: {0}: {1}", item, note),
+                                     out var handsPair, out _))
+            pairs.Add(handsPair);
         option = joined ?? OptionFor(kept);
         ct.ThrowIfCancellationRequested();
 
