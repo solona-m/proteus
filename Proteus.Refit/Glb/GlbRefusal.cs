@@ -34,6 +34,9 @@ internal sealed record GlbLimits
     /// <summary>Most distinct material names read from one model; its further materials are left out.</summary>
     public int MaxMaterialsPerModel { get; init; } = 128;
 
+    /// <summary>Most material variant folders scored for one item (the lowest, plus the IMC entry's folder).</summary>
+    public int MaxVariantCandidates { get; init; } = 32;
+
     /// <summary>Most entries an archive may list.</summary>
     public int MaxEntries { get; init; } = 65_536;
 
@@ -69,6 +72,9 @@ internal sealed record GlbLimits
 
     /// <summary>Test seam: a game-data read the baker makes on purpose, to prove the guard.</summary>
     public bool TouchGameData { get; init; }
+
+    /// <summary>Test seam: counts the bytes each texture header peek read.</summary>
+    public Action<string, long>? HeaderPeek { get; init; }
 
     /// <summary>Test seam: counts the bytes read from each capped entry.</summary>
     public Action<string, long>? BytesRead { get; init; }

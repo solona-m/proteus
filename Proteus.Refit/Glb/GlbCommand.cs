@@ -12,7 +12,7 @@ namespace Proteus.Refit.Glb;
 /// <summary>
 /// <c>--glb &lt;pack.pmp&gt; --out &lt;file.glb&gt; [--race cNNNN] [--max-texture N]</c>: one Penumbra pack as one
 /// self-contained binary glTF for solona.art's 3D viewer — the garment its default options show, in bind pose, in its
-/// undyed in-game colours, built from the pack's own files alone.
+/// undyed in-game colours (a default dye on pure-white dyeable materials), built from the pack's own files alone.
 /// <para/>
 /// Exit 0: written, nothing on stdout. Exit 2: refused, one line <c>{"why":"&lt;kind&gt;"}</c> on stdout (the usage
 /// line itself is written by <c>Program.Dispatch</c>, the one place a usage error lands). Exit 1: anything else,

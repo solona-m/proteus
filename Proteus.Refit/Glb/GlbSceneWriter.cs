@@ -48,8 +48,10 @@ internal static class GlbSceneWriter
                 var hidden = ContentImcVisibility.For(attributeGroups, edits, model.GamePath, null, attrNames, null,
                                                       (_, _) => null).Hidden;
                 var genital = limits.SkipGenitalRule ? [] : GenitalTriangles(mdl, matNames);
+                var names = matNames.Distinct(StringComparer.Ordinal).Take(limits.MaxMaterialsPerModel).ToList();
+                view.ChooseVariant(model, names, edits);
 
-                foreach (var name in matNames.Distinct(StringComparer.Ordinal).Take(limits.MaxMaterialsPerModel))
+                foreach (var name in names)
                 {
                     var material = GlbMaterialBaker.BodyNamespace(name);
                     if (material?.Kind == GlbMaterialKind.Omit) continue;

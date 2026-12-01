@@ -408,6 +408,25 @@ public static class GearMaterialWriter
         return rows;
     }
 
+    /// <summary>
+    /// The 32 dye rows that follow a Dawntrail colour table, raw, or null without one: <see cref="ReadTable"/>'s gate plus
+    /// the additional-data dye flag 0x8 and a data set holding the 128-byte dye table (the
+    /// <see cref="CharacterShaderUpgrade.Upgrade"/> test). Read only.
+    /// </summary>
+    internal static uint[]? ReadDyeRows(byte[] mtrl)
+    {
+        if (ReadTable(mtrl) == null) return null;
+        int at = ColorTableStart(mtrl);
+        int dataSetSize = BitConverter.ToUInt16(mtrl, 6), additional = mtrl[15];
+        uint flags = BitConverter.ToUInt32(mtrl, at - additional);
+        int dyeAt = at + RowCount * RowBytes;
+        if ((flags & 0x8) == 0 || dataSetSize < RowCount * RowBytes + RowCount * 4 || dyeAt + RowCount * 4 > mtrl.Length)
+            return null;
+        var rows = new uint[RowCount];
+        for (int i = 0; i < RowCount; i++) rows[i] = BitConverter.ToUInt32(mtrl, dyeAt + i * 4);
+        return rows;
+    }
+
     /// <summary>The shader-section flags word (backface hiding 0x01, transparency 0x10), or null when the file can't be walked there.</summary>
     internal static uint? ShaderFlags(byte[] mtrl)
     {
