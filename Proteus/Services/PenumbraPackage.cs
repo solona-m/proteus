@@ -192,6 +192,20 @@ public static class PenumbraPackage
                              legacyGroups);
     }
 
+    /// <summary>
+    /// A pack's manifests parsed as <see cref="Read"/> parses them, from bytes the caller has already read (and capped):
+    /// <paramref name="manifests"/> maps each manifest entry's normalised name (<c>meta.json</c>, <c>default_mod.json</c>,
+    /// <c>group_*.json</c>) to its bytes. Nothing is read from disk. <see cref="Contents.Entries"/> is
+    /// <paramref name="entries"/>. Throws like <see cref="Read"/>.
+    /// </summary>
+    internal static Contents ReadManifests(string packPath, IReadOnlyDictionary<string, byte[]> manifests,
+                                           IReadOnlyDictionary<string, long> entries)
+    {
+        using var source = new MemorySource(manifests);
+        return ReadManifests(source, packPath, new Dictionary<string, long>(entries, StringComparer.OrdinalIgnoreCase),
+                             manifests.Keys.Where(IsLegacyGroupFile).ToList());
+    }
+
     /// <summary>The manifest half of <see cref="Read"/>: <paramref name="legacyGroups"/> names the v3 group files.</summary>
     private static Contents ReadManifests(
         Source zip, string pmpPath, Dictionary<string, long> entries, IEnumerable<string> legacyGroups)
@@ -425,6 +439,14 @@ public static class PenumbraPackage
         public override Stream Open(string name) => File.OpenRead(System.IO.Path.Combine(root, name));
         public override void CopyTo(string name, string dest)
             => File.Copy(System.IO.Path.Combine(root, name), dest, overwrite: true);
+    }
+
+    /// <summary>Manifest bytes already in memory (<see cref="ReadManifests(string, IReadOnlyDictionary{string, byte[]}, IReadOnlyDictionary{string, long})"/>).</summary>
+    private sealed class MemorySource(IReadOnlyDictionary<string, byte[]> files) : Source
+    {
+        public override IEnumerable<(string, long)> List() => files.Select(f => (f.Key, (long)f.Value.Length));
+        public override Stream Open(string name) => new MemoryStream(files[name], writable: false);
+        public override void CopyTo(string name, string dest) => throw new NotSupportedException();
     }
 
     private static Source OpenSource(string packPath)

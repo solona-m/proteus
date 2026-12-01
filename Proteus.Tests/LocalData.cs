@@ -70,6 +70,9 @@ internal static class LocalData
     /// <c>j</c> off and hides them all (plan genital-switches).</summary>
     internal const string BeachBriefsPack = ModPacks + ":Beach Briefs (TBSE) v3.1.0.pmp";
 
+    /// <summary>Cressida's "Starlight Lingerie": lace on alpha-tested Dawntrail materials (the glb exporter's MASK case).</summary>
+    internal const string StarlightLingeriePack = ModPacks + ":[♥ Cressida ♥] Starlight Lingerie.pmp";
+
     /// <summary>Bijeon's "Frost Veil Plus+": an invisible a0002 bracelet whose whole look is an item effect, in the v3 layout.</summary>
     internal const string FrostVeilPack = ModPacks + ":Frost Veil Plus+.pmp";
 

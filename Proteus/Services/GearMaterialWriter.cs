@@ -139,8 +139,8 @@ public static class GearMaterialWriter
     /// Material shader flags ("Enable Transparency" / "Hide Backfaces"). The vanilla template lacks 0x10, which
     /// makes the normal-blue alpha gate ignored, so transparency is forced on.
     /// </summary>
-    private const uint FlagHideBackfaces = 0x01;
-    private const uint FlagTransparency = 0x10;
+    internal const uint FlagHideBackfaces = 0x01;
+    internal const uint FlagTransparency = 0x10;
 
     /// <summary>
     /// g_AlphaThreshold. At 0 (vanilla) the normal-blue alpha is a binary cutout; 1 turns on real alpha blending.
@@ -374,6 +374,47 @@ public static class GearMaterialWriter
                        (float)BitConverter.UInt16BitsToHalf(BitConverter.ToUInt16(mtrl, b + HMetalness * 2)));
         }
         return rows;
+    }
+
+    /// <summary>One colour-table sub-row's raw values, as the halves store them (HDR kept, nothing clamped).</summary>
+    /// <param name="Field3">The legacy shader's shininess slot (<see cref="CharacterShaderUpgrade"/>).</param>
+    internal readonly record struct TableRow(
+        System.Numerics.Vector3 Diffuse, System.Numerics.Vector3 Specular, System.Numerics.Vector3 Emissive,
+        float Roughness, float Metalness, float Field3);
+
+    /// <summary>
+    /// A material's 32 colour-table sub-rows, raw, or null unless it carries a real Dawntrail 32×32 table: the gate
+    /// <see cref="CharacterShaderUpgrade.Upgrade"/> applies (data set ≥ 2048 bytes, additional data holding the table
+    /// flag with width-log 3 and height-log 5), not just <see cref="ColorTableStart"/>'s length test. Read only.
+    /// </summary>
+    internal static TableRow[]? ReadTable(byte[] mtrl)
+    {
+        int at = ColorTableStart(mtrl);
+        if (at < 0) return null;
+        int dataSetSize = BitConverter.ToUInt16(mtrl, 6), additional = mtrl[15];
+        if (additional < 4 || dataSetSize < RowCount * RowBytes || at - additional < 0) return null;
+        uint flags = BitConverter.ToUInt32(mtrl, at - additional);
+        if ((flags & 0x4) == 0 || ((flags >> 4) & 0xF) != 3 || ((flags >> 8) & 0xF) != 5) return null;
+
+        float H(int b, int half) => (float)BitConverter.UInt16BitsToHalf(BitConverter.ToUInt16(mtrl, b + half * 2));
+        System.Numerics.Vector3 V(int b, int half) => new(H(b, half), H(b, half + 1), H(b, half + 2));
+        var rows = new TableRow[RowCount];
+        for (int i = 0; i < RowCount; i++)
+        {
+            int b = at + i * RowBytes;
+            rows[i] = new TableRow(V(b, HDiffuse), V(b, HSpecular), V(b, HEmissive),
+                                   H(b, HRoughness), H(b, HMetalness), H(b, 3));
+        }
+        return rows;
+    }
+
+    /// <summary>The shader-section flags word (backface hiding 0x01, transparency 0x10), or null when the file can't be walked there.</summary>
+    internal static uint? ShaderFlags(byte[] mtrl)
+    {
+        if (mtrl.Length < 16) return null;
+        int o = 16 + mtrl[12] * 4 + mtrl[13] * 4 + mtrl[14] * 4 + BitConverter.ToUInt16(mtrl, 8) + mtrl[15]
+              + BitConverter.ToUInt16(mtrl, 6);
+        return o + 12 > mtrl.Length ? null : BitConverter.ToUInt32(mtrl, o + 8);
     }
 
     /// <summary>

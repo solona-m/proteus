@@ -98,7 +98,7 @@ Proteus/                 the Dalamud plugin
   Models/                sidecar metadata, colour tables, presets
   Localization/          Strings.cs + en.json and 7 translations
   native/                proteus_bcn.dll BCn compression shim (built WITHOUT /arch:AVX2)
-Proteus.Refit/           headless refit CLI (bodies by file path; --size-set sizes a whole unpacked mod)
+Proteus.Refit/           headless refit CLI (bodies by file path; --size-set sizes a whole unpacked mod; --glb exports one pack as a .glb for solona.art)
 Proteus.Tests/           xunit tests; user data only via LocalData + [LocalDataFact]
 XivLiveMesh/             CPU skinning / picking for the live brush
 worker/                  Cloudflare worker that edge-caches release assets

@@ -1,0 +1,351 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+using System.Text.RegularExpressions;
+using Dalamud.Plugin.Services;
+using Proteus.Services;
+using Proteus.Services.Matcap;
+
+namespace Proteus.Refit.Glb;
+
+internal enum GlbMaterialKind { Baked, Mannequin, Fallback, Omit }
+
+internal enum GlbAlpha { Opaque, Mask, Blend }
+
+/// <summary>
+/// One material ready for glTF: PNG maps (or null for a factor alone) and its factors. Base colour and emissive PNGs are
+/// sRGB, metallic-roughness (G roughness, B metalness) and normal linear, as glTF reads them.
+/// </summary>
+internal sealed record BakedMaterial(
+    GlbMaterialKind Kind,
+    byte[]? BaseColor, Vector4 BaseFactor,
+    byte[]? MetallicRoughness, float Metallic, float Roughness,
+    byte[]? Normal,
+    byte[]? Emissive, Vector3 EmissiveFactor, float EmissiveStrength,
+    GlbAlpha Alpha, float Cutoff, bool DoubleSided)
+{
+    /// <summary>A material the pack doesn't ship, can't be read, or is past a cap: flat grey.</summary>
+    public static readonly BakedMaterial Fallback = Flat(GlbMaterialKind.Fallback, new Vector4(0.6f, 0.6f, 0.6f, 1f));
+
+    /// <summary>Body skin, nails and undergarments: one plain colour, never the pack's skin textures.</summary>
+    public static readonly BakedMaterial Mannequin = Flat(GlbMaterialKind.Mannequin, new Vector4(0.80f, 0.72f, 0.66f, 1f));
+
+    /// <summary>A body-namespace part that is left out of the GLB (genitals, pubic hair, piercings, anything unrecognised).</summary>
+    public static readonly BakedMaterial Omit = Flat(GlbMaterialKind.Omit, Vector4.One);
+
+    private static BakedMaterial Flat(GlbMaterialKind kind, Vector4 colour)
+        => new(kind, null, colour, null, 0f, 0.8f, null, null, Vector3.Zero, 1f, GlbAlpha.Opaque, 0.5f, true);
+}
+
+/// <summary>The run's material and decoded-pixel allowance (<see cref="GlbLimits"/>); past either, materials fall back.</summary>
+internal sealed class GlbBakeBudget(GlbLimits limits)
+{
+    public int Materials { get; private set; }
+    public long Pixels { get; private set; }
+
+    public bool TakeMaterial() => ++Materials <= limits.MaxMaterials;
+
+    public bool TakePixels(long pixels)
+    {
+        if (Pixels + pixels > limits.MaxDecodedPixels) return false;
+        Pixels += pixels;
+        return true;
+    }
+}
+
+/// <summary>
+/// Bakes one pack material into glTF PBR maps from the pack's own files, through the readers the plugin already has
+/// (<see cref="MatcapMaterial.ReadHeader"/>, <see cref="TextureLoader.ParseMtrlBytes"/>, the BCn decode and resample of
+/// <see cref="TextureLoader"/>, <see cref="GearMaterialWriter.ReadTable"/>, <see cref="ContentIndexTexture.RowOf"/>).
+/// <para/>
+/// Colour: per texel, the <c>_id</c> red picks a row pair (<see cref="ContentIndexTexture.RowOf"/>, rounded, as the
+/// matcap row cut reads game ids) and its green the blend of sub-row A (255) against B (0); the two rows are lerped in
+/// linear float, multiplied by the base texture when the material has one, and converted to sRGB once. Undyed.
+/// </summary>
+internal static class GlbMaterialBaker
+{
+    /// <summary>
+    /// Whether the game's <c>_n</c> green runs opposite to glTF's (+V up in tangent space). Set from
+    /// <c>GlbLocal_BinormalHandedness</c>: a stored binormal agreeing with +dP/dv (V downward in both .mdl and glTF)
+    /// means flip. Kept until measured.
+    /// </summary>
+    internal static readonly bool FlipNormalGreen = false;
+
+    private const string Character = "character.shpk", Scroll = "characterscroll.shpk",
+                         Legacy = "characterlegacy.shpk", Skin = "skin.shpk";
+
+    private static readonly Regex BodyMaterialName = new(@"^mt_c\d{4}b\d{4}_[^/\\]*\.mtrl$",
+                                                      RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// What a body-namespace material is, by name: the mannequin (skin, nails, fingers, undergarments) or left out
+    /// (everything else: penis materials, pubic hair, piercings, unrecognised). Null for a material outside the body
+    /// namespace, which is baked as gear.
+    /// </summary>
+    internal static BakedMaterial? BodyNamespace(string materialName)
+    {
+        var leaf = materialName.Replace('\\', '/');
+        leaf = leaf[(leaf.LastIndexOf('/') + 1)..];
+        if (!BodyMaterialName.IsMatch(leaf) && !SecondSkinWriter.IsBodySkinMaterial(materialName)) return null;
+        bool Has(string word) => leaf.Contains(word, StringComparison.OrdinalIgnoreCase);
+        return SecondSkinWriter.IsBodySkinMaterial(materialName) || Has("skin") || Has("nail") || Has("finger")
+               || Has("undies") || Has("smallclothes") || Has("underwear") || BodySurface.IsSmallclothes(leaf)
+            ? BakedMaterial.Mannequin : BakedMaterial.Omit;
+    }
+
+    /// <summary>
+    /// Bake the material at <paramref name="gamePath"/> (null: no gear material). Only <paramref name="readPackFile"/>
+    /// is read from; a parse failure of the listed kinds falls back, anything else propagates (exit 1).
+    /// </summary>
+    public static BakedMaterial Bake(string? gamePath, Func<string, byte[]?> readPackFile, TextureLoader loader,
+                                     IDataManager data, GlbBakeBudget budget, int maxTexture, GlbLimits limits)
+    {
+        if (limits.TouchGameData)
+            try { data.FileExists("chara/common/texture/white.tex"); } catch (InvalidOperationException) { }
+        if (gamePath == null) return BakedMaterial.Fallback;
+        try
+        {
+            if (limits.MaterialFault?.Invoke(gamePath) is { } fault) throw fault;
+            if (readPackFile(gamePath) is not { } mtrl) return BakedMaterial.Fallback;
+            if (string.Equals(CharacterShaderUpgrade.ShaderOf(mtrl), Skin, StringComparison.OrdinalIgnoreCase))
+                return BakedMaterial.Mannequin;
+            if (!budget.TakeMaterial()) return BakedMaterial.Fallback;
+            return BakeMaterial(mtrl, readPackFile, loader, budget, maxTexture, limits) ?? BakedMaterial.Fallback;
+        }
+        catch (Exception ex) when (ex is IndexOutOfRangeException or ArgumentException or InvalidDataException
+                                      or EndOfStreamException or OverflowException or FormatException)
+        {
+            return BakedMaterial.Fallback;
+        }
+    }
+
+    private sealed record Texture(byte[] Rgba, int Width, int Height);
+
+    private static BakedMaterial? BakeMaterial(byte[] mtrl, Func<string, byte[]?> readPackFile, TextureLoader loader,
+                                               GlbBakeBudget budget, int maxTexture, GlbLimits limits)
+    {
+        if (MatcapMaterial.ReadHeader(mtrl) is not { } header) return null;
+        string shader = header.Shader.ToLowerInvariant();
+        var paths = TextureLoader.ParseMtrlBytes(mtrl);
+        var table = shader is Character or Scroll or Legacy ? GearMaterialWriter.ReadTable(mtrl) : null;
+
+        bool overBudget = false;
+        Texture? Load(string? path)
+        {
+            if (path == null || readPackFile(path) is not { Length: >= 80 } bytes) return null;
+            int w = BitConverter.ToUInt16(bytes, 8), h = BitConverter.ToUInt16(bytes, 10);
+            if (w == 0 || h == 0 || w > limits.MaxTextureSide || h > limits.MaxTextureSide) return null;
+            if (!budget.TakePixels((long)w * h)) { overBudget = true; return null; }
+            return loader.LoadTexBytesAsRgba(bytes, "pack texture") is { } t && t.width > 0 && t.height > 0
+                   && t.rgba.Length >= t.width * t.height * 4
+                ? new Texture(t.rgba, t.width, t.height) : null;
+        }
+
+        var normal = Load(paths.Normal);
+        var index = table != null && shader is Character or Scroll ? Load(paths.Index) : null;
+        var diffuse = Load(paths.Diffuse);
+        if (overBudget) return null;
+
+        uint flags = GearMaterialWriter.ShaderFlags(mtrl) ?? 0;
+        var (alpha, cutoff) = AlphaMode(normal != null, header.AlphaThreshold, (flags & GearMaterialWriter.FlagTransparency) != 0);
+        bool doubleSided = (flags & GearMaterialWriter.FlagHideBackfaces) == 0;
+
+        // No colour table this exporter understands, or another shader: the base texture if any, else the flat grey.
+        if (table == null)
+        {
+            if (diffuse == null) return BakedMaterial.Fallback with { Alpha = alpha, Cutoff = cutoff, DoubleSided = doubleSided };
+            var size0 = BakeSize(maxTexture, diffuse, normal);
+            var d0 = Fit(diffuse, size0, ResampleFilter.Auto);
+            var n0 = normal != null ? Fit(normal, size0, ResampleFilter.Auto) : null;
+            var base0 = new byte[size0.W * size0.H * 4];
+            for (int p = 0; p < size0.W * size0.H; p++)
+            {
+                base0[p * 4] = d0[p * 4]; base0[p * 4 + 1] = d0[p * 4 + 1]; base0[p * 4 + 2] = d0[p * 4 + 2];
+                base0[p * 4 + 3] = alpha == GlbAlpha.Opaque || n0 == null ? (byte)255 : n0[p * 4 + 2];
+            }
+            return new BakedMaterial(GlbMaterialKind.Baked, Png(base0, size0), Vector4.One, null, 0f, 0.8f,
+                                     n0 != null ? Png(NormalMap(n0), size0) : null, null, Vector3.Zero, 1f,
+                                     alpha, cutoff, doubleSided);
+        }
+
+        bool legacy = shader == Legacy;
+        bool emissiveOn = shader != Scroll;
+        var size = BakeSize(maxTexture, index, normal, diffuse);
+        int pixels = size.W * size.H;
+        if (pixels == 0) size = (1, 1);
+        pixels = size.W * size.H;
+        var id = index != null ? Fit(index, size, ResampleFilter.Nearest) : null;
+        var nrm = normal != null ? Fit(normal, size, ResampleFilter.Auto) : null;
+        var dif = diffuse != null ? Fit(diffuse, size, ResampleFilter.Auto) : null;
+
+        var baseLinear = new Vector3[pixels];
+        var emissive = new Vector3[pixels];
+        var rough = new float[pixels];
+        var metal = new float[pixels];
+        for (int p = 0; p < pixels; p++)
+        {
+            int pair; float w;
+            if (legacy) { pair = nrm != null ? ContentIndexTexture.RowOf(nrm[p * 4 + 3]) : 1; w = 1f; }
+            else if (id != null) { pair = ContentIndexTexture.RowOf(id[p * 4]); w = id[p * 4 + 1] / 255f; }
+            else { pair = 1; w = 1f; }
+            var a = table[(pair - 1) * 2];
+            var b = table[(pair - 1) * 2 + 1];
+            var colour = Finite(Vector3.Lerp(b.Diffuse, a.Diffuse, w));
+            if (dif != null) colour *= new Vector3(ToLinear(dif[p * 4]), ToLinear(dif[p * 4 + 1]), ToLinear(dif[p * 4 + 2]));
+            baseLinear[p] = colour;
+            emissive[p] = emissiveOn ? Finite(Vector3.Lerp(b.Emissive, a.Emissive, w)) : Vector3.Zero;
+            if (legacy)
+            {
+                float ra = a.Field3 > 0f ? CharacterShaderUpgrade.RoughnessFromShininess(a.Field3) : 1f;
+                float rb = b.Field3 > 0f ? CharacterShaderUpgrade.RoughnessFromShininess(b.Field3) : 1f;
+                rough[p] = Unit(rb + (ra - rb) * w);
+                metal[p] = 0f;
+            }
+            else
+            {
+                rough[p] = Unit(b.Roughness + (a.Roughness - b.Roughness) * w);
+                metal[p] = Unit(b.Metalness + (a.Metalness - b.Metalness) * w);
+            }
+        }
+
+        bool textured = id != null || nrm != null || dif != null;
+
+        // Base colour (sRGB) with the normal's blue as alpha.
+        byte[]? basePng = null;
+        var baseFactor = Vector4.One;
+        if (textured)
+        {
+            var rgba = new byte[pixels * 4];
+            for (int p = 0; p < pixels; p++)
+            {
+                rgba[p * 4] = ToSrgb8(baseLinear[p].X); rgba[p * 4 + 1] = ToSrgb8(baseLinear[p].Y); rgba[p * 4 + 2] = ToSrgb8(baseLinear[p].Z);
+                rgba[p * 4 + 3] = alpha == GlbAlpha.Opaque || nrm == null ? (byte)255 : nrm[p * 4 + 2];
+            }
+            basePng = Png(rgba, size);
+        }
+        else baseFactor = new Vector4(Unit(baseLinear[0].X), Unit(baseLinear[0].Y), Unit(baseLinear[0].Z), 1f);
+
+        // Metallic-roughness (linear): a texture only where the sampled rows differ.
+        byte[]? mrPng = null;
+        float metallicFactor = metal[0], roughnessFactor = rough[0];
+        if (textured && (!AllSame(rough) || !AllSame(metal)))
+        {
+            var rgba = new byte[pixels * 4];
+            for (int p = 0; p < pixels; p++)
+            {
+                rgba[p * 4] = 255; rgba[p * 4 + 1] = Byte8(rough[p]); rgba[p * 4 + 2] = Byte8(metal[p]); rgba[p * 4 + 3] = 255;
+            }
+            mrPng = Png(rgba, size);
+            metallicFactor = roughnessFactor = 1f;
+        }
+
+        // Emissive: the rows' glow over its peak (sRGB map), the peak above 1 as KHR_materials_emissive_strength.
+        float peak = 0f;
+        foreach (var e in emissive) peak = MathF.Max(peak, MathF.Max(e.X, MathF.Max(e.Y, e.Z)));
+        byte[]? emissivePng = null;
+        var emissiveFactor = Vector3.Zero;
+        float strength = 1f;
+        if (peak > 1e-4f)
+        {
+            float scale = peak > 1f ? peak : 1f;
+            strength = scale;
+            if (textured && !AllSame(emissive))
+            {
+                var rgba = new byte[pixels * 4];
+                for (int p = 0; p < pixels; p++)
+                {
+                    var e = emissive[p] / scale;
+                    rgba[p * 4] = ToSrgb8(e.X); rgba[p * 4 + 1] = ToSrgb8(e.Y); rgba[p * 4 + 2] = ToSrgb8(e.Z); rgba[p * 4 + 3] = 255;
+                }
+                emissivePng = Png(rgba, size);
+                emissiveFactor = Vector3.One;
+            }
+            else emissiveFactor = Vector3.Clamp(emissive[0] / scale, Vector3.Zero, Vector3.One);
+        }
+
+        return new BakedMaterial(GlbMaterialKind.Baked, basePng, baseFactor, mrPng, metallicFactor, roughnessFactor,
+                                 nrm != null ? Png(NormalMap(nrm), size) : null,
+                                 emissivePng, emissiveFactor, strength, alpha, cutoff, doubleSided);
+    }
+
+    /// <summary>
+    /// alphaMode from <c>g_AlphaThreshold</c> (t) and the transparency flag (F), after character.shpk's discard rule
+    /// ("discards where normal BLUE × vertex alpha is below it", <see cref="MatcapMaterial.ConstAlphaThreshold"/>):
+    /// t in (0,1) → MASK at t; t ≥ 1 with F → BLEND; t ≥ 1 without F → MASK just under 1; t 0 or absent → OPAQUE, or
+    /// with F a MASK cutting only fully clear texels. Without a normal map there is nothing to cut by: OPAQUE.
+    /// </summary>
+    internal static (GlbAlpha Mode, float Cutoff) AlphaMode(bool hasNormal, float? threshold, bool transparency)
+    {
+        if (!hasNormal) return (GlbAlpha.Opaque, 0.5f);
+        float t = threshold is { } v && float.IsFinite(v) ? v : 0f;
+        if (t > 0f && t < 1f) return (GlbAlpha.Mask, t);
+        if (t >= 1f) return transparency ? (GlbAlpha.Blend, 0.5f) : (GlbAlpha.Mask, MathF.Min(t, 1f) - 1f / 512f);
+        return transparency ? (GlbAlpha.Mask, 0.004f) : (GlbAlpha.Opaque, 0.5f);
+    }
+
+    /// <summary>glTF normal: the <c>_n</c> red and green (green flipped per <see cref="FlipNormalGreen"/>), Z rebuilt.</summary>
+    private static byte[] NormalMap(byte[] n)
+    {
+        var r = new byte[n.Length];
+        for (int p = 0; p < n.Length; p += 4)
+        {
+            byte g = FlipNormalGreen ? (byte)(255 - n[p + 1]) : n[p + 1];
+            float x = n[p] / 255f * 2f - 1f, y = g / 255f * 2f - 1f;
+            float z = MathF.Sqrt(MathF.Max(0f, 1f - x * x - y * y));
+            r[p] = n[p]; r[p + 1] = g; r[p + 2] = Byte8(z * 0.5f + 0.5f); r[p + 3] = 255;
+        }
+        return r;
+    }
+
+    /// <summary>The largest source texture's size, its longer side brought down to the cap, aspect kept, never scaled up.</summary>
+    private static (int W, int H) BakeSize(int maxTexture, params Texture?[] sources)
+    {
+        var big = sources.Where(t => t != null).OrderByDescending(t => (long)t!.Width * t.Height).FirstOrDefault();
+        if (big == null) return (0, 0);
+        int side = Math.Max(big.Width, big.Height);
+        if (side <= maxTexture) return (big.Width, big.Height);
+        double s = (double)maxTexture / side;
+        return (Math.Max(1, (int)Math.Round(big.Width * s)), Math.Max(1, (int)Math.Round(big.Height * s)));
+    }
+
+    private static byte[] Fit(Texture t, (int W, int H) size, ResampleFilter filter)
+        => t.Width == size.W && t.Height == size.H ? t.Rgba
+         : TextureLoader.Resample(t.Rgba, t.Width, t.Height, size.W, size.H, filter);
+
+    private static byte[] Png(byte[] rgba, (int W, int H) size)
+    {
+        using var mem = new MemoryStream();
+        new StbImageWriteSharp.ImageWriter().WritePng(rgba, size.W, size.H,
+                                                      StbImageWriteSharp.ColorComponents.RedGreenBlueAlpha, mem);
+        return mem.ToArray();
+    }
+
+    private static readonly float[] SrgbToLinear = Enumerable.Range(0, 256).Select(i =>
+    {
+        float c = i / 255f;
+        return c <= 0.04045f ? c / 12.92f : MathF.Pow((c + 0.055f) / 1.055f, 2.4f);
+    }).ToArray();
+
+    private static float ToLinear(byte v) => SrgbToLinear[v];
+
+    internal static byte ToSrgb8(float linear)
+    {
+        float c = Unit(linear);
+        float s = c <= 0.0031308f ? c * 12.92f : 1.055f * MathF.Pow(c, 1f / 2.4f) - 0.055f;
+        return Byte8(s);
+    }
+
+    private static byte Byte8(float v) => (byte)MathF.Round(Unit(v) * 255f);
+
+    private static float Unit(float v) => float.IsFinite(v) ? Math.Clamp(v, 0f, 1f) : 0f;
+
+    private static Vector3 Finite(Vector3 v)
+        => new(float.IsFinite(v.X) ? MathF.Max(v.X, 0f) : 0f, float.IsFinite(v.Y) ? MathF.Max(v.Y, 0f) : 0f,
+               float.IsFinite(v.Z) ? MathF.Max(v.Z, 0f) : 0f);
+
+    private static bool AllSame(float[] a) => a.All(x => x == a[0]);
+
+    private static bool AllSame(Vector3[] a) => a.All(x => x == a[0]);
+}
