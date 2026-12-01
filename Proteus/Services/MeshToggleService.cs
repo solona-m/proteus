@@ -237,6 +237,8 @@ internal sealed class MeshToggleService
         // Where each patched file and its backup go, resolved here — before anything is written — so the write loop never
         // builds a path of its own. A redirect is the author's to write: one outside the mod is skipped (ModPath).
         var at = new Dictionary<string, (string File, string Backup)>(StringComparer.OrdinalIgnoreCase);
+        // Each file's bytes as read, so its edit stamp is written only when the write changes them (ModelBackupOrder).
+        var before = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var rel in targets)
         {
@@ -249,6 +251,7 @@ internal sealed class MeshToggleService
             try { bytes = File.ReadAllBytes(file); }
             catch { skipped.Add(rel); continue; }
             at[rel] = (file, backup);
+            before[rel] = bytes;
 
             // Only a file that agrees about the CLAIMED geometry can take the same edit: plans address by number.
             var theirs = rel.Equals(model.File, StringComparison.OrdinalIgnoreCase)
@@ -286,6 +289,7 @@ internal sealed class MeshToggleService
             {
                 Backup(at[rel].File, at[rel].Backup);
                 PenumbraModMeta.AtomicWrite(at[rel].File, bytes);
+                ModelBackupOrder.NoteEdit(modRoot, BackupSubdir, rel, before[rel], bytes);
                 if (!item.Files.Contains(rel, StringComparer.OrdinalIgnoreCase)) item.Files.Add(rel);
             }
 
@@ -531,9 +535,10 @@ internal sealed class MeshToggleService
                 "This mod has no Proteus switches to remove."), 0, []);
 
         // Refused while a feature that edited the same model LATER holds its own backup; see ModelBackupOrder.
-        foreach (var rel in record.Items.SelectMany(i => i.Files).Distinct(StringComparer.OrdinalIgnoreCase))
-            if (ModelBackupOrder.LaterFeature(modRoot, BackupSubdir, rel) is { } later)
-                return new Outcome(false, ModelBackupOrder.BlockedMessage(later), 0, []);
+        // A file edited in turns with another feature is reported first, over every file: that undo can never succeed.
+        if (ModelBackupOrder.FirstBlocker(modRoot, BackupSubdir,
+                record.Items.SelectMany(i => i.Files).Distinct(StringComparer.OrdinalIgnoreCase)) is { } later)
+            return new Outcome(false, ModelBackupOrder.BlockedMessage(later), 0, []);
 
         var skipped = new List<string>();
         var restoredFrom = new List<string>();
@@ -587,6 +592,7 @@ internal sealed class MeshToggleService
         try { File.Delete(Path.Combine(modRoot, SidecarDiscoveryService.SidecarSubdir, RecordFile)); } catch { }
         foreach (var backup in restoredFrom)
             try { File.Delete(backup); } catch { /* harmless leftover */ }
+        ModelBackupOrder.ForgetUndone(modRoot, BackupSubdir);
 
         return new Outcome(true, "", restoredFrom.Count, skipped, Files: restored);
     }

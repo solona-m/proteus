@@ -3075,6 +3075,10 @@
     "message": "请先撤销{0}：它在此之后修改了同一个模型，现在撤销这个会连带把它一起撤销。",
     "description": ""
   },
+  "ModelBackups.InTurns.Fmt": {
+    "message": "{0}与此项更改交替修改了 {1}，因此无法单独撤销其中任何一项，否则会连带撤销另一项的部分更改。未做任何更改。供参考：两项更改之前的文件保存在 {2}。",
+    "description": ""
+  },
   "Parts.Selected.Fmt": {
     "message": "已勾选 {0} 个部件",
     "description": ""
@@ -6217,6 +6221,10 @@
   },
   "Settings.GearShaders.RowMatcapLater.Fmt": {
     "message": "{0} 的升级材质中切出了行材质捕获，而 {1} 在该材质捕获之后修改了 {2}。请先撤销 {1}，再撤销该材质捕获，然后再撤销这个。",
+    "description": ""
+  },
+  "Settings.GearShaders.RowMatcapInTurns.Fmt": {
+    "message": "{0} 的升级材质中切出了行材质捕获，而 {1} 与该材质捕获交替修改了 {2}，因此两者都无法单独撤销，这个保持不变。供参考：两项更改之前的模型保存在 {3}。",
     "description": ""
   },
   "Settings.GearShaders.Busy": {

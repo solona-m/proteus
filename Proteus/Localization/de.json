@@ -3075,6 +3075,10 @@
     "message": "Nimm zuerst {0} zurück: es hat dasselbe Modell danach verändert, also würde das Zurücknehmen jetzt es mit aufheben.",
     "description": ""
   },
+  "ModelBackups.InTurns.Fmt": {
+    "message": "{0} und dies haben {1} abwechselnd geändert, daher lässt sich keines von beiden allein rückgängig machen, ohne auch einen Teil des anderen rückgängig zu machen. Es wurde nichts geändert. Zur Information: Die Datei, wie sie vor beidem war, liegt unter {2}.",
+    "description": ""
+  },
   "Parts.Selected.Fmt": {
     "message": "{0} Teil(e) markiert",
     "description": ""
@@ -6217,6 +6221,10 @@
   },
   "Settings.GearShaders.RowMatcapLater.Fmt": {
     "message": "Aus dem aufgewerteten Material von {0} wurde eine Zeilen-Matcap geschnitten, und {1} hat {2} nach dieser Matcap geändert. Mach zuerst {1} rückgängig, dann die Matcap, dann dies.",
+    "description": ""
+  },
+  "Settings.GearShaders.RowMatcapInTurns.Fmt": {
+    "message": "Aus dem aufgewerteten Material von {0} wurde eine Zeilen-Matcap geschnitten, und {1} und diese Matcap haben {2} abwechselnd geändert. Keines von beiden lässt sich allein rückgängig machen, daher bleibt dies, wie es ist. Zur Information: Das Modell, wie es vor beidem war, liegt unter {3}.",
     "description": ""
   },
   "Settings.GearShaders.Busy": {

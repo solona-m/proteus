@@ -40,6 +40,7 @@ public sealed partial class SecondSkinService
         private readonly int? shellTexSize;
         private readonly IReadOnlyList<EquippedSlotVariants.Slot>? equippedSlotVariants;
         private readonly IReadOnlySet<string>? hiddenParts;
+        private readonly IReadOnlyDictionary<string, bool?>? accessoryHeld;
         private int contentIn;
         private int texSize;
         private Dictionary<(int, string, string), string> variantMemo = null!;
@@ -137,7 +138,7 @@ public sealed partial class SecondSkinService
         private Dictionary<string, IReadOnlyDictionary<string, List<string>>?> modSelections = new(StringComparer.OrdinalIgnoreCase);
         private Result? result;
 
-        public ShellSetBuild(SecondSkinService service, string charCode, IReadOnlyList<(OverlayEntry Entry, ResolvedOverlay Overlay)> gearOverlays, string outputRoot, string? bodyType, string? effectsFolder, IReadOnlyDictionary<string, string>? equippedPartModels, IReadOnlyDictionary<string, string>? equippedAccessories, Func<string, bool>? gen2Allowed, int? invisibleGlassesSet, IReadOnlyList<string>? metModels, IReadOnlyDictionary<string, HashSet<string>>? enabledBodyShapes, IReadOnlySet<string>? maskShellMods, IReadOnlyDictionary<string, string>? bareBodyModels, string? drawnRaceCode, IReadOnlySet<string>? activeMaterials, int? emperorRingVariant, int? invisibleGlassesVariant, IReadOnlyList<string>? humanPartModels, IReadOnlyList<(OverlayEntry Entry, ResolvedContent Content)>? contentLayers, IReadOnlyList<OverlayEntry>? allEntries, IReadOnlyDictionary<string, byte[]>? pristineHumanModels, int? shellTexSize, IReadOnlyList<EquippedSlotVariants.Slot>? equippedSlotVariants, IReadOnlySet<string>? hiddenParts = null)
+        public ShellSetBuild(SecondSkinService service, string charCode, IReadOnlyList<(OverlayEntry Entry, ResolvedOverlay Overlay)> gearOverlays, string outputRoot, string? bodyType, string? effectsFolder, IReadOnlyDictionary<string, string>? equippedPartModels, IReadOnlyDictionary<string, string>? equippedAccessories, Func<string, bool>? gen2Allowed, int? invisibleGlassesSet, IReadOnlyList<string>? metModels, IReadOnlyDictionary<string, HashSet<string>>? enabledBodyShapes, IReadOnlySet<string>? maskShellMods, IReadOnlyDictionary<string, string>? bareBodyModels, string? drawnRaceCode, IReadOnlySet<string>? activeMaterials, int? emperorRingVariant, int? invisibleGlassesVariant, IReadOnlyList<string>? humanPartModels, IReadOnlyList<(OverlayEntry Entry, ResolvedContent Content)>? contentLayers, IReadOnlyList<OverlayEntry>? allEntries, IReadOnlyDictionary<string, byte[]>? pristineHumanModels, int? shellTexSize, IReadOnlyList<EquippedSlotVariants.Slot>? equippedSlotVariants, IReadOnlySet<string>? hiddenParts = null, IReadOnlyDictionary<string, bool?>? accessoryHeld = null)
         {
             this.service = service;
             this.charCode = charCode;
@@ -164,6 +165,7 @@ public sealed partial class SecondSkinService
             this.shellTexSize = shellTexSize;
             this.equippedSlotVariants = equippedSlotVariants;
             this.hiddenParts = hiddenParts;
+            this.accessoryHeld = accessoryHeld;
         }
 
         /// <summary>See <see cref="SecondSkinService.Build"/>'s parameters of the same names.</summary>
@@ -1112,7 +1114,9 @@ public sealed partial class SecondSkinService
             hosts = service.ChooseHosts(bodySurface.CutCode, equipCode, drawnRaceCode ?? charCode,
                 equippedAccessories, metModels, invisibleGlassesSet, outputRoot, hostedPackRoots,
                 emperorRingVariant, invisibleGlassesVariant, earringsShown: hiddenParts?.Contains("ear") != true,
-                out claimedCarriers);
+                out claimedCarriers,
+                hiddenAccessories: hiddenParts?.Where(EqpVisibility.GatedAccessorySlots.Contains).ToHashSet(StringComparer.OrdinalIgnoreCase),
+                heldSlots: accessoryHeld);
 
             // Which surface each host carries: one model, one path, one EQDP entry, so only layers agreeing on a race code.
             hostSurface = new int[hosts.Count];

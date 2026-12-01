@@ -3075,6 +3075,10 @@
     "message": "Deshaz primero {0}: cambió el mismo modelo después, así que deshacer esto ahora también lo desharía.",
     "description": ""
   },
+  "ModelBackups.InTurns.Fmt": {
+    "message": "{0} y esto cambiaron {1} por turnos, así que ninguno puede deshacerse por separado sin deshacer también parte del otro. No se ha cambiado nada. Como referencia, el archivo tal como estaba antes de ambos se conserva en {2}.",
+    "description": ""
+  },
   "Parts.Selected.Fmt": {
     "message": "{0} pieza(s) marcada(s)",
     "description": ""
@@ -6217,6 +6221,10 @@
   },
   "Settings.GearShaders.RowMatcapLater.Fmt": {
     "message": "Del material mejorado de {0} se recortó un matcap de fila, y {1} cambió {2} después de ese matcap. Deshaz primero {1}, después el matcap y después esto.",
+    "description": ""
+  },
+  "Settings.GearShaders.RowMatcapInTurns.Fmt": {
+    "message": "Del material mejorado de {0} se recortó un matcap de fila, y {1} y ese matcap cambiaron {2} por turnos, así que ninguno puede deshacerse por separado y esto se queda como está. Como referencia, el modelo tal como estaba antes de ambos se conserva en {3}.",
     "description": ""
   },
   "Settings.GearShaders.Busy": {

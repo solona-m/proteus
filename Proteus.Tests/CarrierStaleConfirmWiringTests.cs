@@ -188,11 +188,15 @@ public class CarrierStaleConfirmWiringTests
         Assert.Contains("if (ev.Overridden && d.Action != CarrierDecisions.EquipAction.None", Reconcile);
         Assert.Contains("_carrierOverrideLogged", Reconcile);
         Assert.Contains("saw the host gone", Reconcile);
-        Before(Reconcile, "GlamourerSlotItem(", "_carrierAsks.TryBeginAsk(");
-        Before(Reconcile, "CarrierDecisions.NoteGlamourerSlot(", "_carrierAsks.TryBeginAsk(");
-        Assert.Contains("carrier off — asking", Reconcile);
-        Assert.Contains("carrier still on in Glamourer but not drawn — asking anyway (bounded by AskCap)", Reconcile);
-        Assert.Contains("Glamourer state unreadable — asking", Reconcile);
+        // The slot is read inside the guarded write's one framework visit (never a separate read: CarrierRealSlot's rule),
+        // and only for an overridden verdict.
+        Assert.Contains("EquipCarrierOnFramework(r.ItemId, ringSlot, ev.Overridden ? held => heldBefore = held : null)", Reconcile);
+        Assert.Contains("SlotHeldKey(slot, glamourerItemBefore)", Method(Carriers, "private CarrierWrites.EquipOutcome EquipCarrierOnFramework("));
+        Before(Method(Carriers, "private string? SlotHeldKey("), "glamourerItem(", "CarrierDecisions.HeldReal(");
+        Assert.Contains("CarrierDecisions.NoteGlamourerSlot(heldBefore, r.ItemId)", Reconcile);
+        Assert.Contains("carrier was off — asked", Reconcile);
+        Assert.Contains("carrier still on in Glamourer but not drawn — asked anyway (bounded by AskCap)", Reconcile);
+        Assert.Contains("Glamourer state unreadable — asked", Reconcile);
     }
 
     [Fact]
@@ -202,11 +206,8 @@ public class CarrierStaleConfirmWiringTests
     {
         Assert.Contains("which is not Proteus's — not equipping", Reconcile);
         Before(Reconcile, "_carrierOccupiedLogged.TryGetValue(", "which is not Proteus's — not equipping");
-        // Glamourer naming another piece on the override path stops the ask before it is counted.
-        Before(Reconcile, "if (note == CarrierDecisions.GlamourerSlotNote.AnotherPiece)", "_carrierAsks.TryBeginAsk(");
-        var block = Reconcile[Reconcile.IndexOf("if (note == CarrierDecisions.GlamourerSlotNote.AnotherPiece)", System.StringComparison.Ordinal)..
-                              Reconcile.IndexOf("_carrierAsks.TryBeginAsk(", System.StringComparison.Ordinal)];
-        Assert.Contains("return;", block);
+        // A piece Glamourer holds that the walk missed is refused inside the guarded write (SlotHeld), never written over.
+        Before(Reconcile, "EquipCarrierOnFramework(", "if (outcome.Result == CarrierWrites.EquipResult.SlotHeld)");
     }
 
     [Fact]

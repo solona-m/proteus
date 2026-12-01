@@ -199,4 +199,25 @@ public sealed class WindDiffuseRepairTests : IDisposable
     }
 
     private static string ProteusDir([CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "..", "Proteus");
+
+    /// <summary>#146: another feature's valid edit stamp after the brush's backup means it edited the file since: the
+    /// repair leaves it alone, as it does for a newer backup.</summary>
+    [Fact]
+    [Trait("Plan", "EDGE-146-backup-order-23")]
+    public void Repair_skips_under_a_later_feature_stamp()
+    {
+        var damaged = RecipeA(Kit.FormB(), 100f, 1f);
+        Brushed(damaged, Rel);
+        var upgrade = Path.Combine(mod, "Proteus", ShaderUpgradeWriter.BackupSubdir, Rel.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(upgrade)!);
+        File.WriteAllBytes(upgrade, Kit.FormB());
+        File.SetLastWriteTimeUtc(upgrade, DateTime.UtcNow.AddMinutes(-20));
+        File.SetLastWriteTimeUtc(File_(Rel), DateTime.UtcNow.AddMinutes(-5));
+        ModelBackupOrder.NoteChanged(mod, ShaderUpgradeWriter.BackupSubdir, Rel);
+        var brushBackup = File.ReadAllBytes(Backup(Rel));
+
+        Assert.Empty(MeshVolumeService.RepairWindDiffuse(mod, [Rel]));
+        Assert.Equal(damaged, File.ReadAllBytes(File_(Rel)));
+        Assert.Equal(brushBackup, File.ReadAllBytes(Backup(Rel)));
+    }
 }

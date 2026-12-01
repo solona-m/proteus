@@ -153,12 +153,16 @@ internal static class CarrierDecisions
     /// <param name="ourItemId">Our carrier item for the slot.</param>
     /// <param name="walkAfterReadShowsOurs">A valid walk taken after that read; null when there is none.</param>
     /// <param name="msSinceOurRemoval">Since Proteus last took its carrier off this slot; null when it has not.</param>
+    /// <param name="walkSettledSinceRemoval">The walk was taken more than <see cref="SettleMs"/> after Proteus's last
+    /// removal from this slot (true when there was none): an earlier walk can still show the piece we just took off (#163).</param>
     public static SweepAction Sweep(bool inUse, bool walkShowsOurs, bool recorded, ulong? glamourerSlot, ulong ourItemId,
-                                    bool? walkAfterReadShowsOurs, long? msSinceOurRemoval)
+                                    bool? walkAfterReadShowsOurs, long? msSinceOurRemoval, bool walkSettledSinceRemoval = true)
     {
         if (inUse) return SweepAction.Leave;
         if (recorded)
         {
+            // The player's own piece is there now, whatever a (possibly stale) walk shows: never take it off (#145).
+            if (glamourerSlot is { } g && !GlamourerItemIds.IsEmpty(g) && g != ourItemId) return SweepAction.ForgetRecord;
             if (walkShowsOurs) return SweepAction.Remove;
             if (glamourerSlot is not { } held) return SweepAction.Leave;          // unread or unreadable: keep the record
             if (held == ourItemId) return SweepAction.Remove;                     // undrawn but on: take it off
@@ -173,7 +177,98 @@ internal static class CarrierDecisions
         }
         if (!walkShowsOurs) return SweepAction.Leave;
         if (msSinceOurRemoval is { } since && since >= 0 && since <= RemovalGraceMs) return SweepAction.RemovalInFlight;
+        if (!walkSettledSinceRemoval) return SweepAction.RemovalInFlight;
         return SweepAction.Unclaimed;
+    }
+
+    /// <summary>An unclaimed carrier is reported only when Glamourer confirms our item is in the slot (#163).</summary>
+    public static bool UnclaimedConfirmed(ulong? glamourerSlot, ulong ourItemId) => glamourerSlot == ourItemId;
+
+    // ── Who holds an accessory slot, beyond what the model walk shows (#145, #160) ─────────────────────────────
+
+    /// <summary>
+    /// The two readings of the accessory slots: Glamourer's items (by EQDP slot: Ears, Neck, Wrists, RFinger, LFinger) and
+    /// the draw object's set ids (by carrier slot). Either is null when it could not be read.
+    /// </summary>
+    internal readonly record struct AccessoryHolders(IReadOnlyDictionary<string, ulong?>? Glamourer,
+                                                     IReadOnlyDictionary<string, int>? DrawObjectSets, double FrameMs = 0);
+
+    /// <summary>Both readings, each in its own try/catch: a failure in one keeps the other (the AC-6 fallback).</summary>
+    public static AccessoryHolders ReadHoldersSafely(Func<IReadOnlyDictionary<string, ulong?>?> glamourer,
+                                                     Func<IReadOnlyDictionary<string, int>?> drawObject,
+                                                     Action<string, Exception>? onError = null)
+    {
+        IReadOnlyDictionary<string, ulong?>? g = null;
+        IReadOnlyDictionary<string, int>? d = null;
+        try { g = glamourer(); } catch (Exception ex) { onError?.Invoke("Glamourer", ex); }
+        try { d = drawObject(); } catch (Exception ex) { onError?.Invoke("draw object", ex); }
+        return new AccessoryHolders(g, d);
+    }
+
+    /// <summary>
+    /// Whether a real piece (not empty, not an Emperor's New piece) is in a carrier slot: Glamourer decides when it can be
+    /// read; else the draw object (a set that is neither 0 nor 53); else unknown (null). Glamourer wins over a draw object
+    /// that still names the old set after a Nothing or carrier equip.
+    /// </summary>
+    public static bool? HeldReal(string slot, AccessoryHolders? holders, Func<ulong, bool> isEmperorItem)
+    {
+        if (holders is not { } h) return null;
+        if (h.Glamourer != null && EqdpOf(slot) is { } eqdp && h.Glamourer.TryGetValue(eqdp, out var item) && item is { } id)
+            return !GlamourerItemIds.IsEmpty(id) && !isEmperorItem(id);
+        if (h.DrawObjectSets != null)
+            return h.DrawObjectSets.TryGetValue(slot, out var set) && set > 0 && set != EmperorSet;
+        return null;
+    }
+
+    private const int EmperorSet = 53;
+
+    /// <summary>The EQDP (Glamourer) slot name of a carrier slot.</summary>
+    internal static string? EqdpOf(string slot) => slot switch
+    {
+        "ear" => "Ears", "nek" => "Neck", "wrs" => "Wrists", "rir" => "RFinger", "ril" => "LFinger", _ => null,
+    };
+
+    /// <summary>
+    /// The fingerprinted outcome: slots holding a real piece the walk shows no model for (or only an Emperor's New
+    /// model for, a stale walk). Null when every reading is unknown (the fingerprint writes "?").
+    /// </summary>
+    public static IReadOnlySet<string>? UnseenHeld(IReadOnlyDictionary<string, bool?>? held,
+                                                   IReadOnlyDictionary<string, string>? walk,
+                                                   Func<string, bool> isEmperorModel)
+    {
+        if (held == null || held.Count == 0 || held.Values.All(v => v == null)) return null;
+        var unseen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (slot, h) in held)
+        {
+            if (h != true) continue;
+            var walked = walk != null && walk.TryGetValue(slot, out var p) ? p : null;
+            if (walked == null || isEmperorModel(walked)) unseen.Add(slot);
+        }
+        return unseen;
+    }
+
+    /// <summary>
+    /// One recomposite per (slot, held item) after the equip guard refuses a held slot: a gate that can't read the holders
+    /// would otherwise let every reconcile trigger again. Reset when the gate reads that slot again.
+    /// </summary>
+    internal sealed class HeldRecomposeLatch
+    {
+        private readonly Dictionary<string, string> claimed = new(StringComparer.OrdinalIgnoreCase);
+
+        public bool TryClaim(string slot, string heldKey)
+        {
+            lock (claimed)
+            {
+                if (claimed.TryGetValue(slot, out var k) && k == heldKey) return false;
+                claimed[slot] = heldKey;
+                return true;
+            }
+        }
+
+        public void ResetSlot(string slot)
+        {
+            lock (claimed) claimed.Remove(slot);
+        }
     }
 
     /// <summary>
