@@ -119,6 +119,8 @@ public class ClothFoldedLocalTests(ITestOutputHelper output)
                                       .Sum(p => p.Triangles.Length / 3);
                 Assert.True(piercings > 0, "the Neolithe case is not reached: Auricula's top carries no _neolithe_piercings");
                 Assert.True(folds.SkippedNonCloth >= piercings);
+                Assert.All(before.Parts.Where(p => p.Material.EndsWith("_neolithe_piercings.mtrl", StringComparison.OrdinalIgnoreCase)),
+                           p => Assert.False(BodyRetarget.IsGarmentClothMaterial(p.Material), p.Material));
             }
         }
         Assert.True(reached, "the defect is not reached: no garment's old count was above its new one");

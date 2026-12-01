@@ -409,7 +409,8 @@ public class Gen2LayoutRefitLocalTests(ITestOutputHelper output)
     /// <summary>Faces left folded by TBSE SFW legs made onto TBSE-X's (measured 2026-10-21).</summary>
     private const int KnownTbseXFolds = 13;
 
-    /// <summary>The cloth count on the same line (cloth-fold-count, #130): measured 2026-12-01 on the branch, 0 (the solver's welded count on that line is 13).</summary>
+    /// <summary>The cloth count on the same line (cloth-fold-count, #130): measured 2026-12-01 on the branch, 0. Before it this line printed
+    /// only the solver's count (13, still bounded above) and no cloth figure, so there is no earlier one to set beside it.</summary>
     private const int KnownTbseXClothFolds = 0;
 
     private const string TheBodySe = LocalData.Mods + ":The Body SE";

@@ -369,7 +369,7 @@ public class SizeSetKeepSkinLocalTests(ITestOutputHelper output, KeepSkinRuns ru
                 }
                 else
                 {
-                    string said = (string)men[0].Args[5];
+                    string said = (string)men[0].Args[^1];   // the text argument is last on both men's templates
                     Assert.Equal(reported, int.Parse(said[..said.IndexOf(' ')]));
                 }
                 output.WriteLine($"{what}: {s.Piece} {s.Option}: reported {reported}");

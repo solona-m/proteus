@@ -228,6 +228,66 @@ public class ClothFoldedTests
         Assert.Equal((3, 2, 1), (folds.Folded, folds.SkippedNonCloth, folds.SkippedNonFiniteCloth));
     }
 
+    /// <summary>
+    /// The byte overload says what it skipped at Debug and warns on cloth at a non-finite place, naming the part; its
+    /// return equals ClothFoldsOf's. A hand-made plan whose edit gives one cloth vertex a NaN delta, read through the
+    /// same inflate the plan's measurement uses.
+    /// </summary>
+    [Fact]
+    [Trait("Plan", "AC-cloth-fold-count-7")]
+    [Trait("Plan", "EDGE-cloth-fold-count-16")]
+    public void Skips_are_said_and_non_finite_cloth_warns()
+    {
+        var garment = SyntheticModel.Build([],
+            new SyntheticModel.Mesh(Cloth, new SyntheticModel.Sub(0, Islands: 2, TrianglesPerIsland: 1)),
+            new SyntheticModel.Mesh("/mt_c0201b0001_bibopube.mtrl", new SyntheticModel.Sub(0, Islands: 1, TrianglesPerIsland: 1, OffsetY: 3f)));
+        var parts = ModelPartReader.Read(garment)!;
+        int vertices = parts.Positions.Length / 3;
+
+        BodyRetarget.Planned PlanWith(int nanAt)
+        {
+            var delta = new SecondSkinWriter.Vec3[vertices];
+            if (nanAt >= 0) delta[nanAt] = new SecondSkinWriter.Vec3(float.NaN, 0f, 0f);
+            return new BodyRetarget.Planned(new RetargetEdit(parts.MeshSpans, delta, new SecondSkinWriter.Vec3[vertices]), garment,
+                                            new BodyRetarget.Report(0, 0, 0, 0, 0, 0f, 0f, 0, false));
+        }
+
+        // A NaN delta on the first cloth vertex.
+        var nanPlan = PlanWith(0);
+        var inflated = ModelPartReader.Read(MeshVolumeService.Inflate(garment, nanPlan.Edit).Model)!;
+        bool reached = float.IsNaN(inflated.Positions[0]);
+        var debug = new List<string>();
+        var warn = new List<string>();
+        int folded = CrossSexRefit.ClothFolded(garment, nanPlan, null, debug.Add, warn.Add);
+        var folds = CrossSexRefit.ClothFoldsOf(garment, nanPlan);
+        Assert.Equal(folds.Folded, folded);
+        var line = Assert.Single(debug);
+        Assert.Equal($"cloth folds: {folds.Folded} counted; skipped {folds.SkippedNonCloth} non-cloth triangles, "
+                     + $"{folds.SkippedNonFiniteCloth} cloth triangles with a non-finite corner", line);
+        Assert.Equal(1, folds.SkippedNonCloth);
+        if (reached)
+        {
+            Assert.Equal(1, folds.SkippedNonFiniteCloth);
+            Assert.Contains(folds.NonFiniteParts.Single(), Assert.Single(warn));
+            Assert.StartsWith("cloth folds: 1 cloth triangles with a non-finite corner left uncounted (", warn[0]);
+        }
+        else
+        {
+            // The inflate did not carry the NaN: the non-finite case through the ModelParts overload instead.
+            var after = ModelPartReader.Read(garment)!;
+            after.Positions[0] = float.NaN;
+            var byParts = CrossSexRefit.ClothFoldsOf(ModelPartReader.Read(garment)!, after);
+            Assert.Equal(1, byParts.SkippedNonFiniteCloth);
+        }
+
+        // A finite edit: the Debug line, no Warning.
+        debug.Clear();
+        warn.Clear();
+        CrossSexRefit.ClothFolded(garment, PlanWith(-1), null, debug.Add, warn.Add);
+        Assert.Single(debug);
+        Assert.Empty(warn);
+    }
+
     private static string ProteusDir([CallerFilePath] string here = "")
         => Path.Combine(Path.GetDirectoryName(here)!, "..", "Proteus");
 
@@ -254,8 +314,8 @@ public class ClothFoldedTests
                         + "                              + \"up to {4:F1} mm over {5} edges, {6} folded; the solve left {7} welded triangles turned)\",\n"
                         + "                                piece.Label, option, limb, plan.Report.WorstMove * 1000f, stretched * 1000f, seamEdges,\n"
                         + "                                folded, plan.Report.Folded);", e);
-        Assert.True(e.IndexOf("int folded = CrossSexRefit.ClothFolded(from.Bytes, plan,", StringComparison.Ordinal)
-                    < e.IndexOf("{6} folded; the solve left {7}", StringComparison.Ordinal));
+        int endsCount = e.IndexOf("int folded = CrossSexRefit.ClothFolded(from.Bytes, plan,", StringComparison.Ordinal);
+        Assert.True(endsCount >= 0 && endsCount < e.IndexOf("{6} folded; the solve left {7}", StringComparison.Ordinal));
         Assert.DoesNotContain("triangles left folded", c + e);
         Assert.DoesNotContain("by its {2} (moved up to", c);
         Assert.DoesNotContain("onto {1} (moved up to", e);
