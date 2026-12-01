@@ -506,7 +506,7 @@ public class SkinTuckGoldenTests(ITestOutputHelper output)
         var garment = ModelPartReader.Read(bytes)!;
         var log = Substitute.For<Dalamud.Plugin.Services.IPluginLog>();
         // The new body's piercings carried, as every refit did when this was pinned.
-        var plan = BodyRetarget.WithTuning(Before with { NoCoarseSag = true, NoPressedSkinCut = true, NoKneeStandoff = true },
+        var plan = BodyRetarget.WithTuning(Before with { NoCoarseSag = true, NoPressedSkinCut = true, NoKneeStandoff = true, NoLooseSkinSwap = true },
             () => RefitCore.PlanRefit(garment, bytes, [pair], "_top", across: true, gameGear: true, out _,
                                       carryPiercings: true));
         Pinned(RefitCore.MatchSkinToBody(plan.Model, source, target, uv, false, log), DirndlGameRefit);
@@ -554,10 +554,33 @@ public class SkinTuckGoldenTests(ITestOutputHelper output)
                         ("target", File.ReadAllBytes(target), AlmondXsSha))) return;
         var garment = ModelPartReader.Read(bytes)!;
         var log = Substitute.For<Dalamud.Plugin.Services.IPluginLog>();
-        var plan = BodyRetarget.WithTuning(Before,
+        var plan = BodyRetarget.WithTuning(Before with { NoLooseSkinSwap = true },
             () => RefitCore.PlanRefit(garment, bytes, [pair], "_top", across: true, gameGear: true, out _,
                                       carryPiercings: true));
         Pinned(RefitCore.MatchSkinToBody(plan.Model, source, target, uv, false, log), DirndlGameRefitNow);
+    }
+
+    // ── the Dirndl game refit with only feet keeping the whole-mesh rule (plan skin-swap-feet-only) ─────────────────────
+    // The two Dirndl pins above keep their bytes with NoLooseSkinSwap (proved 2026-12-01): the game bodice's own skin mesh
+    // stands off Neolithe's chest past LayFull, so it was kept, posed; now it is laid whole and swapped.
+
+    [LocalDataFact(LocalData.GameData, Neolithe)]
+    [Trait("Plan", "EDGE-skin-swap-feet-only-13")]
+    [Trait("Speed", "Slow")]
+    public void The_Dirndl_game_refit_swaps_its_skin_mesh_whole()
+    {
+        var (bytes, source, target, pair, uv) = Setup("Dirndl's Bodice", "extra chest - smallclothes/nsfw almond xs.mdl");
+        if (!SameInputs(("garment", bytes, DirndlSha), ("source", File.ReadAllBytes(source), VanillaTopSha),
+                        ("target", File.ReadAllBytes(target), AlmondXsSha))) return;
+        var garment = ModelPartReader.Read(bytes)!;
+        var log = Substitute.For<Dalamud.Plugin.Services.IPluginLog>();
+        var plan = BodyRetarget.WithTuning(Before,
+            () => RefitCore.PlanRefit(garment, bytes, [pair], "_top", across: true, gameGear: true, out _,
+                                      carryPiercings: true));
+        output.WriteLine($"swap {plan.Report.Swap}; refused {plan.Report.LooseRefused}; folded {plan.Report.Folded}");
+        Assert.Equal(0, plan.Report.LooseRefused);
+        Assert.Equal(0, plan.Report.Swap!.Value.Posed);
+        Pinned(RefitCore.MatchSkinToBody(plan.Model, source, target, uv, false, log), DirndlGameRefitLoose);
     }
 
     private static HashSet<(int, int, int)> Positions(byte[] model)
@@ -583,6 +606,7 @@ public class SkinTuckGoldenTests(ITestOutputHelper output)
     private const string MaimingStudioCutFittedNow = "DF2AD38C3162CE4D09A0A82EE6059CA6CC96F36946994BE216260C118DF1806B";
     private const string DirndlGameRefitNow = "19984E46CCFC8F4EB8DE935D7256756965B1E35D9E29B8762143D2B7B072FD81";
     private const string DirndlGameRefit = "1B6456AF7163D39F5EDB5B2E38EE8F50B35D1B15BDCE0DDEF414BD4FDC5FD61B";
+    private const string DirndlGameRefitLoose = "DE5F6BA3FEFBF395F493A82E71535054BC10DBB36B0500A5D7CEE74614729E2A";
 
     // Pinned on 72dde80, change (a)'s final commit.
     private const string GrownStudioCut = "B45430CC61D76DE199C6EF53366368A4F368C578C31535BD8E0C8A9E8F800AD9";
