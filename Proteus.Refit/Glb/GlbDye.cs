@@ -62,7 +62,7 @@ internal static class GlbDye
     public static bool ShouldDye(GearMaterialWriter.TableRow[] table, uint[]? dye, IReadOnlySet<int> sampled, bool namesDiffuse)
     {
         if (namesDiffuse || dye == null || !dye.Any(Dyeable)) return false;
-        static bool White(Vector3 d) => d.X >= 0.999f && d.Y >= 0.999f && d.Z >= 0.999f;
+        static bool White(Vector3 d) => float.IsFinite(d.X + d.Y + d.Z) && d.X >= 0.999f && d.Y >= 0.999f && d.Z >= 0.999f;
         return sampled.All(r => r < table.Length && White(table[r].Diffuse));
     }
 

@@ -141,6 +141,9 @@ public sealed partial class GlbExportTests
         var candidates = read.Where(k => k.Key.EndsWith(".mtrl", StringComparison.OrdinalIgnoreCase)).ToList();
         Assert.All(candidates.Where(k => !k.Key.Contains("v0001")), k => Assert.True(k.Value <= 64 * 1024 + 1, $"{k.Key}: {k.Value}"));
         Assert.True(candidates.Where(k => !k.Key.Contains("v0001")).Sum(k => k.Value) <= 31L * (64 * 1024 + 1));
+        // Every candidate declares past the cap, so none is opened (all score -1): the tie rule picks v0001, which the
+        // bake then reads whole.
+        Assert.True(read.Where(k => k.Key.Contains("v0001")).Sum(k => k.Value) > 1 << 20);
     }
 
     // [AC-glb-variant-dye-2] [EDGE-glb-variant-dye-1]
@@ -162,8 +165,8 @@ public sealed partial class GlbExportTests
     public void Glb_Variant_UnreadableCandidateLoses()
     {
         var b = new GlbPackBuilder().File(TopModel, Model(Quad(TopMaterial)))
-            .File(Mat(1), Material(normal: null, index: null, rows: new Dictionary<int, Row> { [0] = new Row(new Vector3(0.1f, 0, 0)) }))
-            .File(Mat(2), [1, 2, 3, 4]);
+            .File(Mat(2), Material(normal: null, index: null, rows: new Dictionary<int, Row> { [0] = new Row(new Vector3(0.1f, 0, 0)) }))
+            .File(Mat(1), [1, 2, 3, 4]);   // junk in the lower folder: it must lose (-1), not tie and win (0)
         var r = Run(Pack(b), Out());
         Assert.Equal(0, r.Code);
         Assert.Equal(GlbMaterialBaker.Linear(GlbMaterialBaker.ToSrgb8((float)(Half)0.1f)), BaseFactor(r.Glb.Materials[0]), 2);
@@ -179,7 +182,7 @@ public sealed partial class GlbExportTests
     {
         var b = new GlbPackBuilder().File(TopModel, Model(Quad(TopMaterial)));
         Variant(b, 1, 16, new Vector3(0.1f, 0, 0), key: "a");
-        Variant(b, 2, 16, new Vector3(0.2f, 0, 0), key: "b");
+        Variant(b, 2, 64, new Vector3(0.2f, 0, 0), key: "b");   // larger: a broken check would let it win
         var lie = (byte[])b.Entries[Tx(2, "n", "b")].Clone();
         switch (kind)
         {
@@ -243,9 +246,10 @@ public sealed partial class GlbExportTests
         Assert.Equal(20, peeks[Tx(2, "id", "b")]);
 
         // No allowance left after the materials: peeks read nothing and the tie rule picks the lowest.
-        long model = b.Entries[TopModel].Length;
+        // Room for the model and the first candidate material: that folder's peeks then find under 32 bytes left.
+        long spent = b.Entries[TopModel].Length + b.Entries[Mat(1)].Length + 10;
         var starved = new Dictionary<string, long>();
-        var s = Run(pack, Out("s.glb"), GlbLimits.Default with { MaxInflatedBytes = model + 10, HeaderPeek = (n, c) => starved[n] = c });
+        var s = Run(pack, Out("s.glb"), GlbLimits.Default with { MaxInflatedBytes = spent, HeaderPeek = (n, c) => starved[n] = c });
         Assert.Equal(0, s.Code);
         Assert.Empty(starved);
     }
@@ -366,10 +370,19 @@ public sealed partial class GlbExportTests
     [InlineData("characterglass.shpk")]
     public void Glb_Dye_OtherShaders_Undyed(string shader)
     {
-        var glb = Bake(Dyeable(shader: shader));
+        // Every row white and the normal's alpha on pair 16, so a legacy material samples row 30 (white, dyeable):
+        // only the shader gate keeps the dye off.
+        var table = new Dictionary<int, Row>();
+        for (int i = 0; i < 32; i++) table[i] = new Row(Vector3.One);
+        var dye = new Dictionary<int, uint> { [0] = 0x05F00003, [30] = 0x05F00003, [31] = 0x05F00003 };
+        var glb = Bake(Basic(Material(shader, index: null, rows: table, dye: dye), FlatNormal(2, 1, alpha: 255)));
         var img = glb.TextureOf(glb.Materials[0], "pbrMetallicRoughness", "baseColorTexture");
-        if (img == null) return;   // a flat factor: no red texel
-        for (int x = 0; x < img.Width; x++) Assert.NotEqual((120, 26, 26), (Px(img, x).R, Px(img, x).G, Px(img, x).B));
+        if (img == null)
+        {
+            Assert.NotEqual(GlbDye.DefaultDyeLinear.X, BaseFactor(glb.Materials[0]), 3);
+            return;
+        }
+        for (int x = 0; x < img.Width; x++) Assert.True(Px(img, x).G > 100, $"texel {x} is dyed");
     }
 
     // [EDGE-glb-variant-dye-13]
@@ -447,5 +460,69 @@ public sealed partial class GlbExportTests
         Assert.Equal((120, 26, 26), GlbDye.DefaultDyeSrgb);
         Assert.Equal(0.1878f, GlbDye.DefaultDyeLinear.X, 3);
         Assert.Equal(BakedMaterial.Mannequin.BaseFactor.X, GlbMaterialBaker.Linear(224), 5);
+    }
+
+    // [EDGE-glb-variant-dye-14]
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Glb_Dye_NoIdMap_Row0Decides(bool row0White)
+    {
+        // No _id: the bake samples pair 1 A (row 0) only.
+        var table = new Dictionary<int, Row> { [0] = new Row(row0White ? Vector3.One : new Vector3(0.5f)) };
+        var mtrl = Material(index: null, rows: table, dye: new Dictionary<int, uint> { [0] = 0x05F00003 });
+        var glb = Bake(Basic(mtrl, FlatNormal()));
+        var p = Px(BaseImage(glb), 0);
+        if (row0White) { Near(120, p.R); Near(26, p.G); }
+        else Near(GlbMaterialBaker.ToSrgb8(0.5f), p.G);
+    }
+
+    // [AC-glb-variant-dye-5] [EDGE-glb-variant-dye-19]
+    [Fact]
+    public void Glb_Variant_MaterialNamesPastCap_DontVote()
+    {
+        // Five names, the cap at 1: only the first (shipped small in v0001 and v0002 alike) votes. Names past the cap,
+        // shipped big in v0002 only, would make v0002 win if they counted.
+        var b = new GlbPackBuilder().File(TopModel, Model(Quad(TopMaterial, 0), Quad("/mt_c0201e9001_top_b.mtrl", 10),
+                                                          Quad("/mt_c0201e9001_top_c.mtrl", 20)));
+        Variant(b, 1, 16, new Vector3(0.1f, 0, 0), key: "a");
+        Variant(b, 2, 16, new Vector3(0.2f, 0, 0), key: "a2");
+        Variant(b, 2, 256, new Vector3(0.3f, 0, 0), "mt_c0201e9001_top_b.mtrl", "b");
+        Variant(b, 2, 256, new Vector3(0.3f, 0, 0), "mt_c0201e9001_top_c.mtrl", "c");
+        var r = Run(Pack(b), Out(), GlbLimits.Default with { MaxMaterialsPerModel = 1 });
+        Assert.Equal(0, r.Code);
+        Near(GlbMaterialBaker.ToSrgb8((float)(Half)0.1f), (byte)BaseRed(r.Glb));
+    }
+
+    // [EDGE-glb-variant-dye-19]
+    [Fact]
+    public void Glb_Variant_ItemCandidateBudget()
+    {
+        // Three materials of about 50 KiB in two folders, the candidate cap at 1: the item may spend 1 × 64 KiB on
+        // candidates. top_a is read (50 KiB), top_b too (the budget isn't spent yet), top_c no longer: it is read only
+        // once, by the bake.
+        string[] leaves = ["mt_c0201e9001_top_a.mtrl", "mt_c0201e9001_top_b.mtrl", "mt_c0201e9001_top_c.mtrl"];
+        var b = new GlbPackBuilder().File(TopModel, Model(Quad("/" + leaves[0], 0), Quad("/" + leaves[1], 10), Quad("/" + leaves[2], 20)));
+        var padded = Material(normal: null, index: null).Concat(new byte[50 * 1024]).ToArray();
+        foreach (var leaf in leaves)
+            for (int v = 1; v <= 2; v++) b.File(Mat(v, leaf), padded);
+        var reads = new List<string>();
+        var r = Run(Pack(b), Out(), GlbLimits.Default with { MaxVariantCandidates = 1, BytesRead = (n, _) => reads.Add(n) });
+        Assert.Equal(0, r.Code);
+        int Count(string leaf) => reads.Count(n => n.EndsWith("v0001/" + leaf, StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(2, Count(leaves[0]));   // scored, then baked
+        Assert.Equal(2, Count(leaves[1]));
+        Assert.Equal(1, Count(leaves[2]));   // past the item's budget: baked only
+    }
+
+    // [AC-glb-variant-dye-3]
+    [Fact]
+    public void GlbDye_InfiniteDiffuse_NotWhite()
+    {
+        var table = Enumerable.Range(0, 32).Select(_ => new GearMaterialWriter.TableRow(
+            new Vector3(float.PositiveInfinity, 1, 1), default, default, 0, 0, 0)).ToArray();
+        var dye = new uint[32];
+        dye[0] = 0x05F00003;
+        Assert.False(GlbDye.ShouldDye(table, dye, new HashSet<int> { 0 }, namesDiffuse: false));
     }
 }

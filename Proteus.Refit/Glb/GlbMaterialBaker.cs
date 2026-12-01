@@ -65,7 +65,8 @@ internal sealed class GlbBakeBudget(GlbLimits limits)
 /// <para/>
 /// Colour: per texel, the <c>_id</c> red picks a row pair (<see cref="ContentIndexTexture.RowOf"/>, rounded, as the
 /// matcap row cut reads game ids) and its green the blend of sub-row A (255) against B (0); the two rows are lerped in
-/// linear float, multiplied by the base texture when the material has one, and converted to sRGB once. Undyed.
+/// linear float, multiplied by the base texture when the material has one, and converted to sRGB once. Undyed, unless the material
+/// is pure white and dyeable (<see cref="GlbDye"/>).
 /// </summary>
 internal static class GlbMaterialBaker
 {
@@ -352,11 +353,7 @@ internal static class GlbMaterialBaker
         return mem.ToArray();
     }
 
-    private static readonly float[] SrgbToLinear = Enumerable.Range(0, 256).Select(i =>
-    {
-        float c = i / 255f;
-        return c <= 0.04045f ? c / 12.92f : MathF.Pow((c + 0.055f) / 1.055f, 2.4f);
-    }).ToArray();
+    private static readonly float[] SrgbToLinear = Enumerable.Range(0, 256).Select(i => Linear((byte)i)).ToArray();
 
     private static float ToLinear(byte v) => SrgbToLinear[v];
 

@@ -37,6 +37,7 @@ internal sealed class GlbPackView : IDisposable
     private long inflated;
     private readonly Dictionary<string, int?> variantOf = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, long> peeked = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<(string Tag, string Leaf), SortedSet<int>>? folderIndex;
 
     /// <summary>A candidate material's bytes are read under this cap: the format's own u16 file size can't exceed it.</summary>
     private const long CandidateMaterialCap = 64 * 1024;
@@ -297,17 +298,22 @@ internal sealed class GlbPackView : IDisposable
     private static string At(string tag, int v, string leaf)
         => $"chara/{(tag[0] == 'a' ? "accessory" : "equipment")}/{tag}/material/v{v:D4}/{leaf}".ToLowerInvariant();
 
-    /// <summary>The <c>vNNNN</c> folders of <paramref name="tag"/> the pack ships <paramref name="leaf"/> in.</summary>
+    /// <summary>The <c>vNNNN</c> folders of <paramref name="tag"/> the pack ships <paramref name="leaf"/> in, from an index of
+    /// every shipped material path built once per pack (one pass over the file map, however many names a model lists).</summary>
     private SortedSet<int> Folders(string tag, string leaf)
     {
-        var found = new SortedSet<int>();
-        foreach (var path in Defaults.Files.Keys)
-            if (VariantFolder.Match(path) is { Success: true } v
-                && v.Groups["tag"].Value.Equals(tag, StringComparison.OrdinalIgnoreCase)
-                && v.Groups["leaf"].Value.Equals(leaf, StringComparison.OrdinalIgnoreCase)
-                && Ships(path) && int.TryParse(v.Groups["v"].Value, out int n))
-                found.Add(n);
-        return found;
+        if (folderIndex == null)
+        {
+            folderIndex = [];
+            foreach (var path in Defaults.Files.Keys)
+                if (VariantFolder.Match(path) is { Success: true } v && Ships(path) && int.TryParse(v.Groups["v"].Value, out int n))
+                {
+                    var key = (v.Groups["tag"].Value.ToLowerInvariant(), v.Groups["leaf"].Value.ToLowerInvariant());
+                    if (!folderIndex.TryGetValue(key, out var set)) folderIndex[key] = set = [];
+                    set.Add(n);
+                }
+        }
+        return folderIndex.TryGetValue((tag.ToLowerInvariant(), leaf.ToLowerInvariant()), out var found) ? found : [];
     }
 
     /// <summary>The default-option IMC entry's material id for the item's governing variant, when the pack writes one.</summary>
@@ -343,8 +349,10 @@ internal sealed class GlbPackView : IDisposable
         if (all.Count <= 1) return;
 
         int? imc = ImcMaterialId(model, edits);
-        var candidates = all.Take(limits.MaxVariantCandidates).ToList();
+        var candidates = all.Take(Math.Max(1, limits.MaxVariantCandidates)).ToList();
         if (imc is { } i && all.Contains(i) && !candidates.Contains(i)) candidates.Add(i);
+        // The item's whole candidate-read allowance: once spent, the rest score -1 and the choice falls to the tie rule.
+        long budget = (long)Math.Max(1, limits.MaxVariantCandidates) * CandidateMaterialCap;
 
         (int Count, long Pixels) Score(int folder)
         {
@@ -353,7 +361,10 @@ internal sealed class GlbPackView : IDisposable
             foreach (var leaf in leaves.Where(l => shippedIn[l].Contains(folder)))
             {
                 count++;
+                if (budget <= 0) { pixels -= 1; continue; }
+                long before = inflated;
                 pixels += MaterialPixels(At(model.SetTag, folder, leaf));
+                budget -= Math.Max(1, inflated - before);
             }
             return (count, pixels);
         }
@@ -366,7 +377,8 @@ internal sealed class GlbPackView : IDisposable
     /// <summary>
     /// A candidate material's decoded-texture pixels, or -1 when it can't be read (over the 64 KiB cap, unparsable).
     /// Mirrors what <see cref="GlbMaterialBaker"/> decodes: normal and diffuse always, the index map only for
-    /// character/characterscroll with a gated table. Never cached, so the losers don't stay in memory.
+    /// character/characterscroll with a gated table. Never cached, so the losers don't stay in memory; the winner's
+    /// materials are read again at bake time (at most 64 KiB each).
     /// </summary>
     private long MaterialPixels(string gamePath)
     {
