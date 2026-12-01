@@ -159,6 +159,14 @@ internal static class LocalData
     /// read.</summary>
     internal const string NeolitheMod = Mods + ":Neolithe [ALL IN ONE]";
 
+    /// <summary>"Starlight Tunic TF3 L", installed: a gen3 top whose own skin mesh carries a sculpted bust, made on the
+    /// [Cry] AB Body's FreyjaAF Large (plan skin-swap-feet-only). Only ever read.</summary>
+    internal const string StarlightTunicMod = Mods + ":Starlight Tunic TF3 L";
+
+    /// <summary>"[Cry] AB Body [Body][DT] v2.0.9", installed: a gen3 body with the FreyjaAF sizes, the Starlight Tunic's
+    /// made-on body. Only ever read.</summary>
+    internal const string CryAbBodyMod = Mods + ":[Cry] AB Body [Body][DT] v2.0.9";
+
     /// <summary>"Slay Ride", installed: a strapless bodice with a fur trim of alpha cards rooted in the chest, made on
     /// Neolithe SFW Almond XS — the layer order sank its bodice into Rue+'s bigger breasts. Only ever read.</summary>
     internal const string SlayRideMod = Mods + ":Slay Ride";

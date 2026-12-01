@@ -43,6 +43,8 @@ internal static class Program
                       [--piercings]   (bring the new body's piercings in with its skin; nails always come)
                       [--keep-default]   (keep the shape of the pieces the Studio ticks by default)
                       [--no-push] [--tune <knob>,...]
+                      (--slot defaults to _top; a shoe needs --slot _sho to keep a posed foot's skin whole,
+                       the whole-mesh rule only feet keep. --tune NoLooseSkinSwap gives every garment that rule)
         Proteus.Refit --glb <pack.pmp> --out <file.glb> [--race cNNNN] [--max-texture N]
                       (one pack as a self-contained .glb for solona.art's viewer: the default options' garment,
                        bind pose, undyed colours (a default dye on pure-white dyeable materials), the pack's own
@@ -1216,6 +1218,7 @@ internal static class Program
                     "NoOpenEdgeFit" => tuning with { NoOpenEdgeFit = true },
                     "NoCrotchEase" => tuning with { NoCrotchEase = true },
                     "NoBulge" => tuning with { NoBulge = true },
+                    "NoLooseSkinSwap" => tuning with { NoLooseSkinSwap = true },
                     _ => throw new UsageException($"Unknown --tune knob \"{knob}\"."),
                 };
             // The passes that explain themselves, on stderr: stdout is the JSON report.

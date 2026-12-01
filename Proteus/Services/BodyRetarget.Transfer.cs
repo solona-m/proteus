@@ -278,14 +278,23 @@ internal static partial class BodyRetarget
         /// </summary>
         /// <param name="distance">How far <paramref name="p"/> was from the source body.</param>
         public bool TryLand(Vector3 p, float maxDistance, out Vector3 landing, out float distance)
+            => TryLand(p, maxDistance, out landing, out distance, out _);
+
+        /// <inheritdoc cref="TryLand(Vector3, float, out Vector3, out float)"/>
+        /// <param name="slot">Which pair's body it landed on, as an index into the pairs the source was built from.</param>
+        /// <param name="side">The side of the body the point belongs to (see <see cref="TryNearest"/>): the other side's
+        /// skin is never landed on. 0 lands on any skin, exactly as the overload without it.</param>
+        public bool TryLand(Vector3 p, float maxDistance, out Vector3 landing, out float distance, out int slot, int side = 0)
         {
             landing = default;
             distance = 0f;
+            slot = -1;
             bool found = false;
             float best = maxDistance;
-            foreach (var (surface, field, _, _) in slots)
+            for (int s = 0; s < slots.Length; s++)
             {
-                if (!surface.Nearest(p, best, out var hit)) continue;
+                var (surface, field, _, sides) = slots[s];
+                if (!surface.Nearest(p, best, out var hit, side != 0 ? sides : null, -side)) continue;
                 var sum = Vector3.Zero;
                 float weight = 0f;
                 int present = 0;
@@ -297,6 +306,7 @@ internal static partial class BodyRetarget
                 best = hit.Distance;
                 distance = hit.Distance;
                 landing = hit.Point + (present == 3 ? sum : sum / weight);
+                slot = s;
                 found = true;
             }
             return found;

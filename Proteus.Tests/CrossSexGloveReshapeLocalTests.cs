@@ -228,7 +228,7 @@ public class CrossSexGloveReshapeLocalTests(HalonesMensSizeSet run, ITestOutputH
         var (chest, hands) = Pairs(key, r);
         // One swapped-mesh set over the pairs as the rebuild sees them (the hands swapping): it holds the glove's skin mesh,
         // and the rebuild took out exactly that skin.
-        var swapped = BodyRetarget.SwappedSkinMeshes(garment, [chest, hands with { ShapeOnly = false }]);
+        var swapped = BodyRetarget.SwappedSkinMeshes(garment, [chest, hands with { ShapeOnly = false }], feetRule: true);
         var skinMeshes = garment.Parts.Where(p => p.Island < 0 && SecondSkinWriter.IsBodySkinMaterial(p.Material))
                                       .Select(p => p.Mesh).ToHashSet();
         Assert.Subset(swapped, skinMeshes);

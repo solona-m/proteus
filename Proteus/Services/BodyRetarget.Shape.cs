@@ -101,6 +101,8 @@ internal static partial class BodyRetarget
     /// <param name="GenitalSwitchFault">Tests only: make the switched rebuild fail, to drive its fallback.</param>
     /// <param name="NoLostBoneMoves">Leave cloth on a bust bone the new body does not weight, as builds before
     /// yas-version-bust did (see <see cref="MoveLostBustBones"/>).</param>
+    /// <param name="NoLooseSkinSwap">Judge and lay every skin mesh by the whole-mesh rule, as builds before
+    /// skin-swap-feet-only did (see <see cref="SwappedSkinMeshes"/>).</param>
     internal sealed record Tuning(bool NoFollow = false, bool NoOwnSkinWeights = false,
                                   float OwnSkinReach = OwnSkinReachDefault, float CopyReach = CopyReachDefault,
                                   float CopyTolerance = CopyToleranceDefault, bool NoGiveUp = false,
@@ -121,7 +123,8 @@ internal static partial class BodyRetarget
                                   bool BulgeFault = false, bool BulgeForceGuard = false, bool NoLayerFloor = false,
                                   bool NoCoarseSag = false, bool NoPressedSkinCut = false, bool NoKneeStandoff = false,
                                   bool NoGenitalSwitches = false, bool NoHoleRestitch = false,
-                                  SwitchFault GenitalSwitchFault = SwitchFault.None, bool NoLostBoneMoves = false);
+                                  SwitchFault GenitalSwitchFault = SwitchFault.None, bool NoLostBoneMoves = false,
+                                  bool NoLooseSkinSwap = false);
 
     /// <summary>Where the tests make the genital switches fail (see <see cref="Tuning.GenitalSwitchFault"/>).</summary>
     internal enum SwitchFault
@@ -159,6 +162,10 @@ internal static partial class BodyRetarget
     /// correction fades out smoothly.</summary>
     internal const float FollowReach = 0.03f;
 
+    /// <summary>How far under its skin cloth may sit and still count as welded to it (0.5 mm), for
+    /// <see cref="FollowLaidSkin"/>'s rule for skin laid whole.</summary>
+    internal const float WeldedGap = 0.0005f;
+
     /// <summary>
     /// With the garment's skin being swapped for the body's, carry the cloth out with it wherever the author had pressed
     /// that skin in.
@@ -183,9 +190,14 @@ internal static partial class BodyRetarget
     /// <param name="held">Skin vertices kept where the author put them — a shoe's own foot — or null. Cloth whose nearest
     /// skin is one of them is left alone: its gap was measured from that foot, and the new bodies drawn here are only
     /// the legs, so asking for the same gap from them pulled an ankle strap toward the shin.</param>
+    /// <param name="wholeSkin">Per garment vertex, whether its skin mesh was laid onto the new body whole (see
+    /// <see cref="ConfirmWholeLay"/>), or null for none. Cloth welded to such skin (within <see cref="WeldedGap"/> of it)
+    /// is put back at <see cref="Clearance"/> rather than only let out: that skin can move in by up to
+    /// <see cref="SwapOverReach"/>, and a cloth rim welded to it (a gap of 0) was left standing 15 mm off the new skin.
+    /// Cloth tucked further under it keeps the let-out rule.</param>
     /// <returns>How many cloth nodes were moved.</returns>
     private static int FollowLaidSkin(ModelParts garment, Sets sets, Vec3[] carried, Vec3[] nodeDelta, bool[] snapped,
-                                      IReadOnlyList<SlotPair> pairs, IReadOnlySet<int>? held = null)
+                                      IReadOnlyList<SlotPair> pairs, IReadOnlySet<int>? held = null, bool[]? wholeSkin = null)
     {
         var own = new BodySurface(garment, BodySurface.CellFor(MeanEdgeOf(garment)));
         if (own.IsEmpty) return 0;
@@ -216,7 +228,11 @@ internal static partial class BodyRetarget
             if (w <= 0f) continue;
 
             float authoredGap = Vector3.Dot(p - hit.Point, hit.Normal);
-            if (authoredGap <= 0f)
+            // Cloth WELDED to skin laid whole (on it, to the weld's tolerance) is put back at Clearance like cloth outside it;
+            // cloth tucked under it keeps the let-out rule, as everywhere.
+            bool weldedToWhole = wholeSkin != null && authoredGap > -WeldedGap
+                                 && (wholeSkin[hit.A] || wholeSkin[hit.B] || wholeSkin[hit.C]);
+            if (authoredGap <= 0f && !weldedToWhole)
             {
                 // Tucked under its skin by the author: only ever let out, by the skin's own move, as before.
                 if (along > 0f) add.Add((n, hit.Normal * (along * w)));
