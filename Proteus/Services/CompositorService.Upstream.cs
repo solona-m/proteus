@@ -219,6 +219,23 @@ public partial class CompositorService
         return (null, true);
     }
 
+    /// <summary>How <see cref="ResolveUpstreamCore"/> logs a masked answer (#147).</summary>
+    internal enum MaskedLog { None, BookkeepingDebug, AwaitingGameDataDebug, Warning }
+
+    /// <summary>
+    /// How a masked answer is logged: nothing when it is no warning case (Penumbra returned null, or
+    /// <see cref="MaskedAnswer"/> is quiet); Debug for a bookkeeping record; Debug for a texture whose last prime
+    /// answered game data with nothing named behind it, not yet settled (#147: the next prime decides, #70); else the
+    /// Warning.
+    /// </summary>
+    /// <param name="awaitingGameDataSettle">The path carries the <see cref="_texGameDataSeen"/> mark.</param>
+    internal static MaskedLog MaskedAnswerLog(bool resolvedToOwn, bool warn, bool bookkeeping, bool awaitingGameDataSettle)
+    {
+        if (!resolvedToOwn || !warn) return MaskedLog.None;
+        if (bookkeeping) return MaskedLog.BookkeepingDebug;
+        return awaitingGameDataSettle ? MaskedLog.AwaitingGameDataDebug : MaskedLog.Warning;
+    }
+
     /// <summary>
     /// Whether something we remember for a body path names a real mod file: the remembered disk or the kept copy's
     /// recorded source, under the Penumbra mods root, still there. A game path (what the shell remembers for a vanilla
@@ -325,13 +342,20 @@ public partial class CompositorService
             return upstream;
         }
 
-        if (disk != null && warn)
+        switch (MaskedAnswerLog(disk != null, warn, bookkeeping, _texGameDataSeen.ContainsKey(gamePath)))
         {
-            if (bookkeeping)
+            case MaskedLog.BookkeepingDebug:
                 log.Debug("[Proteus] {0} resolves to our own output and no upstream is known yet (recorded later)", gamePath);
-            else
+                break;
+            case MaskedLog.AwaitingGameDataDebug:
+                // Game data with nothing named behind it, between its two primes (#70): not a fault (#147).
+                log.Debug("[Proteus] {0} answered game data on its last prime (no mod file named), not yet settled "
+                        + "— reading game data; the next prime decides (#70, #147)", gamePath);
+                break;
+            case MaskedLog.Warning:
                 log.Warning("[Proteus] ResolvePlayer returned our own managed file for {0} and no upstream is "
                           + "known — falling back to game data", gamePath);
+                break;
         }
         return null;
     }
@@ -500,7 +524,8 @@ public partial class CompositorService
     /// <summary>
     /// Textures whose last prime answered game data with no mod file behind them (#70): the next such answer settles
     /// them as game data. Any other answer drops the mark, a settle consumes it, and <see cref="InvalidateUpstreamCache"/>
-    /// clears every mark, so each settle after a change takes two fresh game-data primes.
+    /// clears every mark, so each settle after a change takes two fresh game-data primes. <see cref="ResolveUpstreamCore"/>
+    /// also reads it, to log that composite's game-data read at Debug, not as a Warning (#147).
     /// </summary>
     private readonly ConcurrentDictionary<string, byte> _texGameDataSeen = new(StringComparer.OrdinalIgnoreCase);
 
