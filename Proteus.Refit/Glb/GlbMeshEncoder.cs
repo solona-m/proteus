@@ -12,25 +12,41 @@ namespace Proteus.Refit.Glb;
 internal readonly record struct GlbCorner(Vector3 P, Vector3 N, Vector2 T);
 
 /// <summary>
-/// The garment's triangles grouped by material (content-equal builders share a group), in first-use order: what to
-/// store, filled by <see cref="GlbSceneWriter"/> and written by <see cref="GlbMeshEncoder"/>.
+/// The garment's triangles grouped by material and gear item (content-equal builders on the same item share a group;
+/// on two items they are two groups, KAN-42), in first-use order: what to store, filled by <see cref="GlbSceneWriter"/>
+/// and written by <see cref="GlbMeshEncoder"/>.
 /// </summary>
 internal sealed class GlbGeometry
 {
-    private readonly Dictionary<MaterialBuilder, int> index = new(MaterialBuilder.ContentComparer);
+    private readonly Dictionary<(MaterialBuilder Material, GlbGearItem? Item), int> index = new(GroupKey.Comparer);
 
-    public List<(MaterialBuilder Material, List<GlbCorner> Corners)> Groups { get; } = [];
+    public List<(MaterialBuilder Material, GlbGearItem? Item, List<GlbCorner> Corners)> Groups { get; } = [];
 
-    /// <summary>The corner list of <paramref name="material"/>'s group (created on first use): looked up once per piece,
-    /// since a content-equal lookup hashes the whole material.</summary>
-    public List<GlbCorner> For(MaterialBuilder material)
+    /// <summary>The corner list of (<paramref name="material"/>, <paramref name="item"/>)'s group (created on first use):
+    /// looked up once per piece, since a content-equal lookup hashes the whole material.</summary>
+    public List<GlbCorner> For(MaterialBuilder material, GlbGearItem? item)
     {
-        if (!index.TryGetValue(material, out int i))
+        if (!index.TryGetValue((material, item), out int i))
         {
-            index[material] = i = Groups.Count;
-            Groups.Add((material, []));
+            index[(material, item)] = i = Groups.Count;
+            Groups.Add((material, item, []));
         }
         return Groups[i].Corners;
+    }
+}
+
+/// <summary>A (material, item) key: the material by content, the item by value.</summary>
+internal static class GroupKey
+{
+    public static readonly IEqualityComparer<(MaterialBuilder Material, GlbGearItem? Item)> Comparer = new KeyComparer();
+
+    private sealed class KeyComparer : IEqualityComparer<(MaterialBuilder Material, GlbGearItem? Item)>
+    {
+        public bool Equals((MaterialBuilder Material, GlbGearItem? Item) x, (MaterialBuilder Material, GlbGearItem? Item) y)
+            => Equals(x.Item, y.Item) && MaterialBuilder.ContentComparer.Equals(x.Material, y.Material);
+
+        public int GetHashCode((MaterialBuilder Material, GlbGearItem? Item) k)
+            => HashCode.Combine(MaterialBuilder.ContentComparer.GetHashCode(k.Material), k.Item);
     }
 }
 
@@ -63,7 +79,7 @@ internal static class GlbMeshEncoder
     /// The geometry into <paramref name="root"/>: one scene, one node, one mesh. Returns POSITION min/max by accessor
     /// index: raw integers when quantized, metres otherwise. <paramref name="floatGeometry"/> (a test seam) stores
     /// every attribute as float32 and every index as uint32, through the same grouping, order and chunking.
-    /// <paramref name="groupMaterial"/> gets each geometry group's glTF material index.
+    /// <paramref name="groupMaterial"/> gets each geometry group's glTF material index (one material per group).
     /// </summary>
     public static Dictionary<int, (double[] Min, double[] Max)> Write(ModelRoot root, GlbGeometry geometry, bool floatGeometry,
                                                                       out int[] groupMaterial)
@@ -72,7 +88,7 @@ internal static class GlbMeshEncoder
         int group = 0;
         var bounds = new Dictionary<int, (double[] Min, double[] Max)>();
         double[] lo = [double.MaxValue, double.MaxValue, double.MaxValue], hi = [double.MinValue, double.MinValue, double.MinValue];
-        foreach (var (_, corners) in geometry.Groups)
+        foreach (var (_, _, corners) in geometry.Groups)
             foreach (var c in corners)
                 for (int k = 0; k < 3; k++)
                 {
@@ -86,11 +102,11 @@ internal static class GlbMeshEncoder
         float s = (float)sD;
 
         var mesh = root.CreateMesh();
-        var materials = new Dictionary<MaterialBuilder, Material>(MaterialBuilder.ContentComparer);
-        foreach (var (builder, corners) in geometry.Groups)
+        // One glTF material per group: groups are already distinct by (content, item), and two items' content-equal
+        // materials must stay two materials so each can be dyed alone (their images are still shared through UseImage).
+        foreach (var (builder, _, corners) in geometry.Groups)
         {
-            if (!materials.TryGetValue(builder, out var material))
-                materials[builder] = material = root.CreateMaterial(builder);
+            var material = root.CreateMaterial(builder);
             groupMaterial[group++] = material.LogicalIndex;
             var uvKind = floatGeometry ? UvKind.Float : Classify(corners);
             var layout = new Layout(quantize, uvKind, floatGeometry);

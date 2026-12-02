@@ -12,11 +12,12 @@ using SharpGLTF.Memory;
 namespace Proteus.Refit.Glb;
 
 /// <summary>
-/// The chosen models' LOD0 geometry, in bind pose, with one glTF material per pack material: positions, normals and
+/// The chosen models' LOD0 geometry, in bind pose, with one glTF material per pack material and gear item: positions, normals and
 /// the first UV set only (no joints, weights, morphs or vertex colours). This stage decides what to draw; how it is
 /// stored (quantized attributes, 16-bit indices) is <see cref="GlbMeshEncoder"/>'s. Every name and extra is stripped
 /// afterwards, whatever the toolkit filled in, and the generator is a neutral string. A dyeable material also gets its
-/// <c>SOLONA_dye</c> rest and mask images, listed in the root extension (<see cref="GlbDyeExtension"/>).
+/// <c>SOLONA_dye</c> rest and mask images, listed in the root extension (<see cref="GlbDyeExtension"/>) with the gear item
+/// (<see cref="GlbGearItem"/>) that drew it, so the site can dye each item on its own (KAN-42).
 /// </summary>
 internal static class GlbSceneWriter
 {
@@ -25,7 +26,7 @@ internal static class GlbSceneWriter
     private readonly record struct TriangleKey(string Material, Vector3 A, Vector3 B, Vector3 C);
 
     /// <summary>
-    /// A glTF material's dye, from the first pack material that drew triangles on it. A content-equal builder (same maps
+    /// A (glTF material, gear item)'s dye, from the first pack material that drew triangles on it. A content-equal builder (same maps
     /// and factors) whose dye differs, or that has none, marks it <see cref="Conflict"/>: no entry, since a mask must never
     /// tint another material's triangles.
     /// </summary>
@@ -49,7 +50,7 @@ internal static class GlbSceneWriter
         var edits = ContentImcEdits.From(view.Contents);
         var attributeGroups = ContentImportService.AttributeGroups(view.Contents);
         var budget = new GlbBakeBudget(limits, dye);
-        var slots = new Dictionary<MaterialBuilder, DyeSlot>(MaterialBuilder.ContentComparer);
+        var slots = new Dictionary<(MaterialBuilder Material, GlbGearItem? Item), DyeSlot>(GroupKey.Comparer);
         var baked = new Dictionary<string, BakedMaterial>(StringComparer.OrdinalIgnoreCase);
         var builders = new Dictionary<BakedMaterial, MaterialBuilder>(ReferenceEqualityComparer.Instance);
         var geometry = new GlbGeometry();
@@ -58,6 +59,7 @@ internal static class GlbSceneWriter
         for (int index = 0; index < view.Models.Count; index++)
         {
             var model = view.Models[index];
+            var item = GlbGearItem.Of(model);
             if (view.ReadGameFile(model.GamePath, keep: false) is not { } mdl) continue;
             try
             {
@@ -80,7 +82,7 @@ internal static class GlbSceneWriter
                         string key = path ?? "\0" + name;
                         if (!baked.TryGetValue(key, out material))
                             baked[key] = material = GlbMaterialBaker.Bake(path, p => view.ReadGameFile(p), loader, data, budget,
-                                                                          maxTexture, limits);
+                                                                          maxTexture, limits, item);
                     }
                     if (!SecondSkinWriter.TryReadLod0Geometry(mdl, out var pos, out var uv, out var tri, out _, out var nrm,
                                                                skinOnly: false, keepMaterial: n => n == name,
@@ -88,10 +90,16 @@ internal static class GlbSceneWriter
                         continue;
                     if (!builders.TryGetValue(material, out var builder))
                         builders[material] = builder = ToBuilder(material);
-                    int added = Emit(geometry, builder, name, pos, uv, tri, nrm, genital);
+                    int added = Emit(geometry, builder, item, name, pos, uv, tri, nrm, genital);
                     if (added > 0)
                     {
-                        if (!slots.TryGetValue(builder, out var slot)) slots[builder] = new DyeSlot(material.Dye);
+                        // An item's dye is charged where its (material, item) slot is first made: the item that baked it
+                        // was charged at bake time (a free hit here); another item drawing the same bake is charged now,
+                        // and refused it gets no dye, so its triangles show the undyed bake with no entry. A refused slot
+                        // may later also be marked Conflict by the check below; harmless, it still gives no entry.
+                        if (!slots.TryGetValue((builder, item), out var slot))
+                            slots[(builder, item)] = new DyeSlot(material.Dye is { } d && budget.TakeDyeTexels(d.ChargeKey, d.Texels, item)
+                                                                     ? d : null);
                         else if (!(slot.Dye == null ? material.Dye == null : slot.Dye.SameAs(material.Dye))) slot.Conflict = true;
                     }
                     emitted += added;
@@ -117,13 +125,14 @@ internal static class GlbSceneWriter
         var entries = new List<GlbDyeEntry>();
         for (int g = 0; g < geometry.Groups.Count; g++)
         {
-            if (!slots.TryGetValue(geometry.Groups[g].Material, out var slot) || slot.Conflict || slot.Dye is not { } maps)
+            var group = geometry.Groups[g];
+            if (!slots.TryGetValue((group.Material, group.Item), out var slot) || slot.Conflict || slot.Dye is not { } maps)
                 continue;
             var rest = gltf.CreateImage();
             rest.Content = new MemoryImage(maps.Rest);
             var mask = gltf.CreateImage();
             mask.Content = new MemoryImage(maps.Mask);
-            entries.Add(new GlbDyeEntry(groupMaterial[g], rest.LogicalIndex, mask.LogicalIndex, maps.Channels));
+            entries.Add(new GlbDyeEntry(groupMaterial[g], rest.LogicalIndex, mask.LogicalIndex, maps.Channels, group.Item));
         }
 
         Scrub(gltf);
@@ -184,8 +193,8 @@ internal static class GlbSceneWriter
     /// rebuilt from the faces, and the winding flipped when fewer than half the faces agree with the stored normals.
     /// Returns how many triangles were added.
     /// </summary>
-    private static int Emit(GlbGeometry geometry, MaterialBuilder builder, string material, float[] pos, float[] uv, int[] tri,
-                            float[] nrm, HashSet<TriangleKey> genital)
+    private static int Emit(GlbGeometry geometry, MaterialBuilder builder, GlbGearItem? item, string material, float[] pos,
+                            float[] uv, int[] tri, float[] nrm, HashSet<TriangleKey> genital)
     {
         Vector3 P(int v) => new(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]);
         Vector2 T(int v) => new(uv[v * 2], uv[v * 2 + 1]);
@@ -224,7 +233,7 @@ internal static class GlbSceneWriter
         bool flip = agree * 2 < kept.Count;
 
         GlbCorner V(int v) => new(P(v), normals[v], T(v));
-        var corners = geometry.For(builder);
+        var corners = geometry.For(builder, item);
         foreach (var (a, b, c, _) in kept)
         {
             corners.Add(V(a));

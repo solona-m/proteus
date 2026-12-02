@@ -232,11 +232,13 @@ public sealed partial class GlbExportTests
 
     private const string DwnModel = "chara/equipment/e9001/model/c0201e9001_dwn.mdl";
 
-    /// <summary>One material over two models (top and legs) with <paramref name="total"/> unique vertices.</summary>
+    /// <summary>
+    /// One material over two meshes of one model with <paramref name="total"/> unique vertices: one geometry group (two
+    /// models would be two groups since KAN-42, one per gear item).
+    /// </summary>
     private static GlbPackBuilder BigPiece(int total)
         => new GlbPackBuilder()
-            .File(TopModel, Model(Strip(TopMaterial, 32768, 0)))
-            .File(DwnModel, Model(Strip(TopMaterial, total - 32768, 0.5f)))
+            .File(TopModel, Model(Strip(TopMaterial, 32768, 0), Strip(TopMaterial, total - 32768, 0.5f)))
             .File(TopMaterialPath, Material(normal: null, index: null, rows: RedRow));
 
     // [AC-glb-quantize-4] [EDGE-glb-quantize-3] [EDGE-glb-quantize-4] [EDGE-glb-quantize-5] [EDGE-glb-quantize-13]

@@ -59,8 +59,8 @@ internal sealed record GlbLimits
     public long MaxDecodedPixels { get; init; } = 256L * 1024 * 1024;
 
     /// <summary>
-    /// Most decoded dye-picture texels one model may carry (rest + mask, plus the base of a two-channel material), each
-    /// distinct material charged once. Must equal solona-art's <c>DYE_TEXELS</c> (scripts/models.py, static/js/site.js;
+    /// Most decoded dye-picture texels one model may carry (rest + mask, plus the base of a two-channel material), charged
+    /// once per (distinct material content, gear item) (KAN-42). Must equal solona-art's <c>DYE_TEXELS</c> (scripts/models.py, static/js/site.js;
     /// ADR 0004): past it the site refuses the whole file, so materials past it here export without dye instead.
     /// </summary>
     public long MaxDyeTexels { get; init; } = 4L * 2048 * 2048;

@@ -60,10 +60,13 @@ internal sealed class GlbBakeBudget(GlbLimits limits, bool dye = true)
     public bool Dye => dye;
 
     /// <summary>
-    /// Distinct dyeable material contents refused for the dye budget. It can over-count one that never draws a triangle
-    /// (no geometry, or a model that fails to read): harmless, since it only feeds the stderr suggestion.
+    /// Distinct (dyeable material content, gear item) pairs refused for the dye budget. It can over-count one that never
+    /// draws a triangle (no geometry, or a model that fails to read): harmless, since it only feeds the stderr suggestion.
     /// </summary>
     public int DyeLeftOut { get; private set; }
+
+    /// <summary>The key a material's dye pictures are charged under: the SHA-256 of its .mtrl bytes, as hex.</summary>
+    public static string ChargeKey(byte[] mtrl) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(mtrl));
 
     public bool TakeMaterial() => ++Materials <= limits.MaxMaterials;
 
@@ -75,14 +78,16 @@ internal sealed class GlbBakeBudget(GlbLimits limits, bool dye = true)
     }
 
     /// <summary>
-    /// Dye pictures of <paramref name="texels"/> for the material whose .mtrl bytes are <paramref name="mtrl"/>, granted
-    /// while the run's total stays within the cap, in bake order. Charged once per identical content (SHA-256 of the
-    /// bytes): texture paths inside a .mtrl resolve the same way for the whole run, so a byte-identical copy at another
-    /// path bakes identically and gets the same verdict, granted or refused, without a second charge.
+    /// Dye pictures of <paramref name="texels"/> for the material whose content key is <paramref name="chargeKey"/>
+    /// (<see cref="ChargeKey"/>) on gear item <paramref name="item"/>, granted while the run's total stays within the cap,
+    /// first come first served. Charged once per (identical content, item): texture paths inside a .mtrl resolve the same
+    /// way for the whole run, so a byte-identical copy at another path on the same item bakes identically and gets the
+    /// same verdict, granted or refused, without a second charge. The same content on another item is a second charge,
+    /// since the site gets a second entry with its own pictures for it (KAN-42).
     /// </summary>
-    public bool TakeDyeTexels(byte[] mtrl, long texels)
+    public bool TakeDyeTexels(string chargeKey, long texels, GlbGearItem? item)
     {
-        string key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(mtrl));
+        string key = chargeKey + "|" + (item == null ? "" : item.Slot + item.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
         if (dyeVerdicts.TryGetValue(key, out bool known)) return known;
         bool granted = DyeTexels + texels <= limits.MaxDyeTexels;
         if (granted) DyeTexels += texels;
@@ -148,10 +153,12 @@ internal static class GlbMaterialBaker
 
     /// <summary>
     /// Bake the material at <paramref name="gamePath"/> (null: no gear material). Only <paramref name="readPackFile"/>
-    /// is read from; a parse failure of the listed kinds falls back, anything else propagates (exit 1).
+    /// is read from; a parse failure of the listed kinds falls back, anything else propagates (exit 1). Its dye pictures
+    /// are charged to <paramref name="item"/>, the gear item of the piece that triggered the bake (KAN-42).
     /// </summary>
     public static BakedMaterial Bake(string? gamePath, Func<string, byte[]?> readPackFile, TextureLoader loader,
-                                     IDataManager data, GlbBakeBudget budget, int maxTexture, GlbLimits limits)
+                                     IDataManager data, GlbBakeBudget budget, int maxTexture, GlbLimits limits,
+                                     GlbGearItem? item = null)
     {
         if (limits.TouchGameData)
             try { data.FileExists("chara/common/texture/white.tex"); } catch (InvalidOperationException) { }
@@ -163,7 +170,7 @@ internal static class GlbMaterialBaker
             if (string.Equals(CharacterShaderUpgrade.ShaderOf(mtrl), Skin, StringComparison.OrdinalIgnoreCase))
                 return BakedMaterial.Mannequin;
             if (!budget.TakeMaterial()) return BakedMaterial.Fallback;
-            return BakeMaterial(mtrl, readPackFile, loader, budget, maxTexture, limits) ?? BakedMaterial.Fallback;
+            return BakeMaterial(mtrl, readPackFile, loader, budget, maxTexture, limits, item) ?? BakedMaterial.Fallback;
         }
         catch (Exception ex) when (ex is IndexOutOfRangeException or ArgumentException or InvalidDataException
                                       or EndOfStreamException or OverflowException or FormatException)
@@ -175,7 +182,7 @@ internal static class GlbMaterialBaker
     private sealed record Texture(byte[] Rgba, int Width, int Height);
 
     private static BakedMaterial? BakeMaterial(byte[] mtrl, Func<string, byte[]?> readPackFile, TextureLoader loader,
-                                               GlbBakeBudget budget, int maxTexture, GlbLimits limits)
+                                               GlbBakeBudget budget, int maxTexture, GlbLimits limits, GlbGearItem? item)
     {
         if (MatcapMaterial.ReadHeader(mtrl) is not { } header) return null;
         string shader = header.Shader.ToLowerInvariant();
@@ -246,7 +253,8 @@ internal static class GlbMaterialBaker
         var dyeRows = legacy && id == null ? null : GearMaterialWriter.ReadDyeRows(mtrl);
         var sampled = dyeRows != null ? GlbDye.SampledRows(id, pixels) : null;
         var channels = budget.Dye && textured && dyeRows != null ? GlbDye.Channels(dyeRows, sampled!) : [];
-        var dyeMask = channels.Count > 0 && budget.TakeDyeTexels(mtrl, (long)pixels * (channels.Count == 2 ? 3 : 2))
+        long dyeTexels = (long)pixels * (channels.Count == 2 ? 3 : 2);
+        var dyeMask = channels.Count > 0 && budget.TakeDyeTexels(GlbBakeBudget.ChargeKey(mtrl), dyeTexels, item)
             ? new GlbDyeMask(pixels) : null;
         if (dyeMask == null && dyeRows != null && GlbDye.ShouldDye(table, dyeRows, sampled!, paths.Diffuse != null))
             table = GlbDye.Apply(table, dyeRows);
@@ -302,7 +310,7 @@ internal static class GlbMaterialBaker
             if (dyeMask != null)
             {
                 dyeMask.SetAlpha(rgba);
-                dyeMaps = dyeMask.Encode(size, alpha == GlbAlpha.Opaque, channels);
+                dyeMaps = dyeMask.Encode(size, alpha == GlbAlpha.Opaque, channels, GlbBakeBudget.ChargeKey(mtrl), dyeTexels);
             }
         }
         else baseFactor = new Vector4(Unit(baseLinear[0].X), Unit(baseLinear[0].Y), Unit(baseLinear[0].Z), 1f);

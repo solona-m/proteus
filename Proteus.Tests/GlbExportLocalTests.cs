@@ -770,7 +770,7 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
         Assert.True(print > 0 && printWhite * 10 >= print * 9, $"print {printWhite}/{print}");
     }
 
-    // [AC-kan-41-glb-dye-masks-6] [AC-kan-41-glb-dye-masks-9]
+    // [AC-kan-41-glb-dye-masks-6] [AC-kan-41-glb-dye-masks-9] [AC-kan-42-dye-per-item-6]
     [LocalDataFact(LocalData.SolonaArt, LocalData.FireworksPack)]
     public void GlbLocal_SolonaArt_AcceptsDye()
     {
@@ -821,5 +821,45 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
             checkedPacks++;
         }
         Assert.True(checkedPacks > 0, "no local site pack carries dye");
+    }
+
+    // [AC-kan-42-dye-per-item-8] [AC-kan-42-dye-per-item-1] [EDGE-kan-42-dye-per-item-19] [EDGE-kan-42-dye-per-item-27]
+    [LocalDataFact(LocalData.ChenillePack, LocalData.SolonaArt)]
+    public void GlbLocal_Chenille_ItemsAndBudget()
+    {
+        // At 1024 all four dyeable materials fit the budget, tagged with their two items, and solona-art accepts them.
+        var small = Export(LocalData.ChenillePack, "--max-texture", "1024");
+        Assert.Equal(0, small.Code);
+        Assert.Equal("", small.Stderr);
+        var entries = GlbDyeReference.Check(small.Glb);
+        Assert.Equal(4, entries.Count);
+        Assert.Equal([("dwn", 6198), ("dwn", 6198), ("top", 6197), ("top", 6197)], entries.Select(e => e.Item!.Value).Order());
+        foreach (var slot in new[] { "top", "dwn" })
+            Assert.Equal(new[] { 0, 1 }, entries.Where(e => e.Item!.Value.Slot == slot).SelectMany(e => e.Channels).Order());
+
+        const string code = "import sys; sys.path.insert(0, sys.argv[1]); import models; "
+                          + "out, s = models.convert(open(sys.argv[2], 'rb').read(), []); print(s['dye'], s['dye_items'])";
+        string root = LocalData.Path(LocalData.SolonaArt);
+        var psi = new System.Diagnostics.ProcessStartInfo("python")
+        {
+            WorkingDirectory = root, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
+        };
+        foreach (var a in new[] { "-E", "-P", "-c", code, Path.Combine(root, "scripts"), small.Out }) psi.ArgumentList.Add(a);
+        using (var py = System.Diagnostics.Process.Start(psi)!)
+        {
+            var err = py.StandardError.ReadToEndAsync();
+            string stdout = py.StandardOutput.ReadToEnd();
+            py.WaitForExit();
+            Assert.True(py.ExitCode == 0, err.Result);
+            Assert.Equal("4 2", stdout.Trim());
+        }
+
+        // At full size the budget runs out, and bake order (dwn before top) decides: every kept entry is the skirt's.
+        var full = Export(LocalData.ChenillePack);
+        Assert.Equal(0, full.Code);
+        Assert.Contains("left out over the dye budget", full.Stderr);
+        var kept = GlbDyeReference.Check(full.Glb);
+        Assert.NotEmpty(kept);
+        Assert.All(kept, e => Assert.Equal("dwn", e.Item!.Value.Slot));
     }
 }

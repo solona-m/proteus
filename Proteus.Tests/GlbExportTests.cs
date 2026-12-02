@@ -527,18 +527,6 @@ public sealed partial class GlbExportTests : IDisposable
         Assert.Equal(4, r.Glb.TriangleCount);
     }
 
-    // [EDGE-glb-export-19]
-    [Fact]
-    public void Glb_SharedMaterial_OneMaterialOneImageSet()
-    {
-        var b = Coloured().File("chara/equipment/e9001/model/c0201e9001_dwn.mdl", Model(Quad(TopMaterial, 10)));
-        var r = Run(Pack(b), Out());
-        Assert.Single(r.Glb.Materials);
-        int images = r.Glb.ImageCount;
-        var single = Run(Pack(Coloured(), "one.pmp"), Out("one.glb")).Glb.ImageCount;
-        Assert.Equal(single, images);
-    }
-
     // [EDGE-glb-export-20]
     [Theory]
     [InlineData(3, 3)]

@@ -81,6 +81,11 @@ internal static class LocalData
     /// solona-art's <c>out/fireworks/</c> pack in the <see cref="ModPacks"/> folder.</summary>
     internal const string FireworksPack = ModPacks + ":Fireworks - by Solona.pmp";
 
+    /// <summary>Solona's "Chenille": a top (e6197, two dyeable materials) and a skirt (e6198, two more), the dye picker's
+    /// two-item case (KAN-42): at 2048 the four exceed the dye budget, at 1024 they fit. A copy of solona-art's
+    /// <c>out/chenille/</c> pack in the <see cref="ModPacks"/> folder.</summary>
+    internal const string ChenillePack = ModPacks + ":Chenille - by Solona.pmp";
+
     /// <summary>Solona's "Frayed": a solid sweater on a transparency-flagged character.shpk material whose frayed cut edges
     /// are soft (in-between alpha along the cuts, no sheer region): the glb exporter's MASK-not-BLEND case (#158 QA).</summary>
     internal const string FrayedPack = ModPacks + ":Frayed - by Solona.pmp";

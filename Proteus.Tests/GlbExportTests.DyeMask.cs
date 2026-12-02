@@ -313,7 +313,8 @@ public sealed partial class GlbExportTests
         Assert.False(File.Exists(Out("bad.glb")));
     }
 
-    // [EDGE-kan-41-glb-dye-masks-27]
+    // [EDGE-kan-41-glb-dye-masks-27] [EDGE-kan-42-dye-per-item-26] [EDGE-kan-42-dye-per-item-15]
+    // A byte-identical copy at another path, on the same item: one (SHA-256, item) charge, one entry.
     [Fact]
     public void Glb_DyeMask_IdenticalCopiesChargedOnce()
     {
@@ -434,16 +435,106 @@ public sealed partial class GlbExportTests
         Assert.Equal(new byte[] { 0, 0, 0 }, Rgb(GlbDyeReference.Decode(nan, Assert.Single(ne).Rest).Data, 3, 0));
     }
 
-    // [EDGE-kan-41-glb-dye-masks-14]
+    // [EDGE-kan-42-dye-per-item-15] [EDGE-kan-42-dye-per-item-25] [EDGE-kan-42-dye-per-item-27]
+    // Supersedes [EDGE-kan-41-glb-dye-masks-14] ("a shared material is one entry"): a dyeable material drawn by two items
+    // is one glTF material and one entry per item, charged per item, in bake order (dwn before top).
     [Fact]
-    public void Glb_DyeMask_SharedMaterialOneEntry()
+    public void Glb_DyeMask_SharedMaterialEntryPerItem()
     {
-        var b = Dyeable().File("chara/equipment/e9001/model/c0201e9001_dwn.mdl", Model(Quad(TopMaterial, 3)));
-        var r = Run(Pack(b), Out(), GlbLimits.Default with { MaxDyeTexels = 6 });
+        var pack = Pack(Dyeable().File(DwnModel, Model(Quad(TopMaterial, 3))));
+        var r = Run(pack, Out("both.glb"), GlbLimits.Default with { MaxDyeTexels = 12 });
         Assert.Equal(0, r.Code);
         Assert.Equal("", r.Stderr);
-        Assert.True(r.Glb.TriangleCount >= 4, "both models drawn");
-        Assert.Single(GlbDyeReference.Check(r.Glb));
+        Assert.Equal(2, r.Glb.Materials.Length);
+        var entries = GlbDyeReference.Check(r.Glb);
+        Assert.Equal(["dwn", "top"], entries.Select(e => e.Item!.Value.Slot).Order());
+        Assert.All(entries, e => Assert.Equal(9001, e.Item!.Value.Id));
+        Assert.Equal(4, entries.SelectMany(e => new[] { e.Rest, e.Mask }).Distinct().Count());
+
+        // Room for one item's dye only: the first in bake order (dwn) keeps it; top's half shows the undyed bake.
+        var tight = Run(pack, Out("tight.glb"), GlbLimits.Default with { MaxDyeTexels = 6 });
+        Assert.Equal(0, tight.Code);
+        Assert.Equal(GlbCommand.DyeLeftOutLine(1) + Environment.NewLine, tight.Stderr);
+        Assert.Equal(2, tight.Glb.Materials.Length);
+        var kept = Assert.Single(GlbDyeReference.Check(tight.Glb));
+        Assert.Equal(("dwn", 9001), kept.Item);
+        int top = Enumerable.Range(0, 2).Single(i => i != kept.Material);
+        Assert.Equal(new byte[] { 255, 255, 255 }, BaseRgb(tight.Glb, top, 0));
+    }
+
+    // [EDGE-kan-42-dye-per-item-26]
+    [Fact]
+    public void Glb_DyeMask_ZeroTriangleItemNotCharged()
+    {
+        // dwn bakes (and is charged for) the shared material; top reaches it through the bake cache with a zero-area piece.
+        var p = new Vector3(5, 0, 0);
+        var n = Vector3.UnitZ;
+        var flat = new SyntheticModel.SurfaceMesh(TopMaterial, [p, p, p, p], [n, n, n, n], [new(0, 1), new(1, 1), new(1, 0), new(0, 0)],
+                                                  [null, null, null, null], [(0u, [0, 1, 2, 0, 2, 3])]);
+        var pack = Dyeable().File(TopModel, Model(flat)).File(DwnModel, Model(Quad(TopMaterial, 3)));
+        var r = Run(Pack(pack), Out(), GlbLimits.Default with { MaxDyeTexels = 6 });
+        Assert.Equal(0, r.Code);
+        Assert.Equal("", r.Stderr);
+        Assert.Equal(("dwn", 9001), Assert.Single(GlbDyeReference.Check(r.Glb)).Item);
+    }
+
+    // [AC-kan-42-dye-per-item-7]
+    [Fact]
+    public void Glb_DyeMask_ItemsTagged()
+    {
+        var m = MaterialOf(Dyeable());
+        var pack = Dyeable().File("chara/equipment/e9002/model/c0201e9002_dwn.mdl", Model(Quad("/mt_c0201e9002_dwn_a.mtrl", 3)))
+                            .File("chara/equipment/e9002/material/v0001/mt_c0201e9002_dwn_a.mtrl", m.ToArray());
+        var (glb, entries) = Dyed(pack);
+        Assert.Equal(2, glb.Materials.Length);
+        Assert.Equal([("dwn", 9002), ("top", 9001)], entries.Select(e => e.Item!.Value).Order());
+    }
+
+    // [AC-kan-42-dye-per-item-7] [AC-kan-42-dye-per-item-3]
+    [Fact]
+    public void Glb_DyeMask_SingleItemTagged()
+    {
+        var (glb, entries) = Dyed(Dyeable());
+        Assert.Equal(("top", 9001), Assert.Single(entries).Item);
+        Assert.Single(glb.Materials);
+        Assert.Equal(4, glb.ImageCount);   // as before: base, normal, rest, mask
+    }
+
+    // [EDGE-kan-42-dye-per-item-17]
+    [Fact]
+    public void Glb_DyeMask_AccessoryItem()
+    {
+        var shape = Dyeable();
+        var pack = new GlbPackBuilder()
+            .File("chara/accessory/a9001/model/c0201a9001_wrs.mdl", Model(Quad("/mt_c0201a9001_wrs_a.mtrl")))
+            .File("chara/accessory/a9001/material/v0001/mt_c0201a9001_wrs_a.mtrl", MaterialOf(shape))
+            .File(NormalTex, shape.Entries[NormalTex]).File(IndexTex, shape.Entries[IndexTex]);
+        Assert.Equal(("wrs", 9001), Assert.Single(Dyed(pack).Entries).Item);
+    }
+
+    // [EDGE-kan-42-dye-per-item-16]
+    [Fact]
+    public void Glb_DyeMask_UnlistedSlotNoItems()
+    {
+        var m = MaterialOf(Dyeable());
+        var pack = Dyeable().File("chara/equipment/e9002/model/c0201e9002_xyz.mdl", Model(Quad("/mt_c0201e9002_xyz_a.mtrl", 3)))
+                            .File("chara/equipment/e9002/material/v0001/mt_c0201e9002_xyz_a.mtrl", m.ToArray());
+        var (_, entries) = Dyed(pack);
+        Assert.Equal(2, entries.Count);
+        Assert.All(entries, e => Assert.Null(e.Item));
+    }
+
+    // [EDGE-kan-42-dye-per-item-18]
+    // Supersedes [EDGE-glb-export-19] ("one material, one image set"): still one image set, now one material per item.
+    [Fact]
+    public void Glb_SharedUndyedMaterialPerItem()
+    {
+        var one = Bake(Coloured());
+        var two = Bake(Coloured().File(DwnModel, Model(Quad(TopMaterial, 3))));
+        Assert.Single(one.Materials);
+        Assert.Equal(2, two.Materials.Length);
+        Assert.Equal(one.ImageCount, two.ImageCount);
+        Assert.Empty(GlbDyeReference.Check(two));
     }
 
     // [EDGE-kan-41-glb-dye-masks-15]
@@ -519,7 +610,7 @@ public sealed partial class GlbExportTests
         Assert.Equal(GlbDyeReference.ImageBytes(glb, entries[0].Mask), GlbDyeReference.ImageBytes(glb, entries[1].Mask));
     }
 
-    // [EDGE-kan-41-glb-dye-masks-19]
+    // [EDGE-kan-41-glb-dye-masks-19] [EDGE-kan-42-dye-per-item-22]
     [Fact]
     public void Glb_DyeMask_GuardPrivacyDeterminism()
     {
@@ -538,7 +629,8 @@ public sealed partial class GlbExportTests
         Assert.DoesNotContain(secret, Encoding.UTF8.GetString(bytes));
         var ext = first.Glb.Root.GetProperty("extensions").GetProperty("SOLONA_dye").GetRawText();
         Assert.DoesNotContain("\"", ext.Replace("\"materials\"", "").Replace("\"material\"", "").Replace("\"rest\"", "")
-                                       .Replace("\"mask\"", "").Replace("\"channels\"", ""));   // no strings but its keys
+                                       .Replace("\"mask\"", "").Replace("\"channels\"", "").Replace("\"item\"", "")
+                                       .Replace("\"slot\"", "").Replace("\"id\"", "").Replace("\"top\"", ""));   // no strings but its keys and slot codes
     }
 }
 

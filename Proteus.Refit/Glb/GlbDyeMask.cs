@@ -6,8 +6,12 @@ using Proteus.Services;
 
 namespace Proteus.Refit.Glb;
 
-/// <summary>A dyeable material's two dye pictures (PNG) and the site's dye channels it carries ([0], [1] or [0, 1]).</summary>
-internal sealed record GlbDyeMaps(byte[] Rest, byte[] Mask, int[] Channels)
+/// <summary>
+/// A dyeable material's two dye pictures (PNG) and the site's dye channels it carries ([0], [1] or [0, 1]), with what the
+/// dye budget charges for them: <paramref name="ChargeKey"/> (the .mtrl content's SHA-256) and <paramref name="Texels"/>,
+/// so another gear item drawing the same bake is charged without baking again (KAN-42).
+/// </summary>
+internal sealed record GlbDyeMaps(byte[] Rest, byte[] Mask, int[] Channels, string ChargeKey, long Texels)
 {
     public bool SameAs(GlbDyeMaps? other)
         => other != null && Rest.AsSpan().SequenceEqual(other.Rest) && Mask.AsSpan().SequenceEqual(other.Mask)
@@ -72,7 +76,7 @@ internal sealed class GlbDyeMask(int pixels)
     }
 
     /// <summary>Both pictures as PNG: the rest RGB when the material's final alpha mode is OPAQUE, RGBA otherwise.</summary>
-    public GlbDyeMaps Encode((int W, int H) size, bool opaque, IEnumerable<int> channels)
+    public GlbDyeMaps Encode((int W, int H) size, bool opaque, IEnumerable<int> channels, string chargeKey, long texels)
     {
         byte[] restPng;
         if (opaque)
@@ -86,6 +90,6 @@ internal sealed class GlbDyeMask(int pixels)
         }
         else restPng = GlbMaterialBaker.Png(rest, size, StbImageWriteSharp.ColorComponents.RedGreenBlueAlpha);
         return new GlbDyeMaps(restPng, GlbMaterialBaker.Png(mask, size, StbImageWriteSharp.ColorComponents.RedGreenBlue),
-                              channels.ToArray());
+                              channels.ToArray(), chargeKey, texels);
     }
 }

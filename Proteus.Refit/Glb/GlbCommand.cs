@@ -13,8 +13,10 @@ namespace Proteus.Refit.Glb;
 /// <c>--glb &lt;pack.pmp&gt; --out &lt;file.glb&gt; [--race cNNNN] [--max-texture N] [--no-dye]</c>: one Penumbra pack
 /// as one self-contained binary glTF for solona.art's 3D viewer — the garment its default options show, in bind pose, in
 /// its undyed in-game colours, with <c>SOLONA_dye</c> masks for the site's dye picker (solona-art ADR 0004), built from
-/// the pack's own files alone. A dyeable material without masks (<c>--no-dye</c>, or past the dye budget) keeps the
-/// default dye on pure white.
+/// the pack's own files alone, each entry tagged with the gear item that drew it (KAN-42). A dyeable material without
+/// masks (<c>--no-dye</c>, or refused by the dye budget when it is baked) keeps the default dye on pure white; a further
+/// gear item refused for an already-masked bake shows that bake undyed, with no entry. The budget is charged per
+/// (material, gear item), so the stderr count is of those pairs.
 /// <para/>
 /// Exit 0: written, nothing on stdout; stderr says how many dyeable materials were left out over the dye budget, if any.
 /// Exit 2: refused, one line <c>{"why":"&lt;kind&gt;"}</c> on stdout (the usage
