@@ -175,9 +175,29 @@ internal static class LocalData
     /// made-on body. Only ever read.</summary>
     internal const string CryAbBodyMod = Mods + ":[Cry] AB Body [Body][DT] v2.0.9";
 
-    /// <summary>"Slay Ride", installed: a strapless bodice with a fur trim of alpha cards rooted in the chest, made on
-    /// Neolithe SFW Almond XS — the layer order sank its bodice into Rue+'s bigger breasts. Only ever read.</summary>
-    internal const string SlayRideMod = Mods + ":Slay Ride";
+    /// <summary>"Slay Ride - by Solona" (renamed from "Slay Ride"), installed: a strapless bodice with a fur trim of alpha
+    /// cards rooted in the chest, made on Neolithe SFW Almond XS — the layer order sank its bodice into Rue+'s bigger
+    /// breasts. Only ever read.</summary>
+    internal const string SlayRideMod = Mods + ":Slay Ride - by Solona";
+
+    /// <summary><c>PROTEUS_SLAY_DIR</c>: a size set's <c>Body Retarget</c> folder of Slay Ride made by this build (a work copy
+    /// remade with the refit CLI's <c>--size-set</c>), read by the on-demand Slay Ride diagnostics.</summary>
+    internal const string SlayRideNow = "PROTEUS_SLAY_DIR";
+
+    /// <summary><c>PROTEUS_SLAY_MARGINLESS</c>: the same, made by this build with <c>--tune NoRootedCoverMargin</c>.</summary>
+    internal const string SlayRideMarginless = "PROTEUS_SLAY_MARGINLESS";
+
+    /// <summary><c>PROTEUS_SLAY_FRESH</c>: the same, made by a build before slay-ride-bust-clip (or this one with every new
+    /// rule off: <see cref="GenitalSwitchesTests.HeldRulesOff"/>).</summary>
+    internal const string SlayRideFresh = "PROTEUS_SLAY_FRESH";
+
+    /// <summary><c>PROTEUS_SLAY_BEFORE</c>: the snapshot of the installed Slay Ride taken before its sizes were regenerated
+    /// (<c>before.json</c>: every file's SHA-256 and the brush record), for the one-shot check after.</summary>
+    internal const string SlayRideBefore = "PROTEUS_SLAY_BEFORE";
+
+    /// <summary><c>PROTEUS_SLAY_PHASE4_BACKUP</c>: the folder the installed Slay Ride's listed models were backed up to before
+    /// they were replaced (each at its mod-relative path), for the one-shot check that each replacement measures better.</summary>
+    internal const string SlayRidePhase4Backup = "PROTEUS_SLAY_PHASE4_BACKUP";
 
     /// <summary>"LavaBod+" 2.2, installed: chest sizes in plain ("Sugar", <c>common/8</c>, on <c>j_mune</c>) and YAS
     /// ("Yiggle - Sugar", <c>common/36</c>, on <c>iv_c_mune</c>) versions, every option under the file-less "Omit"

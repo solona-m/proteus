@@ -68,6 +68,40 @@ public partial class GenitalSwitchesTests(ITestOutputHelper output)
         Assert.Equal(TodayFeatureless, d);
     }
 
+    /// <summary>
+    /// [AC-slay-ride-bust-clip-9] With the held rules of slay-ride-bust-clip switched off, the refits pinned above are
+    /// byte for byte what they were before those rules (the hashes build 1523 pinned): whatever moved, the rules moved.
+    /// </summary>
+    [Fact]
+    [Trait("Plan", "AC-slay-ride-bust-clip-9")]
+    public void Today_with_the_held_rules_off_is_unchanged()
+    {
+        var off = RetargetInputs.ParseTune(HeldRulesOff);
+        var body = SyntheticBulge.Body();
+        var source = BulgeRefitTests.Source();
+        var noGenitals = BulgeRefitTests.Garment(source, _ => true);
+        var untagged = BulgeRefitTests.Garment(source, p => p.Label == "1.1", genitalSkin: true);
+        var switched = BulgeRefitTests.Garment(source, _ => true, switchedSkin: BriefsSets, cap: BriefsTag, clothTags: BriefsTag);
+        var flat = SyntheticBulge.Body(height: 0.004f);
+        Assert.Equal(BeforeHeldNoGenitals, Hash(Run(noGenitals, BulgeRefitTests.Pair(source, body), tuning: off).Plan.Model));
+        Assert.Equal(BeforeHeldUntagged, Hash(Run(untagged, BulgeRefitTests.Pair(source, body), tuning: off).Plan.Model));
+        Assert.Equal(BeforeHeldSwitchedOntoFlat, Hash(Run(switched, BulgeRefitTests.Pair(source, flat), tuning: off).Plan.Model));
+        // The authored-through hold alone moved it: its own knob restores it, and the other rules' knobs do not.
+        Assert.Equal(BeforeHeldSwitchedOntoFlat,
+                     Hash(Run(switched, BulgeRefitTests.Pair(source, flat), tuning: new BodyRetarget.Tuning(NoAuthoredThroughHold: true)).Plan.Model));
+        Assert.Equal(TodaySwitchedOntoFlat,
+                     Hash(Run(switched, BulgeRefitTests.Pair(source, flat),
+                              tuning: RetargetInputs.ParseTune("NoLaidOnHold,NoRootedCrossing,NoRootedCoverMargin,NoLaidOnSpreadGuard")).Plan.Model));
+    }
+
+    /// <summary>Every knob slay-ride-bust-clip added, as <c>--tune</c> names them.</summary>
+    internal const string HeldRulesOff = "NoLaidOnHold,NoAuthoredThroughHold,NoRootedCrossing,NoRootedCoverMargin";
+
+    /// <summary><paramref name="tuning"/> with every <see cref="HeldRulesOff"/> knob on too: a case pinned before
+    /// slay-ride-bust-clip.</summary>
+    internal static BodyRetarget.Tuning HeldOff(BodyRetarget.Tuning tuning)
+        => tuning with { NoLaidOnHold = true, NoAuthoredThroughHold = true, NoRootedCrossing = true, NoRootedCoverMargin = true };
+
     /// <summary>The synthetic body standing as tall as real legs (see <see cref="SyntheticBulge.Body"/>'s feet): the switch
     /// gate judges a garment's skin against the height of the body it was made on.</summary>
     internal static byte[] SwBody(float height = 0.06f, bool mergedDome = false, string? domeBone = null, bool piercing = false,
@@ -242,6 +276,13 @@ public partial class GenitalSwitchesTests(ITestOutputHelper output)
 
     internal const string TodayNoGenitals = "A5D216059317C2378E137B0BE271F73065FD949E0359A44B2CF3A1617EB1FEF1";
     internal const string TodayUntagged = "B543A152C9AE58040BB922EBA25A68294C2B81D1DFF508A366DE0A9BEAFC3E5F";
-    internal const string TodaySwitchedOntoFlat = "108732396AA4BFF93EDEB503E9E2E79787FBC147352457D4F9F45A6B8159E0E6";
+    /// <summary>Re-pinned by slay-ride-bust-clip: its held rules move this refit (its cloth laid a hair inside its own skin),
+    /// and with them off it is still <see cref="BeforeHeldSwitchedOntoFlat"/> (<see cref="Today_with_the_held_rules_off_is_unchanged"/>).</summary>
+    internal const string TodaySwitchedOntoFlat = "362CA8E3CB967EF149093179D1B0F816F5164BBE46E7CFC37AC76D786F9F49C5";
     internal const string TodayFeatureless = "672922D9282023FC742ED0ABC0113768A7C85329A5A89E5C4B8AB200475A023F";
+
+    /// <summary>The hashes before slay-ride-bust-clip (build 1523), which the held rules switched off still give.</summary>
+    internal const string BeforeHeldNoGenitals = "A5D216059317C2378E137B0BE271F73065FD949E0359A44B2CF3A1617EB1FEF1";
+    internal const string BeforeHeldUntagged = "B543A152C9AE58040BB922EBA25A68294C2B81D1DFF508A366DE0A9BEAFC3E5F";
+    internal const string BeforeHeldSwitchedOntoFlat = "108732396AA4BFF93EDEB503E9E2E79787FBC147352457D4F9F45A6B8159E0E6";
 }

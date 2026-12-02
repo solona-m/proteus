@@ -107,6 +107,20 @@ internal static partial class BodyRetarget
     /// before made-on-reading did (see <see cref="AutoRefitDecisions.ReadWhole"/>).</param>
     /// <param name="NoNearerTwin">Among the author's options read as one size, keep the first, as builds before
     /// made-on-reading did (see <see cref="SizeSetRefit.SitsNearer"/>).</param>
+    /// <param name="NoAuthoredThroughHold">Leave a face the made-on skin was already through as authored wherever the
+    /// passes put it, however much deeper the new body's skin comes through it, as builds before this rule did (see
+    /// <see cref="FaceCheck.AuthoredDepth"/>).</param>
+    /// <param name="NoLaidOnHold">Leave out of the push-out every node authored inside the made-on skin, however little,
+    /// and with it every face it is a corner of, as builds before slay-ride-bust-clip did (see <see cref="LaidOnDepth"/>).</param>
+    /// <param name="NoRootedCrossing">Count every cloth triangle as a layer the face settle may not push through, a fur
+    /// strand rooted in the body included, as builds before slay-ride-bust-clip did (see <see cref="FaceCheck.Rooted"/>).
+    /// With nothing counted as rooted, the rooted-cover margin finds no cover to act behind either, so this switches it off
+    /// too (<see cref="NoRootedCoverMargin"/> alone switches off the margin only).</param>
+    /// <param name="NoRootedCoverMargin">Let a point pulled back behind a strand rooted in the body go right down to the
+    /// skin, as every other covered point, as builds before slay-ride-bust-clip did (see <see cref="KeepLayerOrder"/>'s
+    /// rootedCover).</param>
+    /// <param name="NoLaidOnSpreadGuard">Let the push-out's spread carry laid-on cloth out with its neighbours, as builds
+    /// before slay-ride-bust-clip did (see <see cref="LaidOnDepth"/>).</param>
     internal sealed record Tuning(bool NoFollow = false, bool NoOwnSkinWeights = false,
                                   float OwnSkinReach = OwnSkinReachDefault, float CopyReach = CopyReachDefault,
                                   float CopyTolerance = CopyToleranceDefault, bool NoGiveUp = false,
@@ -128,7 +142,10 @@ internal static partial class BodyRetarget
                                   bool NoCoarseSag = false, bool NoPressedSkinCut = false, bool NoKneeStandoff = false,
                                   bool NoGenitalSwitches = false, bool NoHoleRestitch = false,
                                   SwitchFault GenitalSwitchFault = SwitchFault.None, bool NoLostBoneMoves = false,
-                                  bool NoLooseSkinSwap = false, bool NoWholeRead = false, bool NoNearerTwin = false);
+                                  bool NoLooseSkinSwap = false, bool NoWholeRead = false, bool NoNearerTwin = false,
+                                  bool NoAuthoredThroughHold = false,
+                                  bool NoLaidOnHold = false, bool NoRootedCrossing = false,
+                                  bool NoRootedCoverMargin = false, bool NoLaidOnSpreadGuard = false);
 
     /// <summary>Where the tests make the genital switches fail (see <see cref="Tuning.GenitalSwitchFault"/>).</summary>
     internal enum SwitchFault
