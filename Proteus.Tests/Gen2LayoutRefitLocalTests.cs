@@ -409,6 +409,10 @@ public class Gen2LayoutRefitLocalTests(ITestOutputHelper output)
     /// <summary>Faces left folded by TBSE SFW legs made onto TBSE-X's (measured 2026-10-21).</summary>
     private const int KnownTbseXFolds = 13;
 
+    /// <summary>The cloth count on the same line (cloth-fold-count, #130): measured 2026-12-01 on the branch, 0. Before it this line printed
+    /// only the solver's count (13, still bounded above) and no cloth figure, so there is no earlier one to set beside it.</summary>
+    private const int KnownTbseXClothFolds = 0;
+
     private const string TheBodySe = LocalData.Mods + ":The Body SE";
     private const string TheBodySeX = LocalData.Mods + ":The Body SE-X IVCS2 V1_1_0";
 
@@ -449,9 +453,11 @@ public class Gen2LayoutRefitLocalTests(ITestOutputHelper output)
             Assert.DoesNotContain(log, l => l.Contains("refused:", StringComparison.Ordinal));
             // The made legs' folds, said and bounded by what was measured — never a refusal (the user's decision).
             var made = log.Single(l => l.Contains("onto TBSE-X (moved up to", StringComparison.Ordinal));
-            int folded = int.Parse(System.Text.RegularExpressions.Regex.Match(made, @"(\d+) folded[;)]").Groups[1].Value);
-            output.WriteLine($"TBSE-X legs: {folded} folded");
+            int folded = int.Parse(System.Text.RegularExpressions.Regex.Match(made, @"the solve left (\d+) welded").Groups[1].Value);
+            int cloth = int.Parse(System.Text.RegularExpressions.Regex.Match(made, @"(\d+) folded;").Groups[1].Value);
+            output.WriteLine($"TBSE-X legs: the solve left {folded} turned; {cloth} cloth faces folded");
             Assert.True(folded <= KnownTbseXFolds, $"{folded} faces folded, more than the {KnownTbseXFolds} measured");
+            Assert.True(cloth <= KnownTbseXClothFolds, $"{cloth} cloth faces folded, more than the {KnownTbseXClothFolds} measured");
         }
         finally
         {

@@ -285,7 +285,9 @@ internal static partial class BodyRetarget
     /// <param name="Held">Welded points the user held in place, by unticking their parts.</param>
     /// <param name="Laid">Skin points laid exactly onto the new body — see <see cref="LaySkin"/>.</param>
     /// <param name="Swap">What swapping the garment's skin for the body's did; null when it did not run.</param>
-    /// <param name="Folded">Triangles the refit left facing the wrong way — see <see cref="Solved"/>.</param>
+    /// <param name="Folded">The solver's count: welded triangles the refit left facing the wrong way (<c>Dot &lt; 0</c> only) — see
+    /// <see cref="Solved"/>. Drives the featureless-bulge guard and the panel's same-sex fold line; NOT the size-set and
+    /// cross-sex cloth count (<see cref="CrossSexRefit.ClothFolded(byte[], Planned, System.Action{string}?, System.Action{string}?, System.Action{string}?)"/>).</param>
     /// <param name="Smoothed">Vertices of the new body whose covered nipples were smoothed — see
     /// <see cref="SmoothCoveredNipples"/>.</param>
     /// <param name="Layered">Points lifted to keep the garment outside the other piece of its outfit — see

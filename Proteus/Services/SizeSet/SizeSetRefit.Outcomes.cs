@@ -12,7 +12,8 @@ internal static partial class SizeSetRefit
     internal enum SizeStatus { Made, Refused, Skipped, Failed }
 
     /// <summary>How a made size came out, measured on the plan that was saved.</summary>
-    /// <param name="Folded">Cloth faces the refit turned over (<see cref="CrossSexRefit.ClothFolded(byte[], BodyRetarget.Planned, System.Action{string}?)"/>),
+    /// <param name="Folded">Cloth faces the refit turned over — the garment's own cloth only, a body mod's extras and non-finite
+    /// corners left out (<see cref="CrossSexRefit.ClothFolded(byte[], BodyRetarget.Planned, System.Action{string}?, System.Action{string}?, System.Action{string}?)"/>) — the number its log line says (#102),
     /// the same count for every kind of size; 0 for a shoe or glove whose shape is the author's.</param>
     /// <param name="SkinOnly">A shoe or glove whose shape is the author's, only its skin redrawn: no plan, so its moves
     /// are 0 and the rest unknown.</param>

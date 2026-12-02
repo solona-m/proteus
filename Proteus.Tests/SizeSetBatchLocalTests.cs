@@ -385,18 +385,26 @@ public class SizeSetBatchLocalTests(ThisOldThingRun tot, ITestOutputHelper outpu
     /// </summary>
     private static int? Folded(ModelParts source, ModelParts saved)
     {
-        static List<int> Cloth(ModelParts m) => m.Parts.Where(p => p.Island < 0 && !SecondSkinWriter.IsBodySkinMaterial(p.Material))
-                                                 .SelectMany(p => p.Triangles).Distinct().Order().ToList();
+        // The garment's own cloth (cloth-fold-count, #130): not skin, not any body-mod material, written out here rather
+        // than through the production predicate so this stays an independent check; corners at no finite place skipped.
+        static bool IsCloth(ModelPart p) => p.Island < 0 && !SecondSkinWriter.IsBodySkinMaterial(p.Material)
+                                            && !System.Text.RegularExpressions.Regex.IsMatch(p.Material, @"(^|/)mt_c\d{4}b\d{4}_",
+                                                   System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        static bool Finite(float[] p, int v) => float.IsFinite(p[3 * v]) && float.IsFinite(p[3 * v + 1]) && float.IsFinite(p[3 * v + 2]);
+        static List<int> Cloth(ModelParts m) => m.Parts.Where(IsCloth).SelectMany(p => p.Triangles).Distinct().Order().ToList();
         var from = Cloth(source);
         var to = Cloth(saved);
         if (from.Count != to.Count) return null;
         var map = new Dictionary<int, int>(from.Count);
         for (int i = 0; i < from.Count; i++) map[from[i]] = to[i];
         int folded = 0;
-        foreach (var part in source.Parts.Where(p => p.Island < 0 && !SecondSkinWriter.IsBodySkinMaterial(p.Material)))
+        foreach (var part in source.Parts.Where(IsCloth))
             for (int t = 0; t + 2 < part.Triangles.Length; t += 3)
             {
                 int a = part.Triangles[t], b = part.Triangles[t + 1], c = part.Triangles[t + 2];
+                if (!Finite(source.Positions, a) || !Finite(source.Positions, b) || !Finite(source.Positions, c)
+                    || !Finite(saved.Positions, map[a]) || !Finite(saved.Positions, map[b]) || !Finite(saved.Positions, map[c]))
+                    continue;
                 var was = Normal(source.Positions, a, b, c);
                 if (was.Length() * 0.5f < 1e-6f) continue;
                 if (System.Numerics.Vector3.Dot(was, Normal(saved.Positions, map[a], map[b], map[c])) <= 0f) folded++;
