@@ -606,6 +606,68 @@ internal static class AutoRefitDecisions
         public string Key => GamePath.ToLowerInvariant() + "|" + (ModDir ?? "").ToLowerInvariant();
     }
 
+    /// <summary>
+    /// A forced remake of a worn own refit (#122), traced back by <see cref="OwnRefitSource"/>: the refit's file and
+    /// option, its group and whose, the author's option it was cut from (if known) and what to tick in its place on a
+    /// switch-back.
+    /// </summary>
+    internal sealed record Remake(string OwnRel, string Group, string OwnOption, string? AuthorOption, bool AuthorGroup,
+                                  IReadOnlyList<string> BackTo)
+    {
+        internal static Remake From(OwnRefitSource.Source s, string ownRel)
+            => new(ownRel, s.Group, s.OwnOption, s.AuthorOption, s.AuthorGroup, s.BackTo);
+    }
+
+    /// <summary>
+    /// The remake a piece's job keeps once its file is read again (#122): only while it goes on (<see cref="Reread.Proceed"/>)
+    /// and the slot still draws the refit being remade. Retargeted, or found drawing the author's file itself, it is a
+    /// plain forced refit of what is drawn — a remake there would switch back the player's own pick.
+    /// </summary>
+    internal static Remake? RemakeAfterReread(Remake? remake, Reread reread, Worn now)
+        => remake != null && reread == Reread.Proceed && now.Rel != null
+           && RefitCore.Normal(now.Rel) == RefitCore.Normal(remake.OwnRel)
+            ? remake : null;
+
+    /// <summary>One group to switch back on a remake: what to tick there in place of <paramref name="CutFrom"/>.</summary>
+    internal readonly record struct SwitchBack(string Group, IReadOnlyList<string> Options, string? CutFrom);
+
+    /// <summary>
+    /// The groups a remake switches back when the author's garment needs no refit (#122): the refit's group to its
+    /// <see cref="Remake.BackTo"/> ("Original" only in Proteus's own group); or, with the author's size for the body
+    /// known, that size — in the refit's group, or in its own group with the refit's group switched back too.
+    /// </summary>
+    internal static IReadOnlyList<SwitchBack> SwitchBacks(Remake remake, (string Group, string Option, string? WornOption)? authorSize = null)
+    {
+        if (authorSize is not { } a) return [new SwitchBack(remake.Group, remake.BackTo, remake.OwnOption)];
+        if (string.Equals(a.Group, remake.Group, StringComparison.OrdinalIgnoreCase))
+            return [new SwitchBack(remake.Group, [a.Option], remake.OwnOption)];
+        return [new SwitchBack(a.Group, [a.Option], a.WornOption), new SwitchBack(remake.Group, remake.BackTo, remake.OwnOption)];
+    }
+
+    /// <summary>
+    /// The mods' settings as if the remake's group were switched back (#122): where <paramref name="dir"/>'s selection in
+    /// the refit's group holds the refit option, a copy with it replaced by <see cref="Remake.BackTo"/> (others kept,
+    /// none twice). Replace-only: unchanged when the refit isn't ticked there, or the mod or group is absent. Null in,
+    /// null out; the input is never changed.
+    /// </summary>
+    internal static IReadOnlyDictionary<string, Proteus.Interop.PenumbraBridge.ModSettingsSnapshot>? AsSwitchedBack(
+        IReadOnlyDictionary<string, Proteus.Interop.PenumbraBridge.ModSettingsSnapshot>? settings, string dir, Remake remake)
+    {
+        if (settings == null || !settings.TryGetValue(dir, out var mod)
+            || mod.Options.FirstOrDefault(kv => string.Equals(kv.Key, remake.Group, StringComparison.OrdinalIgnoreCase)) is not
+               { Key: not null } group
+            || !group.Value.Contains(remake.OwnOption, StringComparer.OrdinalIgnoreCase))
+            return settings;
+        var selection = group.Value.Where(o => !string.Equals(o, remake.OwnOption, StringComparison.OrdinalIgnoreCase))
+                                   .Concat(remake.BackTo).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var options = new Dictionary<string, List<string>>(mod.Options, StringComparer.OrdinalIgnoreCase) { [group.Key] = selection };
+        var copy = new Dictionary<string, Proteus.Interop.PenumbraBridge.ModSettingsSnapshot>(settings, StringComparer.OrdinalIgnoreCase)
+        {
+            [dir] = mod with { Options = options },
+        };
+        return copy;
+    }
+
     /// <summary>What a queued piece's job does once the file is read again as it starts (see <see cref="Reresolved"/>).</summary>
     internal enum Reread
     {
@@ -627,9 +689,15 @@ internal static class AutoRefitDecisions
     /// queued by one look at everything worn, and the chest's job may have switched the group the legs are drawn from
     /// since — a legs job working on the file it was queued with would cut its refit from an option no longer on.
     /// </summary>
-    internal static Reread Reresolved(Worn queued, Worn now)
+    internal static Reread Reresolved(Worn queued, Worn now) => Reresolved(queued, now, null);
+
+    /// <inheritdoc cref="Reresolved(Worn, Worn)"/>
+    /// <param name="remaking">A forced remake's own refit file (#122): still drawn, the job goes on — the refit it was
+    /// queued to replace, not someone else's refit.</param>
+    internal static Reread Reresolved(Worn queued, Worn now, string? remaking)
     {
         if (!string.Equals(queued.ModDir ?? "", now.ModDir ?? "", StringComparison.OrdinalIgnoreCase)) return Reread.Abandon;
+        if (remaking != null && now.Rel != null && RefitCore.Normal(now.Rel) == RefitCore.Normal(remaking)) return Reread.Proceed;
         if (RefitCore.Normal(queued.Rel ?? "") == RefitCore.Normal(now.Rel ?? "")) return Reread.Proceed;
         if (now.ModDir == null || now.Rel == null) return Reread.Abandon;
         return RefitCore.Normal(now.Rel).StartsWith(RefitCore.Normal(BodyRetargetWriter.Subfolder) + "/", StringComparison.Ordinal)

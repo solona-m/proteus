@@ -285,16 +285,31 @@ internal static partial class RefitCore
     /// <param name="multi">The group is multi-choice.</param>
     /// <param name="ticked">What the collection has ticked in the group now; null for nothing.</param>
     /// <param name="cutFrom">The option the refitted model came from, or null.</param>
+    /// <param name="alsoOff">Another option to take off too in a multi-choice group — a remade refit's old option (#122),
+    /// so a group never keeps the old refit ticked beside the new one. Ignored single-choice.</param>
     internal static List<string> SelectionFor(bool multi, string option, IReadOnlyCollection<string>? ticked,
-                                              string? cutFrom)
+                                              string? cutFrom, string? alsoOff = null)
     {
         if (!multi) return [option];
         var selection = (ticked ?? [])
             .Where(t => !string.Equals(t, cutFrom, StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(t, alsoOff, StringComparison.OrdinalIgnoreCase)
                         && !string.Equals(t, option, StringComparison.OrdinalIgnoreCase))
             .ToList();
         selection.Add(option);
         return selection;
+    }
+
+    /// <summary>
+    /// What a switch-back ticks (#122): single-choice, the one option (exactly one, checked when the refit was traced);
+    /// multi-choice, what is ticked less <paramref name="cutFrom"/> (the refit option), plus <paramref name="options"/>.
+    /// </summary>
+    internal static List<string> SwitchBackSelection(bool multi, IReadOnlyCollection<string>? ticked,
+                                                     IReadOnlyList<string> options, string? cutFrom)
+    {
+        if (!multi) return options.Take(1).ToList();
+        return (ticked ?? []).Where(t => !string.Equals(t, cutFrom, StringComparison.OrdinalIgnoreCase))
+                             .Concat(options).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     /// <summary>Whether the mod's group of that name is a multi-choice one.</summary>
