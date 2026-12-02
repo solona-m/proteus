@@ -1301,7 +1301,7 @@ public sealed partial class SecondSkinService
                 var rAlpha = service.BuildAlpha(rd, rEntry, rSrc, rDst, texSize, texSize, MaskAdds(rEntry, rOv));
                 alphaByLayer[i] = rAlpha;
                 if (rd.Normal == null || rAlpha == null) { service.statsCoverage.Stop(tCov); continue; }
-                var rNormal = service.LoadRemapped(rd.Normal, rEntry.SidecarRoot, rSrc, rDst, texSize, texSize);
+                var rNormal = service.LoadRemapped(rd.Normal, rEntry.SidecarRoot, rSrc, rDst, texSize, texSize, ResampleFilter.AlphaWeighted);
                 if (rNormal == null) { service.statsCoverage.Stop(tCov); continue; }
                 rNormal = (byte[])rNormal.Clone();   // LoadRemapped may hand back a shared cached buffer
                 int nn = Math.Min(rAlpha.Length, rNormal.Length / 4);

@@ -721,7 +721,7 @@ public partial class CompositorService
                     {
                         var srcSpace = srcType;
                         return run.compositor.textureLoader.GetOrDerive(overlayPath,
-                            $"gen2<{srcSpace}|{(filter == ResampleFilter.Nearest ? "n" : "a")}", w, h, () =>
+                            $"gen2<{srcSpace}|{TextureLoader.FilterKey(filter)}", w, h, () =>
                             {
                                 var native = run.compositor.textureLoader.LoadPngAsRgba(overlayPath, 4096, 4096, filter);
                                 if (native == null) return null;
@@ -895,7 +895,7 @@ public partial class CompositorService
                     }
                     gSrc = SourceHere(gd, gSrc);
                     var dp = Path.Combine(gEntry.SidecarRoot, gd.Diffuse);
-                    var img = LoadRemapped(dp, w, h, gSrc);
+                    var img = LoadRemapped(dp, w, h, gSrc, ResampleFilter.AlphaWeighted);
                     if (img == null) continue;
 
                     // A print has no silhouette of its own (it borrows the fabric's), so its rows are masked out rather than traced.
@@ -1048,13 +1048,13 @@ public partial class CompositorService
                 if (d.Diffuse != null)
                 {
                     var p = Path.Combine(e.SidecarRoot, d.Diffuse);
-                    cov = LoadRemapped(p, tw, th, srcT);
+                    cov = LoadRemapped(p, tw, th, srcT, ResampleFilter.AlphaWeighted);
                 }
                 else if (d.Normal != null)
                 {
                     // Alpha, not blue: on skin.shpk blue is skin-colour influence, never where the overlay is.
                     var p = Path.Combine(e.SidecarRoot, d.Normal);
-                    var n = LoadRemapped(p, tw, th, srcT);
+                    var n = LoadRemapped(p, tw, th, srcT, ResampleFilter.AlphaWeighted);
                     if (n != null)
                     {
                         cov = new byte[n.Length];
@@ -1064,7 +1064,7 @@ public partial class CompositorService
                 else if (d.Mask != null)
                 {
                     var p = Path.Combine(e.SidecarRoot, d.Mask);
-                    cov = LoadRemapped(p, tw, th, srcT);
+                    cov = LoadRemapped(p, tw, th, srcT, ResampleFilter.AlphaWeighted);
                 }
                 if (cov == null) return null;
 
@@ -1107,7 +1107,7 @@ public partial class CompositorService
                     || d.NormalMode != NormalMode.Compound)
                     return cov;
 
-                var n = LoadRemapped(Path.Combine(e.SidecarRoot, d.Normal), tw, th, SrcTypeOf(d));
+                var n = LoadRemapped(Path.Combine(e.SidecarRoot, d.Normal), tw, th, SrcTypeOf(d), ResampleFilter.AlphaWeighted);
                 return n == null ? cov : ScaleAlphaByPlane(cov, ReliefPresence(n, tw, th));
             }
 
@@ -1176,8 +1176,8 @@ public partial class CompositorService
                 {
                     var pd = pairs[k].Overlay.Descriptor;
                     var root = pairs[k].Entry.SidecarRoot;
-                    if (pd.Diffuse != null && wD > 0) run.WarmBg(Path.Combine(root, pd.Diffuse), wD, hD);
-                    if (pd.Normal  != null && wN > 0) run.WarmBg(Path.Combine(root, pd.Normal),  wN, hN);
+                    if (pd.Diffuse != null && wD > 0) run.WarmBg(Path.Combine(root, pd.Diffuse), wD, hD, ResampleFilter.AlphaWeighted);
+                    if (pd.Normal  != null && wN > 0) run.WarmBg(Path.Combine(root, pd.Normal),  wN, hN, ResampleFilter.AlphaWeighted);
                     // The colour-row index map, decoded once per overlay.
                     if (pd.Index   != null && wD > 0) run.WarmBg(Path.Combine(root, pd.Index),   wD, hD,
                                                             ResampleFilter.Nearest);

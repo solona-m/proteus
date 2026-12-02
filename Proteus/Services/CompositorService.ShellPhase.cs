@@ -141,8 +141,8 @@ public partial class CompositorService
                     foreach (var (gEntry, gOverlay) in run.gearOverlays)
                     {
                         var gd = gOverlay.Descriptor;
-                        if (gd.Diffuse != null) run.WarmBg(Path.Combine(gEntry.SidecarRoot, gd.Diffuse), gs, gs);
-                        if (gd.Normal  != null) run.WarmBg(Path.Combine(gEntry.SidecarRoot, gd.Normal),  gs, gs);
+                        if (gd.Diffuse != null) run.WarmBg(Path.Combine(gEntry.SidecarRoot, gd.Diffuse), gs, gs, ResampleFilter.AlphaWeighted);
+                        if (gd.Normal  != null) run.WarmBg(Path.Combine(gEntry.SidecarRoot, gd.Normal),  gs, gs, ResampleFilter.AlphaWeighted);
                         if (gd.Index   != null) run.WarmBg(Path.Combine(gEntry.SidecarRoot, gd.Index),   gs, gs,
                                                        ResampleFilter.Nearest);
                         if (run.maskPathsByMod.TryGetValue(gEntry.ModDirectory, out var gMasks))
