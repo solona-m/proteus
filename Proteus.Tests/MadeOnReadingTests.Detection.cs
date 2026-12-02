@@ -131,7 +131,7 @@ public partial class MadeOnReadingTests : IDisposable
         var a = Mod("Pack A", aSizes);
         var b = Mod("Pack B", Range(0, 20).Select(PackSize).ToArray());
         var copy = Mod("Copy", Body(Range(0, 8).Concat(Range(16, 7))));
-        static List<string> Reads(List<string> notes) => notes.Where(n => n.StartsWith("read whole", StringComparison.Ordinal)).ToList();
+        static List<string> Reads(List<string> notes) => notes.Where(n => n.StartsWith("read whole", StringComparison.Ordinal) && !n.Contains("too unsure to refit from unattended")).ToList();
 
         var (pick, notes) = Detect(PackSize(1), [a, b, copy], preferred: "Pack B");
         var reads = Reads(notes);
@@ -179,7 +179,9 @@ public partial class MadeOnReadingTests : IDisposable
         var a = Mod("Pack A", Range(0, 5).Select(s => Body(Range(0, 8).Concat(Range(500 + s * 8, 8)))).ToArray());   // shares 50%
         var b = Mod("Pack B", Range(0, 5).Select(PackSize).ToArray());
         var copy = Mod("Copy", Body(Range(0, 8).Concat(Range(16, 7))));
-        static List<string> Reads(List<string> notes) => notes.Where(n => n.StartsWith("read whole", StringComparison.Ordinal)).ToList();
+        // The read lines, not the Proceed guard's (these small synthetic bodies rank TooLittle, so it looks).
+        static List<string> Reads(List<string> notes)
+            => notes.Where(n => n.StartsWith("read whole", StringComparison.Ordinal) && !n.Contains("too unsure to refit from unattended")).ToList();
 
         var (pick, notes) = Detect(PackSize(1), [a, b, copy]);
         var reads = Reads(notes);
@@ -239,14 +241,14 @@ public partial class MadeOnReadingTests : IDisposable
         var copy = Mod("Copy", Body(Range(0, 8).Concat(Range(16, 7))));
 
         var (_, notes) = Detect(PackSize(1), [a, b, copy]);
-        var line = Assert.Single(notes, n => n.StartsWith("read whole", StringComparison.Ordinal));
+        var line = Assert.Single(notes, n => n.StartsWith("read whole", StringComparison.Ordinal) && !n.Contains("too unsure to refit from unattended"));
         Assert.Contains("Pack A 100.0%", line);
         Assert.Contains("Pack B 100.0% (copied)", line);
 
         (_, notes) = Detect(PackSize(1), [a, b, copy], preferred: "Pack B");
-        Assert.Contains("Pack A 100.0% (copied)", Assert.Single(notes, n => n.StartsWith("read whole", StringComparison.Ordinal)));
+        Assert.Contains("Pack A 100.0% (copied)", Assert.Single(notes, n => n.StartsWith("read whole", StringComparison.Ordinal) && !n.Contains("too unsure to refit from unattended")));
         (_, notes) = Detect(PackSize(1), [a, b, copy], enabled: d => d == "Pack B");
-        Assert.Contains("Pack A 100.0% (copied)", Assert.Single(notes, n => n.StartsWith("read whole", StringComparison.Ordinal)));
+        Assert.Contains("Pack A 100.0% (copied)", Assert.Single(notes, n => n.StartsWith("read whole", StringComparison.Ordinal) && !n.Contains("too unsure to refit from unattended")));
     }
 
     /// <summary>A body switching its shapes by option is dropped from the mods before step 1, so the whole read (which
@@ -297,5 +299,137 @@ public partial class MadeOnReadingTests : IDisposable
 
         Assert.EndsWith("made on Bundle (tie: larger pack)", MadeOn(Detect(sizeA, mods).Notes));
         Assert.EndsWith("made on Small (tie: switched on)", MadeOn(Detect(sizeA, mods, enabled: d => d == "Small").Notes));
+    }
+
+    // The Proceed guard (AC-7): enough islands for Rank to judge (at least MinEvidence touching points), and islands that
+    // can be lifted off the surface so a pack's sizes can be made too close for the garment to tell apart.
+
+    /// <summary>A skin mesh drawing <paramref name="flat"/> islands as <see cref="Body"/> does, and <paramref name="lifted"/>
+    /// islands raised <paramref name="liftMm"/> along z.</summary>
+    private static byte[] Body(IEnumerable<int> flat, IEnumerable<int> lifted, float liftMm)
+        => Lifted((flat, 0f), (lifted, liftMm));
+
+    /// <summary>A skin mesh drawing each group's islands raised its lift (mm) along z.</summary>
+    private static byte[] Lifted(params (IEnumerable<int> Ids, float LiftMm)[] groups)
+    {
+        var corners = new List<(float, float, float)>();
+        foreach (var (ids, liftMm) in groups)
+            foreach (int id in ids)
+            {
+                float x = (id % 40) * 0.01f - 0.2f, y = 0.9f + (id / 40) * 0.01f, dz = liftMm / 1000f;
+                corners.Add((x, y, dz));
+                corners.Add((x + 0.003f, y, dz));
+                corners.Add((x, y + 0.003f, dz + 0.001f));
+            }
+        return SyntheticModel.Build([], new SyntheticModel.Mesh(Skin, new SyntheticModel.Sub(0, Corners: corners.ToArray())));
+    }
+
+    private const float GarmentLiftMm = 0.5f, NearLiftMm = 0f, FarLiftMm = 1.02f;
+
+    /// <summary>The garment: common islands 0–39 flat, its own 100–139 lifted half a millimetre.</summary>
+    private static byte[] TieGarment() => Body(Range(0, 40), Range(100, 40), GarmentLiftMm);
+
+    /// <summary>
+    /// A pack the garment can't size: sizes 0, 2, 4 draw islands 0–24 only (31% of the garment), sizes 1 and 3 its
+    /// islands 0–39 and 100–139 — lifted 0 mm and 1.02 mm, so the garment's lifted islands lie about as far from both.
+    /// <paramref name="exactExtra"/> islands are drawn by sizes 1 and 3 exactly where the garment has them.
+    /// </summary>
+    private (string Dir, BodySizeCatalog Catalog) UnsizablePack(IEnumerable<int>? exactExtra = null)
+    {
+        var extra = (exactExtra ?? []).ToList();
+        byte[] Sampled() => Body(Range(0, 25));
+        byte[] Size(float mm) => Lifted((Range(0, 40), 0f), (extra, GarmentLiftMm), (Range(100, 40).Except(extra), mm));
+        return Mod("Pack", Sampled(), Size(NearLiftMm), Sampled(), Size(FarLiftMm), Sampled());
+    }
+
+    /// <summary>A one-size copy sharing the garment's common islands only (50%).</summary>
+    private (string Dir, BodySizeCatalog Catalog) TieCopy() => Mod("Copy", Body(Range(0, 40).Concat(Range(300, 40))));
+
+    private static BodySizeMatch.Ranking RankAll(byte[] garment, (string Dir, BodySizeCatalog Catalog) mod)
+    {
+        var parts = ModelPartReader.Read(garment)!;
+        return BodySizeMatch.Rank(parts, mod.Catalog.For("_top", "0201"), mod.Catalog.PathOf);
+    }
+
+    private static float SharedWith(byte[] garment, (string Dir, BodySizeCatalog Catalog) mod)
+    {
+        var probes = BodySizeMatch.ProbeKeys(ModelPartReader.Read(garment)!);
+        return mod.Catalog.For("_top", "0201").Max(o => BodySizeMatch.Shared(probes, mod.Catalog.PathOf(o), out _));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-made-on-reading-7")]
+    [Trait("Plan", "EDGE-made-on-reading-29")]
+    public void A_tie_to_a_pack_it_cannot_size_keeps_the_earlier_reading()
+    {
+        var garment = TieGarment();
+        var pack = UnsizablePack();
+        var copy = TieCopy();
+        // Preconditions: the pack, read whole, ranks Ambiguous; the copy's own ranking can proceed; the two tie.
+        Assert.Equal(BodySizeMatch.Confidence.Ambiguous, RankAll(garment, pack).Confidence);
+        Assert.True(AutoRefitDecisions.Proceed(RankAll(garment, copy).Confidence));
+        Assert.InRange(SharedWith(garment, pack) - SharedWith(garment, copy), -AutoRefitDecisions.TieMargin, AutoRefitDecisions.TieMargin);
+
+        int seen = 0;
+        RefitCore.ChoiceSeen.Value = (_, _, _, _) => seen++;
+        try
+        {
+            var (pick, notes) = Detect(garment, [pack, copy]);
+            Assert.Equal("Copy", pick?.Dir);
+            Assert.True(AutoRefitDecisions.Proceed(pick!.Confidence));
+            Assert.Contains(notes, n => n.StartsWith("read whole, as Copy", StringComparison.Ordinal) && n.Contains("Pack "));
+            Assert.Single(notes, n => n.StartsWith("family ", StringComparison.Ordinal));
+            Assert.Contains(notes, n => n.EndsWith("made on Pack (tie: larger pack)", StringComparison.Ordinal));
+            Assert.Contains(notes, n => n.StartsWith("read whole: Pack / ", StringComparison.Ordinal)
+                                        && n.Contains("ranks Ambiguous, too unsure to refit from unattended; the reading before the whole read stands: Copy / ")
+                                        && n.Contains("tied within the margin") && n.Contains("(guard "));
+            Assert.Equal(1, seen);
+        }
+        finally { RefitCore.ChoiceSeen.Value = null; }
+
+        var (a, aNotes) = Detect(garment, [pack, copy], noWholeRead: true);
+        Assert.Equal("Copy", a?.Dir);
+        Assert.DoesNotContain(aNotes, n => n.Contains("too unsure to refit from unattended"));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-made-on-reading-32")]
+    public void Outside_the_tie_band_the_refusal_stands()
+    {
+        var garment = TieGarment();
+        // Sizes 1 and 3 also draw six of the garment's own islands exactly: the pack shares clearly more than the copy.
+        var pack = UnsizablePack(exactExtra: Range(100, 6));
+        var copy = TieCopy();
+        Assert.True(SharedWith(garment, pack) > SharedWith(garment, copy) + AutoRefitDecisions.TieMargin);
+        Assert.Equal(BodySizeMatch.Confidence.Ambiguous, RankAll(garment, pack).Confidence);
+
+        var (pick, notes) = Detect(garment, [pack, copy]);
+        Assert.Equal("Pack", pick?.Dir);
+        Assert.False(AutoRefitDecisions.Proceed(pick!.Confidence));
+        Assert.Contains(notes, n => n.Contains("the reading before the whole read, Copy, shares") && n.Contains("outside the tie margin: not kept (guard "));
+        Assert.DoesNotContain(notes, n => n.Contains("tied within the margin"));
+        // The earlier reading was there to keep, and deliberately wasn't.
+        Assert.Equal("Copy", Detect(garment, [pack, copy], noWholeRead: true).Pick?.Dir);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-made-on-reading-31")]
+    public void A_pick_that_can_proceed_is_never_read_again()
+    {
+        // The pack's own size drawn exactly: read whole, it ranks a size that can proceed.
+        var garment = TieGarment();
+        var pack = Mod("Pack", Body(Range(0, 25)), Body(Range(0, 40), Range(100, 40), GarmentLiftMm), Body(Range(0, 25)),
+                       Body(Range(0, 40), Range(100, 40), FarLiftMm), Body(Range(0, 25)));
+        int seen = 0;
+        RefitCore.ChoiceSeen.Value = (_, _, _, _) => seen++;
+        try
+        {
+            var (pick, notes) = Detect(garment, [pack, TieCopy()]);
+            Assert.Equal("Pack", pick?.Dir);
+            Assert.True(AutoRefitDecisions.Proceed(pick!.Confidence));
+            Assert.DoesNotContain(notes, n => n.Contains("too unsure to refit from unattended"));
+            Assert.Equal(1, seen);
+        }
+        finally { RefitCore.ChoiceSeen.Value = null; }
     }
 }

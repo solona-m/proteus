@@ -10,9 +10,12 @@ public partial class AutoRefitDecisionsTests
 {
     private static readonly Dictionary<string, string> NoGeometry = new();
 
+    /// <summary>Read with the default floor (25%) unless one is given.</summary>
     private static List<string> ReadDirs(IReadOnlyList<AutoRefitDecisions.ModShare> sampled,
-                                         IReadOnlyDictionary<string, string>? geometry = null, float floor = AutoRefitDecisions.MinShared)
-        => AutoRefitDecisions.ReadWhole(sampled, geometry ?? NoGeometry, floor).Select(w => w.Dir).ToList();
+                                         IReadOnlyDictionary<string, string>? geometry = null, float? floor = null)
+        => (floor is { } f ? AutoRefitDecisions.ReadWhole(sampled, geometry ?? NoGeometry, f)
+                           : AutoRefitDecisions.ReadWhole(sampled, geometry ?? NoGeometry))
+           .Select(w => w.Dir).ToList();
 
     [Fact]
     [Trait("Plan", "AC-made-on-reading-6")]
@@ -53,8 +56,12 @@ public partial class AutoRefitDecisionsTests
     [Trait("Plan", "EDGE-made-on-reading-20")]
     public void A_leader_below_the_weak_share_reads_nothing_whole()
     {
-        Assert.Empty(ReadDirs([Share("Copy", 0.20f, sizes: 1), Share("Pack", 0.08f, sizes: 40)]));
-        Assert.Equal(["Pack"], ReadDirs([Share("Copy", 0.25f, sizes: 1), Share("Pack", 0.08f, sizes: 40)]));
+        // The leader's own bound, with a pack under the default floor read all the same.
+        Assert.Empty(ReadDirs([Share("Copy", 0.20f, sizes: 1), Share("Pack", 0.08f, sizes: 40)], floor: AutoRefitDecisions.MinShared));
+        Assert.Equal(["Pack"], ReadDirs([Share("Copy", 0.25f, sizes: 1), Share("Pack", 0.08f, sizes: 40)], floor: AutoRefitDecisions.MinShared));
+        // With the default floor a pack is read only when its samples share 25% or more.
+        Assert.Equal(["Pack"], ReadDirs([Share("Copy", 0.30f, sizes: 1), Share("Pack", 0.27f, sizes: 40)]));
+        Assert.Empty(ReadDirs([Share("Copy", 0.30f, sizes: 1), Share("Pack", 0.24f, sizes: 40)]));
     }
 
     [Fact]
@@ -67,19 +74,58 @@ public partial class AutoRefitDecisionsTests
         AutoRefitDecisions.ModShare[] packs =
         [
             Share("Neolithe", 0.612f, sizes: 114), Share("Neolithe YAS", 0.612f, sizes: 114),
-            Share("Bibo", 0.005f, sizes: 40), Share("Rosaline", 0.30f, sizes: 20),
+            Share("Bibo", 0.005f, sizes: 40), Share("Rosaline", 0.30f, sizes: 20), Share("Tre", 0.169f, sizes: 12),
         ];
-        var geometry = new Dictionary<string, string> { ["Neolithe"] = "a", ["Neolithe YAS"] = "b", ["Bibo"] = "c", ["Rosaline"] = "d" };
+        var geometry = new Dictionary<string, string>
+            { ["Neolithe"] = "a", ["Neolithe YAS"] = "b", ["Bibo"] = "c", ["Rosaline"] = "d", ["Tre"] = "e" };
         var withCopy = new[] { Share("ProteusDress", 0.978f, sizes: 1) }.Concat(packs).ToList();
 
-        // Neolithe lies outside the family margin of 0.978 (0.878) and is read all the same.
+        // Neolithe lies outside the family margin of 0.978 (0.878) and is read all the same; Tre (16.9% sampled, under
+        // the 25% floor) and Bibo are not.
         Assert.Equal(["Neolithe", "Neolithe YAS", "Rosaline"], ReadDirs(withCopy, geometry));
         Assert.Empty(ReadDirs(packs, geometry));   // no whole-read leader: nothing extra (EDGE-25)
-        Assert.Equal(["Neolithe", "Neolithe YAS", "Rosaline"], ReadDirs(withCopy, geometry, AutoRefitDecisions.WeakShare));
         Assert.Equal(["Neolithe", "Neolithe YAS"],
-                     ReadDirs(withCopy.Select(m => m.Dir == "Rosaline" ? m with { Share = 0.20f } : m).ToList(), geometry,
-                              AutoRefitDecisions.WeakShare));
+                     ReadDirs(withCopy.Select(m => m.Dir == "Rosaline" ? m with { Share = 0.20f } : m).ToList(), geometry));
+        // The lower floor would read Tre too.
+        Assert.Contains("Tre", ReadDirs(withCopy, geometry, AutoRefitDecisions.MinShared));
     }
+
+    private static AutoRefitDecisions.Pick Pick(string dir, BodySizeMatch.Confidence confidence)
+        => new(dir, new BodyOption("Legs", "", "S", "s.mdl", "chara/equipment/e0000/model/c0201e0000_dwn.mdl", "_dwn"), confidence, false);
+
+    [Theory]
+    [Trait("Plan", "AC-made-on-reading-7")]
+    [Trait("Plan", "EDGE-made-on-reading-29")]
+    [Trait("Plan", "EDGE-made-on-reading-30")]
+    [Trait("Plan", "EDGE-made-on-reading-32")]
+    // now, earlier, earlier's share in now's family, now's best, kept
+    [InlineData("Ambiguous", "Guess", 0.604f, 0.604f, true)]
+    [InlineData(null, "Likely", 0.604f, 0.604f, true)]
+    [InlineData("TooLittle", "Exact", 0.60f, 0.61f, true)]
+    [InlineData("NoBodyMesh", "Exact", 0.60f, 0.61f, true)]
+    [InlineData("Ambiguous", "Guess", 0.58f, 0.60f, true)]      // exactly the margin below
+    [InlineData("Ambiguous", "Guess", 0.579f, 0.60f, false)]    // just outside it
+    [InlineData("Ambiguous", "Guess", null, 0.60f, false)]      // not in now's family
+    [InlineData("Ambiguous", "Likely", 0.50f, 0.60f, false)]    // out of band: no exception for a sure earlier
+    [InlineData("Ambiguous", "Exact", 0.50f, 0.60f, false)]
+    [InlineData("Exact", "Guess", 0.60f, 0.60f, false)]         // now can proceed
+    [InlineData("Likely", "Exact", 0.60f, 0.60f, false)]
+    [InlineData("Guess", "Exact", 0.60f, 0.60f, false)]
+    [InlineData("Ambiguous", "Ambiguous", 0.60f, 0.60f, false)] // earlier can't either
+    [InlineData("Ambiguous", null, 0.60f, 0.60f, false)]
+    public void Keep_the_earlier_reading_only_where_the_whole_read_lost_one_that_could_proceed(
+        string? now, string? earlier, float? earlierShare, float best, bool kept)
+    {
+        static AutoRefitDecisions.Pick? Of(string dir, string? c)
+            => c == null ? null : Pick(dir, System.Enum.Parse<BodySizeMatch.Confidence>(c));
+        Assert.Equal(kept, AutoRefitDecisions.KeepEarlier(Of("Pack", now), Of("Copy", earlier), earlierShare, best));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-made-on-reading-30")]
+    public void The_same_mod_is_never_kept_in_its_own_place()
+        => Assert.False(AutoRefitDecisions.KeepEarlier(Pick("Bibo+", BodySizeMatch.Confidence.Ambiguous),
+                                                       Pick("bibo+", BodySizeMatch.Confidence.Guess), 0.60f, 0.60f));
 
     [Fact]
     [Trait("Plan", "EDGE-made-on-reading-21")]

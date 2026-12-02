@@ -136,6 +136,26 @@ internal static class AutoRefitDecisions
     internal static bool Proceed(Confidence confidence)
         => confidence is Confidence.Exact or Confidence.Likely or Confidence.Guess;
 
+    /// <summary>
+    /// Whether the reading from before the whole read (<paramref name="earlier"/>) stands in place of the one after it
+    /// (<paramref name="now"/>): a whole read must never turn a reading that can be refitted from unattended into one that
+    /// can't, where the two tie. With "fix pubes" (a one-size copy of a Bibo+ legs size) installed, Geometric's Small skirt
+    /// shares 60.4% with it and 60.3% with Bibo+ read whole; <see cref="Prefer"/> gives that tie to the larger pack, and
+    /// Bibo+ ranks its Type A/B/C Small sizes Ambiguous — too close for the garment to tell apart — where builds before
+    /// the whole read refitted it from the copy at Guess. That Guess is no better evidence: a one-size mod has no
+    /// runner-up, so it ranks at least Guess whenever its file reads and at least <see cref="BodySizeMatch.MinEvidence"/>
+    /// garment points touch it (else TooLittle, or Ambiguous through a cloth reading or an unreadable file). Kept anyway,
+    /// as every earlier build did, over a refusal.
+    /// <para/>
+    /// Only inside the tie band: the earlier mod's share in the new reading's family (<paramref name="earlierShareInNow"/>,
+    /// null when not in it) must be within <see cref="TieMargin"/> of that family's best (<paramref name="bestInNow"/>).
+    /// Outside it the whole read showed the earlier mod sharing clearly less, and the refusal stands.
+    /// </summary>
+    internal static bool KeepEarlier(Pick? now, Pick? earlier, float? earlierShareInNow, float bestInNow)
+        => earlier != null && Proceed(earlier.Confidence)
+           && (now == null || (!Proceed(now.Confidence) && !string.Equals(now.Dir, earlier.Dir, StringComparison.OrdinalIgnoreCase)))
+           && earlierShareInNow is { } share && share >= bestInNow - TieMargin - 1e-6f;
+
     /// <summary>The less sure of two readings: Exact, then Likely, Guess, Ambiguous, and no evidence below all of them.</summary>
     internal static Confidence Lower(Confidence a, Confidence b) => Rank(a) >= Rank(b) ? a : b;
 
@@ -408,13 +428,15 @@ internal static class AutoRefitDecisions
     /// it: a copy that only ties the game's own body proves no sampling miss. A tie between a copy and its pack goes to
     /// <see cref="Prefer"/> as before; triggering on ties would read Neolithe whole for every Neolithe garment.
     /// <para/>
-    /// Read whole: every partly-sampled mod sharing at least <paramref name="floor"/>, one member per step-1 geometry
+    /// Read whole: every partly-sampled mod whose samples share at least <paramref name="floor"/> — by default
+    /// <see cref="WeakShare"/> (25%): with a lower floor Geometric's skirts read Tre (16.9% sampled) and lithe (6.9%) whole
+    /// for nothing, changing no answer — one member per step-1 geometry
     /// key (forks: the preferred, then the switched-on, then the first given); groups in the order <see cref="Prefer"/>
     /// ranks their read member — preferred, switched on, larger pack, first given — so a caller stopping at a 100% share
     /// never loses a tie to a pack it did not read. Empty when nothing leads.
     /// </summary>
     internal static List<WholeRead> ReadWhole(IReadOnlyList<ModShare> sampled, IReadOnlyDictionary<string, string> geometry,
-                                              float floor = MinShared, int samples = Samples)
+                                              float floor = WeakShare, int samples = Samples)
     {
         var leaders = sampled.Where(m => m.Sizes <= samples
                                          && !string.Equals(m.Dir, VanillaBodyCatalog.Key, StringComparison.OrdinalIgnoreCase))

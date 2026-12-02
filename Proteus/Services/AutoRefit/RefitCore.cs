@@ -1000,6 +1000,8 @@ internal static partial class RefitCore
         // 1b. A mod read whole that clearly out-shares a body pack's samples may be a copy of one of the pack's sizes
         //     (#143): read those packs whole, one member per fork, so the pack's own size is in the running.
         var wholeRead = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // The shares before any whole read: the reading earlier builds made, kept for the guard below.
+        var before = sampled.ToList();
         // In Prefer's own order (preferred, switched on, larger pack, first given): once a size shares 100% nothing can
         // share more, and anything still unread would lose a tie to it, so the rest are not read (measured: Slay Ride read
         // Neolithe YAS's 114 sizes to 99.5% before Neolithe's own hit 100% at its 9th).
@@ -1039,7 +1041,72 @@ internal static partial class RefitCore
                              + string.Concat(read.Forks.Select(f => $", {f} {share:P1} (copied)")));
             }
 
-        var family = AutoRefitDecisions.Family(sampled);
+        // 2. More sizes of the family's mods, one of each fork: which mod. A mod whose every size was sampled already has
+        //    its answer. Inputs only through its parameters: the guard runs it again on the shares before the whole read.
+        (List<string> Family, List<AutoRefitDecisions.ModShare> Full, string? Chosen, string DecidedBy) StepTwo(
+            IReadOnlyList<AutoRefitDecisions.ModShare> shares, IReadOnlySet<string> readWhole)
+        {
+            var fam = AutoRefitDecisions.Family(shares);
+            if (fam.Count == 0) return (fam, [], null, "share");
+            var kept = fam.Select(dir => shares.First(m => m.Dir == dir))
+                          .GroupBy(m => geometry.TryGetValue(m.Dir, out var g) ? g : m.Dir, StringComparer.Ordinal)
+                          .Select(g => g.OrderByDescending(m => m.Preferred).ThenByDescending(m => m.Enabled).First())
+                          .ToList();
+            var all = kept.Select(m => m.Sizes <= AutoRefitDecisions.Samples || readWhole.Contains(m.Dir)
+                                           ? m
+                                           : m with
+                                           {
+                                               Share = AutoRefitDecisions.SamplesOf(catalogs[m.Dir].For(slot, race),
+                                                                                    AutoRefitDecisions.ChoiceSamples)
+                                                   .Select(o => BodySizeMatch.Shared(probes, catalogs[m.Dir].PathOf(o), out _))
+                                                   .Max(),
+                                           })
+                          .ToList();
+            return (fam, all, AutoRefitDecisions.Choose(all, out string by), by);
+        }
+
+        // 3. The chosen mod's sizes, ranked as the Studio ranks them.
+        AutoRefitDecisions.Pick? StepThree(string dir, bool doubtedPick)
+        {
+            var source = catalogs[dir];
+            var ranking = BodySizeMatch.Rank(garment, source.For(slot, race), source.PathOf, bones, skinPoints);
+            if (ranking.Best is not { } best) return null;
+            return new AutoRefitDecisions.Pick(dir, best.Option,
+                                               doubtedPick ? AutoRefitDecisions.Sure(ranking.Confidence) : ranking.Confidence,
+                                               ranking.FromCloth);
+        }
+
+        // A whole read must never turn a reading that can be refitted from into one that can't, where the two tie
+        // (AutoRefitDecisions.KeepEarlier): the reading before it — steps 2 and 3 on the shares before the whole read,
+        // exactly what earlier builds made — stands then. Outside the tie band the refusal stands.
+        AutoRefitDecisions.Pick? Guard(AutoRefitDecisions.Pick? now, string nowDir, List<AutoRefitDecisions.ModShare> nowFull,
+                                       float nowBest)
+        {
+            if (wholeRead.Count == 0 || (now != null && AutoRefitDecisions.Proceed(now.Confidence))) return now;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var (earlierFamily, earlierFull, earlierDir, _) = StepTwo(before, new HashSet<string>());
+            if (earlierFamily.Count == 0 || earlierDir == null || string.Equals(earlierDir, nowDir, StringComparison.OrdinalIgnoreCase)
+                || AutoRefitDecisions.Weak(earlierFull.Max(m => m.Share)))
+                return now;
+            int at = nowFull.FindIndex(m => string.Equals(m.Dir, earlierDir, StringComparison.OrdinalIgnoreCase));
+            float? inNow = at < 0 ? null : nowFull[at].Share;
+            string nowText = now == null ? $"{nowDir} ranks no size" : $"{now.Dir} / {now.Option.Label} ranks {now.Confidence}";
+            if (inNow is not { } share || share < nowBest - AutoRefitDecisions.TieMargin - 1e-6f)
+            {
+                note?.Invoke($"read whole: {nowText}, too unsure to refit from unattended; the reading before the whole read, "
+                             + $"{earlierDir}, shares {(inNow is { } s ? s.ToString("P1") : "nothing")} against {nowBest:P1}, "
+                             + $"outside the tie margin: not kept (guard {clock.ElapsedMilliseconds} ms)");
+                return now;
+            }
+            var earlier = StepThree(earlierDir, false);
+            if (!AutoRefitDecisions.KeepEarlier(now, earlier, inNow, nowBest)) return now;
+            note?.Invoke($"read whole: {nowText}, too unsure to refit from unattended; the reading before the whole read "
+                         + $"stands: {earlier!.Dir} / {earlier.Option.Label} ({earlier.Confidence}), tied within the margin "
+                         + $"({share:P1} vs {nowBest:P1}) (guard {clock.ElapsedMilliseconds} ms)");
+            return earlier;
+        }
+
+        var (family, full, chosen, decidedBy) = StepTwo(sampled, wholeRead);
         if (family.Count == 0)
         {
             // Matching no installed body at all is not a weak match: a garment made for a body the player lacks lies a few
@@ -1048,27 +1115,9 @@ internal static partial class RefitCore
             return null;
         }
 
-        // 2. More sizes of the family's mods, one of each fork: which mod. A mod whose every size was sampled already has
-        //    its answer.
-        var kept = family.Select(dir => sampled.First(m => m.Dir == dir))
-                         .GroupBy(m => geometry.TryGetValue(m.Dir, out var g) ? g : m.Dir, StringComparer.Ordinal)
-                         .Select(g => g.OrderByDescending(m => m.Preferred).ThenByDescending(m => m.Enabled).First())
-                         .ToList();
-        var full = kept.Select(m => m.Sizes <= AutoRefitDecisions.Samples || wholeRead.Contains(m.Dir)
-                                        ? m
-                                        : m with
-                                        {
-                                            Share = AutoRefitDecisions.SamplesOf(catalogs[m.Dir].For(slot, race),
-                                                                                 AutoRefitDecisions.ChoiceSamples)
-                                                .Select(o => BodySizeMatch.Shared(probes, catalogs[m.Dir].PathOf(o), out _))
-                                                .Max(),
-                                        })
-                       .ToList();
-
         // Weak only over every size read, not the first three: a Tight&Firm top shared 22% with three of its body's sizes
         // and 35% with the one it was made on.
         float bestShare = full.Max(m => m.Share);
-        string? chosen = AutoRefitDecisions.Choose(full, out string decidedBy);
         ChoiceSeen.Value?.Invoke(full, chosen, decidedBy, wholeRead);
         // Kept after nearness found no body clearly, the exact answer has been doubted: its size must then be at least
         // Likely, as nearness's own would have to be. Kept because nearness had nothing to say, it stands as it was.
@@ -1093,13 +1142,8 @@ internal static partial class RefitCore
         note?.Invoke($"family {string.Join(", ", full.Select(m => $"{m.Dir} {m.Share:P1}"))}; made on {chosen}"
                      + (decidedBy == "share" ? "" : $" (tie: {decidedBy})"));
 
-        // 3. The chosen mod's sizes, ranked as the Studio ranks them.
-        var source = catalogs[chosen];
-        var ranking = BodySizeMatch.Rank(garment, source.For(slot, race), source.PathOf, bones, skinPoints);
-        if (ranking.Best is not { } best) return null;
-        return new AutoRefitDecisions.Pick(chosen, best.Option,
-                                           doubted ? AutoRefitDecisions.Sure(ranking.Confidence) : ranking.Confidence,
-                                           ranking.FromCloth);
+        // A null Best is defensive here: after a whole read the chosen pack had a readable size, so Rank has a body.
+        return Guard(StepThree(chosen, doubted), chosen, full, bestShare);
     }
 
     /// <summary>
