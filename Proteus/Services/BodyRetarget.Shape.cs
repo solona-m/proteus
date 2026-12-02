@@ -121,6 +121,8 @@ internal static partial class BodyRetarget
     /// rootedCover).</param>
     /// <param name="NoLaidOnSpreadGuard">Let the push-out's spread carry laid-on cloth out with its neighbours, as builds
     /// before slay-ride-bust-clip did (see <see cref="LaidOnDepth"/>).</param>
+    /// <param name="LaidOnSnapped">Hold cloth the transfer snapped onto a body vertex as laid on the made-on skin when it was
+    /// authored a hair inside it, as builds 1525–1528 did (see <see cref="LaidOnDepth"/>).</param>
     internal sealed record Tuning(bool NoFollow = false, bool NoOwnSkinWeights = false,
                                   float OwnSkinReach = OwnSkinReachDefault, float CopyReach = CopyReachDefault,
                                   float CopyTolerance = CopyToleranceDefault, bool NoGiveUp = false,
@@ -145,7 +147,8 @@ internal static partial class BodyRetarget
                                   bool NoLooseSkinSwap = false, bool NoWholeRead = false, bool NoNearerTwin = false,
                                   bool NoAuthoredThroughHold = false,
                                   bool NoLaidOnHold = false, bool NoRootedCrossing = false,
-                                  bool NoRootedCoverMargin = false, bool NoLaidOnSpreadGuard = false);
+                                  bool NoRootedCoverMargin = false, bool NoLaidOnSpreadGuard = false,
+                                  bool LaidOnSnapped = false);
 
     /// <summary>Where the tests make the genital switches fail (see <see cref="Tuning.GenitalSwitchFault"/>).</summary>
     internal enum SwitchFault

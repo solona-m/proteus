@@ -60,12 +60,13 @@ public sealed class RefitTuneParseTests : IDisposable
 
     [Fact]
     [Trait("Plan", "AC-slay-ride-bust-clip-9")]
+    [Trait("Plan", "AC-laid-on-snapped-6")]
     public void Every_tuning_knob_is_accepted()
     {
         // [AC-slay-ride-bust-clip-9] Each knob by name turns that switch on and no other; several at once, comma-separated
         // with spaces, turn on each.
         var knobs = Knobs();
-        foreach (string present in new[] { "NoLaidOnHold", "NoAuthoredThroughHold", "NoRootedCrossing", "NoRootedCoverMargin", "NoLaidOnSpreadGuard" })
+        foreach (string present in new[] { "NoLaidOnHold", "NoAuthoredThroughHold", "NoRootedCrossing", "NoRootedCoverMargin", "NoLaidOnSpreadGuard", "LaidOnSnapped" })
             Assert.Contains(present, knobs);
         // The experiment's knobs are gone (the rules they switched were kept or dropped for good).
         foreach (string gone in new[] { "NoRootedCoverLift", "NoLaidOnSettleGuard", "NoLaidOnRelaxGuard", "TempLayerFloorM1",

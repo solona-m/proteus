@@ -174,4 +174,137 @@ public class HeldRulesReachDiagnosticTests(ITestOutputHelper o)
         }
     }
 
+    // ── laid-on-snapped: snapped skin-copy cloth is no longer laid on ────────────────────────────────────────────────
+
+    /// <summary>One refit under a knob list, with what the held rules and the laid-on lift reported.</summary>
+    private sealed record Tuned(string Name, ModelParts Original, byte[] Model, int Folded, int Laid, int SnappedTucked,
+                                int LiftLaid, float WorstLiftMm, int OverOneMm, int Buried, int Rooted)
+    {
+        public ModelParts Refit => ModelPartReader.Read(Model)!;
+    }
+
+    private static Tuned RunTuned(string name, ModelParts original, Func<string, (byte[] Model, int Folded)> run, string tune)
+    {
+        int laid = 0, snappedTucked = 0, liftLaid = 0, over = 0, buried = 0, rooted = 0;
+        float worst = 0f;
+        BodyRetarget.HeldTrace.Value = r => { laid += r.LaidOnNodes; snappedTucked += r.SnappedTucked; };
+        BodyRetarget.LaidOnLiftTrace.Value = l => { liftLaid += l.LaidOn; worst = MathF.Max(worst, l.WorstAboveAuthored); over += l.OverOneMm; };
+        BodyRetarget.FaceTrace.Value = (_, why) => { if (why == "buried-corner") buried++; else if (why == "rooted") rooted++; };
+        try
+        {
+            var (model, folded) = run(tune);
+            return new Tuned(name, original, model, folded, laid, snappedTucked, liftLaid, worst, over, buried, rooted);
+        }
+        finally
+        {
+            BodyRetarget.HeldTrace.Value = null;
+            BodyRetarget.LaidOnLiftTrace.Value = null;
+            BodyRetarget.FaceTrace.Value = null;
+        }
+    }
+
+    private static (byte[], int) Planned(string tune, Func<BodyRetarget.Planned> plan)
+    {
+        var p = BodyRetarget.WithTuning(RetargetInputs.ParseTune(tune), plan);
+        return (p.Model, p.Report.Folded);
+    }
+
+    /// <summary>Every case slay-ride's held rules moved (the goldens, Laurel, Maiming), runnable under any knob list.</summary>
+    private static IEnumerable<(string Name, ModelParts Original, Func<string, (byte[] Model, int Folded)> Run)> TunedCases()
+    {
+        foreach (var (name, garmentNeed, slot, source, target) in new[]
+                 {
+                     ("chest/XS-to-L", NeolitheChest + "/SFW M.mdl", "_top", NeolitheChest + "/SFW XS.mdl", NeolitheChest + "/SFW L.mdl"),
+                     ("chest/default-to-buff", NeolitheChest + "/SFW M.mdl", "_top", NeolitheChest + "/SFW M.mdl", NeolitheExtra + "/SFW M.mdl"),
+                     ("legs/small-to-large", NeolitheLegs + "/GEN B Medium.mdl", "_dwn", NeolitheLegs + "/SFW Small.mdl", NeolitheLegs + "/SFW Large.mdl"),
+                     ("legs/sfw-to-gen-c", NeolitheLegs + "/SFW Medium.mdl", "_dwn", NeolitheLegs + "/SFW Medium.mdl", NeolitheLegs + "/GEN C Large.mdl"),
+                 })
+        {
+            var garmentBytes = File.ReadAllBytes(LocalData.Path(garmentNeed));
+            var sourceBytes = File.ReadAllBytes(LocalData.Path(source));
+            var targetBytes = File.ReadAllBytes(LocalData.Path(target));
+            var garment = ModelPartReader.Read(garmentBytes)!;
+            var targetModel = ModelPartReader.Read(targetBytes)!;
+            Assert.True(BodyCorrespondence.TryBuild(ModelPartReader.Read(sourceBytes)!, TestMeshes.Uv(sourceBytes), targetModel,
+                                                    TestMeshes.Uv(targetBytes), slot, out var built, out string refusal), refusal);
+            BodyRetarget.Planned Plan() => BodyRetarget.Plan(garment, garmentBytes, [new BodyRetarget.SlotPair(slot, built!, targetModel)], slot);
+            yield return ("golden " + name, garment, tune => Planned(tune, Plan));
+        }
+
+        var laurel = ModelPartReader.Read(File.ReadAllBytes(
+            BodySizeCatalog.ResolveCaseInsensitive(LocalData.Path(GoldenCrossBodyLocalTests.Laurel), GoldenCrossBodyLocalTests.Bottoms)))!;
+        foreach (var target in new[] { "muse gen a", "bibo+" })
+            foreach (var path in new[] { "studio", "auto" })
+                yield return ($"cross-body {target} / {path}", laurel, tune =>
+                {
+                    // Laurel's refit builds its own knobs: the two this diagnostic needs are passed through.
+                    bool off = tune == GenitalSwitchesTests.HeldRulesOff, snapped = tune == "LaidOnSnapped";
+                    var (_, _, model) = GoldenCrossBodyLocalTests.Refit(target, path, current: true, heldOff: off, laidOnSnapped: snapped);
+                    return (model, -1);
+                });
+
+        var (bytes, _, _, pair, _) = SkinTuckGoldenTests.SetupCore("Neo-Ishgardian Top of Maiming",
+                                                                   "neobelly chest - smallclothes/sfw m.mdl", _ => { });
+        var maiming = ModelPartReader.Read(bytes)!;
+        BodyRetarget.Planned Fitted() => SkinTuckGoldenTests.MaimingCut(maiming, bytes, pair);
+        BodyRetarget.Planned Unfitted() => BodyRetarget.WithTuning(BodyRetarget.Tuned with { NoOpenEdgeFit = true, NoSeamWeights = true }, Fitted);
+        yield return ("maiming fitted now", maiming, tune => Planned(tune, Fitted));
+        yield return ("maiming cut now", maiming, tune => Planned(tune, Unfitted));
+    }
+
+    [LocalDataFact(Neolithe, GoldenCrossBodyLocalTests.Laurel, LocalData.Mods + ":Bibo+", LocalData.MusePack, LocalData.GameData)]
+    [Trait("Plan", "AC-laid-on-snapped-5")]
+    [Trait("Plan", "EDGE-laid-on-snapped-5")]
+    [Trait("Plan", "EDGE-laid-on-snapped-6")]
+    [Trait("Plan", "EDGE-laid-on-snapped-13")]
+    public void Snapped_exclusion_is_no_worse_than_the_hold()
+    {
+        // [AC-laid-on-snapped-5] Each case slay-ride moved, with the exclusion (default) against builds 1525-1528
+        // (LaidOnSnapped): a case no snapped node met the laid-on test in comes out the same; none folds, turns or
+        // inverts more than at 1528; none lets more skin through than with the held rules off (the 1524 baseline snap-push
+        // owns) — a give-back against 1528 is printed. Deeper snapped cloth keeps slay-ride's buried marking (EDGE-13).
+        var failures = new List<string>();
+        foreach (var (name, original, run) in TunedCases())
+        {
+            var now = RunTuned(name, original, run, "");
+            var was = RunTuned(name, original, run, "LaidOnSnapped");
+            var off = RunTuned(name, original, run, GenitalSwitchesTests.HeldRulesOff);
+            bool same = now.Model.AsSpan().SequenceEqual(was.Model);
+            int turnedNow = NippleClipMeasure.TurnedOver(original, now.Refit), turnedWas = NippleClipMeasure.TurnedOver(original, was.Refit);
+            double skinNow = VanillaGearRefitLocalTests.SkinThrough(now.Refit), skinWas = VanillaGearRefitLocalTests.SkinThrough(was.Refit);
+            double skinOff = VanillaGearRefitLocalTests.SkinThrough(off.Refit);
+            int invNow = SlayRideNippleClipDiagnosticTests.Inversions(original, now.Refit, null).Real;
+            int invWas = SlayRideNippleClipDiagnosticTests.Inversions(original, was.Refit, null).Real;
+            o.WriteLine($"{name}: snapped tucked {now.SnappedTucked}, laid on {was.Laid} -> {now.Laid}, {(same ? "same bytes" : "MOVED")}; " +
+                        $"folded {was.Folded} -> {now.Folded}; turned {turnedWas} -> {turnedNow}; inversions {invWas} -> {invNow}; " +
+                        $"skin through {skinWas:F4} (1528) / {skinOff:F4} (held off) -> {skinNow:F4} cm²; " +
+                        $"buried corners {was.Buried} -> {now.Buried}, rooted {was.Rooted} -> {now.Rooted}");
+            if (now.SnappedTucked != was.SnappedTucked) failures.Add($"{name}: snapped-tucked count depends on the knob");
+            if (now.SnappedTucked == 0 && !same) failures.Add($"{name}: no snapped node was tucked, yet the bytes moved");
+            if (now.Folded > was.Folded) failures.Add($"{name}: folded {was.Folded} -> {now.Folded}");
+            if (turnedNow > turnedWas) failures.Add($"{name}: turned {turnedWas} -> {turnedNow}");
+            if (invNow > invWas) failures.Add($"{name}: inversions {invWas} -> {invNow}");
+            if (skinNow > skinOff + SkinThroughSlack) failures.Add($"{name}: skin through {skinOff:F4} (held off) -> {skinNow:F4} cm²");
+            if (now.Buried != was.Buried) failures.Add($"{name}: buried corners {was.Buried} -> {now.Buried}");
+            if (now.Rooted != was.Rooted) failures.Add($"{name}: rooted {was.Rooted} -> {now.Rooted}");
+        }
+        Assert.True(failures.Count == 0, string.Join("\n", failures));
+    }
+
+    [LocalDataFact(Neolithe, GoldenCrossBodyLocalTests.Laurel, LocalData.Mods + ":Bibo+", LocalData.MusePack, LocalData.GameData)]
+    [Trait("Plan", "AC-laid-on-snapped-6")]
+    public void Laid_on_lift_on_Laurel_and_Maiming()
+    {
+        // [AC-laid-on-snapped-6] Phase 0's lift table: how far laid-on cloth ends above its authored depth on what is
+        // written, with the exclusion (what testing-625 ships) and, for contrast, as builds 1525-1528 made it.
+        foreach (var (name, original, run) in TunedCases().Where(c => !c.Name.StartsWith("golden", StringComparison.Ordinal)))
+        {
+            var now = RunTuned(name, original, run, "");
+            var was = RunTuned(name, original, run, "LaidOnSnapped");
+            o.WriteLine($"{name}: laid on {now.LiftLaid}, worst lift {now.WorstLiftMm:F3} mm, {now.OverOneMm} over 1 mm " +
+                        $"(1528: {was.LiftLaid}, {was.WorstLiftMm:F3} mm, {was.OverOneMm} over 1 mm)");
+            Assert.True(was.LiftLaid > 0, $"{name}: slay-ride reported laid-on reach here, yet none was laid on");
+        }
+    }
+
 }

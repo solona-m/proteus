@@ -33,6 +33,10 @@ public sealed class SlayRideNippleClipDiagnosticTests(ITestOutputHelper o) : IDi
 
     /// <summary>One headless refit, as the size set refits; the written model.</summary>
     private ModelParts Refit(string garment, string fromRoot, string from, string bodyRoot, string to, string tune)
+        => ModelPartReader.Read(RefitBytes(garment, fromRoot, from, bodyRoot, to, tune))!;
+
+    /// <summary><see cref="Refit"/>'s written file, as bytes.</summary>
+    private byte[] RefitBytes(string garment, string fromRoot, string from, string bodyRoot, string to, string tune)
     {
         string outDir = Path.Combine(dir, Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(outDir);
@@ -50,7 +54,60 @@ public sealed class SlayRideNippleClipDiagnosticTests(ITestOutputHelper o) : IDi
         try { exit = RefitCli::Proteus.Refit.Program.Dispatch([.. args], stdout, stderr); }
         finally { Console.SetOut(console); }
         Assert.True(exit == 0, stderr.ToString());
-        return ModelPartReader.Read(File.ReadAllBytes(Path.Combine(outDir, "Out.mdl")))!;
+        return File.ReadAllBytes(Path.Combine(outDir, "Out.mdl"));
+    }
+
+    // ── laid-on-snapped ──────────────────────────────────────────────────────────────────────────────────────────────
+
+    private (byte[] Model, int Laid, int SnappedTucked, int LiftLaid, float WorstLiftMm, int OverOneMm) Traced(string size, string tune)
+    {
+        var (_, mod, option) = ListedBodies.Single(b => b.Size == size);
+        string root = LocalData.Path(LocalData.Mods + ":" + mod);
+        string rel = BodySizeCatalog.Read(root).For("_top", "0201").First(op => op.Label == option).Rel;
+        int laid = 0, snappedTucked = 0, liftLaid = 0, over = 0;
+        float worst = 0f;
+        BodyRetarget.HeldTrace.Value = r => { laid += r.LaidOnNodes; snappedTucked += r.SnappedTucked; };
+        BodyRetarget.LaidOnLiftTrace.Value = l => { liftLaid += l.LaidOn; worst = MathF.Max(worst, l.WorstAboveAuthored); over += l.OverOneMm; };
+        try
+        {
+            var model = RefitBytes(SlayRide, LocalData.Path(LocalData.NeolitheMod), SlayRideNippleClipLocalTests.MadeOn, root, rel, tune);
+            return (model, laid, snappedTucked, liftLaid, worst, over);
+        }
+        finally
+        {
+            BodyRetarget.HeldTrace.Value = null;
+            BodyRetarget.LaidOnLiftTrace.Value = null;
+        }
+    }
+
+    [LocalDataTheory(LocalData.SlayRideMod, LocalData.NeolitheMod, LocalData.UvMaps)]
+    [MemberData(nameof(ListedSizes))]
+    [Trait("Plan", "AC-laid-on-snapped-2")]
+    [Trait("Plan", "EDGE-laid-on-snapped-10")]
+    public void The_snapped_exclusion_leaves_every_listed_size_as_it_was(string size)
+    {
+        // [AC-laid-on-snapped-2] The automatic refit's path (--whole): Slay Ride's bodice on every listed size comes out
+        // byte for byte as builds 1525-1528 made it (LaidOnSnapped), the laid-on count unchanged.
+        var now = Traced(size, "");
+        var was = Traced(size, "LaidOnSnapped");
+        o.WriteLine($"{size}: laid on {was.Laid} -> {now.Laid}, snapped tucked {now.SnappedTucked}, " +
+                    $"{(now.Model.AsSpan().SequenceEqual(was.Model) ? "same bytes" : "MOVED")}");
+        Assert.Equal(was.Laid, now.Laid);
+        Assert.True(now.Model.AsSpan().SequenceEqual(was.Model), $"{size}: the snapped exclusion moved Slay Ride");
+    }
+
+    [LocalDataTheory(LocalData.SlayRideMod, LocalData.NeolitheMod, LocalData.UvMaps)]
+    [MemberData(nameof(ListedSizes))]
+    [Trait("Plan", "AC-laid-on-snapped-6")]
+    public void Laid_on_lift_on_every_listed_size(string size)
+    {
+        // [AC-laid-on-snapped-6] Phase 0's lift table on Slay Ride: how far laid-on cloth ends above its authored depth on
+        // what is written, with the exclusion and, for contrast, as builds 1525-1528 made it.
+        var now = Traced(size, "");
+        var was = Traced(size, "LaidOnSnapped");
+        o.WriteLine($"{size}: laid on {now.LiftLaid}, worst lift {now.WorstLiftMm:F3} mm, {now.OverOneMm} over 1 mm " +
+                    $"(1528: {was.LiftLaid}, {was.WorstLiftMm:F3} mm, {was.OverOneMm} over 1 mm)");
+        Assert.True(now.LiftLaid > 0, $"{size}: no laid-on cloth reached");
     }
 
     private static string SlayRide => Path.Combine(LocalData.Path(LocalData.SlayRideMod), SlayRideNippleClipLocalTests.Garment);

@@ -83,7 +83,8 @@ public class GoldenCrossBodyLocalTests(ITestOutputHelper output)
     /// <param name="heldOff">With slay-ride-bust-clip's held rules off (see <see cref="GenitalSwitchesTests.HeldRulesOff"/>),
     /// as the build as it is: what <see cref="HeldRulesReachDiagnosticTests"/> compares against.</param>
     internal static (string Sha, int Pushed, byte[] Model) Refit(string target, string path, bool seams = false,
-                                                                 bool current = false, bool heldOff = false)
+                                                                 bool current = false, bool heldOff = false,
+                                                                 bool laidOnSnapped = false)
     {
         var bodies = new[] { Neolithe }
             .Select(b => (Dir: Path.GetFileName(LocalData.Path(b)), Catalog: BodySizeCatalog.Read(LocalData.Path(b)))).ToList();
@@ -116,7 +117,8 @@ public class GoldenCrossBodyLocalTests(ITestOutputHelper output)
             var plan = BodyRetarget.WithTuning(new BodyRetarget.Tuning(NoSeamWeights: !seams && !current,
                                                                        NoCoarseSag: !current, NoPressedSkinCut: !current, NoKneeStandoff: !current,
                                                                        NoLaidOnHold: held, NoAuthoredThroughHold: held,
-                                                                       NoRootedCrossing: held, NoRootedCoverMargin: held),
+                                                                       NoRootedCrossing: held, NoRootedCoverMargin: held,
+                                                                       LaidOnSnapped: laidOnSnapped),
                                                () => path == "studio"
                 ? BodyRetarget.Plan(garment, bytes, [pair], "_dwn", held: new HashSet<int>(), replaceSkin: true,
                                     acrossBodies: true, cutHidden: true)
