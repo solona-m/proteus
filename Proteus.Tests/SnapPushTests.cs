@@ -150,6 +150,131 @@ public class SnapPushTests(ITestOutputHelper output)
         Assert.Equal(before.Model, now.Model);
     }
 
+    // ── laid-on-snapped: snapped skin-copy cloth is never laid on (builds 1525-1528 held it: LaidOnSnapped) ─────────
+
+    private static readonly BodyRetarget.Tuning Held1528 = new(LaidOnSnapped: true);
+
+    /// <summary>A refit with what the held rules and the laid-on lift reported.</summary>
+    private static (Run Run, int Laid, int SnappedTucked, int LiftLaid, float WorstLiftMm) Traced(
+        byte[] garment, BodyRetarget.SlotPair pair, BodyRetarget.Tuning tuning)
+    {
+        int laid = 0, snappedTucked = 0, liftLaid = 0;
+        float worst = 0f;
+        BodyRetarget.HeldTrace.Value = r => { laid += r.LaidOnNodes; snappedTucked += r.SnappedTucked; };
+        BodyRetarget.LaidOnLiftTrace.Value = l => { liftLaid += l.LaidOn; worst = MathF.Max(worst, l.WorstAboveAuthored); };
+        try { return (Refit(garment, pair, tuning), laid, snappedTucked, liftLaid, worst); }
+        finally
+        {
+            BodyRetarget.HeldTrace.Value = null;
+            BodyRetarget.LaidOnLiftTrace.Value = null;
+        }
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-laid-on-snapped-1")]
+    [Trait("Plan", "EDGE-laid-on-snapped-4")]
+    [Trait("Speed", "Slow")]
+    public void The_knob_brings_back_the_hold_on_snapped_cloth()
+    {
+        // EDGE-snap-push-4's panel: with LaidOnSnapped the tucked half is laid on again (323 nodes at 1528) and the output
+        // leaves NoSnapPush's; by default none is, though as many snapped nodes met the test. The trace hooks never
+        // change what is written.
+        var tucked = Garment(0f, 0f, BothCups, step: 2, offAt: x => x < 0f ? -Copy : 0.0003f);
+        var pair = Pair(Body(0f, 0f, step: 2), Body(0f, 0f, step: 1), atlas: true);
+
+        var held = Traced(tucked, pair, Held1528);
+        var now = Traced(tucked, pair, new BodyRetarget.Tuning());
+        var before = Refit(tucked, pair, Before);
+        output.WriteLine($"laid on {held.Laid} -> {now.Laid}; snapped tucked {held.SnappedTucked} / {now.SnappedTucked}; " +
+                         $"worst lift {held.WorstLiftMm:F3} mm at 1528");
+
+        Assert.Equal(323, held.Laid);
+        Assert.True(held.SnappedTucked > 0);
+        Assert.NotEqual(before.Model, held.Run.Model);
+        Assert.Equal(0, now.Laid);
+        Assert.Equal(held.SnappedTucked, now.SnappedTucked);
+        Assert.Equal(Refit(tucked, pair, new BodyRetarget.Tuning()).Model, now.Run.Model);   // hooks unset: same bytes
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-laid-on-snapped-2")]
+    [Trait("Speed", "Slow")]
+    public void Same_mesh_sizes_are_untouched_by_the_snapped_exclusion()
+    {
+        // The same tessellation on both sides: snap-push stays off, snapped cloth never reaches the push-out, and the knob
+        // cannot matter.
+        var tucked = Garment(0f, 0f, BothCups, step: 2, offAt: _ => -Copy);
+        var pair = Pair(Body(0f, 0f, step: 2), Body(0f, 0f, step: 2), atlas: true);
+
+        Assert.Equal(Refit(tucked, pair, Held1528).Model, Refit(tucked, pair, new BodyRetarget.Tuning()).Model);
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-laid-on-snapped-3")]
+    [Trait("Plan", "EDGE-laid-on-snapped-3")]
+    [Trait("Speed", "Slow")]
+    public void Unsnapped_laid_on_cloth_beside_snapped_cloth_is_still_held()
+    {
+        // Three bands: the left cup a skin copy a hair inside (snaps), the right cup's inner half 0.5 mm inside (past the
+        // snap's reach: laid on), its outer half 0.3 mm off (pushed). Only the snapped band leaves the hold.
+        var garment = Garment(0f, 0f, BothCups, step: 2, offAt: x => x < 0f ? -Copy : x < Centre ? -0.0005f : 0.0003f);
+        var pair = Pair(Body(0f, 0f, step: 2), Body(0f, 0f, step: 1), atlas: true);
+
+        var held = Traced(garment, pair, Held1528);
+        var now = Traced(garment, pair, new BodyRetarget.Tuning());
+        output.WriteLine($"laid on {held.Laid} -> {now.Laid}; snapped tucked {now.SnappedTucked}");
+
+        Assert.True(now.Laid > 0, "the 0.5 mm band must still be laid on");
+        Assert.True(now.SnappedTucked > 0, "the copy band must snap and meet the laid-on test");
+        Assert.True(held.Laid > now.Laid, "LaidOnSnapped holds the snapped band too");
+    }
+
+    /// <summary>The worst lift above its authored depth unsnapped laid-on cloth beside a push takes on the synthetic
+    /// chest, mm (Phase 0, laid-on-snapped): the known overshoot, filed as a follow-up; it must not grow.</summary>
+    private const float UnsnappedLiftCeilingMm = 2.74f;   // measured 2.734 mm at build 1529
+
+    [Fact]
+    [Trait("Plan", "AC-laid-on-snapped-6")]
+    [Trait("Plan", "EDGE-laid-on-snapped-7")]
+    [Trait("Speed", "Slow")]
+    public void Unsnapped_laid_on_cloth_beside_a_push_keeps_its_measured_lift()
+    {
+        // Characterisation of the overshoot the exclusion does not touch: the face settle lifts faces mixing laid-on and
+        // pushed corners, and its smoothing can leave laid-on corners above their authored depth. Measured here, never
+        // to grow.
+        var garment = Garment(0f, 0f, BothCups, step: 2, offAt: x => x < 0f ? -0.0005f : 0.0003f);
+        var pair = Pair(Body(0f, 0f, step: 2), Body(0f, 0f, step: 1), atlas: true);
+
+        var now = Traced(garment, pair, new BodyRetarget.Tuning());
+        output.WriteLine($"laid on {now.LiftLaid}; worst lift {now.WorstLiftMm:F3} mm; snapped tucked {now.SnappedTucked}");
+
+        Assert.True(now.LiftLaid > 0);
+        Assert.Equal(0, now.SnappedTucked);
+        Assert.True(now.WorstLiftMm <= UnsnappedLiftCeilingMm, $"worst lift {now.WorstLiftMm:F3} mm");
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-laid-on-snapped-3")]
+    [Trait("Plan", "EDGE-laid-on-snapped-12")]
+    [Trait("Speed", "Slow")]
+    public void An_interleaved_skin_copy_holds_its_unsnapped_half()
+    {
+        // A skin copy denser than the skin it copies: the garment on the fine grid a hair inside the shape, the source
+        // body coarse. Every other cloth node coincides with a source vertex and snaps; the ones between do not. The
+        // half-held patch must fold no more and let no more skin through than builds 1525-1528 did.
+        var garment = Garment(0f, 0f, BothCups, step: 1, offAt: _ => -Copy);
+        var pair = Pair(Body(0f, 0f, step: 2), Body(0f, 0f, step: 1), atlas: true);
+
+        var held = Traced(garment, pair, Held1528);
+        var now = Traced(garment, pair, new BodyRetarget.Tuning());
+        output.WriteLine($"laid on {held.Laid} -> {now.Laid}; snapped tucked {now.SnappedTucked}; folded {held.Run.Folded} -> " +
+                         $"{now.Run.Folded}; skin through {held.Run.Outside} -> {now.Run.Outside}; worst lift {now.WorstLiftMm:F3} mm");
+
+        Assert.True(now.SnappedTucked > 0, "the coinciding nodes must snap");
+        Assert.True(now.Run.Folded <= held.Run.Folded, $"folded {held.Run.Folded} -> {now.Run.Folded}");
+        Assert.True(now.Run.Outside <= held.Run.Outside, $"skin through {held.Run.Outside} -> {now.Run.Outside}");
+    }
+
     [Fact]
     [Trait("Plan", "EDGE-snap-push-8")]
     public void The_experiments_knob_name_is_gone()

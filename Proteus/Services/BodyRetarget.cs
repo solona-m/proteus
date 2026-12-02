@@ -1316,6 +1316,23 @@ internal static partial class BodyRetarget
             Stage("outfit-order");
         }
 
+        // For a diagnostic: how far the laid-on cloth ends above its authored depth, on what is written.
+        if (LaidOnLiftTrace.Value is { } lift && faceCheck != null && drawn != null)
+        {
+            var off = SignedOff(drawn);
+            int laidOnCount = 0, over = 0;
+            float worst = 0f;
+            for (int n = 0; n < sets.NodeCount; n++)
+            {
+                if (!faceCheck.LaidOn[n]) continue;
+                laidOnCount++;
+                float mm = faceCheck.LiftAboveAuthored(n, nodeDelta, off) * 1000f;
+                worst = MathF.Max(worst, mm);
+                if (mm > 1f) over++;
+            }
+            lift(new LaidOnLift(laidOnCount, worst, over));
+        }
+
         int vc = garment.Positions.Length / 3;
         var vertDelta = new Vec3[vc];
         for (int i = 0; i < vc; i++) vertDelta[i] = nodeDelta[sets.NodeOf[i]];

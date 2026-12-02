@@ -546,6 +546,11 @@ public class SkinTuckGoldenTests(ITestOutputHelper output)
         if (!SameInputs(("garment", bytes, MaimingSha), ("source", File.ReadAllBytes(source), VanillaTopSha),
                         ("target", File.ReadAllBytes(target), NeobellyMSha))) return;
         var garment = ModelPartReader.Read(bytes)!;
+        // [AC-laid-on-snapped-5] As builds 1525-1528 made it, with LaidOnSnapped; and as made now.
+        Pinned(BodyRetarget.WithTuning(new BodyRetarget.Tuning(NoOpenEdgeFit: true, NoSeamWeights: true, LaidOnSnapped: true),
+                                       () => MaimingCut(garment, bytes, pair)).Model, MaimingStudioCut1528);
+        Pinned(BodyRetarget.WithTuning(new BodyRetarget.Tuning(LaidOnSnapped: true),
+                                       () => MaimingCut(garment, bytes, pair)).Model, MaimingStudioCutFitted1528);
         Pinned(BodyRetarget.WithTuning(new BodyRetarget.Tuning(NoOpenEdgeFit: true, NoSeamWeights: true),
                                        () => MaimingCut(garment, bytes, pair)).Model, MaimingStudioCutNow);
         Pinned(MaimingCut(garment, bytes, pair).Model, MaimingStudioCutFittedNow);
@@ -612,9 +617,14 @@ public class SkinTuckGoldenTests(ITestOutputHelper output)
     private const string MaimingStudioCutFitted = "28EF6EB3F30337E37E268FC8D5DC9330841188A93D15514B32D8E89FD027C703";
     private const string FloatGameTopCoarseNow = "8F2DF3F52C3E27A6DC080D7E6870C3A38BD44B7899B07D8E3101AB78F9B3D262";
     // Re-recorded 2026-12-02 with slay-ride-bust-clip's held rules (1 laid-on node, 15 held faces; no fold, turn, inversion
-    // or skin through more: HeldRulesReachDiagnosticTests).
-    private const string MaimingStudioCutNow = "20FE4AB8139216F39BA76FE44A8B94D84A46CF319E6F0C2BE372D7E42DB6D090";
-    private const string MaimingStudioCutFittedNow = "C0B9C83FA2DAA8AAEE12749046206DEDBC70BC00333613BB5D4E883F117CDE50";
+    // or skin through more: HeldRulesReachDiagnosticTests). Builds 1525-1528; kept with LaidOnSnapped.
+    private const string MaimingStudioCut1528 = "20FE4AB8139216F39BA76FE44A8B94D84A46CF319E6F0C2BE372D7E42DB6D090";
+    private const string MaimingStudioCutFitted1528 = "C0B9C83FA2DAA8AAEE12749046206DEDBC70BC00333613BB5D4E883F117CDE50";
+    // Re-recorded 2026-12-02 (laid-on-snapped, build 1529): its one laid-on node was snapped skin-copy cloth, no longer
+    // held (laid on 1 -> 0, 1 snapped tucked); no fold, turn, inversion or skin through more than at 1528
+    // (HeldRulesReachDiagnosticTests.Snapped_exclusion_is_no_worse_than_the_hold).
+    private const string MaimingStudioCutNow = "368B4A2CAC04424A0290D72F00070FC4E87AB35E4F098E8653432F5AFD222400";
+    private const string MaimingStudioCutFittedNow = "9296B87942F0F3DF5C9BA281F6B1ED02308D7DC3D1EFC073EE0841D1A464F473";
     private const string DirndlGameRefitNow = "19984E46CCFC8F4EB8DE935D7256756965B1E35D9E29B8762143D2B7B072FD81";
     private const string DirndlGameRefit = "1B6456AF7163D39F5EDB5B2E38EE8F50B35D1B15BDCE0DDEF414BD4FDC5FD61B";
     private const string DirndlGameRefitLoose = "A210A9C42917DB811F8579D5F7957602B9B1D2E6B26204C9BF990998BDEE9CF7";

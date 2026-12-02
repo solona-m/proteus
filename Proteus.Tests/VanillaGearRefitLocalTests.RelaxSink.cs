@@ -505,13 +505,17 @@ public partial class VanillaGearRefitLocalTests
     [LocalDataFact(LocalData.GameData, TheBodySe)]
     [Trait("Plan", "AC-relax-sink-guard-3")]
     [Trait("Plan", "EDGE-seam-weights-15")]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-37")]
+    [Trait("Plan", "AC-laid-on-snapped-4")]
+    [Trait("Plan", "EDGE-laid-on-snapped-8")]
+    [Trait("Plan", "EDGE-laid-on-snapped-15")]
     public void A_mod_garment_refit_ignores_the_relax_guard()
     {
         var g = GiletOnTbse();
         // As build 1373 made them: before 1382's seam weights too (measured at 1382: 1 and 3 vertices on 5 seams took one
         // weighting, the most any moved 0.067).
-        // And before 1501's coarse-face sag cap and pressed-skin cut.
-        var pre1501 = new BodyRetarget.Tuning(NoCoarseSag: true, NoPressedSkinCut: true, NoKneeStandoff: true);
+        // And before 1501's coarse-face sag cap and pressed-skin cut, and before slay-ride-bust-clip's held rules.
+        var pre1501 = GenitalSwitchesTests.HeldOff(new BodyRetarget.Tuning(NoCoarseSag: true, NoPressedSkinCut: true, NoKneeStandoff: true));
         var asBuilt = pre1501 with { NoSeamWeights = true };
         var off = asBuilt with { NoRelaxSinkGuard = true };
         BodyRetarget.Planned Mod() => RefitCore.PlanRefit(g.Garment, g.Bytes, g.Pairs, "_top", across: true, gameGear: false, out _);
@@ -533,8 +537,32 @@ public partial class VanillaGearRefitLocalTests
         Assert.Equal(GiletModNow, modNow);
         Assert.Equal(GiletAccessoryNow, accessoryNow);
         Assert.Equal(modNow, SkinTuckSheet.Sha(BodyRetarget.WithTuning(new BodyRetarget.Tuning(NoRelaxSinkGuard: true), Mod).Model));
+        // [AC-laid-on-snapped-4] As builds 1501-1524 made it, before slay-ride-bust-clip's held rules; and the held rules'
+        // move (the authored-through hold alone) no worse than without them.
+        var heldOff = BodyRetarget.WithTuning(GenitalSwitchesTests.HeldOff(new BodyRetarget.Tuning()), Mod);
+        Assert.Equal(GiletModPre1525, SkinTuckSheet.Sha(heldOff.Model));
+        var now = Mod();
+        ModelParts nowParts = ModelPartReader.Read(now.Model)!, offParts = ModelPartReader.Read(heldOff.Model)!;
+        double skinNow = SkinThrough(nowParts), skinOff = SkinThrough(offParts);
+        int turnedNow = NippleClipMeasure.TurnedOver(g.Garment, nowParts), turnedOff = NippleClipMeasure.TurnedOver(g.Garment, offParts);
+        output.WriteLine($"held rules: skin through {skinOff:F4} -> {skinNow:F4} cm², turned {turnedOff} -> {turnedNow}, " +
+                         $"folded {heldOff.Report.Folded} -> {now.Report.Folded}");
+        // The authored-through hold keeps its 4 faces as authored, so skin through them as authored stays through: 534.6940
+        // -> 534.8101 cm² measured, accepted by the owner 2026-12-02 (testing-625). It must not grow past that.
+        Assert.True(skinNow <= skinOff + HeldFacesSkinAllowanceCm2, $"skin through {skinOff:F4} -> {skinNow:F4} cm²");
+        Assert.True(turnedNow <= turnedOff, $"turned {turnedOff} -> {turnedNow}");
+        Assert.True(now.Report.Folded <= heldOff.Report.Folded, $"folded {heldOff.Report.Folded} -> {now.Report.Folded}");
     }
 
-    private const string GiletModNow = "172399F91A9BE97C35CF591D2B176575DF997685FCE8940265D029173380F665";
-    private const string GiletAccessoryNow = "3CD55BE2CA3642B112D8526D81C8F1E03B8F089EF7FEBAD203628DD9D24BC903";
+    /// <summary>As builds 1501-1524 made the gilet (recorded 2026-11-24): what the held rules off still give.</summary>
+    private const string GiletModPre1525 = "172399F91A9BE97C35CF591D2B176575DF997685FCE8940265D029173380F665";
+
+    /// <summary>Re-recorded 2026-12-02 (laid-on-snapped) with slay-ride-bust-clip's held rules: the authored-through hold
+    /// alone moves it — 4 authored-through faces held (0 laid-on nodes, 0 rooted), 12 of 4,921 vertices moved about
+    /// 0.45 mm (4 out by up to 0.37 mm, 8 in by up to 0.44 mm); the accessory unchanged. Skin through 534.6940 -> 534.8101
+    /// cm² against the held rules off, turned 0 -> 0, folded 0 -> 0 (see <see cref="HeldFacesSkinAllowanceCm2"/>).</summary>
+    private const string GiletModNow = "A35AF5F23F9626C748DA9E738BDBD94B6687A1F43EFDF4BCB3CA61CFF6097B21";
+    /// <summary>Skin through the gilet's 4 authored-through held faces, as authored: 0.1161 cm² measured at 1529.</summary>
+    private const double HeldFacesSkinAllowanceCm2 = 0.12;
+    private const string GiletAccessoryNow ="3CD55BE2CA3642B112D8526D81C8F1E03B8F089EF7FEBAD203628DD9D24BC903";
 }

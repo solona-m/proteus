@@ -334,8 +334,17 @@ internal static partial class BodyRetarget
     internal static readonly System.Threading.AsyncLocal<Action<(int, int, int), string>?> FaceTrace = new();
 
     /// <summary>What the held rules reached in one <see cref="FaceCheck"/>: its laid-on nodes, its faces
-    /// <see cref="FaceCheck.HeldAsAuthored"/>, and its rooted triangles.</summary>
-    internal sealed record HeldReport(int LaidOnNodes, int HeldFaces, int RootedTris);
+    /// <see cref="FaceCheck.HeldAsAuthored"/>, and its rooted triangles; and the snapped nodes that met the laid-on test
+    /// (held only under <see cref="Tuning.LaidOnSnapped"/>, left out otherwise).</summary>
+    internal sealed record HeldReport(int LaidOnNodes, int HeldFaces, int RootedTris, int SnappedTucked = 0);
+
+    /// <summary>What one solve left of its laid-on cloth: how many nodes, the worst lift above the depth each was authored
+    /// at (mm, on the drawn skin, as written), and how many ended more than 1 mm above it.</summary>
+    internal sealed record LaidOnLift(int LaidOn, float WorstAboveAuthored, int OverOneMm);
+
+    /// <summary>For a diagnostic: called once per solve, on what is written (see <see cref="LaidOnLift"/>). Per logical
+    /// call, as <see cref="Tuned"/>; null for every refit.</summary>
+    internal static readonly System.Threading.AsyncLocal<Action<LaidOnLift>?> LaidOnLiftTrace = new();
 
     /// <summary>For a diagnostic: called once per <see cref="FaceCheck"/> built (see <see cref="HeldReport"/>). Per
     /// logical call, as <see cref="Tuned"/>; null for every refit.</summary>
@@ -524,9 +533,13 @@ internal static partial class BodyRetarget
         /// <summary>Per node: cloth the author laid on the made-on skin a hair through it (see <see cref="LaidOnDepth"/>) —
         /// considered by the push-out, but pushed only back to the depth it was authored at, and never carried out by a
         /// neighbour's push. A face with such a corner is held the same way: its push target is set by its deepest
-        /// laid-on corner (<see cref="Need"/>'s standoff, the least authored depth of its corners), so no laid-on corner
-        /// ends above its own authored depth. The underbust lift and the knee standoff, which lift a face clear of the
-        /// skin, leave such faces as they always did (<see cref="HeldAsAuthored"/>).</summary>
+        /// laid-on corner (<see cref="Need"/>'s standoff, the least authored depth of its corners). That holds the
+        /// push-out's own target only: beside pushed cloth the later passes (face settle, layer and outfit order) can still
+        /// carry laid-on corners above their authored depth — measured on what is written at build 1529, up to 14.2 mm on
+        /// Slay Ride (46-77 of its 179 laid-on nodes more than 1 mm) and 2.3 mm on Laurel's tights (see
+        /// <see cref="LaidOnLiftTrace"/>). Snapped skin-copy cloth is never laid on (<see cref="Tuning.LaidOnSnapped"/>).
+        /// The underbust lift and the knee standoff, which lift a face clear of the skin, leave such faces as they always
+        /// did (<see cref="HeldAsAuthored"/>).</summary>
         public readonly bool[] LaidOn;
 
         /// <summary>Whether a face of <see cref="Faces"/> has a <see cref="LaidOn"/> corner or was authored through the
@@ -545,8 +558,10 @@ internal static partial class BodyRetarget
         /// none (see <see cref="Rooted"/>).</param>
         /// <param name="laidOn">See <see cref="LaidOn"/>; null for none. Every one of them is among
         /// <paramref name="nodes"/>.</param>
+        /// <param name="snappedTucked">For <see cref="HeldReport.SnappedTucked"/> only.</param>
         public FaceCheck(Sets sets, IReadOnlyList<int> nodes, TargetBody before, TargetBody after, float[] authored,
-                         bool clearBody, bool[]? fitted = null, bool[]? buried = null, bool[]? laidOn = null)
+                         bool clearBody, bool[]? fitted = null, bool[]? buried = null, bool[]? laidOn = null,
+                         int snappedTucked = 0)
         {
             this.sets = sets;
             Fitted = fitted ?? new bool[sets.NodeCount];
@@ -655,7 +670,7 @@ internal static partial class BodyRetarget
                 foreach (bool l in LaidOn) if (l) laid++;
                 for (int f = 0; f < Faces.Count; f++) if (HeldAsAuthored(f)) heldFaces++;
                 foreach (bool r in Rooted) if (r) rootedTris++;
-                held(new HeldReport(laid, heldFaces, rootedTris));
+                held(new HeldReport(laid, heldFaces, rootedTris, snappedTucked));
             }
             if (FaceTrace.Value is { } traceRooted)
                 for (int t = 0; t < Tris.Count; t++)
@@ -676,6 +691,11 @@ internal static partial class BodyRetarget
             Vector3 a = At(face.A, nodeDelta), b = At(face.B, nodeDelta), c = At(face.C, nodeDelta);
             return MathF.Max(Vector3.Distance(a, b), MathF.Max(Vector3.Distance(b, c), Vector3.Distance(c, a)));
         }
+
+        /// <summary>How far laid-on node <paramref name="n"/> stands above the depth it was authored at, by
+        /// <paramref name="signedOff"/> (the drawn skin's signed distance), in metres.</summary>
+        public float LiftAboveAuthored(int n, Vec3[] nodeDelta, Func<Vector3, float> signedOff)
+            => signedOff(At(n, nodeDelta)) - authored[n];
 
         /// <summary>Where node <paramref name="n"/> stands with <paramref name="delta"/> applied.</summary>
         public Vector3 AtWith(int n, Vec3 delta)
@@ -957,7 +977,9 @@ internal static partial class BodyRetarget
         // when the refit took them deeper, and their faces judged the same way (see FaceCheck.LaidOn) — but never carried
         // out by the spread of a neighbour's push, which would pull a tuck out of the skin. The settle's smoothing and fold
         // relax do move them with their neighbours: held still there, the cloth beside them was left through the breast.
+        // Snapped cloth is not among them (laid-on-snapped): a skin copy a hair under the skin it copies stays out.
         var laidOn = new bool[sets.NodeCount];
+        int snappedTucked = 0;   // snapped nodes that met the laid-on test, for HeldTrace
         foreach (int n in candidates)
         {
             if (clearBody)
@@ -994,7 +1016,12 @@ internal static partial class BodyRetarget
                     {
                         // Laid on the skin, a hair through it between the author's own skin vertices: held to that
                         // depth, never deeper (see LaidOnDepth).
-                        if (witnessed && !pastEdge && s0 >= -LaidOnDepth && !Tuned.NoLaidOnHold)
+                        // A node the transfer snapped is a skin copy: inside the skin it copies it is the coin flip, not
+                        // a tuck (see candidate below), so it stays out as snap-push left it. Held, the face settle
+                        // carried it up to 2.4 mm out of the body (EDGE-snap-push-4, laid-on-snapped).
+                        bool laysOn = witnessed && !pastEdge && s0 >= -LaidOnDepth && !Tuned.NoLaidOnHold;
+                        if (laysOn && snapped?[n] == true) snappedTucked++;
+                        if (laysOn && (snapped?[n] != true || Tuned.LaidOnSnapped))
                         {
                             authored[n] = s0;
                             laidOn[n] = true;
@@ -1065,7 +1092,7 @@ internal static partial class BodyRetarget
         var pushTrace = PushTrace.Value;
         pushTrace?.Invoke("fitted", Array.ConvertAll(fitted, f => f ? 1f : 0f));
         pushTrace?.Invoke("need-direct", (float[])need.Clone());
-        faceCheck = new FaceCheck(sets, nodes, before, after, authored, clearBody, fitted, buried, laidOn);
+        faceCheck = new FaceCheck(sets, nodes, before, after, authored, clearBody, fitted, buried, laidOn, snappedTucked);
         any |= SkinThroughFaces(faceCheck, nodeDelta, need, dir, hasDir);
         pushTrace?.Invoke("need-faces", (float[])need.Clone());
 
