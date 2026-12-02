@@ -455,6 +455,7 @@ public class SkinTuckGoldenTests(ITestOutputHelper output)
     [Trait("Plan", "AC-neckline-skin-tuck-3")]
     [Trait("Plan", "AC-open-patch-authored-4")]
     [Trait("Speed", "Slow")]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-37")]
     public void A_modders_cut_on_Neolithe_plans_as_before()
     {
         var (bytes, source, target, pair, _) = Setup("Neo-Ishgardian Top of Maiming", "neobelly chest - smallclothes/sfw m.mdl");
@@ -481,6 +482,7 @@ public class SkinTuckGoldenTests(ITestOutputHelper output)
     [Trait("Plan", "AC-open-patch-authored-9")]
     [Trait("Plan", "EDGE-seam-weights-15")]
     [Trait("Speed", "Slow")]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-37")]
     public void A_modders_cut_on_Neolithe_plans_as_fitted()
     {
         var (bytes, source, target, pair, _) = Setup("Neo-Ishgardian Top of Maiming", "neobelly chest - smallclothes/sfw m.mdl");

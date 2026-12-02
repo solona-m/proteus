@@ -86,6 +86,12 @@ public partial class GenitalSwitchesTests(ITestOutputHelper output)
         Assert.Equal(BeforeHeldNoGenitals, Hash(Run(noGenitals, BulgeRefitTests.Pair(source, body), tuning: off).Plan.Model));
         Assert.Equal(BeforeHeldUntagged, Hash(Run(untagged, BulgeRefitTests.Pair(source, body), tuning: off).Plan.Model));
         Assert.Equal(BeforeHeldSwitchedOntoFlat, Hash(Run(switched, BulgeRefitTests.Pair(source, flat), tuning: off).Plan.Model));
+        // The authored-through hold alone moved it: its own knob restores it, and the other rules' knobs do not.
+        Assert.Equal(BeforeHeldSwitchedOntoFlat,
+                     Hash(Run(switched, BulgeRefitTests.Pair(source, flat), tuning: new BodyRetarget.Tuning(NoAuthoredThroughHold: true)).Plan.Model));
+        Assert.Equal(TodaySwitchedOntoFlat,
+                     Hash(Run(switched, BulgeRefitTests.Pair(source, flat),
+                              tuning: RetargetInputs.ParseTune("NoLaidOnHold,NoRootedCrossing,NoRootedCoverMargin,NoLaidOnSpreadGuard")).Plan.Model));
     }
 
     /// <summary>Every knob slay-ride-bust-clip added, as <c>--tune</c> names them.</summary>

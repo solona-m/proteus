@@ -547,8 +547,7 @@ public class LayerOrderTests
         var knob = SunkTop(0.002f, 0.0029f, _ => true, RootedEdge, out _, NoMargin);
         Assert.True(Z(sets, now, Middle, outer: true) - Z(sets, now, Middle) >= -2e-4f, "the middle in front of its cover");
         float stood = 0.002f + Z(sets, now, Middle), stoodKnob = 0.002f + Z(sets, knob, Middle);
-        if (stoodKnob < BodyRetarget.RootedCoverMargin)
-            Assert.True(stood < BodyRetarget.RootedCoverMargin, $"given the margin: {stood * 1000:F2} mm off the skin");
+        Assert.True(MathF.Abs(stood - stoodKnob) <= 1e-6f, $"given the margin: {stood * 1000:F3} mm off the skin, {stoodKnob * 1000:F3} without");
         // And the rooted columns do take it.
         Assert.True(0.002f + Z(sets, now, Side - 1) > 0.002f + Z(sets, knob, Side - 1) + 0.0005f, "the rooted columns kept off the skin");
     }

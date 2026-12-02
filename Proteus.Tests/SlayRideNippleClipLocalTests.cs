@@ -262,6 +262,7 @@ public sealed class SlayRideNippleClipLocalTests(SlayRideNippleClipLocalTests.Ru
     [InlineData("RueL")]
     [Trait("Plan", "AC-bodice-nipple-clip-6")]
     [Trait("Plan", "AC-slay-ride-bust-clip-3")]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-35")]
     public void No_size_folds_more_than_before(string size)
     {
         // [AC-slay-ride-bust-clip-3] The bodice within BodiceTurnSlack, the roll within WholeRollTurnSlack of before the rules.

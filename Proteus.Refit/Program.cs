@@ -1541,7 +1541,7 @@ internal static class Program
         string backupsTo = Required(opts, "backups-to");
         bool check = opts.ContainsKey("check");
         var outcome = MeshVolumeService.Retire(mod, files, backupsTo, check);
-        stdout.WriteLine(JsonSerializer.Serialize(new { code = outcome.Code, retired = outcome.Retired, files }));
+        stdout.WriteLine(JsonSerializer.Serialize(new { code = outcome.Code, retired = outcome.Retired, files, check }));
         return outcome.Code is "retired" or "would-retire" ? 0 : 1;
     }
 

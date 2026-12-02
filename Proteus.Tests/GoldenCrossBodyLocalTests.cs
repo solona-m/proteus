@@ -68,6 +68,7 @@ public class GoldenCrossBodyLocalTests(ITestOutputHelper output)
     [MemberData(nameof(Cases))]
     [Trait("Plan", "AC-skinless-target-5")]
     [Trait("Plan", "EDGE-seam-weights-15")]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-37")]
     public void A_cross_body_refit_onto_a_body_with_skin_is_as_it_was(string target, string path)
     {
         var (sha, pushed, model) = Refit(target, path);

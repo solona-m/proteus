@@ -80,7 +80,8 @@ public sealed class SlayRideBustDiagnosticTests(ITestOutputHelper o)
     [Trait("Plan", "AC-slay-ride-bust-clip-1")]
     public void Every_listed_size_is_clear()
     {
-        // [AC-slay-ride-bust-clip-1] Each listed size within its bar, and no deeper than before.
+        // [AC-slay-ride-bust-clip-1] Each listed size within its bar, and no deeper than before; and each bar a fix: no
+        // looser than the size was before.
         var failures = new List<string>();
         foreach (var (size, bar, over) in Listed)
         {
@@ -90,12 +91,14 @@ public sealed class SlayRideBustDiagnosticTests(ITestOutputHelper o)
             Assert.True(bar <= 1.3f || size == "Rue L", $"{size}: the bar {bar} mm is no fix");
             if (now.Worst * 1000f >= bar + 0.05f || now.Over1mm > over) failures.Add($"{size}: {now}");
             if (now.Worst > was.Worst) failures.Add($"{size}: deeper than before ({was.Worst * 1000:F3} mm)");
+            if (bar / 1000f > was.Worst) failures.Add($"{size}: the bar {bar} mm is looser than before ({was.Worst * 1000:F3} mm)");
         }
         Assert.True(failures.Count == 0, string.Join("\n", failures));
     }
 
     [LocalDataFact(LocalData.SlayRideMod, LocalData.SlayRideNow, LocalData.SlayRideMarginless, LocalData.SlayRideFresh)]
     [Trait("Plan", "AC-slay-ride-bust-clip-3")]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-35")]
     public void No_listed_size_folds_more()
     {
         // [AC-slay-ride-bust-clip-3] The bodice and the roll each turn no more than TurnSlack more triangles than before, the
@@ -125,7 +128,7 @@ public sealed class SlayRideBustDiagnosticTests(ITestOutputHelper o)
 
     [LocalDataFact(LocalData.SlayRideMod, LocalData.SlayRideNow, LocalData.SlayRideMarginless, LocalData.SlayRideFresh)]
     [Trait("Plan", "AC-slay-ride-bust-clip-4")]
-    public void Visible_fur_stays_in_front()
+    public void Few_more_visible_fur_cards_end_behind_the_bodice()
     {
         // [AC-slay-ride-bust-clip-4] Few more visible fur cards end behind the bodice. Hidden card points (roots inside the
         // chest) are not counted, and not bounded.

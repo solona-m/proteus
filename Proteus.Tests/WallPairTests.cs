@@ -353,6 +353,32 @@ public class WallPairTests
     }
 
     [Fact]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-10")]
+    public void A_pushed_laid_on_wall_still_carries_its_partner()
+    {
+        // [EDGE-slay-ride-bust-clip-10] The other way round: the inner wall laid on, the outer ordinary. Laid-on cloth
+        // takes no neighbour's push, but its own still carries its partner out, as an ordinary wall's does.
+        var (shell, pairs) = Bumped();
+        SecondSkinWriter.Vec3[] Run(bool laid)
+        {
+            var sets = BodyRetarget.Sets.From(shell);
+            var before = BodyRetarget.TargetBody.Build(pairs, null, null, before: true);
+            var after = BodyRetarget.TargetBody.Build(pairs, null, null, before: false);
+            var authored = new float[sets.NodeCount];
+            Array.Fill(authored, float.MaxValue);
+            var laidOn = new bool[sets.NodeCount];
+            if (laid) for (int v = 0; v < 169; v++) laidOn[sets.NodeOf[v]] = true;
+            var check = new BodyRetarget.FaceCheck(sets, sets.ClothNodes, before, after, authored, clearBody: false, laidOn: laidOn);
+            var delta = new SecondSkinWriter.Vec3[sets.NodeCount];
+            float worst = 0f;
+            BodyRetarget.ClearFaces(check, delta, new float[sets.NodeCount], ref worst);
+            return Enumerable.Range(169, 169).Select(v => delta[sets.NodeOf[v]]).ToArray();
+        }
+        Assert.Contains(Run(laid: false), d => d.Z > 1e-4f);
+        Assert.Contains(Run(laid: true), d => d.Z > 1e-4f);
+    }
+
+    [Fact]
     [Trait("Plan", "AC-skirt-hips-1")]
     public void A_wall_whose_partner_cannot_move_is_not_pushed_through_it()
     {

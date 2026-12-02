@@ -16,10 +16,24 @@ internal static partial class MeshVolumeService
     /// <summary>What <see cref="Retire"/> did, or would do.</summary>
     /// <param name="Code">"retired" (or "would-retire" on a check), "nothing" when no rel is in the record,
     /// "blocked:&lt;feature folder&gt;" when another feature holds a backup of one of them, "outside-mod" when a rel
-    /// resolves outside the mod, "backups-inside-mod" when <c>backupsTo</c> is in it, or "io" when the record could not be
-    /// written (then nothing was moved).</param>
+    /// resolves outside the mod, "backups-inside-mod" when <c>backupsTo</c> is in it, "io" when the record could not be
+    /// written (then nothing was moved), or "backup-not-moved" when a backup could not be moved out of the mod: its record
+    /// entry is put back (a backup left in the mod is never inert — the brush's next stroke would keep it as the original,
+    /// and other features read its presence as an edit), and the others are retired.</param>
     /// <param name="Retired">The record entries retired (or that would be).</param>
     internal sealed record RetireOutcome(bool Done, string Code, int Retired);
+
+    /// <summary><paramref name="path"/>, or the first "name (n).ext" beside it that is free.</summary>
+    private static string FreeName(string path)
+    {
+        if (!File.Exists(path) && !Directory.Exists(path)) return path;
+        string dir = Path.GetDirectoryName(path)!, stem = Path.GetFileNameWithoutExtension(path), ext = Path.GetExtension(path);
+        for (int n = 2; ; n++)
+        {
+            string next = Path.Combine(dir, $"{stem} ({n}){ext}");
+            if (!File.Exists(next) && !Directory.Exists(next)) return next;
+        }
+    }
 
     /// <summary>
     /// The first feature folder other than <paramref name="except"/> holding a backup of <paramref name="rel"/>, or null.
@@ -70,6 +84,12 @@ internal static partial class MeshVolumeService
             if (record == null || named.Count == 0) return new RetireOutcome(true, "nothing", 0);
             if (check) return new RetireOutcome(true, "would-retire", named.Count);
 
+            // What each entry was, to put back for a backup that cannot be moved out.
+            var saved = named.ToDictionary(r => r,
+                r => (Files: record.Files.Where(f => f.Equals(r, StringComparison.OrdinalIgnoreCase)).ToList(),
+                      Version: record.Versions.TryGetValue(r, out var v) ? v : (int?)null,
+                      Worst: record.Worst.TryGetValue(r, out var w) ? w : (float?)null),
+                StringComparer.OrdinalIgnoreCase);
             foreach (var rel in named)
             {
                 record.Files.RemoveAll(f => f.Equals(rel, StringComparison.OrdinalIgnoreCase));
@@ -87,7 +107,9 @@ internal static partial class MeshVolumeService
                 return new RetireOutcome(false, "io", 0);
             }
 
-            // The backups last, moved out of the mod and kept: the record no longer names them.
+            // The backups last, moved out of the mod and kept: the record no longer names them. A file already kept at that
+            // path (an earlier retire of the same model) is never written over: this one takes the next free name.
+            var notMoved = new List<string>();
             foreach (var rel in named)
             {
                 var (backup, to) = at[rel];
@@ -95,13 +117,27 @@ internal static partial class MeshVolumeService
                 try
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-                    File.Move(backup, to, overwrite: false);
+                    File.Move(backup, FreeName(to), overwrite: false);
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    // Left in the mod but no longer recorded: inert (only a record entry makes Undo use it). A file
-                    // already kept at that path is never written over.
+                    notMoved.Add(rel);
                 }
+            }
+            if (notMoved.Count > 0)
+            {
+                // Still in the mod: recorded again, so the record and the backups agree.
+                foreach (var rel in notMoved)
+                {
+                    var (files, version, worst) = saved[rel];
+                    record.Files.AddRange(files);
+                    if (version is { } v) record.Versions[rel] = v;
+                    if (worst is { } w) record.Worst[rel] = w;
+                }
+                try { WriteRecord(modRoot, record); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* reported below either way */ }
+                ModelBackupOrder.ForgetUndone(modRoot, BackupSubdir);
+                return new RetireOutcome(false, "backup-not-moved", named.Count - notMoved.Count);
             }
             var backupDir = Path.Combine(modRoot, SidecarDiscoveryService.SidecarSubdir, BackupSubdir);
             try

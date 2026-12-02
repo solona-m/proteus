@@ -224,6 +224,8 @@ public sealed class StarlightBottomsLocalTests(StarlightBottomsLocalTests.Runs r
     [Trait("Plan", "AC-knee-standoff-5")]
     [Trait("Plan", "EDGE-knee-standoff-10")]
     [Trait("Plan", "EDGE-knee-standoff-11")]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-37")]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-38")]
     public void The_knee_pass_on_Tre_Medium_against_its_knob()
     {
         // What ships, at rest, judged against the knob (no pose needed): still clean, the stockings bounded, the skin

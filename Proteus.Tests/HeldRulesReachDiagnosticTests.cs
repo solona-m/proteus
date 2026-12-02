@@ -89,7 +89,7 @@ public class HeldRulesReachDiagnosticTests(ITestOutputHelper o)
                                                                    "neobelly chest - smallclothes/sfw m.mdl", _ => { });
         var maiming = ModelPartReader.Read(bytes)!;
         BodyRetarget.Planned Fitted() => SkinTuckGoldenTests.MaimingCut(maiming, bytes, pair);
-        BodyRetarget.Planned Unfitted() => BodyRetarget.WithTuning(new BodyRetarget.Tuning(NoOpenEdgeFit: true, NoSeamWeights: true), Fitted);
+        BodyRetarget.Planned Unfitted() => BodyRetarget.WithTuning(BodyRetarget.Tuned with { NoOpenEdgeFit = true, NoSeamWeights = true }, Fitted);   // composed: the outer knobs stay
         yield return (Run("maiming fitted now", maiming, Fitted, false), Run("maiming fitted now", maiming, Fitted, true));
         yield return (Run("maiming cut now", maiming, Unfitted, false), Run("maiming cut now", maiming, Unfitted, true));
     }
@@ -142,12 +142,13 @@ public class HeldRulesReachDiagnosticTests(ITestOutputHelper o)
                                                                    "neobelly chest - smallclothes/sfw m.mdl", _ => { });
         var maiming = ModelPartReader.Read(bytes)!;
         yield return ("maiming fitted now", maiming, () => SkinTuckGoldenTests.MaimingCut(maiming, bytes, pair));
-        yield return ("maiming cut now", maiming, () => BodyRetarget.WithTuning(new BodyRetarget.Tuning(NoOpenEdgeFit: true, NoSeamWeights: true),
+        yield return ("maiming cut now", maiming, () => BodyRetarget.WithTuning(BodyRetarget.Tuned with { NoOpenEdgeFit = true, NoSeamWeights = true },
                                                                                 () => SkinTuckGoldenTests.MaimingCut(maiming, bytes, pair)));
     }
 
     [LocalDataFact(Neolithe, GoldenCrossBodyLocalTests.Laurel, LocalData.Mods + ":Bibo+", LocalData.MusePack, LocalData.GameData)]
     [Trait("Plan", "AC-slay-ride-bust-clip-8")]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-36")]
     public void Rooted_pieces_only_where_examined()
     {
         // [AC-slay-ride-bust-clip-8] The rooted rules (crossing, margin) change the output only of garments whose rooted

@@ -305,15 +305,16 @@ public sealed class SlayRideNippleClipDiagnosticTests(ITestOutputHelper o) : IDi
     };
 
     /// <summary>
-    /// Garments with real layers (a bra under a top, a bolero over a bra) refit with every slay-ride-bust-clip rule on
-    /// against the same refit with them off (<see cref="GenitalSwitchesTests.HeldRulesOff"/>): no more layer inversions,
-    /// no more turned-over triangles within 90 mm of a nipple tip and at most <see cref="LayeredTurnSlack"/> more overall,
-    /// the nipple disc no more than 0.5 mm deeper. They have nothing rooted, so the rooted
-    /// margin never reaches them: this is the laid-on and authored-through holds' gate.
+    /// Garments with real layers refit with every slay-ride-bust-clip rule on against the same refit with them off
+    /// (<see cref="GenitalSwitchesTests.HeldRulesOff"/>): no more layer inversions, no more turned-over triangles within
+    /// 90 mm of a nipple tip and at most <see cref="LayeredTurnSlack"/> more overall, the nipple disc no more than 0.5 mm
+    /// deeper. Each row must be reached by the holds (laid-on nodes or held faces). Sirius has nothing rooted: the holds'
+    /// gate; Acacia's top has 372 rooted triangles, so the rooted crossing and margin reach it too.
     /// </summary>
     [LocalDataTheory(LocalData.NeolitheMod, LocalData.RueMod, Yab, Sirius, Acacia, LocalData.UvMaps)]
     [MemberData(nameof(Layered))]
     [Trait("Plan", "AC-slay-ride-bust-clip-8")]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-34")]
     public void Layered_garments_refit_as_1495_did_or_better(string mod, string rel, string fromMod, string from, string toMod, string to)
     {
         string garment = Path.Combine(LocalData.Path(mod), rel);
@@ -437,6 +438,8 @@ public sealed class SlayRideNippleClipDiagnosticTests(ITestOutputHelper o) : IDi
     [LocalDataTheory(LocalData.SlayRideMod, LocalData.NeolitheMod, LocalData.UvMaps)]
     [MemberData(nameof(ListedSizes))]
     [Trait("Plan", "AC-slay-ride-bust-clip-3")]
+    [Trait("Plan", "AC-slay-ride-bust-clip-1")]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-35")]
     public void The_automatic_refit_on_every_listed_size(string size)
     {
         // [AC-slay-ride-bust-clip-3] The automatic refit's path (the new body's skin in whole: --whole), rules on against

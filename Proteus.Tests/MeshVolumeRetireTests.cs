@@ -1,3 +1,4 @@
+extern alias RefitCli;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -206,15 +207,18 @@ public sealed class MeshVolumeRetireTests : IDisposable
     public void A_failed_move_leaves_the_record_consistent()
     {
         // [EDGE-slay-ride-bust-clip-20] The kept folder unwritable where the backup goes (a FILE stands where its folder
-        // must be): the record is still retired, and the backup left in the mod is inert — no record names it.
+        // must be): the backup stays in the mod, so its record entry is put back — never a backup in the mod the record
+        // does not name (the brush's next stroke would keep it as the original) — and the retire says it failed.
         Brushed(Top);
         var blocker = Path.Combine(Out, "chara");
         Directory.CreateDirectory(Out);
         File.WriteAllText(blocker, "in the way");
         var outcome = MeshVolumeService.Retire(Mod, [Top], Out);
-        Assert.Equal("retired", outcome.Code);
-        Assert.False(File.Exists(RecordPath));
+        Assert.Equal("backup-not-moved", outcome.Code);
+        Assert.False(outcome.Done);
         Assert.True(File.Exists(Backup(Top)));
+        Assert.True(File.Exists(RecordPath));
+        Assert.Contains(Path.GetFileName(Top), File.ReadAllText(RecordPath));
         Assert.Equal("in the way", File.ReadAllText(blocker));
     }
 
@@ -223,14 +227,55 @@ public sealed class MeshVolumeRetireTests : IDisposable
     public void A_backup_already_kept_is_never_written_over()
     {
         // [EDGE-slay-ride-bust-clip-20] A second retire of the same file (after a rollback put it back) finds the first
-        // run's backup in the kept folder: that one stays, and the new one is left in the mod, unrecorded.
+        // run's backup in the kept folder: that one stays, and the new one is kept beside it under the next free name —
+        // nothing left in the mod.
         Brushed(Top);
         var kept = Path.Combine(Out, Top);
         Directory.CreateDirectory(Path.GetDirectoryName(kept)!);
         File.WriteAllText(kept, "first run");
         Assert.Equal("retired", MeshVolumeService.Retire(Mod, [Top], Out).Code);
         Assert.Equal("first run", File.ReadAllText(kept));
-        Assert.True(File.Exists(Backup(Top)));
+        Assert.False(File.Exists(Backup(Top)));
+        Assert.True(File.Exists(Path.Combine(Path.GetDirectoryName(kept)!,
+                                             Path.GetFileNameWithoutExtension(kept) + " (2)" + Path.GetExtension(kept))));
         Assert.False(File.Exists(RecordPath));
+    }
+
+    private static (int Exit, string Out) Cli(params string[] args)
+    {
+        var stdout = new StringWriter();
+        int exit = RefitCli::Proteus.Refit.Program.Dispatch(args, stdout, new StringWriter());
+        return (exit, stdout.ToString());
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-20")]
+    public void The_cli_says_what_it_did_and_exits_by_it()
+    {
+        // [EDGE-slay-ride-bust-clip-20] --retire-brush prints {code, retired, files, check} and exits 0 only when it
+        // retired (or with --check would): a check first, writing nothing; then the retire; then nothing left to retire
+        // (exit 1). A folder that is not there is a usage error.
+        Brushed(Top);
+        var (exit, json) = Cli("--retire-brush", Mod, "--file", Top, "--backups-to", Out, "--check");
+        var o = JsonDocument.Parse(json).RootElement;
+        Assert.Equal(0, exit);
+        Assert.Equal("would-retire", o.GetProperty("code").GetString());
+        Assert.Equal(1, o.GetProperty("retired").GetInt32());
+        Assert.Equal(Top, o.GetProperty("files")[0].GetString());
+        Assert.True(o.GetProperty("check").GetBoolean());
+        Assert.True(File.Exists(RecordPath) && File.Exists(Backup(Top)));
+
+        (exit, json) = Cli("--retire-brush", Mod, "--file", Top, "--backups-to", Out);
+        o = JsonDocument.Parse(json).RootElement;
+        Assert.Equal(0, exit);
+        Assert.Equal("retired", o.GetProperty("code").GetString());
+        Assert.False(o.GetProperty("check").GetBoolean());
+        Assert.False(File.Exists(Backup(Top)));
+
+        (exit, json) = Cli("--retire-brush", Mod, "--file", Top, "--backups-to", Out);
+        Assert.Equal(1, exit);
+        Assert.Equal("nothing", JsonDocument.Parse(json).RootElement.GetProperty("code").GetString());
+
+        Assert.NotEqual(0, Cli("--retire-brush", Path.Combine(root, "no such mod"), "--file", Top, "--backups-to", Out).Exit);
     }
 }

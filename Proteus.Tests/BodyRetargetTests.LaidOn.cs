@@ -115,6 +115,7 @@ public partial class BodyRetargetTests
 
     [Fact]
     [Trait("Plan", "EDGE-slay-ride-bust-clip-12")]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-14")]
     public void A_game_tops_refit_is_unchanged_by_the_held_rules()
     {
         // [EDGE-slay-ride-bust-clip-12] A game top's refit clears its body: no laid-on admission, no rooted pieces.
@@ -342,11 +343,12 @@ public partial class BodyRetargetTests
     [Fact]
     [Trait("Plan", "AC-slay-ride-bust-clip-6")]
     [Trait("Plan", "EDGE-slay-ride-bust-clip-31")]
-    public void A_laid_on_node_takes_the_settle_within_its_bound()
+    public void A_laid_on_node_takes_the_settle_no_deeper_than_authored()
     {
         // [AC-slay-ride-bust-clip-6] [EDGE-slay-ride-bust-clip-31] Laid-on nodes in the settle region move with their
-        // neighbours (the settle is the only difference from NoSettle here) — but none ends deeper than it was authored,
-        // and none moves further than the furthest move in the grid.
+        // neighbours (the settle is the only difference from NoSettle here; up to 1.5 mm) — but none ends deeper than it
+        // was authored. The settle moves them most of all: in this checkerboard each is a dimple between cloth standing
+        // out, which is what it smooths (1.5 mm, the ordinary cloth 1.1 mm).
         var garment = HalfLaidOn();
         var target = Bumped(0.008f);
         var on = Solve(garment, Cube(0.20f, SkinMaterial), target);
@@ -355,12 +357,14 @@ public partial class BodyRetargetTests
         float settled = Enumerable.Range(0, count / 2 + 1).Select(i => 2 * i).Where(v => v < count)
                                   .Max(v => (Delta(on, v) - Delta(off, v)).Length());
         Assert.True(settled > 1e-5f, "the settle should move laid-on nodes here, or this proves nothing");
+        Assert.True(settled <= 0.0016f, $"the settle moved a laid-on node {settled * 1000:F3} mm");
         var depths = Depths(garment, on, target);
-        float furthest = Enumerable.Range(0, count).Max(v => Delta(on, v).Length());
         for (int v = 0; v < count; v += 2)
         {
-            if (!float.IsNaN(depths[v])) Assert.True(depths[v] <= 0.0005f + 0.00005f, $"vertex {v} {depths[v] * 1000:F3} mm inside");
-            Assert.True(Delta(on, v).Length() <= furthest + 1e-6f);
+            // No deeper than authored. Outward it goes with the pushed cloth beside it (here up to 1 mm off an 8 mm bump),
+            // which the Slay Ride standoff gates bound on the real bodice.
+            if (!float.IsNaN(depths[v]))
+                Assert.True(depths[v] <= 0.0005f + 0.00005f, $"vertex {v} {depths[v] * 1000:F3} mm inside");
         }
     }
 
