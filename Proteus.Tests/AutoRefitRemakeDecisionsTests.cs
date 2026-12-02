@@ -157,6 +157,17 @@ public class AutoRefitRemakeDecisionsTests
     public void OwnRefit_IsStillSkipped_ByShouldRefit()
         => Assert.Equal(AutoRefitDecisions.Skip.OwnRefit, AutoRefitDecisions.ShouldRefit("_top", W(Own), false, false));
 
+    /// <summary>An up-to-date own refit, forced: same garment and same seam read as the existing refit — put back,
+    /// nothing rewritten.</summary>
+    [Fact]
+    [Trait("Plan", "AC-gh122-forced-own-refit-3")]
+    public void ForcedCurrentRefit_IsPutBack()
+    {
+        var e = new BodyRetargetWriter.Entry { GarmentRel = Author, Seam = "Tre|Tre|top size/tre s.mdl" };
+        Assert.True(AutoRefitWatcher.SameGarment(e, Author, forced: true));
+        Assert.True(AutoRefitWatcher.SameSeam(e, ("Tre|Tre|top size/tre s.mdl", true), forced: true));
+    }
+
     [Theory]
     [Trait("Plan", "AC-gh122-forced-own-refit-6")]
     [Trait("Plan", "EDGE-gh122-forced-own-refit-33")]

@@ -45,7 +45,7 @@ public sealed partial class AutoRefitWatcher
         if (AccessoryCover.KnownJewellery(detections.TryGet(walkKey), SizedWith))
         {
             // A remake of jewellery: switched back, never the old refit left on (#122). Apply reads Penumbra itself.
-            if (await SwitchBackToSource(r, r.Worn.GamePath, "", "it covers no body", ct)) return;
+            if (await SwitchBackToSource(r, Path.GetFileName(r.Worn.GamePath), "", "it covers no body", ct)) return;
             log.Debug("[Proteus] auto refit: {0} {1} covers too little of the body (read before), left as it is in {2} ms",
                       r.Slot, r.Worn.GamePath, clock.ElapsedMilliseconds);
             return;

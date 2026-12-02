@@ -24,7 +24,13 @@ internal sealed partial class FakeGame
         lock (UndoAsked) UndoAsked.Add(Path.GetFileName(modRoot));
         if (!UndoCanStart) return false;
         string record = Path.Combine(modRoot, "Proteus", "bodyretarget.json");
-        if (File.Exists(record)) File.WriteAllText(record, "{\"Group\":\"\",\"Options\":[]}");
+        if (File.Exists(record))
+        {
+            File.WriteAllText(record, "{\"Group\":\"\",\"Options\":[]}");
+            // As a real undo does: the group switched back (gone from SwitchedOn) and the piece declined.
+            string dir = Path.GetFileName(modRoot);
+            PreferenceJson = $"{{\"BodyDir\":\"Rue\",\"SwitchedOn\":[],\"Declined\":[\"{RefitTopPath}|{dir.ToLowerInvariant()}\"]}}";
+        }
         return true;
     }
 }

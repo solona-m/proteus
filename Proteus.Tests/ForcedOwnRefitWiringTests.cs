@@ -133,6 +133,9 @@ public class ForcedOwnRefitWiringTests
     {
         var sb = Method(Watcher, "private async Task<bool> SwitchBackToSource(");
         Assert.Contains("AutoRefitDecisions.SwitchBacks(remake, authorSize)", sb);
+        // Only while the old refit is still ticked (no reread on the accessory path, review ND-1).
+        Before(sb, "on.Contains(remake.OwnOption", "foreach (var sb in AutoRefitDecisions.SwitchBacks(");
+        Assert.Contains("if (body.Length > 0) Finished(item, body);", sb);
         Assert.Contains("switchBackTo: sb.Options", sb);
         Assert.Contains("Fail(r,", sb);
         Assert.DoesNotContain("Undo", sb);

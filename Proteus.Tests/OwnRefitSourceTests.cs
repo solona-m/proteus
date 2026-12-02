@@ -192,11 +192,14 @@ public class OwnRefitSourceTests : IDisposable
     [Trait("Plan", "EDGE-gh122-forced-own-refit-12")]
     public void RedirectOutsideTheModOrIntoBodyRetarget_IsNeverUsed()
     {
-        File.WriteAllBytes(Path.Combine(Path.GetDirectoryName(root)!, "outside.mdl"), [1]);
-        Meta(null, "someone", ("Size", "Single", [("Up", At("../outside.mdl")), ("Ours", At("Body Retarget/other.mdl")), ("Rue — M", At(RefitRel))]));
+        string outside = Path.Combine(Path.GetDirectoryName(root)!, "outside.mdl");
+        File.WriteAllBytes(outside, [1]);
+        Meta(null, "someone", ("Size", "Multi", [("Up", At("../outside.mdl")), ("Rooted", At(outside.Replace('\\', '/'))),
+                                                 ("Slash", At("/outside.mdl")), ("Ours", At("Body Retarget/other.mdl")),
+                                                 ("Rue — M", At(RefitRel))]));
         File_("Body Retarget/other.mdl");
         Record("Size", inAuthorGroup: true);
-        Before("Size", "Up", "Ours");
+        Before("Size", "Up", "Rooted", "Slash", "Ours");
         var (src, why, _) = Resolve();
         Assert.Null(src);
         Assert.Equal(Why.UnsafePath, why);

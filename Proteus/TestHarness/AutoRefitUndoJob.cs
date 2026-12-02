@@ -72,6 +72,9 @@ internal static class AutoRefitUndoJob
         jobs.RememberBackup(job.Id, backup);
         job.SetBackup(new BackupRef(backup.Id, backup.Path));
         var before = BodyRetargetWriter.ReadRecord(args.ModRoot)?.Options.ToList() ?? [];
+        string? prefBefore = null;
+        try { prefBefore = await jobs.Dispatcher.RunAsync(() => game.AutoRefitPreferenceJson(args.Collection), jobs.Timings.FrameworkStart, ct).ConfigureAwait(false); }
+        catch (FrameworkTimeoutException) { /* the groups switched back are then not reported */ }
 
         job.Progress("undoing the refits worn from the mod");
         bool started;
@@ -118,14 +121,14 @@ internal static class AutoRefitUndoJob
             return;
         }
 
-        string? message = null;
+        string? message = null, prefAfter = null;
         try
         {
-            message = await jobs.Dispatcher.RunAsync(() =>
+            (message, prefAfter) = await jobs.Dispatcher.RunAsync(() =>
             {
                 args.Changes.Bindings.NoteExternalPermanent(args.Collection, args.ModDir, args.Before);
                 args.Changes.AutoRefitPreference.End(finished);
-                return game.AutoRefit().View.Message;
+                return (game.AutoRefit().View.Message, game.AutoRefitPreferenceJson(args.Collection));
             }, jobs.Timings.FrameworkStart, ct).ConfigureAwait(false);
         }
         catch (FrameworkTimeoutException)
@@ -140,23 +143,70 @@ internal static class AutoRefitUndoJob
                                                         && string.Equals(a.Name, b.Name, StringComparison.OrdinalIgnoreCase)
                                                         && string.Equals(a.GamePath, b.GamePath, StringComparison.OrdinalIgnoreCase)))
                             .ToList();
-        if (removed.Count == 0 && finished)
+        // The groups the undo switched back (the preference's switched-on and author-size keys of this mod that are gone),
+        // and the pieces it declined (keys of this mod that are new) — an undo that only switched an author's size back
+        // removed nothing, but changed the mod's settings.
+        var (switchedBefore, declinedBefore) = PreferenceKeys(prefBefore, args.ModDir);
+        var (switchedAfter, declinedAfter) = PreferenceKeys(prefAfter, args.ModDir);
+        var groupsBack = switchedBefore.Except(switchedAfter, StringComparer.OrdinalIgnoreCase).ToList();
+        var declined = declinedAfter.Except(declinedBefore, StringComparer.OrdinalIgnoreCase).ToList();
+        var paths = removed.Select(e => e.GamePath).Concat(declined.Select(k => k[..k.LastIndexOf('|')]))
+                           .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var pieces = paths.Select(path =>
         {
-            job.SetResult(new { finished, message, pieces = Array.Empty<object>() });
-            job.Fail(new JobError("nothing-undone", "no refit worn from the mod was undone (see result.message)"));
+            var mine = removed.Where(e => string.Equals(e.GamePath, path, StringComparison.OrdinalIgnoreCase)).ToList();
+            return new
+            {
+                slot = SlotOf(path),
+                gamePath = path,
+                removed = mine.Select(e => e.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+                groupsBack = mine.Select(e => e.Group).Where(g => groupsBack.Contains(g, StringComparer.OrdinalIgnoreCase))
+                                 .Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+                declined = declined.Any(k => k.StartsWith(path + "|", StringComparison.OrdinalIgnoreCase)),
+            };
+        }).ToList();
+        if (removed.Count == 0 && groupsBack.Count == 0 && finished)
+        {
+            job.SetResult(new { finished, message, groupsBack, pieces });
+            job.Fail(new JobError("nothing-undone", "no refit worn from the mod was undone and no group switched back (see result.message)"));
             return;
         }
-        job.SetResult(new
-        {
-            finished,
-            message,
-            pieces = removed.GroupBy(e => e.GamePath, StringComparer.OrdinalIgnoreCase).Select(g => new
-            {
-                gamePath = g.Key,
-                removed = g.Select(e => e.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
-                groups = g.Select(e => e.Group).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
-            }).ToList(),
-        });
+        job.SetResult(new { finished, message, groupsBack, pieces });
         job.Progress("");
+    }
+
+    /// <summary>The slot a game path's model is for ("_top", "_dwn", …), or "" when its name says none.</summary>
+    private static string SlotOf(string gamePath)
+    {
+        var name = System.IO.Path.GetFileNameWithoutExtension(gamePath);
+        int at = name.LastIndexOf('_');
+        return at < 0 ? "" : name[at..];
+    }
+
+    /// <summary>From the preference JSON: this mod's switched-on group names (SwitchedOn and AuthorSwitchedOn keys,
+    /// "modDir|group") and its declined piece keys ("gamepath|moddir"). Empty when unreadable.</summary>
+    private static (HashSet<string> Groups, HashSet<string> Declined) PreferenceKeys(string? json, string modDir)
+    {
+        var groups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var declined = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (string.IsNullOrEmpty(json)) return (groups, declined);
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            void Group(string key)
+            {
+                if (key.StartsWith(modDir + "|", StringComparison.OrdinalIgnoreCase)) groups.Add(key[(modDir.Length + 1)..]);
+            }
+            if (root.TryGetProperty("SwitchedOn", out var on) && on.ValueKind == System.Text.Json.JsonValueKind.Array)
+                foreach (var k in on.EnumerateArray()) if (k.GetString() is { } s) Group(s);
+            if (root.TryGetProperty("AuthorSwitchedOn", out var author) && author.ValueKind == System.Text.Json.JsonValueKind.Object)
+                foreach (var p in author.EnumerateObject()) Group(p.Name);
+            if (root.TryGetProperty("Declined", out var dec) && dec.ValueKind == System.Text.Json.JsonValueKind.Array)
+                foreach (var k in dec.EnumerateArray())
+                    if (k.GetString() is { } s && s.EndsWith("|" + modDir, StringComparison.OrdinalIgnoreCase)) declined.Add(s);
+        }
+        catch (System.Text.Json.JsonException) { /* unreadable: nothing reported */ }
+        return (groups, declined);
     }
 }

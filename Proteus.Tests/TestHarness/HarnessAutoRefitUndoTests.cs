@@ -24,6 +24,7 @@ public sealed class HarnessAutoRefitUndoTests : IDisposable
         string root = fx.AddMod(dir);
         fx.Game.WornFrom.Add(dir);
         fx.Game.Permanent[dir] = new PermanentSetting(true, 0);
+        fx.Game.PreferenceJson = "{\"BodyDir\":\"Rue\",\"SwitchedOn\":[\"Sarelle|Top Size\",\"Other|Top Size\"],\"Declined\":[]}";
         Directory.CreateDirectory(Path.Combine(root, "Proteus"));
         File.WriteAllText(Path.Combine(root, "Proteus", "bodyretarget.json"),
                           "{\"Group\":\"\",\"Options\":[{\"Group\":\"Top Size\",\"InAuthorGroup\":true,\"Name\":\"Tre S\","
@@ -50,7 +51,48 @@ public sealed class HarnessAutoRefitUndoTests : IDisposable
         Assert.Equal(["Sarelle"], fx.Game.UndoAsked);
         var piece = Assert.Single(job.GetProperty("result").GetProperty("pieces").EnumerateArray());
         Assert.Equal(["Tre S"], piece.GetProperty("removed").EnumerateArray().Select(e => e.GetString()));
+        Assert.Equal("_top", piece.GetProperty("slot").GetString());
+        Assert.Equal(["Top Size"], piece.GetProperty("groupsBack").EnumerateArray().Select(e => e.GetString()));
+        Assert.True(piece.GetProperty("declined").GetBoolean());
         Assert.NotNull(fx.Jobs.BackupOfJob(job.GetProperty("id").GetString()!));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-gh122-forced-own-refit-40")]
+    public async Task RefitWornUndo_PutBackRestoresSettingAndPreference()
+    {
+        Worn();
+        string before = fx.Game.PreferenceJson!;
+        var (_, body) = await Undo();
+        await fx.WaitJob(body.GetProperty("job").GetString()!);
+        Assert.NotEqual(before, fx.Game.PreferenceJson);
+        var (_, putBack) = await fx.Post("/actions/put-back", "{}");
+        Assert.Equal("restored", putBack.GetProperty("autoRefit").GetProperty("preference").GetString());
+        Assert.Equal(before, fx.Game.PreferenceJson);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-gh122-forced-own-refit-40")]
+    public async Task RefitWornUndo_RefusedWhileBusy_409()
+    {
+        Worn();
+        fx.Game.Activity = new Proteus.Services.AutoRefitWatcher.ActivitySnapshot(true, 1, false, false);
+        var (status, body) = await Undo();
+        Assert.Equal(409, status);
+        Assert.Equal("auto-refit-busy", Code(body));
+        Assert.Empty(fx.Game.UndoAsked);
+        fx.Game.Activity = default;
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-gh122-forced-own-refit-40")]
+    public async Task RefitWornUndo_NothingToUndo_IsNothingUndone()
+    {
+        string root = Worn();
+        File.Delete(Path.Combine(root, "Proteus", "bodyretarget.json"));   // nothing of auto refit's in the mod
+        var (_, body) = await Undo();
+        var job = await fx.WaitJob(body.GetProperty("job").GetString()!);
+        Assert.Equal("nothing-undone", job.GetProperty("error").GetProperty("code").GetString());
     }
 
     [Fact]

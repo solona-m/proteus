@@ -89,7 +89,8 @@ public class ForcedOwnRefitWriterTests : IDisposable
     {
         Assert.True(Save("Rue — M", "size/m/top.mdl").Ok);
         Assert.True(Save("Rue — M", "size/m/top.mdl").Ok);   // remade in place
-        Assert.True(BodyRetargetWriter.Undo(root, Group, "Rue — M").Ok);
+        // "Undo for what I'm wearing" takes it out through AutoRefitUndo, the remade entry being an automatic one.
+        Assert.NotNull(AutoRefitUndo.Undo(root, GamePath, new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
         Assert.DoesNotContain(BodyRetargetWriter.ReadRecord(root)?.Options ?? [], e => e.Name == "Rue — M");
     }
 
@@ -108,6 +109,53 @@ public class ForcedOwnRefitWriterTests : IDisposable
             Assert.False(string.IsNullOrEmpty(ModelBackupOrder.EditedBy(root, Rel)));
             File.Delete(backup);
         }
+    }
+
+    /// <summary>A matcap backup with no matcap record standing on it no longer applies: it never counts.</summary>
+    [Fact]
+    [Trait("Plan", "EDGE-gh122-forced-own-refit-31")]
+    public void MatcapBackupNoLongerApplying_IsNotEdited()
+    {
+        const string Rel = "Body Retarget/m/top.mdl";
+        string backup = Path.Combine(root, "Proteus", Proteus.Services.Matcap.MatcapWriter.BackupSubdir, Rel.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(backup)!);
+        File.WriteAllBytes(backup, [1]);
+        Assert.False(Proteus.Services.Matcap.MatcapWriter.StillApplies(root, Rel));
+        Assert.Null(ModelBackupOrder.EditedBy(root, Rel));
+    }
+
+    /// <summary>An option cut from one of ours carries that refit's entry — its GarmentRel with it.</summary>
+    [Fact]
+    [Trait("Plan", "EDGE-gh122-forced-own-refit-25")]
+    public void RecordCarried_CopiesGarmentRel()
+    {
+        const string Legs = "chara/equipment/e6255/model/c0201e6255_dwn.mdl";
+        Assert.True(Save("Rue — M", "size/m/top.mdl").Ok);
+        var legs = BodyRetargetWriter.Save(root, Group, Legs, "Rue", "Rue M", [new BodyRetargetWriter.Refit("Rue — M + L", [4, 5, 6], "L")],
+                                           fromOption: "Rue — M", auto: true,
+                                           provenance: new BodyRetargetWriter.Provenance("Rue", "legs/l.mdl",
+                                               new Dictionary<string, string> { ["_dwn"] = "legs/l.mdl" }, GarmentRel: "size/m/dwn.mdl"));
+        Assert.True(legs.Ok);
+        var carried = BodyRetargetWriter.ReadRecord(root)!.Options.SingleOrDefault(e => e.Name == "Rue — M + L" && e.GamePath == GamePath);
+        Assert.NotNull(carried);
+        Assert.Equal("size/m/top.mdl", carried!.GarmentRel);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-gh122-forced-own-refit-29")]
+    public void TryReadAllRedirectsNow_MatchesStrictOnAModWithRedirects_AndRefusesABrokenLegacyGroup()
+    {
+        Assert.True(Save("Rue — M", "size/m/top.mdl").Ok);   // a group with a redirect
+        var strict = PenumbraModMeta.TryReadAllRedirects(root)!;
+        Assert.NotEmpty(strict);
+        Assert.Equal(strict, PenumbraModMeta.TryReadAllRedirectsNow(root));
+
+        string legacy = Path.Combine(root, "legacy");
+        Directory.CreateDirectory(legacy);
+        File.WriteAllText(Path.Combine(legacy, PenumbraModMeta.MetaFile), "{\"FileVersion\":3,\"Name\":\"Old\"}");
+        File.WriteAllText(Path.Combine(legacy, "default_mod.json"), "{\"Files\":{}}");
+        File.WriteAllText(Path.Combine(legacy, "group_001_size.json"), "{\"Name\":\"Size\",\"Options\":[{\"Na");
+        Assert.Null(PenumbraModMeta.TryReadAllRedirectsNow(legacy));
     }
 
     [Fact]

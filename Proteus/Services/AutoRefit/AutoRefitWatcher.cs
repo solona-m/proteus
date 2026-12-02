@@ -2088,12 +2088,13 @@ public sealed partial class AutoRefitWatcher : IDisposable
         IReadOnlyDictionary<string, PenumbraBridge.ModSettingsSnapshot>? settings, string? modDir)
         => modDir != null && settings != null && settings.TryGetValue(modDir, out var s) ? s : null;
 
-    /// <summary>Collect what only the framework thread may read. Null when there is nothing to do after all.</summary>
+    /// <summary>A read-only settings view as the gathered dictionary type (the same instance when it already is one).</summary>
     private static Dictionary<string, PenumbraBridge.ModSettingsSnapshot>? AsDictionary(
         IReadOnlyDictionary<string, PenumbraBridge.ModSettingsSnapshot>? d)
         => d == null ? null : d as Dictionary<string, PenumbraBridge.ModSettingsSnapshot>
                               ?? new Dictionary<string, PenumbraBridge.ModSettingsSnapshot>(d, StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Collect what only the framework thread may read. Null when there is nothing to do after all.</summary>
     private Gathered? Gather(Request r)
     {
         if (!Enabled || disposed) return null;
@@ -2696,7 +2697,6 @@ public sealed partial class AutoRefitWatcher : IDisposable
     // log. Players reported the chat log flooding: a refit said it was starting and that it was done, per slot, and a
     // piece with no body skin said so on every equip.
 
-    /// <summary>A refit failed: shown under the setting, and in chat the first time this piece fails this session.</summary>
     /// <summary>
     /// Under a remake (#122), a garment that needs no refit for the chosen body switches its group back from the old
     /// refit to the author's selection (<see cref="AutoRefitDecisions.SwitchBacks"/>) — the old refit is never left on.
@@ -2708,6 +2708,20 @@ public sealed partial class AutoRefitWatcher : IDisposable
                                                 (string Group, string Option, string? WornOption)? authorSize = null)
     {
         if (r.Remake is not { } remake || r.ModRoot is not { } root) return false;
+        // Only while the old refit is still ticked: a path with no reread (an accessory) must never switch back over a
+        // pick the player made since the walk (#122).
+        string dir = Path.GetFileName(root);
+        bool stillTicked = await OnFramework(() =>
+            penumbra.GetModSettings(r.Collection, dir) is { } ms
+            && ms.Options.FirstOrDefault(o => string.Equals(o.Key, remake.Group, StringComparison.OrdinalIgnoreCase)).Value is { } on
+            && on.Contains(remake.OwnOption, StringComparer.OrdinalIgnoreCase));
+        if (!stillTicked)
+        {
+            log.Information("[Proteus] auto refit: {0}: \"{1}\" is no longer ticked in {2}; left as chosen", item, remake.OwnOption,
+                            remake.Group);
+            Outcome(r, onTarget: false, null);
+            return true;
+        }
         foreach (var sb in AutoRefitDecisions.SwitchBacks(remake, authorSize))
         {
             if (sb.Options.Count == 0) continue;
@@ -2722,10 +2736,11 @@ public sealed partial class AutoRefitWatcher : IDisposable
                             remake.OwnOption, string.Join(", ", sb.Options), sb.Group, why);
         }
         Outcome(r, onTarget: true, null, r.Worn.Rel);
-        Finished(item, body);
+        if (body.Length > 0) Finished(item, body);   // no "Refitted to :" line when no body is known (jewellery)
         return true;
     }
 
+    /// <summary>A refit failed: shown under the setting, and in chat the first time this piece fails this session.</summary>
     private void Fail(Request r, string message)
     {
         Outcome(r, onTarget: false, null);
