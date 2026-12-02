@@ -127,7 +127,7 @@ internal static class OwnRefitSource
                 var tiers = new[]
                 {
                     outside.Where(Ticked).ToList(),
-                    outside.Where(c => !c.Redirect.Source.Contains(" / ", StringComparison.Ordinal)).ToList(),   // default data
+                    outside.Where(c => c.Redirect.Source.Length == 0).ToList(),   // default data (an option without a name is not)
                 };
                 var tier = tiers.FirstOrDefault(t => t.Count > 0);
                 if (tier == null) return (null, unsafeSeen ? Why.UnsafePath : Why.NoAuthorFile, null);
@@ -155,9 +155,11 @@ internal static class OwnRefitSource
             return (new Source(redirect.File.Replace('\\', '/'), fullPath, group, entry.Name, authorOption,
                                entry.InAuthorGroup, backTo), Why.Found, null);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            return (null, Why.Unreadable, null);   // never throws: an unexpected failure is "can't tell"
+            // Never throws: an unexpected failure is "can't tell" — said, so a bug here leaves a trace.
+            Plugin.Log?.Warning(ex, "[Proteus] auto refit: tracing the own refit {0} failed", ownRel);
+            return (null, Why.Unreadable, null);
         }
     }
 }
