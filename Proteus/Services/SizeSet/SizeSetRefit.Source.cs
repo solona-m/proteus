@@ -697,7 +697,9 @@ internal static partial class SizeSetRefit
         public List<string> ShapeNames { get { _ = Shape; return shapeNames; } }
 
         // Read once, the first time a size cut from it asks (see RunPiece).
-        public bool LegsRead, BeneathRead;
+        public bool LegsRead, BeneathRead, HandsRead;
+        /// <summary>Its cloth reaches the hand (<see cref="RefitCore.ClothReachesHands"/>), once <see cref="HandsRead"/>.</summary>
+        public bool Reaches;
         public BodyOption? SourceLegs;
         public RefitCore.ChestBeneath? Beneath;
 

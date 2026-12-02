@@ -103,6 +103,37 @@ public static class InvisibleRing
         }
     }
 
+    private static readonly System.Collections.Generic.Dictionary<ulong, bool> emperorItems = new();
+
+    /// <summary>
+    /// Whether a Glamourer item id is an Emperor's New piece (model set a0053): such a piece in a slot is a carrier, never
+    /// the player's real accessory. No Item-sheet row (a Glamourer custom id) counts as real. Memoised per id; a sheet
+    /// that can't be read yet answers false (real), uncached.
+    /// </summary>
+    public static bool IsEmperorItem(IDataManager data, ulong itemId)
+    {
+        lock (Gate)
+        {
+            if (emperorItems.TryGetValue(itemId, out var hit)) return hit;
+            try
+            {
+                var sheet = data.GetExcelSheet<Item>();
+                if (sheet == null || itemId > uint.MaxValue) return false;
+                bool emperor = sheet.TryGetRow((uint)itemId, out var row) && (int)(row.ModelMain & 0xFFFF) == EmperorSetId;
+                emperorItems[itemId] = emperor;
+                return emperor;
+            }
+            catch (System.Exception ex)
+            {
+                // Fail-safe (reads as a real piece: no carrier goes over the slot), said once so a refused slot has a why.
+                if (warnedSlots.Add("emperor-item-check"))
+                    Plugin.Log?.Warning("[Proteus] invisible carrier: Item sheet read failed while telling a carrier from a "
+                                      + "real piece ({0}); the slot is treated as held", ex.GetType().Name);
+                return false;
+            }
+        }
+    }
+
     /// <summary>
     /// The (item id, model set) of the Emperor's New Ring, or null if the Item sheet isn't readable yet.
     /// Memoised on success only, so an early call before the sheet is readable does not disable the feature.

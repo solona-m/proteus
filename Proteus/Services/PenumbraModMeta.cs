@@ -922,32 +922,198 @@ internal static class PenumbraModMeta
         if (index < 0) index = 0;
         if (defaultIndex < 0 || defaultIndex >= options.Count) defaultIndex = 0;
 
-        WriteGroupIntoManifest(modRoot, ReadManifestForWrite(modRoot), index, name,
-            _ => BuildFileGroup(name, priority, options, defaultIndex));
+        var manifest = ReadManifestForWriteOrRefuse(modRoot);
+        WriteMergedFileGroup(modRoot, manifest, RawGroupsOf(manifest), index, name, priority, options, defaultIndex);
     }
 
-    /// <inheritdoc cref="BuildGroup"/>
-    /// <remarks>The same shape, with files per option and an explicit priority.</remarks>
-    private static object BuildFileGroup(string name, int priority, IReadOnlyList<FileOption> options, int defaultIndex)
-        => new
+    /// <summary>
+    /// <see cref="WriteFileOptionGroup(string, int, string, int, IReadOnlyList{FileOption}, int)"/> with the group's place
+    /// and priority taken from the SAME manifest read the write is made from (#142): where the group already is in the raw
+    /// <c>Groups</c> array, else appended — NEVER in front of the author's groups, since Penumbra carries a mod's settings
+    /// across a reload by group POSITION and an inserted group would shift every selection (on "Seaside" the multi-select
+    /// group switching the halter and tanga on inherited the size group's 0 and the character was left naked); appending,
+    /// or keeping an existing group where it is in the RAW array (nameless groups count, as Penumbra counts them), shifts
+    /// nothing — and the priority
+    /// <paramref name="priorityFor"/> computes from that snapshot. A manifest held past every retry, or one that can't be
+    /// read, refuses the write: a priority is never computed from an unknown maximum.
+    /// </summary>
+    public static void WriteFileOptionGroup(string modRoot, string name, Func<IReadOnlyList<JsonElement>, int> priorityFor,
+                                            IReadOnlyList<FileOption> options, int defaultIndex)
+    {
+        if (options.Count == 0) return;
+        if (defaultIndex < 0 || defaultIndex >= options.Count) defaultIndex = 0;
+        var manifest = ReadManifestForWriteOrRefuse(modRoot);
+        var raw = RawGroupsOf(manifest);
+        int index = raw.FindIndex(g => NameIs(g, name));
+        if (index < 0) index = raw.Count;
+        WriteMergedFileGroup(modRoot, manifest, raw, index, name, priorityFor(raw), options, defaultIndex);
+    }
+
+    /// <summary>
+    /// The mod's raw <c>Groups</c> array read the way a write reads it — shared, retried, refusing a manifest held past
+    /// the retries (<see cref="ManifestInUseException"/>) or one that exists and can't be read — for a writer's first read,
+    /// so a transient lock refuses the write instead of reading as "no such group". Empty when there is no array.
+    /// </summary>
+    public static List<JsonElement> ReadRawGroupsForWrite(string modRoot) => RawGroupsOf(ReadManifestForWriteOrRefuse(modRoot));
+
+    private static Dictionary<string, JsonElement> ReadManifestForWriteOrRefuse(string modRoot)
+    {
+        var manifest = ReadManifestForWrite(modRoot);
+        if (manifest.Count == 0 && File.Exists(Path.Combine(modRoot, MetaFile)))
+            throw new InvalidOperationException(string.Format(ProteusLoc.Localize("Service.ModMeta.Unreadable.Fmt",
+                "The manifest of {0} could not be read, so it was not changed."), modRoot));
+        return manifest;
+    }
+
+    private static List<JsonElement> RawGroupsOf(Dictionary<string, JsonElement> manifest)
+        => manifest.TryGetValue("Groups", out var g) && g.ValueKind == JsonValueKind.Array
+            ? g.EnumerateArray().Select(x => x.Clone()).ToList() : [];
+
+    private static bool NameIs(JsonElement group, string name)
+        => group.ValueKind == JsonValueKind.Object && group.TryGetProperty("Name", out var n)
+           && n.ValueKind == JsonValueKind.String && string.Equals(n.GetString(), name, StringComparison.OrdinalIgnoreCase);
+
+    private static void WriteMergedFileGroup(string modRoot, Dictionary<string, JsonElement> manifest, List<JsonElement> raw,
+                                             int index, string name, int priority, IReadOnlyList<FileOption> options,
+                                             int defaultIndex)
+    {
+        JsonElement? existing = raw.FindIndex(g => NameIs(g, name)) is var at and >= 0 ? raw[at] : null;
+        var group = BuildFileGroup(name, priority, options, defaultIndex, existing);
+        // Every object of the group is ours: each gets a valid Id no other object of the mod holds (#142).
+        var own = new List<System.Text.Json.Nodes.JsonObject> { group };
+        own.AddRange(((System.Text.Json.Nodes.JsonArray)group["Options"]!).OfType<System.Text.Json.Nodes.JsonObject>());
+        EnsureIds(own, TakenIds(raw, excludingGroup: name));
+        WriteGroupIntoManifest(modRoot, manifest, index, name, _ => group);
+    }
+
+    /// <summary>
+    /// One of our groups, merged into the same-named group already in the mod (#142): a Single or Multi group keeps every
+    /// key Proteus does not set (Id, Description, Image, Page, …), and each option matched by name (case-insensitive, the
+    /// first unused match) keeps its own keys and Id with Name, Files and Manipulations set — never rebuilt, never
+    /// re-parented. A group of another type (Combining, Imc) is rebuilt in today's shape keeping only its identity
+    /// (Id, Description, Image, Page) and its matched options' Ids. No existing group: today's shape.
+    /// </summary>
+    private static System.Text.Json.Nodes.JsonObject BuildFileGroup(string name, int priority, IReadOnlyList<FileOption> options,
+                                                                    int defaultIndex, JsonElement? existing)
+    {
+        var type = existing is { } e ? TypeOf(e) : "";
+        bool merge = existing != null && (string.Equals(type, "Single", StringComparison.OrdinalIgnoreCase)
+                                          || string.Equals(type, "Multi", StringComparison.OrdinalIgnoreCase));
+        var oldOptions = new List<System.Text.Json.Nodes.JsonObject?>();
+        if (existing is { } ex && ex.TryGetProperty("Options", out var opts) && opts.ValueKind == JsonValueKind.Array)
+            foreach (var o in opts.EnumerateArray())
+                oldOptions.Add(System.Text.Json.Nodes.JsonNode.Parse(o.GetRawText()) as System.Text.Json.Nodes.JsonObject);
+
+        System.Text.Json.Nodes.JsonObject group;
+        if (merge)
         {
-            Version         = 0,
-            Name            = name,
-            Description     = "",
-            Image           = "",
-            Page            = 0,
-            Priority        = priority,
-            Type            = "Single",
-            DefaultSettings = (long)defaultIndex,
-            Options         = options.Select(o => new
+            group = System.Text.Json.Nodes.JsonNode.Parse(existing!.Value.GetRawText())!.AsObject();
+            group["Name"] = name;
+            group["Type"] = "Single";
+            group["Priority"] = priority;
+            group["DefaultSettings"] = (long)defaultIndex;
+        }
+        else
+        {
+            group = new System.Text.Json.Nodes.JsonObject
             {
-                Name          = o.Name,
-                Description   = "",
-                Files         = o.Files.ToDictionary(p => p.Key, p => p.Value),
-                FileSwaps     = new Dictionary<string, string>(),
-                Manipulations = (o.Manipulations ?? []).ToArray(),
-            }).ToArray(),
-        };
+                ["Version"] = 0, ["Name"] = name, ["Description"] = "", ["Image"] = "", ["Page"] = 0,
+                ["Priority"] = priority, ["Type"] = "Single", ["DefaultSettings"] = (long)defaultIndex,
+            };
+            if (existing is { } old)
+                foreach (var key in new[] { "Id", "Description", "Image", "Page" })
+                    if (old.TryGetProperty(key, out var v))
+                    {
+                        var node = System.Text.Json.Nodes.JsonNode.Parse(v.GetRawText());
+                        if (group.ContainsKey(key)) group[key] = node; else group.Insert(0, key, node);
+                    }
+        }
+
+        var used = new bool[oldOptions.Count];
+        var list = new System.Text.Json.Nodes.JsonArray();
+        foreach (var o in options)
+        {
+            int k = -1;
+            for (int i = 0; i < oldOptions.Count && k < 0; i++)
+                if (!used[i] && oldOptions[i]?["Name"] is { } n && n.GetValueKind() == JsonValueKind.String
+                    && string.Equals(n.GetValue<string>(), o.Name, StringComparison.OrdinalIgnoreCase))
+                    k = i;
+            System.Text.Json.Nodes.JsonObject node;
+            if (k >= 0 && merge) { used[k] = true; node = FileOptionNode(o, oldOptions[k]); }
+            else
+            {
+                node = FileOptionNode(o, null);
+                if (k >= 0)
+                {
+                    used[k] = true;
+                    if (oldOptions[k]?["Id"] is { } id) node.Insert(0, "Id", id.DeepClone());
+                }
+            }
+            list.Add(node);
+        }
+        group["Options"] = list;
+        return group;
+    }
+
+    /// <summary>An option of ours: <paramref name="existing"/> with Name, Files and Manipulations set (every other key
+    /// kept where it stands), or today's shape when there is none. Shared by both writers so they can't drift.</summary>
+    private static System.Text.Json.Nodes.JsonObject FileOptionNode(FileOption o, System.Text.Json.Nodes.JsonObject? existing)
+    {
+        var files = new System.Text.Json.Nodes.JsonObject();
+        foreach (var (key, value) in o.Files) files[key] = value;
+        var manipulations = JsonSerializer.SerializeToNode((o.Manipulations ?? []).ToArray());
+        if (existing == null)
+            return new System.Text.Json.Nodes.JsonObject
+            {
+                ["Name"] = o.Name, ["Description"] = "", ["Files"] = files,
+                ["FileSwaps"] = new System.Text.Json.Nodes.JsonObject(), ["Manipulations"] = manipulations,
+            };
+        existing["Name"] = o.Name;
+        existing["Files"] = files;
+        existing["Manipulations"] = manipulations;
+        return existing;
+    }
+
+    /// <summary>A valid Penumbra Id: a "D"-format Guid, not empty — as Penumbra reads one.</summary>
+    private static Guid? IdOf(System.Text.Json.Nodes.JsonNode? node)
+        => node?["Id"] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<string>(out var s)
+           && Guid.TryParseExact(s, "D", out var g) && g != Guid.Empty ? g : null;
+
+    private static Guid? IdOf(JsonElement e)
+        => e.ValueKind == JsonValueKind.Object && e.TryGetProperty("Id", out var v) && v.ValueKind == JsonValueKind.String
+           && Guid.TryParseExact(v.GetString(), "D", out var g) && g != Guid.Empty ? g : null;
+
+    /// <summary>Every valid Id held by the mod's groups and their options, but the group <paramref name="excludingGroup"/>.</summary>
+    private static HashSet<Guid> TakenIds(IReadOnlyList<JsonElement> raw, string? excludingGroup)
+    {
+        var taken = new HashSet<Guid>();
+        foreach (var g in raw)
+        {
+            if (excludingGroup != null && NameIs(g, excludingGroup)) continue;
+            if (IdOf(g) is { } gid) taken.Add(gid);
+            if (g.ValueKind == JsonValueKind.Object && g.TryGetProperty("Options", out var opts) && opts.ValueKind == JsonValueKind.Array)
+                foreach (var o in opts.EnumerateArray())
+                    if (IdOf(o) is { } oid) taken.Add(oid);
+        }
+        return taken;
+    }
+
+    /// <summary>
+    /// Give each of OUR objects a valid Id no other object holds (#142): Penumbra gives a missing Id a random one on every
+    /// load (saved only when the last group needed one), and refuses a mod where two objects share one. An Id that is
+    /// missing, malformed, empty or already held is replaced (inserted first, as Penumbra writes it); a valid one is kept.
+    /// </summary>
+    private static void EnsureIds(IEnumerable<System.Text.Json.Nodes.JsonObject> own, HashSet<Guid> taken)
+    {
+        foreach (var o in own)
+        {
+            if (IdOf(o) is { } g && taken.Add(g)) continue;
+            Guid fresh;
+            do fresh = Guid.NewGuid(); while (!taken.Add(fresh));
+            if (o.ContainsKey("Id")) o["Id"] = fresh.ToString("D");
+            else o.Insert(0, "Id", fresh.ToString("D"));
+        }
+    }
 
     /// <summary>A group's <c>Type</c> ("Single", "Multi", "Imc", …), or "" when it has none.</summary>
     public static string TypeOf(JsonElement group)
@@ -967,22 +1133,27 @@ internal static class PenumbraModMeta
     /// otherwise land on the wrong option.
     /// </summary>
     public static void AddFileOptions(string modRoot, string groupName, IReadOnlyList<FileOption> options)
-        => EditGroup(modRoot, groupName, (group, list) =>
+        => EditGroup(modRoot, groupName, (group, list, raw) =>
         {
+            // A re-saved option of ours is edited in place, keeping its Id and other keys (#142).
+            var written = new List<System.Text.Json.Nodes.JsonObject>();
             foreach (var option in options)
             {
-                var built = JsonSerializer.SerializeToNode(new
-                {
-                    Name          = option.Name,
-                    Description   = "",
-                    Files         = option.Files.ToDictionary(p => p.Key, p => p.Value),
-                    FileSwaps     = new Dictionary<string, string>(),
-                    Manipulations = (option.Manipulations ?? []).ToArray(),
-                });
                 int at = IndexOfOption(list, option.Name);
-                if (at >= 0) list[at] = built;
-                else list.Add(built);
+                if (at >= 0 && list[at] is System.Text.Json.Nodes.JsonObject obj) written.Add(FileOptionNode(option, obj));
+                else
+                {
+                    var built = FileOptionNode(option, null);
+                    if (at >= 0) list[at] = built; else list.Add(built);
+                    written.Add(built);
+                }
             }
+            // Only the options this call writes get Ids; the author's group and options are never given or changed one.
+            var taken = TakenIds(raw, excludingGroup: groupName);
+            if (IdOf(group) is { } gid) taken.Add(gid);
+            foreach (var node in list)
+                if (node is System.Text.Json.Nodes.JsonObject o && !written.Contains(o) && IdOf(o) is { } oid) taken.Add(oid);
+            EnsureIds(written, taken);
         });
 
     /// <summary>The option a Single group selects by default, by name; null when there is no such group or option.</summary>
@@ -1412,6 +1583,12 @@ internal static class PenumbraModMeta
     /// <summary>Rewrite one existing group in place, keeping its position. Throws when there is no such group.</summary>
     private static void EditGroup(string modRoot, string groupName,
                                   Action<System.Text.Json.Nodes.JsonObject, System.Text.Json.Nodes.JsonArray> edit)
+        => EditGroup(modRoot, groupName, (group, list, _) => edit(group, list));
+
+    /// <inheritdoc cref="EditGroup(string, string, Action{System.Text.Json.Nodes.JsonObject, System.Text.Json.Nodes.JsonArray})"/>
+    /// <remarks>The edit also sees the snapshot's raw <c>Groups</c> array (the Ids every other group holds).</remarks>
+    private static void EditGroup(string modRoot, string groupName,
+                                  Action<System.Text.Json.Nodes.JsonObject, System.Text.Json.Nodes.JsonArray, IReadOnlyList<JsonElement>> edit)
     {
         var manifest = ReadManifestForWrite(modRoot);
         int index = -1, i = 0;
@@ -1434,25 +1611,11 @@ internal static class PenumbraModMeta
         var group = System.Text.Json.Nodes.JsonNode.Parse(found.GetRawText())!.AsObject();
         if (group["Options"] is not System.Text.Json.Nodes.JsonArray list)
             group["Options"] = list = [];
-        edit(group, list);
+        edit(group, list, RawGroupsOf(manifest));
 
         // Written back under its own name, so the splice drops the old copy and puts this one in the same slot.
         string name = group["Name"]?.GetValue<string>() ?? groupName;
         WriteGroupIntoManifest(modRoot, manifest, index, name, _ => group);
-    }
-
-    /// <summary>
-    /// The highest <c>Priority</c> any of the mod's groups declares, or -1 when it has none. What a group has to beat
-    /// to win a game path the mod already claims elsewhere.
-    /// </summary>
-    public static int MaxGroupPriority(string modRoot)
-    {
-        int max = -1;
-        foreach (var (_, group) in TryReadGroups(modRoot) ?? [])
-            if (group.TryGetProperty("Priority", out var p) && p.ValueKind == JsonValueKind.Number
-                && p.TryGetInt32(out int value) && value > max)
-                max = value;
-        return max;
     }
 
     /// <summary>

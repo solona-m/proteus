@@ -51,8 +51,19 @@ internal static class ShellHostPolicy
     /// </summary>
     /// <param name="facewearHost">The facewear step produced a host (it can carry the body).</param>
     internal static List<Placed> Order(IReadOnlyList<Candidate> candidates, bool facewearHost, bool earringsShown)
+        => Order(candidates, facewearHost, earringsShown ? NoSlots : EarOnly);
+
+    private static readonly IReadOnlySet<string> NoSlots = new HashSet<string>();
+    private static readonly IReadOnlySet<string> EarOnly = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "ear" };
+
+    /// <summary>
+    /// <see cref="Order(IReadOnlyList{Candidate}, bool, bool)"/> with every slot the worn gear hides
+    /// (<paramref name="hiddenSlots"/>: the earring under a hat, the necklace/bracelet/rings per EQP, #160) unusable —
+    /// no candidate of any kind there, not even the fallback: pieces there would never draw.
+    /// </summary>
+    internal static List<Placed> Order(IReadOnlyList<Candidate> candidates, bool facewearHost, IReadOnlySet<string> hiddenSlots)
     {
-        bool Usable(int i) => earringsShown || candidates[i].Slot != "ear";
+        bool Usable(int i) => !hiddenSlots.Contains(candidates[i].Slot);
         bool Ear(int i) => candidates[i].Slot == "ear";
 
         var order = new List<Placed>();
@@ -93,6 +104,42 @@ internal static class ShellHostPolicy
                 if (Usable(i) && candidates[i].Kind == Kind.ClaimedCarrier) order.Add(new Placed(i, false, false));
 
         return order;
+    }
+
+    /// <summary>What a free-looking carrier slot may be offered as.</summary>
+    internal enum Offer
+    {
+        /// <summary>Free: a carrier may go on (after the claim probe).</summary>
+        Offer,
+        /// <summary>The worn gear's EQP hides the slot: nothing there would draw.</summary>
+        Hidden,
+        /// <summary>A real piece is walked there: a worn host, not a carrier slot.</summary>
+        Worn,
+        /// <summary>A real piece is held there (Glamourer, else the draw object) that the walk can't see — still loading,
+        /// or hidden — so it is the player's, never a carrier slot (#145, #160).</summary>
+        HeldUnseen,
+    }
+
+    /// <summary>
+    /// The offer for one carrier slot: hidden first; a walked real piece is worn (today); a held real piece the walk shows
+    /// no model for, or only an Emperor's New model for (a stale walk), is the player's; everything else is offered — an
+    /// Emperor's New walk that isn't held stays "ours counts as free".
+    /// </summary>
+    internal static Offer CarrierOffer(bool hidden, string? walkedModel, bool walkedIsEmperor, bool? heldReal)
+    {
+        if (hidden) return Offer.Hidden;
+        if (walkedModel != null && !walkedIsEmperor) return Offer.Worn;
+        if (heldReal == true) return Offer.HeldUnseen;
+        return Offer.Offer;
+    }
+
+    /// <summary>The message suffix naming why slots can't host, or "" when none is hidden or held.</summary>
+    internal static string NoHostCause(IReadOnlyCollection<string> hidden, IReadOnlyCollection<string> heldUnseen)
+    {
+        var parts = new List<string>();
+        if (hidden.Count > 0) parts.Add("hidden by the worn gear: " + string.Join(", ", hidden));
+        if (heldUnseen.Count > 0) parts.Add("holding a piece the walk can't see: " + string.Join(", ", heldUnseen));
+        return parts.Count == 0 ? "" : " — " + string.Join("; ", parts);
     }
 
     /// <summary>

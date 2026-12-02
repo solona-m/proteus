@@ -340,6 +340,32 @@ public partial class CompositorService
             }
 
             /// <summary>
+            /// The necklace, bracelet and ring carrier slots the worn gear's EQP hides (<see cref="EqpVisibility.HiddenAccessories"/>):
+            /// the game never loads a piece there, so the walk reads the slot empty and a carrier on it would draw nothing (#160).
+            /// Logged once per change. An unreadable entry shows everything.
+            /// </summary>
+            private HashSet<string> AccessoriesHiddenByGear(IReadOnlyDictionary<(int Set, byte Slot), ulong> overrides,
+                                                            byte[]? vanilla, int top, int glv)
+            {
+                int headSet = slotVariants?.FirstOrDefault(s => s.Suffix == "met" && !s.Glasses) is { SetId: > 0 } head
+                    ? head.SetId : 0;
+                var hidden = EqpVisibility.HiddenAccessories(headSet, top, glv, (set, slot) =>
+                    EqpVisibility.Entry(set, slot, overrides, vanilla) ?? ulong.MaxValue);   // unknown shows everything
+                var now = hidden.Count > 0
+                    ? "hidden:" + string.Join(",", hidden.OrderBy(p => p, StringComparer.Ordinal)) + $":{headSet}:{top}:{glv}"
+                    : "shown";
+                var before = System.Threading.Interlocked.Exchange(ref run.compositor.lastAccessoryEqpLog, now);
+                if (hidden.Count > 0 && before != now)
+                    run.compositor.log.Information("[Proteus] second skin: EQP hides accessories [{0}] (head e{1:D4}, top "
+                                  + "e{2:D4}, hands e{3:D4}) — no host there",
+                        string.Join(", ", hidden.OrderBy(p => p, StringComparer.Ordinal)), headSet, top, glv);
+                else if (hidden.Count == 0 && before != null && before.StartsWith("hidden:", StringComparison.Ordinal))
+                    run.compositor.log.Information("[Proteus] second skin: accessories shown again (head e{0:D4}, top e{1:D4}, "
+                                  + "hands e{2:D4}) — they can host again", headSet, top, glv);
+                return hidden;
+            }
+
+            /// <summary>
             /// The body slots the worn gear's EQP hides (see <see cref="EqpVisibility"/>): a top shipping its own legs still
             /// has the pants model loaded, and a shell cut from it lies over the top's legs. Plus "ear" when the hat hides
             /// earrings, so no earring hosts pieces nobody would see. Null, hiding nothing, when the override blob cannot be
@@ -389,6 +415,8 @@ public partial class CompositorService
                             string.Join(", ", hidden.OrderBy(p => p, StringComparer.Ordinal)), top, dwn);
                     // Only now, after the body-slot line (which lists body slots only): the earring, on its own line.
                     if (EarringsHiddenByHat(overrides, vanilla)) hidden.Add("ear");
+                    // Then the necklace, bracelet and rings the worn gear hides (#160), on their own line too.
+                    hidden.UnionWith(AccessoriesHiddenByGear(overrides, vanilla, top, SetOf("glv")));
                     return hidden;
                 }
                 catch (Exception ex)
@@ -424,7 +452,8 @@ public partial class CompositorService
                     // The caps this composite resolved before promotion: the build caps exactly what was promoted for it.
                     toeCaps: run.ToeCapMaps,
                     // One settings read per run, shared with the skin phase's bust standoff (#55).
-                    settingsOf: run.RunModSettings);
+                    settingsOf: run.RunModSettings,
+                    accessoryHeld: run.accessoryHeld);
                 run.shellAllHeld = run.compositor.secondSkin.LastBuildHeldAll;
                 // Handed to the retry latch at publish (#91).
                 run.shellWriteFailures += writes.Count;
