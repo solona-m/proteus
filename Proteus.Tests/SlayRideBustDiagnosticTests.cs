@@ -92,6 +92,7 @@ public sealed class SlayRideBustDiagnosticTests(ITestOutputHelper o)
             if (now.Worst * 1000f >= bar + 0.05f || now.Over1mm > over) failures.Add($"{size}: {now}");
             if (now.Worst > was.Worst) failures.Add($"{size}: deeper than before ({was.Worst * 1000:F3} mm)");
             if (bar / 1000f > was.Worst) failures.Add($"{size}: the bar {bar} mm is looser than before ({was.Worst * 1000:F3} mm)");
+            if (over > was.Over1mm) failures.Add($"{size}: {over} points > 1 mm allowed, {was.Over1mm} before");
         }
         Assert.True(failures.Count == 0, string.Join("\n", failures));
     }

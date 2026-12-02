@@ -17,9 +17,11 @@ internal static partial class MeshVolumeService
     /// <param name="Code">"retired" (or "would-retire" on a check), "nothing" when no rel is in the record,
     /// "blocked:&lt;feature folder&gt;" when another feature holds a backup of one of them, "outside-mod" when a rel
     /// resolves outside the mod, "backups-inside-mod" when <c>backupsTo</c> is in it, "io" when the record could not be
-    /// written (then nothing was moved), or "backup-not-moved" when a backup could not be moved out of the mod: its record
-    /// entry is put back (a backup left in the mod is never inert — the brush's next stroke would keep it as the original,
-    /// and other features read its presence as an edit), and the others are retired.</param>
+    /// written (then nothing was moved), "backup-not-moved:&lt;rel&gt;[;&lt;rel&gt;…]" when backups could not be moved out
+    /// of the mod — their record entries are put back (a backup left in the mod is never inert: the brush's next stroke
+    /// would keep it as the original, and other features read its presence as an edit) and the others are retired — or
+    /// "record-not-restored:&lt;rel&gt;[;…]" when, on top of that, the record could not be written back: those backups are
+    /// in the mod with no record naming them, for the caller to put right by hand.</param>
     /// <param name="Retired">The record entries retired (or that would be).</param>
     internal sealed record RetireOutcome(bool Done, string Code, int Retired);
 
@@ -52,8 +54,9 @@ internal static partial class MeshVolumeService
 
     /// <summary>
     /// Retire the brush's record entries for <paramref name="rels"/> and move their backups to
-    /// <paramref name="backupsTo"/>/&lt;rel&gt;. The record is written first and the backups moved last, so a failure in
-    /// between leaves backups the record no longer names — never a record naming a backup that is gone. Refuses, touching
+    /// <paramref name="backupsTo"/>/&lt;rel&gt;. The record is written first and the backups moved last; a backup that will
+    /// not move has its record entry put back (see <see cref="RetireOutcome"/>'s codes), so the record never names a backup
+    /// that is gone, nor leaves one in the mod unnamed but where even that write fails. Refuses, touching
     /// nothing, when a rel resolves outside the mod, when <paramref name="backupsTo"/> lies inside it, or when any other
     /// feature holds a backup of a rel (<see cref="BackedUpByOther"/>). Rels match the record whatever their case or slash.
     /// </summary>
@@ -134,10 +137,14 @@ internal static partial class MeshVolumeService
                     if (version is { } v) record.Versions[rel] = v;
                     if (worst is { } w) record.Worst[rel] = w;
                 }
+                string which = string.Join(";", notMoved);
                 try { WriteRecord(modRoot, record); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* reported below either way */ }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    return new RetireOutcome(false, "record-not-restored:" + which, named.Count - notMoved.Count);
+                }
                 ModelBackupOrder.ForgetUndone(modRoot, BackupSubdir);
-                return new RetireOutcome(false, "backup-not-moved", named.Count - notMoved.Count);
+                return new RetireOutcome(false, "backup-not-moved:" + which, named.Count - notMoved.Count);
             }
             var backupDir = Path.Combine(modRoot, SidecarDiscoveryService.SidecarSubdir, BackupSubdir);
             try

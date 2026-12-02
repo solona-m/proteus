@@ -314,8 +314,9 @@ internal static class RetargetInputs
     /// <summary>
     /// The headless refit's <c>--tune NoSettle,NoStackPush,…</c>: a diagnostic's knobs, each named as
     /// <see cref="BodyRetarget.Tuning"/> names its switch, every one of them set true. The switches are read off the record
-    /// itself, so a knob added there is accepted here without a list to keep in step. Only its on/off switches: the
-    /// numeric reaches and the test faults are not for the command line.
+    /// itself, so a knob added there is accepted here without a list to keep in step. Every on/off switch, the boolean
+    /// test faults (BulgeFault, BulgeForceGuard) included; the numeric reaches and the enum fault are not for the command
+    /// line.
     /// </summary>
     /// <exception cref="ArgumentException">A name that is no switch of <see cref="BodyRetarget.Tuning"/>.</exception>
     internal static BodyRetarget.Tuning ParseTune(string? list)

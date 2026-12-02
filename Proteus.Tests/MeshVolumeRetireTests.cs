@@ -214,7 +214,8 @@ public sealed class MeshVolumeRetireTests : IDisposable
         Directory.CreateDirectory(Out);
         File.WriteAllText(blocker, "in the way");
         var outcome = MeshVolumeService.Retire(Mod, [Top], Out);
-        Assert.Equal("backup-not-moved", outcome.Code);
+        Assert.Equal("backup-not-moved:" + Top, outcome.Code);
+        Assert.Equal(0, outcome.Retired);
         Assert.False(outcome.Done);
         Assert.True(File.Exists(Backup(Top)));
         Assert.True(File.Exists(RecordPath));
@@ -239,6 +240,31 @@ public sealed class MeshVolumeRetireTests : IDisposable
         Assert.True(File.Exists(Path.Combine(Path.GetDirectoryName(kept)!,
                                              Path.GetFileNameWithoutExtension(kept) + " (2)" + Path.GetExtension(kept))));
         Assert.False(File.Exists(RecordPath));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-20")]
+    public void One_backup_that_will_not_move_leaves_the_others_retired()
+    {
+        // [EDGE-slay-ride-bust-clip-20] Two files, only one of whose kept folders is blocked: the other is retired and its
+        // backup kept outside; the blocked one's entries (Files, Versions, Worst) are back in the record, and the retire
+        // names it and says it failed.
+        const string Items = "items/top/c0201e0231_top.mdl";
+        Brushed(Top, Items);
+        Directory.CreateDirectory(Out);
+        File.WriteAllText(Path.Combine(Out, "chara"), "in the way");
+        var outcome = MeshVolumeService.Retire(Mod, [Top, Items], Out);
+        Assert.False(outcome.Done);
+        Assert.Equal("backup-not-moved:" + Top, outcome.Code);
+        Assert.Equal(1, outcome.Retired);
+        Assert.False(File.Exists(Backup(Items)));
+        Assert.True(File.Exists(Path.Combine(Out, Items)));
+        Assert.True(File.Exists(Backup(Top)));
+        var record = JsonDocument.Parse(File.ReadAllText(RecordPath)).RootElement;
+        Assert.Equal([Top], record.GetProperty("Files").EnumerateArray().Select(f => f.GetString()).ToArray());
+        Assert.Equal(2, record.GetProperty("Versions").GetProperty(Top).GetInt32());
+        Assert.True(record.GetProperty("Worst").TryGetProperty(Top, out _));
+        Assert.False(record.GetProperty("Versions").TryGetProperty(Items, out _));
     }
 
     private static (int Exit, string Out) Cli(params string[] args)
