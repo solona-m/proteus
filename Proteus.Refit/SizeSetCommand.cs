@@ -29,6 +29,8 @@ internal static class SizeSetCommand
         var keys = SizeSetBatch.ParseKeys(required(opts, "bodies"), out var keyError)
                    ?? throw new Program.UsageException(keyError!);
         string? madeOnSize = opts.GetValueOrDefault("made-on-size");
+        var tuning = Program.Tune(opts);   // refused before anything is read
+        bool remake = opts.ContainsKey("remake");
         if (madeOnSize != null && !opts.ContainsKey("made-on"))
             throw new Program.UsageException("--made-on-size needs --made-on: the size is of the body the piece was made on");
         if (madeOnSize != null && string.IsNullOrWhiteSpace(madeOnSize))
@@ -83,10 +85,12 @@ internal static class SizeSetCommand
         SizeSetBatch.Outcome outcome;
         try
         {
-            outcome = SizeSetBatch.Run(new SizeSetBatch.Inputs(modRoot, modsRoot, keys, men, ends, ReadGame, uvRemap, log,
-                                                               skeleton == null ? null : Path.GetFullPath(skeleton),
-                                                               MadeOn: madeOn, MadeOnSize: madeOnSize),
-                                       runLog, p => stderr.WriteLine(p), cancel.Token);
+            // The knobs ride the logical call (an AsyncLocal), so the batch's own tasks see them too.
+            outcome = BodyRetarget.WithTuning(tuning, () => SizeSetBatch.Run(
+                new SizeSetBatch.Inputs(modRoot, modsRoot, keys, men, ends, ReadGame, uvRemap, log,
+                                        skeleton == null ? null : Path.GetFullPath(skeleton),
+                                        MadeOn: madeOn, MadeOnSize: madeOnSize, Remake: remake),
+                runLog, p => stderr.WriteLine(p), cancel.Token));
         }
         finally
         {

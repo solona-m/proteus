@@ -35,10 +35,12 @@ internal static class SizeSetBatch
     /// <param name="MadeOnSize">The size of <paramref name="MadeOn"/> a skinless chest or legs piece with no size in its
     /// option names was made on (<see cref="SizeSetRefit.Request.MadeOnSize"/>), checked by <see cref="MadeOnSize"/>; null
     /// for none. Unused without <paramref name="MadeOn"/>.</param>
+    /// <param name="Remake">Make again the sizes the mod already has (<see cref="SizeSetRefit.Request.Remake"/>), as the
+    /// Studio's "Remake" does; false skips them, and a mod with every size reports it.</param>
     internal sealed record Inputs(string ModRoot, string ModsRoot, IReadOnlyList<string> Keys, bool Men, bool Ends,
                                   Func<string, byte[]?> ReadGameFile, UVRemapService? UvRemap, IPluginLog Log,
                                   string? MensSkeleton = null, IReadOnlyCollection<string>? ModDirs = null,
-                                  string? MadeOn = null, string? MadeOnSize = null);
+                                  string? MadeOn = null, string? MadeOnSize = null, bool Remake = false);
 
     /// <summary>A body file the run found for a key, by its folder; null when none is installed.</summary>
     internal sealed record BodyMod(string Key, string Slot, bool Yas, string? Folder);
@@ -274,7 +276,7 @@ internal static class SizeSetBatch
                            scanSeconds, migrateSeconds, inputs.MadeOn, inputs.MadeOnSize);
     }
 
-    private static SizeSetRefit.Request Request(Inputs inputs, IReadOnlyList<string> keys, IReadOnlyList<BodyModIndex.Entry> bodies)
+    internal static SizeSetRefit.Request Request(Inputs inputs, IReadOnlyList<string> keys, IReadOnlyList<BodyModIndex.Entry> bodies)
     {
         var gameBodies = SizeSetRefit.GameBodies(keys, inputs.ReadGameFile, inputs.Ends);
         string mensBase = OtherRaceWearer.BaseSkeletonPath(CrossSexRefit.Men);
@@ -283,7 +285,7 @@ internal static class SizeSetBatch
                                                     && string.Equals(path, mensBase, StringComparison.OrdinalIgnoreCase)
                                                     ? inputs.MensSkeleton : null)
             : null;
-        return new SizeSetRefit.Request(inputs.ModRoot, keys, Yas: true, Remake: false, bodies, inputs.ReadGameFile,
+        return new SizeSetRefit.Request(inputs.ModRoot, keys, Yas: true, Remake: inputs.Remake, bodies, inputs.ReadGameFile,
                                         inputs.Ends, race => gameBodies.GetValueOrDefault(race), Piercings: false, across,
                                         inputs.MadeOn, MadeOnSize: inputs.MadeOn != null ? inputs.MadeOnSize : null);
     }

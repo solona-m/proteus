@@ -289,8 +289,107 @@ public sealed class SlayRideNippleClipDiagnosticTests(ITestOutputHelper o) : IDi
         Assert.True(invOn <= invOff, $"{invOn} layer inversions with the floor, {invOff} without");
     }
 
+    private const string Acacia = LocalData.Mods + ":Acacia - by Solona";
+
+    /// <summary>Turned-over triangles the held rules may add to a layered garment away from the bust (5): Sirius L on Rue+
+    /// Yiggle Large turned 19 more on its centre seam at the waist and lower back and 15 fewer elsewhere, net +4 — the
+    /// laid-on and authored-through holds together (either off: 65, both off: 67, both on: 71). None near the bust.</summary>
+    private const int LayeredTurnSlack = 5;
+
+    public static TheoryData<string, string, string, string, string, string> Layered() => new()
+    {
+        // garment mod, garment rel, made-on body mod, its rel or auto, target body mod, target rel
+        { Sirius, "size/Sirius/L/chara/equipment/e0154/model/c0201e0154_top.mdl", Yab, "auto", LocalData.RueMod, SlayRideNippleClipLocalTests.Rue("large") },
+        { Acacia, "size/large/chara/equipment/e0118/model/c0201e0118_top.mdl", LocalData.NeolitheMod, "auto", LocalData.RueMod, SlayRideNippleClipLocalTests.Rue("large") },
+        { Acacia, "size/large/chara/equipment/e0118/model/c0201e0118_top.mdl", LocalData.NeolitheMod, "auto", Yab, YabLarge },
+    };
+
+    /// <summary>
+    /// Garments with real layers refit with every slay-ride-bust-clip rule on against the same refit with them off
+    /// (<see cref="GenitalSwitchesTests.HeldRulesOff"/>): no more layer inversions, no more turned-over triangles within
+    /// 90 mm of a nipple tip and at most <see cref="LayeredTurnSlack"/> more overall, the nipple disc no more than 0.5 mm
+    /// deeper. Each row must be reached by the holds (laid-on nodes or held faces). Sirius has nothing rooted: the holds'
+    /// gate; Acacia's top has 372 rooted triangles, so the rooted crossing and margin reach it too.
+    /// </summary>
+    [LocalDataTheory(LocalData.NeolitheMod, LocalData.RueMod, Yab, Sirius, Acacia, LocalData.UvMaps)]
+    [MemberData(nameof(Layered))]
+    [Trait("Plan", "AC-slay-ride-bust-clip-8")]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-34")]
+    public void Layered_garments_refit_as_1495_did_or_better(string mod, string rel, string fromMod, string from, string toMod, string to)
+    {
+        string garment = Path.Combine(LocalData.Path(mod), rel);
+        var original = ModelPartReader.Read(File.ReadAllBytes(garment))!;
+        var sets = BodyRetarget.Sets.From(original);
+        int coveredCount = BodyRetarget.CoveredPoints(sets, BodyRetarget.GarmentCloth(original, sets),
+                                                      BodyRetarget.FacesOneWay(original, sets)).Count;
+        var off = Refit(garment, LocalData.Path(fromMod), from, LocalData.Path(toMod), to, GenitalSwitchesTests.HeldRulesOff);
+        int laid = 0, held = 0, rootedTris = 0;
+        BodyRetarget.HeldTrace.Value = r => { laid = Math.Max(laid, r.LaidOnNodes); held = Math.Max(held, r.HeldFaces); rootedTris = Math.Max(rootedTris, r.RootedTris); };
+        ModelParts on;
+        try { on = Refit(garment, LocalData.Path(fromMod), from, LocalData.Path(toMod), to, ""); }
+        finally { BodyRetarget.HeldTrace.Value = null; }
+        o.WriteLine($"   the held rules reach {laid} laid-on nodes, {held} held faces, {rootedTris} rooted triangles");
+        Assert.True(laid + held > 0, "the held rules reach nothing here: the row guards nothing of them");
+        var onDepths = NippleClipMeasure.Measure(on).Deepest;
+        var parts = LaidOn(original).Where(onDepths.ContainsKey).ToList();
+        float depthOff = parts.Count == 0 ? 0f : NippleClipMeasure.Measure(off).Worst(parts) * 1000f;
+        float depthOn = parts.Count == 0 ? 0f : NippleClipMeasure.Measure(on).Worst(parts) * 1000f;
+        int turnedOff = NippleClipMeasure.TurnedOverByPart(original, off).Values.Sum();
+        int turnedOn = NippleClipMeasure.TurnedOverByPart(original, on).Values.Sum();
+        int invOff = Inversions(original, off), invOn = Inversions(original, on);
+        o.WriteLine($"{Path.GetFileName(rel)} -> {to}: {coveredCount} covered points; nipple disc {depthOff:F2} -> {depthOn:F2} mm; " +
+                    $"turned {turnedOff} -> {turnedOn}; layer inversions {invOff} -> {invOn}");
+        foreach (var (label, k, centre, depth) in NewlyTurned(original, off, on))
+            o.WriteLine($"   newly turned: part {label} tri {k} at ({centre.X:F3}, {centre.Y:F3}, {centre.Z:F3}), authored {depth * 1000:F2} mm off the skin");
+        Assert.True(coveredCount > 50, $"only {coveredCount} covered points: not a layered garment");
+        Assert.True(invOn <= invOff, $"{invOn} layer inversions with the rules, {invOff} without");
+        int nearOff = NippleClipMeasure.TurnedOverByPart(original, off, 0.09f).Values.Sum();
+        int nearOn = NippleClipMeasure.TurnedOverByPart(original, on, 0.09f).Values.Sum();
+        o.WriteLine($"   turned within 90 mm of a tip {nearOff} -> {nearOn}");
+        Assert.True(nearOn <= nearOff, $"{nearOn} turned over near the tips with the rules, {nearOff} without");
+        Assert.True(turnedOn <= turnedOff + LayeredTurnSlack, $"{turnedOn} turned over with the rules, {turnedOff} without");
+        Assert.True(depthOn <= depthOff + 0.5f, $"nipple disc {depthOn:F2} mm with the rules, {depthOff:F2} without");
+    }
+
+    /// <summary>Cloth triangles turned over in <paramref name="on"/> but not <paramref name="off"/>: part, index, refit centre,
+    /// and how far the authored triangle's centre stood off the authored model's own skin (negative: inside).</summary>
+    private static IEnumerable<(string, int, Vector3, float)> NewlyTurned(ModelParts original, ModelParts off, ModelParts on)
+    {
+        Vector3 P(ModelParts m, int i) => new(m.Positions[i * 3], m.Positions[i * 3 + 1], m.Positions[i * 3 + 2]);
+        var skin = new BodySurface(original, 0.03f);
+        var offParts = NippleClipMeasure.Cloth(off).ToDictionary(p => p.Label);
+        var onParts = NippleClipMeasure.Cloth(on).ToDictionary(p => p.Label);
+        foreach (var part in NippleClipMeasure.Cloth(original))
+        {
+            if (!offParts.TryGetValue(part.Label, out var a) || !onParts.TryGetValue(part.Label, out var b)) continue;
+            if (a.Triangles.Length != part.Triangles.Length || b.Triangles.Length != part.Triangles.Length) continue;
+            var t = part.Triangles;
+            bool Turned(ModelParts m, int[] u, int k)
+            {
+                var n0 = Vector3.Cross(P(original, t[k + 1]) - P(original, t[k]), P(original, t[k + 2]) - P(original, t[k]));
+                var n1 = Vector3.Cross(P(m, u[k + 1]) - P(m, u[k]), P(m, u[k + 2]) - P(m, u[k]));
+                return n0.LengthSquared() >= 1e-16f && (n1.LengthSquared() < 1e-16f || Vector3.Dot(n0, n1) <= 0f);
+            }
+            for (int k = 0; k + 2 < t.Length; k += 3)
+                if (Turned(on, b.Triangles, k) && !Turned(off, a.Triangles, k))
+                {
+                    var centre = (P(on, b.Triangles[k]) + P(on, b.Triangles[k + 1]) + P(on, b.Triangles[k + 2])) / 3f;
+                    var authored = (P(original, t[k]) + P(original, t[k + 1]) + P(original, t[k + 2])) / 3f;
+                    yield return (part.Label, k / 3, centre, SkinTuckSheet.Standoff(authored, skin));
+                }
+        }
+    }
+
     /// <summary>Cloth points the author covered with another piece that ended in front of it (beyond touching).</summary>
-    private static int Inversions(ModelParts original, ModelParts refit)
+    private static int Inversions(ModelParts original, ModelParts refit) => Inversions(original, refit, null).Real;
+
+    /// <summary>
+    /// Covered points left in front of their cover beyond touching, split by the cover: <c>Cards</c> when all three of its
+    /// corners are rooted (<paramref name="rootedNode"/>, by the original's <see cref="BodyRetarget.Sets"/> nodes: the
+    /// solver's own <see cref="BodyRetarget.FaceCheck.RootedNode"/>, as <see cref="SlayRideFaceTraceDiagnosticTests.RootedNodes"/>
+    /// reads it), <c>Real</c> otherwise — and every cover when it is null.
+    /// </summary>
+    internal static (int Real, int Cards) Inversions(ModelParts original, ModelParts refit, bool[]? rootedNode)
     {
         var sets = BodyRetarget.Sets.From(original);
         var layered = BodyRetarget.GarmentCloth(original, sets);
@@ -305,7 +404,8 @@ public sealed class SlayRideNippleClipDiagnosticTests(ITestOutputHelper o) : IDi
             known[n] = true;
             at[n] = new Vector3(refit.Positions[w * 3], refit.Positions[w * 3 + 1], refit.Positions[w * 3 + 2]);
         }
-        int inverted = 0;
+        var card = rootedNode ?? new bool[sets.NodeCount];
+        int real = 0, cards = 0;
         foreach (var c in covered)
         {
             if (!known[c.Node] || !known[c.A] || !known[c.B] || !known[c.C]) continue;
@@ -313,8 +413,57 @@ public sealed class SlayRideNippleClipDiagnosticTests(ITestOutputHelper o) : IDi
             if (normal.LengthSquared() < 1e-16f) continue;
             normal = Vector3.Normalize(normal) * c.Facing;
             var hit = at[c.A] * (1f - c.U - c.V) + at[c.B] * c.U + at[c.C] * c.V;
-            if (Vector3.Dot(hit - at[c.Node], normal) < -0.0002f) inverted++;   // beyond touching (LayerOrderTouching)
+            if (Vector3.Dot(hit - at[c.Node], normal) >= -0.0002f) continue;   // beyond touching (LayerOrderTouching)
+            if (card[c.A] && card[c.B] && card[c.C]) cards++; else real++;
         }
-        return inverted;
+        return (real, cards);
+    }
+
+    /// <summary>The listed sizes' bodies, as the size set chose them (body mod, option label).</summary>
+    internal static readonly (string Size, string BodyMod, string Option)[] ListedBodies =
+    [
+        ("Neolithe M", "Neolithe [ALL IN ONE]", "DEFAULT ALMOND · SFW Almond M"),
+        ("Neolithe L", "Neolithe [ALL IN ONE]", "DEFAULT ALMOND · SFW Almond L"),
+        ("Bibo S", "Bibo+", "Nude - Small"), ("Bibo M", "Bibo+", "Nude - Medium"), ("Bibo L", "Bibo+", "Nude - Large"),
+        ("Rue S", "hs-Rue+-2.2.7-y0f", "None · Yiggle - Small"), ("Rue M", "hs-Rue+-2.2.7-y0f", "None · Yiggle - Medium"),
+        ("Rue L", "hs-Rue+-2.2.7-y0f", "None · Yiggle - Large"),
+        ("YAB S", "hs-Yet Another Body+-4.2.0-tmi", "None · Yiggle - Small"),
+        ("YAB Buff S", "hs-Yet Another Body+-4.2.0-tmi", "None · Yiggle - Buff - Small"),
+        ("Tre S", "hs-[YAS] Tre-5.5.3-8xB", "Omit · Small"),
+        ("Rosaline Coconut", "hs-Rosaline-1.1.2-hM5N", "None · Coconut"),
+    ];
+
+    public static IEnumerable<object[]> ListedSizes() => ListedBodies.Select(b => new object[] { b.Size });
+
+    [LocalDataTheory(LocalData.SlayRideMod, LocalData.NeolitheMod, LocalData.UvMaps)]
+    [MemberData(nameof(ListedSizes))]
+    [Trait("Plan", "AC-slay-ride-bust-clip-3")]
+    [Trait("Plan", "AC-slay-ride-bust-clip-1")]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-35")]
+    public void The_automatic_refit_on_every_listed_size(string size)
+    {
+        // [AC-slay-ride-bust-clip-3] The automatic refit's path (the new body's skin in whole: --whole), rules on against
+        // off: the whole bust's skin through the bodice, and the bodice and fur roll turned over.
+        var (_, mod, option) = ListedBodies.Single(b => b.Size == size);
+        string root = LocalData.Path(LocalData.Mods + ":" + mod);
+        var catalog = BodySizeCatalog.Read(root);
+        string rel = catalog.For("_top", "0201").First(o => o.Label == option).Rel;
+        var original = ModelPartReader.Read(File.ReadAllBytes(SlayRide))!;
+        var off = Refit(SlayRide, LocalData.Path(LocalData.NeolitheMod), SlayRideNippleClipLocalTests.MadeOn, root, rel,
+                        GenitalSwitchesTests.HeldRulesOff);
+        var on = Refit(SlayRide, LocalData.Path(LocalData.NeolitheMod), SlayRideNippleClipLocalTests.MadeOn, root, rel, "");
+        var bustOff = NippleClipMeasure.BustScan(off, SlayRideBustScanDiagnosticTests.Bodice);
+        var bustOn = NippleClipMeasure.BustScan(on, SlayRideBustScanDiagnosticTests.Bodice);
+        var tOff = NippleClipMeasure.TurnedOverByPart(original, off);
+        var tOn = NippleClipMeasure.TurnedOverByPart(original, on);
+        o.WriteLine($"{size} whole: bust {bustOff.Worst * 1000:F3} -> {bustOn.Worst * 1000:F3} mm, >1 mm {bustOff.Over1mm} -> {bustOn.Over1mm}; " +
+                    $"bodice {tOff["1.1"]} -> {tOn["1.1"]}, roll {tOff["1.3"]} -> {tOn["1.3"]}");
+        // Measured 2026-12-02: every bust better (Neolithe L 2.409 -> 0.862 mm); the bodice +15 at most (Rue L 22 -> 37);
+        // the roll +107 at most (Rue S, YAB S, YAB Buff S 664 -> 771), elsewhere -87 to +68.
+        var (_, bar, over) = SlayRideBustDiagnosticTests.Listed.Single(l => l.Size == size);
+        Assert.True(bustOn.Worst * 1000f < bar + 0.05f && bustOn.Over1mm <= over, $"{size}: bust {bustOn.Worst * 1000:F3} mm, {bustOn.Over1mm} > 1 mm");
+        Assert.True(bustOn.Worst <= bustOff.Worst, $"{size}: bust deeper than before");
+        Assert.True(tOn["1.1"] <= tOff["1.1"] + SlayRideNippleClipLocalTests.BodiceTurnSlack, $"{size}: bodice {tOff["1.1"]} -> {tOn["1.1"]}");
+        Assert.True(tOn["1.3"] <= tOff["1.3"] + SlayRideNippleClipLocalTests.WholeRollTurnSlack, $"{size}: roll {tOff["1.3"]} -> {tOn["1.3"]}");
     }
 }

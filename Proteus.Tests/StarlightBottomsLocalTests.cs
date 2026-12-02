@@ -224,14 +224,21 @@ public sealed class StarlightBottomsLocalTests(StarlightBottomsLocalTests.Runs r
     [Trait("Plan", "AC-knee-standoff-5")]
     [Trait("Plan", "EDGE-knee-standoff-10")]
     [Trait("Plan", "EDGE-knee-standoff-11")]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-37")]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-38")]
     public void The_knee_pass_on_Tre_Medium_against_its_knob()
     {
         // What ships, at rest, judged against the knob (no pose needed): still clean, the stockings bounded, the skin
         // cut as the knob cuts it, the knob's own bytes those of 1502.
         InputsAreTheMeasuredOnes();
         var now = runs.Model();
+        // 1502's bytes need slay-ride-bust-clip's held rules off as well (they came after it); the knee pass itself is judged
+        // against the knob alone, the held rules on in both (they change which skin triangles the cut keeps, so the skin's
+        // vertices are not comparable across them).
+        const string Before1502 = "NoKneeStandoff," + GenitalSwitchesTests.HeldRulesOff;
+        runs.Model(Before1502);
         var knob = runs.Model("NoKneeStandoff");
-        string knobSha = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(Path.Combine(runs.Dir, "NoKneeStandoff", "TreM.mdl"))));
+        string knobSha = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(Path.Combine(runs.Dir, new string(Before1502.Select(ch => char.IsLetterOrDigit(ch) ? ch : '-').ToArray()), "TreM.mdl"))));
         o.WriteLine($"knob sha {knobSha}");
         Assert.Equal(TreMediumAt1502, knobSha);
 

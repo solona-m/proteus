@@ -278,16 +278,27 @@ public partial class CompositorService
     /// Everything unknown answers true; only "resolves to the same known file" may skip. Compares paths, not
     /// contents: in-place edits arrive as ModAdded/ModDeleted.
     /// </summary>
-    private bool ModSettingMovedABase(IReadOnlyCollection<string> suppliedPaths, out string detail)
+    private bool ModSettingMovedABase(IReadOnlyCollection<string> suppliedPaths, out string detail, out int held)
+        => MovedABase(suppliedPaths, _lastBaseUpstreams, _compositeBaseKeys?.Paths, penumbra.ResolvePlayer, IsOwnOutput,
+                      LiveBrushPreview.IsPreviewFile, TryCanonicalise, out detail, out held);
+
+    /// <summary>
+    /// <see cref="ModSettingMovedABase"/>'s comparison, pure. A path that now resolves to a Studio live-preview file is
+    /// held, not moved (#154): the preview stands in for the mod's own file while the Studio shows a save, and comes
+    /// down again. A base remembered as a preview that now resolves to a real file still counts as moved.
+    /// </summary>
+    /// <param name="held">How many shared base paths were held by a live preview.</param>
+    internal static bool MovedABase(IReadOnlyCollection<string> suppliedPaths, IReadOnlyDictionary<string, string>? known,
+                                    IReadOnlySet<string>? bases, Func<string, string?> resolve, Func<string, bool> isOwn,
+                                    Func<string, bool> isPreview, Func<string?, string?> canon, out string detail, out int held)
     {
-        var known = _lastBaseUpstreams;
-        var bases = _compositeBaseKeys;
+        held = 0;
         if (known == null || bases == null) { detail = "no composite to compare against"; return true; }
 
         var shared = 0;
         foreach (var p in suppliedPaths)
         {
-            if (!bases.Paths.Contains(p)) continue;
+            if (!bases.Contains(p)) continue;
             shared++;
 
             if (!known.TryGetValue(p, out var before))
@@ -297,17 +308,19 @@ public partial class CompositorService
             }
 
             string? now;
-            try { now = penumbra.ResolvePlayer(p); }
+            try { now = resolve(p); }
             catch { detail = p + " could not be resolved"; return true; }
 
-            if (now == null || IsOwnOutput(now))
+            if (now != null && isPreview(now)) { held++; continue; }
+
+            if (now == null || isOwn(now))
             {
                 detail = p + " resolves to our own output, so its upstream is not observable";
                 return true;
             }
 
-            var a = TryCanonicalise(now);
-            var b = TryCanonicalise(before);
+            var a = canon(now);
+            var b = canon(before);
             if (a == null || b == null || !string.Equals(a, b, StringComparison.OrdinalIgnoreCase))
             {
                 detail = p + ": " + before + " -> " + now;
@@ -315,10 +328,31 @@ public partial class CompositorService
             }
         }
 
-        // Reached only when every shared path re-resolved to the file the last composite read.
-        detail = shared + " shared base path(s) still resolve to the same file";
+        // Reached only when every shared path re-resolved to the file the last composite read, or to a live preview.
+        detail = shared + " shared base path(s) still resolve to the same file"
+                 + (held > 0 ? $" ({held} shown from the live brush preview)" : "");
         return false;
     }
+
+    /// <summary>When a settings change's materials reload is marked: at once, or by the re-check (#154).</summary>
+    internal enum MaterialsMark { Now, AtRecheck }
+
+    /// <summary>A change that composites nothing now and schedules the moved-base re-check waits for its verdict;
+    /// everything else marks at once, as before.</summary>
+    internal static MaterialsMark WhenToMarkMaterials(SettingDecision d)
+        => d.ScheduleRecheck && d.Verdict == SettingVerdict.Ignore ? MaterialsMark.AtRecheck : MaterialsMark.Now;
+
+    /// <summary>
+    /// Whether the re-check owes the materials reload a change deferred to it: not when a snapshot-refreshing redraw
+    /// came since (it answered it, as it clears today's flag); otherwise when a base really moved, nothing was held by a
+    /// live preview, or the change was deliberate. Only an ambient re-assert whose one "move" was the preview's own
+    /// redirect owes nothing — the first Studio save after a load (#154).
+    /// </summary>
+    internal static bool MaterialsOwedAtRecheck(bool moved, int held, bool ambient, bool redrawSince)
+        => !redrawSince && (moved || held == 0 || !ambient);
+
+    /// <summary>Whether a snapshot-refreshing redraw came after <paramref name="tick"/>.</summary>
+    private bool RedrawSince(long tick) => Interlocked.Read(ref _lastSnapshotRefreshTick) > tick;
 
     /// <summary>What a settings change on a body mod comes to.</summary>
     internal enum SettingVerdict { Ignore, Recomposite }
@@ -415,6 +449,8 @@ public partial class CompositorService
         NoteEvaluating(modDir, +1);
         Task.Run(() =>
         {
+            // The materials reload this change owes, until it is marked or handed to the re-check (#154).
+            bool markOwed = false;
             try
             {
                 // A body drawing one of several shapes by its options (NIRÆ's chest): a choice that moves no file still
@@ -441,7 +477,8 @@ public partial class CompositorService
                     textureLoader.EvictMod(modDir);   // body textures may have changed under a cached decode
                     // Either verdict earns the snapshot re-walk: a face/hair/iris mod moves which materials are on the character,
                     // and a mod feeding us without a surface tree (e.g. an append host) can change the materials a model references.
-                    MarkMaterialsDirty(owedWhileHeld: deferWhileHeld);
+                    // Marked once the decision is known: a change that moved nothing yet leaves it to the re-check (#154).
+                    markOwed = true;
                 }
 
                 // Could it matter is settled; now ask whether it did. Settings changes only: ModAdded rewrites files wholesale.
@@ -452,10 +489,20 @@ public partial class CompositorService
                 if (affects && checkBasesMoved)
                 {
                     supplied = ScanModManifests(Path.Combine(modsRoot, modDir)).Paths;
-                    baseMoved = ModSettingMovedABase(supplied, out why);
+                    baseMoved = ModSettingMovedABase(supplied, out why, out _);
                 }
 
                 var d = DecideSettingChange(surface, affects, checkBasesMoved, baseMoved, shapesMoved, force);
+                RecheckDebt.Debt? debt = null;
+                if (markOwed && WhenToMarkMaterials(d) == MaterialsMark.Now)
+                {
+                    MarkMaterialsDirty(owedWhileHeld: deferWhileHeld);
+                    markOwed = false;
+                }
+                else if (markOwed)
+                    // Stamped now, where today's mark landed: a redraw before this point did not answer it then either.
+                    // Still owed (markOwed) until the re-check holds it: an exception before the hand-off marks.
+                    debt = new RecheckDebt.Debt(Environment.TickCount64, deferWhileHeld, Ambient: !force);
 
                 // Information, not Debug: these lines explain an absent (or an unexpected) recomposite.
                 if (shapesMoved)
@@ -473,7 +520,8 @@ public partial class CompositorService
                     if (!shapesMoved)
                         log.Information("[Proteus] {0}: settings changed but no base moved ({1}) — no "
                                       + "recomposite (re-checking in {2}ms)", reason, why, MovedBaseRecheckMs);
-                    ScheduleMovedBaseRecheck(modDir, supplied!, reason, force, deferWhileHeld: deferWhileHeld);
+                    ScheduleMovedBaseRecheck(modDir, supplied!, reason, force, deferWhileHeld: deferWhileHeld, debt);
+                    markOwed = false;   // handed off (an AtRecheck debt always reaches here: it needs ScheduleRecheck)
                 }
                 else if (affects && checkBasesMoved)
                     log.Debug("[Proteus] {0}: a base moved ({1})", reason, why);
@@ -488,6 +536,8 @@ public partial class CompositorService
             }
             catch (Exception ex)
             {
+                // Owed and neither marked nor handed off: marked, as the early mark this replaced would have been.
+                if (markOwed) MarkMaterialsDirty(owedWhileHeld: deferWhileHeld);
                 log.Error(ex, "[Proteus] Body-mod evaluation failed for {0}", modDir);
             }
             finally
@@ -503,12 +553,30 @@ public partial class CompositorService
     /// (see <see cref="MovedBaseRecheckMs"/>), and composite if the answer changed. One in flight per mod.
     /// </summary>
     /// <param name="deferWhileHeld">From an auto refit batch's own write: held with the batch (see <see cref="RedrawHold"/>).</param>
+    /// <param name="debt">The materials reload the change left to this re-check (#154), or null.</param>
     private void ScheduleMovedBaseRecheck(string modDir, IReadOnlyCollection<string> supplied,
-                                          string reason, bool force, bool deferWhileHeld)
+                                          string reason, bool force, bool deferWhileHeld, RecheckDebt.Debt? debt = null)
     {
-        if (!_pendingMoveRecheck.TryAdd(modDir, 0)) return;
+        for (int spin = 0; ; spin++)
+        {
+            var mine = new RecheckDebt();
+            if (debt is { } d0) mine.TryMerge(d0.Tick, d0.OwedWhileHeld, d0.Ambient);
+            if (_pendingMoveRecheck.TryAdd(modDir, mine)) { StartRecheck(mine); return; }
+            // One already pending: its verdict judges this change's debt too.
+            if (_pendingMoveRecheck.TryGetValue(modDir, out var pending)
+                && (debt is not { } d || pending.TryMerge(d.Tick, d.OwedWhileHeld, d.Ambient)))
+                return;
+            if (spin >= RecheckSpinLimit)
+            {
+                // The pending one is still closing: give up the deferral, never the debt — marked at once, as before.
+                if (debt is { } late) MarkMaterialsDirty(owedWhileHeld: late.OwedWhileHeld);
+                log.Debug("[Proteus] moved-base re-check for {0} still closing; materials marked now", modDir);
+                return;
+            }
+            Thread.Yield();   // the pending one is closing; its entry goes in a moment
+        }
 
-        _ = Task.Run(async () =>
+        void StartRecheck(RecheckDebt mine) => _ = Task.Run(async () =>
         {
             try
             {
@@ -517,7 +585,10 @@ public partial class CompositorService
 
                 // The path set is still good; the baseline may have been republished by another composite, and comparing
                 // against that is right since it is what the character wears.
-                if (!ModSettingMovedABase(supplied, out var why)) return;
+                bool moved = ModSettingMovedABase(supplied, out var why, out int held);
+                if (mine.Take() is { } owed && MaterialsOwedAtRecheck(moved, held, owed.Ambient, RedrawSince(owed.Tick)))
+                    MarkMaterialsDirty(owedWhileHeld: owed.OwedWhileHeld);
+                if (!moved) return;
 
                 log.Information("[Proteus] {0}: a base moved after all ({1}) — recompositing", reason, why);
                 InvalidateUpstreamCache(reason);
@@ -529,9 +600,25 @@ public partial class CompositorService
             }
             catch (Exception ex) when (_disposed || IsLoadContextUnloading(ex)) { }
             catch (Exception ex) { log.Error(ex, "[Proteus] moved-base re-check failed for {0}", modDir); }
-            finally { _pendingMoveRecheck.TryRemove(modDir, out _); }
+            finally
+            {
+                try
+                {
+                    // A debt merged after the verdict, unjudged: paid unless a redraw since answered it.
+                    if (mine.Close() is { } left && MaterialsOwedAtRecheck(true, 0, false, RedrawSince(left.Tick)))
+                        MarkMaterialsDirty(owedWhileHeld: left.OwedWhileHeld);
+                }
+                finally
+                {
+                    // Its own entry only, whatever happened above: a newer holder is never taken for this one.
+                    _pendingMoveRecheck.TryRemove(new KeyValuePair<string, RecheckDebt>(modDir, mine));
+                }
+            }
         });
     }
+
+    /// <summary>How many yields a change waits for a closing re-check's entry to go before marking at once.</summary>
+    private const int RecheckSpinLimit = 50;
 
     /// <summary>
     /// Resolve the models the second skin cuts its shells from, so they are recorded as composite bases.
@@ -613,6 +700,7 @@ public partial class CompositorService
         {
             _activeMtrlSnapshot = snapshot;
             _activeMtrlSnapshotDirty = false;
+            Interlocked.Exchange(ref _lastSnapshotRefreshTick, Environment.TickCount64);   // answers older materials debts (#154)
             _activeMtrlSnapshotRewalk = false;
             // In-memory only; persisted by TriggerRecomposite's next config.Save().
             config.CachedActiveMaterialPaths = snapshot.ToList();

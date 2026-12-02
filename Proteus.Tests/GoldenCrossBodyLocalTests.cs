@@ -18,10 +18,10 @@ namespace Proteus.Tests;
 [Trait("Speed", "Slow")]
 public class GoldenCrossBodyLocalTests(ITestOutputHelper output)
 {
-    private const string Laurel = LocalData.Mods + ":[Jaque] Laurel Attire [July 2025]";
+    internal const string Laurel = LocalData.Mods + ":[Jaque] Laurel Attire [July 2025]";
     private const string Neolithe = LocalData.Mods + ":Neolithe [ALL IN ONE]";
     private const string Bibo = LocalData.Mods + ":Bibo+";
-    private const string Bottoms = "valentione emissary/bottom/chara/equipment/e6144/model/c0201e6144_dwn.mdl";
+    internal const string Bottoms = "valentione emissary/bottom/chara/equipment/e6144/model/c0201e6144_dwn.mdl";
     private const string BiboLegs = "bottoms - small clothes/type a - medium/chara/equipment/e0000/model/c0201e0000_dwn.mdl";
     private const string MuseGenA = "Smallclothes Legs/Defined - Gen A/chara/equipment/e0000/model/c0201e0000_dwn.mdl";
 
@@ -34,14 +34,16 @@ public class GoldenCrossBodyLocalTests(ITestOutputHelper output)
         ["bibo+ / auto"] = ("66FC03EBC889E2DAA8AB8672C9830A00ABA9380748EDD471F127F3BBC832E0B3", 3266),
     };
 
-    /// <summary>The same refits as build 1501 makes them, its coarse-face sag cap and pressed-skin cut on (recorded
-    /// 2026-11-24): the cases above keep their old bytes with both knobs.</summary>
+    /// <summary>The same refits as the build makes them now: 1501's coarse-face sag cap and pressed-skin cut on (recorded
+    /// 2026-11-24), and slay-ride-bust-clip's held rules (re-recorded 2026-12-02: 22 laid-on nodes and 529 held faces each;
+    /// no fold, turned triangle or layer inversion more, skin through Bibo+ 0.14 cm² less, Muse the same — see
+    /// <see cref="HeldRulesReachDiagnosticTests"/>). The cases above keep their old bytes with all those knobs.</summary>
     private static readonly Dictionary<string, string> RecordedNow = new()
     {
-        ["muse gen a / studio"] = "7D589E1958C342EEECF2F3D86B6A3201632C1CD6766E593975DD1CDF387C0CF6",
-        ["muse gen a / auto"] = "517A1BD145CDB3E7854F3C095088C0E7EBAA4595CF9A47600F28701B8E6826E3",
-        ["bibo+ / studio"] = "1C11A71DC8386183E67960A6B563F624B8F031570F2FB1293B3D4446B1809E90",
-        ["bibo+ / auto"] = "ACC8DA31AA18FF79EC2C3C1862399005E7D19144641670379377BD71EE089DA8",
+        ["muse gen a / studio"] = "8C58D791F8EEB8EEBAECD701CA43311E1C410A787BD2DDEA5AD9BB30B3E5C1B2",
+        ["muse gen a / auto"] = "81182EAAAC259E78EB4E326E16DB4BCC6A803ED245EE78BE59A4DC9E53AA8285",
+        ["bibo+ / studio"] = "B763B2B2DD6750E3481A2B42381A252129794B1154EE3B21286F8A93251136AD",
+        ["bibo+ / auto"] = "7D85C8DCF992EB63A16A7EB89B1175F47FA5CCFCE38E3B3565272E2AB188F345",
     };
 
     [LocalDataTheory(Laurel, Neolithe, Bibo, LocalData.MusePack)]
@@ -66,6 +68,7 @@ public class GoldenCrossBodyLocalTests(ITestOutputHelper output)
     [MemberData(nameof(Cases))]
     [Trait("Plan", "AC-skinless-target-5")]
     [Trait("Plan", "EDGE-seam-weights-15")]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-37")]
     public void A_cross_body_refit_onto_a_body_with_skin_is_as_it_was(string target, string path)
     {
         var (sha, pushed, model) = Refit(target, path);
@@ -77,8 +80,10 @@ public class GoldenCrossBodyLocalTests(ITestOutputHelper output)
         SeamWeightsTests.SameGeometry(model, Refit(target, path, seams: true).Model);
     }
 
-    private static (string Sha, int Pushed, byte[] Model) Refit(string target, string path, bool seams = false,
-                                                                bool current = false)
+    /// <param name="heldOff">With slay-ride-bust-clip's held rules off (see <see cref="GenitalSwitchesTests.HeldRulesOff"/>),
+    /// as the build as it is: what <see cref="HeldRulesReachDiagnosticTests"/> compares against.</param>
+    internal static (string Sha, int Pushed, byte[] Model) Refit(string target, string path, bool seams = false,
+                                                                 bool current = false, bool heldOff = false)
     {
         var bodies = new[] { Neolithe }
             .Select(b => (Dir: Path.GetFileName(LocalData.Path(b)), Catalog: BodySizeCatalog.Read(LocalData.Path(b)))).ToList();
@@ -105,9 +110,13 @@ public class GoldenCrossBodyLocalTests(ITestOutputHelper output)
             // As it was recorded: a seam's split vertices weighted each on its own, as builds before 1382 did. Measured on
             // these refits at 1382: 136-137 vertices on 55-59 seams took one weighting, the most any moved 0.150, positions
             // untouched (the seam rule writes weights alone); judged in SeamWeightsTests.
-            // And before 1501's coarse-face sag cap and pressed-skin cut, unless asked for the build as it is.
+            // And before 1501's coarse-face sag cap and pressed-skin cut, and before slay-ride-bust-clip's held rules, unless
+            // asked for the build as it is.
+            bool held = !current || heldOff;
             var plan = BodyRetarget.WithTuning(new BodyRetarget.Tuning(NoSeamWeights: !seams && !current,
-                                                                       NoCoarseSag: !current, NoPressedSkinCut: !current, NoKneeStandoff: !current),
+                                                                       NoCoarseSag: !current, NoPressedSkinCut: !current, NoKneeStandoff: !current,
+                                                                       NoLaidOnHold: held, NoAuthoredThroughHold: held,
+                                                                       NoRootedCrossing: held, NoRootedCoverMargin: held),
                                                () => path == "studio"
                 ? BodyRetarget.Plan(garment, bytes, [pair], "_dwn", held: new HashSet<int>(), replaceSkin: true,
                                     acrossBodies: true, cutHidden: true)

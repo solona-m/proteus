@@ -95,6 +95,10 @@ public sealed partial class AutoRefitWatcher : IDisposable
     /// <summary>What each slot drew at the last walk; null before the first, which only takes note. Framework thread.</summary>
     private Dictionary<string, Worn>? lastSeen;
 
+    /// <summary>Slots first seen behind a Studio live preview, by game path (<see cref="AutoRefitDecisions.PreviewStep"/>).
+    /// Framework thread.</summary>
+    private Dictionary<string, string> unseenBehindPreview = new(StringComparer.Ordinal);
+
     /// <summary>The collection <see cref="lastSeen"/> was taken in: another one is another character's look.</summary>
     private Guid? seenIn;
 
@@ -846,12 +850,36 @@ public sealed partial class AutoRefitWatcher : IDisposable
             lastSeen = null;
         }
 
-        var now = ReadWorn(models, penumbra.GetModDirectory(), out var resolvedOf);
+        var read = ReadWorn(models, penumbra.GetModDirectory(), out var resolvedOf);
 
         bool all = forceAll;
         forceAll = false;
-        var changed = all ? now.Keys.ToList() : AutoRefitDecisions.Changed(lastSeen, now);
-        lastSeen = now;
+        // A piece drawn from the Studio's live preview is the mod's own file standing in, and comes down again: neither
+        // the push nor the take-down is a change (#100), and a shoe, glove or accessory waits while its chest or legs piece
+        // is previewed.
+        var previewed = AutoRefitDecisions.PreviewedSlots(resolvedOf.Select(kv => (kv.Key, kv.Value.Resolved)), LiveBrushPreview.IsPreviewFile);
+        bool MayRefit(string s) => AutoRefitDecisions.ShouldRefit(s, read[s], config.AutoRefitVanilla, resolvedOf[s].Outside)
+                                       is AutoRefitDecisions.Skip.None
+                                   || (all && AutoRefitDecisions.ShouldRefit(s, read[s], config.AutoRefitVanilla, resolvedOf[s].Outside)
+                                              is AutoRefitDecisions.Skip.OwnRefit);
+        var step = AutoRefitDecisions.PreviewStep(lastSeen, read, previewed, unseenBehindPreview, all, MayRefit);
+        unseenBehindPreview = step.NoteOnly;
+        lastSeen = step.Look;
+        foreach (string slot in step.Previewed)
+        {
+            if (all)
+                log.Information("[Proteus] auto refit: {0} {1} is shown from the Studio's live preview; left until the preview comes down",
+                                slot, read[slot].GamePath);
+            else
+                log.Debug("[Proteus] auto refit: {0} {1} is shown from the Studio's live preview; left until the preview comes down",
+                          slot, read[slot].GamePath);
+        }
+        foreach (string slot in step.Deferred)
+            log.Information("[Proteus] auto refit: {0} {1} waits for the chest/legs piece shown from the Studio's live preview{2}",
+                            slot, read[slot].GamePath,
+                            all ? " (press Refit what I'm wearing now again once the preview is down)" : "");
+        var now = read;
+        var changed = step.Changed;
         if (changed.Count == 0) return;
 
         if (!config.AutoRefitByCollection.TryGetValue(collection.Id.ToString("D"), out var pref) || !pref.HasAnyBody())
@@ -883,6 +911,13 @@ public sealed partial class AutoRefitWatcher : IDisposable
         var worn = now[slot];
         var (resolved, root, outside) = resolvedOf[slot];
         if (ours.TryGetValue(slot + "|" + worn.GamePath, out long until) && tick < until) return "just-refitted";
+        // Drawn from the Studio's live preview: the mod's own file standing in, never refitted (#100).
+        if (AutoRefitDecisions.DrawnFromPreview(resolved, LiveBrushPreview.IsPreviewFile))
+        {
+            log.Debug("[Proteus] auto refit: {0} {1} is shown from the Studio's live preview; left until the preview comes down",
+                      slot, worn.GamePath);
+            return "skipped:" + AutoRefitDecisions.Skip.Previewed;
+        }
 
         var skip = AutoRefitDecisions.ShouldRefit(slot, worn, config.AutoRefitVanilla, outside);
         // Forced, a worn own refit is traced back to the author's file it was cut from and that file refitted (#122): an
@@ -925,6 +960,15 @@ public sealed partial class AutoRefitWatcher : IDisposable
             else
                 log.Debug("[Proteus] auto refit: {0} {1} left alone ({2})", slot, worn.GamePath, skip);
             return "skipped:" + skip;
+        }
+        // Sized off, or kept outside, a chest or legs piece drawn from the live preview: waits until it comes down. The
+        // only guard for the harness's raw read (RunNowFor), the walk's own step having deferred it already.
+        if (AutoRefitDecisions.WaitsForPartner(slot, AutoRefitDecisions.PreviewedSlots(
+                resolvedOf.Select(kv => (kv.Key, kv.Value.Resolved)), LiveBrushPreview.IsPreviewFile)))
+        {
+            log.Information("[Proteus] auto refit: {0} {1} waits for the chest/legs piece shown from the Studio's live preview",
+                            slot, worn.GamePath);
+            return "skipped:" + AutoRefitDecisions.Skip.PartnerPreviewed;
         }
 
         // A piece whose refit the player undid stays as it is — unless they ask for what they are wearing now.
@@ -1307,11 +1351,23 @@ public sealed partial class AutoRefitWatcher : IDisposable
                                     r.Worn.GamePath, now.Worn.Rel ?? "");
                     return;
                 case AutoRefitDecisions.Reread.Abandon:
-                    log.Information("[Proteus] auto refit: {0} {1} is no longer drawn from {2}, left to the next look — {3}",
+                    // Drawn from the Studio's live preview: the walk keeps the piece as last seen while it is up, so it
+                    // is forgotten here, to be looked at again once the preview comes down (#100).
+                    bool previewed = AutoRefitDecisions.DrawnFromPreview(now.Resolved, LiveBrushPreview.IsPreviewFile);
+                    // A walk is asked for too: the preview may have come down already, its walk having carried the piece.
+                    if (previewed)
+                        await OnFramework(() =>
+                        {
+                            bool forgot = lastSeen?.Remove(r.Slot) ?? false;
+                            RequestWalkIn(RedrawDebounceMs);
+                            return forgot;
+                        });
+                    log.Information("[Proteus] auto refit: {0} {1} is no longer drawn from {2}, left to the next look — {3}{4}",
                                     r.Slot, r.Worn.GamePath, r.Worn.ModDir ?? "the game",
                                     AutoRefitDecisions.AbandonDetail(now.Worn, r.Worn.ModDir,
                                         SettingsOf(g.Settings, r.Worn.ModDir), SettingsOf(g.Settings, now.Worn.ModDir),
-                                        r.ModSettings));
+                                        r.ModSettings),
+                                    previewed ? " (shown from the Studio's live preview; looked at again once it comes down)" : "");
                     return;
                 case AutoRefitDecisions.Reread.Retarget:
                     log.Information("[Proteus] auto refit: {0} {1}: its file changed since it was put on ({2} → {3}); "
