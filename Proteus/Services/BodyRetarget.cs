@@ -1285,7 +1285,8 @@ internal static partial class BodyRetarget
             Stage("shared-seam");
         }
 
-        if (covered != null) KeepLayerOrder(sets, covered, nodeDelta, stay, layered!, drawn, floor: LayerFloorFor(clearBody));
+        if (covered != null) KeepLayerOrder(sets, covered, nodeDelta, stay, layered!, drawn, floor: LayerFloorFor(clearBody),
+                                             rootedCover: faceCheck?.RootedNode);
         Stage("layer-order");
 
         // The worst push as the report says it: how far a pushed point now lies from where the push-out found it — the

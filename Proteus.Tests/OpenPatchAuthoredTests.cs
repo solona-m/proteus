@@ -394,6 +394,20 @@ public class OpenPatchAuthoredTests
     // ── left as it was ──
 
     [Fact]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-2")]
+    public void Laid_on_cloth_past_an_open_edge_is_not_held()
+    {
+        // [EDGE-slay-ride-bust-clip-2] 1 mm inside the made-on patch, but read past its open edge: the open-edge rule's
+        // (taken in at the clearance), never the laid-on hold's — the same refit with the hold switched off.
+        byte[] top = OpenPatchTop(At(-0.001f), UpAndOut);
+        BodyRetarget.SlotPair[] pairs = [Undershot(Bust(0f), Bust(0.02f))];
+        var on = Refit(top, pairs);
+        AssertTrap(on, pairs);
+        Assert.Contains(true, on.Fitted);
+        Assert.Equal(Sha(Refit(top, pairs, new BodyRetarget.Tuning(NoLaidOnHold: true)).Plan.Model), Sha(on.Plan.Model));
+    }
+
+    [Fact]
     [Trait("Plan", "AC-open-patch-authored-4")]
     [Trait("Plan", "EDGE-open-patch-authored-1")]
     public void Cloth_tucked_under_the_patch_refits_as_before()

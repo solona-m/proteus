@@ -37,7 +37,7 @@ internal sealed class MeshVolumeRecord
 /// written once it has succeeded, so a refusal leaves the mod untouched rather than half-edited. The
 /// author's file is copied aside before the first write and the record names what was done.
 /// </summary>
-internal static class MeshVolumeService
+internal static partial class MeshVolumeService
 {
     public const string RecordFile = "meshvolume.json";
     public const string BackupSubdir = "meshvolume-backup";

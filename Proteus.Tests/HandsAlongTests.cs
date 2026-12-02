@@ -515,6 +515,21 @@ public class HandsAlongTests : IDisposable
     }
 
     [Fact]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-8")]
+    public void A_deeper_authored_tuck_is_held_at_its_depth()
+    {
+        // [EDGE-slay-ride-bust-clip-8] Tucked 1.5 mm into the hand (laid on, within LaidOnDepth): held at its own 1.5 mm,
+        // neither pulled out nor taken deeper by the hands' move.
+        var b = Make();
+        var garment = Garment(cuffGap: -0.0015f);
+        var top = TopPair(b);
+        Assert.True(Along(b, garment, out var hands));
+        var gaps = CuffGaps(Plan(garment, [top, hands]).Model);
+        Assert.NotEmpty(gaps);
+        Assert.All(gaps, g => Assert.InRange(g, -0.0015f - 0.00005f, -0.0015f + 0.00005f));
+    }
+
+    [Fact]
     [Trait("Plan", "EDGE-top-hands-along-15")]
     public void Authored_clip_into_the_hand_is_not_deepened()
     {
