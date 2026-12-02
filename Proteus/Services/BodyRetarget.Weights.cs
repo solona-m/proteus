@@ -1324,6 +1324,15 @@ internal static partial class BodyRetarget
     internal static bool IsBodyExtraMaterial(string material)
         => !SecondSkinWriter.IsBodySkinMaterial(material) && BodyExtra.IsMatch(material);
 
+    /// <summary>
+    /// The one reading of "the garment's own cloth" (#130): not body skin, and not any material of a body mod's family
+    /// (<c>mt_cNNNNbNNNN_…</c>: pubic hair, genitals, piercings, nails, toe and finger accents, a body mod's underwear).
+    /// The game's own smallclothes (<c>mt_cNNNNe0000_…</c>) are equipment-named, so they are cloth. The featureless
+    /// bulge reads "cloth only" the same way (<c>Covers</c>), and <c>GarmentGenitals</c> finds genitals by this family.
+    /// </summary>
+    internal static bool IsGarmentClothMaterial(string material)
+        => !SecondSkinWriter.IsBodySkinMaterial(material) && !BodyModMaterial.IsMatch(material);
+
     private static readonly Regex BodyExtra = new(@"(^|/)mt_c\d{4}b\d{4}_.*(pierc|pube)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 }
