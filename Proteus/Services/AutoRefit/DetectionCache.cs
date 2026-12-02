@@ -52,9 +52,11 @@ internal sealed class DetectionCache(string path, IPluginLog log)
     /// Which way of reading a garment the entries were made by. Raised whenever detection changes its answers, so a
     /// reading the old way made is never reused: 2 reads a garment no body matches exactly by nearness, where 1 took an
     /// ancestor body's sliver of shared vertices (a YAB top, read as Bibo+); 3 never reads one as a body that switches
-    /// its shapes by option (NIRÆ). Old entries age out by use.
+    /// its shapes by option (NIRÆ); 4 reads whole the body packs a one-size copy out-shared (#143); 5 reads only packs
+    /// sampled at 25% or more whole, and never keeps a reading that can't proceed where the earlier one, in the tie band,
+    /// could. Old entries age out by use.
     /// </summary>
-    internal const int Reading = 3;
+    internal const int Reading = 5;
 
     /// <summary>
     /// What <see cref="KeyOf"/>'s <c>bodies</c> is made of, in one short string: the installed set's version, the body

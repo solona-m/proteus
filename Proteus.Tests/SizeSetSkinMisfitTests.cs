@@ -361,7 +361,11 @@ public class SizeSetSkinMisfitTests(ITestOutputHelper output)
                 Assert.All(measured.Values, c => Assert.Contains(", own body ", c));
             }
             // [EDGE-11] The legs' own Uranus, read as the same size as one before it that sits on it, is still left out.
-            Assert.Contains(logged, l => l.Piece == legs && l.Line == "Uranus reads as the same size as another of the author's; not measured apart");
+            // (Since made-on-reading the line names the one kept; Uranus is still dropped, never measured in its place.)
+            Assert.Contains(logged, l => l.Piece == legs && l.Line.StartsWith("Uranus reads as the same size as ", StringComparison.Ordinal)
+                                         && l.Line.EndsWith("; not measured apart", StringComparison.Ordinal));
+            Assert.DoesNotContain(logged, l => l.Piece == legs && l.Line.Contains("measured in its place", StringComparison.Ordinal)
+                                               && l.Line.Contains("Uranus", StringComparison.Ordinal));
 
             // [AC-2] Read back, the Rue M top is a Rue Medium, as Rue S and Rue L are their own sizes.
             var bodies = SizeSetBatch.ScanBodies(LocalData.Path(LocalData.Mods));

@@ -69,6 +69,7 @@ internal static partial class BodyRetarget
         var back = new List<int>();
         for (int f = 0; f < check.Faces.Count; f++)
         {
+            if (check.HeldAsAuthored(f)) continue;   // held by the face settle alone
             if (!(ClearFaceCap(check.LongestEdge(check.Faces[f], nodeDelta)) > ClearFaceDeepest)) continue;
             var (_, outward) = check.Signed(f, nodeDelta);
             if (outward == default || !(outward.Z < KneeFacing)) continue;

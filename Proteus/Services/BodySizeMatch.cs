@@ -1020,6 +1020,16 @@ internal static class BodySizeMatch
     /// </summary>
     private static readonly ConcurrentDictionary<string, SkinKeys?> KeysByContent = new(StringComparer.Ordinal);
 
+    /// <summary>Tests only (the made-on-reading A/B diagnostic): empty every parse cache, so the next detection reads its
+    /// bodies parse-cold. Never called by the plugin.</summary>
+    internal static void ClearCaches()
+    {
+        Cache.Clear();
+        KeyCache.Clear();
+        KeysByContent.Clear();
+        NearIndexes.Clear();
+    }
+
     /// <summary>
     /// Whether the body's keys are cached already — <paramref name="keys"/> null when it was read and found unreadable —
     /// without reading the file.
