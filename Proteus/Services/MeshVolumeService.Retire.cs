@@ -16,7 +16,8 @@ internal static partial class MeshVolumeService
     /// <summary>What <see cref="Retire"/> did, or would do.</summary>
     /// <param name="Code">"retired" (or "would-retire" on a check), "nothing" when no rel is in the record,
     /// "blocked:&lt;feature folder&gt;" when another feature holds a backup of one of them, "outside-mod" when a rel
-    /// resolves outside the mod, "backups-inside-mod" when <c>backupsTo</c> is in it, "io" when the record could not be
+    /// resolves outside the mod, "backups-inside-mod" when <c>backupsTo</c> is in it, "backups-around-mod" when it holds the
+    /// mod (the backups would land in the mods folder, or beside the mod in its parent), "io" when the record could not be
     /// written (then nothing was moved), "backup-not-moved:&lt;rel&gt;[;&lt;rel&gt;…]" when backups could not be moved out
     /// of the mod — their record entries are put back (a backup left in the mod is never inert: the brush's next stroke
     /// would keep it as the original, and other features read its presence as an edit) and the others are retired — or
@@ -57,7 +58,7 @@ internal static partial class MeshVolumeService
     /// <paramref name="backupsTo"/>/&lt;rel&gt;. The record is written first and the backups moved last; a backup that will
     /// not move has its record entry put back (see <see cref="RetireOutcome"/>'s codes), so the record never names a backup
     /// that is gone, nor leaves one in the mod unnamed but where even that write fails. Refuses, touching
-    /// nothing, when a rel resolves outside the mod, when <paramref name="backupsTo"/> lies inside it, or when any other
+    /// nothing, when a rel resolves outside the mod, when <paramref name="backupsTo"/> lies inside it or holds it, or when any other
     /// feature holds a backup of a rel (<see cref="BackedUpByOther"/>). Rels match the record whatever their case or slash.
     /// </summary>
     /// <param name="check">Run every check and say what would happen, writing nothing.</param>
@@ -66,6 +67,7 @@ internal static partial class MeshVolumeService
         lock (WriteLock)
         {
             if (PenumbraModMeta.IsAtOrUnder(backupsTo, modRoot)) return new RetireOutcome(false, "backups-inside-mod", 0);
+            if (PenumbraModMeta.IsAtOrUnder(modRoot, backupsTo)) return new RetireOutcome(false, "backups-around-mod", 0);
             var wanted = rels.Select(Rel).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             // Each backup with where it goes: under backupsTo by its path RESOLVED inside the mod, so a rel's own ".." can
             // never carry a move out of backupsTo.

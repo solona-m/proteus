@@ -109,7 +109,9 @@ internal static partial class BodyRetarget
     /// <param name="NoLaidOnHold">Leave out of the push-out every node authored inside the made-on skin, however little,
     /// and with it every face it is a corner of, as builds before slay-ride-bust-clip did (see <see cref="LaidOnDepth"/>).</param>
     /// <param name="NoRootedCrossing">Count every cloth triangle as a layer the face settle may not push through, a fur
-    /// strand rooted in the body included, as builds before slay-ride-bust-clip did (see <see cref="FaceCheck.Rooted"/>).</param>
+    /// strand rooted in the body included, as builds before slay-ride-bust-clip did (see <see cref="FaceCheck.Rooted"/>).
+    /// With nothing counted as rooted, the rooted-cover margin finds no cover to act behind either, so this switches it off
+    /// too (<see cref="NoRootedCoverMargin"/> alone switches off the margin only).</param>
     /// <param name="NoRootedCoverMargin">Let a point pulled back behind a strand rooted in the body go right down to the
     /// skin, as every other covered point, as builds before slay-ride-bust-clip did (see <see cref="KeepLayerOrder"/>'s
     /// rootedCover).</param>

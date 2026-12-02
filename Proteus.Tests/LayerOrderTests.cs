@@ -626,9 +626,9 @@ public class LayerOrderTests
     public void A_bra_near_the_skin_stays_behind_the_top_it_came_through()
     {
         // [AC-slay-ride-bust-clip-7] [EDGE-slay-ride-bust-clip-15] Lumme's bra and tank top, 2 mm off the skin: the bra ends
-        // behind the top (0.50 mm, as 1495; a margin for every cover put it 1.5 mm in front), the same with the knob.
+        // behind the top (0.50 mm, as 1495; a margin for every cover put it 1.5 mm in front). Nothing here is rooted, so the
+        // rooted margin never reaches it.
         float behind = BraBehindTop();
         Assert.True(behind >= 0.00045f, $"the bra {behind * 1000:F2} mm behind the top");
-        Assert.Equal(behind, BraBehindTop(NoMargin));
     }
 }

@@ -299,6 +299,7 @@ public partial class BodyRetargetTests
 
     [Fact]
     [Trait("Plan", "EDGE-slay-ride-bust-clip-5")]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-40")]
     public void Laid_on_cloth_beside_a_push_is_not_dragged_out()
     {
         // [EDGE-slay-ride-bust-clip-5] Hidden_cloth_beside_a_fresh_clip_is_not_dragged_out with the tucked vertex laid on
@@ -343,6 +344,7 @@ public partial class BodyRetargetTests
     [Fact]
     [Trait("Plan", "AC-slay-ride-bust-clip-6")]
     [Trait("Plan", "EDGE-slay-ride-bust-clip-31")]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-40")]
     public void A_laid_on_node_takes_the_settle_no_deeper_than_authored()
     {
         // [AC-slay-ride-bust-clip-6] [EDGE-slay-ride-bust-clip-31] Laid-on nodes in the settle region move with their
@@ -361,10 +363,11 @@ public partial class BodyRetargetTests
         var depths = Depths(garment, on, target);
         for (int v = 0; v < count; v += 2)
         {
-            // No deeper than authored. Outward it goes with the pushed cloth beside it (here up to 1 mm off an 8 mm bump),
-            // which the Slay Ride standoff gates bound on the real bodice.
-            if (!float.IsNaN(depths[v]))
-                Assert.True(depths[v] <= 0.0005f + 0.00005f, $"vertex {v} {depths[v] * 1000:F3} mm inside");
+            // No deeper than authored. [EDGE-slay-ride-bust-clip-40] Outward it goes with the pushed cloth beside it, no more
+            // than 1 mm off this 8 mm bump; the Slay Ride standoff gates bound it on the real bodice.
+            if (float.IsNaN(depths[v])) continue;
+            Assert.True(depths[v] <= 0.0005f + 0.00005f, $"vertex {v} {depths[v] * 1000:F3} mm inside");
+            Assert.True(depths[v] >= -0.001f - 0.00005f, $"vertex {v} {-depths[v] * 1000:F3} mm off the skin");
         }
     }
 

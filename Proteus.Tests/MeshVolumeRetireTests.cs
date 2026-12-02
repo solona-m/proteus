@@ -120,7 +120,7 @@ public sealed class MeshVolumeRetireTests : IDisposable
     }
 
     /// <summary>Each refusal: its code, and the setup that provokes it.</summary>
-    public static TheoryData<string> Refusals => new() { "blocked", "outside-mod", "backups-inside-mod" };
+    public static TheoryData<string> Refusals => new() { "blocked", "outside-mod", "backups-inside-mod", "backups-around-mod" };
 
     private (string[] Rels, string BackupsTo, string Code) Refusal(string kind)
     {
@@ -138,6 +138,8 @@ public sealed class MeshVolumeRetireTests : IDisposable
             }
             case "outside-mod":
                 return ([Top, "../../escape.mdl"], Out, "outside-mod");
+            case "backups-around-mod":
+                return ([Top], root, "backups-around-mod");
             default:
                 return ([Top], Path.Combine(Mod, "Proteus", "kept"), "backups-inside-mod");
         }
@@ -200,6 +202,40 @@ public sealed class MeshVolumeRetireTests : IDisposable
         foreach (var to in new[] { Mod, Path.Combine(Mod, "Proteus"), Path.Combine(Mod, "x", "..", "Proteus", "kept") })
             Assert.Equal("backups-inside-mod", MeshVolumeService.Retire(Mod, [Top], to).Code);
         Assert.True(File.Exists(RecordPath));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-16")]
+    public void Refuses_backups_in_a_folder_holding_the_mod()
+    {
+        // [EDGE-slay-ride-bust-clip-16] The folder the mod sits in (the mods folder, where a backup's chara/ would read as
+        // a mod of its own), or any further up, is no place to keep them either.
+        Brushed(Top);
+        foreach (var to in new[] { root, Path.GetDirectoryName(root)!, Path.Combine(Mod, "..") })
+            Assert.Equal("backups-around-mod", MeshVolumeService.Retire(Mod, [Top], to).Code);
+        Assert.True(File.Exists(RecordPath));
+        Assert.True(File.Exists(Backup(Top)));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-20")]
+    public void A_record_that_cannot_be_removed_moves_nothing()
+    {
+        // [EDGE-slay-ride-bust-clip-20] The record is dealt with first: retiring its last entry deletes it, and when that
+        // fails (here the file is read-only) Retire says "io" and the backup stays where it was, the record as it was.
+        Brushed(Top);
+        var before = File.ReadAllBytes(RecordPath);
+        File.SetAttributes(RecordPath, FileAttributes.ReadOnly);
+        try
+        {
+            var outcome = MeshVolumeService.Retire(Mod, [Top], Out);
+            Assert.False(outcome.Done);
+            Assert.Equal("io", outcome.Code);
+        }
+        finally { File.SetAttributes(RecordPath, FileAttributes.Normal); }
+        Assert.Equal(before, File.ReadAllBytes(RecordPath));
+        Assert.True(File.Exists(Backup(Top)));
+        Assert.False(Directory.Exists(Out) && Directory.EnumerateFiles(Out, "*", SearchOption.AllDirectories).Any());
     }
 
     [Fact]

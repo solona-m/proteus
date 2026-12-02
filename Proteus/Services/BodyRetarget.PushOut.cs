@@ -489,7 +489,8 @@ internal static partial class BodyRetarget
         /// <summary>Per triangle of <see cref="Tris"/>: every corner is cloth.</summary>
         public readonly List<bool> IsCloth = [];
 
-        /// <summary>The nodes the push-out considers: the only ones a lift may move.</summary>
+        /// <summary>The nodes the push-out considers: the only ones a lift may move. Laid-on nodes (<see cref="LaidOn"/>) are
+        /// among them; a consumer that must leave them where they are checks <see cref="LaidOn"/> as well.</summary>
         public readonly bool[] Considered;
 
         /// <summary>
