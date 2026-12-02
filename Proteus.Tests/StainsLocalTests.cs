@@ -12,6 +12,7 @@ using StainList = RefitCli::Proteus.Refit.StainList;
 namespace Proteus.Tests;
 
 /// <summary><c>--stains</c> on the owner's game install (skipped elsewhere).</summary>
+[Trait("Speed", "Slow")]   // three opens of the game data, ~5 s
 public sealed class StainsLocalTests(ITestOutputHelper output) : IDisposable
 {
     private readonly string dir = Directory.CreateTempSubdirectory("proteus-stains-local-").FullName;
