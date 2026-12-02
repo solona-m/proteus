@@ -78,9 +78,9 @@ public partial class BulgeLocalTests(ITestOutputHelper output)
         Assert.Equal(0, PenisVertices(withBulge.Plan!.Model, genA));
     }
 
-    private const string TbseOpt = LocalData.Mods + ":The Body SE/p2/step 6- smallclothes options/";
+    internal const string TbseOpt = LocalData.Mods + ":The Body SE/p2/step 6- smallclothes options/";
     private const string TbseXOpt = LocalData.Mods + ":The Body SE-X IVCS2 V1_1_0/p1/legs (smallclothes legs)/";
-    private const string E0 = "/chara/equipment/e0000/model/c0101e0000_dwn.mdl";
+    internal const string E0 = "/chara/equipment/e0000/model/c0101e0000_dwn.mdl";
 
     /// <summary>
     /// Which TBSE-family legs the owner's bulge fits (AC-9): every option whose genital piece plugs the bulge's hole is
