@@ -61,7 +61,9 @@ internal static class StainList
             foreach (var lang in Languages)
             {
                 if (row.Names.GetValueOrDefault(lang) is not { } raw) throw new StainProblem(row.Id, lang, "no name");
-                string name = raw.Replace("\u00AD", "", StringComparison.Ordinal);
+                // The soft hyphen is a hyphenation hint and the game pads a few names with a trailing space: neither is
+                // part of the name.
+                string name = raw.Replace("\u00AD", "", StringComparison.Ordinal).Trim();
                 if (NameProblem(name) is { } kind) throw new StainProblem(row.Id, lang, kind);
                 names[lang] = name;
             }

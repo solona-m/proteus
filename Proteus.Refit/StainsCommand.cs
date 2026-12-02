@@ -23,14 +23,10 @@ internal static class StainsCommand
         foreach (var key in opts.Keys)
             if (key is not ("stains" or "game" or "out"))
                 throw new Program.UsageException($"--{key} is not a --stains option.");
+        byte[] bytes;
         try
         {
-            var bytes = StainList.Build((read ?? ReadSheet)(game));
-            var dir = Path.GetDirectoryName(Path.GetFullPath(output));
-            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-            PenumbraModMeta.AtomicWrite(output, bytes);
-            using (var doc = JsonDocument.Parse(bytes)) stdout.WriteLine($"stains: {doc.RootElement.GetArrayLength()} written");
-            return 0;
+            bytes = StainList.Build((read ?? ReadSheet)(game));
         }
         catch (StainProblem problem)
         {
@@ -43,6 +39,20 @@ internal static class StainsCommand
             stderr.WriteLine("error: the game could not be read (" + ex.GetType().Name + "); nothing was written.");
             return 1;
         }
+        try
+        {
+            var dir = Path.GetDirectoryName(Path.GetFullPath(output));
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            PenumbraModMeta.AtomicWrite(output, bytes);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
+                                      or NotSupportedException)
+        {
+            stderr.WriteLine("error: --out could not be written (" + ex.GetType().Name + "); nothing was written.");
+            return 1;
+        }
+        using (var doc = JsonDocument.Parse(bytes)) stdout.WriteLine($"stains: {doc.RootElement.GetArrayLength()} written");
+        return 0;
     }
 
     /// <summary>The English sheet's rows, each with its names from the four language sheets.</summary>

@@ -81,9 +81,10 @@ public sealed class StainListTests : IDisposable
         var missing = Assert.Throws<StainProblem>(() => StainList.Build([Row(43, 1, 1, 0x123456, ja: null)]));
         Assert.Equal((43u, "ja"), (missing.Id, missing.Lang));
 
-        // The soft hyphen is a hyphenation hint, removed rather than refused.
-        var json = Parse(StainList.Build([Row(44, 1, 1, 0x123456, de: "Kirsch\u00ADrot")]));
+        // The soft hyphen is a hyphenation hint, removed rather than refused; the game's padding spaces are trimmed.
+        var json = Parse(StainList.Build([Row(44, 1, 1, 0x123456, en: "Neon Green ", de: "Kirsch\u00ADrot")]));
         Assert.Equal("Kirschrot", json[0].GetProperty("name").GetProperty("de").GetString());
+        Assert.Equal("Neon Green", json[0].GetProperty("name").GetProperty("en").GetString());
     }
 
     // [AC-kan-41-glb-dye-masks-7] [EDGE-kan-41-glb-dye-masks-21]
@@ -169,6 +170,14 @@ public sealed class StainListTests : IDisposable
         Assert.Equal("keep", File.ReadAllText(output));
         Assert.Contains("stain 5 (fr)", err.ToString());
         Assert.DoesNotContain("Ro\u202Eu", err.ToString());
+
+        // --out that can't be written (a folder) blames --out, not the game.
+        var toDir = new StringWriter();
+        Assert.Equal(1, StainsCommand.Run(new Dictionary<string, string> { ["stains"] = "", ["game"] = dir, ["out"] = dir },
+                                          (opts, key) => opts[key], new StringWriter(), toDir, _ => [Row(5, 1, 1, 0x123456)]));
+        Assert.Contains("--out could not be written", toDir.ToString());
+        Assert.DoesNotContain("game", toDir.ToString());
+        Assert.True(Directory.Exists(dir));
 
         var ok = new StringWriter();
         Assert.Equal(0, Run([Row(5, 1, 1, 0x123456), Row(6, 1, 2, 0x654321)], ok, new StringWriter()));
