@@ -35,6 +35,15 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
 
     private static readonly string[] Packs = [LocalData.DeiGratiaPack, LocalData.StarlightLingeriePack];
 
+    private static readonly GlbLimits NoDyeBudget = GlbLimits.Default with { MaxDyeTexels = 0 };
+
+    private Result Export(string need, GlbLimits limits)
+    {
+        var r = Run(LocalData.Path(need), Path.Combine(dir, Guid.NewGuid().ToString("N") + ".glb"), limits);
+        Assert.True(r.Code == 0, r.Stdout + r.Stderr);
+        return r;
+    }
+
     private Result Export(string need, params string[] extra)
     {
         var r = Run(LocalData.Path(need), Path.Combine(dir, Guid.NewGuid().ToString("N") + ".glb"), extra);
@@ -284,11 +293,12 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
         return (l[0], l[1], l[2]);
     }
 
-    // [AC-glb-variant-dye-6] [AC-glb-variant-dye-2] [AC-glb-variant-dye-3] [AC-glb-variant-dye-1]
+    // [AC-glb-variant-dye-6] [AC-glb-variant-dye-2] [AC-glb-variant-dye-3] [AC-glb-variant-dye-1] [EDGE-kan-41-glb-dye-masks-26]
     [LocalDataFact(LocalData.FireworksPack)]
     public void GlbLocal_Fireworks_RedWithWhitePrint()
     {
-        var r = Export(LocalData.FireworksPack);   // exit 0 also means no game-data read was recorded
+        // The default dye, now only without SOLONA_dye: the dye budget spent.
+        var r = Export(LocalData.FireworksPack, NoDyeBudget);   // exit 0 also means no game-data read was recorded
         var glb = r.Glb;
         var garment = glb.Materials.Select((m, i) => (m, i)).Single(x => !GlbExportTests.IsMannequin(x.m));
         Assert.Contains(glb.Materials, GlbExportTests.IsMannequin);
@@ -517,7 +527,7 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
             Assert.Equal(["BLEND"], Modes(Export(LocalData.FireworksPack, extra).Glb));
     }
 
-    // [AC-glb-legacy-id-5]
+    // [AC-glb-legacy-id-5] [EDGE-kan-41-glb-dye-masks-26]
     [LocalDataFact(LocalData.CristalSitePack)]
     public void GlbLocal_Cristal_LegacyIdColour()
     {
@@ -545,7 +555,7 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
             Assert.True(legacy > 0, "Cristal has no characterlegacy garment material");
         }
 
-        var glb = Export(LocalData.CristalSitePack).Glb;
+        var glb = Export(LocalData.CristalSitePack, NoDyeBudget).Glb;   // the default dye: the dye budget spent
         bool dyedRed = false, allWhite = true;
         foreach (var m in glb.Materials.Where(m => !GlbExportTests.IsMannequin(m)))
         {
@@ -692,5 +702,117 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
         var red = sheet.First(s => s.Name.ExtractText() == "Dalamud Red");
         var (r, g, b) = RefitCli::Proteus.Refit.Glb.GlbDye.DefaultDyeSrgb;
         Assert.Equal((uint)((r << 16) | (g << 8) | b), red.Color & 0xFFFFFF);
+    }
+
+    /// <summary>The site packs on this machine (KAN-41's re-export candidates).</summary>
+    private static readonly string[] SitePacks =
+    [
+        LocalData.FireworksPack, LocalData.FrayedPack, LocalData.JeanJacketPack, LocalData.CristalSitePack,
+        LocalData.BlackRoseSitePack, LocalData.ClockworkAlchemistSitePack, LocalData.FallenSitePack,
+        LocalData.FarfallaSitePack, LocalData.ReboundSitePack, LocalData.ValkyrieSitePack,
+    ];
+
+    // [AC-kan-41-glb-dye-masks-1] [AC-kan-41-glb-dye-masks-6]
+    [LocalDataFact(LocalData.FireworksPack, LocalData.FrayedPack, LocalData.JeanJacketPack)]
+    public void GlbLocal_Dye_ContractOnRealPacks()
+    {
+        foreach (var need in SitePacks.Where(p => File.Exists(LocalData.Path(p))))
+        {
+            var r = Export(need);
+            var entries = GlbDyeReference.Check(r.Glb);
+            output.WriteLine($"  dye: {string.Join(" ", entries.Select(e => "[" + string.Join(",", e.Channels) + "]"))}"
+                             + (r.Stderr.Length > 0 ? " — " + r.Stderr.Trim() : ""));
+        }
+    }
+
+    // [AC-kan-41-glb-dye-masks-2] [AC-kan-41-glb-dye-masks-3]
+    [LocalDataFact(LocalData.FireworksPack)]
+    public void GlbLocal_Fireworks_DyeMaskComposite()
+    {
+        var glb = Export(LocalData.FireworksPack).Glb;
+        var entries = GlbDyeReference.Check(glb);
+        int garment = glb.Materials.Select((m, i) => (m, i)).Single(x => !GlbExportTests.IsMannequin(x.m)).i;
+        var e = Assert.Single(entries, x => x.Material == garment);
+        Assert.Equal(new[] { 0, 1 }, e.Channels);
+        var img = glb.TextureOf(glb.Materials[garment], "pbrMetallicRoughness", "baseColorTexture")!;
+        var rest = GlbDyeReference.Decode(glb, e.Rest);
+        var mask = GlbDyeReference.Decode(glb, e.Mask);
+
+        using var view = GlbPackView.Open(LocalData.Path(LocalData.FireworksPack), null, GlbLimits.Default);
+        var idBytes = view.ReadGameFile("chara/equipment/e0485/texture/v05_c0201e0485_top_b_id_2774667971.tex")!;
+        var loader = new TextureLoader(Substitute.For<IDataManager>(), Substitute.For<IPluginLog>());
+        var id = loader.LoadTexBytesAsRgba(idBytes, "id")!.Value;
+        var idFit = TextureLoader.Resample(id.rgba, id.width, id.height, img.Width, img.Height, ResampleFilter.Nearest);
+        int cloth = 0, clothWhite = 0, clothRed = 0, print = 0, printWhite = 0;
+        for (int p = 0; p < img.Width * img.Height; p++)
+        {
+            int pair = ContentIndexTexture.RowOf(idFit[p * 4]);
+            bool isCloth = pair == 16 && idFit[p * 4 + 1] > 127, isPrint = pair == 15;
+            if (!isCloth && !isPrint) continue;
+            byte[] baseRgb = [img.Data[p * 4], img.Data[p * 4 + 1], img.Data[p * 4 + 2]];
+            var c = GlbDyeReference.Composite(rest.Data[(p * rest.Components)..(p * rest.Components + 3)], baseRgb,
+                                              mask.Data[(p * 3)..(p * 3 + 3)], "#781a1a", null, e.Channels);
+            if (isCloth)
+            {
+                cloth++;
+                if (baseRgb.All(v => v >= 245)) clothWhite++;
+                if (Math.Abs(c.R - 120) <= 6 && Math.Abs(c.G - 26) <= 6 && Math.Abs(c.B - 26) <= 6) clothRed++;
+            }
+            else
+            {
+                print++;
+                if (c.R >= 245 && c.G >= 245 && c.B >= 245) printWhite++;
+            }
+        }
+        output.WriteLine($"cloth {clothWhite}/{cloth} white undyed, {clothRed}/{cloth} red dyed; print {printWhite}/{print} white");
+        Assert.True(cloth > 0 && clothWhite * 10 >= cloth * 9, $"undyed cloth {clothWhite}/{cloth}");
+        Assert.True(clothRed * 10 >= cloth * 9, $"dyed cloth {clothRed}/{cloth}");
+        Assert.True(print > 0 && printWhite * 10 >= print * 9, $"print {printWhite}/{print}");
+    }
+
+    // [AC-kan-41-glb-dye-masks-6] [AC-kan-41-glb-dye-masks-9]
+    [LocalDataFact(LocalData.SolonaArt, LocalData.FireworksPack)]
+    public void GlbLocal_SolonaArt_AcceptsDye()
+    {
+        // solona-art's own convert() (what `models.py add` runs before storing), never `add` itself: nothing is written
+        // there. Paths go to Python as arguments only; -E -P ignore PYTHON* variables and the script-folder path entry
+        // but keep the user site-packages, where Pillow lives (-I would hide it).
+        const string code = "import sys; sys.path.insert(0, sys.argv[1]); import models; "
+                          + "out, s = models.convert(open(sys.argv[2], 'rb').read(), []); print(s['dye'])";
+        string root = LocalData.Path(LocalData.SolonaArt);
+        (int Code, string Out, string Err) Convert(string glb)
+        {
+            var psi = new System.Diagnostics.ProcessStartInfo("python")
+            {
+                WorkingDirectory = root, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
+            };
+            foreach (var a in new[] { "-E", "-P", "-c", code, Path.Combine(root, "scripts"), glb }) psi.ArgumentList.Add(a);
+            using var py = System.Diagnostics.Process.Start(psi)!;
+            var err = py.StandardError.ReadToEndAsync();
+            string stdout = py.StandardOutput.ReadToEnd();
+            py.WaitForExit();
+            return (py.ExitCode, stdout, err.Result);
+        }
+        int checkedPacks = 0;
+        foreach (var need in SitePacks.Where(p => File.Exists(LocalData.Path(p))))
+        {
+            var r = Export(need);
+            int entries = GlbDyeReference.Check(r.Glb).Count;
+            if (entries == 0) continue;
+            var (code_, stdout, stderr) = Convert(r.Out);
+            if (code_ != 0 && stderr.Contains("Refused: too big", StringComparison.Ordinal))
+            {
+                // Over the site's 15 MiB cap with or without dye (the pack's own pictures): the site stores such a pack
+                // exported at a smaller --max-texture, so check that export.
+                r = Export(need, "--max-texture", "1024");
+                entries = GlbDyeReference.Check(r.Glb).Count;
+                (code_, stdout, stderr) = Convert(r.Out);
+            }
+            output.WriteLine($"{Path.GetFileName(LocalData.Path(need))}: models.py dye {stdout.Trim()} ({entries} entries) {stderr.Trim()}");
+            Assert.True(code_ == 0, stderr);
+            Assert.Equal(entries.ToString(System.Globalization.CultureInfo.InvariantCulture), stdout.Trim());
+            checkedPacks++;
+        }
+        Assert.True(checkedPacks > 0, "no local site pack carries dye");
     }
 }

@@ -37,14 +37,14 @@ public sealed partial class GlbExportTests
         var pair2 = Px(img, 3); Near(128, pair2.R); Near(128, pair2.G); Near(128, pair2.B);
     }
 
-    // [AC-glb-legacy-id-2]
+    // [AC-glb-legacy-id-2] [EDGE-kan-41-glb-dye-masks-26]
     [Fact]
     public void Glb_Dye_Legacy_WithId_Dyed()
     {
-        var pack = Dyeable(shader: Legacy);
-        var left = Texel(pack, 0);
+        var pack = Dyeable(shader: Legacy);   // the default dye, past the (spent) dye budget
+        var left = Texel(pack, 0, NoDyeBudget);
         Near(120, left.R); Near(26, left.G); Near(26, left.B);
-        var right = Texel(pack, 1);   // pair 15: rows 28/29 dyeable on channel 1 only, so white
+        var right = Texel(pack, 1, NoDyeBudget);   // pair 15: rows 28/29 dyeable on channel 1 only, so white
         Assert.Equal((255, 255, 255), (right.R, right.G, right.B));
     }
 

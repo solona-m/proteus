@@ -215,6 +215,9 @@ public sealed partial class GlbExportTests : IDisposable
         Assert.All(r.Glb.Primitives, p => Assert.Subset(new HashSet<string> { "POSITION", "NORMAL", "TEXCOORD_0" },
                                                          p.GetProperty("attributes").EnumerateObject().Select(a => a.Name).ToHashSet()));
         var allowed = new HashSet<string> { "KHR_texture_transform", "KHR_materials_emissive_strength", "KHR_mesh_quantization", "EXT_texture_webp" };
+        if (root.TryGetProperty("extensionsRequired", out var required))   // [AC-kan-41-glb-dye-masks-1]
+            Assert.DoesNotContain("SOLONA_dye", required.EnumerateArray().Select(e => e.GetString()));
+        allowed.Add("SOLONA_dye");   // a root extension, in extensionsUsed only (KAN-41)
         foreach (var key in new[] { "extensionsUsed", "extensionsRequired" })
             if (root.TryGetProperty(key, out var used))
                 Assert.Subset(allowed, used.EnumerateArray().Select(e => e.GetString()!).ToHashSet());

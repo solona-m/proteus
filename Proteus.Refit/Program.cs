@@ -47,10 +47,14 @@ internal static class Program
                       [--no-push] [--tune <knob>,...]
                       (--slot defaults to _top; a shoe needs --slot _sho to keep a posed foot's skin whole,
                        the whole-mesh rule only feet keep. --tune NoLooseSkinSwap gives every garment that rule)
-        Proteus.Refit --glb <pack.pmp> --out <file.glb> [--race cNNNN] [--max-texture N]
+        Proteus.Refit --glb <pack.pmp> --out <file.glb> [--race cNNNN] [--max-texture N] [--no-dye]
                       (one pack as a self-contained .glb for solona.art's viewer: the default options' garment,
-                       bind pose, undyed colours (a default dye on pure-white dyeable materials), the pack's own
-                       files only; exit 2 prints {"why":"<kind>"})
+                       bind pose, undyed colours with dye masks for the site's picker (SOLONA_dye; a default dye only
+                       on a pure-white dyeable material without them: --no-dye, or past the dye budget, which stderr
+                       reports), the pack's own files only; exit 2 prints {"why":"<kind>"})
+        Proteus.Refit --stains --game <FFXIV game\sqpack> --out <stains.json>
+                      (the game's dyes for solona.art's data/stains.json: id, en/ja/de/fr names, #rrggbb, in shade
+                       order; exit 1 writes nothing)
         Proteus.Refit --list --body-root <body mod> [--slot _top]
                       (a chest size of a body that picks its chest by option is listed as "<file>|<chest>";
                        quote it in a shell, which reads | as a pipe)
@@ -127,6 +131,7 @@ internal static class Program
         {
             var opts = Parse(args);
             if (opts.ContainsKey("glb")) return Glb.GlbCommand.Run(opts, stdout, stderr);
+            if (opts.ContainsKey("stains")) return StainsCommand.Run(opts, Required, stdout, stderr);
             // First: --measure also takes --bodies.
             if (opts.ContainsKey("size-set")) return SizeSetCommand.Run(opts, Required, stdout, stderr);
             if (opts.ContainsKey("retire-brush")) return RetireBrush(opts, stdout);
@@ -1367,7 +1372,7 @@ internal static class Program
             if (!args[i].StartsWith("--", StringComparison.Ordinal))
                 throw new UsageException($"Unexpected argument \"{args[i]}\".");
             string key = args[i][2..];
-            opts[key] = key is "list" or "detect" or "finish" or "inspect" or "save" or "measure" or "no-push" or "whole" or "piercings" or "keep-default" or "shares" or "time" or "bands" or "skin-map" or "skin-side" or "off" or "islands" or "face-poke" or "skin-out" or "bake-uvmaps" or "report-only" or "men" or "no-ends" or "no-hands" or "remake" or "check" ? "" : i + 1 < args.Length ? args[++i] : throw new UsageException($"--{key} needs a value.");
+            opts[key] = key is "list" or "detect" or "finish" or "inspect" or "save" or "measure" or "no-push" or "whole" or "piercings" or "keep-default" or "shares" or "time" or "bands" or "skin-map" or "skin-side" or "off" or "islands" or "face-poke" or "skin-out" or "bake-uvmaps" or "report-only" or "men" or "no-ends" or "no-hands" or "remake" or "check" or "no-dye" or "stains" ? "" : i + 1 < args.Length ? args[++i] : throw new UsageException($"--{key} needs a value.");
         }
         return opts;
     }
