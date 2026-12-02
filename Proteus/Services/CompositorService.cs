@@ -168,9 +168,13 @@ public partial class CompositorService : IDisposable
 
     /// <summary>
     /// Mods with a deferred <see cref="ModSettingMovedABase"/> re-check in flight, so a user dragging a
-    /// slider or clicking through a group does not queue one per event.
+    /// slider or clicking through a group does not queue one per event. Each holds the materials reload it owes.
     /// </summary>
-    private readonly ConcurrentDictionary<string, byte> _pendingMoveRecheck = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, RecheckDebt> _pendingMoveRecheck = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>When the last redraw refreshed the active-material snapshot (<see cref="Environment.TickCount64"/>): a
+    /// materials debt older than this was answered by it.</summary>
+    private long _lastSnapshotRefreshTick;
 
     /// <summary>
     /// How long after a settings change the deferred re-check re-asks whether a base moved. Penumbra recomputes

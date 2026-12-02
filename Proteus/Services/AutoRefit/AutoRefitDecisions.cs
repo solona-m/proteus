@@ -888,6 +888,75 @@ internal static class AutoRefitDecisions
 
         /// <summary>The game's own accessory: jewellery, never a garment, whatever the switch for the game's gear.</summary>
         GameAccessory,
+
+        /// <summary>Drawn from the Studio's live preview (#100): it stands in for the mod's own file and comes down again,
+        /// so the piece is left until it does.</summary>
+        Previewed,
+
+        /// <summary>A shoe, glove or accessory whose chest or legs piece is drawn from the Studio's live preview: it is
+        /// sized or kept outside that piece, so it waits until the preview comes down.</summary>
+        PartnerPreviewed,
+    }
+
+    /// <summary>Whether a slot resolves to a Studio live-preview file. Null — the game's own gear — never asks, so a
+    /// predicate that throws on null (<c>PathKey</c>) is never reached.</summary>
+    internal static bool DrawnFromPreview(string? resolved, Func<string, bool> isPreview)
+        => resolved != null && isPreview(resolved);
+
+    /// <summary>The slots drawn from a Studio live-preview file.</summary>
+    internal static HashSet<string> PreviewedSlots(IEnumerable<(string Slot, string? Resolved)> resolved, Func<string, bool> isPreview)
+        => resolved.Where(r => DrawnFromPreview(r.Resolved, isPreview)).Select(r => r.Slot).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>Whether a shoe, glove or accessory waits for its chest or legs piece, drawn from a live preview: it is
+    /// sized off, or kept outside, what that piece draws, and the preview is not what it will draw.</summary>
+    internal static bool WaitsForPartner(string slot, IReadOnlySet<string> previewed)
+        => (IsAccessory(slot) || slot is "_glv" or "_sho") && (previewed.Contains("_top") || previewed.Contains("_dwn"));
+
+    /// <param name="Look">The look to keep: previewed slots as the last look saw them, or left out.</param>
+    /// <param name="Changed">The slots to walk.</param>
+    /// <param name="NoteOnly">Slots first seen behind a preview, by the game path seen: their first real reading is
+    /// noted, not refitted.</param>
+    /// <param name="Previewed">Every previewed slot read, sorted.</param>
+    /// <param name="Deferred">Changed dependents left for once their partner's preview is down.</param>
+    internal sealed record PreviewStepResult(Dictionary<string, Worn> Look, List<string> Changed,
+                                             Dictionary<string, string> NoteOnly, List<string> Previewed, List<string> Deferred);
+
+    /// <summary>
+    /// One walk's look through the Studio's live previews (#100). A preview stands in for the mod's own file and comes
+    /// down again, so neither putting it up nor taking it down is a change: a previewed slot keeps the last look's piece,
+    /// or is left out of the look if the last look never saw it. A slot first seen behind a preview at a first look is
+    /// noted by its game path, and its first real reading with that game path is noted, not refitted, as a first look
+    /// does; another item there counts. A refittable (<paramref name="mayRefit"/>) shoe, glove or accessory that changed
+    /// while its chest or legs piece is previewed waits, left out of the look so it counts once the preview is down.
+    /// </summary>
+    internal static PreviewStepResult PreviewStep(IReadOnlyDictionary<string, Worn>? before, IReadOnlyDictionary<string, Worn> read,
+                                                  IReadOnlySet<string> previewed, IReadOnlyDictionary<string, string> noteOnly,
+                                                  bool all, Func<string, bool> mayRefit)
+    {
+        bool first = before == null;
+        var note = first
+            ? new Dictionary<string, string>(StringComparer.Ordinal)
+            : noteOnly.Where(kv => read.ContainsKey(kv.Key) || previewed.Contains(kv.Key))
+                      .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
+        var look = new Dictionary<string, Worn>(StringComparer.Ordinal);
+        foreach (var (slot, worn) in read)
+        {
+            if (!previewed.Contains(slot)) { look[slot] = worn; continue; }
+            if (before != null && before.TryGetValue(slot, out var was)) look[slot] = was;
+            else if (first) note[slot] = worn.GamePath;
+        }
+        var noted = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var slot in look.Keys.Where(s => !previewed.Contains(s) && note.ContainsKey(s)).ToList())
+        {
+            if (string.Equals(note[slot], look[slot].GamePath, StringComparison.OrdinalIgnoreCase)) noted.Add(slot);
+            note.Remove(slot);
+        }
+        var changed = all ? look.Keys.Where(s => !previewed.Contains(s)).ToList()
+                          : Changed(before, look).Where(s => !noted.Contains(s)).ToList();
+        var deferred = changed.Where(s => WaitsForPartner(s, previewed) && mayRefit(s)).ToList();
+        foreach (var s in deferred) { changed.Remove(s); look.Remove(s); }
+        return new PreviewStepResult(look, changed, note,
+                                     read.Keys.Where(previewed.Contains).Order(StringComparer.Ordinal).ToList(), deferred);
     }
 
     /// <summary>Whether a newly worn piece in <paramref name="slot"/> may be refitted: as any piece, but the game's own
