@@ -251,8 +251,10 @@ internal static partial class CrossSexRefitJob
                                          log: line => i.Log.Debug("[Proteus] cross-sex refit: {0}", line),
                                          warn: line => i.Log.Warning("[Proteus] cross-sex refit: {0}", line));
             plan = RefitCore.MatchSkinToBody(plan, sourcePath, targetPath, i.UvRemap, sourceMale, i.Log, targetMale);
-            int folds = CrossSexRefit.ClothFolded(baked, plan, debug: line => i.Log.Debug("[Proteus] cross-sex refit: {0}", line),
-                                                  warn: line => i.Log.Warning("[Proteus] cross-sex refit: {0}", line));
+            // Named by the size it was made for, so a warning in a men's size set says which (QA, #130).
+            int folds = CrossSexRefit.ClothFolded(baked, plan,
+                                                  debug: line => i.Log.Debug("[Proteus] cross-sex refit: {0}: {1}", target.Label, line),
+                                                  warn: line => i.Log.Warning("[Proteus] cross-sex refit: {0}: {1}", target.Label, line));
             var (saved, preview, finishRefusal) = RefitCore.Finish(plan, route, who, targetPath, i.Log);
             sizes.Add(new Size(target, targetPath, plan, saved, preview, folds, landed, finishRefusal, asked, askedLanded));
         }
