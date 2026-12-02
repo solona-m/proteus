@@ -1243,6 +1243,10 @@ internal static class Program
                     "NoCrotchEase" => tuning with { NoCrotchEase = true },
                     "NoBulge" => tuning with { NoBulge = true },
                     "NoLooseSkinSwap" => tuning with { NoLooseSkinSwap = true },
+                    "NoAuthoredThroughHold" => tuning with { NoAuthoredThroughHold = true },
+                    "NoLaidOnHold" => tuning with { NoLaidOnHold = true },
+                    "NoLayerFloorClearance" => tuning with { NoLayerFloorClearance = true },
+                    "NoRootedCrossing" => tuning with { NoRootedCrossing = true },
                     _ => throw new UsageException($"Unknown --tune knob \"{knob}\"."),
                 };
             // The passes that explain themselves, on stderr: stdout is the JSON report.

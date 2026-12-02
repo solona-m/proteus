@@ -167,9 +167,10 @@ internal static class LocalData
     /// made-on body. Only ever read.</summary>
     internal const string CryAbBodyMod = Mods + ":[Cry] AB Body [Body][DT] v2.0.9";
 
-    /// <summary>"Slay Ride", installed: a strapless bodice with a fur trim of alpha cards rooted in the chest, made on
-    /// Neolithe SFW Almond XS — the layer order sank its bodice into Rue+'s bigger breasts. Only ever read.</summary>
-    internal const string SlayRideMod = Mods + ":Slay Ride";
+    /// <summary>"Slay Ride - by Solona" (renamed from "Slay Ride"), installed: a strapless bodice with a fur trim of alpha
+    /// cards rooted in the chest, made on Neolithe SFW Almond XS — the layer order sank its bodice into Rue+'s bigger
+    /// breasts. Only ever read.</summary>
+    internal const string SlayRideMod = Mods + ":Slay Ride - by Solona";
 
     /// <summary>"LavaBod+" 2.2, installed: chest sizes in plain ("Sugar", <c>common/8</c>, on <c>j_mune</c>) and YAS
     /// ("Yiggle - Sugar", <c>common/36</c>, on <c>iv_c_mune</c>) versions, every option under the file-less "Omit"

@@ -307,8 +307,10 @@ internal static partial class BodyRetarget
     private static bool SkinThroughFaces(FaceCheck check, Vec3[] nodeDelta, float[] need, Vec3[] dir, bool[] hasDir)
     {
         bool any = false;
-        foreach (var face in check.Faces)
+        for (int f = 0; f < check.Faces.Count; f++)
         {
+            if (check.HeldAsAuthored(f)) continue;   // held by the face settle alone
+            var face = check.Faces[f];
             var (push, outward) = check.Need(face, nodeDelta);
             if (push <= 0f) continue;   // near the skin, perhaps, but not through it
             foreach (int n in new[] { face.A, face.B, face.C })
@@ -457,6 +459,10 @@ internal static partial class BodyRetarget
         /// with which of their edges another face shares (the one opposite each corner).</summary>
         public readonly List<(int A, int B, int C, bool EdgeA, bool EdgeB, bool EdgeC)> Faces = [];
 
+        /// <summary>Per face of <see cref="Faces"/>: how far the made-on skin was through it as authored — 0 for a face
+        /// clear of it. A face above 0 is held there by <see cref="ClearFaces"/>, never cleared, and no other pass lifts it.</summary>
+        public readonly List<float> AuthoredDepth = [];
+
         /// <summary>Every triangle of the garment, by node — what a push has to leave facing the way it was drawn.</summary>
         public readonly List<(int A, int B, int C)> Tris = [];
 
@@ -496,12 +502,35 @@ internal static partial class BodyRetarget
         /// <see cref="TargetBody.Fitted"/>), so an open edge's landing never seeds a lift on it either.</summary>
         public readonly bool[] Fitted;
 
+        /// <summary>Per triangle of <see cref="Tris"/>: on a piece of the mesh (its vertices connected through triangles,
+        /// never welded across) that the author buried in the made-on skin somewhere past <see cref="LaidOnDepth"/> — a fur
+        /// card's strand, from the root in the chest to the tip. Such a piece stands out of the body through whatever cloth
+        /// lies over its root as authored, so a push passing it goes through no layer: the layer order after puts the card
+        /// back in front of the cloth it lies over (see <see cref="ClearFaces"/>'s layer guard).</summary>
+        public readonly List<bool> Rooted = [];
+
         /// <param name="fitted">See <see cref="Fitted"/>; null for none.</param>
+        /// <summary>Per node: cloth the author laid on the made-on skin a hair through it (see <see cref="LaidOnDepth"/>) —
+        /// out of the push-out, but a corner of faces judged here, each held to the depth its corners were authored at
+        /// (<see cref="Need"/>). The underbust lift and the knee standoff, which lift a face clear of the skin, leave
+        /// such faces as they always did.</summary>
+        public readonly bool[] LaidOn;
+
+        /// <summary>Whether a face of <see cref="Faces"/> has a <see cref="LaidOn"/> corner or was authored through the
+        /// skin: one only the face settle holds (to its authored depth), never lifted clear by another pass.</summary>
+        public bool HeldAsAuthored(int f)
+            => AuthoredDepth[f] > 0f || LaidOn[Faces[f].A] || LaidOn[Faces[f].B] || LaidOn[Faces[f].C];
+
+        /// <param name="buried">Per node, cloth authored inside the made-on skin past <see cref="LaidOnDepth"/>; null for
+        /// none (see <see cref="Rooted"/>).</param>
+        /// <param name="laidOn">See <see cref="LaidOn"/>; null for none. Considered here along with
+        /// <paramref name="nodes"/>.</param>
         public FaceCheck(Sets sets, IReadOnlyList<int> nodes, TargetBody before, TargetBody after, float[] authored,
-                         bool clearBody, bool[]? fitted = null)
+                         bool clearBody, bool[]? fitted = null, bool[]? buried = null, bool[]? laidOn = null)
         {
             this.sets = sets;
             Fitted = fitted ?? new bool[sets.NodeCount];
+            LaidOn = laidOn ?? new bool[sets.NodeCount];
             this.authored = authored;
             this.clearBody = clearBody;
             drawn = Grid(after.Points());
@@ -524,14 +553,26 @@ internal static partial class BodyRetarget
             var distinct = new HashSet<(int, int, int)>();
             var edgeUses = new Dictionary<(int, int), int>();
             var tris = new List<(int, int, int)>();
+            var firstVertex = new List<int>();
+            // The mesh's pieces by vertex, never welded across (see Rooted).
+            var piece = new int[sets.NodeOf.Length];
+            for (int v = 0; v < piece.Length; v++) piece[v] = v;
+            int Find(int v)
+            {
+                while (piece[v] != v) v = piece[v] = piece[piece[v]];
+                return v;
+            }
             for (int t = 0; t + 2 < sets.Tris.Length; t += 3)
             {
                 if (sets.Tris[t] < 0 || sets.Tris[t + 1] < 0 || sets.Tris[t + 2] < 0) continue;
                 if (sets.Tris[t] >= sets.NodeOf.Length || sets.Tris[t + 1] >= sets.NodeOf.Length
                     || sets.Tris[t + 2] >= sets.NodeOf.Length) continue;
+                piece[Find(sets.Tris[t + 1])] = Find(sets.Tris[t]);
+                piece[Find(sets.Tris[t + 2])] = Find(sets.Tris[t]);
                 int x = sets.NodeOf[sets.Tris[t]], y = sets.NodeOf[sets.Tris[t + 1]], z = sets.NodeOf[sets.Tris[t + 2]];
                 if (x == y || y == z || z == x) continue;
                 tris.Add((x, y, z));
+                firstVertex.Add(sets.Tris[t]);
                 if (!distinct.Add(FaceKey(x, y, z))) continue;
                 foreach (var key in new[] { EdgeKey(x, y), EdgeKey(y, z), EdgeKey(z, x) })
                     edgeUses[key] = edgeUses.GetValueOrDefault(key) + 1;
@@ -549,8 +590,29 @@ internal static partial class BodyRetarget
             var cloth = new bool[sets.NodeCount];
             foreach (int n in sets.ClothNodes) cloth[n] = true;
 
-            foreach (var (a, b, c) in tris)
+            // The pieces with a buried vertex, and each piece's extent as authored: a strand is small, a garment is not.
+            var rootedPiece = new HashSet<int>();
+            if (buried != null && !Tuned.NoRootedCrossing)
             {
+                var lo = new Dictionary<int, Vector3>();
+                var hi = new Dictionary<int, Vector3>();
+                var withRoot = new HashSet<int>();
+                for (int v = 0; v < piece.Length; v++)
+                {
+                    int p = Find(v);
+                    var at = ToVector(sets.NodeAt[sets.NodeOf[v]]);
+                    lo[p] = lo.TryGetValue(p, out var l) ? Vector3.Min(l, at) : at;
+                    hi[p] = hi.TryGetValue(p, out var h) ? Vector3.Max(h, at) : at;
+                    if (buried[sets.NodeOf[v]]) withRoot.Add(p);
+                }
+                foreach (int p in withRoot)
+                    if (Vector3.Distance(lo[p], hi[p]) <= RootedPieceSize) rootedPiece.Add(p);
+            }
+
+            for (int i = 0; i < tris.Count; i++)
+            {
+                var (a, b, c) = tris[i];
+                Rooted.Add(rootedPiece.Contains(Find(firstVertex[i])));
                 foreach (int n in new[] { a, b, c }) TrisOf[n].Add(Tris.Count);
                 bool edgeA = Shared(b, c), edgeB = Shared(c, a), edgeC = Shared(a, b);
                 Tris.Add((a, b, c));
@@ -559,23 +621,36 @@ internal static partial class BodyRetarget
                 IsCloth.Add(isCloth);
                 Unliftable.Add(isCloth);   // until it is found to be a face below
 
-                if (!considered[a] || !considered[b] || !considered[c])
+                bool Judged(int n) => considered[n] || LaidOn[n];
+                if (!Judged(a) || !Judged(b) || !Judged(c))
                 {
                     FaceTrace.Value?.Invoke(Sorted(a, b, c), "not-considered");
                     continue;
                 }
                 // Already through as authored: the author's, and left as it is.
-                if (was != null && Through(was, ToVector(sets.NodeAt[a]), ToVector(sets.NodeAt[b]),
-                                           ToVector(sets.NodeAt[c]), edgeA, edgeB, edgeC).Depth > 0f)
+                float authoredDepth = was != null
+                    ? Through(was, ToVector(sets.NodeAt[a]), ToVector(sets.NodeAt[b]), ToVector(sets.NodeAt[c]),
+                              edgeA, edgeB, edgeC).Depth
+                    : 0f;
+                if (authoredDepth > 0f && (Tuned.NoAuthoredThroughHold || authoredDepth > ClearFaceDeepest))
                 {
                     FaceTrace.Value?.Invoke(Sorted(a, b, c), "authored-through");
                     continue;
                 }
                 foreach (int n in new[] { a, b, c }) FacesOf[n].Add(Faces.Count);
                 Faces.Add((a, b, c, edgeA, edgeB, edgeC));
+                AuthoredDepth.Add(MathF.Max(0f, authoredDepth));
                 Unliftable[^1] = false;
             }
+            if (FaceTrace.Value is { } traceRooted)
+                for (int t = 0; t < Tris.Count; t++)
+                {
+                    if (Rooted[t]) traceRooted(Sorted(Tris[t].A, Tris[t].B, Tris[t].C), "rooted");
+                    if (buried != null && (buried[Tris[t].A] || buried[Tris[t].B] || buried[Tris[t].C]))
+                        traceRooted(Sorted(Tris[t].A, Tris[t].B, Tris[t].C), "buried-corner");
+                }
         }
+
 
         /// <summary>Where node <paramref name="n"/> stands now.</summary>
         public Vector3 At(int n, Vec3[] nodeDelta) => Placed(sets, nodeDelta, n);
@@ -632,6 +707,19 @@ internal static partial class BodyRetarget
             float standoff = clearBody ? Clearance
                            : MathF.Min(Clearance, MathF.Min(authored[face.A], MathF.Min(authored[face.B], authored[face.C])));
             return (depth + standoff, outward);
+        }
+
+        /// <summary><see cref="Need"/> for face <paramref name="f"/> of <see cref="Faces"/>: a face authored through the skin
+        /// is pushed only back to how deep it was authored.</summary>
+        public (float Push, Vector3 Outward) NeedAt(int f, Vec3[] nodeDelta, float tolerance = 0f)
+        {
+            float held = AuthoredDepth[f];
+            if (held <= 0f) return Need(Faces[f], nodeDelta, tolerance);
+            var face = Faces[f];
+            var (depth, outward) = Through(drawn, Placed(sets, nodeDelta, face.A), Placed(sets, nodeDelta, face.B),
+                                           Placed(sets, nodeDelta, face.C), face.EdgeA, face.EdgeB, face.EdgeC);
+            float push = depth - held;
+            return push <= tolerance ? (0f, default) : (push, outward);
         }
 
         /// <summary>
@@ -719,6 +807,11 @@ internal static partial class BodyRetarget
         }
     }
 
+    /// <summary>The largest a piece of the mesh may be, corner to corner of its authored bounds, to count as rooted in the
+    /// body by a buried vertex (100 mm; see <see cref="FaceCheck.Rooted"/>): a fur card's strand, never a garment's cloth
+    /// tucked in somewhere — Slay Ride's bodice is buried at the waist, 214 mm from either nipple.</summary>
+    private const float RootedPieceSize = 0.1f;
+
     /// <summary>Grid cell the face check buckets skin points by (10 mm).</summary>
     private const float FaceCell = 0.01f;
 
@@ -794,6 +887,12 @@ internal static partial class BodyRetarget
         // Taken in by the made-on body's reading alone (see TargetBody.Fitted): the open edges that misread them as
         // tucked in are passed over below as well, wherever a landing could start a push.
         var fitted = new bool[sets.NodeCount];
+        // Left out as buried in the made-on skin past LaidOnDepth (see FaceCheck.Rooted).
+        var buried = new bool[sets.NodeCount];
+        // Laid on the made-on skin, a hair through it (see LaidOnDepth): pushed back to the depth the author laid them at
+        // when the refit took them deeper, and their faces judged the same way (see FaceCheck.LaidOn) — but never carried
+        // out by a neighbour's push, the spread's or the settle's, which would pull a tuck out of the skin.
+        var laidOn = new bool[sets.NodeCount];
         foreach (int n in candidates)
         {
             if (clearBody)
@@ -828,13 +927,26 @@ internal static partial class BodyRetarget
                     // the garment's own structure.
                     if (witnessed || s0 < -ClearDepth)
                     {
+                        // Laid on the skin, a hair through it between the author's own skin vertices: held to that
+                        // depth, never deeper (see LaidOnDepth).
+                        if (witnessed && !pastEdge && s0 >= -LaidOnDepth && !Tuned.NoLaidOnHold)
+                        {
+                            authored[n] = s0;
+                            laidOn[n] = true;
+                            nodes.Add(n);
+                            continue;
+                        }
                         // Unless the landing is the open edge of a patch the point lies beyond, which says nothing: then
                         // the body the garment was made on decides. Cloth outside it comes in at the author's own
                         // standoff; cloth lying on it, within FitSlack, at the clearance. Cloth buried deeper stays out
                         // as it always did — the game buries its tops' cloth 6-15 mm, and pulling that out moves cloth no
                         // one complained of (see TargetBody.Fitted).
                         if (!pastEdge || Tuned.NoOpenEdgeFit || !before.Fitted(p0, AuthoredProbeRange, out float made)
-                            || made < -FitSlack) continue;
+                            || made < -FitSlack)
+                        {
+                            buried[n] = s0 < -LaidOnDepth;
+                            continue;
+                        }
                         authored[n] = made >= 0f ? made : float.MaxValue;
                         fitted[n] = true;
                         openEdgeFitted++;
@@ -888,7 +1000,7 @@ internal static partial class BodyRetarget
         var pushTrace = PushTrace.Value;
         pushTrace?.Invoke("fitted", Array.ConvertAll(fitted, f => f ? 1f : 0f));
         pushTrace?.Invoke("need-direct", (float[])need.Clone());
-        faceCheck = new FaceCheck(sets, nodes, before, after, authored, clearBody, fitted);
+        faceCheck = new FaceCheck(sets, nodes, before, after, authored, clearBody, fitted, buried, laidOn);
         any |= SkinThroughFaces(faceCheck, nodeDelta, need, dir, hasDir);
         pushTrace?.Invoke("need-faces", (float[])need.Clone());
 
@@ -902,6 +1014,7 @@ internal static partial class BodyRetarget
             bool changed = false;
             foreach (int n in nodes)
             {
+                if (laidOn[n]) continue;   // its own push only (see laidOn)
                 float most = need[n];
                 foreach (int m in sets.Adj[n])
                 {
@@ -1032,7 +1145,7 @@ internal static partial class BodyRetarget
         var beforeSettle = pushTrace != null ? (Vec3[])nodeDelta.Clone() : null;
         if (!Tuned.NoSettle)
             pushed += Settle(sets, nodes, after, nodeDelta, authored, clearBody, pushedBy, ref worst, deep, deepNode,
-                             fitted);
+                             fitted, laidOn);
         if (pushTrace != null)
         {
             var settled = new float[sets.NodeCount];
@@ -1051,6 +1164,12 @@ internal static partial class BodyRetarget
         }
         return pushed;
     }
+
+    /// <summary>
+    /// How far inside the made-on skin cloth may be authored and still count as laid on it (2 mm): the push-out holds such
+    /// a point to its own authored depth instead of leaving it out. Deeper is hidden structure, left as it always was.
+    /// </summary>
+    internal const float LaidOnDepth = 0.002f;
 
     /// <summary>Rounds <see cref="ClearFaces"/> gets.</summary>
     private const int ClearFaceRounds = 8;
@@ -1299,7 +1418,7 @@ internal static partial class BodyRetarget
         var seeds = new List<int>();
         for (int n = 0; n < count; n++)
         {
-            if (!check.Considered[n]) continue;
+            if (!check.Considered[n] || check.LaidOn[n]) continue;   // laid on the skin: held as authored
             var p = check.At(n, nodeDelta);
             if (!drawn.Deepest(p, PushProbeRange, out var hit, openEdgeOutside: check.Fitted[n])
                 || !IsUnderbust(hit.Normal)) continue;
@@ -1317,6 +1436,7 @@ internal static partial class BodyRetarget
         {
             for (int f = 0; f < check.Faces.Count; f++)
             {
+                if (check.HeldAsAuthored(f)) continue;   // held by the face settle alone
                 var face = check.Faces[f];
                 var centre = (check.At(face.A, nodeDelta) + check.At(face.B, nodeDelta) + check.At(face.C, nodeDelta)) / 3f;
                 float wanted = isBreast != null && isBreast(centre) ? UnderbustClearance
@@ -1344,7 +1464,7 @@ internal static partial class BodyRetarget
                                             (int)MathF.Floor(p.Z / UnderbustLiftReach));
         for (int n = 0; n < count; n++)
         {
-            if (!check.Considered[n]) continue;
+            if (!check.Considered[n] || check.LaidOn[n]) continue;
             var c = Cell(check.At(n, nodeDelta));
             if (!grid.TryGetValue(c, out var bucket)) grid[c] = bucket = [];
             bucket.Add(n);
@@ -1385,7 +1505,7 @@ internal static partial class BodyRetarget
             var next = (float[])lift.Clone();
             for (int n = 0; n < count; n++)
             {
-                if (!check.Considered[n] || check.Adj[n].Count == 0) continue;
+                if (!check.Considered[n] || check.LaidOn[n] || check.Adj[n].Count == 0) continue;
                 float sum = 0f, most = 0f;
                 int from = -1;
                 foreach (int m in check.Adj[n])
@@ -1489,7 +1609,7 @@ internal static partial class BodyRetarget
                 bool tooDeep;
                 if (goal == null)
                 {
-                    (push, outward) = check.Need(face, nodeDelta, SettleTolerance);
+                    (push, outward) = check.NeedAt(f, nodeDelta, SettleTolerance);
                     // How deep a face this coarse may sag: see ClearFaceCap.
                     cap = Tuned.NoCoarseSag ? ClearFaceDeepest : ClearFaceCap(check.LongestEdge(face, nodeDelta));
                     budget = ClearFaceBudget(cap);
@@ -1691,6 +1811,8 @@ internal static partial class BodyRetarget
                 if (!seen.Add(t)) continue;
                 var (a, b, c) = check.Tris[t];
                 if (a == n || b == n || c == n) continue;
+                // A piece rooted in the body — a fur card through the cloth over it as authored: no layer (see Rooted).
+                if (check.Rooted[t]) continue;
                 if (SegmentHits(from, seg, check.At(a, nodeDelta), check.At(b, nodeDelta), check.At(c, nodeDelta)))
                     return t;
             }
@@ -1760,7 +1882,8 @@ internal static partial class BodyRetarget
     /// <param name="deepNode">Marked for every node it clears from that deep.</param>
     private static int Settle(Sets sets, List<int> nodes, TargetBody after, Vec3[] nodeDelta, float[] authored,
                               bool clearBody, float[] pushedBy, ref float worst,
-                              Func<int, BodySurface.Hit, float, bool>? deep, bool[] deepNode, bool[] fitted)
+                              Func<int, BodySurface.Hit, float, bool>? deep, bool[] deepNode, bool[] fitted,
+                              bool[] laidOn)
     {
         var inSet = new bool[sets.NodeCount];
         foreach (int n in nodes) inSet[n] = true;
@@ -1848,7 +1971,8 @@ internal static partial class BodyRetarget
             {
                 int n = region[i];
                 var d = nodeDelta[n];
-                if (sets.Adj[n].Count == 0) { smoothed[i] = d; continue; }
+                // Laid on the skin: its own push only, never carried out with its neighbours (see PushOut's laidOn).
+                if (sets.Adj[n].Count == 0 || laidOn[n]) { smoothed[i] = d; continue; }
                 var sum = default(Vec3);
                 foreach (int m in sets.Adj[n]) sum = new Vec3(sum.X + nodeDelta[m].X, sum.Y + nodeDelta[m].Y, sum.Z + nodeDelta[m].Z);
                 float inv = 1f / sets.Adj[n].Count;
@@ -1882,7 +2006,7 @@ internal static partial class BodyRetarget
             var relaxed = new Dictionary<int, Vec3>(folded.Count);
             foreach (int n in folded)
             {
-                if (sets.Adj[n].Count == 0) continue;
+                if (sets.Adj[n].Count == 0 || laidOn[n]) continue;
                 var sum = default(Vec3);
                 foreach (int m in sets.Adj[n]) sum = new Vec3(sum.X + nodeDelta[m].X, sum.Y + nodeDelta[m].Y, sum.Z + nodeDelta[m].Z);
                 float inv = 1f / sets.Adj[n].Count;

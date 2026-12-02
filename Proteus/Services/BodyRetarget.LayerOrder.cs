@@ -334,7 +334,10 @@ internal static partial class BodyRetarget
             // back whatever of the room the pull left (see KeepLayerOrder).
             if (skinOut != null && skinOut[n] != default)
             {
-                float excess = -Vector3.Dot(d, skinOut[n]) - room[n];
+                // Never closer than the clearance either, where it stood further off: a face whose corners all reach the
+                // skin sags through it between them on a curved breast (see LayerFloorClearance).
+                float floorRoom = Tuned.NoLayerFloorClearance ? room[n] : MathF.Max(0f, stoodAt![n] - ClearFaceMost);
+                float excess = -Vector3.Dot(d, skinOut[n]) - MathF.Min(room[n], floorRoom);
                 if (excess > 0f) d += skinOut[n] * excess;
                 // Read again where a lifted point's move ends: the plane at the start is the skin only there, and what of
                 // the lift runs along a curved skin sinks into it — on Rue+ Yiggle Large's underbust, 4 mm along it sank
@@ -342,7 +345,7 @@ internal static partial class BodyRetarget
                 var p = Now(n);
                 if (raise[n] > 0f && way[n] != default && drawn!.Deepest(p + d, PushProbeRange, out var end))
                 {
-                    float stood = MathF.Min(stoodAt![n], 0f);
+                    float stood = MathF.Min(stoodAt![n], Tuned.NoLayerFloorClearance ? 0f : Clearance);
                     float now = Vector3.Dot(p + d - end.Point, end.Normal);
                     if (now < stood) d += end.Normal * (stood - now);
                 }
