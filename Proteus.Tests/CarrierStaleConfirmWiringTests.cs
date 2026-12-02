@@ -226,6 +226,15 @@ public class CarrierStaleConfirmWiringTests
         Before(Reconcile, "_carrierConfirmTrustLogged.TryGetValue(", "the drawn check confirmed the shell drawn");
     }
 
+    /// <summary>QA: a carrier taken off inside the ask cooldown waited silently for its retry.</summary>
+    [Fact]
+    [Trait("Plan", "AC-carrier-stale-confirm-6")]
+    public void CooldownDeferralIsLoggedOncePerAsk()
+    {
+        Before(Reconcile, "_carrierDeferLogged.TryGetValue(", "inside the ask cooldown, retrying in");
+        Before(Reconcile, "inside the ask cooldown, retrying in", "ScheduleCarrierRetry(d.RetryMs, ringSlot);");
+    }
+
     [Fact]
     [Trait("Plan", "AC-carrier-stale-confirm-6")]
     public void RewalkExhaustedAndLostRaceAreLogged()

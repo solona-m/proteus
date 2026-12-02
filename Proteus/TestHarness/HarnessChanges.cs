@@ -375,8 +375,9 @@ internal sealed partial class HarnessChanges(IHarnessGame game, SessionNames nam
         if (!game.PlayerPresent()) return ChangeResult.Fail(409, "not-logged-in", "there is no character to change");
         if (game.GearNow() is not { } before || !before.TryGetValue(slot, out var prev))
             return ChangeResult.Fail(503, "glamourer-unavailable", $"Glamourer's state has no readable {slot} slot");
-        if (!game.CarrierSlots().Contains(slot, StringComparer.OrdinalIgnoreCase)
-            || game.RecordedCarrierItemId(slot) is not { } ours || prev.Item != ours)
+        // The record and the worn item of this same read are the proof — not CarrierSlots(), which filters through the held
+        // walk and drops a carrier equipped since it (QA: carrierOff refused a carrier that was on, in the bug's own state).
+        if (game.RecordedCarrierItemId(slot) is not { } ours || prev.Item != ours)
             return ChangeResult.Fail(409, "no-carrier", $"{slot} does not hold the carrier Proteus recorded there");
         var ec = game.SetGear(slot, 0, 0, 0);
         if (ec != null) return ChangeResult.Fail(409, "glamourer-refused", $"Glamourer refused the change: {ec}");

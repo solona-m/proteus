@@ -78,6 +78,19 @@ public class HarnessCarrierOffTests : IDisposable
         Assert.Equal(0, Count(nameof(IHarnessGame.SetGear)));
     }
 
+    /// <summary>QA: right after Proteus equipped its carrier the held walk still shows the slot empty, so CarrierSlots()
+    /// leaves it out — the record and the worn item still prove it is Proteus's, and carrierOff takes it off.</summary>
+    [Fact]
+    [Trait("Plan", "AC-carrier-stale-confirm-7")]
+    public async Task CarrierOff_StaleWalk_RecordAndWornItemSuffice()
+    {
+        Game.Carriers.Remove("Ears");   // the walk-filtered list misses it
+        var (status, body) = await fx.Post("/actions/equip", """{"slot":"Ears","carrierOff":true}""");
+        Assert.Equal(200, status);
+        Assert.True(body.GetProperty("carrierOff").GetBoolean());
+        Assert.Equal(("Ears", 0UL), (Game.GearSets.Single().Slot, Game.GearSets.Single().Id));
+    }
+
     [Fact]
     [Trait("Plan", "EDGE-carrier-stale-confirm-15")]
     public async Task CarrierOff_NoRecord_409()

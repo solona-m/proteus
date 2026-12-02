@@ -774,6 +774,13 @@ public partial class CompositorService
                             + "(the retry or the next composite looks again)", ringSlot);
                     return;
                 case CarrierDecisions.EquipAction.RetryAfter:
+                    // Once per ask: a log cut off inside the cooldown must not read as "carrier off, then nothing".
+                    if (_carrierDeferLogged.TryGetValue(ringSlot, out var deferredFor) is false || deferredFor != lastAsk)
+                    {
+                        _carrierDeferLogged[ringSlot] = lastAsk;
+                        log.Debug("[Proteus] invisible carrier: {0} not drawn — inside the ask cooldown, retrying in {1}ms",
+                                  ringSlot, d.RetryMs);
+                    }
                     ScheduleCarrierRetry(d.RetryMs, ringSlot);
                     return;
             }
@@ -854,6 +861,7 @@ public partial class CompositorService
     private readonly ConcurrentDictionary<string, long> _carrierOverrideLogged = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, long> _carrierConfirmTrustLogged = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, long> _carrierRewalkLogged = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, long> _carrierDeferLogged = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, string> _carrierOccupiedLogged = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Each carrier slot's model set, from <see cref="InvisibleRing.ResolveFor"/> (memoised); slots with no
