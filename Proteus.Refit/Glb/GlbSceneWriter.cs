@@ -15,7 +15,8 @@ namespace Proteus.Refit.Glb;
 /// The chosen models' LOD0 geometry, in bind pose, with one glTF material per pack material: positions, normals and
 /// the first UV set only (no joints, weights, morphs or vertex colours). This stage decides what to draw; how it is
 /// stored (quantized attributes, 16-bit indices) is <see cref="GlbMeshEncoder"/>'s. Every name and extra is stripped
-/// afterwards, whatever the toolkit filled in, and the generator is a neutral string.
+/// afterwards, whatever the toolkit filled in, and the generator is a neutral string. A dyeable material also gets its
+/// <c>SOLONA_dye</c> rest and mask images, listed in the root extension (<see cref="GlbDyeExtension"/>).
 /// </summary>
 internal static class GlbSceneWriter
 {
@@ -23,12 +24,32 @@ internal static class GlbSceneWriter
 
     private readonly record struct TriangleKey(string Material, Vector3 A, Vector3 B, Vector3 C);
 
+    /// <summary>
+    /// A glTF material's dye, from the first pack material that drew triangles on it. A content-equal builder (same maps
+    /// and factors) whose dye differs, or that has none, marks it <see cref="Conflict"/>: no entry, since a mask must never
+    /// tint another material's triangles.
+    /// </summary>
+    private sealed class DyeSlot(GlbDyeMaps? dye)
+    {
+        public GlbDyeMaps? Dye { get; } = dye;
+        public bool Conflict { get; set; }
+    }
+
     /// <summary>The finished GLB bytes. Throws <see cref="GlbRefusal"/> (<c>no-geometry</c>) when no triangle survives.</summary>
     public static byte[] Build(GlbPackView view, TextureLoader loader, IDataManager data, int maxTexture, GlbLimits limits)
+        => Build(view, loader, data, maxTexture, limits, dye: true, out _);
+
+    /// <summary>
+    /// The finished GLB bytes, with <c>SOLONA_dye</c> pictures for dyeable materials unless <paramref name="dye"/> is
+    /// false; <paramref name="dyeLeftOut"/> counts the dyeable materials left out over the dye budget.
+    /// </summary>
+    public static byte[] Build(GlbPackView view, TextureLoader loader, IDataManager data, int maxTexture, GlbLimits limits,
+                               bool dye, out int dyeLeftOut)
     {
         var edits = ContentImcEdits.From(view.Contents);
         var attributeGroups = ContentImportService.AttributeGroups(view.Contents);
-        var budget = new GlbBakeBudget(limits);
+        var budget = new GlbBakeBudget(limits, dye);
+        var slots = new Dictionary<MaterialBuilder, DyeSlot>(MaterialBuilder.ContentComparer);
         var baked = new Dictionary<string, BakedMaterial>(StringComparer.OrdinalIgnoreCase);
         var builders = new Dictionary<BakedMaterial, MaterialBuilder>(ReferenceEqualityComparer.Instance);
         var geometry = new GlbGeometry();
@@ -68,6 +89,11 @@ internal static class GlbSceneWriter
                     if (!builders.TryGetValue(material, out var builder))
                         builders[material] = builder = ToBuilder(material);
                     int added = Emit(geometry, builder, name, pos, uv, tri, nrm, genital);
+                    if (added > 0)
+                    {
+                        if (!slots.TryGetValue(builder, out var slot)) slots[builder] = new DyeSlot(material.Dye);
+                        else if (!(slot.Dye == null ? material.Dye == null : slot.Dye.SameAs(material.Dye))) slot.Conflict = true;
+                    }
                     emitted += added;
                     if (material.Kind != GlbMaterialKind.Mannequin) garment += added;
                 }
@@ -84,11 +110,27 @@ internal static class GlbSceneWriter
         if (limits.SceneFault?.Invoke() is { } sceneFault) throw sceneFault;
 
         var gltf = SharpGLTF.Schema2.ModelRoot.CreateModel();
-        var bounds = GlbMeshEncoder.Write(gltf, geometry, limits.FloatGeometry);
+        var bounds = GlbMeshEncoder.Write(gltf, geometry, limits.FloatGeometry, out var groupMaterial);
+
+        // Dye pictures: two images per dyed glTF material, created after every material's own (UseImage dedupes those;
+        // CreateImage never does), so rest ≠ mask, each belongs to one entry and none is a texture source.
+        var entries = new List<GlbDyeEntry>();
+        for (int g = 0; g < geometry.Groups.Count; g++)
+        {
+            if (!slots.TryGetValue(geometry.Groups[g].Material, out var slot) || slot.Conflict || slot.Dye is not { } maps)
+                continue;
+            var rest = gltf.CreateImage();
+            rest.Content = new MemoryImage(maps.Rest);
+            var mask = gltf.CreateImage();
+            mask.Content = new MemoryImage(maps.Mask);
+            entries.Add(new GlbDyeEntry(groupMaterial[g], rest.LogicalIndex, mask.LogicalIndex, maps.Channels));
+        }
+
         Scrub(gltf);
         using var mem = new MemoryStream();
         gltf.WriteGLB(mem);
-        return GlbBoundsPatch.Apply(mem.ToArray(), bounds);
+        dyeLeftOut = budget.DyeLeftOut;
+        return GlbBoundsPatch.Apply(mem.ToArray(), bounds, root => GlbDyeExtension.Write(root, entries));
     }
 
     /// <summary>

@@ -16,7 +16,9 @@ internal static class GlbBoundsPatch
 {
     private const uint Magic = 0x46546C67, Json = 0x4E4F534A, Bin = 0x004E4942;
 
-    public static byte[] Apply(byte[] glb, IReadOnlyDictionary<int, (double[] Min, double[] Max)> positionBounds)
+    /// <summary>The bounds patch, plus <paramref name="extra"/> (the <c>SOLONA_dye</c> extension) applied to the same parse.</summary>
+    public static byte[] Apply(byte[] glb, IReadOnlyDictionary<int, (double[] Min, double[] Max)> positionBounds,
+                               Action<JsonObject>? extra = null)
     {
         if (glb.Length < 20 || BitConverter.ToUInt32(glb, 0) != Magic || BitConverter.ToUInt32(glb, 4) != 2
             || BitConverter.ToUInt32(glb, 8) != glb.Length)
@@ -38,6 +40,7 @@ internal static class GlbBoundsPatch
             accessor["min"] = Numbers(min);
             accessor["max"] = Numbers(max);
         }
+        extra?.Invoke(root);
 
         var json = Encoding.UTF8.GetBytes(root.ToJsonString());
         int padded = (json.Length + 3) & ~3;

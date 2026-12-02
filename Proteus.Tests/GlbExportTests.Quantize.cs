@@ -157,7 +157,8 @@ public sealed partial class GlbExportTests
         Assert.Equal(0.5f, t[0].GetSingle(), 5); Assert.Equal(0.5f, t[1].GetSingle(), 5); Assert.Equal(0f, t[2].GetSingle(), 5);
         Assert.Contains("KHR_mesh_quantization", Extensions(glb, "extensionsUsed"));
         Assert.Contains("KHR_mesh_quantization", Extensions(glb, "extensionsRequired"));
-        Assert.All(Extensions(glb, "extensionsUsed"), e => Assert.Contains(e, new[] { "KHR_mesh_quantization", "KHR_materials_emissive_strength", "KHR_texture_transform", "EXT_texture_webp" }));
+        Assert.All(Extensions(glb, "extensionsUsed"), e => Assert.Contains(e, new[] { "KHR_mesh_quantization", "KHR_materials_emissive_strength", "KHR_texture_transform", "EXT_texture_webp", "SOLONA_dye" }));
+        Assert.DoesNotContain("SOLONA_dye", Extensions(glb, "extensionsRequired"));
 
         var a = glb.RawAccessor(glb.Primitives.Single(), "POSITION");
         Assert.Equal(new long[] { -32767, -32767, 0 }, a.GetProperty("min").EnumerateArray().Select(v => v.GetInt64()).ToArray());

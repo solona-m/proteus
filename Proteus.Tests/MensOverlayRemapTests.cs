@@ -125,12 +125,14 @@ public class MensOverlayRemapTests
 
     [Fact]
     [Trait("Plan", "EDGE-tbse-uvmap-14")]
-    public void Derive_keys_distinct_per_route_filter_and_size() // [EDGE-tbse-uvmap-14]
+    [Trait("Plan", "AC-overlay-alpha-resample-7")]
+    public void Derive_keys_distinct_per_route_filter_and_size() // [EDGE-tbse-uvmap-14] [AC-overlay-alpha-resample-7]
     {
         var keys = new[]
         {
             MensOverlayRemap.DeriveKey(new MensRoute("bibo", "tbse"), ResampleFilter.Auto),
             MensOverlayRemap.DeriveKey(new MensRoute("bibo", "tbse"), ResampleFilter.Nearest),
+            MensOverlayRemap.DeriveKey(new MensRoute("bibo", "tbse"), ResampleFilter.AlphaWeighted),
             MensOverlayRemap.DeriveKey(new MensRoute("gen3", "tbse"), ResampleFilter.Auto),
             MensOverlayRemap.DeriveKey(new MensRoute("bibo", "male vanilla"), ResampleFilter.Auto),
         };

@@ -28,6 +28,9 @@ internal static class LocalData
     internal const string ModPacks = "PROTEUS_MODPACKS";
     internal const string Game = "PROTEUS_GAME";
 
+    /// <summary>A solona-art checkout's root: its scripts/models.py checks the <c>--glb</c> dye export (KAN-41).</summary>
+    internal const string SolonaArt = "PROTEUS_SOLONA_ART";
+
     /// <summary><c>PROTEUS_BULGE_REF</c>: the user's own copy of <c>lava_bulge.mdl</c>, the file the plugin embeds — only
     /// read, to prove the embedded copy is it byte for byte.</summary>
     internal const string BulgeReference = "PROTEUS_BULGE_REF";

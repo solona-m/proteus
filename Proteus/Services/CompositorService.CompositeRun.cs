@@ -1128,8 +1128,8 @@ public partial class CompositorService
                 foreach (var (cEntry, cOverlay) in list.Take(PrefetchDepth))
                 {
                     var cd = cOverlay.Descriptor;
-                    if (cd.Diffuse != null) WarmBg(Path.Combine(cEntry.SidecarRoot, cd.Diffuse), coldSize, coldSize);
-                    if (cd.Normal  != null) WarmBg(Path.Combine(cEntry.SidecarRoot, cd.Normal),  coldSize, coldSize);
+                    if (cd.Diffuse != null) WarmBg(Path.Combine(cEntry.SidecarRoot, cd.Diffuse), coldSize, coldSize, ResampleFilter.AlphaWeighted);
+                    if (cd.Normal  != null) WarmBg(Path.Combine(cEntry.SidecarRoot, cd.Normal),  coldSize, coldSize, ResampleFilter.AlphaWeighted);
                     if (cd.Index   != null) WarmBg(Path.Combine(cEntry.SidecarRoot, cd.Index),   coldSize, coldSize,
                                                    ResampleFilter.Nearest);
                 }

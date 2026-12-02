@@ -126,7 +126,7 @@ public partial class CompositorService
                         if (material.EnsureBaseDiffuse() != null)
                         {
                             var diffPath = Path.Combine(entry.SidecarRoot, desc.Diffuse);
-                            diffuseOv = material.LoadRemapped(diffPath, material.wD, material.hD, srcBodyType);
+                            diffuseOv = material.LoadRemapped(diffPath, material.wD, material.hD, srcBodyType, ResampleFilter.AlphaWeighted);
                             if (diffuseOv != null)
                             {
                                 // All opacity is applied after the Masks-group mask (in CovAt), so the slider scales the mask result.
@@ -165,7 +165,7 @@ public partial class CompositorService
                         if (material.baseN.Length > 0)
                         {
                             var normPath = Path.Combine(entry.SidecarRoot, desc.Normal);
-                            normalOv = material.LoadRemapped(normPath, material.wN, material.hN, srcBodyType);
+                            normalOv = material.LoadRemapped(normPath, material.wN, material.hN, srcBodyType, ResampleFilter.AlphaWeighted);
                             if (normalOv == null)
                                 // LoadRemapped returns null only for a null input, so this is a LoadPng failure (TextureLoader logs
                                 // the path alone; this line is the one that says whose it is). Deduped: a mod that names a normal
@@ -212,7 +212,7 @@ public partial class CompositorService
                         if (material.baseM!.Length > 0)
                         {
                             var maskPath3 = Path.Combine(entry.SidecarRoot, desc.Mask);
-                            var maskOv = material.LoadRemapped(maskPath3, material.wM, material.hM, srcBodyType);
+                            var maskOv = material.LoadRemapped(maskPath3, material.wM, material.hM, srcBodyType, ResampleFilter.AlphaWeighted);
                             if (maskOv != null)
                             {
                                 // Flat opacity deferred — CovAt applies it after the Masks-group mask.
@@ -570,7 +570,7 @@ public partial class CompositorService
                         if (material.baseM!.Length > 0)
                         {
                             var maskPathD = Path.Combine(entry.SidecarRoot, desc.Mask);
-                            var ov = material.LoadRemapped(maskPathD, material.wM, material.hM, srcBodyType);
+                            var ov = material.LoadRemapped(maskPathD, material.wM, material.hM, srcBodyType, ResampleFilter.AlphaWeighted);
                             // PaintCovAt as in Phase B: gloss and specular describe a surface, which a print lacks.
                             var mCov = ov != null ? PaintCovAt(material.wM, material.hM, OverlayChannel.Mask) : null;
                             if (ov != null && (!hasPrintRows || AnyCoverage(mCov)))
@@ -596,7 +596,7 @@ public partial class CompositorService
                         // Reload at the requested size and remap into the destination UV space; without the remap coverage lands in the
                         // source space and fringes at UV-island boundaries.
                         var diffPath = Path.Combine(entry.SidecarRoot, desc.Diffuse);
-                        cov = material.LoadRemapped(diffPath, tw, th, srcBodyType);
+                        cov = material.LoadRemapped(diffPath, tw, th, srcBodyType, ResampleFilter.AlphaWeighted);
                     }
                     else
                     {
