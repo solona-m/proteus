@@ -542,6 +542,8 @@ public partial class VanillaGearRefitLocalTests
         var heldOff = BodyRetarget.WithTuning(GenitalSwitchesTests.HeldOff(new BodyRetarget.Tuning()), Mod);
         Assert.Equal(GiletModPre1525, SkinTuckSheet.Sha(heldOff.Model));
         var now = Mod();
+        // [EDGE-laid-on-snapped-8] No laid-on node here: the snapped exclusion leaves the gilet as 1525-1528 made it.
+        Assert.Equal(modNow, SkinTuckSheet.Sha(BodyRetarget.WithTuning(new BodyRetarget.Tuning(LaidOnSnapped: true), Mod).Model));
         ModelParts nowParts = ModelPartReader.Read(now.Model)!, offParts = ModelPartReader.Read(heldOff.Model)!;
         double skinNow = SkinThrough(nowParts), skinOff = SkinThrough(offParts);
         int turnedNow = NippleClipMeasure.TurnedOver(g.Garment, nowParts), turnedOff = NippleClipMeasure.TurnedOver(g.Garment, offParts);
@@ -564,5 +566,5 @@ public partial class VanillaGearRefitLocalTests
     private const string GiletModNow = "A35AF5F23F9626C748DA9E738BDBD94B6687A1F43EFDF4BCB3CA61CFF6097B21";
     /// <summary>Skin through the gilet's 4 authored-through held faces, as authored: 0.1161 cm² measured at 1529.</summary>
     private const double HeldFacesSkinAllowanceCm2 = 0.12;
-    private const string GiletAccessoryNow ="3CD55BE2CA3642B112D8526D81C8F1E03B8F089EF7FEBAD203628DD9D24BC903";
+    private const string GiletAccessoryNow = "3CD55BE2CA3642B112D8526D81C8F1E03B8F089EF7FEBAD203628DD9D24BC903";
 }

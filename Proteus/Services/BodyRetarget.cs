@@ -1321,16 +1321,17 @@ internal static partial class BodyRetarget
         {
             var off = SignedOff(drawn);
             int laidOnCount = 0, over = 0;
-            float worst = 0f;
+            float worst = 0f, sunk = 0f;
             for (int n = 0; n < sets.NodeCount; n++)
             {
                 if (!faceCheck.LaidOn[n]) continue;
                 laidOnCount++;
                 float mm = faceCheck.LiftAboveAuthored(n, nodeDelta, off) * 1000f;
                 worst = MathF.Max(worst, mm);
+                sunk = MathF.Max(sunk, -mm);
                 if (mm > 1f) over++;
             }
-            lift(new LaidOnLift(laidOnCount, worst, over));
+            lift(new LaidOnLift(laidOnCount, worst, over, sunk));
         }
 
         int vc = garment.Positions.Length / 3;

@@ -90,6 +90,7 @@ public partial class BodyRetargetTests
 
     [Fact]
     [Trait("Plan", "EDGE-slay-ride-bust-clip-3")]
+    [Trait("Plan", "EDGE-laid-on-snapped-11")]
     public void Unwitnessed_cloth_inside_is_not_laid_on()
     {
         // [EDGE-slay-ride-bust-clip-3] Legs cloth inside the chest's skin can't be the author's doing (TargetBody's

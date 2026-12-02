@@ -339,8 +339,9 @@ internal static partial class BodyRetarget
     internal sealed record HeldReport(int LaidOnNodes, int HeldFaces, int RootedTris, int SnappedTucked = 0);
 
     /// <summary>What one solve left of its laid-on cloth: how many nodes, the worst lift above the depth each was authored
-    /// at (mm, on the drawn skin, as written), and how many ended more than 1 mm above it.</summary>
-    internal sealed record LaidOnLift(int LaidOn, float WorstAboveAuthored, int OverOneMm);
+    /// at (mm, on the drawn skin, as written), how many ended more than 1 mm above it, and the worst sink below it (mm,
+    /// 0 when none ended deeper). A node with no drawn skin within reach reads as infinitely far above.</summary>
+    internal sealed record LaidOnLift(int LaidOn, float WorstAboveAuthored, int OverOneMm, float WorstBelowAuthored = 0f);
 
     /// <summary>For a diagnostic: called once per solve, on what is written (see <see cref="LaidOnLift"/>). Per logical
     /// call, as <see cref="Tuned"/>; null for every refit.</summary>
@@ -536,8 +537,9 @@ internal static partial class BodyRetarget
         /// laid-on corner (<see cref="Need"/>'s standoff, the least authored depth of its corners). That holds the
         /// push-out's own target only: beside pushed cloth the later passes (face settle, layer and outfit order) can still
         /// carry laid-on corners above their authored depth — measured on what is written at build 1529, up to 14.2 mm on
-        /// Slay Ride (46-77 of its 179 laid-on nodes more than 1 mm) and 2.3 mm on Laurel's tights (see
-        /// <see cref="LaidOnLiftTrace"/>). Snapped skin-copy cloth is never laid on (<see cref="Tuning.LaidOnSnapped"/>).
+        /// Slay Ride (46-77 of its 179 laid-on nodes more than 1 mm), 2.3 mm on Laurel's tights and 2.7 mm on the
+        /// synthetic chest beside a push (SnapPushTests), against the 1 mm EDGE-slay-ride-bust-clip-40 measured on its 8 mm
+        /// bump (see <see cref="LaidOnLiftTrace"/>). Snapped skin-copy cloth is never laid on (<see cref="Tuning.LaidOnSnapped"/>).
         /// The underbust lift and the knee standoff, which lift a face clear of the skin, leave such faces as they always
         /// did (<see cref="HeldAsAuthored"/>).</summary>
         public readonly bool[] LaidOn;
@@ -746,10 +748,11 @@ internal static partial class BodyRetarget
 
         /// <summary><see cref="Need"/> for face <paramref name="f"/> of <see cref="Faces"/>: a face authored through the skin
         /// is pushed only back to how deep it was authored. One with a <see cref="LaidOn"/> corner and no authored depth
-        /// takes <see cref="Need"/>'s standoff, the least authored depth of its corners: negative there, so its target is
-        /// its deepest laid-on corner's authored depth and no laid-on corner of it ends above its own (a face mixing
-        /// laid-on and ordinary corners included). Keep it so: a standoff that ignored the laid-on corners would carry
-        /// them out of the skin.</summary>
+        /// takes <see cref="Need"/>'s standoff, the least authored depth of its corners: negative there, so its push
+        /// target is its deepest laid-on corner's authored depth (a face mixing laid-on and ordinary corners included).
+        /// That is the target only, not where each corner ends: later passes can still carry laid-on corners above it
+        /// (see <see cref="LaidOn"/>). Keep it so: a standoff that ignored the laid-on corners would carry them out of
+        /// the skin.</summary>
         public (float Push, Vector3 Outward) NeedAt(int f, Vec3[] nodeDelta, float tolerance = 0f)
         {
             float held = AuthoredDepth[f];
@@ -1258,8 +1261,9 @@ internal static partial class BodyRetarget
     }
 
     /// <summary>
-    /// How far inside the made-on skin cloth may be authored and still count as laid on it (2 mm): the push-out holds such
-    /// a point to its own authored depth instead of leaving it out. Deeper is hidden structure, left as it always was.
+    /// How far inside the made-on skin cloth may be authored and still count as laid on it (2 mm): the push-out targets
+    /// such a point's own authored depth instead of leaving it out — unless the transfer snapped it (a skin copy, see
+    /// <see cref="FaceCheck.LaidOn"/>). Deeper is hidden structure, left as it always was.
     /// </summary>
     internal const float LaidOnDepth = 0.002f;
 

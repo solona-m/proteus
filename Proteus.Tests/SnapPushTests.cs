@@ -50,6 +50,8 @@ public class SnapPushTests(ITestOutputHelper output)
 
     [Fact]
     [Trait("Plan", "AC-snap-push-1")]
+    [Trait("Plan", "AC-laid-on-snapped-1")]
+    [Trait("Plan", "EDGE-laid-on-snapped-1")]
     [Trait("Speed", "Slow")]
     public void Skin_copy_cloth_onto_a_finer_body_has_no_skin_through_it()
     {
@@ -67,6 +69,7 @@ public class SnapPushTests(ITestOutputHelper output)
 
     [Fact]
     [Trait("Plan", "AC-snap-push-1")]
+    [Trait("Plan", "EDGE-laid-on-snapped-1")]
     [Trait("Speed", "Slow")]
     public void The_snap_itself_is_untouched()
     {
@@ -154,15 +157,23 @@ public class SnapPushTests(ITestOutputHelper output)
 
     private static readonly BodyRetarget.Tuning Held1528 = new(LaidOnSnapped: true);
 
+    /// <summary>How far below its authored depth laid-on cloth may end (mm): the push-out targets that depth, never deeper.</summary>
+    private const float SinkMostMm = 0.05f;
+
     /// <summary>A refit with what the held rules and the laid-on lift reported.</summary>
-    private static (Run Run, int Laid, int SnappedTucked, int LiftLaid, float WorstLiftMm) Traced(
+    private static (Run Run, int Laid, int SnappedTucked, int LiftLaid, float WorstLiftMm, float WorstSinkMm) Traced(
         byte[] garment, BodyRetarget.SlotPair pair, BodyRetarget.Tuning tuning)
     {
         int laid = 0, snappedTucked = 0, liftLaid = 0;
-        float worst = 0f;
+        float worst = 0f, sink = 0f;
         BodyRetarget.HeldTrace.Value = r => { laid += r.LaidOnNodes; snappedTucked += r.SnappedTucked; };
-        BodyRetarget.LaidOnLiftTrace.Value = l => { liftLaid += l.LaidOn; worst = MathF.Max(worst, l.WorstAboveAuthored); };
-        try { return (Refit(garment, pair, tuning), laid, snappedTucked, liftLaid, worst); }
+        BodyRetarget.LaidOnLiftTrace.Value = l =>
+        {
+            liftLaid += l.LaidOn;
+            worst = MathF.Max(worst, l.WorstAboveAuthored);
+            sink = MathF.Max(sink, l.WorstBelowAuthored);
+        };
+        try { return (Refit(garment, pair, tuning), laid, snappedTucked, liftLaid, worst, sink); }
         finally
         {
             BodyRetarget.HeldTrace.Value = null;
@@ -226,7 +237,9 @@ public class SnapPushTests(ITestOutputHelper output)
 
         Assert.True(now.Laid > 0, "the 0.5 mm band must still be laid on");
         Assert.True(now.SnappedTucked > 0, "the copy band must snap and meet the laid-on test");
-        Assert.True(held.Laid > now.Laid, "LaidOnSnapped holds the snapped band too");
+        // Exactly the snapped nodes leave the hold: none of the 0.5 mm band goes with them.
+        Assert.Equal(held.Laid - now.SnappedTucked, now.Laid);
+        Assert.True(now.WorstSinkMm <= SinkMostMm, $"laid-on cloth {now.WorstSinkMm:F3} mm below its authored depth");
     }
 
     /// <summary>The worst lift above its authored depth unsnapped laid-on cloth beside a push takes on the synthetic
@@ -246,10 +259,12 @@ public class SnapPushTests(ITestOutputHelper output)
         var pair = Pair(Body(0f, 0f, step: 2), Body(0f, 0f, step: 1), atlas: true);
 
         var now = Traced(garment, pair, new BodyRetarget.Tuning());
-        output.WriteLine($"laid on {now.LiftLaid}; worst lift {now.WorstLiftMm:F3} mm; snapped tucked {now.SnappedTucked}");
+        output.WriteLine($"laid on {now.LiftLaid}; worst lift {now.WorstLiftMm:F3} mm, sink {now.WorstSinkMm:F3} mm; " +
+                         $"snapped tucked {now.SnappedTucked}");
 
         Assert.True(now.LiftLaid > 0);
         Assert.Equal(0, now.SnappedTucked);
+        Assert.True(now.WorstSinkMm <= SinkMostMm, $"laid-on cloth {now.WorstSinkMm:F3} mm below its authored depth");
         Assert.True(now.WorstLiftMm <= UnsnappedLiftCeilingMm, $"worst lift {now.WorstLiftMm:F3} mm");
     }
 
@@ -267,12 +282,18 @@ public class SnapPushTests(ITestOutputHelper output)
 
         var held = Traced(garment, pair, Held1528);
         var now = Traced(garment, pair, new BodyRetarget.Tuning());
+        var heldOff = Refit(garment, pair, GenitalSwitchesTests.HeldOff(new BodyRetarget.Tuning()));
         output.WriteLine($"laid on {held.Laid} -> {now.Laid}; snapped tucked {now.SnappedTucked}; folded {held.Run.Folded} -> " +
-                         $"{now.Run.Folded}; skin through {held.Run.Outside} -> {now.Run.Outside}; worst lift {now.WorstLiftMm:F3} mm");
+                         $"{now.Run.Folded}; skin through {held.Run.Outside} -> {now.Run.Outside} (held rules off {heldOff.Outside}); " +
+                         $"worst lift {now.WorstLiftMm:F3} mm, sink {now.WorstSinkMm:F3} mm");
 
         Assert.True(now.SnappedTucked > 0, "the coinciding nodes must snap");
+        Assert.True(now.Laid > 0, "the nodes between must still be laid on");
+        Assert.Equal(held.Laid - now.SnappedTucked, now.Laid);
+        Assert.True(now.WorstSinkMm <= SinkMostMm, $"laid-on cloth {now.WorstSinkMm:F3} mm below its authored depth");
         Assert.True(now.Run.Folded <= held.Run.Folded, $"folded {held.Run.Folded} -> {now.Run.Folded}");
         Assert.True(now.Run.Outside <= held.Run.Outside, $"skin through {held.Run.Outside} -> {now.Run.Outside}");
+        Assert.True(now.Run.Outside <= heldOff.Outside, $"skin through {now.Run.Outside} against {heldOff.Outside} held rules off");
     }
 
     [Fact]

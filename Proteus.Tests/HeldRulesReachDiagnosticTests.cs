@@ -286,6 +286,7 @@ public class HeldRulesReachDiagnosticTests(ITestOutputHelper o)
             if (invNow > invWas) failures.Add($"{name}: inversions {invWas} -> {invNow}");
             if (skinNow > skinOff + SkinThroughSlack) failures.Add($"{name}: skin through {skinOff:F4} (held off) -> {skinNow:F4} cm²");
             if (now.Buried != was.Buried) failures.Add($"{name}: buried corners {was.Buried} -> {now.Buried}");
+            if (now.Rooted != was.Rooted) failures.Add($"{name}: rooted {was.Rooted} -> {now.Rooted}");
         }
         Assert.True(failures.Count == 0, string.Join("\n", failures));
     }
