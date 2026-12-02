@@ -187,6 +187,10 @@ internal static class LocalData
     /// (<c>before.json</c>: every file's SHA-256 and the brush record), for the one-shot check after.</summary>
     internal const string SlayRideBefore = "PROTEUS_SLAY_BEFORE";
 
+    /// <summary><c>PROTEUS_SLAY_PHASE4_BACKUP</c>: the folder the installed Slay Ride's listed models were backed up to before
+    /// they were replaced (each at its mod-relative path), for the one-shot check that each replacement measures better.</summary>
+    internal const string SlayRidePhase4Backup = "PROTEUS_SLAY_PHASE4_BACKUP";
+
     /// <summary>"LavaBod+" 2.2, installed: chest sizes in plain ("Sugar", <c>common/8</c>, on <c>j_mune</c>) and YAS
     /// ("Yiggle - Sugar", <c>common/36</c>, on <c>iv_c_mune</c>) versions, every option under the file-less "Omit"
     /// heading. Only ever read.</summary>
