@@ -206,6 +206,7 @@ public sealed class SlayRideNippleClipLocalTests(SlayRideNippleClipLocalTests.Ru
     [Trait("Plan", "AC-bodice-nipple-clip-2")]
     [Trait("Plan", "EDGE-bodice-nipple-clip-7")]
     [Trait("Plan", "EDGE-bodice-nipple-clip-8")]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-22")]
     public void The_bodice_stays_in_front_of_both_nipples(string size)
     {
         InputsAreTheMeasuredOnes();
