@@ -900,11 +900,11 @@ public sealed partial class AutoRefitWatcher : IDisposable
                 if (why == OwnRefitSource.Why.Edited)
                     log.Information("[Proteus] auto refit: {0} {1}: {2} changed its refit after it was made; undo {2} first, "
                                   + "then refit what is worn", slot, worn.GamePath, feature ?? "");
-                log.Information("[Proteus] auto refit: {0} {1} draws its refit ({2}); left as it is ({3}{4}); traced in {5} ms",
-                                slot, worn.GamePath, worn.Rel, OwnRefitSource.Code(why), feature == null ? "" : ": " + feature, traceMs);
+                log.Information("[Proteus] auto refit: {0} {1} draws its refit ({2}); left as it is ({3}); traced in {4} ms",
+                                slot, worn.GamePath, worn.Rel, OwnRefitSource.Code(why) + (feature == null ? "" : ": " + feature), traceMs);
                 return "skipped:OwnRefit:" + OwnRefitSource.Code(why);
             }
-            log.Information("[Proteus] auto refit: {0} {1} draws its refit \"{2}\" ({3}); remaking it from the author's {4} ({5}); "
+            log.Information("[Proteus] auto refit: {0} {1} draws its refit {2} ({3}); remaking it from the author's {4} ({5}); "
                           + "traced in {6} ms", slot, worn.GamePath, src.OwnOption, worn.Rel, src.AuthorOption ?? "default data",
                             src.Rel, traceMs);
             remake = AutoRefitDecisions.Remake.From(src, worn.Rel);
@@ -1995,7 +1995,7 @@ public sealed partial class AutoRefitWatcher : IDisposable
         // option names carry only the target, so Cropped's refit would otherwise put Long's back on.
         if (r.Forced && r.ModRoot != null && !SameGarment(RecordedEntry(root, group, option, savePath), r.Worn.Rel, r.Forced))
         {
-            log.Information("[Proteus] auto refit: {0}: \"{1}\" was made from another of the author's files; making it again",
+            log.Information("[Proteus] auto refit: {0}: {1} was made from another of the author's files; making it again",
                             item, option);
             return false;
         }
@@ -2717,7 +2717,7 @@ public sealed partial class AutoRefitWatcher : IDisposable
             && on.Contains(remake.OwnOption, StringComparer.OrdinalIgnoreCase));
         if (!stillTicked)
         {
-            log.Information("[Proteus] auto refit: {0}: \"{1}\" is no longer ticked in {2}; left as chosen", item, remake.OwnOption,
+            log.Information("[Proteus] auto refit: {0}: {1} is no longer ticked in {2}; left as chosen", item, remake.OwnOption,
                             remake.Group);
             Outcome(r, onTarget: false, null);
             return true;
@@ -2732,7 +2732,7 @@ public sealed partial class AutoRefitWatcher : IDisposable
                                       item, failed));
                 return true;
             }
-            log.Information("[Proteus] auto refit: {0}: \"{1}\" switched back to the author's {2} in {3}: {4}", item,
+            log.Information("[Proteus] auto refit: {0}: {1} switched back to the author's {2} in {3}: {4}", item,
                             remake.OwnOption, string.Join(", ", sb.Options), sb.Group, why);
         }
         Outcome(r, onTarget: true, null, r.Worn.Rel);
