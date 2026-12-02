@@ -101,5 +101,20 @@ public sealed partial class AutoRefitWatcher
         }
         return outcomes;
     }
+
+    /// <summary>
+    /// "Undo for what I'm wearing" for the pieces worn from one mod alone — the test harness's (<c>AutoRefitUndoJob</c>,
+    /// #122): <see cref="UndoWorn(string?)"/> filtered to that mod, its slots alone cancelled. Refuses a mod Proteus made
+    /// (game gear): the undo deletes such a mod once it is empty, which this route never does. Framework thread.
+    /// </summary>
+    /// <returns>False when the undo could not start: auto refit busy or undoing, or a mod Proteus made.</returns>
+    internal bool RunUndoFor(string modRoot)
+    {
+        var activity = Activity();
+        if (disposed || current.Busy || activity.Running || activity.Queued > 0 || activity.Undoing) return false;
+        if (RefitModService.IsMadeByProteus(modRoot)) return false;
+        UndoWorn(Path.GetFileName(modRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)));
+        return true;
+    }
 }
 #endif

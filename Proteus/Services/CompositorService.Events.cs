@@ -604,6 +604,8 @@ public partial class CompositorService
         // the redraws, so the idle I/O numbers show one read per redraw.
         Io?.Count(IoCounters.Redraws);
         Io?.Count(IoCounters.RedrawTreeReads);
+        // The walk's read time, before the read (framework thread already): see NoteAccessoryWalk.
+        long walkReadAt = Environment.TickCount64;
         var (modelPaths, snapshot) = penumbra.GetActivePlayerResourcePaths();
         bool equipChanged = false;
         bool modelWalkOk = false;   // a draw object we actually read — see the carrier reconcile below
@@ -630,7 +632,7 @@ public partial class CompositorService
                 var headGear = HeadGearModelsFromModels(modelPaths, InvisibleGlasses.FacewearModelSets(Plugin.DataManager));
                 _equippedPartModels = equipped;
                 _equippedAccessoryModels = accessories;
-                NoteAccessoryWalk();
+                NoteAccessoryWalk(walkReadAt);
                 _equippedMetModels = metModels;
                 _equippedHeadModels = headGear;
                 _bareBodyModels = bare;

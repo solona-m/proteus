@@ -38,6 +38,10 @@ internal static class BodyRetargetWriter
            && rel.Replace('\\', '/').TrimStart('/')
                  .StartsWith(Subfolder + "/", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Whether <paramref name="rel"/> is a file this writer made (under <see cref="Subfolder"/>), never the
+    /// author's.</summary>
+    internal static bool IsOwnFile(string rel) => Ours(rel);
+
     /// <summary>
     /// Which option of <paramref name="group"/> publishes <paramref name="modelRel"/> — the option a refit of that
     /// model was cut from, whose other files it therefore has to carry. Null when the model comes from anywhere else:
@@ -178,6 +182,14 @@ internal static class BodyRetargetWriter
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? Seam { get; set; }
+
+        /// <summary>
+        /// The author's file the refit was cut from, inside the mod (safe relative, forward slashes) — what a forced refit
+        /// of a worn own refit is remade from (#122). Null when unknown, and for every entry written before; left out of
+        /// the file then.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? GarmentRel { get; set; }
     }
 
     /// <summary>Where a refit came from and went, as an entry records it (see <see cref="Entry.SourceDir"/>).</summary>
@@ -185,8 +197,11 @@ internal static class BodyRetargetWriter
     /// <param name="TargetBodies">The body each of those went onto, when not all one (see
     /// <see cref="Entry.TargetBodies"/>); null for one.</param>
     /// <param name="Seam">The seam held (see <see cref="Entry.Seam"/>); null for none.</param>
+    /// <param name="GarmentRel">The author's file the refit was cut from (see <see cref="Entry.GarmentRel"/>); null when
+    /// unknown.</param>
     internal sealed record Provenance(string SourceDir, string SourceRel, IReadOnlyDictionary<string, string> Targets,
-                                      IReadOnlyDictionary<string, string>? TargetBodies = null, string? Seam = null);
+                                      IReadOnlyDictionary<string, string>? TargetBodies = null, string? Seam = null,
+                                      string? GarmentRel = null);
 
     /// <param name="Group">The group written.</param>
     /// <param name="Option">The option added.</param>
@@ -1049,8 +1064,24 @@ internal static class BodyRetargetWriter
                 : new Dictionary<string, string>(provenance.TargetBodies, StringComparer.Ordinal),
             Layers = layers == null ? null : new Dictionary<string, string>(layers, StringComparer.Ordinal),
             Seam = provenance?.Seam,
+            GarmentRel = SafeGarmentRel(provenance?.GarmentRel),
         });
         SaveRecord(modRoot, record);
+    }
+
+    /// <summary>
+    /// The author's file a refit was cut from, as the record keeps it (#122): forward slashes, and only when it is a safe
+    /// relative path inside the mod (a rooted one is refused, not trimmed) — the record travels with exports, so an absolute path (an account
+    /// name) or one climbing out is never written. Null otherwise, said in the log.
+    /// </summary>
+    internal static string? SafeGarmentRel(string? rel)
+    {
+        if (rel is not { Length: > 0 }) return null;
+        string norm = rel.Replace('\\', '/');
+        if (norm.StartsWith('/') || (norm.Length > 1 && norm[1] == ':')) norm = "";   // rooted or a drive: never relative
+        if (norm.Length > 0 && ModPath.IsSafeRel(norm)) return norm;
+        Plugin.Log?.Warning("[Proteus] retarget: the garment's file was not recorded: not a path inside the mod");
+        return null;
     }
 
     /// <summary>
@@ -1093,6 +1124,7 @@ internal static class BodyRetargetWriter
                     : new Dictionary<string, string>(e.TargetBodies, StringComparer.Ordinal),
                 Layers = e.Layers == null ? null : new Dictionary<string, string>(e.Layers, StringComparer.Ordinal),
                 Seam = e.Seam,
+                GarmentRel = e.GarmentRel,
             });
         }
         SaveRecord(modRoot, record);

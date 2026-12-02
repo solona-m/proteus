@@ -100,10 +100,10 @@ public class CarrierDecisionsTests
     [Trait("Plan", "EDGE-stutter-fixes-39")]
     public void ConfirmationOlderThanTheLastRedrawDoesNotCount()
     {
-        Assert.True(ConfirmationCounts(confirmedAtTick: 300, lastAskTick: 100, lastRedrawTick: 200));
-        Assert.False(ConfirmationCounts(confirmedAtTick: 300, lastAskTick: 100, lastRedrawTick: 400));   // zone change after it
-        Assert.False(ConfirmationCounts(confirmedAtTick: 300, lastAskTick: 500, lastRedrawTick: 0));     // asked again after it
-        Assert.False(ConfirmationCounts(confirmedAtTick: 300, lastAskTick: 300, lastRedrawTick: 0));     // equal: not newer
+        Assert.True(ConfirmationCounts(confirmedAtTick: 300, lastAskTick: 100, lastRedrawTick: 200, undrawnSeenTick: 0));
+        Assert.False(ConfirmationCounts(confirmedAtTick: 300, lastAskTick: 100, lastRedrawTick: 400, undrawnSeenTick: 0));   // zone change after it
+        Assert.False(ConfirmationCounts(confirmedAtTick: 300, lastAskTick: 500, lastRedrawTick: 0, undrawnSeenTick: 0));     // asked again after it
+        Assert.False(ConfirmationCounts(confirmedAtTick: 300, lastAskTick: 300, lastRedrawTick: 0, undrawnSeenTick: 0));     // equal: not newer
         // Not counted, a fresh empty walk decides: ask.
         Assert.Equal(EquipAction.Equip, Ask(probeConfirmed: false, walkFresh: true, asks: 0).Action);
     }
