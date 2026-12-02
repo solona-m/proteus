@@ -21,6 +21,7 @@ public class HeldRulesReachDiagnosticTests(ITestOutputHelper o)
     private const string Neolithe = LocalData.Mods + ":Neolithe [ALL IN ONE]";
     private const string NeolitheChest = Neolithe + "/DEFAULT CHEST - SmallClothes";
     private const string NeolitheExtra = Neolithe + "/EXTRA CHEST BUFF - SmallClothes";
+    private const string NeolitheLegs = Neolithe + "/DEFAULT LEGS - SmallClothes";
 
     /// <summary>Garments whose rooted pieces have been examined (Slay Ride's fur cards: SlayRideFaceTraceDiagnosticTests;
     /// Acacia's: the layered gate). Every other case must have none.</summary>
@@ -46,21 +47,23 @@ public class HeldRulesReachDiagnosticTests(ITestOutputHelper o)
     /// <summary>Each moved golden case, rules on then off.</summary>
     private IEnumerable<(Outcome On, Outcome Off)> MovedGoldens()
     {
-        // GoldenTests.Retarget_output_matches_baseline: Neolithe's chest body as the garment.
-        foreach (var (name, source, target) in new[]
+        // GoldenTests.Retarget_output_matches_baseline, every case: Neolithe's own chest and legs bodies as the garments.
+        foreach (var (name, garmentNeed, slot, source, target) in new[]
                  {
-                     ("chest/XS-to-L", NeolitheChest + "/SFW XS.mdl", NeolitheChest + "/SFW L.mdl"),
-                     ("chest/default-to-buff", NeolitheChest + "/SFW M.mdl", NeolitheExtra + "/SFW M.mdl"),
+                     ("chest/XS-to-L", NeolitheChest + "/SFW M.mdl", "_top", NeolitheChest + "/SFW XS.mdl", NeolitheChest + "/SFW L.mdl"),
+                     ("chest/default-to-buff", NeolitheChest + "/SFW M.mdl", "_top", NeolitheChest + "/SFW M.mdl", NeolitheExtra + "/SFW M.mdl"),
+                     ("legs/small-to-large", NeolitheLegs + "/GEN B Medium.mdl", "_dwn", NeolitheLegs + "/SFW Small.mdl", NeolitheLegs + "/SFW Large.mdl"),
+                     ("legs/sfw-to-gen-c", NeolitheLegs + "/SFW Medium.mdl", "_dwn", NeolitheLegs + "/SFW Medium.mdl", NeolitheLegs + "/GEN C Large.mdl"),
                  })
         {
-            var garmentBytes = File.ReadAllBytes(LocalData.Path(NeolitheChest + "/SFW M.mdl"));
+            var garmentBytes = File.ReadAllBytes(LocalData.Path(garmentNeed));
             var sourceBytes = File.ReadAllBytes(LocalData.Path(source));
             var targetBytes = File.ReadAllBytes(LocalData.Path(target));
             var garment = ModelPartReader.Read(garmentBytes)!;
             var targetModel = ModelPartReader.Read(targetBytes)!;
             Assert.True(BodyCorrespondence.TryBuild(ModelPartReader.Read(sourceBytes)!, TestMeshes.Uv(sourceBytes), targetModel,
-                                                    TestMeshes.Uv(targetBytes), "_top", out var built, out string refusal), refusal);
-            BodyRetarget.Planned Plan() => BodyRetarget.Plan(garment, garmentBytes, [new BodyRetarget.SlotPair("_top", built!, targetModel)], "_top");
+                                                    TestMeshes.Uv(targetBytes), slot, out var built, out string refusal), refusal);
+            BodyRetarget.Planned Plan() => BodyRetarget.Plan(garment, garmentBytes, [new BodyRetarget.SlotPair(slot, built!, targetModel)], slot);
             yield return (Run("golden " + name, garment, Plan, false), Run("golden " + name, garment, Plan, true));
         }
 
@@ -122,21 +125,22 @@ public class HeldRulesReachDiagnosticTests(ITestOutputHelper o)
     /// <summary>The golden cases a rooted piece turned up in, each as a plan run under the knobs in force.</summary>
     private static IEnumerable<(string Name, ModelParts Original, Func<BodyRetarget.Planned> Plan)> RootedGoldens()
     {
-        foreach (var (name, source, target) in new[]
+        foreach (var (name, garmentNeed, slot, source, target) in new[]
                  {
-                     ("chest/XS-to-L", NeolitheChest + "/SFW XS.mdl", NeolitheChest + "/SFW L.mdl"),
-                     ("chest/default-to-buff", NeolitheChest + "/SFW M.mdl", NeolitheExtra + "/SFW M.mdl"),
+                     ("chest/XS-to-L", NeolitheChest + "/SFW M.mdl", "_top", NeolitheChest + "/SFW XS.mdl", NeolitheChest + "/SFW L.mdl"),
+                     ("chest/default-to-buff", NeolitheChest + "/SFW M.mdl", "_top", NeolitheChest + "/SFW M.mdl", NeolitheExtra + "/SFW M.mdl"),
+                     ("legs/small-to-large", NeolitheLegs + "/GEN B Medium.mdl", "_dwn", NeolitheLegs + "/SFW Small.mdl", NeolitheLegs + "/SFW Large.mdl"),
                  })
         {
-            var garmentBytes = File.ReadAllBytes(LocalData.Path(NeolitheChest + "/SFW M.mdl"));
+            var garmentBytes = File.ReadAllBytes(LocalData.Path(garmentNeed));
             var sourceBytes = File.ReadAllBytes(LocalData.Path(source));
             var targetBytes = File.ReadAllBytes(LocalData.Path(target));
             var garment = ModelPartReader.Read(garmentBytes)!;
             var targetModel = ModelPartReader.Read(targetBytes)!;
             Assert.True(BodyCorrespondence.TryBuild(ModelPartReader.Read(sourceBytes)!, TestMeshes.Uv(sourceBytes), targetModel,
-                                                    TestMeshes.Uv(targetBytes), "_top", out var built, out string refusal), refusal);
+                                                    TestMeshes.Uv(targetBytes), slot, out var built, out string refusal), refusal);
             yield return ("golden " + name, garment,
-                          () => BodyRetarget.Plan(garment, garmentBytes, [new BodyRetarget.SlotPair("_top", built!, targetModel)], "_top"));
+                          () => BodyRetarget.Plan(garment, garmentBytes, [new BodyRetarget.SlotPair(slot, built!, targetModel)], slot));
         }
         var (bytes, _, _, pair, _) = SkinTuckGoldenTests.SetupCore("Neo-Ishgardian Top of Maiming",
                                                                    "neobelly chest - smallclothes/sfw m.mdl", _ => { });
