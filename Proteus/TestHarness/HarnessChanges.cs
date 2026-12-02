@@ -364,6 +364,35 @@ internal sealed partial class HarnessChanges(IHarnessGame game, SessionNames nam
         });
     }
 
+    /// <summary>
+    /// Take Proteus's own invisible carrier off <paramref name="slot"/> in place (Glamourer's Nothing, Once, no redraw),
+    /// once <see cref="Gate"/> passed: what an outside slot change does, so QA can watch Proteus put its carrier back.
+    /// Only a slot holding the carrier Proteus RECORDED there, by the item of the same Glamourer read. Records nothing
+    /// and leaves Proteus's record standing: the piece is Proteus's, and putting it back is the behaviour under test.
+    /// </summary>
+    public ChangeResult CarrierOff(string slot)
+    {
+        if (!game.PlayerPresent()) return ChangeResult.Fail(409, "not-logged-in", "there is no character to change");
+        if (game.GearNow() is not { } before || !before.TryGetValue(slot, out var prev))
+            return ChangeResult.Fail(503, "glamourer-unavailable", $"Glamourer's state has no readable {slot} slot");
+        // The record and the worn item of this same read are the proof — not CarrierSlots(), which filters through the held
+        // walk and drops a carrier equipped since it (QA: carrierOff refused a carrier that was on, in the bug's own state).
+        if (game.RecordedCarrierItemId(slot) is not { } ours || prev.Item != ours)
+            return ChangeResult.Fail(409, "no-carrier", $"{slot} does not hold the carrier Proteus recorded there");
+        var ec = game.SetGear(slot, 0, 0, 0);
+        if (ec != null) return ChangeResult.Fail(409, "glamourer-refused", $"Glamourer refused the change: {ec}");
+
+        Worn? readBack = game.GearNow() is { } after && after.TryGetValue(slot, out var worn) ? worn : null;
+        log?.Information("[Proteus] test harness: took Proteus's carrier off {0} in place (worn {1}, was {2})",
+                         slot, readBack?.Item.ToString() ?? "unread", prev.Item);
+        return ChangeResult.Ok(new Dictionary<string, object?>
+        {
+            ["slot"] = slot, ["carrierOff"] = true, ["sent"] = 0UL, ["item"] = readBack?.Item,
+            ["previous"] = WornJson(prev), ["readBack"] = readBack != null ? null : false,
+            ["nothing"] = false,   // every equip answer carries it
+        });
+    }
+
     /// <summary>Some slot was emptied this session: put-back must wait for the compositor (see the put-back route).</summary>
     public bool HasNothingRecord => gear.Values.Any(g => g.Nothing);
 

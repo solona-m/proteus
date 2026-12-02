@@ -55,7 +55,9 @@ public partial class CompositorService
     private long _accessoryWalkTick;
 
     /// <summary>Stamp the accessory walk; called wherever <see cref="_equippedAccessoryModels"/> is assigned.</summary>
-    private void NoteAccessoryWalk() => Interlocked.Exchange(ref _accessoryWalkTick, Environment.TickCount64);
+    /// <remarks>Stamped with the time the walk was READ (taken inside the framework call, before the read), not applied:
+    /// a walk read before a drawn-check confirmation must never pass as newer than it.</remarks>
+    private void NoteAccessoryWalk(long readAtTick) => Interlocked.Exchange(ref _accessoryWalkTick, readAtTick);
 
     /// <summary>The newest ring-carrier ask on any slot (for the drawn check's "equipped just now" deferral).</summary>
     private long LastRingAskTick
@@ -187,7 +189,12 @@ public partial class CompositorService
         if (!_carrierRetry.Fire(generation, out var slots)) return;   // superseded by an earlier deadline
         try
         {
-            if (_disposed || !config.PluginEnabled || !_secondSkinActive) return;
+            if (_disposed || !config.PluginEnabled || !_secondSkinActive)
+            {
+                log.Debug("[Proteus] carrier retry for {0} skipped — {1}", string.Join(",", slots),
+                    _disposed ? "disposed" : !config.PluginEnabled ? "plugin disabled" : "no second skin active");
+                return;
+            }
             // A composite in flight runs its own reconcile first, with fresher arguments; come back after it, re-armed.
             if (Volatile.Read(ref _compositesInFlight) > 0)
             {
@@ -680,25 +687,79 @@ public partial class CompositorService
     {
         if (InvisibleRing.ResolveFor(Plugin.DataManager, log, ringSlot) is not { } r) return;
         long epoch = Interlocked.Read(ref _hostDecisionEpoch);
+        bool rewalked = false;   // at most one framework walk per reconcile
 
         for (int pass = 0; pass < 2; pass++)
         {
             long now = Environment.TickCount64;
             long lastAsk = _carrierAsks.LastAskTick(ringSlot);
+            // The tick before the map. Not airtight: a settled sample read earlier can be applied after the redraw hook's
+            // newer walk, pairing a newer tick with an older map for a moment — at worst one ask, still bounded by
+            // AskCap, the cooldown and the guarded write (which refuses a real piece).
+            long walkTick = Interlocked.Read(ref _accessoryWalkTick);
             // Players wear these by choice: an invisible piece of that set already in the slot is not claimed.
             bool walkShowsOurs = IsOurRingWorn(ringSlot, r.ModelSet);
-            bool walkFresh = Interlocked.Read(ref _accessoryWalkTick) > lastAsk + CarrierDecisions.SettleMs;
-            var d = CarrierDecisions.Equip(walkShowsOurs, walkFresh, ShellConfirmedSince(lastAsk),
-                                           AccessorySnapshotKnown, RingModel(ringSlot) != null && !walkShowsOurs,
+            bool walkFresh = walkTick > lastAsk + CarrierDecisions.SettleMs;
+            var ev = WeighCarrierEvidence(ringSlot, lastAsk, walkTick, walkShowsOurs);
+
+            // Only a newer drawn-check read beats a walk that shows our piece: one read can catch a passing gap, so walk
+            // once more first. At most once per reconcile (pass 0); a failed re-walk goes on with what is weighed.
+            if (ev.RewalkFirst && pass == 0)
+            {
+                if (_carrierRewalkLogged.TryGetValue(ringSlot, out var seen) is false || seen != ev.AtTick)
+                {
+                    _carrierRewalkLogged[ringSlot] = ev.AtTick;
+                    log.Debug("[Proteus] invisible carrier: {0} — drawn-check read at {1} saw the host gone after the walk "
+                            + "at {2} that shows our piece — re-walking before asking", ringSlot, ev.AtTick, walkTick);
+                }
+                rewalked = true;
+                if (RefreshEquippedModels()) continue;
+            }
+
+            // Raw walk for "occupied": our own piece is never another's.
+            bool occupied = RingModel(ringSlot) != null && !walkShowsOurs;
+            var d = CarrierDecisions.Equip(ev.WalkShowsOurs, walkFresh, ev.ProbeConfirmed,
+                                           AccessorySnapshotKnown, occupied,
                                            _carrierCooldowns.LeftMs(ringSlot, now, RingInjectCooldownMs),
                                            _carrierAsks.Count(ringSlot, epoch));
+            if (!occupied) _carrierOccupiedLogged.TryRemove(ringSlot, out _);
+            if (ev.Overridden && d.Action != CarrierDecisions.EquipAction.None
+                && (_carrierOverrideLogged.TryGetValue(ringSlot, out var key) is false || key != ev.KeyTick))
+            {
+                _carrierOverrideLogged[ringSlot] = ev.KeyTick;
+                log.Debug("[Proteus] invisible carrier: {0} — {1} — not trusting the {2}", ringSlot,
+                    ev.By == CarrierDecisions.CarrierEvidence.DrawnCheck
+                        ? $"drawn-check read at {ev.AtTick} saw the host gone"
+                        : $"walk read at {ev.AtTick} newer than the confirmation at {Interlocked.Read(ref _shellConfirmedDrawnAtTick)}",
+                    walkShowsOurs ? "walk showing our piece" : "confirmation");
+            }
             switch (d.Action)
             {
                 case CarrierDecisions.EquipAction.None:
-                    if (d.Drawn) { _carrierAsks.Reset(ringSlot); _carrierGaveUpLogged.TryRemove(ringSlot, out _); }
+                    if (d.Drawn)
+                    {
+                        _carrierAsks.Reset(ringSlot);
+                        _carrierGaveUpLogged.TryRemove(ringSlot, out _);
+                        // Drawn on the confirmation's word alone, the walk not showing our piece: say so (once per
+                        // confirmation) — a user's log had this veto silently refuse every re-ask.
+                        if (!ev.WalkShowsOurs && (_carrierConfirmTrustLogged.TryGetValue(ringSlot, out var conf) is false
+                                                  || conf != Interlocked.Read(ref _shellConfirmedDrawnAtTick)))
+                        {
+                            _carrierConfirmTrustLogged[ringSlot] = Interlocked.Read(ref _shellConfirmedDrawnAtTick);
+                            log.Debug("[Proteus] invisible carrier: {0} not asked — the drawn check confirmed the shell drawn "
+                                    + "after the last walk and no newer read says otherwise", ringSlot);
+                        }
+                    }
                     else if (!AccessorySnapshotKnown)
                         log.Debug("[Proteus] invisible carrier: no accessory snapshot yet — not equipping into {0} until "
                                 + "a walk confirms it is empty", ringSlot);
+                    else if (occupied && RingModel(ringSlot) is { } other
+                             && (_carrierOccupiedLogged.TryGetValue(ringSlot, out var was) is false || was != other))
+                    {
+                        _carrierOccupiedLogged[ringSlot] = other;
+                        log.Information("[Proteus] invisible carrier: {0} holds {1}, which is not Proteus's — not equipping "
+                                      + "over it; what Proteus hosts there shows once it is taken off", ringSlot, other);
+                    }
                     return;
                 case CarrierDecisions.EquipAction.GaveUp:
                     if (_carrierGaveUpLogged.TryAdd(ringSlot, 0))
@@ -707,19 +768,46 @@ public partial class CompositorService
                     return;
                 case CarrierDecisions.EquipAction.RewalkFirst:
                     // The held walk predates the last ask's load: look again (a framework-thread resource walk) once.
-                    if (pass == 0 && RefreshEquippedModels()) continue;
+                    // Never a second walk in one reconcile (the evidence re-walk above may have tried already).
+                    if (pass == 0 && !rewalked && RefreshEquippedModels()) continue;
+                    log.Debug("[Proteus] invisible carrier: {0} — the walk still predates the last ask; not asking now "
+                            + "(the retry or the next composite looks again)", ringSlot);
                     return;
                 case CarrierDecisions.EquipAction.RetryAfter:
+                    // Once per ask: a log cut off inside the cooldown must not read as "carrier off, then nothing".
+                    if (_carrierDeferLogged.TryGetValue(ringSlot, out var deferredFor) is false || deferredFor != lastAsk)
+                    {
+                        _carrierDeferLogged[ringSlot] = lastAsk;
+                        log.Debug("[Proteus] invisible carrier: {0} not drawn — inside the ask cooldown, retrying in {1}ms",
+                                  ringSlot, d.RetryMs);
+                    }
                     ScheduleCarrierRetry(d.RetryMs, ringSlot);
                     return;
             }
 
             // Equip. Counted atomically first: two reconciles can race on one slot.
-            if (!_carrierAsks.TryBeginAsk(ringSlot, epoch, CarrierDecisions.AskCap, now)) return;
+            if (!_carrierAsks.TryBeginAsk(ringSlot, epoch, CarrierDecisions.AskCap, now))
+            {
+                log.Debug("[Proteus] invisible carrier: {0} — another reconcile took this ask", ringSlot);
+                return;
+            }
             // The cooldown starts at the attempt, whatever it returns: a slot another plugin has locked refuses every
             // equip, and is then asked at most once per window instead of on every redraw (kept on SlotHeld too).
             _carrierCooldowns.Charge(ringSlot, now);
-            var outcome = EquipCarrierOnFramework(r.ItemId, ringSlot);
+            // An overridden verdict: what Glamourer held there, read inside the guarded write (the one framework visit
+            // that also refuses a real piece), so a log tells "came off" from "on but not drawn".
+            ulong? heldBefore = null;
+            var outcome = EquipCarrierOnFramework(r.ItemId, ringSlot, ev.Overridden ? held => heldBefore = held : null);
+            if (ev.Overridden && outcome.Result == CarrierWrites.EquipResult.Written)
+                log.Information("[Proteus] invisible carrier: {0} — {1}", ringSlot,
+                    CarrierDecisions.NoteGlamourerSlot(heldBefore, r.ItemId) switch
+                    {
+                        CarrierDecisions.GlamourerSlotNote.CarrierOff => "carrier was off — asked",
+                        CarrierDecisions.GlamourerSlotNote.StillOnNotDrawn
+                            => "carrier still on in Glamourer but not drawn — asked anyway (bounded by AskCap)",
+                        CarrierDecisions.GlamourerSlotNote.AnotherPiece => $"Glamourer held item #{heldBefore} — asked",
+                        _ => "Glamourer state unreadable — asked",
+                    });
             if (outcome.Result == CarrierWrites.EquipResult.SlotHeld)
             {
                 // A real piece is there that the walk read as empty or stale (#145, #160): never written over. Not an ask.
@@ -749,16 +837,54 @@ public partial class CompositorService
     }
 
     /// <summary>
-    /// The drawn check confirmed the current shell after <paramref name="lastAskTick"/> and after the last observed
-    /// redraw. A confirmation from before a game redraw (a zone change reverts carriers) no longer counts.
+    /// One carrier slot's evidence, weighed (<see cref="CarrierDecisions.Weigh"/>): the drawn check's confirmation of the
+    /// current shell counts only when newer than the slot's last ask, the last observed redraw (a zone change reverts
+    /// carriers) and the newest read that saw the slot without our piece — a walk, or the drawn check's own read. A
+    /// carrier taken off in place (no redraw) used to leave the confirmation standing and every re-ask refused.
     /// </summary>
-    private bool ShellConfirmedSince(long lastAskTick)
+    private CarrierDecisions.CarrierEvidenceView WeighCarrierEvidence(string slot, long lastAskTick, long walkTick,
+                                                                      bool walkShowsOurs)
     {
         var probe = _shellDrawnCheck;
-        if (probe == null || _shellConfirmedDrawnKey is not { } key) return false;
-        if (!string.Equals(key, ShellProbeKey(probe), StringComparison.Ordinal)) return false;
-        return CarrierDecisions.ConfirmationCounts(Interlocked.Read(ref _shellConfirmedDrawnAtTick), lastAskTick,
-                                                   Interlocked.Read(ref _lastObservedRedrawTick));
+        bool current = probe != null && _shellConfirmedDrawnKey is { } key
+                    && string.Equals(key, ShellProbeKey(probe), StringComparison.Ordinal);
+        return CarrierDecisions.Weigh(walkShowsOurs, AccessorySnapshotKnown, walkTick,
+                                      _carrierUndrawnSeenAt.GetValueOrDefault(slot), current,
+                                      Interlocked.Read(ref _shellConfirmedDrawnAtTick), lastAskTick,
+                                      Interlocked.Read(ref _lastObservedRedrawTick));
+    }
+
+    /// <summary>Per carrier slot: the read time of the drawn check's last real read that saw its published host undrawn.</summary>
+    private readonly ConcurrentDictionary<string, long> _carrierUndrawnSeenAt = new(StringComparer.OrdinalIgnoreCase);
+
+    // Dedup for the carrier lines above: keyed per slot by the tick (or model) that line was last logged for.
+    private readonly ConcurrentDictionary<string, long> _carrierOverrideLogged = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, long> _carrierConfirmTrustLogged = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, long> _carrierRewalkLogged = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, long> _carrierDeferLogged = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, string> _carrierOccupiedLogged = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Each carrier slot's model set, from <see cref="InvisibleRing.ResolveFor"/> (memoised); slots with no
+    /// carrier item are left out.</summary>
+    private IReadOnlyDictionary<string, int> CarrierSetBySlot()
+    {
+        var sets = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (slot, _, _) in InvisibleRing.CarrierSlots)
+            if (InvisibleRing.ResolveFor(Plugin.DataManager, log, slot) is { } r) sets[slot] = r.ModelSet;
+        return sets;
+    }
+
+    /// <summary>
+    /// The drawn check's read (taken at <paramref name="readAtTick"/>) draws no carrier model in a slot the shell published
+    /// a carrier host for: stamp it, so an older confirmation stops vetoing that slot's ask. Any thread.
+    /// </summary>
+    private void NoteCarrierHostsUndrawn(ShellDrawnProbe expected, HashSet<string> models, long readAtTick,
+                                         IReadOnlyDictionary<string, int> setBySlot)
+    {
+        if (setBySlot.Count == 0) return;
+        foreach (var slot in CarrierDecisions.UndrawnCarrierHosts(expected.Models,
+                     DrawnModelPaths.EquippedAccessoryModelsFromModels(models), setBySlot))
+            _carrierUndrawnSeenAt.AddOrUpdate(slot, readAtTick, (_, old) => Math.Max(old, readAtTick));
     }
 
     /// <summary>
@@ -996,7 +1122,10 @@ public partial class CompositorService
     /// Equip our carrier, with the slot checked in the SAME framework tick as the write
     /// (<see cref="CarrierWrites.GuardedEquip"/>): gone, then held by a real piece, then the write.
     /// </summary>
-    private CarrierWrites.EquipOutcome EquipCarrierOnFramework(ulong itemId, string slot)
+    /// <param name="glamourerItemBefore">When set, told Glamourer's item in the slot as the guard read it (null when
+    /// unreadable), before any write.</param>
+    private CarrierWrites.EquipOutcome EquipCarrierOnFramework(ulong itemId, string slot,
+                                                               Action<ulong?>? glamourerItemBefore = null)
     {
         int claim = ExpectIndirectRedraw($"{slot} carrier on");
         try
@@ -1004,7 +1133,7 @@ public partial class CompositorService
             var outcome = CarrierWrites.GuardedEquip(
                 write => Plugin.Framework.RunOnFrameworkThread(write).GetAwaiter().GetResult(),
                 () => GoneAway("invisible carrier"),
-                () => SlotHeldKey(slot),
+                () => SlotHeldKey(slot, glamourerItemBefore),
                 () => glamourer.SetAccessory(itemId, slot));
             if (outcome.Result != CarrierWrites.EquipResult.Written) WithdrawIndirectRedraw(claim);
             return outcome;
@@ -1019,9 +1148,11 @@ public partial class CompositorService
 
     /// <summary>What holds <paramref name="slot"/> right now ("g:item" / "d:set"), or null when free or unknown. Already on
     /// the framework thread (called inside the write lambda): direct reads, no dispatch.</summary>
-    private string? SlotHeldKey(string slot)
+    private string? SlotHeldKey(string slot, Action<ulong?>? glamourerItem = null)
     {
         var h = CarrierDecisions.ReadHoldersSafely(GlamourerAccessoriesNow, DrawObjectAccessoriesNow);
+        if (glamourerItem != null)
+            glamourerItem(h.Glamourer != null && CarrierDecisions.EqdpOf(slot) is { } e && h.Glamourer.TryGetValue(e, out var g) ? g : null);
         if (CarrierDecisions.HeldReal(slot, h, IsEmperorItem) != true) return null;
         if (h.Glamourer != null && CarrierDecisions.EqdpOf(slot) is { } eqdp && h.Glamourer.TryGetValue(eqdp, out var id) && id is { } item)
             return "g:" + item;

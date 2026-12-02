@@ -22,6 +22,19 @@ public class HarnessDocsTests
         }
     }
 
+    /// <summary>The carrier-off option, its refusal and the rule that a redraw makes the repro invalid; the ADR's exception.</summary>
+    [Fact]
+    [Trait("Plan", "AC-carrier-stale-confirm-7")]
+    public void AdversarialQaDoc_CoversCarrierOff()
+    {
+        string doc = File.ReadAllText(Path.Combine(RepoRoot, "docs", "agent-rules", "adversarial-qa.md"));
+        foreach (var required in new[] { "\"carrierOff\":true", "no-carrier", "redraws.count", "the repro is invalid" })
+            Assert.True(doc.Contains(required, StringComparison.Ordinal), $"adversarial-qa.md must mention '{required}'");
+        string adr = File.ReadAllText(Path.Combine(RepoRoot, "docs", "adr", "0002-qa-harness-compile-out-and-threat-model.md"));
+        Assert.Contains("`carrierOff`", adr);
+        Assert.Contains("records nothing", adr);
+    }
+
     [Fact]
     [Trait("Plan", "EDGE-binding-reapply-37")]
     public void AdversarialQaDoc_CoversRequiredTopics()
