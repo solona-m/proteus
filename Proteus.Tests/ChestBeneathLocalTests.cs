@@ -46,16 +46,17 @@ public class ChestBeneathLocalTests(ITestOutputHelper output)
         var bodies = new[] { Body(FixPubes), Body(IvcsBibo), Body(Bibo), Body(Rue) }.ToList();
         var (_, skirt, bones) = Load(Geometric, Skirt);
         // "fix pubes" is a one-size copy of one of Bibo+'s legs. Since made-on-reading (#143) the skin's own pack is read
-        // whole and ties it, and the tie goes to the larger pack (Bibo+, AutoRefitDecisions.Prefer); the reading as the
-        // copy — what this test is about, a body with legs and no chest — is the one builds before it made.
+        // whole and ties it, and the tie goes to the larger pack (Bibo+, AutoRefitDecisions.Prefer) — but Bibo+ ranks its
+        // Small sizes Ambiguous, which can't be refitted from, so the reading as the copy (Guess) stands, as builds before
+        // it made (AutoRefitDecisions.KeepEarlier). That reading — a body with legs and no chest — is what this test is about.
         var whole = new List<string>();
-        var read = RefitCore.DetectSource(skirt, bones, "_dwn", Race, bodies, bodies[3].Dir, _ => true, whole.Add)!;
+        var pick = RefitCore.DetectSource(skirt, bones, "_dwn", Race, bodies, bodies[3].Dir, _ => true, whole.Add)!;
         whole.ForEach(output.WriteLine);
-        Assert.Equal("Bibo+", read.Dir);
-        Assert.Contains(whole, n => n.StartsWith("read whole", StringComparison.Ordinal) && n.Contains("Bibo+", StringComparison.Ordinal));
-        var pick = BodyRetarget.WithTuning(new BodyRetarget.Tuning(NoWholeRead: true),
-            () => RefitCore.DetectSource(skirt, bones, "_dwn", Race, bodies, bodies[3].Dir, _ => true)!);
         Assert.Equal("fix pubes", pick.Dir);
+        Assert.True(AutoRefitDecisions.Proceed(pick.Confidence), pick.Confidence.ToString());
+        Assert.Contains(whole, n => n.StartsWith("read whole, as", StringComparison.Ordinal) && n.Contains("Bibo+", StringComparison.Ordinal));
+        Assert.Contains(whole, n => n.StartsWith("read whole: Bibo+ / ", StringComparison.Ordinal)
+                                    && n.Contains("the reading before the whole read stands: fix pubes / ", StringComparison.Ordinal));
         var notes = new List<string>();
 
         var beneath = RefitCore.ChestBeneathOf(skirt, pick, Race, bodies, CatalogOf(bodies), notes.Add);
@@ -70,14 +71,6 @@ public class ChestBeneathLocalTests(ITestOutputHelper output)
         // [EDGE-outfit-fit-24] Asked again — the twin from what was found before, the gate from the geometry: the same.
         var again = RefitCore.ChestBeneathOf(skirt, pick, Race, bodies, CatalogOf(bodies));
         Assert.Equal(beneath, again);
-
-        // made-on-reading: read as Bibo+ itself, the skirt's legs are Bibo+'s "Type A - Small" and the chest beneath is
-        // the same one the route through the copy reached.
-        output.WriteLine($"whole read: made on {read.Dir} / {read.Option.Label} ({read.Confidence})");
-        Assert.Equal("Type A - Small", read.Option.Label);
-        var direct = RefitCore.ChestBeneathOf(skirt, read, Race, bodies, CatalogOf(bodies), output.WriteLine);
-        Assert.Equal(beneath.Dir, direct?.Dir);
-        Assert.Equal(beneath.Chest.Rel, direct!.Chest.Rel);
     }
 
     [LocalDataFact(Geometric, IvcsBibo, FixPubes, Rue)]
