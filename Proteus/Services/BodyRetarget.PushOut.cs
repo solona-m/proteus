@@ -539,7 +539,7 @@ internal static partial class BodyRetarget
         /// carry laid-on corners above their authored depth — measured on what is written at build 1529, up to 14.2 mm on
         /// Slay Ride (46-77 of its 179 laid-on nodes more than 1 mm), 2.3 mm on Laurel's tights and 2.7 mm on the
         /// synthetic chest beside a push (SnapPushTests), against the 1 mm EDGE-slay-ride-bust-clip-40 measured on its 8 mm
-        /// bump (see <see cref="LaidOnLiftTrace"/>). Snapped skin-copy cloth is never laid on (<see cref="Tuning.LaidOnSnapped"/>).
+        /// bump (see <see cref="LaidOnLiftTrace"/>; follow-up #189). Snapped skin-copy cloth is never laid on (<see cref="Tuning.LaidOnSnapped"/>).
         /// The underbust lift and the knee standoff, which lift a face clear of the skin, leave such faces as they always
         /// did (<see cref="HeldAsAuthored"/>).</summary>
         public readonly bool[] LaidOn;

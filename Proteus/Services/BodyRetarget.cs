@@ -1318,21 +1318,7 @@ internal static partial class BodyRetarget
 
         // For a diagnostic: how far the laid-on cloth ends above its authored depth, on what is written.
         if (LaidOnLiftTrace.Value is { } lift && faceCheck != null && drawn != null)
-        {
-            var off = SignedOff(drawn);
-            int laidOnCount = 0, over = 0;
-            float worst = 0f, sunk = 0f;
-            for (int n = 0; n < sets.NodeCount; n++)
-            {
-                if (!faceCheck.LaidOn[n]) continue;
-                laidOnCount++;
-                float mm = faceCheck.LiftAboveAuthored(n, nodeDelta, off) * 1000f;
-                worst = MathF.Max(worst, mm);
-                sunk = MathF.Max(sunk, -mm);
-                if (mm > 1f) over++;
-            }
-            lift(new LaidOnLift(laidOnCount, worst, over, sunk));
-        }
+            lift(MeasureLaidOnLift(sets, faceCheck, drawn, nodeDelta));
 
         int vc = garment.Positions.Length / 3;
         var vertDelta = new Vec3[vc];
@@ -1726,6 +1712,24 @@ internal static partial class BodyRetarget
         Array.Fill(fixedNode, true);
         foreach (int n in sets.AllNodes) fixedNode[n] = isSkin[n];
         return fixedNode;
+    }
+
+    /// <summary>What a solve left of its laid-on cloth (see <see cref="LaidOnLift"/>), for <see cref="LaidOnLiftTrace"/>.</summary>
+    private static LaidOnLift MeasureLaidOnLift(Sets sets, FaceCheck faceCheck, TargetBody drawn, Vec3[] nodeDelta)
+    {
+        var off = SignedOff(drawn);
+        int laidOnCount = 0, over = 0;
+        float worst = 0f, sunk = 0f;
+        for (int n = 0; n < sets.NodeCount; n++)
+        {
+            if (!faceCheck.LaidOn[n]) continue;
+            laidOnCount++;
+            float mm = faceCheck.LiftAboveAuthored(n, nodeDelta, off) * 1000f;
+            worst = MathF.Max(worst, mm);
+            sunk = MathF.Max(sunk, -mm);
+            if (mm > 1f) over++;
+        }
+        return new LaidOnLift(laidOnCount, worst, over, sunk);
     }
 
     /// <summary>How far outside <paramref name="drawn"/> a point is, along the normal of the skin it is deepest in;

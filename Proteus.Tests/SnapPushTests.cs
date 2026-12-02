@@ -212,12 +212,17 @@ public class SnapPushTests(ITestOutputHelper output)
     [Trait("Speed", "Slow")]
     public void Same_mesh_sizes_are_untouched_by_the_snapped_exclusion()
     {
-        // The same tessellation on both sides: snap-push stays off, snapped cloth never reaches the push-out, and the knob
-        // cannot matter.
+        // The same mesh on both sides (the identity correspondence): snap-push stays off, snapped cloth never reaches the
+        // push-out (no snapped node meets the laid-on test), and the knob cannot matter.
         var tucked = Garment(0f, 0f, BothCups, step: 2, offAt: _ => -Copy);
-        var pair = Pair(Body(0f, 0f, step: 2), Body(0f, 0f, step: 2), atlas: true);
+        var pair = Pair(Body(0f, 0f, step: 2), Body(0f, 0f, step: 2));
+        Assert.False(BodyRetarget.SnappedLandsElsewhere([pair], replaceSkin: true));
 
-        Assert.Equal(Refit(tucked, pair, Held1528).Model, Refit(tucked, pair, new BodyRetarget.Tuning()).Model);
+        var held = Traced(tucked, pair, Held1528);
+        var now = Traced(tucked, pair, new BodyRetarget.Tuning());
+        Assert.Equal(0, held.SnappedTucked);
+        Assert.Equal(0, now.SnappedTucked);
+        Assert.Equal(held.Run.Model, now.Run.Model);
     }
 
     [Fact]
@@ -243,8 +248,9 @@ public class SnapPushTests(ITestOutputHelper output)
     }
 
     /// <summary>The worst lift above its authored depth unsnapped laid-on cloth beside a push takes on the synthetic
-    /// chest, mm (Phase 0, laid-on-snapped): the known overshoot, filed as a follow-up; it must not grow.</summary>
-    private const float UnsnappedLiftCeilingMm = 2.74f;   // measured 2.734 mm at build 1529
+    /// chest, mm (Phase 0, laid-on-snapped): the known overshoot past the hold's 1 mm bar (EDGE-slay-ride-bust-clip-40),
+    /// filed as #189; it must not grow. Measured 2.734 mm at build 1529, rounded up to 0.1 mm.</summary>
+    private const float UnsnappedLiftCeilingMm = 2.8f;
 
     [Fact]
     [Trait("Plan", "AC-laid-on-snapped-6")]
