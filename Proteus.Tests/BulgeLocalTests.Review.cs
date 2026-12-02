@@ -14,10 +14,10 @@ namespace Proteus.Tests;
 /// <summary>The featureless bulge on real files, the review's owed cases (plan featureless-bulge).</summary>
 public partial class BulgeLocalTests
 {
-    private const string BiboTypeAM = LocalData.Mods + ":Bibo+/bottoms - small clothes/type a - medium/chara/equipment/e0000/model/c0201e0000_dwn.mdl";
+    internal const string BiboTypeAM = LocalData.Mods + ":Bibo+/bottoms - small clothes/type a - medium/chara/equipment/e0000/model/c0201e0000_dwn.mdl";
 
     /// <summary>A women's garment refitted for men onto a body, as the size set does with a "Made on" body.</summary>
-    private static (BodyRetarget.Planned Plan, List<string> Log) WomensOntoMens(string garmentNeed, string madeOnNeed, string targetNeed, bool noBulge)
+    internal static (BodyRetarget.Planned Plan, List<string> Log) WomensOntoMens(string garmentNeed, string madeOnNeed, string targetNeed, bool noBulge)
     {
         var maps = new UVRemapService(Substitute.For<IPluginLog>(), LocalData.Path(LocalData.TbseUvMaps));
         var garment = File.ReadAllBytes(LocalData.Path(garmentNeed));

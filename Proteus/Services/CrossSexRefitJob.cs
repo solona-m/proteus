@@ -41,7 +41,7 @@ internal static partial class CrossSexRefitJob
 
     /// <summary>One size made, or refused.</summary>
     /// <param name="Target">The body it was fitted to: the one picked, or its nude smallclothes (<see cref="Asked"/>).</param>
-    /// <param name="Folds">Cloth faces the refit turned over (<see cref="CrossSexRefit.ClothFolded(byte[], BodyRetarget.Planned, Action{string}?)"/>).</param>
+    /// <param name="Folds">Cloth faces the refit turned over: the garment's own cloth only, a body mod's extras and non-finite corners left out (<see cref="CrossSexRefit.ClothFolded(byte[], BodyRetarget.Planned, Action{string}?, Action{string}?, Action{string}?)"/>).</param>
     /// <param name="Landed">How the two bodies' skin landed on each other through the maps.</param>
     /// <param name="Asked">The body picked, when it was fitted to that body's nude smallclothes instead; null otherwise.</param>
     /// <param name="AskedLanded">How the skin landed on the body picked, then.</param>
@@ -251,7 +251,10 @@ internal static partial class CrossSexRefitJob
                                          log: line => i.Log.Debug("[Proteus] cross-sex refit: {0}", line),
                                          warn: line => i.Log.Warning("[Proteus] cross-sex refit: {0}", line));
             plan = RefitCore.MatchSkinToBody(plan, sourcePath, targetPath, i.UvRemap, sourceMale, i.Log, targetMale);
-            int folds = CrossSexRefit.ClothFolded(baked, plan);
+            // Named by the size it was made for, so a warning in a men's size set says which (QA, #130).
+            int folds = CrossSexRefit.ClothFolded(baked, plan,
+                                                  debug: line => i.Log.Debug("[Proteus] cross-sex refit: {0}: {1}", target.Label, line),
+                                                  warn: line => i.Log.Warning("[Proteus] cross-sex refit: {0}: {1}", target.Label, line));
             var (saved, preview, finishRefusal) = RefitCore.Finish(plan, route, who, targetPath, i.Log);
             sizes.Add(new Size(target, targetPath, plan, saved, preview, folds, landed, finishRefusal, asked, askedLanded));
         }

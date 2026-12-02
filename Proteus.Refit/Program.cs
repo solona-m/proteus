@@ -1283,7 +1283,7 @@ internal static class Program
                 report = new
                 {
                     nodes = r.Nodes, snapped = r.Snapped, transferred = r.Transferred, missed = r.Missed,
-                    pushed = r.Pushed, folded = r.Folded, laid = r.Laid, smoothed = r.Smoothed,
+                    pushed = r.Pushed, folded = r.Folded /* the solver's welded count, not --size-set's sizes[].folded (cloth faces turned over) */, laid = r.Laid, smoothed = r.Smoothed,
                     worstMoveMm = r.WorstMove * 1000f, worstPushMm = r.WorstPush * 1000f,
                 },
                 // Each kept piece judged against the new body: how far moving it whole would sink it, and whether the
