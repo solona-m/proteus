@@ -536,7 +536,7 @@ internal static partial class BodyRetarget
         /// neighbour's push. A face with such a corner is held the same way: its push target is set by its deepest
         /// laid-on corner (<see cref="Need"/>'s standoff, the least authored depth of its corners). That holds the
         /// push-out's own target only: beside pushed cloth the later passes (face settle, layer and outfit order) can still
-        /// carry laid-on corners above their authored depth — measured on what is written at build 1529, up to 14.2 mm on
+        /// carry laid-on corners above their authored depth — measured on what is written at build 1530, up to 14.2 mm on
         /// Slay Ride (46-77 of its 179 laid-on nodes more than 1 mm), 2.3 mm on Laurel's tights and 2.7 mm on the
         /// synthetic chest beside a push (SnapPushTests), against the 1 mm EDGE-slay-ride-bust-clip-40 measured on its 8 mm
         /// bump (see <see cref="LaidOnLiftTrace"/>; follow-up #189). Snapped skin-copy cloth is never laid on (<see cref="Tuning.LaidOnSnapped"/>).

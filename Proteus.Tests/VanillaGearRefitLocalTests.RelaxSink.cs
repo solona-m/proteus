@@ -564,7 +564,7 @@ public partial class VanillaGearRefitLocalTests
     /// 0.45 mm (4 out by up to 0.37 mm, 8 in by up to 0.44 mm); the accessory unchanged. Skin through 534.6940 -> 534.8101
     /// cm² against the held rules off, turned 0 -> 0, folded 0 -> 0 (see <see cref="HeldFacesSkinAllowanceCm2"/>).</summary>
     private const string GiletModNow = "A35AF5F23F9626C748DA9E738BDBD94B6687A1F43EFDF4BCB3CA61CFF6097B21";
-    /// <summary>Skin through the gilet's 4 authored-through held faces, as authored: 0.1161 cm² measured at 1529.</summary>
+    /// <summary>Skin through the gilet's 4 authored-through held faces, as authored: 0.1161 cm² measured at 1530.</summary>
     private const double HeldFacesSkinAllowanceCm2 = 0.12;
     private const string GiletAccessoryNow = "3CD55BE2CA3642B112D8526D81C8F1E03B8F089EF7FEBAD203628DD9D24BC903";
 }

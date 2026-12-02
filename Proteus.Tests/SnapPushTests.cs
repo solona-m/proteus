@@ -249,7 +249,7 @@ public class SnapPushTests(ITestOutputHelper output)
 
     /// <summary>The worst lift above its authored depth unsnapped laid-on cloth beside a push takes on the synthetic
     /// chest, mm (Phase 0, laid-on-snapped): the known overshoot past the hold's 1 mm bar (EDGE-slay-ride-bust-clip-40),
-    /// filed as #189; it must not grow. Measured 2.734 mm at build 1529, rounded up to 0.1 mm.</summary>
+    /// filed as #189; it must not grow. Measured 2.734 mm at build 1530, rounded up to 0.1 mm.</summary>
     private const float UnsnappedLiftCeilingMm = 2.8f;
 
     [Fact]

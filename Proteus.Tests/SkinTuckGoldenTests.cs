@@ -620,7 +620,7 @@ public class SkinTuckGoldenTests(ITestOutputHelper output)
     // or skin through more: HeldRulesReachDiagnosticTests). Builds 1525-1528; kept with LaidOnSnapped.
     private const string MaimingStudioCut1528 = "20FE4AB8139216F39BA76FE44A8B94D84A46CF319E6F0C2BE372D7E42DB6D090";
     private const string MaimingStudioCutFitted1528 = "C0B9C83FA2DAA8AAEE12749046206DEDBC70BC00333613BB5D4E883F117CDE50";
-    // Re-recorded 2026-12-02 (laid-on-snapped, build 1529): its one laid-on node was snapped skin-copy cloth, no longer
+    // Re-recorded 2026-12-02 (laid-on-snapped, build 1530): its one laid-on node was snapped skin-copy cloth, no longer
     // held (laid on 1 -> 0, 1 snapped tucked); no fold, turn, inversion or skin through more than at 1528
     // (HeldRulesReachDiagnosticTests.Snapped_exclusion_is_no_worse_than_the_hold).
     private const string MaimingStudioCutNow = "368B4A2CAC04424A0290D72F00070FC4E87AB35E4F098E8653432F5AFD222400";
