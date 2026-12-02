@@ -12,6 +12,9 @@ namespace Proteus.Refit.Glb;
 /// never reads; this stands in with one flat stain colour, FFXIV's Dalamud Red, on dye channel 0 alone, so a print on
 /// channel 1 stays white. Every other material bakes undyed, exactly as authored.
 /// <para/>
+/// That default dye now applies only to a material that carries no <c>SOLONA_dye</c> entry (<c>--no-dye</c>, or past the
+/// dye budget): a material with dye masks (<see cref="GlbDyeMask"/>) bakes its base undyed, and the site's picker dyes it.
+/// <para/>
 /// Dye rows are read as Penumbra's <c>ColorDyeTableRow</c> lays them out: diffuse flag bit 0, template bits 16–26,
 /// channel bits 27–28.
 /// </summary>
@@ -32,6 +35,18 @@ internal static class GlbDye
 
     /// <summary>A row the dye recolours: its diffuse is dyed, from a real template.</summary>
     public static bool Dyeable(uint row) => Diffuse(row) && Template(row) != 0;
+
+    /// <summary>The site's dye channel (0 or 1) a row is dyed on, or null: not dyeable, or on channel 2 or 3.</summary>
+    public static int? DyedChannel(uint row) => Dyeable(row) && Channel(row) is var c and <= 1 ? c : null;
+
+    /// <summary>The site's dye channels of the sampled rows: a row past the dye table counts as undyed.</summary>
+    public static SortedSet<int> Channels(uint[] dye, IReadOnlySet<int> sampled)
+    {
+        var channels = new SortedSet<int>();
+        foreach (int r in sampled)
+            if (r < dye.Length && DyedChannel(dye[r]) is { } c) channels.Add(c);
+        return channels;
+    }
 
     /// <summary>
     /// The sub-rows (0–31) the bake actually samples: per <c>_id</c> texel its pair by <see cref="ContentIndexTexture.RowOf"/>,

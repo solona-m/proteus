@@ -24,7 +24,8 @@ internal sealed record BakedMaterial(
     byte[]? MetallicRoughness, float Metallic, float Roughness,
     byte[]? Normal,
     byte[]? Emissive, Vector3 EmissiveFactor, float EmissiveStrength,
-    GlbAlpha Alpha, float Cutoff, bool DoubleSided)
+    GlbAlpha Alpha, float Cutoff, bool DoubleSided,
+    GlbDyeMaps? Dye = null)
 {
     /// <summary>A material the pack doesn't ship, can't be read, or is past a cap: flat grey.</summary>
     public static readonly BakedMaterial Fallback = Flat(GlbMaterialKind.Fallback, new Vector4(0.6f, 0.6f, 0.6f, 1f));
@@ -42,11 +43,27 @@ internal sealed record BakedMaterial(
         => new(kind, null, colour, null, 0f, 0.8f, null, null, Vector3.Zero, 1f, GlbAlpha.Opaque, 0.5f, true);
 }
 
-/// <summary>The run's material and decoded-pixel allowance (<see cref="GlbLimits"/>); past either, materials fall back.</summary>
-internal sealed class GlbBakeBudget(GlbLimits limits)
+/// <summary>
+/// The run's material and decoded-pixel allowance (<see cref="GlbLimits"/>); past either, materials fall back. Also the
+/// dye-picture allowance (<see cref="GlbLimits.MaxDyeTexels"/>) and whether dye masks are written at all
+/// (<paramref name="dye"/>, false for <c>--no-dye</c>).
+/// </summary>
+internal sealed class GlbBakeBudget(GlbLimits limits, bool dye = true)
 {
+    private readonly Dictionary<string, bool> dyeVerdicts = new(StringComparer.Ordinal);
+
     public int Materials { get; private set; }
     public long Pixels { get; private set; }
+    public long DyeTexels { get; private set; }
+
+    /// <summary>Whether dye masks are written at all.</summary>
+    public bool Dye => dye;
+
+    /// <summary>
+    /// Distinct dyeable material contents refused for the dye budget. It can over-count one that never draws a triangle
+    /// (no geometry, or a model that fails to read): harmless, since it only feeds the stderr suggestion.
+    /// </summary>
+    public int DyeLeftOut { get; private set; }
 
     public bool TakeMaterial() => ++Materials <= limits.MaxMaterials;
 
@@ -55,6 +72,23 @@ internal sealed class GlbBakeBudget(GlbLimits limits)
         if (Pixels + pixels > limits.MaxDecodedPixels) return false;
         Pixels += pixels;
         return true;
+    }
+
+    /// <summary>
+    /// Dye pictures of <paramref name="texels"/> for the material whose .mtrl bytes are <paramref name="mtrl"/>, granted
+    /// while the run's total stays within the cap, in bake order. Charged once per identical content (SHA-256 of the
+    /// bytes): texture paths inside a .mtrl resolve the same way for the whole run, so a byte-identical copy at another
+    /// path bakes identically and gets the same verdict, granted or refused, without a second charge.
+    /// </summary>
+    public bool TakeDyeTexels(byte[] mtrl, long texels)
+    {
+        string key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(mtrl));
+        if (dyeVerdicts.TryGetValue(key, out bool known)) return known;
+        bool granted = DyeTexels + texels <= limits.MaxDyeTexels;
+        if (granted) DyeTexels += texels;
+        else DyeLeftOut++;
+        dyeVerdicts[key] = granted;
+        return granted;
     }
 }
 
@@ -65,8 +99,9 @@ internal sealed class GlbBakeBudget(GlbLimits limits)
 /// <para/>
 /// Colour: per texel, the <c>_id</c> red picks a row pair (<see cref="ContentIndexTexture.RowOf"/>, rounded, as the
 /// matcap row cut reads game ids) and its green the blend of sub-row A (255) against B (0); the two rows are lerped in
-/// linear float, multiplied by the base texture when the material has one, and converted to sRGB once. Undyed, unless the material
-/// is pure white and dyeable (<see cref="GlbDye"/>). Dawntrail's characterlegacy.shpk reads its rows from the <c>_id</c> the
+/// linear float, multiplied by the base texture when the material has one, and converted to sRGB once. Undyed: a textured
+/// material sampling channel-0/1 dyeable rows also gets its <c>SOLONA_dye</c> pictures (<see cref="GlbDyeMask"/>) within
+/// the dye budget, and only one without them, pure white and dyeable, gets the default dye (<see cref="GlbDye"/>). Dawntrail's characterlegacy.shpk reads its rows from the <c>_id</c> the
 /// same way (its pixel shaders sample g_SamplerIndex .xy); only a legacy material without a usable <c>_id</c> falls back to the
 /// normal's alpha (pair, weight 1), and that fallback is never dyed.
 /// </summary>
@@ -203,11 +238,19 @@ internal static class GlbMaterialBaker
         var nrm = normal != null ? Fit(normal, size, ResampleFilter.Auto) : null;
         var dif = diffuse != null ? Fit(diffuse, size, ResampleFilter.Auto) : null;
 
-        // A dyeable material whose undyed colours are pure white gets the default dye on channel 0 (GlbDye). SampledRows models
-        // the _id read only, so a legacy material on its normal-alpha fallback is never dyed.
-        if (!(legacy && id == null) && GearMaterialWriter.ReadDyeRows(mtrl) is { } dye
-            && GlbDye.ShouldDye(table, dye, GlbDye.SampledRows(id, pixels), paths.Diffuse != null))
-            table = GlbDye.Apply(table, dye);
+        bool textured = id != null || nrm != null || dif != null;
+
+        // Dye (SampledRows models the _id read only, so a legacy material on its normal-alpha fallback is never dyed). A
+        // textured material sampling channel-0/1 dyeable rows carries SOLONA_dye masks, within the dye budget, and bakes
+        // undyed; otherwise a dyeable material whose undyed colours are pure white gets the default dye on channel 0.
+        var dyeRows = legacy && id == null ? null : GearMaterialWriter.ReadDyeRows(mtrl);
+        var sampled = dyeRows != null ? GlbDye.SampledRows(id, pixels) : null;
+        var channels = budget.Dye && textured && dyeRows != null ? GlbDye.Channels(dyeRows, sampled!) : [];
+        var dyeMask = channels.Count > 0 && budget.TakeDyeTexels(mtrl, (long)pixels * (channels.Count == 2 ? 3 : 2))
+            ? new GlbDyeMask(pixels) : null;
+        if (dyeMask == null && dyeRows != null && GlbDye.ShouldDye(table, dyeRows, sampled!, paths.Diffuse != null))
+            table = GlbDye.Apply(table, dyeRows);
+        int? DyeChannel(int row) => row < dyeRows!.Length ? GlbDye.DyedChannel(dyeRows[row]) : null;
 
         var baseLinear = new Vector3[pixels];
         var emissive = new Vector3[pixels];
@@ -215,12 +258,14 @@ internal static class GlbMaterialBaker
         var metal = new float[pixels];
         for (int p = 0; p < pixels; p++)
         {
-            int pair; float w;
-            if (legacy && id == null) { pair = nrm != null ? ContentIndexTexture.RowOf(nrm[p * 4 + 3]) : 1; w = 1f; }
-            else if (id != null) { pair = ContentIndexTexture.RowOf(id[p * 4]); w = id[p * 4 + 1] / 255f; }
-            else { pair = 1; w = 1f; }
-            var a = table[(pair - 1) * 2];
-            var b = table[(pair - 1) * 2 + 1];
+            int pair; float w; int weightA;
+            if (legacy && id == null) { pair = nrm != null ? ContentIndexTexture.RowOf(nrm[p * 4 + 3]) : 1; w = 1f; weightA = 255; }
+            else if (id != null) { pair = ContentIndexTexture.RowOf(id[p * 4]); weightA = id[p * 4 + 1]; w = weightA / 255f; }
+            else { pair = 1; w = 1f; weightA = 255; }
+            int rowA = (pair - 1) * 2;
+            var a = table[rowA];
+            var b = table[rowA + 1];
+            dyeMask?.Add(p, a, b, w, weightA, DyeChannel(rowA), DyeChannel(rowA + 1), dif);
             var colour = NonNegativeFinite(Vector3.Lerp(b.Diffuse, a.Diffuse, w));
             if (dif != null) colour *= new Vector3(ToLinear(dif[p * 4]), ToLinear(dif[p * 4 + 1]), ToLinear(dif[p * 4 + 2]));
             baseLinear[p] = colour;
@@ -239,10 +284,9 @@ internal static class GlbMaterialBaker
             }
         }
 
-        bool textured = id != null || nrm != null || dif != null;
-
         // Base colour (sRGB) with the normal's blue as alpha (divided, for a blending character/characterlegacy material).
         byte[]? basePng = null;
+        GlbDyeMaps? dyeMaps = null;
         var baseFactor = Vector4.One;
         if (textured)
         {
@@ -255,6 +299,11 @@ internal static class GlbMaterialBaker
             // A divisor exists only where AlphaMode saw a normal map, so normal is set here.
             if (divide is { } dv1 && alpha == GlbAlpha.Blend && !Sheer(normal!, dv1)) (alpha, cutoff) = (GlbAlpha.Mask, 0.5f);
             basePng = Png(rgba, size);
+            if (dyeMask != null)
+            {
+                dyeMask.SetAlpha(rgba);
+                dyeMaps = dyeMask.Encode(size, alpha == GlbAlpha.Opaque, channels);
+            }
         }
         else baseFactor = new Vector4(Unit(baseLinear[0].X), Unit(baseLinear[0].Y), Unit(baseLinear[0].Z), 1f);
 
@@ -298,7 +347,7 @@ internal static class GlbMaterialBaker
 
         return new BakedMaterial(GlbMaterialKind.Baked, basePng, baseFactor, mrPng, metallicFactor, roughnessFactor,
                                  nrm != null ? Png(NormalMap(nrm), size) : null,
-                                 emissivePng, emissiveFactor, strength, alpha, cutoff, doubleSided);
+                                 emissivePng, emissiveFactor, strength, alpha, cutoff, doubleSided, dyeMaps);
     }
 
     /// <summary>
@@ -442,17 +491,17 @@ internal static class GlbMaterialBaker
         => t.Width == size.W && t.Height == size.H ? t.Rgba
          : TextureLoader.Resample(t.Rgba, t.Width, t.Height, size.W, size.H, filter);
 
-    private static byte[] Png(byte[] rgba, (int W, int H) size)
+    internal static byte[] Png(byte[] pixels, (int W, int H) size,
+                               StbImageWriteSharp.ColorComponents components = StbImageWriteSharp.ColorComponents.RedGreenBlueAlpha)
     {
         using var mem = new MemoryStream();
-        new StbImageWriteSharp.ImageWriter().WritePng(rgba, size.W, size.H,
-                                                      StbImageWriteSharp.ColorComponents.RedGreenBlueAlpha, mem);
+        new StbImageWriteSharp.ImageWriter().WritePng(pixels, size.W, size.H, components, mem);
         return mem.ToArray();
     }
 
     private static readonly float[] SrgbToLinear = Enumerable.Range(0, 256).Select(i => Linear((byte)i)).ToArray();
 
-    private static float ToLinear(byte v) => SrgbToLinear[v];
+    internal static float ToLinear(byte v) => SrgbToLinear[v];
 
     internal static byte ToSrgb8(float linear)
     {
@@ -461,11 +510,11 @@ internal static class GlbMaterialBaker
         return Byte8(s);
     }
 
-    private static byte Byte8(float v) => (byte)MathF.Round(Unit(v) * 255f);
+    internal static byte Byte8(float v) => (byte)MathF.Round(Unit(v) * 255f);
 
     private static float Unit(float v) => float.IsFinite(v) ? Math.Clamp(v, 0f, 1f) : 0f;
 
-    private static Vector3 NonNegativeFinite(Vector3 v)
+    internal static Vector3 NonNegativeFinite(Vector3 v)
         => new(float.IsFinite(v.X) ? MathF.Max(v.X, 0f) : 0f, float.IsFinite(v.Y) ? MathF.Max(v.Y, 0f) : 0f,
                float.IsFinite(v.Z) ? MathF.Max(v.Z, 0f) : 0f);
 

@@ -294,14 +294,15 @@ public sealed partial class GlbExportTests
         return Px(BaseImage(glb), x) is var p ? (p.R, p.G, p.B) : default;
     }
 
-    // [AC-glb-variant-dye-3]
+    // [AC-glb-variant-dye-3] [AC-kan-41-glb-dye-masks-3] [EDGE-kan-41-glb-dye-masks-26]
     [Fact]
     public void Glb_Dye_PureWhite_Channel0Red_Channel1White()
     {
+        // The default dye now applies only without SOLONA_dye: here the dye budget is spent.
         var pack = Dyeable();
-        var left = Texel(pack, 0);
+        var left = Texel(pack, 0, NoDyeBudget);
         Near(120, left.R); Near(26, left.G); Near(26, left.B);
-        var right = Texel(pack, 1);
+        var right = Texel(pack, 1, NoDyeBudget);
         Assert.Equal((255, 255, 255), (right.R, right.G, right.B));
     }
 
@@ -386,12 +387,12 @@ public sealed partial class GlbExportTests
         for (int x = 0; x < img.Width; x++) Assert.True(Px(img, x).G > 100, $"texel {x} is dyed");
     }
 
-    // [EDGE-glb-variant-dye-13]
+    // [EDGE-glb-variant-dye-13] [EDGE-kan-41-glb-dye-masks-26]
     [Fact]
     public void Glb_Dye_DiffuseOnly()
     {
-        var dyed = Bake(Dyeable());
-        var plain = Bake(Dyeable(dye: new Dictionary<int, uint>()));
+        var dyed = Bake(Dyeable(), NoDyeBudget);
+        var plain = Bake(Dyeable(dye: new Dictionary<int, uint>()), NoDyeBudget);
         var a = dyed.Materials[0];
         var b = plain.Materials[0];
         static string Mode(System.Text.Json.JsonElement m) => m.TryGetProperty("alphaMode", out var x) ? x.GetString()! : "OPAQUE";
@@ -403,19 +404,19 @@ public sealed partial class GlbExportTests
         Assert.NotEqual(BaseImage(plain).Data, BaseImage(dyed).Data);
     }
 
-    // [EDGE-glb-variant-dye-14]
+    // [EDGE-glb-variant-dye-14] [EDGE-kan-41-glb-dye-masks-26]
     [Fact]
     public void Glb_Dye_SampledRowsFollowBake()
     {
         // Green 255 samples only A (row 30): a non-white B (row 31) doesn't block the dye.
         var a = Dyeable(rows: t => t[31] = new Row(new Vector3(0.5f)), id: [(255, 255), (255, 255)]);
-        Near(120, Texel(a, 0).R);
+        Near(120, Texel(a, 0, NoDyeBudget).R);
         // Green 0 samples B: a non-white row 31 blocks it.
         var b = Dyeable(rows: t => t[31] = new Row(new Vector3(0.5f)), id: [(255, 0), (255, 0)]);
-        Assert.NotEqual(120, Texel(b, 0).R);
+        Assert.NotEqual(120, Texel(b, 0, NoDyeBudget).R);
         // Green 128 samples both.
         var both = Dyeable(rows: t => t[31] = new Row(new Vector3(0.5f)), id: [(255, 128), (255, 128)]);
-        Assert.NotEqual(120, Texel(both, 0).R);
+        Assert.NotEqual(120, Texel(both, 0, NoDyeBudget).R);
         Assert.Equal(new[] { 30, 31 }.ToHashSet(), GlbDye.SampledRows([255, 128, 0, 255], 1));
         Assert.Equal(new[] { 0 }.ToHashSet(), GlbDye.SampledRows(null, 4));
     }
@@ -463,7 +464,7 @@ public sealed partial class GlbExportTests
         Assert.Equal(BakedMaterial.Mannequin.BaseFactor.X, GlbMaterialBaker.Linear(224), 5);
     }
 
-    // [EDGE-glb-variant-dye-14]
+    // [EDGE-glb-variant-dye-14] [EDGE-kan-41-glb-dye-masks-26]
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -472,7 +473,7 @@ public sealed partial class GlbExportTests
         // No _id: the bake samples pair 1 A (row 0) only.
         var table = new Dictionary<int, Row> { [0] = new Row(row0White ? Vector3.One : new Vector3(0.5f)) };
         var mtrl = Material(index: null, rows: table, dye: new Dictionary<int, uint> { [0] = 0x05F00003 });
-        var glb = Bake(Basic(mtrl, FlatNormal()));
+        var glb = Bake(Basic(mtrl, FlatNormal()), NoDyeBudget);
         var p = Px(BaseImage(glb), 0);
         if (row0White) { Near(120, p.R); Near(26, p.G); }
         else Near(GlbMaterialBaker.ToSrgb8(0.5f), p.G);

@@ -63,9 +63,13 @@ internal static class GlbMeshEncoder
     /// The geometry into <paramref name="root"/>: one scene, one node, one mesh. Returns POSITION min/max by accessor
     /// index: raw integers when quantized, metres otherwise. <paramref name="floatGeometry"/> (a test seam) stores
     /// every attribute as float32 and every index as uint32, through the same grouping, order and chunking.
+    /// <paramref name="groupMaterial"/> gets each geometry group's glTF material index.
     /// </summary>
-    public static Dictionary<int, (double[] Min, double[] Max)> Write(ModelRoot root, GlbGeometry geometry, bool floatGeometry)
+    public static Dictionary<int, (double[] Min, double[] Max)> Write(ModelRoot root, GlbGeometry geometry, bool floatGeometry,
+                                                                      out int[] groupMaterial)
     {
+        groupMaterial = new int[geometry.Groups.Count];
+        int group = 0;
         var bounds = new Dictionary<int, (double[] Min, double[] Max)>();
         double[] lo = [double.MaxValue, double.MaxValue, double.MaxValue], hi = [double.MinValue, double.MinValue, double.MinValue];
         foreach (var (_, corners) in geometry.Groups)
@@ -87,6 +91,7 @@ internal static class GlbMeshEncoder
         {
             if (!materials.TryGetValue(builder, out var material))
                 materials[builder] = material = root.CreateMaterial(builder);
+            groupMaterial[group++] = material.LogicalIndex;
             var uvKind = floatGeometry ? UvKind.Float : Classify(corners);
             var layout = new Layout(quantize, uvKind, floatGeometry);
             foreach (var (vertices, indices) in Split(corners, c => Encode(layout, c, centre, s)))
