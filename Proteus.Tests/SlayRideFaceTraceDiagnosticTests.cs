@@ -77,7 +77,7 @@ public sealed class SlayRideFaceTraceDiagnosticTests(ITestOutputHelper o) : IDis
             string what = trace.TryGetValue(key, out var s) ? string.Join(">", s.Distinct()) : "(no trace)";
             tally[what] = tally.GetValueOrDefault(what) + 1;
         }
-        o.WriteLine($"Rue {size} [{tune}]: {SlayRideBustScanDiagnosticTests.ScanBust(refit)}; turned bodice " +
+        o.WriteLine($"Rue {size} [{tune}]: {NippleClipMeasure.BustScan(refit, SlayRideBustScanDiagnosticTests.Bodice)}; turned bodice " +
                     $"{NippleClipMeasure.TurnedOverByPart(original, refit)["1.1"]}, roll {NippleClipMeasure.TurnedOverByPart(original, refit)["1.3"]}");
         o.WriteLine($"Rue {size}: {probes} skin points > 1 mm in front of the bodice, under {seen.Count} faces:");
         foreach (var (what, count) in tally.OrderByDescending(kv => kv.Value)) o.WriteLine($"  {count,4}  {what}");

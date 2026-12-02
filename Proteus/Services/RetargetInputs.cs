@@ -312,6 +312,28 @@ internal static class RetargetInputs
     internal static bool CliCarryPiercings(IReadOnlyDictionary<string, string> opts) => opts.ContainsKey("piercings");
 
     /// <summary>
+    /// The headless refit's <c>--tune NoSettle,NoStackPush,…</c>: a diagnostic's knobs, each named as
+    /// <see cref="BodyRetarget.Tuning"/> names its switch, every one of them set true. The switches are read off the record
+    /// itself, so a knob added there is accepted here without a list to keep in step. Only its on/off switches: the
+    /// numeric reaches and the test faults are not for the command line.
+    /// </summary>
+    /// <exception cref="ArgumentException">A name that is no switch of <see cref="BodyRetarget.Tuning"/>.</exception>
+    internal static BodyRetarget.Tuning ParseTune(string? list)
+    {
+        var ctor = typeof(BodyRetarget.Tuning).GetConstructors().Single(c => c.GetParameters().Length > 1);
+        var ps = ctor.GetParameters();
+        var args = ps.Select(p => p.DefaultValue).ToArray();
+        foreach (string raw in (list ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            string knob = raw.Trim();
+            int at = Array.FindIndex(ps, p => p.ParameterType == typeof(bool) && p.Name == knob);
+            if (at < 0) throw new ArgumentException($"Unknown --tune knob \"{knob}\".");
+            args[at] = true;
+        }
+        return (BodyRetarget.Tuning)ctor.Invoke(args);
+    }
+
+    /// <summary>
     /// What a plan was made from: the model, each chosen pair, which parts were held and kept in shape, and the options.
     /// A plan whose key no longer matches is stale. The piercings and pubes choices count only where they change the plan
     /// (see <see cref="CarryPiercings"/>, <see cref="CarryPubes"/>): never on a skin-only redraw, which swaps nothing.

@@ -404,4 +404,88 @@ public class LayerOrderTests
         BodyRetarget.KeepLayerOrder(sets, BodyRetarget.CoveredPoints(sets, layered), delta, null, layered);
         Assert.Equal(was, delta);
     }
+
+    // ── a cover rooted in the body (slay-ride-bust-clip) ─────────────────────────────────────────────────────────────
+    //
+    // Slay Ride's fur cards are rooted in the chest and stand through the bodice as authored. Pulling the bodice back
+    // behind them, down to the skin under each corner, left its large faces sagging through the breast between corners:
+    // a point covered by a strand rooted on all three corners is not pulled; the strand is lifted off it instead.
+
+    /// <summary>The outer sheet's nodes as rooted strands (all of them, or only those for which <paramref name="which"/>
+    /// holds).</summary>
+    private static bool[] RootedOuter(BodyRetarget.Sets sets, Func<int, bool>? which = null)
+    {
+        var rooted = new bool[sets.NodeCount];
+        for (int v = Side * Side; v < 2 * Side * Side; v++)
+            if (which == null || which(v)) rooted[sets.NodeOf[v]] = true;
+        return rooted;
+    }
+
+    /// <summary>The cover face over the inner middle: the outer sheet's corners of the covered pair.</summary>
+    private static int[] CoverOf(BodyRetarget.Sets sets, List<BodyRetarget.Covered> covered)
+    {
+        var c = covered.First(p => p.Node == sets.NodeOf[Middle]);
+        return [c.A, c.B, c.C];
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-slay-ride-bust-clip-7")]
+    public void A_rooted_cover_is_lifted_off_the_cloth_not_the_cloth_pulled_into_the_skin()
+    {
+        // [AC-slay-ride-bust-clip-7] The inner middle brought 2 mm through a rooted cover over flat skin: it stays where
+        // the refit put it, and the cover is lifted the whole way, keeping the order. Without the rule, the old pull.
+        var garment = Layered("/mt_c0201e6143_top_a.mtrl", "/mt_c0201e6143_top_b.mtrl");
+        var sets = BodyRetarget.Sets.From(garment);
+        var layered = BodyRetarget.GarmentCloth(garment, sets);
+        var covered = BodyRetarget.CoveredPoints(sets, layered);
+        var rooted = RootedOuter(sets);
+        var lifted = ThroughTheTop(sets);
+        BodyRetarget.KeepLayerOrder(sets, covered, lifted, null, layered, FlatSkin(), floor: true, rootedCover: rooted);
+        Assert.Equal(0.015f, lifted[sets.NodeOf[Middle]].Z, 6);
+        float over = CoverOf(sets, covered).Min(n => sets.NodeAt[n].Z + lifted[n].Z);
+        Assert.True(over >= 0.015f + BodyRetarget.LayerOrderGap - 2e-4f, $"the cover stands at {over * 1000:F2} mm, behind the point");
+
+        var pulled = ThroughTheTop(sets);
+        BodyRetarget.WithTuning(new BodyRetarget.Tuning(NoRootedCoverLift: true),
+            () => BodyRetarget.KeepLayerOrder(sets, covered, pulled, null, layered, FlatSkin(), floor: true, rootedCover: rooted));
+        var plain = ThroughTheTop(sets);
+        BodyRetarget.KeepLayerOrder(sets, covered, plain, null, layered, FlatSkin(), floor: true);
+        Assert.Equal(plain, pulled);
+        Assert.True(pulled[sets.NodeOf[Middle]].Z < 0.015f - 0.001f);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-13")]
+    public void A_partly_rooted_cover_pulls_as_before()
+    {
+        // [EDGE-slay-ride-bust-clip-13] Two of the cover's three corners rooted: an ordinary cover, bit for bit.
+        var garment = Layered("/mt_c0201e6143_top_a.mtrl", "/mt_c0201e6143_top_b.mtrl");
+        var sets = BodyRetarget.Sets.From(garment);
+        var layered = BodyRetarget.GarmentCloth(garment, sets);
+        var covered = BodyRetarget.CoveredPoints(sets, layered);
+        int left = CoverOf(sets, covered)[0];
+        var partly = RootedOuter(sets, v => sets.NodeOf[v] != left);
+        var now = ThroughTheTop(sets);
+        BodyRetarget.KeepLayerOrder(sets, covered, now, null, layered, FlatSkin(), floor: true, rootedCover: partly);
+        var plain = ThroughTheTop(sets);
+        BodyRetarget.KeepLayerOrder(sets, covered, plain, null, layered, FlatSkin(), floor: true);
+        Assert.Equal(plain[sets.NodeOf[Middle]], now[sets.NodeOf[Middle]]);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-15")]
+    public void Without_rooted_covers_the_layer_order_is_unchanged()
+    {
+        // [EDGE-slay-ride-bust-clip-15] No rooted node (null or all false): byte for byte what it was, floor included.
+        var garment = Layered("/mt_c0201e6143_top_a.mtrl", "/mt_c0201e6143_top_b.mtrl");
+        var sets = BodyRetarget.Sets.From(garment);
+        var layered = BodyRetarget.GarmentCloth(garment, sets);
+        var covered = BodyRetarget.CoveredPoints(sets, layered);
+        var none = ThroughTheTop(sets);
+        BodyRetarget.KeepLayerOrder(sets, covered, none, null, layered, Skin(8f), floor: true);
+        var allFalse = ThroughTheTop(sets);
+        BodyRetarget.KeepLayerOrder(sets, covered, allFalse, null, layered, Skin(8f), floor: true,
+                                    rootedCover: new bool[sets.NodeCount]);
+        Assert.Equal(none, allFalse);
+    }
 }

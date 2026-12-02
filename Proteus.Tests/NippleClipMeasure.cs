@@ -216,4 +216,122 @@ internal static class NippleClipMeasure
             return -Vector3.Dot(at - P(refit, v), Vector3.Normalize(n));
         }).ToArray();
     }
+
+    /// <summary>What <see cref="BustScan"/> found: the deepest skin stands in front of the cloth (metres; 0 when clear),
+    /// how many skin points stand more than 1 mm and 0.5 mm in front, how many were read, where the worst is from its tip,
+    /// and the part it is through.</summary>
+    public sealed record BustScanResult(float Worst, int Over1mm, int OverHalfMm, int Probes, string Where, string Part)
+    {
+        public override string ToString()
+            => Worst <= 0f ? $"clear ({Probes} skin points)"
+               : $"worst {Worst * 1000:F1} mm ({Part}, {Where}); {OverHalfMm} points > 0.5 mm, {Over1mm} > 1 mm, of {Probes}";
+    }
+
+    /// <summary>
+    /// The whole bust, not just the nipple disc of <see cref="Measure"/>: every forward-facing skin vertex within
+    /// <paramref name="reach"/> of either tip, cast both ways along its normal to the nearest face of
+    /// <paramref name="parts"/>. Skin in front of that face by more than 0.5 mm counts.
+    /// </summary>
+    public static BustScanResult BustScan(ModelParts m, IReadOnlyCollection<string> parts, float reach = 0.09f)
+    {
+        var (left, right, skin) = Tips(m);
+        if (left == default || right == default) return new BustScanResult(0f, 0, 0, 0, "no chest skin", "");
+        var cloth = Cloth(m).Where(p => parts.Contains(p.Label)).ToList();
+        float worst = 0f;
+        int over1 = 0, overHalf = 0, probes = 0;
+        string where = "", part = "";
+        foreach (int v in skin)
+        {
+            var at = P(m, v);
+            if (Vector3.Distance(at, left) >= reach && Vector3.Distance(at, right) >= reach) continue;
+            var n = new Vector3(m.Normals[v * 3], m.Normals[v * 3 + 1], m.Normals[v * 3 + 2]);
+            if (n.Z <= 0f || n.LengthSquared() < 1e-12f) continue;
+            n = Vector3.Normalize(n);
+            probes++;
+            float best = float.NaN;
+            string bestPart = "";
+            foreach (var c in cloth)
+            {
+                float t = NearestHit(m, c.Triangles, at, n, -RayReach, RayReach);
+                if (float.IsNaN(t)) continue;
+                if (float.IsNaN(best) || MathF.Abs(t) < MathF.Abs(best)) { best = t; bestPart = c.Label; }
+            }
+            if (float.IsNaN(best) || best >= -0.0005f) continue;
+            overHalf++;
+            if (-best > 0.001f) over1++;
+            if (-best <= worst) continue;
+            worst = -best;
+            part = bestPart;
+            var tip = at.X > 0 ? left : right;
+            var d = at - tip;
+            where = $"{(at.X > 0 ? "L" : "R")} dx {d.X * 1000:F0} dy {d.Y * 1000:F0} dz {d.Z * 1000:F0} mm from tip";
+        }
+        return new BustScanResult(worst, over1, overHalf, probes, where, part);
+    }
+
+    /// <summary>
+    /// How far <paramref name="part"/> stands off the chest within <paramref name="reach"/> of either tip (metres): the
+    /// mean over the forward skin's rays that meet it in front (the same rays as <see cref="BustScan"/>), and the mean and
+    /// largest distance from its open top edge — its boundary vertices above the lower tip — to the nearest skin vertex.
+    /// A bound on ballooning: lifting the whole cloth clear of the skin would pass the scan.
+    /// </summary>
+    public static (float Mean, float TopEdgeMean, float TopEdgeMax) BodiceStandoff(ModelParts m, string part, float reach = 0.09f)
+    {
+        var (left, right, skin) = Tips(m);
+        var cloth = Cloth(m).Single(p => p.Label == part);
+        double sum = 0;
+        int count = 0;
+        foreach (int v in skin)
+        {
+            var at = P(m, v);
+            if (Vector3.Distance(at, left) >= reach && Vector3.Distance(at, right) >= reach) continue;
+            var n = new Vector3(m.Normals[v * 3], m.Normals[v * 3 + 1], m.Normals[v * 3 + 2]);
+            if (n.Z <= 0f || n.LengthSquared() < 1e-12f) continue;
+            float t = NearestHit(m, cloth.Triangles, at, Vector3.Normalize(n), -RayReach, RayReach);
+            if (float.IsNaN(t) || t <= 0f) continue;
+            sum += t;
+            count++;
+        }
+        // The open edge: edges one triangle uses, by position (a seam split for its UVs is no edge).
+        var key = new Dictionary<int, (int, int, int)>();
+        (int, int, int) K(int v) => key.TryGetValue(v, out var k) ? k
+            : key[v] = ((int)MathF.Round(m.Positions[v * 3] * 1e5f), (int)MathF.Round(m.Positions[v * 3 + 1] * 1e5f),
+                        (int)MathF.Round(m.Positions[v * 3 + 2] * 1e5f));
+        var uses = new Dictionary<((int, int, int), (int, int, int)), int>();
+        var t3 = cloth.Triangles;
+        for (int k = 0; k + 2 < t3.Length; k += 3)
+            for (int e = 0; e < 3; e++)
+            {
+                var a = K(t3[k + e]);
+                var b = K(t3[k + (e + 1) % 3]);
+                var edge = a.CompareTo(b) < 0 ? (a, b) : (b, a);
+                uses[edge] = uses.GetValueOrDefault(edge) + 1;
+            }
+        var open = new HashSet<int>();
+        for (int k = 0; k + 2 < t3.Length; k += 3)
+            for (int e = 0; e < 3; e++)
+            {
+                int va = t3[k + e], vb = t3[k + (e + 1) % 3];
+                var a = K(va);
+                var b = K(vb);
+                if (uses[a.CompareTo(b) < 0 ? (a, b) : (b, a)] != 1) continue;
+                open.Add(va);
+                open.Add(vb);
+            }
+        float low = MathF.Min(left.Y, right.Y);
+        var skinAt = skin.Select(v => P(m, v)).ToArray();
+        double edgeSum = 0;
+        float edgeMax = 0f;
+        int edgeCount = 0;
+        foreach (int v in open)
+        {
+            var at = P(m, v);
+            if (at.Y <= low || (Vector3.Distance(at, left) >= reach && Vector3.Distance(at, right) >= reach)) continue;
+            float d = skinAt.Min(s => Vector3.Distance(s, at));
+            edgeSum += d;
+            edgeMax = MathF.Max(edgeMax, d);
+            edgeCount++;
+        }
+        return (count == 0 ? 0f : (float)(sum / count), edgeCount == 0 ? 0f : (float)(edgeSum / edgeCount), edgeMax);
+    }
 }

@@ -89,12 +89,19 @@ internal static class Program
                       [--made-on-size <size>]   (with --made-on: the size of that body a chest or legs piece was made
                        on, used only when the piece hasn't enough skin to tell its sizes by and none of its option
                        names gives a size: S, M, L, or WC as the body names them; never for shoes or gloves)
+                      [--remake]   (make again the sizes the mod already has, as the Studio's "Remake" does; without
+                       it they are skipped, and a mod with every size reports so)
+                      [--tune <knob>,...]   (a diagnostic's knobs, as for --to)
                       (--men: a women's mod's chest, legs, shoes and gloves get men's versions; --no-ends leaves
                        shoes and gloves out)
                       keys: neolithe, bibo, rue, yab, yab-buff, tre, rosaline, tbse, tbse-x ("all" = every women's body)
                       (the Studio's "Every size for other bodies" on a work copy outside the mod folder; a v3 mod is
                        converted to v4 in place first. The bodies are the mod folder's; the mod itself never is one.
                        The JSON report on stdout is local output: it names folders on this machine.)
+        Proteus.Refit --retire-brush <installed mod folder> --file <rel>[;<rel>...] --backups-to <folder outside the mod>
+                      [--check]   (retire the brush's record of models replaced outright, moving their backups out of
+                       the mod so its Undo can't put the old model back. WRITES INTO THE MOD GIVEN; --check only says
+                       what it would do. Refused when another feature holds a backup of a file.)
               Output is UTF-8 without a BOM. Windows PowerShell 5.1 decodes a program's output in its own encoding:
               set [Console]::OutputEncoding = [Text.UTF8Encoding]::new() first, or use --report <file>.
         """;
@@ -122,6 +129,7 @@ internal static class Program
             if (opts.ContainsKey("glb")) return Glb.GlbCommand.Run(opts, stdout, stderr);
             // First: --measure also takes --bodies.
             if (opts.ContainsKey("size-set")) return SizeSetCommand.Run(opts, Required, stdout, stderr);
+            if (opts.ContainsKey("retire-brush")) return RetireBrush(opts, stdout);
             if (opts.ContainsKey("bake-uvmaps")) return BakeUvMapsCommand.Run(opts, Required);
             if (opts.ContainsKey("for-race"))
                 return CrossSexCommand.Run(opts, Required, message => throw new UsageException(message), NullLog());
@@ -1219,36 +1227,7 @@ internal static class Program
             }
 
             // --tune NoSettle,NoStackPush,...: a diagnostic's knobs, each named as BodyRetarget.Tuning names it.
-            var tuning = new BodyRetarget.Tuning();
-            foreach (string knob in opts.GetValueOrDefault("tune", "").Split(',', StringSplitOptions.RemoveEmptyEntries))
-                tuning = knob.Trim() switch
-                {
-                    "NoSettle" => tuning with { NoSettle = true },
-                    "NoFaceSettle" => tuning with { NoFaceSettle = true },
-                    "NoLayerGuard" => tuning with { NoLayerGuard = true },
-                    "NoUnderbustLift" => tuning with { NoUnderbustLift = true },
-                    "NoRelax" => tuning with { NoRelax = true },
-                    "NoGiveUp" => tuning with { NoGiveUp = true },
-                    "NoLayerKnit" => tuning with { NoLayerKnit = true },
-                    "NoFollow" => tuning with { NoFollow = true },
-                    "NoLayerOrder" => tuning with { NoLayerOrder = true },
-                    "NoLayerFloor" => tuning with { NoLayerFloor = true },
-                    "NoCoarseSag" => tuning with { NoCoarseSag = true },
-                    "NoPressedSkinCut" => tuning with { NoPressedSkinCut = true },
-                    "NoKneeStandoff" => tuning with { NoKneeStandoff = true },
-                    "NoRelease" => tuning with { NoRelease = true },
-                    "NoNippleSmooth" => tuning with { NoNippleSmooth = true },
-                    "NoSnapPush" => tuning with { NoSnapPush = true },
-                    "NoOpenEdgeFit" => tuning with { NoOpenEdgeFit = true },
-                    "NoCrotchEase" => tuning with { NoCrotchEase = true },
-                    "NoBulge" => tuning with { NoBulge = true },
-                    "NoLooseSkinSwap" => tuning with { NoLooseSkinSwap = true },
-                    "NoAuthoredThroughHold" => tuning with { NoAuthoredThroughHold = true },
-                    "NoLaidOnHold" => tuning with { NoLaidOnHold = true },
-                    "NoLayerFloorClearance" => tuning with { NoLayerFloorClearance = true },
-                    "NoRootedCrossing" => tuning with { NoRootedCrossing = true },
-                    _ => throw new UsageException($"Unknown --tune knob \"{knob}\"."),
-                };
+            var tuning = Tune(opts);
             // The passes that explain themselves, on stderr: stdout is the JSON report.
             var planned = BodyRetarget.WithTuning(tuning, () => BodyRetarget.Plan(
                 garment, garmentBytes, pairs, slot, pushOut: !opts.ContainsKey("no-push"),
@@ -1388,7 +1367,7 @@ internal static class Program
             if (!args[i].StartsWith("--", StringComparison.Ordinal))
                 throw new UsageException($"Unexpected argument \"{args[i]}\".");
             string key = args[i][2..];
-            opts[key] = key is "list" or "detect" or "finish" or "inspect" or "save" or "measure" or "no-push" or "whole" or "piercings" or "keep-default" or "shares" or "time" or "bands" or "skin-map" or "skin-side" or "off" or "islands" or "face-poke" or "skin-out" or "bake-uvmaps" or "report-only" or "men" or "no-ends" or "no-hands" ? "" : i + 1 < args.Length ? args[++i] : throw new UsageException($"--{key} needs a value.");
+            opts[key] = key is "list" or "detect" or "finish" or "inspect" or "save" or "measure" or "no-push" or "whole" or "piercings" or "keep-default" or "shares" or "time" or "bands" or "skin-map" or "skin-side" or "off" or "islands" or "face-poke" or "skin-out" or "bake-uvmaps" or "report-only" or "men" or "no-ends" or "no-hands" or "remake" or "check" ? "" : i + 1 < args.Length ? args[++i] : throw new UsageException($"--{key} needs a value.");
         }
         return opts;
     }
@@ -1547,6 +1526,32 @@ internal static class Program
     }
 
     internal sealed class UsageException(string message) : Exception(message);
+
+    /// <summary>
+    /// <c>--retire-brush</c>: <see cref="MeshVolumeService.Retire"/> on an installed mod, for models replaced outright
+    /// (a size remade on a work copy and copied in). Deliberately writes into the mod given — the brush record, and its
+    /// backups moved out to <c>--backups-to</c>. A developer's tool: this CLI is not shipped. Prints the outcome as JSON;
+    /// exit 0 only when it retired (or, with <c>--check</c>, would).
+    /// </summary>
+    private static int RetireBrush(Dictionary<string, string> opts, TextWriter stdout)
+    {
+        string mod = Required(opts, "retire-brush");
+        if (!Directory.Exists(mod)) throw new UsageException($"--retire-brush {mod}: no such folder");
+        var files = Required(opts, "file").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        string backupsTo = Required(opts, "backups-to");
+        bool check = opts.ContainsKey("check");
+        var outcome = MeshVolumeService.Retire(mod, files, backupsTo, check);
+        stdout.WriteLine(JsonSerializer.Serialize(new { code = outcome.Code, retired = outcome.Retired, files }));
+        return outcome.Code is "retired" or "would-retire" ? 0 : 1;
+    }
+
+    /// <summary>The <c>--tune</c> knobs of <c>--to</c> and <c>--size-set</c> (see <see cref="RetargetInputs.ParseTune"/>);
+    /// an unknown one is a usage error.</summary>
+    internal static BodyRetarget.Tuning Tune(IReadOnlyDictionary<string, string> opts)
+    {
+        try { return RetargetInputs.ParseTune(opts.GetValueOrDefault("tune")); }
+        catch (ArgumentException e) { throw new UsageException(e.Message); }
+    }
 }
 
 /// <summary>The body of <c>Program.NullLog</c>. Public and unsealed, as <see cref="DispatchProxy"/> requires.</summary>
