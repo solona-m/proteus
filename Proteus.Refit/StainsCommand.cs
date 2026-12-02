@@ -29,7 +29,7 @@ internal static class StainsCommand
             var dir = Path.GetDirectoryName(Path.GetFullPath(output));
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
             PenumbraModMeta.AtomicWrite(output, bytes);
-            stdout.WriteLine($"stains: {JsonDocument.Parse(bytes).RootElement.GetArrayLength()} written");
+            using (var doc = JsonDocument.Parse(bytes)) stdout.WriteLine($"stains: {doc.RootElement.GetArrayLength()} written");
             return 0;
         }
         catch (StainProblem problem)
@@ -51,7 +51,18 @@ internal static class StainsCommand
         if (!Directory.Exists(game)) throw new DirectoryNotFoundException("no game folder");
         var data = new Lumina.GameData(game);
         Lumina.Excel.ExcelSheet<Lumina.Excel.Sheets.Stain> Sheet(Lumina.Data.Language language, string lang)
-            => data.GetExcelSheet<Lumina.Excel.Sheets.Stain>(language) ?? throw new StainProblem(0, lang, "no sheet");
+        {
+            // Lumina reports a sheet it can't open in its own ways (null, an unsupported-language or missing-sheet
+            // exception): every one is "no sheet", so stderr carries the language only, never an exception dump.
+            try
+            {
+                return data.GetExcelSheet<Lumina.Excel.Sheets.Stain>(language) ?? throw new StainProblem(0, lang, "no sheet");
+            }
+            catch (Exception ex) when (ex is not StainProblem)
+            {
+                throw new StainProblem(0, lang, "no sheet");
+            }
+        }
         var en = Sheet(Lumina.Data.Language.English, "en");
         var others = new (string Lang, Lumina.Excel.ExcelSheet<Lumina.Excel.Sheets.Stain> Sheet)[]
         {

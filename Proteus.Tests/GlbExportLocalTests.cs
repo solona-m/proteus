@@ -802,14 +802,21 @@ public sealed class GlbExportLocalTests(ITestOutputHelper output) : IDisposable
             var (code_, stdout, stderr) = Convert(r.Out);
             if (code_ != 0 && stderr.Contains("Refused: too big", StringComparison.Ordinal))
             {
-                // Over the site's 15 MiB cap with or without dye (the pack's own pictures): the site stores such a pack
-                // exported at a smaller --max-texture, so check that export.
+                // Over the site's 15 MiB cap. Either the pack's own pictures do it (its --no-dye export is too big as
+                // well: Black Rose) or the dye pictures tip it over (Clockwork Alchemist, 13.6 → 16.0 MiB; a known issue, #192:
+                // the rest/mask must be the base's size, so the exporter can't shrink them alone). Either way the site
+                // stores it as `add` asks, exported at a smaller --max-texture: check that export, dye and all.
+                var plain = Convert(Export(need, "--no-dye").Out);
+                bool dyeTips = plain.Code == 0;
+                output.WriteLine($"{Path.GetFileName(LocalData.Path(need))}: too big "
+                                 + (dyeTips ? "only with dye (known issue)" : "with or without dye") + "; checked at --max-texture 1024");
                 r = Export(need, "--max-texture", "1024");
                 entries = GlbDyeReference.Check(r.Glb).Count;
                 (code_, stdout, stderr) = Convert(r.Out);
             }
             output.WriteLine($"{Path.GetFileName(LocalData.Path(need))}: models.py dye {stdout.Trim()} ({entries} entries) {stderr.Trim()}");
             Assert.True(code_ == 0, stderr);
+            Assert.True(entries > 0, "the smaller export kept no dye");
             Assert.Equal(entries.ToString(System.Globalization.CultureInfo.InvariantCulture), stdout.Trim());
             checkedPacks++;
         }

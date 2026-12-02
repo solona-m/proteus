@@ -86,6 +86,25 @@ public sealed class StainListTests : IDisposable
         Assert.Equal("Kirschrot", json[0].GetProperty("name").GetProperty("de").GetString());
     }
 
+    // [AC-kan-41-glb-dye-masks-7] [EDGE-kan-41-glb-dye-masks-21]
+    [Fact]
+    public void StainList_NoKeptRows_Refused()
+    {
+        // build.py refuses an empty list, so no rows kept is a problem, not an empty stains.json.
+        var p = Assert.Throws<StainProblem>(() => StainList.Build([Row(0, 1, 1, 0x123456), Row(3, 1, 1, 0), Row(4, 1, 1, 1, en: "")]));
+        Assert.Equal((0u, "en"), (p.Id, p.Lang));
+        Assert.Throws<StainProblem>(() => StainList.Build([]));
+
+        string output = Path.Combine(dir, "stains.json");
+        File.WriteAllText(output, "keep");
+        var err = new StringWriter();
+        int code = StainsCommand.Run(new Dictionary<string, string> { ["stains"] = "", ["game"] = dir, ["out"] = output },
+                                     (opts, key) => opts[key], new StringWriter(), err, _ => []);
+        Assert.Equal(1, code);
+        Assert.Equal("keep", File.ReadAllText(output));
+        Assert.Contains("no dyes", err.ToString());
+    }
+
     // [AC-kan-41-glb-dye-masks-7] [EDGE-kan-41-glb-dye-masks-23]
     [Fact]
     public void StainList_LoneSurrogate()
