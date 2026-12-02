@@ -210,6 +210,50 @@ internal static partial class SizeSetRefit
     internal static bool KeepsBoth(float? earlier, float? later, float misfitMm = MisfitMm)
         => earlier is { } e && later is { } l && e > l + misfitMm / 1000f;
 
+    /// <summary>
+    /// Whether an option read as the same size as a kept one sits nearer it, so it stands for that size instead (#152):
+    /// both own fits known, and the later one more than <see cref="TieMm"/> nearer. Beach Briefs' "Twink (Penis)" (first)
+    /// lies 2.5 mm off the TBSE size both read as; "Default (Penis)" 1.6 mm — TBSE-X is cut from Default.
+    /// </summary>
+    internal static bool SitsNearer(float? kept, float? later)
+        => kept is { } k && later is { } l && l + TieMm / 1000f < k;
+
+    internal enum SameSizeAction { Add, Drop, Replace }
+
+    /// <summary>What a same-size check knows of a size read: its rig, body mod, size file, how it was read, and its fit.</summary>
+    internal readonly record struct SameSizeEntry(bool Yas, string Dir, string Rel, bool ByMadeOn, bool Trusted,
+                                                  float? OwnFit, float MisfitMm = MisfitMm);
+
+    /// <summary>
+    /// What to do with <paramref name="candidate"/> beside the sizes already <paramref name="kept"/>: Add it when no kept
+    /// one reads as its very size and rig, or when it sits on that body where the nearest such one does not
+    /// (<see cref="KeepsBoth"/>); Replace that one when it sits more than the tie nearer (<see cref="SitsNearer"/>), both
+    /// read the same way and neither placed by name; else Drop it (the author's earlier one stands, as before).
+    /// </summary>
+    internal static (SameSizeAction Action, int Index) SameSize(IReadOnlyList<SameSizeEntry> kept, SameSizeEntry candidate,
+                                                                bool nearerTwin = true)
+    {
+        int at = -1;
+        for (int i = 0; i < kept.Count; i++)
+        {
+            var o = kept[i];
+            if (o.Yas != candidate.Yas || !string.Equals(o.Dir, candidate.Dir, StringComparison.OrdinalIgnoreCase)
+                || RefitCore.Normal(o.Rel) != RefitCore.Normal(candidate.Rel))
+                continue;
+            if (at < 0 || Nearer(o.OwnFit, kept[at].OwnFit)) at = i;
+        }
+        if (at < 0) return (SameSizeAction.Add, -1);
+        var same = kept[at];
+        if (KeepsBoth(same.OwnFit, candidate.OwnFit, same.MisfitMm)) return (SameSizeAction.Add, -1);
+        if (nearerTwin && same.ByMadeOn == candidate.ByMadeOn && !same.Trusted && !candidate.Trusted
+            && SitsNearer(same.OwnFit, candidate.OwnFit))
+            return (SameSizeAction.Replace, at);
+        return (SameSizeAction.Drop, at);
+
+        // Unknown fits last; among equals the earliest (strictly nearer only).
+        static bool Nearer(float? a, float? b) => a is { } x && (b is not { } y || x < y);
+    }
+
     private static (int Index, string Step, float Gap) ChooseAmong<T>(IReadOnlyList<(T Item, SourceDistance D)> items,
                                                                      List<int> left)
     {
@@ -683,7 +727,10 @@ internal static partial class SizeSetRefit
 
         /// <summary>The ones a size chooses among, in the author's order.</summary>
         public List<Candidate> Choices { get; } = [];
-        public Candidate? Primary { get; }
+        public Candidate? Primary { get; private set; }
+
+        private static SameSizeEntry Entry(Candidate c)
+            => new(c.Yas, c.Pick!.Dir, c.Pick.Option.Rel, c.ReadByMadeOn, c.Trusted != null, c.OwnFit, c.MisfitMm);
 
         /// <summary>The verdicts of the sizes read on the "Made on" body: what a piece with none read is told.</summary>
         public List<MadeOnFit> Fits { get; } = [];
@@ -740,14 +787,22 @@ internal static partial class SizeSetRefit
                     continue;
                 }
                 // Read as the very size another already was, rigged alike: it would only tie with it, and lose on the
-                // author's order. Rigged otherwise, it is kept: a target rigged like it chooses among those alone. So is
-                // one that sits on that body where the other does not (KeepsBoth): the other is passed over.
-                if (Choices.FirstOrDefault(o => o.Yas == c.Yas
-                                                && string.Equals(o.Pick!.Dir, c.Pick!.Dir, StringComparison.OrdinalIgnoreCase)
-                                                && RefitCore.Normal(o.Pick.Option.Rel) == RefitCore.Normal(c.Pick.Option.Rel))
-                        is { } same && !KeepsBoth(same.OwnFit, c.OwnFit, same.MisfitMm))
+                // author's order — unless its own skin sits nearer that size (#152), when it stands for it instead.
+                // Rigged otherwise, it is kept: a target rigged like it chooses among those alone. So is one that sits
+                // on that body where the other does not (KeepsBoth): the other is passed over.
+                var (action, index) = SameSize(Choices.Select(Entry).ToList(), Entry(c), !BodyRetarget.Tuned.NoNearerTwin);
+                if (action == SameSizeAction.Replace)
                 {
-                    note($"{c.Name} reads as the same size as another of the author's; not measured apart");
+                    var old = Choices[index];
+                    note($"{old.Name} reads as the same size as {c.Name}, whose skin sits nearer it (own body "
+                         + $"{c.OwnFit!.Value * 1000f:0.0} mm against {old.OwnFit!.Value * 1000f:0.0} mm): {c.Name} measured in its place");
+                    Choices[index] = c;
+                    if (ReferenceEquals(old, Primary)) Primary = c;
+                    continue;
+                }
+                if (action == SameSizeAction.Drop)
+                {
+                    note($"{c.Name} reads as the same size as {Choices[index].Name}; not measured apart");
                     continue;
                 }
                 Choices.Add(c);

@@ -103,6 +103,10 @@ internal static partial class BodyRetarget
     /// yas-version-bust did (see <see cref="MoveLostBustBones"/>).</param>
     /// <param name="NoLooseSkinSwap">Judge and lay every skin mesh by the whole-mesh rule, as builds before
     /// skin-swap-feet-only did (see <see cref="SwappedSkinMeshes"/>).</param>
+    /// <param name="NoWholeRead">Never read a sampled body pack whole when a one-size mod out-shares its samples, as builds
+    /// before made-on-reading did (see <see cref="AutoRefitDecisions.ReadWhole"/>).</param>
+    /// <param name="NoNearerTwin">Among the author's options read as one size, keep the first, as builds before
+    /// made-on-reading did (see <see cref="SizeSetRefit.SitsNearer"/>).</param>
     /// <param name="NoAuthoredThroughHold">Leave a face the made-on skin was already through as authored wherever the
     /// passes put it, however much deeper the new body's skin comes through it, as builds before this rule did (see
     /// <see cref="FaceCheck.AuthoredDepth"/>).</param>
@@ -138,7 +142,8 @@ internal static partial class BodyRetarget
                                   bool NoCoarseSag = false, bool NoPressedSkinCut = false, bool NoKneeStandoff = false,
                                   bool NoGenitalSwitches = false, bool NoHoleRestitch = false,
                                   SwitchFault GenitalSwitchFault = SwitchFault.None, bool NoLostBoneMoves = false,
-                                  bool NoLooseSkinSwap = false, bool NoAuthoredThroughHold = false,
+                                  bool NoLooseSkinSwap = false, bool NoWholeRead = false, bool NoNearerTwin = false,
+                                  bool NoAuthoredThroughHold = false,
                                   bool NoLaidOnHold = false, bool NoRootedCrossing = false,
                                   bool NoRootedCoverMargin = false, bool NoLaidOnSpreadGuard = false);
 
