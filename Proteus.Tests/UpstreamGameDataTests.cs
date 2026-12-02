@@ -357,8 +357,9 @@ public class UpstreamGameDataTests
     {
         // MaskedAnswer as before: a face mod's own mask (a live mod-file memo) is still read; a deleted memo reads game data.
         const string modMask = @"E:\mods\Face\fac_mask.tex";
-        Assert.Equal((modMask, false), CompositorService.MaskedAnswer(FaceMask, modMask, _ => true));
-        Assert.Equal(CompositorService.MaskedLog.None, Log(true, false, false, true));
+        var (live, liveWarn) = CompositorService.MaskedAnswer(FaceMask, modMask, _ => true);
+        Assert.Equal((modMask, false), (live, liveWarn));
+        Assert.Equal(CompositorService.MaskedLog.None, Log(true, liveWarn, false, true));
         Assert.Equal(((string?)null, true), CompositorService.MaskedAnswer(FaceMask, @"E:\mods\gone.tex", _ => false));
         Assert.Equal(CompositorService.MaskedLog.AwaitingGameDataDebug, Log(true, true, false, true));
         // A mod's mask settles on its first prime: no second prime needed.
@@ -376,6 +377,8 @@ public class UpstreamGameDataTests
         int retNull = core.IndexOf("return null;", at, StringComparison.Ordinal);
         Assert.True(retNull > at, "return null after the log choice");
         Assert.Equal(retNull, core.LastIndexOf("return", StringComparison.Ordinal));
+        // No return of any kind between the log choice and that last return null (the trailing space skips "returned").
+        Assert.Equal(retNull, core.IndexOf("return ", at, StringComparison.Ordinal));
     }
 
     [Fact]
