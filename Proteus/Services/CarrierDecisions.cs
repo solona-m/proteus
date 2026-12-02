@@ -30,9 +30,9 @@ internal static class CarrierDecisions
     }
 
     /// <summary>Should Proteus ask Glamourer for its carrier in this slot now?</summary>
-    /// <param name="walkShowsOurs">The held walk shows our model in the slot.</param>
+    /// <param name="walkShowsOurs">The held walk shows our model in the slot, and no newer drawn-check read saw it gone (<see cref="Weigh"/>).</param>
     /// <param name="walkFresh">That walk was taken at least <see cref="SettleMs"/> after the slot's last ask.</param>
-    /// <param name="probeConfirmed">The drawn check confirmed the current shell after the slot's last ask and the last redraw.</param>
+    /// <param name="probeConfirmed">The drawn check confirmed the current shell after the slot's last ask, the last redraw and the latest evidence that the slot is undrawn (<see cref="Weigh"/>).</param>
     /// <param name="snapshotKnown">A walk has happened at all.</param>
     /// <param name="slotOccupiedByOther">The walk shows another piece in the slot (the player's).</param>
     /// <param name="cooldownLeftMs">This slot's inject cooldown still to run.</param>
@@ -52,11 +52,93 @@ internal static class CarrierDecisions
     }
 
     /// <summary>
-    /// A drawn-check confirmation counts only when it is newer than the slot's last ask AND the last observed redraw:
-    /// a game redraw (a zone change) reverts carriers, and the confirmation would otherwise outlive it.
+    /// A drawn-check confirmation counts only when it is newer than the slot's last ask, the last observed redraw AND
+    /// the latest evidence that the slot's carrier is not drawn (<paramref name="undrawnSeenTick"/>, 0 for none): a
+    /// game redraw (a zone change) reverts carriers, and a carrier taken off in place (a Glamourer slot change, no
+    /// redraw) leaves the shell's confirmation standing — a user's log showed it vetoing every re-ask of the earring.
     /// </summary>
-    public static bool ConfirmationCounts(long confirmedAtTick, long lastAskTick, long lastRedrawTick)
-        => confirmedAtTick > Math.Max(lastAskTick, lastRedrawTick);
+    public static bool ConfirmationCounts(long confirmedAtTick, long lastAskTick, long lastRedrawTick, long undrawnSeenTick)
+        => confirmedAtTick > Math.Max(Math.Max(lastAskTick, lastRedrawTick), undrawnSeenTick);
+
+    /// <summary>
+    /// The newest read-time evidence that a slot's carrier is not drawn: a walk that does not show our piece (only once
+    /// a walk has happened at all), and the drawn check's last read that saw the published carrier host gone. 0 for none.
+    /// </summary>
+    public static long UndrawnSeenTick(bool walkShowsOurs, bool snapshotKnown, long walkTick, long hostGoneTick)
+        => Math.Max(walkShowsOurs || !snapshotKnown ? 0 : walkTick, hostGoneTick);
+
+    /// <summary>
+    /// The carrier slots whose published host model the read does not draw: a published model of the slot's carrier
+    /// set ending <c>_{slot}.mdl</c> with no model of that set in the read's slot. Race codes are ignored (an EQDP
+    /// fall-through draws another code's file), as in <c>IsOurRingWorn</c>. Only carrier sets count: the player's own
+    /// accessories hosting the shell are never judged here.
+    /// </summary>
+    public static IReadOnlyList<string> UndrawnCarrierHosts(IEnumerable<string> publishedModels,
+        IReadOnlyDictionary<string, string> drawnAccessories, IReadOnlyDictionary<string, int> carrierSetBySlot)
+    {
+        var models = publishedModels as IReadOnlyCollection<string> ?? [.. publishedModels];
+        var result = new List<string>();
+        foreach (var (slot, set) in carrierSetBySlot)
+        {
+            var tag = $"a{set:D4}";
+            bool published = models.Any(m => m.Contains(tag, StringComparison.OrdinalIgnoreCase)
+                                          && m.EndsWith($"_{slot}.mdl", StringComparison.OrdinalIgnoreCase));
+            if (!published) continue;
+            bool drawn = drawnAccessories.TryGetValue(slot, out var p) && p.Contains(tag, StringComparison.OrdinalIgnoreCase);
+            if (!drawn) result.Add(slot);
+        }
+        return result;
+    }
+
+    internal enum CarrierEvidence { None, Walk, DrawnCheck }
+
+    /// <summary>What <see cref="Weigh"/> made of a slot's evidence.</summary>
+    /// <param name="WalkShowsOurs">For the Equip decision: the walk shows our piece and no newer read saw the host gone.</param>
+    /// <param name="ProbeConfirmed">For the Equip decision: the confirmation counts against every piece of evidence.</param>
+    /// <param name="Overridden">Fresher evidence overrode the confirmation or a walk showing our piece.</param>
+    /// <param name="By">Which evidence is newest (the one that overrode, when <paramref name="Overridden"/>).</param>
+    /// <param name="AtTick">That evidence's read time.</param>
+    /// <param name="KeyTick">For log dedup: the overridden confirmation's tick, else the host-gone stamp.</param>
+    /// <param name="RewalkFirst">A newer drawn-check read is what beats a walk showing our piece: one read can catch a
+    /// passing gap, so walk once more before asking.</param>
+    internal readonly record struct CarrierEvidenceView(bool WalkShowsOurs, bool ProbeConfirmed, bool Overridden,
+                                                        CarrierEvidence By, long AtTick, long KeyTick, bool RewalkFirst);
+
+    /// <summary>
+    /// Weigh one carrier slot's evidence into the two inputs <see cref="Equip"/> takes. Every tick is a read time (the
+    /// confirmation's too), so a read taken before another is never counted as newer than it. A walk that does not show
+    /// our piece, read after the confirmation, overrides it; so does a drawn-check read that saw the carrier host gone.
+    /// A drawn-check read newer than a walk showing our piece beats that walk too (only here, never in the sweep).
+    /// </summary>
+    /// <param name="confirmationCurrent">The shell confirmation exists and belongs to the shell worn now.</param>
+    public static CarrierEvidenceView Weigh(bool walkShowsOurs, bool snapshotKnown, long walkTick, long hostGoneTick,
+                                            bool confirmationCurrent, long confirmedAtTick, long lastAskTick, long lastRedrawTick)
+    {
+        bool stampBeatsWalk = walkShowsOurs && hostGoneTick > walkTick;
+        bool effWalk = walkShowsOurs && !stampBeatsWalk;
+        // A walk showing our piece is never evidence of absence, even when a newer read beats it.
+        long undrawn = UndrawnSeenTick(walkShowsOurs, snapshotKnown, walkTick, hostGoneTick);
+        bool baseConf = confirmationCurrent && ConfirmationCounts(confirmedAtTick, lastAskTick, lastRedrawTick, 0);
+        bool probe = confirmationCurrent && ConfirmationCounts(confirmedAtTick, lastAskTick, lastRedrawTick, undrawn);
+        bool overridden = (baseConf && !probe) || stampBeatsWalk;
+        var by = undrawn == 0 ? CarrierEvidence.None
+               : hostGoneTick > 0 && hostGoneTick == undrawn ? CarrierEvidence.DrawnCheck
+               : CarrierEvidence.Walk;
+        return new CarrierEvidenceView(effWalk, probe, overridden, by, undrawn,
+                                       baseConf ? confirmedAtTick : hostGoneTick, RewalkFirst: stampBeatsWalk);
+    }
+
+    internal enum GlamourerSlotNote { CarrierOff, StillOnNotDrawn, Unreadable, AnotherPiece }
+
+    /// <summary>
+    /// What Glamourer holds in a slot whose carrier is not drawn: null is unreadable, our item is "still on", Nothing is
+    /// "carrier off", and any other item is noted as another piece (for the log only: a real piece is refused by the guarded write, SlotHeld).
+    /// </summary>
+    public static GlamourerSlotNote NoteGlamourerSlot(ulong? held, ulong ourItemId)
+        => held is not { } h ? GlamourerSlotNote.Unreadable
+         : h == ourItemId ? GlamourerSlotNote.StillOnNotDrawn
+         : GlamourerItemIds.IsEmpty(h) ? GlamourerSlotNote.CarrierOff
+         : GlamourerSlotNote.AnotherPiece;
 
     internal enum SweepAction { Leave, Remove, ForgetRecord, RemovalInFlight, Unclaimed }
 

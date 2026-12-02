@@ -70,6 +70,8 @@ public partial class CompositorService
             // When reads started finding every material in place; the timeline is stamped here, not at the confirming read.
             long presentSince = 0;
             HashSet<string>? hostMaterials = null;
+            // Each carrier slot's model set, once per check (memoised in InvisibleRing).
+            var carrierSets = CarrierSetBySlot();
             for (int attempt = 0; attempt < ShellCheckAttempts; attempt++)
             {
                 await Task.Delay(ShellCheckPollMs).ConfigureAwait(false);
@@ -79,16 +81,25 @@ public partial class CompositorService
                 if (!ReferenceEquals(_shellDrawnCheck, expected)) return;
 
                 HashSet<string>? materials, models;
+                // When the models were read, taken inside the call before the read: the carrier evidence and the
+                // confirmation are compared with walks by read time (CarrierDecisions.Weigh).
+                long modelsReadAt;
                 try
                 {
                     materials = Plugin.Framework.RunOnFrameworkThread(penumbra.GetActivePlayerMaterialPaths).GetAwaiter().GetResult();
-                    models    = Plugin.Framework.RunOnFrameworkThread(penumbra.GetActivePlayerModelPaths).GetAwaiter().GetResult();
+                    (modelsReadAt, models) = Plugin.Framework.RunOnFrameworkThread(
+                        () => (Environment.TickCount64, penumbra.GetActivePlayerModelPaths())).GetAwaiter().GetResult();
                 }
                 catch (OperationCanceledException) { return; }
                 // No answer (not in game, IPC down, or mid-redraw): wait the window out before concluding.
                 var readAt = PhaseCounter.Begin();
                 if (materials == null || models == null) { lastJudged = false; presentSince = 0; continue; }
                 anyRead = true;
+
+                // Before the anchor, so a shell whose only hosts are carriers is judged too: a real read drawing no
+                // carrier model where the shell published one is fresh evidence that carrier is off.
+                if (CarrierDecisions.IsValidWalk(models, m => DrawnModelPaths.HasBodySlotModel((HashSet<string>)m)))
+                    NoteCarrierHostsUndrawn(expected, models, modelsReadAt, carrierSets);
 
                 // The anchor: until a material's own host model is drawn, a missing material means "not loaded yet". Judged per host;
                 // a material whose host cannot be told from its path is judged on the whole shell.
@@ -113,8 +124,9 @@ public partial class CompositorService
                     // The one place this is set; everything below is a failure, inconclusive read or deferral.
                     _shellConfirmedDrawnKey = ShellProbeKey(expected);
                     ClearUndrawnKeys(expected);
-                    // Stamped with the key: a carrier ask or a game redraw after this makes it stale (ShellConfirmedSince).
-                    Interlocked.Exchange(ref _shellConfirmedDrawnAtTick, Environment.TickCount64);
+                    // Stamped with the key, at the confirming read's time: a carrier ask, a game redraw or a newer read
+                    // without the carrier after this makes it stale (WeighCarrierEvidence).
+                    Interlocked.Exchange(ref _shellConfirmedDrawnAtTick, modelsReadAt);
                     // A facewear shell on the character ends any glasses-carrier rest.
                     if (expected.Models.Any(m => m.EndsWith("_met.mdl", StringComparison.OrdinalIgnoreCase)))
                         _glassesChurn.NoteConfirmedOnFacewear();

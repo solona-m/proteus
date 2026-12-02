@@ -44,6 +44,8 @@ public sealed partial class AutoRefitWatcher
         string walkKey = AccessoryCover.Key(bytes, r.Chosen, race);
         if (AccessoryCover.KnownJewellery(detections.TryGet(walkKey), SizedWith))
         {
+            // A remake of jewellery: switched back, never the old refit left on (#122). Apply reads Penumbra itself.
+            if (await SwitchBackToSource(r, Path.GetFileName(r.Worn.GamePath), "", "it covers no body", ct)) return;
             log.Debug("[Proteus] auto refit: {0} {1} covers too little of the body (read before), left as it is in {2} ms",
                       r.Slot, r.Worn.GamePath, clock.ElapsedMilliseconds);
             return;
@@ -95,6 +97,7 @@ public sealed partial class AutoRefitWatcher
                       + "chest: {3}, the legs: {4})", item, cover.Chest, cover.Legs, SizedWith("_top"), SizedWith("_dwn"));
         if (covered.Count == 0)
         {
+            if (await SwitchBackToSource(r, item, "", "it covers no body", ct)) return;   // #122
             Say(string.Format(ProteusLoc.Localize("Chat.AutoRefit.Accessory.Jewellery.Fmt",
                     "[Proteus] {0} doesn't cover the body, so it was left as it is."), item));
             return;
@@ -157,10 +160,12 @@ public sealed partial class AutoRefitWatcher
         switch (AccessoryCover.ForAuthor(authors, authors != null ? SiblingOf(primary) : null, lead.Dir, target))
         {
             case AccessoryCover.AuthorGate.AlreadyFits:
+                if (await SwitchBackToSource(r, item, lead.Name, "it is the author's size", ct)) return;   // #122
                 log.Information("[Proteus] auto refit: {0} is already the author's {1}, which is {2} / {3}", item, authors!,
                                 lead.Name, target.Label);
                 return;
             case AccessoryCover.AuthorGate.LeftToAuthor:
+                if (await SwitchBackToSource(r, item, lead.Name, "its author's sizes take it", ct)) return;   // #122
                 Say(string.Format(ProteusLoc.Localize("Chat.AutoRefit.Accessory.AuthorSizes.Fmt",
                         "[Proteus] {0} already comes in its author's own sizes for bodies (\"{1}\" is on); pick another "
                       + "in Penumbra. It was left as it is."), item, authors));
@@ -224,6 +229,7 @@ public sealed partial class AutoRefitWatcher
         }
         if (sources.All(s => AutoRefitDecisions.SameFile(s.Value.Dir, s.Value.Option, placed[s.Key].Body.Dir, placed[s.Key].To)))
         {
+            if (await SwitchBackToSource(r, item, lead.Name, "it already fits", ct)) return;   // #122
             log.Information("[Proteus] auto refit: {0} already fits {1} / {2}", item, lead.Name, target.Label);
             return;
         }
@@ -332,7 +338,8 @@ public sealed partial class AutoRefitWatcher
         if (await SaveAndWear(r, g, saveRoot, group, r.Worn.GamePath, lead, labelFrom, refit, cutFrom, RacialModelBake.Route.None, item,
                               fromGame: false,
                               new BodyRetargetWriter.Provenance(pickOf.Dir, pickOf.Option.Rel, onto,
-                                                                AutoRefitTargets.BodiesOf(ontoBodies, lead.Dir)))
+                                                                AutoRefitTargets.BodiesOf(ontoBodies, lead.Dir),
+                                                                GarmentRel: r.ModRoot != null ? r.Worn.Rel : null))
             is not { } savedRoot)
             return;
         log.Information("[Proteus] auto refit: {0} {1} as {2} onto {3} in {4:F1}s ({5} folded, moved up to {6:F1} mm)",

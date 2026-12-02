@@ -271,6 +271,32 @@ no carrier re-ask is pending, so a carrier cannot land over the restored piece; 
 equipping an Emperor's New piece already could, session-scoped and undone by put-back,
 `off` and unload. Compiled out of every CI build like the rest of the harness.
 
+**Amendment (2026-12-01, worn-refit undo).** `POST /actions/auto-refit {"refitWornUndo":true,
+"mod":…}` runs auto refit's own "Undo for what I'm wearing" for the pieces worn from ONE mod
+(#122), so QA can check an Undo after a forced remake. Bounds: one mod only — the watcher's
+undo is filtered to that mod and cancels only that mod's queued slots; the mod's files are
+backed up whole first (restore by job); it never deletes a mod — a mod Proteus made for the
+game's gear, which the undo would delete once empty, is refused (409 `proteus-made-mod`) at
+the route and again in the watcher; the mod's collection setting and the auto refit
+preference are recorded first and put back while still as the job left them, exactly as for
+`refitWornNow`. No new threat class: it removes only auto refit's own refit options and
+switches groups back to what they had before the refit, as the Settings button does.
+Compiled out of every CI build like the rest of the harness.
+
+**Amendment (2026-12-01, carrier off in place).** `equip` takes
+`{"slot":…,"carrierOff":true}`: it takes Proteus's own invisible carrier off that slot in
+place, through the same Glamourer path (Nothing, Once, key 0, no redraw) and the same
+gate, so QA can reproduce an outside in-place slot change and watch Proteus put its
+carrier back (a stale "shell drawn" verdict used to stop it). Only a slot holding the
+carrier Proteus **recorded** there, by the item of the same Glamourer read (409
+`no-carrier` otherwise); `carrierOff` must be the literal `true` and comes alone. Unlike
+every other equip it records nothing on purpose, an exception to "equips are put back":
+the item is Proteus's, not the player's, putting it back is the behaviour under test,
+and a put-back writing it would race Proteus's own re-equip into the same slot.
+Proteus's record stays, so Proteus (or its sweep) owns the slot afterwards. No new threat
+class: it only removes an invisible piece Proteus itself put there, session-scoped.
+Compiled out of every CI build like the rest of the harness.
+
 ## Consequences
 
 Easier: QA can test the plugin in a running game unattended once the user turns

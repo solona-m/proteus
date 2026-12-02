@@ -105,6 +105,7 @@ public sealed partial class AutoRefitWatcher
                     problem: true);
                 return;
             case KeepEnds.AlreadyFits fits:
+                if (await SwitchBackToSource(r, item, lead.Name, "it already fits", ct)) return;   // #122
                 log.Information("[Proteus] auto refit: {0} already fits {1} / {2}", item, lead.Name, fits.Target.Label);
                 return;
         }
@@ -123,6 +124,8 @@ public sealed partial class AutoRefitWatcher
             if (refused) return;   // said why already
             if (skinOnly == null)
             {
+                // A remake whose author's skin needs nothing: switched back, never the old redraw left on (#122).
+                if (await SwitchBackToSource(r, item, lead.Name, "its skin needs nothing", ct)) return;
                 // Said neutrally: the skin may already be drawn like the new body's, or its layout may not convert.
                 Say(string.Format(feet
                         ? ProteusLoc.Localize("Chat.AutoRefit.KeepsFeet.Fmt",
@@ -201,7 +204,8 @@ public sealed partial class AutoRefitWatcher
                               item,
                               GameGear(r, j.Redirects, j.OwnRecord),
                               new BodyRetargetWriter.Provenance(source.Dir, source.Option.Rel, targets,
-                                                                AutoRefitTargets.BodiesOf(targetsOn, savedFor.Dir)))
+                                                                AutoRefitTargets.BodiesOf(targetsOn, savedFor.Dir),
+                                                                GarmentRel: r.ModRoot != null ? r.Worn.Rel : null))
             is not { } savedRoot)
             return;
         log.Information("[Proteus] auto refit: {0} {1} onto {2} in {3:F1}s", item, slot, option,

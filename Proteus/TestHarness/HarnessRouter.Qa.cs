@@ -176,8 +176,18 @@ internal sealed partial class HarnessRouter
 
     private async Task<HarnessResponse> AutoRefitAction(HarnessRequest request)
     {
-        var (body, bad) = JsonBody(request, "enabled", "refitWornNow", "mod", "pubes");
+        var (body, bad) = JsonBody(request, "enabled", "refitWornNow", "refitWornUndo", "mod", "pubes");
         if (bad != null) return bad;
+        if (body.TryGetProperty("refitWornUndo", out var undo))
+        {
+            if (undo.ValueKind != JsonValueKind.True) return HarnessResponse.Error(400, "invalid-field", "refitWornUndo must be true");
+            if (body.TryGetProperty("refitWornNow", out _) || body.TryGetProperty("enabled", out _) || body.TryGetProperty("pubes", out _))
+                return HarnessResponse.Error(400, "invalid-field", "give refitWornUndo alone with mod");
+            string? undoMod = OptionalString(body, "mod", out bad);
+            if (bad != null) return bad;
+            if (undoMod == null) return HarnessResponse.Error(400, "invalid-field", "mod is required with refitWornUndo");
+            return await RefitWornUndo(undoMod);
+        }
         if (body.TryGetProperty("refitWornNow", out var now))
         {
             if (now.ValueKind != JsonValueKind.True) return HarnessResponse.Error(400, "invalid-field", "refitWornNow must be true");
@@ -188,7 +198,7 @@ internal sealed partial class HarnessRouter
             if (mod == null) return HarnessResponse.Error(400, "invalid-field", "mod is required with refitWornNow");
             return await RefitWornNow(mod);
         }
-        if (body.TryGetProperty("mod", out _)) return HarnessResponse.Error(400, "invalid-field", "mod goes with refitWornNow");
+        if (body.TryGetProperty("mod", out _)) return HarnessResponse.Error(400, "invalid-field", "mod goes with refitWornNow or refitWornUndo");
         bool hasEnabled = body.TryGetProperty("enabled", out var e), hasPubes = body.TryGetProperty("pubes", out var p);
         if (!hasEnabled && !hasPubes)
             return HarnessResponse.Error(400, "invalid-field", "enabled or pubes is required: true or false");
@@ -262,6 +272,50 @@ internal sealed partial class HarnessRouter
             });
             if (error != null) return error;
             _ = jobs.Start(job!, x => AutoRefitNowJob.Run(jobs, x, args!));
+            started = true;
+            return HarnessResponse.Json(202, new { job = job!.Id, mod = job.ModDir, state = "queued" });
+        }
+        finally
+        {
+            if (!started) jobs.Release();
+        }
+    }
+
+    /// <summary>
+    /// Auto refit's "Undo for what I'm wearing" for one worn mod (see <see cref="AutoRefitUndoJob"/>, #122). Refused unless
+    /// auto refit is quiet; refused for a mod Proteus made (409 proteus-made-mod: the undo would delete it, which this route
+    /// never does). The mod's collection setting and the auto refit preference are recorded before the job exists; the
+    /// mod is backed up whole by the job.
+    /// </summary>
+    private async Task<HarnessResponse> RefitWornUndo(string mod)
+    {
+        if (changes.Stopping) return HarnessResponse.Error(503, "harness-stopping", "the test harness is stopping");
+        if (!jobs.TryReserve()) return HarnessResponse.Error(409, "busy", "a job is already running");
+        bool started = false;
+        try
+        {
+            var (job, args, error) = await OnFramework<(HarnessJob?, AutoRefitUndoJob.Args?, HarnessResponse?)>(() =>
+            {
+                var (dir, mods, found) = FindMod(mod);
+                if (found != null) return (null, null, Answer(found));
+                string modRoot = System.IO.Path.Combine(mods!.ModsRoot, dir!);
+                if (Game.IsMadeByProteus(modRoot))
+                    return (null, null, HarnessResponse.Error(409, "proteus-made-mod", $"'{dir}' is a mod Proteus made; undoing could delete it, which this route never does"));
+                if (Game.AutoRefit().Busy)
+                    return (null, null, HarnessResponse.Error(409, "auto-refit-busy", "auto refit is working; wait for /state autoRefit.busy == false"));
+                if (!Game.IsWornFrom(modRoot))
+                    return (null, null, HarnessResponse.Error(400, "mod-not-worn", $"nothing the character wears is drawn from '{dir}'"));
+                if (Game.PlayerCollection() is not { } coll)
+                    return (null, null, HarnessResponse.Error(409, "no-collection", "the character has no Penumbra collection"));
+                if (changes.Bindings.BeginExternalPermanent(coll, dir!, out var before) is { } refused)
+                    return (null, null, Answer(refused));
+                var j = new HarnessJob(HarnessJobs.NewJobId(), "auto-refit-undo", dir!);
+                if (!changes.AutoRefitPreference.Begin(coll, j.Id))
+                    return (null, null, HarnessResponse.Error(503, "record-failed", "the auto refit preference could not be recorded; nothing was started"));
+                return (j, new AutoRefitUndoJob.Args(dir!, modRoot, coll, before, changes), null);
+            });
+            if (error != null) return error;
+            _ = jobs.Start(job!, x => AutoRefitUndoJob.Run(jobs, x, args!));
             started = true;
             return HarnessResponse.Json(202, new { job = job!.Id, mod = job.ModDir, state = "queued" });
         }

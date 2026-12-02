@@ -70,6 +70,32 @@ internal static class ModelBackupOrder
     }
 
     /// <summary>
+    /// The first feature (<see cref="Features"/> order) whose backup of <paramref name="rel"/> still stands — its edit of
+    /// the file is still in it — or null when none. What a forced remake of an own refit must not write over (#122): the
+    /// remake would wipe that edit, and that feature's Undo would later copy the old file back over the remake. An edit
+    /// stamp alone never counts: stamps are written only while a backup exists, and one left after its backup is gone
+    /// is inert. Never throws: an IO error answers the first feature checked — refusing rather than guessing.
+    /// </summary>
+    internal static string? EditedBy(string modRoot, string rel)
+    {
+        string? checking = null;
+        try
+        {
+            foreach (var (subdir, name, applies) in Features())
+            {
+                checking = name;
+                if (!ModPath.TryBackup(modRoot, subdir, rel, out var backup) || !File.Exists(backup)) continue;
+                if (applies == null || applies(modRoot, rel)) return name;
+            }
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return checking ?? Features().First().Name;
+        }
+    }
+
+    /// <summary>
     /// The feature that edited <paramref name="rel"/> AFTER the one owning <paramref name="ownSubdir"/>, and so
     /// must be undone first — or null when nothing stands in the way.
     /// </summary>

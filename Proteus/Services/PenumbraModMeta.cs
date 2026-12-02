@@ -437,9 +437,20 @@ internal static class PenumbraModMeta
         return failed ? null : found;
     }
 
+    /// <summary>
+    /// <see cref="TryReadAllRedirects"/> that never waits: null at once on a held, malformed or half-read manifest or
+    /// group file. Safe on the framework thread (#122's forced trace of a worn own refit).
+    /// </summary>
+    public static List<Redirect>? TryReadAllRedirectsNow(string modRoot)
+    {
+        var found = ReadAllRedirectsCore(modRoot, strict: true, out bool failed, waitIfHeld: false);
+        return failed ? null : found;
+    }
+
     /// <param name="strict">False is <see cref="ReadAllRedirects"/>' path exactly: no wait on a held manifest, and a
-    /// failure part-way returns what was read so far. True waits on a held manifest and reports every failure.</param>
-    private static List<Redirect> ReadAllRedirectsCore(string modRoot, bool strict, out bool failed)
+    /// failure part-way returns what was read so far. True waits on a held manifest (unless
+    /// <paramref name="waitIfHeld"/> is false) and reports every failure.</param>
+    private static List<Redirect> ReadAllRedirectsCore(string modRoot, bool strict, out bool failed, bool waitIfHeld = true)
     {
         failed = false;
         var found = new List<Redirect>();
@@ -448,7 +459,7 @@ internal static class PenumbraModMeta
             Dictionary<string, JsonElement> manifest;
             if (strict)
             {
-                manifest = ReadManifest(modRoot, out bool readable, waitIfHeld: true);
+                manifest = ReadManifest(modRoot, out bool readable, waitIfHeld: waitIfHeld);
                 if (!readable) { failed = true; return found; }
             }
             else manifest = ReadManifest(modRoot);
