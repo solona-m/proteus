@@ -224,8 +224,8 @@ public partial class CompositorService
 
     /// <summary>
     /// How a masked answer is logged: nothing when it is no warning case (Penumbra returned null, or
-    /// <see cref="MaskedAnswer"/> is quiet); Debug for a bookkeeping record; Debug for a texture whose first prime since
-    /// the last change answered game data with nothing named behind it (#147: the next prime decides, #70); else the
+    /// <see cref="MaskedAnswer"/> is quiet); Debug for a bookkeeping record; Debug for a texture whose last prime
+    /// answered game data with nothing named behind it, not yet settled (#147: the next prime decides, #70); else the
     /// Warning.
     /// </summary>
     /// <param name="awaitingGameDataSettle">The path carries the <see cref="_texGameDataSeen"/> mark.</param>
@@ -349,7 +349,7 @@ public partial class CompositorService
                 break;
             case MaskedLog.AwaitingGameDataDebug:
                 // Game data with nothing named behind it, between its two primes (#70): not a fault (#147).
-                log.Debug("[Proteus] {0} answered game data on its first prime since the last change (no mod file named) "
+                log.Debug("[Proteus] {0} answered game data on its last prime (no mod file named), not yet settled "
                         + "— reading game data; the next prime decides (#70, #147)", gamePath);
                 break;
             case MaskedLog.Warning:

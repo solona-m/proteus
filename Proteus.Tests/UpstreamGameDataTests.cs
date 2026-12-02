@@ -390,6 +390,9 @@ public class UpstreamGameDataTests
         var core = ResolveCore();
         Assert.Contains("MaskedAnswerLog(disk != null, warn, bookkeeping, _texGameDataSeen.ContainsKey(gamePath))", core);
         Assert.Contains("the next prime decides", core);
+        // Not "first prime since the last change": after a mod that named the file is switched off, the mark comes a
+        // prime later (QA of build 1528).
+        Assert.DoesNotContain("first prime since the last change", core);
         Assert.DoesNotContain("settles as game data on the next prime", core);
         Assert.DoesNotContain("the next prime confirms it", core);
         Assert.Contains("_texGameDataSeen.Clear();", Source("Services/CompositorService.Events.cs"));
