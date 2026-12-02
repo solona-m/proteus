@@ -45,5 +45,5 @@ internal static class MensOverlayRemap
 
     /// <summary>The cache key of a route's result: distinct from every key the women's paths use (<c>gen2&lt;…</c>).</summary>
     internal static string DeriveKey(MensRoute route, ResampleFilter filter)
-        => $"m2:{route.Dst}<{route.Src}|{(filter == ResampleFilter.Nearest ? "n" : "a")}";
+        => $"m2:{route.Dst}<{route.Src}|{TextureLoader.FilterKey(filter)}";
 }

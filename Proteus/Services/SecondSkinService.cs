@@ -1317,7 +1317,7 @@ public sealed partial class SecondSkinService
 
         if (artPath != null)
         {
-            var art = LoadRemapped(artPath, entry.SidecarRoot, srcType, dstType, w, h);
+            var art = LoadRemapped(artPath, entry.SidecarRoot, srcType, dstType, w, h, ResampleFilter.AlphaWeighted);
             if (art == null)
             {
                 log.Warning("[Proteus] gear art failed to load: {0} (mod {1}) — dropping this shell",

@@ -666,10 +666,19 @@ public partial class UVRemapService
 
     /// <summary>
     /// Area-average ("box") reduction of an RGBA8 buffer: each destination texel is the mean of the source rectangle it
-    /// covers, which avoids the aliasing bilinear and nearest give when shrinking. Unweighted (no premultiply), since a
-    /// normal map's RGB is a direction that alpha weighting would corrupt.
+    /// covers, which avoids the aliasing bilinear and nearest give when shrinking.
     /// </summary>
-    public static byte[] ResizeBox(byte[] src, int srcW, int srcH, int dstW, int dstH)
+    /// <param name="alphaWeighted">
+    /// Overlay art, whose alpha is its opacity, passes true (<see cref="ResampleFilter.AlphaWeighted"/>): where the
+    /// footprint's alphas differ, RGB is the alpha-weighted mean Σa·c / Σa, so the colour of transparent texels (usually
+    /// black) never bleeds into an edge. Elsewhere — and always when false — the plain mean below runs unchanged. The
+    /// default stays unweighted because a base texture's alpha is not opacity (a normal's is wetness or emissive).
+    /// The weighting is NORMALISED and the output is straight RGB. The rationale this replaces (a145815d: weighting by
+    /// alpha "would drag texels near any edge toward (0,0,0)") described premultiplied STORAGE, where a normal does go
+    /// to (0,0,0) at low alpha; normalised weighting does not. Moving to premultiplied storage is not equivalent and
+    /// would bring that dark seam back.
+    /// </param>
+    public static byte[] ResizeBox(byte[] src, int srcW, int srcH, int dstW, int dstH, bool alphaWeighted = false)
     {
         if (srcW == dstW && srcH == dstH) return src;
         var dst = new byte[Math.Max(0, dstW) * Math.Max(0, dstH) * 4];
@@ -692,6 +701,9 @@ public partial class UVRemapService
                 if (x1 > srcW) x1 = srcW;
 
                 int r = 0, g = 0, b = 0, a = 0, n = 0;
+                // Weighted sums, only filled when alphaWeighted. long: a large shrink overflows int.
+                long war = 0, wag = 0, wab = 0, wa = 0;
+                int aMin = 255, aMax = 0;
                 for (int sy = y0; sy < y1; sy++)
                 {
                     int rowOff = sy * srcW * 4;
@@ -703,13 +715,33 @@ public partial class UVRemapService
                         b += src[si + 2];
                         a += src[si + 3];
                         n++;
+                        if (alphaWeighted)
+                        {
+                            int sa = src[si + 3];
+                            war += (long)sa * src[si];
+                            wag += (long)sa * src[si + 1];
+                            wab += (long)sa * src[si + 2];
+                            wa  += sa;
+                            if (sa < aMin) aMin = sa;
+                            if (sa > aMax) aMax = sa;
+                        }
                     }
                 }
 
                 int di = (dy * dstW + dx) * 4;
-                dst[di]     = (byte)((r + n / 2) / n);
-                dst[di + 1] = (byte)((g + n / 2) / n);
-                dst[di + 2] = (byte)((b + n / 2) / n);
+                if (alphaWeighted && aMin != aMax)
+                {
+                    // Alphas differ, so Σa > 0.
+                    dst[di]     = (byte)((war + wa / 2) / wa);
+                    dst[di + 1] = (byte)((wag + wa / 2) / wa);
+                    dst[di + 2] = (byte)((wab + wa / 2) / wa);
+                }
+                else
+                {
+                    dst[di]     = (byte)((r + n / 2) / n);
+                    dst[di + 1] = (byte)((g + n / 2) / n);
+                    dst[di + 2] = (byte)((b + n / 2) / n);
+                }
                 dst[di + 3] = (byte)((a + n / 2) / n);
             }
         }
@@ -722,7 +754,13 @@ public partial class UVRemapService
         return dst;
     }
 
-    public static byte[] ResizeBilinear(byte[] src, int srcW, int srcH, int dstW, int dstH)
+    /// <summary>Bilinear resize of an RGBA8 buffer, centre-aligned, edges clamped.</summary>
+    /// <param name="alphaWeighted">
+    /// True for overlay art, whose alpha is its opacity: where the taps that carry weight differ in alpha, RGB is
+    /// Σw·a·c / Σw·a, so a transparent texel's colour never bleeds into an edge. Elsewhere, and always when false, the
+    /// straight expression below runs unchanged (see <see cref="ResizeBox"/> for why the default is unweighted).
+    /// </param>
+    public static byte[] ResizeBilinear(byte[] src, int srcW, int srcH, int dstW, int dstH, bool alphaWeighted = false)
     {
         if (srcW == dstW && srcH == dstH) return src;
         var dst = new byte[dstW * dstH * 4];
@@ -739,7 +777,10 @@ public partial class UVRemapService
                 int x2 = Math.Min(x1 + 1, srcW - 1), y2 = Math.Min(y1 + 1, srcH - 1);
                 float xf = srcXf - x1, yf = srcYf - y1;
                 int dstOff = (dy * dstW + dx) * 4;
-                for (int c = 0; c < 4; c++)
+                int cFirst = 0;
+                if (alphaWeighted && TryWriteWeightedRgb(src, srcW, x1, y1, x2, y2, xf, yf, dst, dstOff))
+                    cFirst = 3;   // RGB written weighted; alpha below, unchanged
+                for (int c = cFirst; c < 4; c++)
                 {
                     float topLeft     = src[(y1 * srcW + x1) * 4 + c];
                     float topRight    = src[(y1 * srcW + x2) * 4 + c];
@@ -760,5 +801,35 @@ public partial class UVRemapService
         else
             Parallel.For(0, dstH, Row);
         return dst;
+    }
+
+    /// <summary>
+    /// <see cref="ResizeBilinear"/>'s weighted RGB for one output texel. Writes RGB and returns true only when the taps
+    /// that carry weight differ in alpha; false leaves the texel to the straight expression. Zero-weight taps (a clamped
+    /// border, an exact texel centre) are not judged, so they can never send an unchanged texel down this path.
+    /// </summary>
+    private static bool TryWriteWeightedRgb(byte[] src, int srcW, int x1, int y1, int x2, int y2, float xf, float yf,
+                                    byte[] dst, int dstOff)
+    {
+        int tl = (y1 * srcW + x1) * 4, tr = (y1 * srcW + x2) * 4;
+        int bl = (y2 * srcW + x1) * 4, br = (y2 * srcW + x2) * 4;
+        bool right = xf > 0f, down = yf > 0f;
+        byte a0 = src[tl + 3];
+        if ((!right || src[tr + 3] == a0) && (!down || src[bl + 3] == a0)
+            && (!(right && down) || src[br + 3] == a0))
+            return false;
+
+        // Alphas differ, so at least one weighted tap is non-zero and s > 0.
+        float wtl = (1 - xf) * (1 - yf) * src[tl + 3];
+        float wtr = xf * (1 - yf) * src[tr + 3];
+        float wbl = (1 - xf) * yf * src[bl + 3];
+        float wbr = xf * yf * src[br + 3];
+        float s = wtl + wtr + wbl + wbr;
+        for (int c = 0; c < 3; c++)
+        {
+            float v = (src[tl + c] * wtl + src[tr + c] * wtr + src[bl + c] * wbl + src[br + c] * wbr) / s;
+            dst[dstOff + c] = (byte)Math.Clamp(v + 0.5f, 0f, 255f);
+        }
+        return true;
     }
 }

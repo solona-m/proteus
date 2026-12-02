@@ -25,9 +25,11 @@ public enum TexEncoding { Uncompressed, Bc5, Bc7 }
 /// <summary>
 /// How an overlay is resampled when its art is not at the requested size. <see cref="Auto"/> filters and suits
 /// continuous channels; <see cref="Nearest"/> is the only correct choice for an index (<c>_id</c>) texture, whose
-/// red/green are discrete colour-table row selectors that averaging would corrupt.
+/// red/green are discrete colour-table row selectors that averaging would corrupt. <see cref="AlphaWeighted"/> is for an
+/// overlay's own art, whose alpha is its opacity: Auto's kernel, but where a footprint's alphas differ its RGB is
+/// weighted by alpha, so the colour stored under transparent texels (usually black) never bleeds into an edge.
 /// </summary>
-public enum ResampleFilter { Auto, Nearest }
+public enum ResampleFilter { Auto, Nearest, AlphaWeighted }
 
 /// <summary>
 /// Loads textures from disk (.tex via Lumina, .png via StbImageSharp) as raw RGBA byte arrays,
@@ -1155,7 +1157,7 @@ public class TextureLoader
         if (key == null) return Decode()?.rgba;
 
         // ...and the filter, since the same file at the same size decodes differently under each.
-        var fkey = filter == ResampleFilter.Nearest ? "|n" : "|a";
+        var fkey = "|" + FilterKey(filter);
 
         // Read-only for callers, so the cached array is shared (no clone).
         return GetOrDecode(key + "|" + targetW + "x" + targetH + fkey, Decode)?.Rgba;
@@ -2260,10 +2262,22 @@ public class TextureLoader
     {
         if (sw == dw && sh == dh) return src;
         if (filter == ResampleFilter.Nearest) return ScaleNearest(src, sw, sh, dw, dh);
+        bool weighted = filter == ResampleFilter.AlphaWeighted;
         return dw < sw || dh < sh
-            ? UVRemapService.ResizeBox(src, sw, sh, dw, dh)
-            : UVRemapService.ResizeBilinear(src, sw, sh, dw, dh);
+            ? UVRemapService.ResizeBox(src, sw, sh, dw, dh, weighted)
+            : UVRemapService.ResizeBilinear(src, sw, sh, dw, dh, weighted);
     }
+
+    /// <summary>
+    /// The cache-key token for a filter: every cache holding resampled art keys on it, so straight and weighted results
+    /// of the same file at the same size are never handed out for each other.
+    /// </summary>
+    internal static string FilterKey(ResampleFilter filter) => filter switch
+    {
+        ResampleFilter.Nearest       => "n",
+        ResampleFilter.AlphaWeighted => "w",
+        _                            => "a",
+    };
 
     /// <summary>
     /// The stored dimensions of an image, read from its header without decoding. Null for anything missing or
