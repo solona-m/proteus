@@ -244,7 +244,12 @@ public class ModSettingMovedABaseTests
         int decide = eval.IndexOf("DecideSettingChange(", StringComparison.Ordinal);
         Assert.True(decide > 0);
         Assert.DoesNotContain("MarkMaterialsDirty(", eval[..decide]);
-        Assert.Matches(@"ScheduleMovedBaseRecheck\([^;]*\bdebt\)", eval);
+        Assert.Matches(@"ScheduleMovedBaseRecheck\([^;]*\bdebt\);\s*markOwed = false;", eval);
+        // The debt stays owed until the hand-off: created with markOwed still set, stamped when created.
+        var created = Regex.Match(eval, @"else if \(markOwed\)(?<body>[^;]*;)");
+        Assert.True(created.Success, "no debt creation");
+        Assert.Contains("new RecheckDebt.Debt(Environment.TickCount64,", created.Groups["body"].Value);
+        Assert.DoesNotContain("changedAt", eval);
 
         var schedule = Method(src, "void ScheduleMovedBaseRecheck(");
         Assert.Contains("TryAdd(modDir, mine)", schedule);

@@ -859,7 +859,7 @@ internal static class AutoRefitDecisions
         }
         var changed = all ? look.Keys.Where(s => !previewed.Contains(s)).ToList()
                           : Changed(before, look).Where(s => !noted.Contains(s)).ToList();
-        var deferred = changed.Where(s => mayRefit(s) && WaitsForPartner(s, previewed)).ToList();
+        var deferred = changed.Where(s => WaitsForPartner(s, previewed) && mayRefit(s)).ToList();
         foreach (var s in deferred) { changed.Remove(s); look.Remove(s); }
         return new PreviewStepResult(look, changed, note,
                                      read.Keys.Where(previewed.Contains).Order(StringComparer.Ordinal).ToList(), deferred);

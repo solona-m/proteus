@@ -875,8 +875,9 @@ public sealed partial class AutoRefitWatcher : IDisposable
                           slot, read[slot].GamePath);
         }
         foreach (string slot in step.Deferred)
-            log.Information("[Proteus] auto refit: {0} {1} waits for the chest/legs piece shown from the Studio's live preview",
-                            slot, read[slot].GamePath);
+            log.Information("[Proteus] auto refit: {0} {1} waits for the chest/legs piece shown from the Studio's live preview{2}",
+                            slot, read[slot].GamePath,
+                            all ? " (press Refit what I'm wearing now again once the preview is down)" : "");
         var now = read;
         var changed = step.Changed;
         if (changed.Count == 0) return;
@@ -1353,7 +1354,14 @@ public sealed partial class AutoRefitWatcher : IDisposable
                     // Drawn from the Studio's live preview: the walk keeps the piece as last seen while it is up, so it
                     // is forgotten here, to be looked at again once the preview comes down (#100).
                     bool previewed = AutoRefitDecisions.DrawnFromPreview(now.Resolved, LiveBrushPreview.IsPreviewFile);
-                    if (previewed) await OnFramework(() => lastSeen?.Remove(r.Slot) ?? false);
+                    // A walk is asked for too: the preview may have come down already, its walk having carried the piece.
+                    if (previewed)
+                        await OnFramework(() =>
+                        {
+                            bool forgot = lastSeen?.Remove(r.Slot) ?? false;
+                            RequestWalkIn(RedrawDebounceMs);
+                            return forgot;
+                        });
                     log.Information("[Proteus] auto refit: {0} {1} is no longer drawn from {2}, left to the next look — {3}{4}",
                                     r.Slot, r.Worn.GamePath, r.Worn.ModDir ?? "the game",
                                     AutoRefitDecisions.AbandonDetail(now.Worn, r.Worn.ModDir,

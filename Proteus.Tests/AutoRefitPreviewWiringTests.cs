@@ -120,7 +120,11 @@ public class AutoRefitPreviewWiringTests
         Assert.True(to > from);
         var abandon = src[from..to];
         Assert.Contains("DrawnFromPreview(now.Resolved", abandon);
-        Assert.Contains("OnFramework(() => lastSeen?.Remove(r.Slot)", abandon);
+        Assert.Contains("await OnFramework(() =>", abandon);
+        int forget = At(abandon, "lastSeen?.Remove(r.Slot)");
+        Assert.True(At(abandon, "await OnFramework(() =>") < forget);
+        // A walk is asked for: the preview may already be down, its walk having carried the piece.
+        Assert.True(forget < At(abandon, "RequestWalkIn("));
 
         Assert.DoesNotContain("IsPreviewFile(now.Resolved", src);
         Assert.DoesNotContain("IsPreviewFile(resolved", src);

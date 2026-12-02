@@ -447,7 +447,6 @@ public partial class CompositorService
     {
         // Counted before the task starts, so a draining batch that asks right after its write sees it.
         NoteEvaluating(modDir, +1);
-        long changedAt = Environment.TickCount64;
         Task.Run(() =>
         {
             // The materials reload this change owes, until it is marked or handed to the re-check (#154).
@@ -495,12 +494,15 @@ public partial class CompositorService
 
                 var d = DecideSettingChange(surface, affects, checkBasesMoved, baseMoved, shapesMoved, force);
                 RecheckDebt.Debt? debt = null;
-                if (markOwed)
+                if (markOwed && WhenToMarkMaterials(d) == MaterialsMark.Now)
                 {
-                    if (WhenToMarkMaterials(d) == MaterialsMark.Now) MarkMaterialsDirty(owedWhileHeld: deferWhileHeld);
-                    else debt = new RecheckDebt.Debt(changedAt, deferWhileHeld, Ambient: !force);
+                    MarkMaterialsDirty(owedWhileHeld: deferWhileHeld);
                     markOwed = false;
                 }
+                else if (markOwed)
+                    // Stamped now, where today's mark landed: a redraw before this point did not answer it then either.
+                    // Still owed (markOwed) until the re-check holds it: an exception before the hand-off marks.
+                    debt = new RecheckDebt.Debt(Environment.TickCount64, deferWhileHeld, Ambient: !force);
 
                 // Information, not Debug: these lines explain an absent (or an unexpected) recomposite.
                 if (shapesMoved)
@@ -519,6 +521,7 @@ public partial class CompositorService
                         log.Information("[Proteus] {0}: settings changed but no base moved ({1}) — no "
                                       + "recomposite (re-checking in {2}ms)", reason, why, MovedBaseRecheckMs);
                     ScheduleMovedBaseRecheck(modDir, supplied!, reason, force, deferWhileHeld: deferWhileHeld, debt);
+                    markOwed = false;   // handed off (an AtRecheck debt always reaches here: it needs ScheduleRecheck)
                 }
                 else if (affects && checkBasesMoved)
                     log.Debug("[Proteus] {0}: a base moved ({1})", reason, why);
