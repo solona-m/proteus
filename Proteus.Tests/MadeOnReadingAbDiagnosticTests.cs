@@ -10,10 +10,20 @@ using Xunit.Abstractions;
 namespace Proteus.Tests;
 
 /// <summary>
-/// made-on-reading's merge gate (#143): every garment detected with and without the whole read, in the search order the
-/// automatic refit builds, every mod switched on. Zero triggers on game gear; at most 3.0 s parse-cold and 1.0 s warm
-/// added per triggered garment; identical answers when nothing triggers; Slay Ride with ProteusDress moves to Neolithe.
-/// Every other changed answer is printed, as tie flips or real fixes, for the merge record. Run alone (shared caches).
+/// made-on-reading's merge gate (#143): every garment detected with (B) and without (A) the whole read, in the search
+/// order the automatic refit builds, every mod switched on. Gated: zero triggers on game gear; identical answers when
+/// nothing triggers; the whole read's own time and its net cost over the baseline — A when the answer is unchanged,
+/// else the natural detection N, whose answer must equal B's — at most 3.0 s parse-cold and 1.0 s warm per garment
+/// (B − A recorded, not gated); packs sampled under the 25% floor never read whole (Geometric names neither Tre nor
+/// lithe); Slay Ride with ProteusDress moves to Neolithe; Geometric's Small skirt keeps fix pubes through the Proceed
+/// guard and its Medium skirt reads Bibo+ / Type A - Medium (Exact).
+/// <para/>
+/// Every other changed answer is listed as a tie flip, a Prefer tie or a real fix. The Proceed invariant — an A that
+/// can be refitted from never becomes a B that can't — does two jobs: a regression check that the guard keeps the
+/// earlier reading inside the tie band (not independent evidence: the guard returns A by construction there), and a
+/// detector for refusals outside the band, the one place this branch turns a refit into a refusal by design. Those are
+/// listed apart and fail the gate: the next step is a re-plan, never a re-capture. The guard's time is printed per
+/// garment. Run alone (shared caches).
 /// </summary>
 [Trait("Suite", "Diagnostic")]
 [Trait("Speed", "Slow")]
@@ -94,9 +104,12 @@ public class MadeOnReadingAbDiagnosticTests(ITestOutputHelper output)
         var tieFlips = new List<string>();
         var fixes = new List<string>();
         var preferTies = new List<string>();
+        var refusedOutside = new List<string>();
+        var guardTimes = new List<string>();
         var perSizeCold = new List<double>();
         var perSizeWarm = new List<double>();
-        bool slayRideFixed = false, geometricBibo = false;
+        bool slayRideFixed = false, geometricSmall = false, geometricMedium = false;
+        static bool Guarded(string n) => n.Contains("too unsure to refit from unattended", StringComparison.Ordinal);
         foreach (var g in garments)
         {
             bool men = g.Race == "0101";
@@ -174,8 +187,27 @@ public class MadeOnReadingAbDiagnosticTests(ITestOutputHelper output)
             if (warm > 1000) problems.Add($"{g.Name}: +{warm:0} ms warm net over the baseline (over 1.0 s)");
             if (readCold > 3000) problems.Add($"{g.Name}: the whole read took {readCold:0} ms parse-cold (over 3.0 s)");
             if (readWarm > 1000) problems.Add($"{g.Name}: the whole read took {readWarm:0} ms warm (over 1.0 s)");
-            if (g.Name.StartsWith("geometric", StringComparison.OrdinalIgnoreCase) && g.Slot == "_dwn" && b.Pick?.Dir == "Bibo+")
-                geometricBibo = true;
+            foreach (var n in b.Notes.Where(Guarded))
+                if (System.Text.RegularExpressions.Regex.Match(n, @"\(guard (\d+) ms\)") is { Success: true } gm)
+                    guardTimes.Add($"{g.Name}: guard {gm.Groups[1].Value} ms ({(n.Contains("tied within the margin") ? "kept the earlier reading" : "outside the tie band")})");
+            // The guard check: where it kept the earlier reading, B is A.
+            if (b.Notes.Any(n => Guarded(n) && n.Contains("tied within the margin", StringComparison.Ordinal)) && !same)
+                problems.Add($"{g.Name}: the guard kept the earlier reading, yet {Say(b.Pick)} is not the old answer {Say(a.Pick)}");
+            bool geometric = g.Name.StartsWith("geometric", StringComparison.OrdinalIgnoreCase) && g.Slot == "_dwn";
+            if (geometric)
+            {
+                // The floor check: packs sampled under 25% are never read whole.
+                foreach (var n in b.Notes.Where(n => n.StartsWith("read whole, as", StringComparison.Ordinal)))
+                    if (n.Contains("Tre", StringComparison.Ordinal) || n.Contains("lithe", StringComparison.Ordinal))
+                        problems.Add($"{g.Name}: a pack sampled under the floor was read whole: {n}");
+                if (g.Name.EndsWith("| Small", StringComparison.Ordinal))
+                    geometricSmall = same && b.Pick?.Dir == "fix pubes" && b.Pick.Confidence == BodySizeMatch.Confidence.Guess
+                                     && b.Notes.Any(n => Guarded(n) && n.StartsWith("read whole: Bibo+ / ", StringComparison.Ordinal)
+                                                         && n.Contains("tied within the margin", StringComparison.Ordinal));
+                if (g.Name.EndsWith("| Medium", StringComparison.Ordinal))
+                    geometricMedium = b.Pick?.Dir == "Bibo+" && b.Pick.Option.Label == "Type A - Medium"
+                                      && b.Pick.Confidence == BodySizeMatch.Confidence.Exact;
+            }
             if (!same)
             {
                 var probes = BodySizeMatch.ProbeKeys(BodySizeMatch.SkinPoints(parts));
@@ -203,6 +235,16 @@ public class MadeOnReadingAbDiagnosticTests(ITestOutputHelper output)
                 float? oldFit = a.Pick == null ? null : SizeSetRefit.OwnSkinFit(near, PathOf(a.Pick));
                 float? newFit = b.Pick == null ? null : SizeSetRefit.OwnSkinFit(near, PathOf(b.Pick));
                 line += $" | mod shares {oldMod:P1} -> {newMod:P1} | own fit {oldFit * 1000f:0.0} -> {newFit * 1000f:0.0} mm";
+                // The Proceed invariant, checked apart from the lists.
+                if (a.Pick != null && AutoRefitDecisions.Proceed(a.Pick.Confidence)
+                    && (b.Pick == null || !AutoRefitDecisions.Proceed(b.Pick.Confidence)))
+                {
+                    refusedOutside.Add($"{g.Name}: A {Say(a.Pick)} -> B {Say(b.Pick)} | shares in B's family {oldInB:P1} vs "
+                                       + $"{newMod:P1} (band floor {bandFloor:P1}) | own fit {oldFit * 1000f:0.0} vs {newFit * 1000f:0.0} mm "
+                                       + "| next step: re-plan (not a re-capture)");
+                    problems.Add($"{g.Name}: a reading that could be refitted from became one that can't (see REFUSED OUTSIDE THE TIE BAND)");
+                    continue;
+                }
                 if (identical && Math.Abs(newMod - oldMod) <= 1e-6f) tieFlips.Add(line);
                 else if (oldWasWholeRead && newMod >= oldMod) fixes.Add(line);
                 else if (oldWasWholeRead && newReadWhole && inBand && rule != null
@@ -230,9 +272,14 @@ public class MadeOnReadingAbDiagnosticTests(ITestOutputHelper output)
         foreach (var l in preferTies) output.WriteLine("  " + l);
         output.WriteLine("REAL FIXES:");
         foreach (var l in fixes) output.WriteLine("  " + l);
+        output.WriteLine("REFUSED OUTSIDE THE TIE BAND:");
+        foreach (var l in refusedOutside) output.WriteLine("  " + l);
+        output.WriteLine("GUARD TIMES (reported, not gated):");
+        foreach (var l in guardTimes) output.WriteLine("  " + l);
         foreach (var p in problems) output.WriteLine("PROBLEM " + p);
         Assert.Empty(problems);
         Assert.True(slayRideFixed, "Slay Ride with ProteusDress did not move from ProteusDress to Neolithe");
-        Assert.True(geometricBibo, "Geometric's skirt beside \"fix pubes\" did not trigger and read as Bibo+");
+        Assert.True(geometricSmall, "Geometric's Small skirt beside \"fix pubes\" did not keep fix pubes (Guess) through the guard");
+        Assert.True(geometricMedium, "Geometric's Medium skirt did not read as Bibo+ / Type A - Medium (Exact)");
     }
 }
