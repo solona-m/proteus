@@ -230,8 +230,13 @@ public sealed class StarlightBottomsLocalTests(StarlightBottomsLocalTests.Runs r
         // cut as the knob cuts it, the knob's own bytes those of 1502.
         InputsAreTheMeasuredOnes();
         var now = runs.Model();
+        // 1502's bytes need slay-ride-bust-clip's held rules off as well (they came after it); the knee pass itself is judged
+        // against the knob alone, the held rules on in both (they change which skin triangles the cut keeps, so the skin's
+        // vertices are not comparable across them).
+        const string Before1502 = "NoKneeStandoff," + GenitalSwitchesTests.HeldRulesOff;
+        runs.Model(Before1502);
         var knob = runs.Model("NoKneeStandoff");
-        string knobSha = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(Path.Combine(runs.Dir, "NoKneeStandoff", "TreM.mdl"))));
+        string knobSha = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(Path.Combine(runs.Dir, new string(Before1502.Select(ch => char.IsLetterOrDigit(ch) ? ch : '-').ToArray()), "TreM.mdl"))));
         o.WriteLine($"knob sha {knobSha}");
         Assert.Equal(TreMediumAt1502, knobSha);
 

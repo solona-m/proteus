@@ -136,8 +136,10 @@ internal static class NippleClipMeasure
     }
 
     /// <summary><see cref="TurnedOver"/> per cloth part (the parts the refit carried through).</summary>
-    public static Dictionary<string, int> TurnedOverByPart(ModelParts authored, ModelParts refit)
+    /// <param name="reach">When given, only triangles whose refit centre lies within this of either of the refit's tips.</param>
+    public static Dictionary<string, int> TurnedOverByPart(ModelParts authored, ModelParts refit, float? reach = null)
     {
+        var (tipL, tipR, _) = reach != null ? Tips(refit) : default;
         var byPart = new Dictionary<string, int>();
         var theirs = Cloth(refit).ToDictionary(p => p.Label);
         foreach (var part in Cloth(authored))
@@ -151,6 +153,11 @@ internal static class NippleClipMeasure
                 var n0 = Vector3.Cross(P(authored, t[k + 1]) - P(authored, t[k]), P(authored, t[k + 2]) - P(authored, t[k]));
                 var n1 = Vector3.Cross(P(refit, u[k + 1]) - P(refit, u[k]), P(refit, u[k + 2]) - P(refit, u[k]));
                 if (n0.LengthSquared() < 1e-16f) continue;
+                if (reach is { } r)
+                {
+                    var centre = (P(refit, u[k]) + P(refit, u[k + 1]) + P(refit, u[k + 2])) / 3f;
+                    if (Vector3.Distance(centre, tipL) >= r && Vector3.Distance(centre, tipR) >= r) continue;
+                }
                 if (n1.LengthSquared() < 1e-16f || Vector3.Dot(n0, n1) <= 0f) turned++;
             }
             byPart[part.Label] = turned;
@@ -188,7 +195,19 @@ internal static class NippleClipMeasure
     /// covered), along the cloth's normal as the refit left it — computed from its faces, the refit writing no normals.
     /// </summary>
     public static float[] CardsBehind(ModelParts authored, ModelParts refit, IReadOnlyList<CardPair> pairs, string cardPart)
+        => CardsBehindWhere(authored, refit, pairs, cardPart).Behind;
+
+    /// <summary>
+    /// <see cref="CardsBehind"/>, with whether each pair's card point is outside the refit's skin (visible fur): in front
+    /// of the nearest skin vertex along that vertex's normal. A card point inside the skin is a root, never seen.
+    /// </summary>
+    public static (float[] Behind, bool[] Visible) CardsBehindWhere(ModelParts authored, ModelParts refit,
+                                                                    IReadOnlyList<CardPair> pairs, string cardPart)
     {
+        var (_, _, skinSet) = Tips(refit);
+        var skin = skinSet.Select(v => (At: P(refit, v), N: new Vector3(refit.Normals[v * 3], refit.Normals[v * 3 + 1], refit.Normals[v * 3 + 2])))
+                          .ToArray();
+        var visible = new bool[pairs.Count];
         var map = VertexMap(authored, refit);
         var cards = refit.Parts.Single(p => p.Island < 0 && p.Label == cardPart).Triangles;
         var normals = new Vector3[refit.Positions.Length / 3];
@@ -203,18 +222,58 @@ internal static class NippleClipMeasure
                 normals[t[k + 2]] += n;
             }
         }
-        return pairs.Select(pr =>
+        var behind = pairs.Select((pr, i) =>
         {
             var a = P(refit, cards[pr.Triangle]);
             var b = P(refit, cards[pr.Triangle + 1]);
             var c = P(refit, cards[pr.Triangle + 2]);
             var at = a * (1f - pr.U - pr.W) + b * pr.U + c * pr.W;
+            if (skin.Length > 0)
+            {
+                var near = skin.MinBy(s => Vector3.DistanceSquared(s.At, at));
+                visible[i] = Vector3.Dot(at - near.At, near.N) > 0f;
+            }
             int v = map[pr.Vertex];
             if (v < 0) throw new InvalidOperationException($"cloth vertex {pr.Vertex} did not come through the refit");
             var n = normals[v];
             if (n.LengthSquared() < 1e-16f) return 0f;
             return -Vector3.Dot(at - P(refit, v), Vector3.Normalize(n));
         }).ToArray();
+        return (behind, visible);
+    }
+
+    /// <summary>
+    /// The bodice's standoff compared ray for ray: each forward-facing skin vertex within <paramref name="reach"/> of a tip
+    /// whose ray (along its normal) meets <paramref name="part"/> in front in BOTH models — the same skin, so the same
+    /// vertex — and how much further off <paramref name="b"/> stands than <paramref name="a"/> there (metres): the median
+    /// and 90th percentile. A clip one of them clears is no ray of the other's, so the means of unpaired rays would compare
+    /// different points.
+    /// </summary>
+    public static (float Median, float P90, int Rays) PairedStandoff(ModelParts a, ModelParts b, string part, float reach = 0.09f,
+                                                                    float clearInA = 0f)
+    {
+        var (la, ra, skinA) = Tips(a);
+        var (_, _, skinB) = Tips(b);
+        if (skinA.Count != skinB.Count || a.Positions.Length != b.Positions.Length) return (float.NaN, float.NaN, 0);
+        var clothA = Cloth(a).Single(p => p.Label == part).Triangles;
+        var clothB = Cloth(b).Single(p => p.Label == part).Triangles;
+        var diffs = new List<float>();
+        foreach (int v in skinA)
+        {
+            if (!skinB.Contains(v)) continue;
+            var at = P(a, v);
+            if (Vector3.Distance(at, la) >= reach && Vector3.Distance(at, ra) >= reach) continue;
+            var na = new Vector3(a.Normals[v * 3], a.Normals[v * 3 + 1], a.Normals[v * 3 + 2]);
+            var nb = new Vector3(b.Normals[v * 3], b.Normals[v * 3 + 1], b.Normals[v * 3 + 2]);
+            if (na.Z <= 0f || na.LengthSquared() < 1e-12f || nb.LengthSquared() < 1e-12f) continue;
+            float ta = NearestHit(a, clothA, at, Vector3.Normalize(na), -RayReach, RayReach);
+            float tb = NearestHit(b, clothB, P(b, v), Vector3.Normalize(nb), -RayReach, RayReach);
+            if (float.IsNaN(ta) || float.IsNaN(tb) || ta <= clearInA || tb <= 0f) continue;
+            diffs.Add(tb - ta);
+        }
+        if (diffs.Count == 0) return (float.NaN, float.NaN, 0);
+        diffs.Sort();
+        return (diffs[diffs.Count / 2], diffs[(int)(diffs.Count * 0.9f)], diffs.Count);
     }
 
     /// <summary>What <see cref="BustScan"/> found: the deepest skin stands in front of the cloth (metres; 0 when clear),
@@ -269,13 +328,17 @@ internal static class NippleClipMeasure
         return new BustScanResult(worst, over1, overHalf, probes, where, part);
     }
 
+    /// <summary>The height of the top band <see cref="BodiceStandoff"/> reads (metres).</summary>
+    public const float TopBand = 0.02f;
+
     /// <summary>
     /// How far <paramref name="part"/> stands off the chest within <paramref name="reach"/> of either tip (metres): the
-    /// mean over the forward skin's rays that meet it in front (the same rays as <see cref="BustScan"/>), and the mean and
-    /// largest distance from its open top edge — its boundary vertices above the lower tip — to the nearest skin vertex.
-    /// A bound on ballooning: lifting the whole cloth clear of the skin would pass the scan.
+    /// mean over the forward skin's rays that meet it in front (the same rays as <see cref="BustScan"/>), and over its top
+    /// band — its vertices near a tip in the topmost <see cref="TopBand"/> of those above the higher tip — the mean and
+    /// largest distance to the nearest skin vertex, and how many vertices the band holds. A bound on ballooning: lifting
+    /// the whole cloth clear of the skin would pass the scan.
     /// </summary>
-    public static (float Mean, float TopEdgeMean, float TopEdgeMax) BodiceStandoff(ModelParts m, string part, float reach = 0.09f)
+    public static (float Mean, float TopBandMean, float TopBandMax, int TopBandCount) BodiceStandoff(ModelParts m, string part, float reach = 0.09f)
     {
         var (left, right, skin) = Tips(m);
         var cloth = Cloth(m).Single(p => p.Label == part);
@@ -292,46 +355,24 @@ internal static class NippleClipMeasure
             sum += t;
             count++;
         }
-        // The open edge: edges one triangle uses, by position (a seam split for its UVs is no edge).
-        var key = new Dictionary<int, (int, int, int)>();
-        (int, int, int) K(int v) => key.TryGetValue(v, out var k) ? k
-            : key[v] = ((int)MathF.Round(m.Positions[v * 3] * 1e5f), (int)MathF.Round(m.Positions[v * 3 + 1] * 1e5f),
-                        (int)MathF.Round(m.Positions[v * 3 + 2] * 1e5f));
-        var uses = new Dictionary<((int, int, int), (int, int, int)), int>();
-        var t3 = cloth.Triangles;
-        for (int k = 0; k + 2 < t3.Length; k += 3)
-            for (int e = 0; e < 3; e++)
-            {
-                var a = K(t3[k + e]);
-                var b = K(t3[k + (e + 1) % 3]);
-                var edge = a.CompareTo(b) < 0 ? (a, b) : (b, a);
-                uses[edge] = uses.GetValueOrDefault(edge) + 1;
-            }
-        var open = new HashSet<int>();
-        for (int k = 0; k + 2 < t3.Length; k += 3)
-            for (int e = 0; e < 3; e++)
-            {
-                int va = t3[k + e], vb = t3[k + (e + 1) % 3];
-                var a = K(va);
-                var b = K(vb);
-                if (uses[a.CompareTo(b) < 0 ? (a, b) : (b, a)] != 1) continue;
-                open.Add(va);
-                open.Add(vb);
-            }
-        float low = MathF.Min(left.Y, right.Y);
+        // The top band: the part's vertices near a tip in the topmost 20 mm of those above the tips (Slay Ride's bodice is a
+        // closed thick shell, so it has no open top edge to read).
+        float low = MathF.Max(left.Y, right.Y);
+        var near = cloth.Triangles.Distinct().Select(v => P(m, v))
+            .Where(at => at.Y > low && (Vector3.Distance(at, left) < reach || Vector3.Distance(at, right) < reach)).ToList();
+        float top = near.Count == 0 ? low : near.Max(at => at.Y);
         var skinAt = skin.Select(v => P(m, v)).ToArray();
         double edgeSum = 0;
         float edgeMax = 0f;
         int edgeCount = 0;
-        foreach (int v in open)
+        foreach (var at in near)
         {
-            var at = P(m, v);
-            if (at.Y <= low || (Vector3.Distance(at, left) >= reach && Vector3.Distance(at, right) >= reach)) continue;
+            if (at.Y < top - TopBand) continue;
             float d = skinAt.Min(s => Vector3.Distance(s, at));
             edgeSum += d;
             edgeMax = MathF.Max(edgeMax, d);
             edgeCount++;
         }
-        return (count == 0 ? 0f : (float)(sum / count), edgeCount == 0 ? 0f : (float)(edgeSum / edgeCount), edgeMax);
+        return (count == 0 ? 0f : (float)(sum / count), edgeCount == 0 ? 0f : (float)(edgeSum / edgeCount), edgeMax, edgeCount);
     }
 }

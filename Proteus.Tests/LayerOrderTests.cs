@@ -407,9 +407,9 @@ public class LayerOrderTests
 
     // ── a cover rooted in the body (slay-ride-bust-clip) ─────────────────────────────────────────────────────────────
     //
-    // Slay Ride's fur cards are rooted in the chest and stand through the bodice as authored. Pulling the bodice back
-    // behind them, down to the skin under each corner, left its large faces sagging through the breast between corners:
-    // a point covered by a strand rooted on all three corners is not pulled; the strand is lifted off it instead.
+    // Slay Ride's fur cards are rooted in the chest and stand through the bodice as authored. Pulled back behind them down
+    // to the skin under each corner, the bodice's large faces sagged through the breast between corners: a point pulled
+    // back behind a strand rooted on all three corners stops RootedCoverMargin short of the skin.
 
     /// <summary>The outer sheet's nodes as rooted strands (all of them, or only those for which <paramref name="which"/>
     /// holds).</summary>
@@ -428,30 +428,144 @@ public class LayerOrderTests
         return [c.A, c.B, c.C];
     }
 
+    /// <summary>
+    /// The inner sheet standing <paramref name="off"/> off flat skin, the outer sheet's nodes for which
+    /// <paramref name="sunk"/> holds (by vertex, 0..Side²) brought <paramref name="past"/> behind it: the inner sheet comes
+    /// through. Returns the moves, after <see cref="BodyRetarget.KeepLayerOrder"/> with the floor and
+    /// <paramref name="rooted"/> (or none), under <paramref name="tuning"/> when given.
+    /// </summary>
+    private static Vec3[] SunkTop(float off, float past, Func<int, bool> sunk, Func<BodyRetarget.Sets, bool[]?> rooted,
+                                  out BodyRetarget.Sets sets, BodyRetarget.Tuning? tuning = null, bool floor = true,
+                                  bool withSkin = true, bool liftOnly = false)
+    {
+        var garment = Layered("/mt_c0201e6143_top_a.mtrl", "/mt_c0201e6143_top_b.mtrl");
+        var s = BodyRetarget.Sets.From(garment);
+        var layered = BodyRetarget.GarmentCloth(garment, s);
+        var covered = BodyRetarget.CoveredPoints(s, layered);
+        var delta = new Vec3[s.NodeCount];
+        for (int v = 0; v < Side * Side; v++)
+            if (sunk(v)) delta[s.NodeOf[Side * Side + v]] = new Vec3(0f, 0f, -(Gap + past));
+        var drawn = withSkin ? Skin(0f, height: -off) : null;
+        var cover = rooted(s);
+        int Run() => BodyRetarget.KeepLayerOrder(s, covered, delta, null, layered, drawn, liftOnly, floor, cover);
+        if (tuning != null) BodyRetarget.WithTuning(tuning, Run); else Run();
+        sets = s;
+        return delta;
+    }
+
+    /// <summary>Where vertex <paramref name="v"/> of the inner sheet (or, with <paramref name="outer"/>, the outer) ends.</summary>
+    private static float Z(BodyRetarget.Sets sets, Vec3[] delta, int v, bool outer = false)
+    {
+        int n = sets.NodeOf[(outer ? Side * Side : 0) + v];
+        return sets.NodeAt[n].Z + delta[n].Z;
+    }
+
+    private static readonly BodyRetarget.Tuning NoMargin = new(NoRootedCoverMargin: true);
+
     [Fact]
     [Trait("Plan", "AC-slay-ride-bust-clip-7")]
-    public void A_rooted_cover_is_lifted_off_the_cloth_not_the_cloth_pulled_into_the_skin()
+    public void A_cloth_behind_a_rooted_strand_is_held_off_the_skin_by_the_margin()
     {
-        // [AC-slay-ride-bust-clip-7] The inner middle brought 2 mm through a rooted cover over flat skin: it stays where
-        // the refit put it, and the cover is lifted the whole way, keeping the order. Without the rule, the old pull.
-        var garment = Layered("/mt_c0201e6143_top_a.mtrl", "/mt_c0201e6143_top_b.mtrl");
-        var sets = BodyRetarget.Sets.From(garment);
-        var layered = BodyRetarget.GarmentCloth(garment, sets);
-        var covered = BodyRetarget.CoveredPoints(sets, layered);
-        var rooted = RootedOuter(sets);
-        var lifted = ThroughTheTop(sets);
-        BodyRetarget.KeepLayerOrder(sets, covered, lifted, null, layered, FlatSkin(), floor: true, rootedCover: rooted);
-        Assert.Equal(0.015f, lifted[sets.NodeOf[Middle]].Z, 6);
-        float over = CoverOf(sets, covered).Min(n => sets.NodeAt[n].Z + lifted[n].Z);
-        Assert.True(over >= 0.015f + BodyRetarget.LayerOrderGap - 2e-4f, $"the cover stands at {over * 1000:F2} mm, behind the point");
+        // [AC-slay-ride-bust-clip-7] The inner sheet 2 mm off the skin, a rooted outer sheet sunk 2.9 mm behind it: the
+        // inner sheet is not pulled down to the skin (it stands within the margin already). The strand is lifted only by
+        // what the pull could not give before the margin, so it may end behind the cloth, by no more than the margin took
+        // (a fur root behind the bodice). Without the margin (the knob, or no rooted cover), the 1495 pull takes the cloth
+        // down toward the skin.
+        var held = SunkTop(0.002f, 0.0029f, _ => true, s => RootedOuter(s), out var sets);
+        Assert.True(Z(sets, held, Middle) >= -1e-4f, $"inner middle {Z(sets, held, Middle) * 1000:F2} mm, pulled into the margin");
+        float front = Z(sets, held, Middle, outer: true) - Z(sets, held, Middle);
+        Assert.True(front >= BodyRetarget.LayerOrderGap - 0.002f - 2e-4f, $"the strand {front * 1000:F2} mm in front of the cloth");
+        var knob = SunkTop(0.002f, 0.0029f, _ => true, s => RootedOuter(s), out _, NoMargin);
+        var plain = SunkTop(0.002f, 0.0029f, _ => true, _ => null, out _);
+        Assert.Equal(plain, knob);
+        Assert.True(Z(sets, knob, Middle) < -0.001f, $"without the margin, {Z(sets, knob, Middle) * 1000:F2} mm");
+    }
 
-        var pulled = ThroughTheTop(sets);
-        BodyRetarget.WithTuning(new BodyRetarget.Tuning(NoRootedCoverLift: true),
-            () => BodyRetarget.KeepLayerOrder(sets, covered, pulled, null, layered, FlatSkin(), floor: true, rootedCover: rooted));
-        var plain = ThroughTheTop(sets);
-        BodyRetarget.KeepLayerOrder(sets, covered, plain, null, layered, FlatSkin(), floor: true);
-        Assert.Equal(plain, pulled);
-        Assert.True(pulled[sets.NodeOf[Middle]].Z < 0.015f - 0.001f);
+    [Fact]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-33")]
+    public void A_rooted_strand_can_end_behind_the_cloth_the_margin_held_off()
+    {
+        // [EDGE-slay-ride-bust-clip-33] Intended: the strand's lift is taken from the pull before the margin, so behind an
+        // all-rooted cover the strand ends behind the cloth by what the margin held back (here about 1.5 mm) — on Slay
+        // Ride a fur root inside the chest, behind the bodice. Without the margin the order holds.
+        var held = SunkTop(0.002f, 0.0029f, _ => true, s => RootedOuter(s), out var sets);
+        float front = Z(sets, held, Middle, outer: true) - Z(sets, held, Middle);
+        Assert.InRange(front, -0.002f, -0.001f);
+        var knob = SunkTop(0.002f, 0.0029f, _ => true, s => RootedOuter(s), out _, NoMargin);
+        Assert.True(Z(sets, knob, Middle, outer: true) - Z(sets, knob, Middle) >= -2e-4f);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-28")]
+    public void A_cloth_behind_a_rooted_strand_within_the_margin_is_not_pulled_closer()
+    {
+        // [EDGE-slay-ride-bust-clip-28] Standing 5 mm off the skin and 4.9 mm through a rooted strand: pulled back only
+        // as far as 3 mm off the skin, never closer; without the margin it goes on toward the skin.
+        var held = SunkTop(0.005f, 0.0049f, _ => true, s => RootedOuter(s), out var sets);
+        float stood = 0.005f + Z(sets, held, Middle);
+        Assert.True(stood >= BodyRetarget.RootedCoverMargin - 1e-4f, $"{stood * 1000:F2} mm off the skin");
+        Assert.True(stood < 0.005f - 0.001f, "still pulled back as far as the margin allows");
+        var knob = SunkTop(0.005f, 0.0049f, _ => true, s => RootedOuter(s), out _, NoMargin);
+        Assert.True(0.005f + Z(sets, knob, Middle) < BodyRetarget.RootedCoverMargin - 0.001f);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-29")]
+    public void The_margin_needs_the_floor_and_a_skin()
+    {
+        // [EDGE-slay-ride-bust-clip-29] No floor, no drawn skin, or the lift-only pass: the rooted cover changes nothing.
+        foreach (var (floor, skin, liftOnly) in new[] { (false, true, false), (true, false, false), (true, true, true) })
+        {
+            var rooted = SunkTop(0.002f, 0.0029f, _ => true, s => RootedOuter(s), out _, floor: floor, withSkin: skin, liftOnly: liftOnly);
+            var plain = SunkTop(0.002f, 0.0029f, _ => true, _ => null, out _, floor: floor, withSkin: skin, liftOnly: liftOnly);
+            Assert.Equal(plain, rooted);
+        }
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-14")]
+    public void A_game_tops_refit_is_unchanged_by_the_margin()
+    {
+        // [EDGE-slay-ride-bust-clip-14] A game top's refit keeps the order without the floor (LayerFloorFor): no margin.
+        Assert.False(BodyRetarget.LayerFloorFor(clearBody: true));
+        var rooted = SunkTop(0.002f, 0.0029f, _ => true, s => RootedOuter(s), out _, floor: BodyRetarget.LayerFloorFor(true));
+        var plain = SunkTop(0.002f, 0.0029f, _ => true, _ => null, out _, floor: BodyRetarget.LayerFloorFor(true));
+        Assert.Equal(plain, rooted);
+    }
+
+    /// <summary>Strand rooted on the outer sheet's last two columns only: the faces over the inner middle are not all rooted.</summary>
+    private static bool[] RootedEdge(BodyRetarget.Sets sets) => RootedOuter(sets, v => (v - Side * Side) % Side >= 3);
+
+    [Fact]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-30")]
+    public void A_real_layer_beside_a_rooted_strand_gets_no_margin()
+    {
+        // [EDGE-slay-ride-bust-clip-30] The whole top sunk through the cloth 2 mm off the skin; only its last two columns
+        // are a rooted strand. The inner middle, whose own cover is not all rooted, ends behind that cover, and as close to
+        // the skin as without the margin.
+        var now = SunkTop(0.002f, 0.0029f, _ => true, RootedEdge, out var sets);
+        var knob = SunkTop(0.002f, 0.0029f, _ => true, RootedEdge, out _, NoMargin);
+        Assert.True(Z(sets, now, Middle, outer: true) - Z(sets, now, Middle) >= -2e-4f, "the middle in front of its cover");
+        float stood = 0.002f + Z(sets, now, Middle), stoodKnob = 0.002f + Z(sets, knob, Middle);
+        if (stoodKnob < BodyRetarget.RootedCoverMargin)
+            Assert.True(stood < BodyRetarget.RootedCoverMargin, $"given the margin: {stood * 1000:F2} mm off the skin");
+        // And the rooted columns do take it.
+        Assert.True(0.002f + Z(sets, now, Side - 1) > 0.002f + Z(sets, knob, Side - 1) + 0.0005f, "the rooted columns kept off the skin");
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-30")]
+    public void A_bra_beside_a_rooted_strand_stays_behind_the_top()
+    {
+        // [EDGE-slay-ride-bust-clip-30] Lumme's bra beside a rooted strand: every bra point under a part of the top that
+        // is not all rooted ends behind the top above it.
+        var now = SunkTop(0.002f, 0.0029f, _ => true, RootedEdge, out var sets);
+        for (int v = 0; v < Side * Side; v++)
+        {
+            if (v % Side >= 2) continue;   // under the columns a face rooted on all three corners can cover
+            Assert.True(Z(sets, now, v, outer: true) - Z(sets, now, v) >= -2e-4f,
+                        $"vertex {v}: the bra {(Z(sets, now, v) - Z(sets, now, v, outer: true)) * 1000:F2} mm in front of the top");
+        }
     }
 
     [Fact]
@@ -476,7 +590,8 @@ public class LayerOrderTests
     [Trait("Plan", "EDGE-slay-ride-bust-clip-15")]
     public void Without_rooted_covers_the_layer_order_is_unchanged()
     {
-        // [EDGE-slay-ride-bust-clip-15] No rooted node (null or all false): byte for byte what it was, floor included.
+        // [EDGE-slay-ride-bust-clip-15] No rooted node (null or all false), or the knob: byte for byte what it was, floor
+        // included.
         var garment = Layered("/mt_c0201e6143_top_a.mtrl", "/mt_c0201e6143_top_b.mtrl");
         var sets = BodyRetarget.Sets.From(garment);
         var layered = BodyRetarget.GarmentCloth(garment, sets);
@@ -487,5 +602,34 @@ public class LayerOrderTests
         BodyRetarget.KeepLayerOrder(sets, covered, allFalse, null, layered, Skin(8f), floor: true,
                                     rootedCover: new bool[sets.NodeCount]);
         Assert.Equal(none, allFalse);
+        var knob = ThroughTheTop(sets);
+        BodyRetarget.WithTuning(NoMargin, () => BodyRetarget.KeepLayerOrder(sets, covered, knob, null, layered, Skin(8f),
+                                                                           floor: true, rootedCover: RootedOuter(sets)));
+        Assert.Equal(none, knob);
+    }
+
+    /// <summary>
+    /// Lumme's case near the skin: the inner sheet standing 2 mm off flat skin, its middle brought 2.9 mm through the outer
+    /// sheet (the bra through the tank top). Returns how far the inner middle ends behind the outer sheet above it
+    /// (positive: behind).
+    /// </summary>
+    private static float BraBehindTop(BodyRetarget.Tuning? tuning = null)
+    {
+        var delta = SunkTop(0.002f, 0.0029f,
+                            v => v is Middle or Middle + 1 or Middle + Side + 1 or Middle - 1 or Middle - Side or Middle + Side or Middle - Side - 1,
+                            _ => null, out var sets, tuning);
+        return Z(sets, delta, Middle, outer: true) - Z(sets, delta, Middle);
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-slay-ride-bust-clip-7")]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-15")]
+    public void A_bra_near_the_skin_stays_behind_the_top_it_came_through()
+    {
+        // [AC-slay-ride-bust-clip-7] [EDGE-slay-ride-bust-clip-15] Lumme's bra and tank top, 2 mm off the skin: the bra ends
+        // behind the top (0.50 mm, as 1495; a margin for every cover put it 1.5 mm in front), the same with the knob.
+        float behind = BraBehindTop();
+        Assert.True(behind >= 0.00045f, $"the bra {behind * 1000:F2} mm behind the top");
+        Assert.Equal(behind, BraBehindTop(NoMargin));
     }
 }

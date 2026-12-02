@@ -110,12 +110,11 @@ internal static partial class BodyRetarget
     /// and with it every face it is a corner of, as builds before slay-ride-bust-clip did (see <see cref="LaidOnDepth"/>).</param>
     /// <param name="NoRootedCrossing">Count every cloth triangle as a layer the face settle may not push through, a fur
     /// strand rooted in the body included, as builds before slay-ride-bust-clip did (see <see cref="FaceCheck.Rooted"/>).</param>
-    /// <param name="NoRootedCoverLift">Pull a point covered by a rooted strand back behind it, as every other covered
-    /// point, as builds before slay-ride-bust-clip did (see <see cref="KeepLayerOrder"/>'s rootedCover).</param>
-    /// <param name="NoLaidOnSpreadGuard">Temporary (the plan's R2 ablation): let the push-out's spread carry laid-on cloth
-    /// out with its neighbours.</param>
-    /// <param name="NoLaidOnSettleGuard">Temporary (R2): let the push-out's settle smoothing carry laid-on cloth.</param>
-    /// <param name="NoLaidOnRelaxGuard">Temporary (R2): let the settle's fold relax carry laid-on cloth.</param>
+    /// <param name="NoRootedCoverMargin">Let a point pulled back behind a strand rooted in the body go right down to the
+    /// skin, as every other covered point, as builds before slay-ride-bust-clip did (see <see cref="KeepLayerOrder"/>'s
+    /// rootedCover).</param>
+    /// <param name="NoLaidOnSpreadGuard">Let the push-out's spread carry laid-on cloth out with its neighbours, as builds
+    /// before slay-ride-bust-clip did (see <see cref="LaidOnDepth"/>).</param>
     internal sealed record Tuning(bool NoFollow = false, bool NoOwnSkinWeights = false,
                                   float OwnSkinReach = OwnSkinReachDefault, float CopyReach = CopyReachDefault,
                                   float CopyTolerance = CopyToleranceDefault, bool NoGiveUp = false,
@@ -139,8 +138,7 @@ internal static partial class BodyRetarget
                                   SwitchFault GenitalSwitchFault = SwitchFault.None, bool NoLostBoneMoves = false,
                                   bool NoLooseSkinSwap = false, bool NoAuthoredThroughHold = false,
                                   bool NoLaidOnHold = false, bool NoRootedCrossing = false,
-                                  bool NoRootedCoverLift = false, bool NoLaidOnSpreadGuard = false,
-                                  bool NoLaidOnSettleGuard = false, bool NoLaidOnRelaxGuard = false, bool TempLayerFloorM1 = false);
+                                  bool NoRootedCoverMargin = false, bool NoLaidOnSpreadGuard = false);
 
     /// <summary>Where the tests make the genital switches fail (see <see cref="Tuning.GenitalSwitchFault"/>).</summary>
     internal enum SwitchFault

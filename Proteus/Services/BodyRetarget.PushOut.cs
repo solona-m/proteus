@@ -954,7 +954,8 @@ internal static partial class BodyRetarget
         var buried = new bool[sets.NodeCount];
         // Laid on the made-on skin, a hair through it (see LaidOnDepth): pushed back to the depth the author laid them at
         // when the refit took them deeper, and their faces judged the same way (see FaceCheck.LaidOn) — but never carried
-        // out by a neighbour's push, the spread's or the settle's, which would pull a tuck out of the skin.
+        // out by the spread of a neighbour's push, which would pull a tuck out of the skin. The settle's smoothing and fold
+        // relax do move them with their neighbours: held still there, the cloth beside them was left through the breast.
         var laidOn = new bool[sets.NodeCount];
         foreach (int n in candidates)
         {
@@ -1208,7 +1209,7 @@ internal static partial class BodyRetarget
         var beforeSettle = pushTrace != null ? (Vec3[])nodeDelta.Clone() : null;
         if (!Tuned.NoSettle)
             pushed += Settle(sets, nodes, after, nodeDelta, authored, clearBody, pushedBy, ref worst, deep, deepNode,
-                             fitted, laidOn);
+                             fitted);
         if (pushTrace != null)
         {
             var settled = new float[sets.NodeCount];
@@ -1949,8 +1950,7 @@ internal static partial class BodyRetarget
     /// <param name="deepNode">Marked for every node it clears from that deep.</param>
     private static int Settle(Sets sets, List<int> nodes, TargetBody after, Vec3[] nodeDelta, float[] authored,
                               bool clearBody, float[] pushedBy, ref float worst,
-                              Func<int, BodySurface.Hit, float, bool>? deep, bool[] deepNode, bool[] fitted,
-                              bool[] laidOn)
+                              Func<int, BodySurface.Hit, float, bool>? deep, bool[] deepNode, bool[] fitted)
     {
         var inSet = new bool[sets.NodeCount];
         foreach (int n in nodes) inSet[n] = true;
@@ -2038,8 +2038,7 @@ internal static partial class BodyRetarget
             {
                 int n = region[i];
                 var d = nodeDelta[n];
-                // Laid on the skin: its own push only, never carried out with its neighbours (see PushOut's laidOn).
-                if (sets.Adj[n].Count == 0 || (laidOn[n] && !Tuned.NoLaidOnSettleGuard)) { smoothed[i] = d; continue; }
+                if (sets.Adj[n].Count == 0) { smoothed[i] = d; continue; }
                 var sum = default(Vec3);
                 foreach (int m in sets.Adj[n]) sum = new Vec3(sum.X + nodeDelta[m].X, sum.Y + nodeDelta[m].Y, sum.Z + nodeDelta[m].Z);
                 float inv = 1f / sets.Adj[n].Count;
@@ -2073,7 +2072,7 @@ internal static partial class BodyRetarget
             var relaxed = new Dictionary<int, Vec3>(folded.Count);
             foreach (int n in folded)
             {
-                if (sets.Adj[n].Count == 0 || (laidOn[n] && !Tuned.NoLaidOnRelaxGuard)) continue;
+                if (sets.Adj[n].Count == 0) continue;
                 var sum = default(Vec3);
                 foreach (int m in sets.Adj[n]) sum = new Vec3(sum.X + nodeDelta[m].X, sum.Y + nodeDelta[m].Y, sum.Z + nodeDelta[m].Z);
                 float inv = 1f / sets.Adj[n].Count;

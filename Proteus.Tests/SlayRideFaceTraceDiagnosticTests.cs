@@ -28,7 +28,6 @@ public sealed class SlayRideFaceTraceDiagnosticTests(ITestOutputHelper o) : IDis
     [LocalDataTheory(LocalData.SlayRideMod, LocalData.NeolitheMod, LocalData.RueMod, LocalData.UvMaps)]
     [InlineData("small", "NoNippleSmooth")]
     [InlineData("small", "NoLayerOrder")]
-    [InlineData("small", "NoRimLift")]
     public void Why_the_faces_stay_through(string size, string tune)
     {
         string garment = Path.Combine(LocalData.Path(LocalData.SlayRideMod), SlayRideNippleClipLocalTests.Garment);
@@ -110,6 +109,94 @@ public sealed class SlayRideFaceTraceDiagnosticTests(ITestOutputHelper o) : IDis
                         $"y {g.Min(kv => sets.NodeAt[kv.Key.Item1].Y):F3}..{g.Max(kv => sets.NodeAt[kv.Key.Item1].Y):F3}");
         }
         static Vector3 ToV(SecondSkinWriter.Vec3 v) => new(v.X, v.Y, v.Z);
+    }
+
+    /// <summary>
+    /// The triangles the solver roots in Slay Ride (by the original's sorted corner nodes) — read through
+    /// <see cref="BodyRetarget.FaceTrace"/> on one refit, made on Neolithe onto Rue <paramref name="size"/>. Rooting is read
+    /// against the made-on skin, not the target, so every target gives the same set.
+    /// </summary>
+    internal static HashSet<(int, int, int)> RootedTriangles(string size = "small")
+    {
+        string garment = Path.Combine(LocalData.Path(LocalData.SlayRideMod), SlayRideNippleClipLocalTests.Garment);
+        string dir = Path.Combine(Path.GetTempPath(), "proteus-slayroot-" + Guid.NewGuid().ToString("N"));
+        var rooted = new ConcurrentDictionary<(int, int, int), byte>();
+        Directory.CreateDirectory(dir);
+        string[] args =
+        [
+            "--garment", garment, "--from-root", LocalData.Path(LocalData.NeolitheMod), "--from", SlayRideNippleClipLocalTests.MadeOn,
+            "--body-root", LocalData.Path(LocalData.RueMod), "--to", SlayRideNippleClipLocalTests.Rue(size) + "=Out",
+            "--uvmaps", LocalData.Path(LocalData.UvMaps), "--whole", "--out-dir", dir,
+        ];
+        BodyRetarget.FaceTrace.Value = (k, s) => { if (s == "rooted") rooted[k] = 0; };
+        var stdout = new StringWriter();
+        var stderr = new StringWriter();
+        var console = Console.Out;
+        int exit;
+        Console.SetOut(stdout);
+        try { exit = RefitCli::Proteus.Refit.Program.Dispatch(args, stdout, stderr); }
+        finally
+        {
+            Console.SetOut(console);
+            BodyRetarget.FaceTrace.Value = null;
+            try { Directory.Delete(dir, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+        if (exit != 0) throw new InvalidOperationException(stderr.ToString());
+        return [.. rooted.Keys];
+    }
+
+    /// <summary>
+    /// The solver's rooted nodes (<see cref="BodyRetarget.FaceCheck.RootedNode"/>) from its rooted triangles: a node is
+    /// rooted when every triangle on it is — a vertex on a rooted piece roots all its triangles, so a node with any
+    /// unrooted triangle has a vertex on cloth.
+    /// </summary>
+    internal static bool[] RootedNodes(ModelParts original, HashSet<(int, int, int)> rootedTris)
+    {
+        var sets = BodyRetarget.Sets.From(original);
+        var rooted = new bool[sets.NodeCount];
+        var seen = new bool[sets.NodeCount];
+        foreach (var part in NippleClipMeasure.Cloth(original))
+            for (int k = 0; k + 2 < part.Triangles.Length; k += 3)
+            {
+                int a = sets.NodeOf[part.Triangles[k]], b = sets.NodeOf[part.Triangles[k + 1]], c = sets.NodeOf[part.Triangles[k + 2]];
+                if (a < 0 || b < 0 || c < 0 || a == b || b == c || a == c) continue;
+                bool r = rootedTris.Contains(Sorted(a, b, c));
+                foreach (int n in new[] { a, b, c })
+                {
+                    rooted[n] = seen[n] ? rooted[n] && r : r;
+                    seen[n] = true;
+                }
+            }
+        return rooted;
+    }
+
+    /// <summary>
+    /// R10b: how Slay Ride's fur cards (part 1.2) compare with the triangles the solver roots — printed, and asserted
+    /// one-way: the solver roots nothing that is not a card. Measured: 2050 of the 2208 card triangles are rooted, 158 are
+    /// not (cards not buried in the made-on skin), so the inversion split is by the solver's rooted nodes, not by label.
+    /// </summary>
+    [LocalDataFact(LocalData.SlayRideMod, LocalData.NeolitheMod, LocalData.RueMod, LocalData.UvMaps)]
+    [Trait("Plan", "AC-slay-ride-bust-clip-7")]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-32")]
+    public void The_rooted_triangles_are_fur_cards()
+    {
+        string garment = Path.Combine(LocalData.Path(LocalData.SlayRideMod), SlayRideNippleClipLocalTests.Garment);
+        var original = ModelPartReader.Read(File.ReadAllBytes(garment))!;
+        var rooted = RootedTriangles();
+        Assert.True(rooted.SetEquals(RootedTriangles("large")), "the target changed the rooted set");
+        var sets = BodyRetarget.Sets.From(original);
+        var cards = new HashSet<(int, int, int)>();
+        foreach (var part in NippleClipMeasure.Cloth(original).Where(p => p.Label == SlayRideNippleClipLocalTests.Cards))
+            for (int k = 0; k + 2 < part.Triangles.Length; k += 3)
+            {
+                int a = sets.NodeOf[part.Triangles[k]], b = sets.NodeOf[part.Triangles[k + 1]], c = sets.NodeOf[part.Triangles[k + 2]];
+                if (a < 0 || b < 0 || c < 0 || a == b || b == c || a == c) continue;
+                cards.Add(Sorted(a, b, c));
+            }
+        int notRooted = cards.Count(k => !rooted.Contains(k)), notCards = rooted.Count(k => !cards.Contains(k));
+        o.WriteLine($"{cards.Count} card triangles, {rooted.Count} rooted; cards not rooted {notRooted}, rooted not cards {notCards}; "
+                  + $"rooted nodes {RootedNodes(original, rooted).Count(r => r)}");
+        Assert.Equal(0, notCards);
     }
 
     private static (int, int, int) Sorted(int a, int b, int c)

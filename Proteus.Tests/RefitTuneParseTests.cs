@@ -65,8 +65,12 @@ public sealed class RefitTuneParseTests : IDisposable
         // [AC-slay-ride-bust-clip-9] Each knob by name turns that switch on and no other; several at once, comma-separated
         // with spaces, turn on each.
         var knobs = Knobs();
-        Assert.Contains("NoLaidOnHold", knobs);
-        Assert.Contains("NoRootedCoverLift", knobs);
+        foreach (string present in new[] { "NoLaidOnHold", "NoAuthoredThroughHold", "NoRootedCrossing", "NoRootedCoverMargin", "NoLaidOnSpreadGuard" })
+            Assert.Contains(present, knobs);
+        // The experiment's knobs are gone (the rules they switched were kept or dropped for good).
+        foreach (string gone in new[] { "NoRootedCoverLift", "NoLaidOnSettleGuard", "NoLaidOnRelaxGuard", "TempLayerFloorM1",
+                                        "TempLayerFloorM1a", "TempLayerFloorM1r", "TempLayerFloorM1rp", "TempLayerFloorM1rf" })
+            Assert.DoesNotContain(gone, knobs);
         var none = RetargetInputs.ParseTune(null);
         Assert.Equal(new BodyRetarget.Tuning(), none);
         foreach (string knob in knobs)
@@ -76,7 +80,7 @@ public sealed class RefitTuneParseTests : IDisposable
                 Assert.Equal(p.Name == knob, (bool)p.GetValue(tuned)!);
         }
         var two = RetargetInputs.ParseTune(" NoLaidOnHold , NoRootedCrossing ");
-        Assert.True(two.NoLaidOnHold && two.NoRootedCrossing && !two.NoRootedCoverLift);
+        Assert.True(two.NoLaidOnHold && two.NoRootedCrossing && !two.NoRootedCoverMargin);
     }
 
     [Fact]
@@ -84,7 +88,7 @@ public sealed class RefitTuneParseTests : IDisposable
     public void Size_set_takes_tune_and_remake()
     {
         // [AC-slay-ride-bust-clip-10] --tune and --remake on the size set: accepted, the run goes ahead.
-        var (exit, stdout, stderr) = Cli(SizeSet("--tune", "NoLaidOnHold,NoRootedCoverLift", "--remake"));
+        var (exit, stdout, stderr) = Cli(SizeSet("--tune", "NoLaidOnHold,NoRootedCoverMargin", "--remake"));
         Assert.True(exit == 0, stderr);
         Assert.Null(JsonNode.Parse(stdout)!["refusal"]);
     }
@@ -94,6 +98,8 @@ public sealed class RefitTuneParseTests : IDisposable
     [InlineData("Bogus")]
     [InlineData("NoLaidOnHold,nolaidonhold")]
     [InlineData("WorstMove")]
+    [InlineData("NoRootedCoverLift")]
+    [InlineData("TempLayerFloorM1rp")]
     public void Size_set_refuses_an_unknown_knob(string tune)
     {
         // [EDGE-slay-ride-bust-clip-23] A name that is no switch (case counts; a number is no switch): a usage error, exit

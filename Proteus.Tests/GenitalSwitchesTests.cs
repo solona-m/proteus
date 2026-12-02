@@ -89,7 +89,12 @@ public partial class GenitalSwitchesTests(ITestOutputHelper output)
     }
 
     /// <summary>Every knob slay-ride-bust-clip added, as <c>--tune</c> names them.</summary>
-    internal const string HeldRulesOff = "NoLaidOnHold,NoAuthoredThroughHold,NoRootedCrossing,NoRootedCoverLift";
+    internal const string HeldRulesOff = "NoLaidOnHold,NoAuthoredThroughHold,NoRootedCrossing,NoRootedCoverMargin";
+
+    /// <summary><paramref name="tuning"/> with every <see cref="HeldRulesOff"/> knob on too: a case pinned before
+    /// slay-ride-bust-clip.</summary>
+    internal static BodyRetarget.Tuning HeldOff(BodyRetarget.Tuning tuning)
+        => tuning with { NoLaidOnHold = true, NoAuthoredThroughHold = true, NoRootedCrossing = true, NoRootedCoverMargin = true };
 
     /// <summary>The synthetic body standing as tall as real legs (see <see cref="SyntheticBulge.Body"/>'s feet): the switch
     /// gate judges a garment's skin against the height of the body it was made on.</summary>
@@ -265,7 +270,9 @@ public partial class GenitalSwitchesTests(ITestOutputHelper output)
 
     internal const string TodayNoGenitals = "A5D216059317C2378E137B0BE271F73065FD949E0359A44B2CF3A1617EB1FEF1";
     internal const string TodayUntagged = "B543A152C9AE58040BB922EBA25A68294C2B81D1DFF508A366DE0A9BEAFC3E5F";
-    internal const string TodaySwitchedOntoFlat = "108732396AA4BFF93EDEB503E9E2E79787FBC147352457D4F9F45A6B8159E0E6";
+    /// <summary>Re-pinned by slay-ride-bust-clip: its held rules move this refit (its cloth laid a hair inside its own skin),
+    /// and with them off it is still <see cref="BeforeHeldSwitchedOntoFlat"/> (<see cref="Today_with_the_held_rules_off_is_unchanged"/>).</summary>
+    internal const string TodaySwitchedOntoFlat = "362CA8E3CB967EF149093179D1B0F816F5164BBE46E7CFC37AC76D786F9F49C5";
     internal const string TodayFeatureless = "672922D9282023FC742ED0ABC0113768A7C85329A5A89E5C4B8AB200475A023F";
 
     /// <summary>The hashes before slay-ride-bust-clip (build 1523), which the held rules switched off still give.</summary>

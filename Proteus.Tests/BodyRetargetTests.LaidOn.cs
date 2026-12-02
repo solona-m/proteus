@@ -55,14 +55,16 @@ public partial class BodyRetargetTests
     [Trait("Plan", "AC-slay-ride-bust-clip-6")]
     public void Laid_on_cloth_the_refit_sinks_comes_back_to_its_authored_depth()
     {
-        // [AC-slay-ride-bust-clip-6] Laid 0.5 mm inside the skin it was made on, and taken deeper by the refit: back to
-        // 0.5 mm, never out of the skin; without the rule it is left where the refit sank it.
+        // [AC-slay-ride-bust-clip-6] Laid 0.5 mm inside the skin it was made on, and taken deeper by the refit: back to no
+        // deeper than 0.5 mm, never off the skin (the settle may smooth it shallower: EDGE-31); without the rule it is left
+        // where the refit sank it.
         var garment = Grid(0.1995f);
         var target = Cone();
         var held = Depths(garment, Solve(garment, Cube(0.20f, SkinMaterial), target), target);
         var left = BodyRetarget.WithTuning(new BodyRetarget.Tuning(NoLaidOnHold: true),
             () => Depths(garment, Solve(garment, Cube(0.20f, SkinMaterial), Cone()), target));
-        Assert.All(held, d => Assert.InRange(d, 0.0005f - 0.00005f, 0.0005f + 0.00005f));
+        // On the skin at worst: the grid's edge, smoothed with its pushed neighbours, ends 0.06 mm out of it.
+        Assert.All(held, d => Assert.InRange(d, -0.0001f, 0.0005f + 0.00005f));
         Assert.True(left.Max() > 0.0015f, $"without the rule the refit should leave it deeper, at most {left.Max() * 1000:F2} mm");
     }
 
@@ -72,7 +74,8 @@ public partial class BodyRetargetTests
     [InlineData(0.0021f, false)]
     public void Laid_on_depth_is_inclusive_and_deeper_is_left_out(float depth, bool held)
     {
-        // [EDGE-slay-ride-bust-clip-1] At LaidOnDepth inside (the limit is inclusive) cloth is laid on, held at its depth;
+        // [EDGE-slay-ride-bust-clip-1] At LaidOnDepth inside (the limit is inclusive) cloth is laid on, held no deeper than
+        // its depth and inside the skin (the settle may smooth it shallower);
         // deeper is buried on purpose and left out as before, bit for bit. Read either side of the limit, not on it: a grid
         // at z = 0.2 - 0.002 is a float hair either side of 2 mm.
         Assert.Equal(0.002f, BodyRetarget.LaidOnDepth);
@@ -81,7 +84,7 @@ public partial class BodyRetargetTests
         var now = Solve(garment, Cube(0.20f, SkinMaterial), target);
         var before = BodyRetarget.WithTuning(new BodyRetarget.Tuning(NoLaidOnHold: true),
             () => Solve(garment, Cube(0.20f, SkinMaterial), Cone()));
-        if (held) Assert.All(Depths(garment, now, target), d => Assert.InRange(d, depth - 0.0001f, depth + 0.0001f));
+        if (held) Assert.All(Depths(garment, now, target), d => Assert.InRange(d, 0f, depth + 0.0001f));
         else Assert.Equal(Placed(garment, before), Placed(garment, now));
     }
 
@@ -325,6 +328,59 @@ public partial class BodyRetargetTests
         Assert.Equal(0f, Delta(solved, 3).Length(), 6);
         var dragged = BodyRetarget.WithTuning(new BodyRetarget.Tuning(NoLaidOnSpreadGuard: true), () => BodyRetarget.Solve(garment, pairs));
         Assert.True(Delta(dragged, 3).Length() > 1e-5f, "without the guard the spread should drag it, or this proves nothing");
+    }
+
+    /// <summary>A grid 0.5 mm off the +Z face with every other vertex laid 0.5 mm inside it, refit onto a face whose centre
+    /// stands 8 mm out: the push leaves the grid inside around the bump, and the settle smooths it there.</summary>
+    private static ModelParts HalfLaidOn()
+    {
+        var garment = Grid(0.2005f);
+        for (int v = 0; v < garment.Positions.Length / 3; v += 2) garment.Positions[v * 3 + 2] = 0.1995f;
+        return garment;
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-slay-ride-bust-clip-6")]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-31")]
+    public void A_laid_on_node_takes_the_settle_within_its_bound()
+    {
+        // [AC-slay-ride-bust-clip-6] [EDGE-slay-ride-bust-clip-31] Laid-on nodes in the settle region move with their
+        // neighbours (the settle is the only difference from NoSettle here) — but none ends deeper than it was authored,
+        // and none moves further than the furthest move in the grid.
+        var garment = HalfLaidOn();
+        var target = Bumped(0.008f);
+        var on = Solve(garment, Cube(0.20f, SkinMaterial), target);
+        var off = BodyRetarget.WithTuning(new BodyRetarget.Tuning(NoSettle: true), () => Solve(garment, Cube(0.20f, SkinMaterial), Bumped(0.008f)));
+        int count = garment.Positions.Length / 3;
+        float settled = Enumerable.Range(0, count / 2 + 1).Select(i => 2 * i).Where(v => v < count)
+                                  .Max(v => (Delta(on, v) - Delta(off, v)).Length());
+        Assert.True(settled > 1e-5f, "the settle should move laid-on nodes here, or this proves nothing");
+        var depths = Depths(garment, on, target);
+        float furthest = Enumerable.Range(0, count).Max(v => Delta(on, v).Length());
+        for (int v = 0; v < count; v += 2)
+        {
+            if (!float.IsNaN(depths[v])) Assert.True(depths[v] <= 0.0005f + 0.00005f, $"vertex {v} {depths[v] * 1000:F3} mm inside");
+            Assert.True(Delta(on, v).Length() <= furthest + 1e-6f);
+        }
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-slay-ride-bust-clip-9")]
+    public void Every_new_knob_restores_the_previous_output()
+    {
+        // [AC-slay-ride-bust-clip-9] Each knob reaches its rule (the output moves with it where the rule acts), and all of
+        // them together are the refit before the change: here on a laid-on grid, where the spread guard has nothing left to
+        // guard once the laid-on hold is off. The byte-for-byte proof on real refits is the release's: Slay Ride's 21 sizes
+        // with every knob on matched the build before (and GenitalSwitchesTests pins the synthetic refits).
+        var garment = HalfLaidOn();
+        string Run(string tune) => string.Join(",", BodyRetarget.WithTuning(RetargetInputs.ParseTune(tune.Length == 0 ? null : tune),
+            () => { var s = Solve(garment, Cube(0.20f, SkinMaterial), Bumped(0.008f)); return Enumerable.Range(0, garment.Positions.Length / 3).Select(v => Delta(s, v)).ToArray(); }));
+        string all = Run("");
+        string off = Run(GenitalSwitchesTests.HeldRulesOff);
+        Assert.NotEqual(all, off);
+        Assert.NotEqual(all, Run("NoLaidOnHold"));
+        Assert.Equal(off, Run(GenitalSwitchesTests.HeldRulesOff + ",NoLaidOnSpreadGuard"));
+        Assert.Equal(off, Run("NoLaidOnHold,NoRootedCrossing,NoRootedCoverMargin"));   // nothing authored through, nothing rooted
     }
 
     [Theory]
