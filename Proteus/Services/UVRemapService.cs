@@ -778,7 +778,7 @@ public partial class UVRemapService
                 float xf = srcXf - x1, yf = srcYf - y1;
                 int dstOff = (dy * dstW + dx) * 4;
                 int cFirst = 0;
-                if (alphaWeighted && WeightedRgb(src, srcW, x1, y1, x2, y2, xf, yf, dst, dstOff))
+                if (alphaWeighted && TryWriteWeightedRgb(src, srcW, x1, y1, x2, y2, xf, yf, dst, dstOff))
                     cFirst = 3;   // RGB written weighted; alpha below, unchanged
                 for (int c = cFirst; c < 4; c++)
                 {
@@ -808,7 +808,7 @@ public partial class UVRemapService
     /// that carry weight differ in alpha; false leaves the texel to the straight expression. Zero-weight taps (a clamped
     /// border, an exact texel centre) are not judged, so they can never send an unchanged texel down this path.
     /// </summary>
-    private static bool WeightedRgb(byte[] src, int srcW, int x1, int y1, int x2, int y2, float xf, float yf,
+    private static bool TryWriteWeightedRgb(byte[] src, int srcW, int x1, int y1, int x2, int y2, float xf, float yf,
                                     byte[] dst, int dstOff)
     {
         int tl = (y1 * srcW + x1) * 4, tr = (y1 * srcW + x2) * 4;

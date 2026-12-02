@@ -81,8 +81,16 @@ public class OverlayAlphaResampleWiringTests
         Has(core, "textureLoader.LoadPngAsRgba(path, 4096, 4096, filter)");
         Has(Method(SecondSkin, "private byte[]? RemapPath("), "var key = (path, srcType, dstType, w, h, filter)");
 
+        // The compositor's own chains (gen2 crop, cross-body transfer map, face fold) also hand the caller's filter on,
+        // so the final resize is weighted on those paths too.
+        var remap = Method(mat, "private byte[]? RemapIfNeededCore(");
+        Has(remap, "TextureLoader.Resample(rightHalf, 2048, 4096, w, h, filter)");
+        Has(remap, "TextureLoader.Resample(remapped4k, 4096, 4096, w, h, filter)");
+        Assert.Equal(2, Count(remap, "LoadPngAsRgba(overlayPath, 4096, 4096, filter)"));
+        Has(Method(mat, "private byte[]? FoldFaceSplit("), "LoadPngAsRgba(path, w * 2, h, filter)");
+
         // Every cache of resampled art keys on the three-way filter token.
-        Has(Method(mat, "private byte[]? RemapIfNeededCore("), "TextureLoader.FilterKey(filter)");
+        Has(remap, "TextureLoader.FilterKey(filter)");
         Has(Source("Proteus/Services/MensOverlayRemap.cs"), "TextureLoader.FilterKey(filter)");
         Has(Method(Source("Proteus/Services/TextureLoader.cs"), "public byte[]? LoadPngAsRgba("), "\"|\" + FilterKey(filter)");
         Lacks(mat, "== ResampleFilter.Nearest ? \"n\" : \"a\"", "MaterialComposite");

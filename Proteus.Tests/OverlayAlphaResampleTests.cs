@@ -265,9 +265,9 @@ public class OverlayAlphaResampleTests
         for (int i = 0; i < weighted.Length; i += 4)
         {
             if (weighted[i + 3] == 0) continue;
-            Assert.InRange(weighted[i], (byte)126, (byte)128);
-            Assert.InRange(weighted[i + 1], (byte)126, (byte)128);
-            Assert.InRange(weighted[i + 2], (byte)254, (byte)255);
+            // Exact: every alpha>0 texel is weighted over taps that all carry (127,127,255), or straight over equal-alpha stroke.
+            Assert.True(weighted[i] == 127 && weighted[i + 1] == 127 && weighted[i + 2] == 255,
+                $"texel {i / 4}: ({weighted[i]},{weighted[i + 1]},{weighted[i + 2]}) at alpha {weighted[i + 3]}");
             if (auto[i] < 110) autoLow++;
         }
         Assert.True(autoLow > 0, "the Auto control should darken stroke edges below 110");
@@ -362,11 +362,19 @@ public class OverlayAlphaResampleTests
     [Trait("Plan", "EDGE-overlay-alpha-resample-4")]
     public void Border_zero_weight_taps_do_not_leave_the_straight_path() // [EDGE-overlay-alpha-resample-4]
     {
-        // Output column 0 clamps to source column 0 (xf = 0): column 1 is a zero-weight tap with another alpha.
-        var src = new byte[] { 200, 100, 50, 255,  10, 20, 30, 40 };
+        // Output column 0 clamps to source column 0 (xf = 0): the only weighted tap is TRANSPARENT with non-black RGB,
+        // and column 1 is a zero-weight opaque tap. Judging the zero-weight tap would divide by Σw·a = 0 here.
+        var src = new byte[] { 10, 20, 30, 0,  200, 100, 50, 255 };
         var weighted = UVRemapService.ResizeBilinear(src, 2, 1, 4, 1, alphaWeighted: true);
         var legacy = LegacyResize.Bilinear(src, 2, 1, 4, 1);
+        Assert.Equal(new byte[] { 10, 20, 30, 0 }, legacy[..4]);
         Assert.Equal(legacy[..4], weighted[..4]);
+
+        // Interior exact texel centre (yf = 0): transparent top-left over an opaque row the kernel gives no weight to.
+        var tall = new byte[] { 10, 20, 30, 0,  200, 100, 50, 255 };   // 1 wide, 2 tall
+        var wTall = UVRemapService.ResizeBilinear(tall, 1, 2, 3, 2, alphaWeighted: true);
+        var lTall = LegacyResize.Bilinear(tall, 1, 2, 3, 2);
+        Assert.Equal(lTall, wTall);
     }
 
     [Theory]
