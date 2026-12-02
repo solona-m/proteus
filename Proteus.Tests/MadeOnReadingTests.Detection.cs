@@ -114,8 +114,86 @@ public partial class MadeOnReadingTests : IDisposable
         var copy = Mod("Copy", Body(Range(0, 8).Concat(Range(16, 7))));
         var (pick, notes) = Detect(PackSize(1), [pack, copy]);
         Assert.Equal("Pack", pick?.Dir);
-        Assert.Contains(notes, n => n.StartsWith("read whole", StringComparison.Ordinal) && n.Contains("Pack 100.0% (2 of 20 sizes read)"));
+        Assert.Contains(notes, n => n.StartsWith("read whole", StringComparison.Ordinal) && n.Contains("Pack 100.0% (2 of 20 sizes read in "));
         Assert.Contains(notes, n => n.StartsWith("family", StringComparison.Ordinal) && n.Contains("Pack 100.0%"));
+    }
+
+    /// <summary>Two packs of different skin and a copy: the whole reads run in Prefer's order, and once one shares 100%
+    /// the rest are not read.</summary>
+    [Fact]
+    [Trait("Plan", "EDGE-made-on-reading-27")]
+    [Trait("Plan", "EDGE-made-on-reading-22")]
+    public void A_full_match_ends_the_whole_reads()
+    {
+        // Two packs of different skin, each holding the garment's size at an unsampled index; the less-preferred first.
+        var aSizes = Range(0, 20).Select(s => Body(Range(0, 8).Concat(Range(700 + s * 8, 8)))).ToArray();
+        aSizes[1] = PackSize(1);
+        var a = Mod("Pack A", aSizes);
+        var b = Mod("Pack B", Range(0, 20).Select(PackSize).ToArray());
+        var copy = Mod("Copy", Body(Range(0, 8).Concat(Range(16, 7))));
+        static List<string> Reads(List<string> notes) => notes.Where(n => n.StartsWith("read whole", StringComparison.Ordinal)).ToList();
+
+        var (pick, notes) = Detect(PackSize(1), [a, b, copy], preferred: "Pack B");
+        var reads = Reads(notes);
+        Assert.Equal(2, reads.Count);
+        Assert.Contains("Pack B 100.0%", reads[0]);
+        Assert.Contains("Pack A not read: Pack B already shares 100%", reads[1]);
+        Assert.Equal("Pack B", pick?.Dir);
+        Assert.Equal("Size 1", pick!.Option.Label);
+
+        (pick, notes) = Detect(PackSize(1), [a, b, copy], preferred: "Pack A");
+        reads = Reads(notes);
+        Assert.Contains("Pack A 100.0%", reads[0]);
+        Assert.Contains("Pack B not read: Pack A already shares 100%", reads[1]);
+        Assert.Equal("Pack A", pick?.Dir);
+
+        // A fork group whose later member is switched on, before another switched-on pack holding a 100% size: the
+        // group is read first (its first member stands first) and wins, as a full read would have had it.
+        var forkSizes = Range(0, 20).Select(PackSize).ToArray();
+        var p1a = Mod("P1a", forkSizes);
+        var p1b = Mod("P1b", forkSizes);
+        (pick, notes) = Detect(PackSize(1), [p1a, a, p1b, copy], enabled: d => d is "P1b" or "Pack A");
+        reads = Reads(notes);
+        Assert.Contains("P1b 100.0%", reads[0]);
+        Assert.Contains("P1a 100.0% (copied)", reads[0]);
+        Assert.Contains("Pack A not read", reads[1]);
+        Assert.Equal("P1b", pick?.Dir);
+        Assert.All(reads.Where(r => r.StartsWith("read whole, as", StringComparison.Ordinal)),
+                   r => Assert.Matches(@"\d+ of \d+ sizes read in \d+ ms", r));
+
+        // The variant: the fork group holds no 100% size — both groups are read, and Pack A is chosen.
+        var noMatch = Range(0, 20).Select(s => Body(Range(0, 8).Concat(Range(900 + s * 8, 8)))).ToArray();
+        var q1a = Mod("Q1a", noMatch);
+        var q1b = Mod("Q1b", noMatch);
+        (pick, notes) = Detect(PackSize(1), [q1a, a, q1b, copy], enabled: d => d is "Q1b" or "Pack A");
+        reads = Reads(notes);
+        Assert.Equal(2, reads.Count(r => r.StartsWith("read whole, as", StringComparison.Ordinal)));
+        Assert.Equal("Pack A", pick?.Dir);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-made-on-reading-22")]
+    [Trait("Plan", "EDGE-made-on-reading-6")]
+    public void Whole_reads_run_in_prefer_order_and_stop_at_a_full_match()
+    {
+        var a = Mod("Pack A", Range(0, 5).Select(s => Body(Range(0, 8).Concat(Range(500 + s * 8, 8)))).ToArray());   // shares 50%
+        var b = Mod("Pack B", Range(0, 5).Select(PackSize).ToArray());
+        var copy = Mod("Copy", Body(Range(0, 8).Concat(Range(16, 7))));
+        static List<string> Reads(List<string> notes) => notes.Where(n => n.StartsWith("read whole", StringComparison.Ordinal)).ToList();
+
+        var (pick, notes) = Detect(PackSize(1), [a, b, copy]);
+        var reads = Reads(notes);
+        Assert.Equal(2, reads.Count);   // A first (input order; A's samples share 50%, more than none), then B
+        Assert.Contains("Pack A", reads[0]);
+        Assert.Contains("Pack B 100.0%", reads[1]);
+        Assert.Equal("Pack B", pick?.Dir);
+        Assert.Contains("as Copy (", reads[0]);   // names the copy that led
+
+        (pick, notes) = Detect(PackSize(1), [a, b, copy], preferred: "Pack B");
+        reads = Reads(notes);   // B first, and A never read
+        Assert.Contains("Pack B 100.0%", reads[0]);
+        Assert.Contains("Pack A not read", Assert.Single(reads.Skip(1)));
+        Assert.Equal("Pack B", pick?.Dir);
     }
 
     [Fact]
@@ -130,7 +208,7 @@ public partial class MadeOnReadingTests : IDisposable
         var (pick, notes) = Detect(PackSize(2), [pack, copy]);
         Assert.Equal("Pack", pick?.Dir);
         Assert.Equal("Size 2", pick!.Option.Label);
-        Assert.Contains(notes, n => n.Contains("Pack 100.0% (3 of 7 sizes read)"));
+        Assert.Contains(notes, n => n.Contains("Pack 100.0% (3 of 7 sizes read in "));
     }
 
     [Fact]
@@ -204,5 +282,20 @@ public partial class MadeOnReadingTests : IDisposable
         var preferred = Detect(sizeA, mods, preferred: "Small").Pick;
         Assert.Equal("Small", preferred?.Dir);
         Assert.All(new[] { none, on, preferred }, p => Assert.Equal(sizeA, Chosen(p)));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-made-on-reading-6")]
+    public void The_made_on_note_names_the_tie_rule()
+    {
+        var sizeA = Body(Range(0, 8).Concat(Range(300, 8)));
+        var small = Mod("Small", sizeA, Body(Range(0, 8).Concat(Range(400, 8))));
+        var bundleSizes = Range(0, 6).Select(PackSize).ToArray();
+        bundleSizes[1] = sizeA;
+        var mods = new[] { small, Mod("Bundle", bundleSizes) };
+        static string MadeOn(List<string> notes) => notes.Last(n => n.StartsWith("family ", StringComparison.Ordinal));
+
+        Assert.EndsWith("made on Bundle (tie: larger pack)", MadeOn(Detect(sizeA, mods).Notes));
+        Assert.EndsWith("made on Small (tie: switched on)", MadeOn(Detect(sizeA, mods, enabled: d => d == "Small").Notes));
     }
 }

@@ -62,6 +62,9 @@ public partial class MadeOnReadingTests
         Assert.Equal((Action.Replace, 1), SizeSetRefit.SameSize([E(3f), E(1f)], E(0.4f)));
         Assert.Equal((Action.Drop, 1), SizeSetRefit.SameSize([E(3f), E(1f)], E(2f)));
         Assert.Equal(Action.Drop, SizeSetRefit.SameSize([E(2.5f)], E(1.6f), nearerTwin: false).Action);
+        // The nearest kept one: an unknown fit ranks last; among equals, the earliest.
+        Assert.Equal((Action.Replace, 1), SizeSetRefit.SameSize([E(null), E(1f)], E(0.4f)));
+        Assert.Equal((Action.Replace, 0), SizeSetRefit.SameSize([E(1f), E(1f)], E(0.4f)));
     }
 
     [Fact]

@@ -70,6 +70,14 @@ public class ChestBeneathLocalTests(ITestOutputHelper output)
         // [EDGE-outfit-fit-24] Asked again — the twin from what was found before, the gate from the geometry: the same.
         var again = RefitCore.ChestBeneathOf(skirt, pick, Race, bodies, CatalogOf(bodies));
         Assert.Equal(beneath, again);
+
+        // made-on-reading: read as Bibo+ itself, the skirt's legs are Bibo+'s "Type A - Small" and the chest beneath is
+        // the same one the route through the copy reached.
+        output.WriteLine($"whole read: made on {read.Dir} / {read.Option.Label} ({read.Confidence})");
+        Assert.Equal("Type A - Small", read.Option.Label);
+        var direct = RefitCore.ChestBeneathOf(skirt, read, Race, bodies, CatalogOf(bodies), output.WriteLine);
+        Assert.Equal(beneath.Dir, direct?.Dir);
+        Assert.Equal(beneath.Chest.Rel, direct!.Chest.Rel);
     }
 
     [LocalDataFact(Geometric, IvcsBibo, FixPubes, Rue)]

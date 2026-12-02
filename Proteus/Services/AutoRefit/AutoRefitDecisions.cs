@@ -409,8 +409,9 @@ internal static class AutoRefitDecisions
     /// <see cref="Prefer"/> as before; triggering on ties would read Neolithe whole for every Neolithe garment.
     /// <para/>
     /// Read whole: every partly-sampled mod sharing at least <paramref name="floor"/>, one member per step-1 geometry
-    /// key (forks: the preferred, then the switched-on, then the first given); groups in the order of their first member.
-    /// Empty when nothing leads.
+    /// key (forks: the preferred, then the switched-on, then the first given); groups in the order <see cref="Prefer"/>
+    /// ranks their read member — preferred, switched on, larger pack, first given — so a caller stopping at a 100% share
+    /// never loses a tie to a pack it did not read. Empty when nothing leads.
     /// </summary>
     internal static List<WholeRead> ReadWhole(IReadOnlyList<ModShare> sampled, IReadOnlyDictionary<string, string> geometry,
                                               float floor = MinShared, int samples = Samples)
@@ -427,18 +428,21 @@ internal static class AutoRefitDecisions
             if (string.Equals(m.Dir, VanillaBodyCatalog.Key, StringComparison.OrdinalIgnoreCase) && lead <= m.Share + TieMargin + 1e-6f)
                 return [];
 
+        // Groups in the order Prefer ranks their read member (preferred, switched on, larger pack, first given): the caller
+        // stops once one shares 100%, and anything still unread would have lost a tie to it, so the answer is unchanged.
         return partial.Where(m => m.Share >= floor)
                       .Select((m, i) => (m, i))
                       .GroupBy(x => geometry.TryGetValue(x.m.Dir, out var g) ? g : "\0" + x.m.Dir, StringComparer.Ordinal)
-                      .OrderBy(g => g.Min(x => x.i))
-                      .Select(g =>
-                      {
-                          var read = g.OrderByDescending(x => x.m.Preferred).ThenByDescending(x => x.m.Enabled)
-                                      .ThenBy(x => x.i).First().m;
-                          return new WholeRead(read.Dir, g.Select(x => x.m.Dir)
-                                                          .Where(d => !string.Equals(d, read.Dir, StringComparison.OrdinalIgnoreCase))
-                                                          .ToList());
-                      })
+                      .Select(g => (g, first: g.Min(x => x.i),
+                                    read: g.OrderByDescending(x => x.m.Preferred).ThenByDescending(x => x.m.Enabled)
+                                           .ThenBy(x => x.i).First()))
+                      // The last tie by the group's FIRST member: step 2 keeps one member per fork group where its first
+                      // member stood, and Prefer's last tie-break is that position.
+                      .OrderByDescending(x => x.read.m.Preferred).ThenByDescending(x => x.read.m.Enabled)
+                      .ThenByDescending(x => x.read.m.Sizes).ThenBy(x => x.first)
+                      .Select(x => new WholeRead(x.read.m.Dir, x.g.Select(y => y.m.Dir)
+                                                               .Where(d => !string.Equals(d, x.read.m.Dir, StringComparison.OrdinalIgnoreCase))
+                                                               .ToList()))
                       .ToList();
     }
 
@@ -446,12 +450,20 @@ internal static class AutoRefitDecisions
     /// The one mod to rank the garment's sizes in, from each family mod's best share over every size: the highest, and
     /// among those within <see cref="TieMargin"/> of it, the preferred body, then one switched on, then the larger pack.
     /// </summary>
-    internal static string? Choose(IReadOnlyList<ModShare> full)
+    internal static string? Choose(IReadOnlyList<ModShare> full) => Choose(full, out _);
+
+    /// <inheritdoc cref="Choose(IReadOnlyList{ModShare})"/>
+    /// <param name="decidedBy">What decided: "share" when one mod alone is in the tie band, else the rule that broke the
+    /// tie — "preferred", "switched on", "larger pack" or "order".</param>
+    internal static string? Choose(IReadOnlyList<ModShare> full, out string decidedBy)
     {
+        decidedBy = "share";
         if (full.Count == 0) return null;
         float best = full.Max(m => m.Share);
         if (best < MinShared) return null;
-        return Prefer(full.Select((m, i) => (m.Dir, m.Preferred, m.Enabled, m.Sizes, i, m.Share >= best - TieMargin)));
+        var (dir, rule) = Prefer(full.Select((m, i) => (m.Dir, m.Preferred, m.Enabled, m.Sizes, i, m.Share >= best - TieMargin)));
+        decidedBy = rule;
+        return dir;
     }
 
     /// <summary>
@@ -464,13 +476,23 @@ internal static class AutoRefitDecisions
     /// skin with both switched on still goes to the larger pack (Rue+ against "Elegy - Sylvie Bra &amp; Panties"), and in
     /// either reading so does a tie between two mods the table does not resolve to.
     /// </summary>
-    private static string Prefer(IEnumerable<(string Dir, bool Preferred, bool Enabled, int Sizes, int Index, bool Equal)> all)
-        => all.Where(x => x.Equal)
-              .OrderByDescending(x => x.Preferred)
-              .ThenByDescending(x => x.Enabled)
-              .ThenByDescending(x => x.Sizes)
-              .ThenBy(x => x.Index)
-              .First().Dir;
+    private static (string Dir, string Rule) Prefer(IEnumerable<(string Dir, bool Preferred, bool Enabled, int Sizes, int Index, bool Equal)> all)
+    {
+        var band = all.Where(x => x.Equal).ToList();
+        var ranked = band.OrderByDescending(x => x.Preferred)
+                         .ThenByDescending(x => x.Enabled)
+                         .ThenByDescending(x => x.Sizes)
+                         .ThenBy(x => x.Index)
+                         .ToList();
+        if (ranked.Count == 1) return (ranked[0].Dir, "share");
+        // The first rule on which the winner differs from the runner-up decided.
+        var (w, r) = (ranked[0], ranked[1]);
+        string rule = w.Preferred != r.Preferred ? "preferred"
+                    : w.Enabled != r.Enabled ? "switched on"
+                    : w.Sizes != r.Sizes ? "larger pack"
+                    : "order";
+        return (w.Dir, rule);
+    }
 
     // ── when no body matches exactly ─────────────────────────────────────────
     //
@@ -576,7 +598,7 @@ internal static class AutoRefitDecisions
         if (best > NearMax) return NearVerdict.NoneClose;
         float runnerUp = full.Where(m => !SameBody(m)).Select(m => m.Distance).DefaultIfEmpty(float.MaxValue).Min();
         if (best > runnerUp * NearClearRatio) return NearVerdict.Unclear;
-        chosen = Prefer(full.Select((m, i) => (m.Dir, m.Preferred, m.Enabled, m.Sizes, i, SameBody(m))));
+        chosen = Prefer(full.Select((m, i) => (m.Dir, m.Preferred, m.Enabled, m.Sizes, i, SameBody(m)))).Dir;
         return NearVerdict.Chosen;
     }
 

@@ -98,6 +98,42 @@ public partial class AutoRefitDecisionsTests
     }
 
     [Fact]
+    [Trait("Plan", "EDGE-made-on-reading-27")]
+    public void Whole_reads_come_in_Prefers_order()
+    {
+        var copy = Share("Copy", 0.97f, sizes: 1);
+        List<string> Order(params AutoRefitDecisions.ModShare[] packs) => ReadDirs(new[] { copy }.Concat(packs).ToList());
+
+        Assert.Equal(["B", "A"], Order(Share("A", 0.6f, sizes: 114), Share("B", 0.6f, preferred: true, sizes: 114)));
+        Assert.Equal(["B", "A"], Order(Share("A", 0.6f, sizes: 114), Share("B", 0.6f, enabled: true, sizes: 114)));
+        Assert.Equal(["B", "A"], Order(Share("A", 0.6f, sizes: 20), Share("B", 0.6f, sizes: 114)));
+        Assert.Equal(["A", "B"], Order(Share("A", 0.6f, sizes: 114), Share("B", 0.6f, sizes: 114)));
+        Assert.Equal(["B", "A"], Order(Share("A", 0.6f, enabled: true, sizes: 200), Share("B", 0.6f, preferred: true, sizes: 20)));
+
+        // Forks: the last tie goes by the group's FIRST member (where step 2 keeps it), not the read member's place.
+        var geometry = new Dictionary<string, string> { ["P1a"] = "one", ["P1b"] = "one", ["P2"] = "two" };
+        var forks = AutoRefitDecisions.ReadWhole([copy, Share("P1a", 0.6f, sizes: 114), Share("P2", 0.6f, enabled: true, sizes: 114),
+                                                  Share("P1b", 0.6f, enabled: true, sizes: 114)], geometry);
+        Assert.Equal(["P1b", "P2"], forks.Select(w => w.Dir));
+        Assert.Equal(["P1a"], forks[0].Forks);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-made-on-reading-6")]
+    public void Choose_names_the_rule_that_broke_the_tie()
+    {
+        string Rule(params AutoRefitDecisions.ModShare[] full) { AutoRefitDecisions.Choose(full, out var r); return r; }
+        Assert.Equal("share", Rule(Share("A", 0.9f), Share("B", 0.5f)));
+        Assert.Equal("preferred", Rule(Share("A", 0.9f), Share("B", 0.89f, preferred: true)));
+        Assert.Equal("switched on", Rule(Share("A", 0.9f), Share("B", 0.89f, enabled: true)));
+        Assert.Equal("larger pack", Rule(Share("A", 0.9f, sizes: 1), Share("B", 0.89f, sizes: 114)));
+        Assert.Equal("order", Rule(Share("A", 0.9f), Share("B", 0.89f)));
+        // More than the tie margin behind: never the result, however preferred.
+        Assert.Equal("A", AutoRefitDecisions.Choose([Share("A", 0.9f), Share("B", 0.85f, preferred: true)], out var alone));
+        Assert.Equal("share", alone);
+    }
+
+    [Fact]
     [Trait("Plan", "AC-made-on-reading-5")]
     [Trait("Plan", "EDGE-made-on-reading-3")]
     public void A_garment_matching_nothing_reads_nothing_whole()

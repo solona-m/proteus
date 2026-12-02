@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using Dalamud.Plugin.Services;
 using Proteus.Localization;
 
@@ -909,6 +910,10 @@ internal static partial class RefitCore
     /// <see cref="AutoRefitDecisions.Family"/>): a few sizes of each mod place the garment in a body family; every size of
     /// the family's mods picks the one mod (<see cref="AutoRefitDecisions.Choose"/>); and only that mod's sizes are
     /// ranked, exactly as the Studio's Body size tool ranks them. Worker thread: it reads models.
+    /// <para/>
+    /// Between the first two steps, when a mod read whole (a one-size copy of a pack's size) clearly out-shares the packs'
+    /// samples, the related packs are read whole too (<see cref="AutoRefitDecisions.ReadWhole"/>, #143), so a pack's own
+    /// size is never lost to its copy.
     /// </summary>
     /// <param name="mods">Every body to consider, the preferred one first; order breaks the last ties.</param>
     /// <param name="preferredDir">The body mod refitted onto.</param>
@@ -937,6 +942,11 @@ internal static partial class RefitCore
                          : now;
         return (exact, now);
     }
+
+    /// <summary>Tests only (the made-on-reading A/B diagnostic): what step 2 chose among — every family mod's share at full
+    /// precision, the chosen mod, the rule that decided and the mods read whole — on this async flow. Never set by the
+    /// plugin; the log carries the same for people.</summary>
+    internal static readonly AsyncLocal<Action<IReadOnlyList<AutoRefitDecisions.ModShare>, string?, string, IReadOnlySet<string>>?> ChoiceSeen = new();
 
     /// <param name="byNearness">Read a garment no body matches exactly by nearness (<see cref="DetectByNearness"/>).
     /// Off only to measure what the exact reading alone would have said.</param>
@@ -990,17 +1000,25 @@ internal static partial class RefitCore
         // 1b. A mod read whole that clearly out-shares a body pack's samples may be a copy of one of the pack's sizes
         //     (#143): read those packs whole, one member per fork, so the pack's own size is in the running.
         var wholeRead = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        // The preferred body, then one switched on, first; once a size shares 100% nothing can share more, so the rest
-        // are not read (measured: Slay Ride read Neolithe YAS's 114 sizes to 99.5% before Neolithe's own hit 100% at 9).
+        // In Prefer's own order (preferred, switched on, larger pack, first given): once a size shares 100% nothing can
+        // share more, and anything still unread would lose a tie to it, so the rest are not read (measured: Slay Ride read
+        // Neolithe YAS's 114 sizes to 99.5% before Neolithe's own hit 100% at its 9th).
         bool fullMatch = false;
+        var leader = sampled.Where(m => m.Sizes <= AutoRefitDecisions.Samples
+                                        && !string.Equals(m.Dir, VanillaBodyCatalog.Key, StringComparison.OrdinalIgnoreCase))
+                            .OrderByDescending(m => m.Share).FirstOrDefault();
+        string? fullDir = null;
         if (!BodyRetarget.Tuned.NoWholeRead)
-            foreach (var read in AutoRefitDecisions.ReadWhole(sampled, geometry)
-                                                   .Select((r, i) => (r, i, s: sampled.First(m => m.Dir == r.Dir)))
-                                                   .OrderByDescending(x => x.s.Preferred).ThenByDescending(x => x.s.Enabled)
-                                                   .ThenBy(x => x.i).Select(x => x.r))
+            foreach (var read in AutoRefitDecisions.ReadWhole(sampled, geometry))
             {
-                if (fullMatch) break;
+                if (fullMatch)
+                {
+                    // Unread: keeps its sampled share and is sampled in step 2 as before.
+                    note?.Invoke($"read whole: {read.Dir} not read: {fullDir} already shares 100%");
+                    continue;
+                }
                 var options = catalogs[read.Dir].For(slot, race);
+                var clock = System.Diagnostics.Stopwatch.StartNew();
                 float share = 0f;
                 int count = 0;
                 foreach (var option in options)
@@ -1015,8 +1033,9 @@ internal static partial class RefitCore
                         sampled[i] = sampled[i] with { Share = share };
                 wholeRead.UnionWith(dirs);
                 fullMatch = share >= 1f;
-                note?.Invoke($"read whole, as a mod read whole shares more than their samples: {read.Dir} {share:P1} "
-                             + $"({count} of {options.Count} sizes read)"
+                if (fullMatch) fullDir = read.Dir;
+                note?.Invoke($"read whole, as {leader.Dir} ({leader.Share:P1}) read whole shares more than their samples: {read.Dir} {share:P1} "
+                             + $"({count} of {options.Count} sizes read in {clock.ElapsedMilliseconds} ms)"
                              + string.Concat(read.Forks.Select(f => $", {f} {share:P1} (copied)")));
             }
 
@@ -1049,7 +1068,8 @@ internal static partial class RefitCore
         // Weak only over every size read, not the first three: a Tight&Firm top shared 22% with three of its body's sizes
         // and 35% with the one it was made on.
         float bestShare = full.Max(m => m.Share);
-        string? chosen = AutoRefitDecisions.Choose(full);
+        string? chosen = AutoRefitDecisions.Choose(full, out string decidedBy);
+        ChoiceSeen.Value?.Invoke(full, chosen, decidedBy, wholeRead);
         // Kept after nearness found no body clearly, the exact answer has been doubted: its size must then be at least
         // Likely, as nearness's own would have to be. Kept because nearness had nothing to say, it stands as it was.
         bool doubted = false;
@@ -1070,7 +1090,8 @@ internal static partial class RefitCore
                               : "no one mod among them"));
             return null;
         }
-        note?.Invoke($"family {string.Join(", ", full.Select(m => $"{m.Dir} {m.Share:P1}"))}; made on {chosen}");
+        note?.Invoke($"family {string.Join(", ", full.Select(m => $"{m.Dir} {m.Share:P1}"))}; made on {chosen}"
+                     + (decidedBy == "share" ? "" : $" (tie: {decidedBy})"));
 
         // 3. The chosen mod's sizes, ranked as the Studio ranks them.
         var source = catalogs[chosen];

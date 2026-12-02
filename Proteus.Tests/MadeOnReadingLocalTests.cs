@@ -70,6 +70,35 @@ public class MadeOnReadingLocalTests(ITestOutputHelper output)
         Assert.Equal(copyDir, before?.Dir);
     }
 
+    /// <summary>The whole run (chest, legs, ends): made on Neolithe [ALL IN ONE] / SFW Almond XS (Exact), and no size
+    /// cut from ProteusDress, with the copy among the bodies.</summary>
+    [LocalDataFact(LocalData.Mods, SizeSetBatchData.Neolithe, SlayRideBySolona, ProteusDressPack, LocalData.GameData, LocalData.UvMaps)]
+    [Trait("Plan", "AC-made-on-reading-1")]
+    public void Slay_Ride_size_set_cuts_from_Neolithe_with_the_copy_installed()
+    {
+        string copy = SizeSetBatchData.CopyOf(SlayRideBySolona, withRecord: true);
+        var bodies = SizeSetBatch.ScanBodies(LocalData.Path(LocalData.Mods)).ToList();
+        string dress = SizeSetSkinMisfitTests.Unpacked(ProteusDressPack);
+        bodies.Add(new BodyModIndex.Entry("ProteusDress", "ProteusDress", BodySizeCatalog.Read(dress)));
+        var plugin = Substitute.For<Dalamud.Plugin.Services.IPluginLog>();
+        var log = new SizeSetRefit.RunLog();
+        SizeSetRefit.Run(new SizeSetRefit.Request(copy, ["neolithe", "rue"], Yas: false, Remake: true, bodies, SizeSetBatchData.Game()),
+                         log, new UVRemapService(plugin, LocalData.Path(LocalData.UvMaps)), plugin, _ => { }, CancellationToken.None);
+        // Each log call as its line, filled in.
+        var lines = plugin.ReceivedCalls().Select(c => c.GetArguments())
+                          .Where(a => a.FirstOrDefault() is string && a.Skip(1).FirstOrDefault() is object[])
+                          .Select(a => string.Format((string)a[0]!, (object[])a[1]!)).Concat(log.Notes).ToList();
+        foreach (var s in log.Sizes) output.WriteLine($"{s.Piece} {s.Option} {s.Status} {s.ReasonCode} from {s.From} cut {s.CutFrom}");
+
+        Assert.True(log.Made > 0);
+        // "size set: {piece} from {option} made on {body} / {size} ({confidence})"
+        Assert.Contains(lines, l => l.Contains(" made on Neolithe [ALL IN ONE] / ", StringComparison.Ordinal)
+                                    && l.Contains("Almond XS", StringComparison.OrdinalIgnoreCase)
+                                    && l.EndsWith("(Exact)", StringComparison.Ordinal));
+        Assert.DoesNotContain(log.Sizes, s => (s.From ?? "").Contains("ProteusDress", StringComparison.Ordinal)
+                                              || (s.CutFrom ?? "").Contains("ProteusDress", StringComparison.Ordinal));
+    }
+
     [LocalDataFact(LocalData.Mods, SizeSetBatchData.Neolithe, SlayRideBySolona, ProteusDressPack, LocalData.GameData)]
     [Trait("Plan", "AC-made-on-reading-2")]
     [Trait("Plan", "EDGE-made-on-reading-6")]
@@ -100,8 +129,14 @@ public class MadeOnReadingLocalTests(ITestOutputHelper output)
         });
         var lines = new List<string>();
         foreach (var call in log.ReceivedCalls())
-            foreach (var a in call.GetArguments().OfType<object[]>().SelectMany(x => x).OfType<string>())
+        {
+            var args = call.GetArguments();
+            // Each call also as its template filled in, so a test can tie an argument to its line.
+            if (args.FirstOrDefault() is string template && args.Skip(1).FirstOrDefault() is object[] fill)
+                try { lines.Add(string.Format(template, fill)); } catch (FormatException) { }
+            foreach (var a in args.OfType<object[]>().SelectMany(x => x).OfType<string>())
                 lines.Add(a);
+        }
         lines.AddRange(runLog.Notes);
         foreach (var s in runLog.Sizes)
             output.WriteLine($"{s.Body} {s.Status} cut from {s.CutFrom} ({s.ReasonCode}) folded {s.Measures?.Folded} worst {s.Measures?.WorstMoveMm}");
@@ -120,6 +155,9 @@ public class MadeOnReadingLocalTests(ITestOutputHelper output)
         Assert.All(tbsex, s => Assert.Equal("Default (Penis)", s.CutFrom));
         Assert.Contains(lines, l => l.Contains("Twink (Penis) reads as the same size as Default (Penis), whose skin sits nearer it",
                                                StringComparison.Ordinal));
+        // EDGE-15: the replaced primary is followed — the primary line names Default.
+        Assert.Contains(lines, l => l.Contains("size set:", StringComparison.Ordinal)
+                                    && l.Contains("from Default (Penis) made on The Body SE", StringComparison.Ordinal));
 
         var (before, _) = BeachBriefs(noNearerTwin: true);
         Assert.Contains(before.Sizes, s => s.Status == SizeSetRefit.SizeStatus.Made && s.CutFrom == "Twink (Penis)");
@@ -159,5 +197,26 @@ public class MadeOnReadingLocalTests(ITestOutputHelper output)
         var notes = new List<string>();
         Assert.Null(RefitCore.DetectSource(garment, bones, "_top", "0201", mods, Neolithe, _ => true, notes.Add));
         Assert.DoesNotContain(notes, n => n.StartsWith("read whole", StringComparison.Ordinal));
+
+        // The size set, told it was made on AB Body: FreyjaAF Large is read, and refused as too far off; without it,
+        // it says it couldn't tell.
+        var bodies = SizeSetBatch.ScanBodies(LocalData.Path(LocalData.Mods));
+        SizeSetRefit.RunLog SizeSet(string? madeOn, out List<string> lines)
+        {
+            string copy = SizeSetBatchData.CopyOf(LocalData.StarlightTunicMod, withRecord: false);
+            var plugin = Substitute.For<Dalamud.Plugin.Services.IPluginLog>();
+            var log = new SizeSetRefit.RunLog();
+            SizeSetRefit.Run(new SizeSetRefit.Request(copy, ["neolithe"], Yas: false, Remake: false, bodies, MadeOn: madeOn),
+                             log, null, plugin, _ => { }, CancellationToken.None);
+            lines = plugin.ReceivedCalls().SelectMany(c => c.GetArguments().OfType<object[]>().SelectMany(a => a).OfType<string>())
+                          .Concat(log.Notes).ToList();
+            return log;
+        }
+        var told = SizeSet("[Cry] AB Body [Body][DT] v2.0.9", out var toldLines);
+        Assert.Contains(told.Sizes, s => s.Slot == "_top" && s.ReasonCode == SizeSetRefit.Codes.NotMadeOn);
+        Assert.Contains(toldLines, l => l.Contains("FreyjaAF - Large (Likely", StringComparison.Ordinal)
+                                        && l.Contains("not taken (TooFar)", StringComparison.Ordinal));
+        var untold = SizeSet(null, out _);
+        Assert.Contains(untold.Sizes, s => s.Slot == "_top" && s.ReasonCode == SizeSetRefit.Codes.Unreadable);
     }
 }

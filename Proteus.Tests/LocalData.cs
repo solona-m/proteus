@@ -163,6 +163,14 @@ internal static class LocalData
     /// [Cry] AB Body's FreyjaAF Large (plan skin-swap-feet-only). Only ever read.</summary>
     internal const string StarlightTunicMod = Mods + ":Starlight Tunic TF3 L";
 
+    /// <summary>"Geometric - by Solona", installed: its skirt reads beside "fix pubes" (made-on-reading's second trigger).
+    /// Only ever read.</summary>
+    internal const string GeometricMod = Mods + ":Geometric - by Solona";
+
+    /// <summary>"fix pubes", installed: default data redirecting one <c>c0201e0000_dwn.mdl</c> — a one-size copy of a Bibo+
+    /// legs size. Only ever read.</summary>
+    internal const string FixPubesMod = Mods + ":fix pubes";
+
     /// <summary>"[Cry] AB Body [Body][DT] v2.0.9", installed: a gen3 body with the FreyjaAF sizes, the Starlight Tunic's
     /// made-on body. Only ever read.</summary>
     internal const string CryAbBodyMod = Mods + ":[Cry] AB Body [Body][DT] v2.0.9";
