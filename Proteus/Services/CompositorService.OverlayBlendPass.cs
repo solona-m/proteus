@@ -29,6 +29,10 @@ public partial class CompositorService
                 private byte[]? diffuseOv;
                 private byte[]? normalOv;
                 private byte[]? covSrc;
+                // The normal channel's own seed: a diffuse overlay whose stored normal has alpha of its own (null otherwise).
+                private byte[]? normCovSrc;
+                // Whether the stored normal has alpha of its own; null = not evaluated (no diffuse seed, or no normal).
+                private bool? normalOwnAlpha;
                 private int covW;
                 private int covH;
                 private byte[]? ovAfterArt;
@@ -99,10 +103,13 @@ public partial class CompositorService
                     normalOv = null;
 
                     // Coverage mask: the diffuse overlay's alpha defines where this overlay applies; with no diffuse, the normal's
-                    // alpha. Every channel is gated by this same mask.
+                    // alpha. Every channel is gated by this same mask, except a normal with alpha of its own beside a diffuse: its
+                    // relief follows that alpha (normCovSrc), as the same normal would shipped alone.
                     covSrc = null;  // coverage source at (covW × covH)
                     covW = 0;
                     covH = 0;
+                    normCovSrc = null;  // at (wN × hN)
+                    normalOwnAlpha = null;
                     return true;
                 }
 
@@ -182,21 +189,28 @@ public partial class CompositorService
 
                         if (normalOv != null && covSrc == null)
                         {
-                            // No diffuse overlay — coverage is the normal's own alpha. Not its blue: on skin.shpk that is skin-colour
-                            // influence, and a normal exported the usual way is blue 255 everywhere.
-                            var synth = new byte[normalOv.Length];
-                            var nOv = normalOv;
-                            ParallelPixels(0, nOv.Length, 4, (fromSi, toSi) =>
-                            {
-                                for (int si = fromSi; si < toSi; si += 4)
-                                {
-                                    synth[si] = synth[si + 1] = synth[si + 2] = 255;
-                                    synth[si + 3] = nOv[si + 3];
-                                }
-                            });
+                            // No diffuse overlay — coverage is the normal's own alpha (NormalCoverageSeed: alpha, never blue). One
+                            // instance for both views, so RemoveSeamBleed's drop reaches them together.
                             // Opacity (indexed and flat) deferred — CovAt applies it after the Masks-group mask.
+                            var synth = NormalCoverageSeed(normalOv);
                             diffuseOv = synth;
                             covSrc = synth; covW = material.wN; covH = material.hN;
+                        }
+                        else if (normalOv != null && desc.Diffuse != null && covSrc != null)
+                        {
+                            // Beside a diffuse seed: a stored normal with alpha of its own lays its relief down by that alpha, not
+                            // the diffuse's — the same relief it gives shipped as a separate mod. A fully opaque one keeps the
+                            // diffuse's cut-out (and ReportDiffuseScaledRelief may say so).
+                            normalOwnAlpha = material.NormalOwnAlpha(entry, desc);   // null (unreadable) stays null: never reported as opaque
+                            if (NormalUsesOwnCoverage(true, normalOwnAlpha == true))
+                            {
+                                normCovSrc = NormalCoverageSeed(normalOv);
+                                if (material.run.compositor._erasureReported.TryAdd(
+                                        $"own-alpha\u0001{entry.ModDirectory}\u0001{optLabel}\u0001{material.mtrlGamePath}", 0))
+                                    material.run.compositor.log.Information("[Proteus] {0} ({1}) on {2}: its normal has transparency of its "
+                                            + "own, so its relief follows the normal's alpha rather than the diffuse's",
+                                        entry.ModDirectory, optLabel, material.mtrlGamePath);
+                            }
                         }
                     }
                 }
@@ -328,6 +342,22 @@ public partial class CompositorService
                     return above;
                 }
 
+                // Zero the dropped texels of a coverage buffer (and of its paired diffuse view, if any).
+                private static void ZeroDropped(bool[] drop, byte[] cov, byte[]? dif)
+                {
+                    ParallelPixels(0, drop.Length, 1, (fromDi, toDi) =>
+                    {
+                        for (int di = fromDi; di < toDi; di++)
+                        {
+                            if (!drop[di]) continue;
+                            int o = di * 4;
+                            cov[o] = cov[o + 1] = cov[o + 2] = cov[o + 3] = 0;
+                            if (dif != null)
+                                dif[o] = dif[o + 1] = dif[o + 2] = dif[o + 3] = 0;
+                        }
+                    });
+                }
+
                 private void RemoveSeamBleed()
                 {
                     // ── UV-seam bleed removal ─────────────────────────────────
@@ -354,18 +384,20 @@ public partial class CompositorService
                         {
                             var cov = covSrc!;
                             var dif = diffuseOv != null && diffuseOv.Length == cov.Length ? diffuseOv : null;
-                            var drop = dropMask;
-                            ParallelPixels(0, drop.Length, 1, (fromDi, toDi) =>
-                            {
-                                for (int di = fromDi; di < toDi; di++)
-                                {
-                                    if (!drop[di]) continue;
-                                    int o = di * 4;
-                                    cov[o] = cov[o + 1] = cov[o + 2] = cov[o + 3] = 0;
-                                    if (dif != null)
-                                        dif[o] = dif[o + 1] = dif[o + 2] = dif[o + 3] = 0;
-                                }
-                            });
+                            ZeroDropped(dropMask, cov, dif);
+                        }
+
+                        // The normal's own seed is decided on its own coverage, as a normal-only overlay's is. normCovSrc is always a
+                        // fresh buffer; the shared, cached normalOv is never written.
+                        if (normCovSrc != null)
+                        {
+                            var nDecision = CovAt(material.wN, material.hN, OverlayChannel.Normal);
+                            var tSeamDropN = PhaseCounter.Begin();
+                            var nDrop = nDecision != null
+                                ? material.run.compositor.uvRemap.ComputeSeamDropMask(nDecision, material.wN, material.hN, seamSrc, seamDst)
+                                : null;
+                            material.run.compositor.blendSeamDropStats.Stop(tSeamDropN);
+                            if (nDrop != null) ZeroDropped(nDrop, normCovSrc, null);
                         }
                     }
                 }
@@ -494,6 +526,34 @@ public partial class CompositorService
                             material.normalBlended = true; material.normalContributors++;
                         }
                     }
+
+                    // A fully opaque stored normal beside a diffuse keeps the diffuse's cut-out; say once when a genuinely soft
+                    // diffuse is what scales its relief.
+                    if (normalOwnAlpha == false) ReportDiffuseScaledRelief();
+                }
+
+                /// <summary>
+                /// The legacy path's diagnostic: this overlay's stored normal is fully opaque, so the diffuse's alpha scales its
+                /// relief. Once per session per (mod, option, material) — the key is claimed before the scan, so the scan runs
+                /// at most once whatever it finds — and only when a genuinely soft diffuse sits under the relief
+                /// (<see cref="OverlayBlend.DiffuseScalesRelief"/>), never for an anti-aliased silhouette.
+                /// </summary>
+                private void ReportDiffuseScaledRelief()
+                {
+                    if (normalOv == null || desc.Diffuse == null) return;
+                    if (!material.run.compositor._erasureReported.TryAdd(
+                            $"diffuse-scales-relief\u0001{entry.ModDirectory}\u0001{optLabel}\u0001{material.mtrlGamePath}", 0)) return;
+
+                    var diffuseAtN = covW == material.wN && covH == material.hN
+                        ? covSrc
+                        : material.LoadRemapped(Path.Combine(entry.SidecarRoot, desc.Diffuse), material.wN, material.hN,
+                                                srcBodyType, ResampleFilter.AlphaWeighted);
+                    if (diffuseAtN == null || !DiffuseScalesRelief(diffuseAtN, normalOv, material.wN, material.hN)) return;
+
+                    material.run.compositor.log.Information("[Proteus] {0} ({1}) on {2}: its normal is fully opaque and the "
+                            + "diffuse is partly transparent where it has relief, so the diffuse's alpha scales that relief; "
+                            + "if its relief looks flattened, give the normal transparency of its own to show it at full strength",
+                        entry.ModDirectory, optLabel, material.mtrlGamePath);
                 }
 
                 /// <summary>
@@ -506,7 +566,7 @@ public partial class CompositorService
                     // covSrc is the raw seed, before mask, opacity and suppression; AnyCoverage is a presence test, so its
                     // resolution differing from the normal's does not matter.
                     string why;
-                    if (!AnyCoverage(covSrc))
+                    if (!AnyCoverage(normCovSrc ?? covSrc))
                         why = "its own art has no opaque texel";
                     else
                     {
@@ -587,20 +647,28 @@ public partial class CompositorService
                 private byte[]? CovAt(int tw, int th, OverlayChannel ch)
                 {
                     byte[]? cov;
-                    if (tw == covW && th == covH)
+                    switch (PickCoverageSeed(ch, normCovSrc != null, tw == covW && th == covH, desc.Diffuse != null))
                     {
-                        cov = covSrc; // raw seed
-                    }
-                    else if (desc.Diffuse != null)
-                    {
-                        // Reload at the requested size and remap into the destination UV space; without the remap coverage lands in the
-                        // source space and fringes at UV-island boundaries.
-                        var diffPath = Path.Combine(entry.SidecarRoot, desc.Diffuse);
-                        cov = material.LoadRemapped(diffPath, tw, th, srcBodyType, ResampleFilter.AlphaWeighted);
-                    }
-                    else
-                    {
-                        cov = material.run.compositor.textureLoader.ScaleRgba(covSrc!, covW, covH, tw, th);
+                        case CoverageSeed.Normal:
+                            // A normal with alpha of its own: its relief follows that alpha, not the diffuse's.
+                            cov = tw == material.wN && th == material.hN
+                                ? normCovSrc
+                                : material.run.compositor.textureLoader.ScaleRgba(normCovSrc!, material.wN, material.hN, tw, th);
+                            break;
+                        case CoverageSeed.Raw:
+                            cov = covSrc; // raw seed
+                            break;
+                        case CoverageSeed.ReloadDiffuse:
+                        {
+                            // Reload at the requested size and remap into the destination UV space; without the remap coverage lands in the
+                            // source space and fringes at UV-island boundaries.
+                            var diffPath = Path.Combine(entry.SidecarRoot, desc.Diffuse!);
+                            cov = material.LoadRemapped(diffPath, tw, th, srcBodyType, ResampleFilter.AlphaWeighted);
+                            break;
+                        }
+                        default:
+                            cov = material.run.compositor.textureLoader.ScaleRgba(covSrc!, covW, covH, tw, th);
+                            break;
                     }
                     // Mask first.
                     if (cov != null)
