@@ -5663,8 +5663,12 @@
     "message": "son rig ne peut pas être lu, il ne peut donc pas être plié en forme d'homme",
     "description": "Why a men's version couldn't be made, after \"couldn't be made:\": the garment's skinning can't be read."
   },
-  "SizeSet.NotInstalledTip.Fmt": {
-    "message": "{0} n'est pas installé dans Penumbra. Installez-le, puis fermez et rouvrez cette section.",
+  "SizeSet.FromOptions.Tip.Fmt": {
+    "message": "{0} n'a pas de liste de tailles propre dans Proteus : ses tailles sont donc lues dans ses options :\n{1}\nElles sont enregistrées sous « {0} S », etc., ou sous « {0} » pour un corps d'une seule taille.",
+    "description": ""
+  },
+  "SizeSet.NoBodyFits": {
+    "message": "Aucun des mods de corps installés ne convient aux pièces de ce mod : aucun n'est de leur race ou n'a de taille pour les parties qu'elles demandent.",
     "description": ""
   },
   "ContentImport.Warn.EffectFileMissing.Fmt": {

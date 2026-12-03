@@ -255,16 +255,23 @@ internal sealed class GameHarnessAdapter : IHarnessGame, IDisposable
 
     public bool IsLegacyFolder(string modRoot) => PenumbraModMeta.IsLegacyFolder(modRoot);
 
-    public IReadOnlyList<(string Key, string Body)> OfferedKeys(string modRoot)
+    public IReadOnlyList<(string Key, string Body)> OfferedKeys(string modRoot, ModList mods, IReadOnlyList<string> asked)
     {
         var (pieces, _, _) = SizeSetRefit.ReadPieces(modRoot, readGameFile, config.SizeSetEnds);
-        return SizeSetRefit.Offered(pieces, modRoot).Select(c => (c.Key, c.Body)).ToList();
+        // The body index only when a body without a table is asked for: a run of known bodies reads nothing more.
+        IReadOnlyList<BodyModIndex.Entry> bodies = asked.Any(DerivedBodies.IsKey)
+            ? autoRefit.Index.RefreshState(mods.Mods, mods.ModsRoot).List : [];
+        return SizeSetRefit.Offered(SizeSetRefit.Basis(pieces, modRoot), SizeSetBatch.AskedListed(asked, bodies),
+                                    excludeDir: System.IO.Path.GetFileName(modRoot.TrimEnd('\\', '/')), installed: bodies)
+                           .Select(c => (c.Key, c.Body)).ToList();
     }
 
-    public IReadOnlySet<string> InstalledKeys(ModList mods)
+    public IReadOnlySet<string> InstalledKeys(ModList mods, IReadOnlyList<string> asked)
     {
         var bodies = autoRefit.Index.RefreshState(mods.Mods, mods.ModsRoot).List;
-        return SupportedBodies.Choices.Select(c => c.Key).Where(k => SupportedBodies.Installed(k, bodies))
+        return SupportedBodies.Choices.Select(c => c.Key)
+                              .Concat(asked.Where(DerivedBodies.IsKey).Distinct(StringComparer.Ordinal))
+                              .Where(k => SupportedBodies.Installed(k, bodies))
                               .ToHashSet(StringComparer.Ordinal);
     }
 

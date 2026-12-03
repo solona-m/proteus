@@ -67,6 +67,22 @@ internal static partial class YasVersion
             ? weighted.Contains("iv_c_mune_l") || weighted.Contains("iv_c_mune_r")
             : weighted.Any(b => b.StartsWith("ya_", StringComparison.Ordinal));
 
+    /// <summary>The bones a model file weights; null when it cannot be read. Moved here from the Studio's Body size
+    /// panel, unchanged, so the size set can read a body's rig too.</summary>
+    internal static IReadOnlyCollection<string>? WeightedBonesAt(string path)
+    {
+        try
+        {
+            return ModelSkinReader.Read(System.IO.File.ReadAllBytes(path), null, null) is { } skin
+                ? BodyRetarget.WeightedBones(skin) : null;
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException
+                                       or System.IO.InvalidDataException or IndexOutOfRangeException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Whether a size takes part at all: never a NIRÆ chest entry, nor the mod's own body.</summary>
     private static bool Lookable(BodyOption o)
         => !BodySizeCatalog.IsShape(o) && o.Group != BodySizeCatalog.DefaultGroupName;

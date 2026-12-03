@@ -5663,8 +5663,12 @@
     "message": "리그를 읽을 수 없어 남성 체형으로 굽힐 수 없습니다",
     "description": "Why a men's version couldn't be made, after \"couldn't be made:\": the garment's skinning can't be read."
   },
-  "SizeSet.NotInstalledTip.Fmt": {
-    "message": "{0}이(가) Penumbra에 설치되어 있지 않습니다. 설치한 뒤 이 항목을 닫았다가 다시 여세요.",
+  "SizeSet.FromOptions.Tip.Fmt": {
+    "message": "{0}에는 Proteus 고유의 사이즈 목록이 없어서, 사이즈를 그 옵션에서 읽습니다:\n{1}\n\"{0} S\" 등의 이름으로 저장됩니다(사이즈가 하나뿐인 바디는 \"{0}\").",
+    "description": ""
+  },
+  "SizeSet.NoBodyFits": {
+    "message": "설치된 바디 모드 중 이 모드의 파츠에 맞는 것이 없습니다. 종족이 다르거나, 필요한 부위의 사이즈가 없습니다.",
     "description": ""
   },
   "ContentImport.Warn.EffectFileMissing.Fmt": {

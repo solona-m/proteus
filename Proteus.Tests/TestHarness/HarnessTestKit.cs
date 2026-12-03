@@ -377,13 +377,16 @@ internal sealed partial class FakeGame : IHarnessGame
     }
     /// <summary>Thrown by OfferedKeys when set: a mod manifest that cannot be read.</summary>
     public Exception? OfferedThrows { get; set; }
-    public IReadOnlyList<(string Key, string Body)> OfferedKeys(string modRoot)
+    /// <summary>The keys the last OfferedKeys and InstalledKeys were asked for.</summary>
+    public IReadOnlyList<string> AskedKeys { get; private set; } = [];
+    public IReadOnlyList<(string Key, string Body)> OfferedKeys(string modRoot, ModList mods, IReadOnlyList<string> asked)
     {
         Order.Enqueue("OfferedKeys@" + Where());
+        AskedKeys = asked;
         if (OfferedThrows != null) throw OfferedThrows;
         return Offered;
     }
-    public IReadOnlySet<string> InstalledKeys(ModList mods)
+    public IReadOnlySet<string> InstalledKeys(ModList mods, IReadOnlyList<string> asked)
     {
         Order.Enqueue("InstalledKeys@" + Where());
         AfterInstalledKeys?.Invoke();

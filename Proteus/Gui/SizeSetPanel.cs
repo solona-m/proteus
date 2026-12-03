@@ -36,12 +36,16 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
     internal void UseBodyIndex(BodyModIndex shared) => index = shared;
 
     /// <summary>
-    /// The choices whose bodies are installed, as the last look found them; null until one has come back. Looked for
-    /// each time the section is opened — a directory listing per mod, too much for every frame — so a body installed
-    /// with the section open shows once it is closed and opened again.
+    /// The bodies installed, as the last look found them — the known ones and every other body mod
+    /// (<see cref="SupportedBodies.InstalledList"/>); null until one has come back. Looked for each time the section is
+    /// opened — a directory listing per mod, too much for every frame — so a body installed with the section open shows
+    /// once it is closed and opened again. A body not installed is not listed; a tick kept for it waits until it is.
     /// </summary>
-    private HashSet<string>? installed;
-    private Task<(HashSet<string> Installed, List<(string Dir, string Name)> Bodies)>? scanning;
+    private IReadOnlyList<SupportedBodies.Listed>? listed;
+    /// <summary>The body mods that look read, for working out which listed bodies fit the open mod's pieces.</summary>
+    private IReadOnlyList<BodyModIndex.Entry> scannedBodies = [];
+    private Task<(IReadOnlyList<SupportedBodies.Listed> Listed, IReadOnlyList<BodyModIndex.Entry> Entries,
+                  List<(string Dir, string Name)> Bodies)>? scanning;
     private bool wasOpen;
 
     /// <summary>The installed body mods, as the last look found them: what "Made on" offers.</summary>
@@ -55,7 +59,7 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
     /// </summary>
     private List<SizeSetRefit.Piece>? pieces;
     private string? piecesFor;
-    private Task<(List<SizeSetRefit.Piece>, IReadOnlyList<SizeSetRefit.Piece>, IReadOnlyList<SizeSetRefit.Choice>)>? readingPieces;
+    private Task<(List<SizeSetRefit.Piece>, IReadOnlyList<SizeSetRefit.Piece>, SizeSetRefit.OfferBasis)>? readingPieces;
     /// <summary>The open mod's shoes and gloves "Include shoes and gloves" leaves out; none while it is ticked.</summary>
     private IReadOnlyList<SizeSetRefit.Piece> endsLeftOut = [];
 
@@ -89,7 +93,7 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
         bool open = ImGui.CollapsingHeader(s.Header);
         // On opening; and again while there is still no answer — Penumbra not ready yet, or a look that failed — so the
         // bodies are not left unchoosable until the section is closed and opened again.
-        if (open && (!wasOpen || (installed == null && Environment.TickCount64 - scanTriedAt > ScanRetryMs))) Scan();
+        if (open && (!wasOpen || (listed == null && Environment.TickCount64 - scanTriedAt > ScanRetryMs))) Scan();
         wasOpen = open;
         if (!open) return;
         if (scanning is { IsCompleted: true } scan)
@@ -97,8 +101,9 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
             scanning = null;
             if (scan.IsCompletedSuccessfully)
             {
-                (installed, bodyMods) = scan.Result;
+                (listed, scannedBodies, bodyMods) = scan.Result;
                 madeOn.Prune(bodyMods.Select(b => b.Dir));
+                Reoffer();
             }
             else log.Warning(scan.Exception!, "[Proteus] size set: reading the body mods failed");
         }
@@ -107,20 +112,23 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
         ReadPieces(modRoot, modDir);
         ImGui.TextWrapped(s.Intro);
         ImGui.Spacing();
-        if (installed == null || pieces == null) ImGui.TextDisabled(Strings.AutoRefit.FindingBodies);
+        if (listed == null || pieces == null) ImGui.TextDisabled(Strings.AutoRefit.FindingBodies);
         else if (pieces.Count == 0)
         {
             ImGui.TextDisabled(s.NoPieces);
             // A mod of shoes alone says why it has none.
             DrawEndsLeftOut();
         }
+        // No body installed at all, or none of those installed fits this mod's races and slots: said apart.
+        else if (listed.Count == 0) ImGui.TextDisabled(s.NoBodies);
+        else if (offered.Count == 0) ImGui.TextDisabled(s.NoBodyFits);
 
         bool busy = running != null;
         using (ImRaii.Disabled(busy))
         {
             DrawMadeOn(modDir);
             bool shownAny = false, men = false, forMen = false;
-            foreach (var (key, body, label, male, crosses, tip) in Offered())
+            foreach (var (key, body, label, male, crosses, tip, from) in Offered())
             {
                 // Men's bodies below a rule, when a unisex mod offers both; the men's versions of its women's pieces
                 // below another.
@@ -131,21 +139,17 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
                     if (shownAny) ImGui.Separator();
                 }
                 shownAny = true;
-                // Not installed: shown, but not choosable. A tick from when it was installed is kept for when it is
-                // again, and left out of the run meanwhile.
-                bool missing = installed != null && !installed.Contains(body);
-                bool ticked = !missing && config.SizeSetBodies.Contains(key);
-                using (ImRaii.Disabled(missing || installed == null))
+                // Only installed bodies are listed. A tick kept for one not installed now is left in the settings, not
+                // drawn and not run, and is back when the body is.
+                bool ticked = config.SizeSetBodies.Contains(key);
+                if (ImGui.Checkbox(label + "###sizeSet_" + key, ref ticked))
                 {
-                    if (ImGui.Checkbox(label + "###sizeSet_" + key, ref ticked))
-                    {
-                        if (ticked) config.SizeSetBodies.Add(key);
-                        else config.SizeSetBodies.Remove(key);
-                        config.Save();
-                    }
+                    if (ticked) config.SizeSetBodies.Add(key);
+                    else config.SizeSetBodies.Remove(key);
+                    config.Save();
                 }
-                if (missing && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                    ImGui.SetTooltip(string.Format(s.NotInstalledTipFmt, BodyLabel(body)));
+                if (from != null && ImGui.IsItemHovered())
+                    ImGui.SetTooltip(string.Format(s.FromOptionsTipFmt, label, string.Join("\n", from)));
                 else if (tip && ImGui.IsItemHovered())
                     ImGui.SetTooltip(string.Format(s.ForMenTipFmt, BodyLabel(body), s.MensGroup));
             }
@@ -200,9 +204,7 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
         ImGui.Spacing();
         // Only what is offered: a tick on TBSE kept from a men's mod does nothing in a women's one, whose men's
         // versions are ticked apart ("tbse@women").
-        var keys = Offered().Where(c => config.SizeSetBodies.Contains(c.Key) && installed?.Contains(c.Body) == true)
-                            .Select(c => c.Key)
-                            .ToList();
+        var keys = KeysToRun(Offered(), config.SizeSetBodies);
         if (busy)
         {
             ImGui.TextWrapped(progress);
@@ -263,11 +265,28 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
             ImGui.TextWrapped(string.Format(Strings.SizeSet.EndsLeftOutFmt, string.Join(", ", endsLeftOut.Select(p => p.Label))));
     }
 
+    /// <summary>The keys a run goes through: those offered (every one installed) that are ticked, in the offered order. A
+    /// tick for a body not offered is kept in the settings and simply not run.</summary>
+    internal static List<string> KeysToRun(IReadOnlyList<SizeSetRefit.Choice> offered, IReadOnlyCollection<string> ticked)
+        => offered.Where(c => ticked.Contains(c.Key)).Select(c => c.Key).ToList();
+
     /// <summary>The bodies for the open mod's pieces; none until they are read.</summary>
     private IReadOnlyList<SizeSetRefit.Choice> Offered() => pieces == null ? [] : offered;
 
-    /// <summary>What is offered for the open mod's pieces, worked out with them (it reads the author's men's models' files).</summary>
+    /// <summary>What is offered for the open mod: its pieces' <see cref="basis"/> against the bodies <see cref="listed"/>,
+    /// worked out again only when either comes back (<see cref="Reoffer"/>), never per frame.</summary>
     private IReadOnlyList<SizeSetRefit.Choice> offered = [];
+
+    /// <summary>What the open mod's pieces need (read with them: it reads the author's men's models' files).</summary>
+    private SizeSetRefit.OfferBasis? basis;
+
+    /// <summary>Of <see cref="basis"/> and <see cref="listed"/>, what the open mod is offered; the open mod itself never.</summary>
+    private void Reoffer()
+    {
+        offered = basis != null && listed != null
+            ? SizeSetRefit.Offered(basis, listed, excludeDir: piecesFor, installed: scannedBodies)
+            : [];
+    }
 
     /// <summary>Read the open mod's pieces on a worker, once per mod: its manifest, which can be large.</summary>
     private void ReadPieces(string modRoot, string modDir)
@@ -275,26 +294,30 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
         if (readingPieces is { IsCompleted: true } done)
         {
             readingPieces = null;
-            if (done.IsCompletedSuccessfully) (pieces, endsLeftOut, offered) = done.Result;
+            if (done.IsCompletedSuccessfully) (pieces, endsLeftOut, basis) = done.Result;
             else
             {
                 log.Warning(done.Exception!, "[Proteus] size set: reading {0}'s pieces failed", piecesFor ?? "");
-                (pieces, endsLeftOut, offered) = ([], [], []);
+                (pieces, endsLeftOut, basis) = ([], [], null);
             }
+            Reoffer();
         }
         if (piecesFor == modDir || readingPieces != null) return;
         piecesFor = modDir;
-        (pieces, endsLeftOut, offered) = (null, [], []);
+        (pieces, endsLeftOut, basis, offered) = (null, [], null, []);
         bool ends = config.SizeSetEnds;
         // Read once with shoes and gloves, so those the box leaves out can be named.
         readingPieces = Task.Run(() =>
         {
             var (kept, leftOut, _) = SizeSetRefit.ReadPieces(modRoot, readGameFile, ends);
-            return (kept, leftOut, SizeSetRefit.Offered(kept, modRoot));
+            return (kept, leftOut, SizeSetRefit.Basis(kept, modRoot));
         });
     }
 
-    /// <summary>Find which bodies are installed, on a worker. Framework thread: Penumbra's mod list is asked for here.</summary>
+    /// <summary>
+    /// Find which bodies are installed, on a worker: the known ones and every other body mod, with the sizes each would
+    /// get (<see cref="SupportedBodies.InstalledList"/>). Framework thread: Penumbra's mod list is asked for here.
+    /// </summary>
     private void Scan()
     {
         if (scanning != null) return;
@@ -303,9 +326,10 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
         scanning = Task.Run(() =>
         {
             var bodies = index.RefreshState(mods, modsRoot).List;
-            return (SupportedBodies.Choices.Select(c => c.Key).Where(k => SupportedBodies.Installed(k, bodies))
-                                   .ToHashSet(StringComparer.Ordinal),
-                    bodies.Select(b => (b.Dir, b.Name)).ToList());
+            foreach (var (dir, label) in DerivedBodies.NamedLikeKnown(bodies))
+                log.Information("[Proteus] size set: {0} is named like {1}, so it is taken as {1}, not as a body of its own",
+                                dir, label);
+            return (SupportedBodies.InstalledList(bodies), bodies, bodies.Select(b => (b.Dir, b.Name)).ToList());
         });
     }
 

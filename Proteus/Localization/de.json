@@ -5663,8 +5663,12 @@
     "message": "seine Gewichtung lässt sich nicht lesen, daher kann es nicht in Männerform gebogen werden",
     "description": "Why a men's version couldn't be made, after \"couldn't be made:\": the garment's skinning can't be read."
   },
-  "SizeSet.NotInstalledTip.Fmt": {
-    "message": "{0} ist in Penumbra nicht installiert. Installiere es und schließe und öffne diesen Abschnitt dann erneut.",
+  "SizeSet.FromOptions.Tip.Fmt": {
+    "message": "{0} hat in Proteus keine eigene Größenliste, daher werden seine Größen aus seinen Optionen gelesen:\n{1}\nSie werden als „{0} S“ usw. gespeichert, bei einem Körper mit nur einer Größe als „{0}“.",
+    "description": ""
+  },
+  "SizeSet.NoBodyFits": {
+    "message": "Keine der installierten Körper-Mods passt zu den Teilen dieser Mod: Keine hat ihre Rasse oder eine Größe für die Teile, die sie brauchen.",
     "description": ""
   },
   "ContentImport.Warn.EffectFileMissing.Fmt": {

@@ -88,7 +88,7 @@ internal static partial class SizeSetRefit
         string sizeSlot = gloves || piece.FollowsChest ? "_top" : "_dwn";
         bool follows = piece.FollowsChest || piece.FollowsLegs;
 
-        if (!request.Keys.Any(k => ForRace(k, sizeSlot, race)))
+        if (!request.Keys.Any(k => ForRace(k, sizeSlot, race, request.Bodies)))
         {
             runLog.Add(piece, SizeStatus.Skipped, Codes.NoBodyForRace, "none of the bodies asked for is of its race");
             return 0;
@@ -284,7 +284,7 @@ internal static partial class SizeSetRefit
         foreach (string key in request.Keys)
         {
             ct.ThrowIfCancellationRequested();
-            if (!ForRace(key, sizeSlot, race)) continue;
+            if (!ForRace(key, sizeSlot, race, request.Bodies)) continue;
             var (body, target, missing) = BodyFor(key, sizeSlot, yas, request.Bodies, sourceEntry, notes, piece.Label);
             if (missing != null)
                 runLog.Add(piece, SizeStatus.Skipped, Codes.NotInstalled, missing, group.Name, body: key, yas: yas);

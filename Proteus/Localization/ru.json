@@ -5663,8 +5663,12 @@
     "message": "его риг не читается, поэтому его нельзя согнуть в мужскую форму",
     "description": "Why a men's version couldn't be made, after \"couldn't be made:\": the garment's skinning can't be read."
   },
-  "SizeSet.NotInstalledTip.Fmt": {
-    "message": "{0} не установлено в Penumbra. Установите его, затем закройте и снова откройте этот раздел.",
+  "SizeSet.FromOptions.Tip.Fmt": {
+    "message": "У {0} нет собственного списка размеров в Proteus, поэтому размеры берутся из его опций:\n{1}\nОни сохраняются как «{0} S» и т. д., а для тела с одним размером — как «{0}».",
+    "description": ""
+  },
+  "SizeSet.NoBodyFits": {
+    "message": "Ни один из установленных модов тела не подходит к частям этого мода: ни один не той же расы или не имеет размера для нужных частей.",
     "description": ""
   },
   "ContentImport.Warn.EffectFileMissing.Fmt": {

@@ -56,21 +56,8 @@ internal sealed partial class BodyRetargetPanel
         {
             var key = YasKey(target.Dir, pick);
             if (yasFound.ContainsKey(key) || yasTasks.ContainsKey(key)) continue;
-            yasTasks[key] = (pick, Task.Run(() => YasVersion.Find(options, pick, slot, o => WeightedBonesAt(catalog.PathOf(o)))));
-        }
-    }
-
-    /// <summary>The bones a model file weights; null when it cannot be read.</summary>
-    private static IReadOnlyCollection<string>? WeightedBonesAt(string path)
-    {
-        try
-        {
-            return ModelSkinReader.Read(File.ReadAllBytes(path), null, null) is { } skin ? BodyRetarget.WeightedBones(skin) : null;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
-                                       or InvalidDataException or IndexOutOfRangeException)
-        {
-            return null;
+            yasTasks[key] = (pick, Task.Run(() => YasVersion.Find(options, pick, slot,
+                                                                  o => YasVersion.WeightedBonesAt(catalog.PathOf(o)))));
         }
     }
 

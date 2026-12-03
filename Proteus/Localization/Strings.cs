@@ -441,9 +441,13 @@ public sealed class SizeSetStrings
 
     public readonly string PickBody = ProteusLoc.Localize("SizeSet.PickBody", "Tick at least one body.");
 
-    /// <summary>{0} is the body.</summary>
-    public readonly string NotInstalledTipFmt = ProteusLoc.Localize("SizeSet.NotInstalledTip.Fmt",
-        "{0} isn't installed in Penumbra. Install it, then close and reopen this section.");
+    /// <summary>{0} is the body (its Penumbra folder), {1} the lines saying which option each size is taken from.</summary>
+    public readonly string FromOptionsTipFmt = ProteusLoc.Localize("SizeSet.FromOptions.Tip.Fmt",
+        "{0} has no size list of its own in Proteus, so its sizes are read off its options:\n{1}\nThey're saved as \"{0} S\" "
+      + "and so on, or as \"{0}\" for a body of one size.");
+
+    public readonly string NoBodyFits = ProteusLoc.Localize("SizeSet.NoBodyFits",
+        "None of the installed body mods fits this mod's pieces: none is of their race, or has a size for the parts they need.");
 
     public readonly string Cancel = ProteusLoc.Localize("SizeSet.Cancel", "Stop") + "###sizeSetCancel";
 

@@ -297,6 +297,18 @@ Proteus's record stays, so Proteus (or its sweep) owns the slot afterwards. No n
 class: it only removes an invisible piece Proteus itself put there, session-scoped.
 Compiled out of every CI build like the rest of the harness.
 
+**Amendment (2026-12-03, size set: installed bodies).** `refit`'s `bodies` also take
+`mod:women:<folder>` / `mod:men:<folder>`: an installed body mod without a size list of its
+own, its sizes read off its options. Bounds: the folder is only ever looked up among the
+body mods Penumbra lists (never joined onto a path), and a key with a separator, `.`, `..`
+or nothing after the prefix is refused (400). Offering reads the body index, and derived tables
+are built, only when such a key is asked (`InstalledKeys` reads the index on every refit, as
+before). Skipped bodies keep their two reasons: `not-installed` (no installed mod for the key,
+whose race the pieces fit) and `not-offered` (the pieces' race or parts don't fit, or the key is the mod being refit
+itself: a body mod never gets sizes of itself, as in the Studio). No new
+threat class: it writes only the sizes "Make every size" already writes, into the mod asked,
+after the same backup. Compiled out of every CI build like the rest of the harness.
+
 ## Consequences
 
 Easier: QA can test the plugin in a running game unattended once the user turns

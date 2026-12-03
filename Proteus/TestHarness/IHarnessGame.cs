@@ -88,11 +88,15 @@ internal interface IHarnessGame
     /// <summary>A pre-v4 mod the size set must not write. Worker thread.</summary>
     bool IsLegacyFolder(string modRoot);
 
-    /// <summary>The body keys the mod's pieces are offered (key, body). Worker thread: reads its manifest.</summary>
-    IReadOnlyList<(string Key, string Body)> OfferedKeys(string modRoot);
+    /// <summary>The body keys the mod's pieces are offered (key, body): every known body's, and those of the bodies without
+    /// a table in <paramref name="asked"/> — by the slots the pieces need when installed, else by the key's race. Worker
+    /// thread: reads its manifest, and builds only the asked derived bodies' tables.</summary>
+    IReadOnlyList<(string Key, string Body)> OfferedKeys(string modRoot, ModList mods, IReadOnlyList<string> asked);
 
-    /// <summary>The body keys whose body mod is installed. Worker thread: refreshes the body index.</summary>
-    IReadOnlySet<string> InstalledKeys(ModList mods);
+    /// <summary>The body keys whose body mod is installed: the known ones, and the asked bodies without a table that
+    /// resolve (<see cref="Services.DerivedBodies.Resolve"/>, by folder lookup only). Worker thread: refreshes the body
+    /// index.</summary>
+    IReadOnlySet<string> InstalledKeys(ModList mods, IReadOnlyList<string> asked);
 
     /// <summary>The size set's settings now (the Studio's).</summary>
     RefitOptions Options(bool remake);

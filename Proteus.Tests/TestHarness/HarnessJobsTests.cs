@@ -217,6 +217,23 @@ public class HarnessJobsTests : IDisposable
     }
 
     [Fact]
+    [Trait("Plan", "AC-size-set-installed-bodies-7")]
+    public async Task Refit_derived_key_not_installed_is_skipped_as_not_installed()
+    {
+        // [AC-size-set-installed-bodies-7] A body without a table asked for: the bodies are asked with it, and one offered
+        // by race but not installed is "not-installed", one not offered "not-offered".
+        f.AddMod();
+        f.Game.Offered = [("mod:women:gone body", "mod:women:gone body")];
+        f.Game.Installed = [];
+        var job = await Refit("""{"mod":"Outfit","bodies":["mod:women:Gone Body","mod:men:other"]}""");
+        Assert.Equal("done", job.GetProperty("state").GetString());
+        Assert.Equal(["mod:women:gone body", "mod:men:other"], f.Game.AskedKeys);
+        var skipped = job.GetProperty("result").GetProperty("skippedBodies").EnumerateArray()
+                         .Select(s => (s.GetProperty("key").GetString(), s.GetProperty("reason").GetString())).ToList();
+        Assert.Equal([("mod:women:gone body", "not-installed"), ("mod:men:other", "not-offered")], skipped);
+    }
+
+    [Fact]
     [Trait("Plan", "AC-size-set-keep-skin-7")]
     [Trait("Plan", "EDGE-size-set-keep-skin-10")]
     public async Task Refit_keepHiddenSkin_overrides_for_the_run()

@@ -98,7 +98,10 @@ internal static class Program
                       [--tune <knob>,...]   (a diagnostic's knobs, as for --to)
                       (--men: a women's mod's chest, legs, shoes and gloves get men's versions; --no-ends leaves
                        shoes and gloves out)
-                      keys: neolithe, bibo, rue, yab, yab-buff, tre, rosaline, tbse, tbse-x ("all" = every women's body)
+                      keys: neolithe, bibo, rue, yab, yab-buff, tre, rosaline, tbse, tbse-x ("all" = every women's body
+                       above), or mod:women:<folder> / mod:men:<folder> for an installed body mod with no size list of
+                       its own: its sizes are read off its options (XS-XL by name, else its default option). Renaming
+                       its folder makes it a new body.
                       (the Studio's "Every size for other bodies" on a work copy outside the mod folder; a v3 mod is
                        converted to v4 in place first. The bodies are the mod folder's; the mod itself never is one.
                        The JSON report on stdout is local output: it names folders on this machine.)
