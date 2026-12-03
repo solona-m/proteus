@@ -1040,9 +1040,13 @@ public partial class CompositorService
 
             /// <summary>Whether overlay <paramref name="d"/>'s stored normal has transparency of its own, so its relief follows
             /// its own alpha rather than the diffuse's. Read off the file, never the remapped buffer: a cross-UV remap leaves
-            /// alpha 0 outside its islands and would flip every remapped opaque normal. Unreadable reads as opaque.</summary>
-            internal bool NormalHasOwnAlpha(OverlayEntry e, OverlayDescriptor d)
-                => d.Normal != null && run.compositor.textureLoader.HasOwnAlpha(Path.Combine(e.SidecarRoot, d.Normal)) == true;
+            /// alpha 0 outside its islands and would flip every remapped opaque normal. Null (no normal, or unreadable) is
+            /// "unknown": the legacy gate applies, and nothing may report the normal as opaque.</summary>
+            internal bool? NormalOwnAlpha(OverlayEntry e, OverlayDescriptor d)
+                => d.Normal == null ? null : run.compositor.textureLoader.HasOwnAlpha(Path.Combine(e.SidecarRoot, d.Normal));
+
+            /// <summary><see cref="NormalOwnAlpha"/> as a decision: only a known own alpha switches the gate.</summary>
+            internal bool NormalHasOwnAlpha(OverlayEntry e, OverlayDescriptor d) => NormalOwnAlpha(e, d) == true;
 
             // One overlay's effective coverage: art alpha, then the Masks group, then opacity (same rules as CovAt).
             // normalSeed: seed from the normal's own alpha even when there is a diffuse (a normal with alpha of its own).

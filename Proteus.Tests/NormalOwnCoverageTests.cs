@@ -284,7 +284,7 @@ public class NormalOwnCoverageTests
         Assert.False(DiffuseScalesRelief(AlphaByX(_ => 0), relief, D, D));
         Assert.False(DiffuseScalesRelief(AlphaByX(_ => 60), ReliefStripe(0, 0), D, D));          // flat normal
 
-        // An AA ramp as wide as the edge band is still an edge; one wider is read as soft colour.
+        // An AA ramp as wide as the edge band is still an edge.
         Assert.False(DiffuseScalesRelief(AaSilhouette(EdgeBandRadius), relief, D, D));
 
         Assert.Equal(200, SoftDiffuseMax);
@@ -420,6 +420,42 @@ public class NormalOwnCoverageTests
         return ms.ToArray();
     }
 
+    /// <summary>A real 8-bit RGB PNG (zlib IDAT, correct CRCs) with an optional tRNS colour key.</summary>
+    private static byte[] ValidRgbPng(int w, int h, byte[] rgb, byte[]? trnsRgb)
+    {
+        static uint Crc(byte[] bytes)
+        {
+            uint c = 0xFFFFFFFF;
+            foreach (var b in bytes)
+            {
+                c ^= b;
+                for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320 ^ (c >> 1) : c >> 1;
+            }
+            return ~c;
+        }
+        var ms = new MemoryStream();
+        ms.Write([0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A]);
+        void Chunk(string type, byte[] data)
+        {
+            ms.Write([(byte)(data.Length >> 24), (byte)(data.Length >> 16), (byte)(data.Length >> 8), (byte)data.Length]);
+            var td = System.Text.Encoding.ASCII.GetBytes(type).Concat(data).ToArray();
+            ms.Write(td);
+            uint c = Crc(td);
+            ms.Write([(byte)(c >> 24), (byte)(c >> 16), (byte)(c >> 8), (byte)c]);
+        }
+        Chunk("IHDR", [(byte)(w >> 24), (byte)(w >> 16), (byte)(w >> 8), (byte)w,
+                       (byte)(h >> 24), (byte)(h >> 16), (byte)(h >> 8), (byte)h, 8, 2, 0, 0, 0]);
+        if (trnsRgb != null) Chunk("tRNS", [0, trnsRgb[0], 0, trnsRgb[1], 0, trnsRgb[2]]);
+        var raw = new MemoryStream();
+        for (int y = 0; y < h; y++) { raw.WriteByte(0); raw.Write(rgb, y * w * 3, w * 3); }
+        var z = new MemoryStream();
+        using (var zs = new System.IO.Compression.ZLibStream(z, System.IO.Compression.CompressionLevel.Optimal, leaveOpen: true))
+            zs.Write(raw.ToArray());
+        Chunk("IDAT", z.ToArray());
+        Chunk("IEND", []);
+        return ms.ToArray();
+    }
+
     [Fact]
     [Trait("Plan", "AC-normal-own-coverage-3")]
     [Trait("Plan", "EDGE-normal-own-coverage-21")]
@@ -443,6 +479,17 @@ public class NormalOwnCoverageTests
         Assert.False(TextureLoader.PngHeaderSaysOpaque(trns));
         var plain = dir.File("plain.png"); File.WriteAllBytes(plain, HandPng(2, trns: false));
         Assert.True(TextureLoader.PngHeaderSaysOpaque(plain));
+        // plain.png's IDAT cannot be decoded, so a decode would answer null: false proves the header answered.
+        Assert.False(loader.HasOwnAlpha(plain));
+
+        // A decodable RGB PNG whose tRNS colour matches one texel: the header defers, the decode finds alpha 0 there.
+        var keyed = dir.File("keyed.png");
+        File.WriteAllBytes(keyed, ValidRgbPng(2, 2, [10, 20, 30, 128, 128, 255, 128, 128, 255, 128, 128, 255], trnsRgb: [10, 20, 30]));
+        Assert.False(TextureLoader.PngHeaderSaysOpaque(keyed));
+        Assert.True(loader.HasOwnAlpha(keyed));
+        var unkeyed = dir.File("unkeyed.png");
+        File.WriteAllBytes(unkeyed, ValidRgbPng(2, 2, [10, 20, 30, 128, 128, 255, 128, 128, 255, 128, 128, 255], trnsRgb: [1, 2, 3]));
+        Assert.False(loader.HasOwnAlpha(unkeyed));   // tRNS colour matches no texel: decoded, opaque
 
         var rgba = dir.File("rgba.png");
         WritePng(rgba, Rgba(16, 16, _ => 255), 16, 16, StbImageWriteSharp.ColorComponents.RedGreenBlueAlpha);

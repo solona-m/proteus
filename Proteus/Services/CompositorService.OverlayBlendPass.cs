@@ -201,7 +201,7 @@ public partial class CompositorService
                             // Beside a diffuse seed: a stored normal with alpha of its own lays its relief down by that alpha, not
                             // the diffuse's — the same relief it gives shipped as a separate mod. A fully opaque one keeps the
                             // diffuse's cut-out (and ReportDiffuseScaledRelief may say so).
-                            normalOwnAlpha = material.NormalHasOwnAlpha(entry, desc);
+                            normalOwnAlpha = material.NormalOwnAlpha(entry, desc);   // null (unreadable) stays null: never reported as opaque
                             if (NormalUsesOwnCoverage(true, normalOwnAlpha == true))
                             {
                                 normCovSrc = NormalCoverageSeed(normalOv);

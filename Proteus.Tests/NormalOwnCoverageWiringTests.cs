@@ -49,11 +49,12 @@ public class NormalOwnCoverageWiringTests
     {
         var body = Method(BlendPass, "private void LoadNormalArt(");
         Has(body, "normalOv != null && desc.Diffuse != null && covSrc != null");
-        Has(body, "normalOwnAlpha = material.NormalHasOwnAlpha(entry, desc)");
+        Has(body, "normalOwnAlpha = material.NormalOwnAlpha(entry, desc);");   // bool?: unreadable stays null
         Has(body, "NormalUsesOwnCoverage(true, normalOwnAlpha == true)");
         Has(body, "normCovSrc = NormalCoverageSeed(normalOv)");
         Assert.True(body.IndexOf("normalOv = material.LoadRemapped(normPath", StringComparison.Ordinal)
-                  < body.IndexOf("material.NormalHasOwnAlpha(entry, desc)", StringComparison.Ordinal));
+                  < body.IndexOf("material.NormalOwnAlpha(entry, desc)", StringComparison.Ordinal));
+        Has(BlendPass, "private bool? normalOwnAlpha;");
     }
 
     [Fact]
@@ -74,11 +75,14 @@ public class NormalOwnCoverageWiringTests
     public void Wiring_flag_wrapper_reads_the_stored_file() // [EDGE-normal-own-coverage-14]
     {
         var mat = Material;
-        int at = mat.IndexOf("internal bool NormalHasOwnAlpha(", StringComparison.Ordinal);
+        int at = mat.IndexOf("internal bool? NormalOwnAlpha(", StringComparison.Ordinal);
         Assert.True(at >= 0);
-        var wrapper = mat[at..mat.IndexOf(';', at)];
-        Has(wrapper, "textureLoader.HasOwnAlpha(Path.Combine(e.SidecarRoot, d.Normal)) == true");
-        Lacks(wrapper, "LoadRemapped", "NormalHasOwnAlpha");
+        var reader = mat[at..mat.IndexOf(';', at)];
+        Has(reader, "d.Normal == null ? null : run.compositor.textureLoader.HasOwnAlpha(Path.Combine(e.SidecarRoot, d.Normal))");
+        Lacks(reader, "LoadRemapped", "NormalOwnAlpha");
+        int bt = mat.IndexOf("internal bool NormalHasOwnAlpha(", StringComparison.Ordinal);
+        Assert.True(bt >= 0);
+        Has(mat[bt..mat.IndexOf(';', bt)], "=> NormalOwnAlpha(e, d) == true");
     }
 
     [Fact]
