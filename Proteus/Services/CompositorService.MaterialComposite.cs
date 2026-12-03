@@ -1038,14 +1038,21 @@ public partial class CompositorService
                     => compositor.textureLoader.GetOrDerive(path, key, w, h, make);
             }
 
+            /// <summary>Whether overlay <paramref name="d"/>'s stored normal has transparency of its own, so its relief follows
+            /// its own alpha rather than the diffuse's. Read off the file, never the remapped buffer: a cross-UV remap leaves
+            /// alpha 0 outside its islands and would flip every remapped opaque normal. Unreadable reads as opaque.</summary>
+            internal bool NormalHasOwnAlpha(OverlayEntry e, OverlayDescriptor d)
+                => d.Normal != null && run.compositor.textureLoader.HasOwnAlpha(Path.Combine(e.SidecarRoot, d.Normal)) == true;
+
             // One overlay's effective coverage: art alpha, then the Masks group, then opacity (same rules as CovAt).
-            private byte[]? CoverageOf(OverlayEntry e, ResolvedOverlay o, int tw, int th)
+            // normalSeed: seed from the normal's own alpha even when there is a diffuse (a normal with alpha of its own).
+            private byte[]? CoverageOf(OverlayEntry e, ResolvedOverlay o, int tw, int th, bool normalSeed = false)
             {
                 var d = o.Descriptor;
                 var srcT = SrcTypeOf(d);
                 byte[]? cov = null;
 
-                if (d.Diffuse != null)
+                if (d.Diffuse != null && !normalSeed)
                 {
                     var p = Path.Combine(e.SidecarRoot, d.Diffuse);
                     cov = LoadRemapped(p, tw, th, srcT, ResampleFilter.AlphaWeighted);
@@ -1098,15 +1105,34 @@ public partial class CompositorService
 
             // What one overlay claims in `ch` from the overlays beneath it: its coverage, except that a Compound normal-only
             // overlay claims the normal channel only where it has relief (OverlayBlend.ReliefPresence). Replace mode overwrites
-            // by design, and an overlay with a diffuse is a surface whose silhouette hides the relief under it.
+            // by design, and an overlay with a diffuse is a surface whose silhouette hides the relief under it. A diffuse
+            // whose normal has alpha of its own lays relief down by that alpha, so in the normal channel it claims its
+            // silhouette and, united with it, the claim the same normal would make alone.
             private byte[]? ClaimCoverageOf(OverlayEntry e, ResolvedOverlay o, int tw, int th, OverlayChannel ch)
             {
                 var cov = CoverageOf(e, o, tw, th);
                 var d = o.Descriptor;
-                if (cov == null || ch != OverlayChannel.Normal || d.Diffuse != null || d.Normal == null
-                    || d.NormalMode != NormalMode.Compound)
-                    return cov;
+                if (cov == null || ch != OverlayChannel.Normal || d.Normal == null) return cov;
 
+                if (d.Diffuse != null)
+                {
+                    if (!NormalHasOwnAlpha(e, d)) return cov;
+                    var tOwn = PhaseCounter.Begin();
+                    try
+                    {
+                        var own = CoverageOf(e, o, tw, th, normalSeed: true);
+                        if (own == null) return cov;
+                        if (d.NormalMode == NormalMode.Compound)
+                        {
+                            var rn = LoadRemapped(Path.Combine(e.SidecarRoot, d.Normal), tw, th, SrcTypeOf(d), ResampleFilter.AlphaWeighted);
+                            if (rn != null) own = ScaleAlphaByPlane(own, ReliefPresence(rn, tw, th));
+                        }
+                        return UnionAlpha(cov, own);
+                    }
+                    finally { run.compositor.blendOwnClaimStats.Stop(tOwn); }
+                }
+
+                if (d.NormalMode != NormalMode.Compound) return cov;
                 var n = LoadRemapped(Path.Combine(e.SidecarRoot, d.Normal), tw, th, SrcTypeOf(d), ResampleFilter.AlphaWeighted);
                 return n == null ? cov : ScaleAlphaByPlane(cov, ReliefPresence(n, tw, th));
             }

@@ -59,7 +59,7 @@ YourMod/
 |-------|----------|-------------|
 | `MaterialGamePath` | Yes | The game path of the `.mtrl` file this overlay targets. Proteus reads the material to find the actual texture game paths. |
 | `Diffuse` | No | Path to your diffuse overlay PNG, relative to the `Proteus/` folder. |
-| `Normal` | No | Path to your normal map overlay PNG. Its relief is added to the normal beneath, wherever the overlay covers; its alpha sets how strongly. On a normal-only overlay the alpha is also the coverage — see [Normal-only overlays](#normal-only-overlays). |
+| `Normal` | No | Path to your normal map overlay PNG. Its relief is added to the normal beneath, wherever the overlay covers; its alpha sets how strongly. On a normal-only overlay the alpha is also the coverage, and so it is beside a `Diffuse` when the normal has any transparency of its own (a fully opaque normal is cut out by the diffuse's alpha instead) — see [Normal-only overlays](#normal-only-overlays). |
 | `NormalMode` | No | `"Compound"` (the default) adds your relief to the relief beneath, so both show. `"Replace"` overwrites the relief beneath wherever the overlay covers — for an overlay that *is* the whole skin — and also writes your blue channel, which the skin shader reads as skin-colour influence. |
 | `Mask` | No | Path to your mask/specular overlay PNG. |
 | `Index` | No | Path to your index texture PNG. Enables per-region coloring. See below. |
@@ -402,11 +402,15 @@ How much a layer covers comes from one silhouette, whichever channel it has firs
 
 | The overlay has… | Its coverage is… |
 |---|---|
-| a `Diffuse` | the diffuse's alpha — for *every* channel it ships, including its normal |
+| a `Diffuse` | the diffuse's alpha — for *every* channel it ships, including its normal, unless that normal has transparency of its own (then the normal follows its own alpha, as below) |
 | a `Normal` and no `Diffuse` | the normal's alpha |
 | only a `Mask` | the mask's alpha |
 
 The `Masks` group and the row `Opacity` are then applied to that silhouette, so a layer faded to half opacity also covers only half.
+
+**A normal with transparency of its own** (any texel with alpha below 255) is gated by that alpha even beside a `Diffuse`: its relief shows exactly as it would shipped as a separate mod — at full strength under a soft or faint colour, and also where the colour is transparent. In the normal channel such a layer hides the normals beneath it wherever its diffuse covers *and* wherever its own relief does. To have the diffuse cut your relief out as before, save the normal fully opaque.
+
+If your relief looks flattened where your colour is soft or faint, your normal is probably fully opaque and the diffuse's alpha is scaling it: give the normal transparency of its own (alpha 0 where there is no relief) and it shows at full strength. Proteus logs a line saying so (search `dalamud.log` for **`give the normal transparency of its own`**).
 
 One exception, for relief: a normal-only layer in the default `Compound` mode adds its relief to what is beneath, and a flat texel adds nothing, so it hides the normals beneath it only **where it has relief** — near texels whose red and green are away from flat, within about 16 texels on a 4K sheet. The flat tops of scales and the gaps in lace still count as the pattern's own; a wide flat area does not. A `Replace` layer hides by its full coverage, because overwriting is what it is for.
 
