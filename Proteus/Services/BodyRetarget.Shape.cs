@@ -99,6 +99,30 @@ internal static partial class BodyRetarget
     /// <param name="NoHoleRestitch">Fit the bulge only to a hole of its own point count, as builds before genital-switches
     /// did (see <c>BulgeSwap.FitHole</c>).</param>
     /// <param name="GenitalSwitchFault">Tests only: make the switched rebuild fail, to drive its fallback.</param>
+    /// <param name="NoLostBoneMoves">Leave cloth on a bust bone the new body does not weight, as builds before
+    /// yas-version-bust did (see <see cref="MoveLostBustBones"/>).</param>
+    /// <param name="NoLooseSkinSwap">Judge and lay every skin mesh by the whole-mesh rule, as builds before
+    /// skin-swap-feet-only did (see <see cref="SwappedSkinMeshes"/>).</param>
+    /// <param name="NoWholeRead">Never read a sampled body pack whole when a one-size mod out-shares its samples, as builds
+    /// before made-on-reading did (see <see cref="AutoRefitDecisions.ReadWhole"/>).</param>
+    /// <param name="NoNearerTwin">Among the author's options read as one size, keep the first, as builds before
+    /// made-on-reading did (see <see cref="SizeSetRefit.SitsNearer"/>).</param>
+    /// <param name="NoAuthoredThroughHold">Leave a face the made-on skin was already through as authored wherever the
+    /// passes put it, however much deeper the new body's skin comes through it, as builds before this rule did (see
+    /// <see cref="FaceCheck.AuthoredDepth"/>).</param>
+    /// <param name="NoLaidOnHold">Leave out of the push-out every node authored inside the made-on skin, however little,
+    /// and with it every face it is a corner of, as builds before slay-ride-bust-clip did (see <see cref="LaidOnDepth"/>).</param>
+    /// <param name="NoRootedCrossing">Count every cloth triangle as a layer the face settle may not push through, a fur
+    /// strand rooted in the body included, as builds before slay-ride-bust-clip did (see <see cref="FaceCheck.Rooted"/>).
+    /// With nothing counted as rooted, the rooted-cover margin finds no cover to act behind either, so this switches it off
+    /// too (<see cref="NoRootedCoverMargin"/> alone switches off the margin only).</param>
+    /// <param name="NoRootedCoverMargin">Let a point pulled back behind a strand rooted in the body go right down to the
+    /// skin, as every other covered point, as builds before slay-ride-bust-clip did (see <see cref="KeepLayerOrder"/>'s
+    /// rootedCover).</param>
+    /// <param name="NoLaidOnSpreadGuard">Let the push-out's spread carry laid-on cloth out with its neighbours, as builds
+    /// before slay-ride-bust-clip did (see <see cref="LaidOnDepth"/>).</param>
+    /// <param name="LaidOnSnapped">Hold cloth the transfer snapped onto a body vertex as laid on the made-on skin when it was
+    /// authored a hair inside it, as builds 1525–1528 did (see <see cref="LaidOnDepth"/>).</param>
     internal sealed record Tuning(bool NoFollow = false, bool NoOwnSkinWeights = false,
                                   float OwnSkinReach = OwnSkinReachDefault, float CopyReach = CopyReachDefault,
                                   float CopyTolerance = CopyToleranceDefault, bool NoGiveUp = false,
@@ -119,7 +143,12 @@ internal static partial class BodyRetarget
                                   bool BulgeFault = false, bool BulgeForceGuard = false, bool NoLayerFloor = false,
                                   bool NoCoarseSag = false, bool NoPressedSkinCut = false, bool NoKneeStandoff = false,
                                   bool NoGenitalSwitches = false, bool NoHoleRestitch = false,
-                                  SwitchFault GenitalSwitchFault = SwitchFault.None);
+                                  SwitchFault GenitalSwitchFault = SwitchFault.None, bool NoLostBoneMoves = false,
+                                  bool NoLooseSkinSwap = false, bool NoWholeRead = false, bool NoNearerTwin = false,
+                                  bool NoAuthoredThroughHold = false,
+                                  bool NoLaidOnHold = false, bool NoRootedCrossing = false,
+                                  bool NoRootedCoverMargin = false, bool NoLaidOnSpreadGuard = false,
+                                  bool LaidOnSnapped = false);
 
     /// <summary>Where the tests make the genital switches fail (see <see cref="Tuning.GenitalSwitchFault"/>).</summary>
     internal enum SwitchFault
@@ -157,6 +186,10 @@ internal static partial class BodyRetarget
     /// correction fades out smoothly.</summary>
     internal const float FollowReach = 0.03f;
 
+    /// <summary>How far under its skin cloth may sit and still count as welded to it (0.5 mm), for
+    /// <see cref="FollowLaidSkin"/>'s rule for skin laid whole.</summary>
+    internal const float WeldedGap = 0.0005f;
+
     /// <summary>
     /// With the garment's skin being swapped for the body's, carry the cloth out with it wherever the author had pressed
     /// that skin in.
@@ -181,9 +214,14 @@ internal static partial class BodyRetarget
     /// <param name="held">Skin vertices kept where the author put them — a shoe's own foot — or null. Cloth whose nearest
     /// skin is one of them is left alone: its gap was measured from that foot, and the new bodies drawn here are only
     /// the legs, so asking for the same gap from them pulled an ankle strap toward the shin.</param>
+    /// <param name="wholeSkin">Per garment vertex, whether its skin mesh was laid onto the new body whole (see
+    /// <see cref="ConfirmWholeLay"/>), or null for none. Cloth welded to such skin (within <see cref="WeldedGap"/> of it)
+    /// is put back at <see cref="Clearance"/> rather than only let out: that skin can move in by up to
+    /// <see cref="SwapOverReach"/>, and a cloth rim welded to it (a gap of 0) was left standing 15 mm off the new skin.
+    /// Cloth tucked further under it keeps the let-out rule.</param>
     /// <returns>How many cloth nodes were moved.</returns>
     private static int FollowLaidSkin(ModelParts garment, Sets sets, Vec3[] carried, Vec3[] nodeDelta, bool[] snapped,
-                                      IReadOnlyList<SlotPair> pairs, IReadOnlySet<int>? held = null)
+                                      IReadOnlyList<SlotPair> pairs, IReadOnlySet<int>? held = null, bool[]? wholeSkin = null)
     {
         var own = new BodySurface(garment, BodySurface.CellFor(MeanEdgeOf(garment)));
         if (own.IsEmpty) return 0;
@@ -214,7 +252,11 @@ internal static partial class BodyRetarget
             if (w <= 0f) continue;
 
             float authoredGap = Vector3.Dot(p - hit.Point, hit.Normal);
-            if (authoredGap <= 0f)
+            // Cloth WELDED to skin laid whole (on it, to the weld's tolerance) is put back at Clearance like cloth outside it;
+            // cloth tucked under it keeps the let-out rule, as everywhere.
+            bool weldedToWhole = wholeSkin != null && authoredGap > -WeldedGap
+                                 && (wholeSkin[hit.A] || wholeSkin[hit.B] || wholeSkin[hit.C]);
+            if (authoredGap <= 0f && !weldedToWhole)
             {
                 // Tucked under its skin by the author: only ever let out, by the skin's own move, as before.
                 if (along > 0f) add.Add((n, hit.Normal * (along * w)));

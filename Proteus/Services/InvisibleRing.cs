@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Dalamud.Plugin.Services;
 using Lumina.Excel.Sheets;
@@ -23,8 +24,10 @@ public static class InvisibleRing
     private const uint RingSlotCategory = 12;
 
     /// <summary>
-    /// The accessory slots an invisible carrier can be injected into, in the order the host chooser should
-    /// try them, with the EquipSlotCategory row that names each in the Item sheet. Both rings are RFinger (12).
+    /// The accessory slots an invisible carrier can be injected into, in slot order, with the EquipSlotCategory row
+    /// that names each in the Item sheet. Both rings are RFinger (12). The earring (The Emperor's New Earrings, also
+    /// a0053) is last: the body reaches it only after the others, while race-specific pieces try it first (see
+    /// <see cref="Services.ShellHostPolicy.Order"/> and <c>ShellHostAllocation.PlaceContent</c>).
     /// </summary>
     public static readonly (string Slot, string EqdpSlot, uint Category)[] CarrierSlots =
     {
@@ -32,7 +35,18 @@ public static class InvisibleRing
         ("ril", "LFinger", 12),
         ("wrs", "Wrists",  11),
         ("nek", "Neck",    10),
+        ("ear", "Ears",     9),
     };
+
+    /// <summary>
+    /// The carrier slot suffix ("ear", "rir", …) for a Glamourer slot name ("Ears", "RFinger", …) when that slot is among
+    /// <paramref name="recordedSlots"/>; null for an unknown name or an unrecorded slot. Pure.
+    /// </summary>
+    public static string? RecordedCarrierSlot(string glamourerSlot, IEnumerable<string> recordedSlots)
+    {
+        var row = System.Array.Find(CarrierSlots, c => string.Equals(c.EqdpSlot, glamourerSlot, System.StringComparison.Ordinal));
+        return row.Slot != null && recordedSlots.Contains(row.Slot, System.StringComparer.Ordinal) ? row.Slot : null;
+    }
 
     private static readonly object Gate = new();
     private static Identity? cached;
@@ -85,6 +99,37 @@ public static class InvisibleRing
                 if (warnedSlots.Add(slot))
                     log.Warning("[Proteus] invisible carrier: {0} sheet read failed: {1}", slot, ex.Message);
                 return null;
+            }
+        }
+    }
+
+    private static readonly System.Collections.Generic.Dictionary<ulong, bool> emperorItems = new();
+
+    /// <summary>
+    /// Whether a Glamourer item id is an Emperor's New piece (model set a0053): such a piece in a slot is a carrier, never
+    /// the player's real accessory. No Item-sheet row (a Glamourer custom id) counts as real. Memoised per id; a sheet
+    /// that can't be read yet answers false (real), uncached.
+    /// </summary>
+    public static bool IsEmperorItem(IDataManager data, ulong itemId)
+    {
+        lock (Gate)
+        {
+            if (emperorItems.TryGetValue(itemId, out var hit)) return hit;
+            try
+            {
+                var sheet = data.GetExcelSheet<Item>();
+                if (sheet == null || itemId > uint.MaxValue) return false;
+                bool emperor = sheet.TryGetRow((uint)itemId, out var row) && (int)(row.ModelMain & 0xFFFF) == EmperorSetId;
+                emperorItems[itemId] = emperor;
+                return emperor;
+            }
+            catch (System.Exception ex)
+            {
+                // Fail-safe (reads as a real piece: no carrier goes over the slot), said once so a refused slot has a why.
+                if (warnedSlots.Add("emperor-item-check"))
+                    Plugin.Log?.Warning("[Proteus] invisible carrier: Item sheet read failed while telling a carrier from a "
+                                      + "real piece ({0}); the slot is treated as held", ex.GetType().Name);
+                return false;
             }
         }
     }

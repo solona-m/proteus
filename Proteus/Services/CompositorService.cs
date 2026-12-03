@@ -168,9 +168,13 @@ public partial class CompositorService : IDisposable
 
     /// <summary>
     /// Mods with a deferred <see cref="ModSettingMovedABase"/> re-check in flight, so a user dragging a
-    /// slider or clicking through a group does not queue one per event.
+    /// slider or clicking through a group does not queue one per event. Each holds the materials reload it owes.
     /// </summary>
-    private readonly ConcurrentDictionary<string, byte> _pendingMoveRecheck = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, RecheckDebt> _pendingMoveRecheck = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>When the last redraw refreshed the active-material snapshot (<see cref="Environment.TickCount64"/>): a
+    /// materials debt older than this was answered by it.</summary>
+    private long _lastSnapshotRefreshTick;
 
     /// <summary>
     /// How long after a settings change the deferred re-check re-asks whether a base moved. Penumbra recomputes
@@ -180,23 +184,27 @@ public partial class CompositorService : IDisposable
     // Signature of the equipped gear models the second skin cuts its shells from (feet/legs/hands/body).
     // Equipping fires no mod or design event, so this redraw-time diff is the only signal. Null until the first redraw.
     private string? _lastEquipSignature;
-    // Per gear-overlay shell material file names (ss_{letter}.mtrl), keyed by (mod, group, option), from
+    // Per gear-overlay shell material file names (ss_{letter}_{hash}.mtrl), keyed by (mod, group, option), from
     // the last shell build. Built on the composite thread, read on the UI thread; immutable once assigned.
     private volatile Dictionary<(string ModDir, string? Group, string? Option), List<string>> _shellMaterials = new();
 
-    /// <summary>The shell material file names (ss_{letter}.mtrl) for a gear overlay, or null if none were built.</summary>
+    /// <summary>
+    /// The shell material file names (ss_{letter}_{hash}.mtrl) for a gear overlay, or null if none were built. Match
+    /// them against live handles by stem (<see cref="ShellOutputNames.ShellKeyOf"/>): the hash changes with every edit.
+    /// </summary>
     public IReadOnlyList<string>? GetShellMaterials(string modDir, string? group, string? option)
         => _shellMaterials.TryGetValue((modDir, group, option), out var leaves) ? leaves : null;
 
-    // Shell material leaf → what its rows want from the scene light, from the last shell build. Same
+    // Shell stem (ss_{letter}) → what its rows want from the scene light, from the last shell build. Same
     // publish contract as _shellMaterials, so the framework thread reads it every frame with no lock.
     private volatile Dictionary<string, ShellLightProfile> _shellLight = new();
 
     /// <summary>
-    /// The light response of a shell material, or null when it asks for none (the common, fast path).
+    /// The light response of a shell material, or null when it asks for none (the common, fast path). Looked up by
+    /// stem, so any revision of the material's name (or the legacy <c>ss_{letter}.mtrl</c>) finds it.
     /// </summary>
     public ShellLightProfile? GetShellLight(string materialLeaf)
-        => _shellLight.TryGetValue(materialLeaf, out var p) ? p : null;
+        => _shellLight.TryGetValue(ShellOutputNames.ShellKeyOf(materialLeaf), out var p) ? p : null;
 
     /// <summary>Whether any live shell asks for a light response; lets the per-frame applier skip its pass.</summary>
     public bool AnyShellLight => _shellLight.Count > 0;
@@ -363,6 +371,9 @@ public partial class CompositorService : IDisposable
     // path but is a different slot and is filtered OUT (see EquippedMetModelsFromModels) — only facewear can
     // host the shell. A list because real glasses + our injected pair are both facewear and could coexist.
     private volatile IReadOnlyList<string>? _equippedMetModels;
+    // The drawn HAT models, sorted (see HeadGearModelsFromModels): the head item's EQP decides whether earrings show, so
+    // a hat change must recomposite. Set wherever _equippedMetModels is.
+    private volatile IReadOnlyList<string>? _equippedHeadModels;
     // The character's own face/hair/tail/ear models, sorted (see HumanPartModelsFromModels). Captured by the
     // same walk as the maps above. Currently observed only — logged, and folded into the equip signature so
     // a face or hairstyle change triggers a recomposite the way an equipment change does.
@@ -437,6 +448,11 @@ public partial class CompositorService : IDisposable
     // The same customization read as the wearer's HEAD code (e.g. "c0801" for a Miqo'te female, whose body
     // code above is "c0201"). Face, hair, tail and ears are published under this one, not the body's.
     private volatile string? _glamourerFaceCode;
+
+    // The last earring-EQP state logged ("hidden:…", "shown", or "unread:<reason>"), so each change logs once. Plain, not
+    // volatile: it is only ever swapped through Interlocked.
+    private string? lastEarringEqpLog;
+    private string? lastAccessoryEqpLog;
 
     /// <summary>A "displayed race|snapshot races" pair, and the tick after which the observation goes stale.</summary>
     private sealed record UnsettledRace(string Pair, long ExpiresAtTick);

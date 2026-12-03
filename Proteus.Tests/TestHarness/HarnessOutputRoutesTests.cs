@@ -82,6 +82,66 @@ public class HarnessOutputRoutesTests : IDisposable
         Assert.Null(HarnessMoveFault.State);
     }
 
+    [Fact]
+    [Trait("Plan", "AC-shell-content-addressed-8")]
+    [Trait("Plan", "EDGE-shell-content-addressed-25")]
+    public async Task Fail_moves_accepts_up_to_60()
+    {
+        // [AC-shell-content-addressed-8] [EDGE-shell-content-addressed-25] A give-up costs 24 moves per layer.
+        var (status, body) = await fx.Post("/actions/output-lock", "{\"files\":[\"textures/ss_1_*.tex\"],\"failMoves\":60}");
+        Assert.Equal(200, status);
+        Assert.Equal("fail-moves", body.GetProperty("mode").GetString());
+        Assert.Equal(60, HarnessMoveFault.State!.Value.MovesLeft);
+        var (_, released) = await fx.Post("/actions/output-lock", "{\"release\":true}");
+        Assert.Equal(60, released.GetProperty("movesLeft").GetInt32());
+        Assert.Null(HarnessMoveFault.State);
+
+        var (tooMany, err) = await fx.Post("/actions/output-lock", "{\"files\":[\"textures/ss_1_*.tex\"],\"failMoves\":61}");
+        Assert.Equal(400, tooMany);
+        Assert.Equal("invalid-field", err.GetProperty("error").GetProperty("code").GetString());
+        Assert.Null(HarnessMoveFault.State);
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-shell-content-addressed-8")]
+    [Trait("Plan", "EDGE-shell-content-addressed-22")]
+    public void Output_lock_patterns_match_hashed_names()
+    {
+        // [AC-shell-content-addressed-8] [EDGE-shell-content-addressed-22]
+        Directory.CreateDirectory(Path.Combine(output, "models"));
+        File.WriteAllBytes(Path.Combine(output, "models", "secondskin_0_0123456789abcdef.mdl"), [1]);
+        File.WriteAllBytes(Path.Combine(output, "textures", "ss_1_norm_fedcba9876543210.tex"), [1]);
+
+        Assert.Null(HarnessOutputLocks.Validate("models/secondskin_0_*.mdl"));
+        Assert.Null(HarnessOutputLocks.Validate("textures/ss_*_*.tex"));
+        Assert.Contains("models/secondskin_0_0123456789abcdef.mdl",
+                        HarnessOutputLocks.Match(output, ["models/secondskin_0_*.mdl"]));
+        Assert.Contains("textures/ss_1_norm_fedcba9876543210.tex",
+                        HarnessOutputLocks.Match(output, ["textures/ss_*_*.tex"]));
+        Assert.Contains("textures/ss_1_norm_fedcba9876543210.tex",
+                        HarnessOutputLocks.Match(output, ["textures/ss_1_*.tex"]));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-shell-content-addressed-8")]
+    [Trait("Plan", "EDGE-shell-content-addressed-22")]
+    public void Shell_fault_withholds_by_game_path_when_values_are_hashed()
+    {
+        // [AC-shell-content-addressed-8] [EDGE-shell-content-addressed-22] The game path is unchanged; only the value is hashed.
+        var redirects = new System.Collections.Generic.Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["chara/accessory/a0053/texture/ss_2_norm.tex"] = "textures\\ss_2_norm_1111111111111111.tex",
+            ["chara/accessory/a0053/texture/ss_1_norm.tex"] = "textures\\ss_1_norm_2222222222222222.tex",
+            ["chara/accessory/a0053/texture/ss_1_mask.tex"] = "textures\\ss_1_mask_3333333333333333.tex",
+            ["chara/accessory/a0053/material/v0001/mt_c0101a0053_rir_b.mtrl"] = "materials\\ss_1_4444444444444444.mtrl",
+        };
+        var (gp, rel) = Assert.Single(CompositorService.WithholdShellTexture(redirects, "any", "norm"));
+        Assert.Equal("chara/accessory/a0053/texture/ss_1_norm.tex", gp);
+        Assert.Equal("textures\\ss_1_norm_2222222222222222.tex", rel);
+        Assert.Single(CompositorService.WithholdShellTexture(redirects, "ss_2", "norm"));
+        Assert.True(redirects.ContainsKey("chara/accessory/a0053/texture/ss_1_mask.tex"));
+    }
+
     [Theory]
     [Trait("Plan", "EDGE-issue-sweep-d-33")]
     [InlineData("{\"files\":[\"../x.tex\"],\"ms\":10}")]
@@ -92,7 +152,7 @@ public class HarnessOutputRoutesTests : IDisposable
     [InlineData("{\"files\":[\"textures/x.tex\"],\"ms\":10,\"failMoves\":2}")]
     [InlineData("{\"files\":[\"textures/x.tex\"]}")]
     [InlineData("{\"files\":[\"textures/x.tex\"],\"ms\":200000}")]
-    [InlineData("{\"files\":[\"textures/x.tex\"],\"failMoves\":21}")]
+    [InlineData("{\"files\":[\"textures/x.tex\"],\"failMoves\":61}")]
     [InlineData("{\"files\":[]}")]
     [InlineData("{\"release\":true,\"ms\":5}")]
     public async Task Bad_lock_requests_are_400(string json)

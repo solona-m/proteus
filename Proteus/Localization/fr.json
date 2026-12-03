@@ -3075,6 +3075,10 @@
     "message": "Annulez d'abord {0} : il a modifié le même modèle après, donc annuler ceci maintenant l'annulerait aussi.",
     "description": ""
   },
+  "ModelBackups.InTurns.Fmt": {
+    "message": "{0} et cette modification ont changé {1} à tour de rôle : aucune des deux ne peut être annulée seule sans annuler aussi une partie de l'autre. Rien n'a été modifié. Pour information, le fichier tel qu'il était avant les deux est conservé dans {2}.",
+    "description": ""
+  },
   "Parts.Selected.Fmt": {
     "message": "{0} pièce(s) cochée(s)",
     "description": ""
@@ -4001,6 +4005,34 @@
   },
   "Parts.Retarget.SwapSkin.Tip": {
     "message": "Activé : remplace la peau du vêtement par celle du nouveau corps.\nDésactivé : redimensionne la peau du vêtement en gardant sa forme (push-up, Skindenting).",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.Swapped.Fmt": {
+    "message": "Ajusté sur {0}, la version YAS de {1} : « Utiliser la version YAS d'un corps quand il en a une » est coché.",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.WornDiffers.Fmt": {
+    "message": "Vous portez {0} ; ajusté sur {1}, la version YAS de la taille choisie, car « Utiliser la version YAS d'un corps quand il en a une » est coché.",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.Available.Fmt": {
+    "message": "Cette pièce est pondérée pour YAS et {0} ne l'est pas. {1} est sa version YAS : cochez la case pour l'ajuster dessus.",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.None.Fmt": {
+    "message": "Cette pièce est pondérée pour YAS et {0} ne l'est pas, et {0} n'a pas de version YAS dans ce mod de corps : le tissu de la poitrine passe sur les os de poitrine normaux.",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.PlainOnYas.Fmt": {
+    "message": "Cette pièce n'est pas pondérée pour YAS et {0} l'est : le tissu de la poitrine passe sur ses os de poitrine YAS.",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.Ambiguous.Fmt": {
+    "message": "{0} a plus d'une version YAS dans ce mod de corps ({1}) : ajusté sur {0} tel que choisi. Choisissez-en une pour l'utiliser.",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.Looking": {
+    "message": "Recherche d'une version YAS…",
     "description": ""
   },
   "Parts.Retarget.CutHidden": {
@@ -5364,7 +5396,7 @@
     "description": ""
   },
   "SizeSet.Yas.Tip": {
-    "message": "Rue, YAB et Tre existent en versions Yet Another Skeleton. Neolithe et Bibo non, et gardent leurs tailles normales. Une pièce déjà pondérée pour YAS reçoit toujours des tailles YAS.",
+    "message": "Rue, YAB et Tre existent en versions Yet Another Skeleton. Neolithe et Bibo non, et gardent leurs tailles normales. Ici, une pièce déjà pondérée pour YAS reçoit toujours des tailles YAS. Dans l'ajustement d'une seule pièce ci-dessus, une taille choisie dans un mod de corps qui en a une version YAS dans le même mod de corps (les tailles Yiggle de LavaBod+) est ajustée sur cette version.",
     "description": ""
   },
   "SizeSet.Ends": {
@@ -6189,6 +6221,10 @@
   },
   "Settings.GearShaders.RowMatcapLater.Fmt": {
     "message": "Un matcap de ligne a été découpé dans le matériau mis à niveau de {0}, et {1} a modifié {2} après ce matcap. Annule d'abord {1}, puis le matcap, puis ceci.",
+    "description": ""
+  },
+  "Settings.GearShaders.RowMatcapInTurns.Fmt": {
+    "message": "Un matcap de ligne a été découpé dans le matériau mis à niveau de {0}, et {1} et ce matcap ont modifié {2} à tour de rôle : aucun des deux ne peut être annulé seul, donc ceci reste tel quel. Pour information, le modèle tel qu'il était avant les deux est conservé dans {3}.",
     "description": ""
   },
   "Settings.GearShaders.Busy": {

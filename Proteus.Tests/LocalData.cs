@@ -28,6 +28,9 @@ internal static class LocalData
     internal const string ModPacks = "PROTEUS_MODPACKS";
     internal const string Game = "PROTEUS_GAME";
 
+    /// <summary>A solona-art checkout's root: its scripts/models.py checks the <c>--glb</c> dye export (KAN-41).</summary>
+    internal const string SolonaArt = "PROTEUS_SOLONA_ART";
+
     /// <summary><c>PROTEUS_BULGE_REF</c>: the user's own copy of <c>lava_bulge.mdl</c>, the file the plugin embeds — only
     /// read, to prove the embedded copy is it byte for byte.</summary>
     internal const string BulgeReference = "PROTEUS_BULGE_REF";
@@ -69,6 +72,39 @@ internal static class LocalData
     /// penises each behind an IMC variant tag (<c>atr_dv_e…f</c> with <c>atr_dv_j</c>); its "Briefs" option turns
     /// <c>j</c> off and hides them all (plan genital-switches).</summary>
     internal const string BeachBriefsPack = ModPacks + ":Beach Briefs (TBSE) v3.1.0.pmp";
+
+    /// <summary>Cressida's "Starlight Lingerie": lace on alpha-tested Dawntrail materials (the glb exporter's MASK case).</summary>
+    internal const string StarlightLingeriePack = ModPacks + ":[♥ Cressida ♥] Starlight Lingerie.pmp";
+
+    /// <summary>Solona's "Fireworks": e0485 top whose real maps sit in variant v0005 (v0001–v0003 hold 16×16 placeholders),
+    /// all rows white, red and print only from the dye (the glb exporter's variant and default-dye case). A copy of
+    /// solona-art's <c>out/fireworks/</c> pack in the <see cref="ModPacks"/> folder.</summary>
+    internal const string FireworksPack = ModPacks + ":Fireworks - by Solona.pmp";
+
+    /// <summary>Solona's "Chenille": a top (e6197, two dyeable materials) and a skirt (e6198, two more), the dye picker's
+    /// two-item case (KAN-42): at 2048 the four exceed the dye budget, at 1024 they fit. A copy of solona-art's
+    /// <c>out/chenille/</c> pack in the <see cref="ModPacks"/> folder.</summary>
+    internal const string ChenillePack = ModPacks + ":Chenille - by Solona.pmp";
+
+    /// <summary>Solona's "Frayed": a solid sweater on a transparency-flagged character.shpk material whose frayed cut edges
+    /// are soft (in-between alpha along the cuts, no sheer region): the glb exporter's MASK-not-BLEND case (#158 QA).</summary>
+    internal const string FrayedPack = ModPacks + ":Frayed - by Solona.pmp";
+
+    /// <summary>Solona's "Jean Jacket": hard alpha cuts that a small <c>--max-texture</c> blurs (#158 QA).</summary>
+    internal const string JeanJacketPack = ModPacks + ":Jean Jacket - by Solona.pmp";
+
+    /// <summary>solona-art's <c>out/cristal/</c> pack: characterlegacy garments with an <c>_id</c>, one white dyeable
+    /// material (the glb exporter's legacy default-dye case). Not the older 2024 <c>Cristal - by Solona.pmp</c>.</summary>
+    internal const string CristalSitePack = ModPacks + ":Cristal - by Solona (solona-art).pmp";
+
+    /// <summary>The six solona-art packs whose GLBs were over the site's 15 MiB cap before compact geometry (#157), copied
+    /// from solona-art's <c>out/</c> folders.</summary>
+    internal const string BlackRoseSitePack = ModPacks + ":Black Rose - by Solona (solona-art).pmp";
+    internal const string ClockworkAlchemistSitePack = ModPacks + ":Clockwork Alchemist - by Solona (solona-art).pmp";
+    internal const string FallenSitePack = ModPacks + ":Fallen - by Solona (solona-art).pmp";
+    internal const string FarfallaSitePack = ModPacks + ":Farfalla - by Solona (solona-art).pmp";
+    internal const string ReboundSitePack = ModPacks + ":Rebound - by Solona (solona-art).pmp";
+    internal const string ValkyrieSitePack = ModPacks + ":Valkyrie - by Solona (solona-art).pmp";
 
     /// <summary>Bijeon's "Frost Veil Plus+": an invisible a0002 bracelet whose whole look is an item effect, in the v3 layout.</summary>
     internal const string FrostVeilPack = ModPacks + ":Frost Veil Plus+.pmp";
@@ -131,9 +167,54 @@ internal static class LocalData
     /// read.</summary>
     internal const string NeolitheMod = Mods + ":Neolithe [ALL IN ONE]";
 
-    /// <summary>"Slay Ride", installed: a strapless bodice with a fur trim of alpha cards rooted in the chest, made on
-    /// Neolithe SFW Almond XS — the layer order sank its bodice into Rue+'s bigger breasts. Only ever read.</summary>
-    internal const string SlayRideMod = Mods + ":Slay Ride";
+    /// <summary>"Starlight Tunic TF3 L", installed: a gen3 top whose own skin mesh carries a sculpted bust, made on the
+    /// [Cry] AB Body's FreyjaAF Large (plan skin-swap-feet-only). Only ever read.</summary>
+    internal const string StarlightTunicMod = Mods + ":Starlight Tunic TF3 L";
+
+    /// <summary>"Geometric - by Solona", installed: its skirt reads beside "fix pubes" (made-on-reading's second trigger).
+    /// Only ever read.</summary>
+    internal const string GeometricMod = Mods + ":Geometric - by Solona";
+
+    /// <summary>"fix pubes", installed: default data redirecting one <c>c0201e0000_dwn.mdl</c> — a one-size copy of a Bibo+
+    /// legs size. Only ever read.</summary>
+    internal const string FixPubesMod = Mods + ":fix pubes";
+
+    /// <summary>"[Cry] AB Body [Body][DT] v2.0.9", installed: a gen3 body with the FreyjaAF sizes, the Starlight Tunic's
+    /// made-on body. Only ever read.</summary>
+    internal const string CryAbBodyMod = Mods + ":[Cry] AB Body [Body][DT] v2.0.9";
+
+    /// <summary>"Slay Ride - by Solona" (renamed from "Slay Ride"), installed: a strapless bodice with a fur trim of alpha
+    /// cards rooted in the chest, made on Neolithe SFW Almond XS — the layer order sank its bodice into Rue+'s bigger
+    /// breasts. Only ever read.</summary>
+    internal const string SlayRideMod = Mods + ":Slay Ride - by Solona";
+
+    /// <summary><c>PROTEUS_SLAY_DIR</c>: a size set's <c>Body Retarget</c> folder of Slay Ride made by this build (a work copy
+    /// remade with the refit CLI's <c>--size-set</c>), read by the on-demand Slay Ride diagnostics.</summary>
+    internal const string SlayRideNow = "PROTEUS_SLAY_DIR";
+
+    /// <summary><c>PROTEUS_SLAY_MARGINLESS</c>: the same, made by this build with <c>--tune NoRootedCoverMargin</c>.</summary>
+    internal const string SlayRideMarginless = "PROTEUS_SLAY_MARGINLESS";
+
+    /// <summary><c>PROTEUS_SLAY_FRESH</c>: the same, made by a build before slay-ride-bust-clip (or this one with every new
+    /// rule off: <see cref="GenitalSwitchesTests.HeldRulesOff"/>).</summary>
+    internal const string SlayRideFresh = "PROTEUS_SLAY_FRESH";
+
+    /// <summary><c>PROTEUS_SLAY_BEFORE</c>: the snapshot of the installed Slay Ride taken before its sizes were regenerated
+    /// (<c>before.json</c>: every file's SHA-256 and the brush record), for the one-shot check after.</summary>
+    internal const string SlayRideBefore = "PROTEUS_SLAY_BEFORE";
+
+    /// <summary><c>PROTEUS_SLAY_PHASE4_BACKUP</c>: the folder the installed Slay Ride's listed models were backed up to before
+    /// they were replaced (each at its mod-relative path), for the one-shot check that each replacement measures better.</summary>
+    internal const string SlayRidePhase4Backup = "PROTEUS_SLAY_PHASE4_BACKUP";
+
+    /// <summary>"LavaBod+" 2.2, installed: chest sizes in plain ("Sugar", <c>common/8</c>, on <c>j_mune</c>) and YAS
+    /// ("Yiggle - Sugar", <c>common/36</c>, on <c>iv_c_mune</c>) versions, every option under the file-less "Omit"
+    /// heading. Only ever read.</summary>
+    internal const string LavaBodMod = Mods + ":LavaBod+ 2.2";
+
+    /// <summary>"[SB] Catcraft's Midnight Mirage for Tre", packed: a top (e6125) made on YAS Tre, whose LavaBod size made
+    /// by the Studio put its skin on <c>j_mune</c> and left a cloth part on <c>iv_c_mune</c>. Only ever read.</summary>
+    internal const string MidnightMiragePack = ModPacks + ":[SB] Catcraft's Midnight Mirage for Tre.pmp";
 
     /// <summary>"charmed - by solona", installed: the Enaretos bracelet (a0153 wrs). A Single group "Enaretos Bracelet" /
     /// "Everything" ships <c>mt_c0201a0153_wrs_a.mtrl</c> (moved to character.shpk by the gear shader upgrade, index/mask

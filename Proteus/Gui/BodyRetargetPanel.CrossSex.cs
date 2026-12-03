@@ -30,7 +30,8 @@ internal sealed partial class BodyRetargetPanel
     private string? CrossSexCheck(byte[] garment, BodyRetarget.Planned plan, UvAtlasCorrespondence.Stats? landed,
                                   string label, bool several, List<string> quality, List<int> folds)
     {
-        int folded = CrossSexRefit.ClothFolded(garment, plan);
+        int folded = CrossSexRefit.ClothFolded(garment, plan, debug: line => log.Debug("[Proteus] retarget: {0}", line),
+                                               warn: line => log.Warning("[Proteus] retarget: {0}", line));
         double coverage = landed?.VertexCoverage ?? 1.0;
         log.Information("[Proteus] retarget: across the sexes {0}: {1} cloth faces folded, {2:P1} of the body matched",
                         label, folded, coverage);

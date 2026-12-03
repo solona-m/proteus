@@ -59,6 +59,7 @@ public partial class CompositorService
                 run.shellNeedsReload = false;
                 run.nextSecondSkinActive = false;
                 run.nextShellHostPaths = null;
+                run.nextShellRedirects = null;
                 run.nextAppendHosts = null;
                 // The three UI-facing locators are built into locals and published in one step after the gear phase, never cleared
                 // mid-composite: the editor's Glow locator reads them every frame and would fire a warmup recomposite on an empty map.
@@ -140,8 +141,8 @@ public partial class CompositorService
                     foreach (var (gEntry, gOverlay) in run.gearOverlays)
                     {
                         var gd = gOverlay.Descriptor;
-                        if (gd.Diffuse != null) run.WarmBg(Path.Combine(gEntry.SidecarRoot, gd.Diffuse), gs, gs);
-                        if (gd.Normal  != null) run.WarmBg(Path.Combine(gEntry.SidecarRoot, gd.Normal),  gs, gs);
+                        if (gd.Diffuse != null) run.WarmBg(Path.Combine(gEntry.SidecarRoot, gd.Diffuse), gs, gs, ResampleFilter.AlphaWeighted);
+                        if (gd.Normal  != null) run.WarmBg(Path.Combine(gEntry.SidecarRoot, gd.Normal),  gs, gs, ResampleFilter.AlphaWeighted);
                         if (gd.Index   != null) run.WarmBg(Path.Combine(gEntry.SidecarRoot, gd.Index),   gs, gs,
                                                        ResampleFilter.Nearest);
                         if (run.maskPathsByMod.TryGetValue(gEntry.ModDirectory, out var gMasks))
@@ -291,13 +292,84 @@ public partial class CompositorService
                     run.compositor.log.Debug("[Proteus] second skin: live host-variant and EQP read could not run ({0}) — "
                             + "treating every body slot as drawn", ex.GetType().Name);
                 }
+                if (!liveRead) EarringsShownBecause("the live read could not run");
                 hiddenParts = liveRead ? ReadHiddenParts(metaBlob) : null;
+            }
+
+            /// <summary>Earrings count as shown because EQP could not be read: said once per reason, not every composite.</summary>
+            private void EarringsShownBecause(string reason)
+            {
+                if (SecondSkinService.LogLineChanged(ref run.compositor.lastEarringEqpLog, "unread:" + reason))
+                    run.compositor.log.Information("[Proteus] second skin: EQP could not be read ({0}) — earrings count as "
+                                  + "shown", reason);
+            }
+
+            /// <summary>
+            /// Whether the drawn hat hides earrings for this wearer (see <see cref="EqpVisibility.EarringsHidden"/>), logged
+            /// on its own line once per change. The head set is the drawn Head item, never facewear; an empty or
+            /// /displayhead-hidden head slot draws set 0. The race is the drawn race or Glamourer's face code, never the body
+            /// code.
+            /// </summary>
+            private bool EarringsHiddenByHat(IReadOnlyDictionary<(int Set, byte Slot), ulong> overrides, byte[]? vanilla)
+            {
+                int headSet = slotVariants?.FirstOrDefault(s => s.Suffix == "met" && !s.Glasses) is { SetId: > 0 } head
+                    ? head.SetId : 0;
+                var wearer = EqpVisibility.EarringWearerCode(run.compositor._drawnRaceCode, run.compositor._glamourerFaceCode);
+                var race = wearer?.TrimStart('c', 'C') ?? "?";   // the face code carries a "c"; the drawn code does not
+                bool earUnknown = false;
+                bool earHidden = EqpVisibility.EarringsHidden(headSet, wearer, (set, slot) =>
+                {
+                    if (EqpVisibility.Entry(set, slot, overrides, vanilla) is { } e) return e;
+                    earUnknown = true;
+                    return ulong.MaxValue;   // unknown reads as "shows everything"
+                });
+                if (earUnknown)
+                {
+                    EarringsShownBecause("the vanilla EQP table is unreadable");
+                    return false;
+                }
+                var now = earHidden ? $"hidden:{headSet}:{wearer}" : "shown";
+                var before = System.Threading.Interlocked.Exchange(ref run.compositor.lastEarringEqpLog, now);
+                if (earHidden && before != now)
+                    run.compositor.log.Information("[Proteus] second skin: EQP hides earrings (head e{0:D4}, race c{1}) — "
+                                  + "no earring host", headSet, race);
+                else if (!earHidden && before != null && before.StartsWith("hidden:", StringComparison.Ordinal))
+                    run.compositor.log.Information("[Proteus] second skin: earrings shown (head e{0:D4}, race c{1}) — the "
+                                  + "earring can host again", headSet, race);
+                return earHidden;
+            }
+
+            /// <summary>
+            /// The necklace, bracelet and ring carrier slots the worn gear's EQP hides (<see cref="EqpVisibility.HiddenAccessories"/>):
+            /// the game never loads a piece there, so the walk reads the slot empty and a carrier on it would draw nothing (#160).
+            /// Logged once per change. An unreadable entry shows everything.
+            /// </summary>
+            private HashSet<string> AccessoriesHiddenByGear(IReadOnlyDictionary<(int Set, byte Slot), ulong> overrides,
+                                                            byte[]? vanilla, int top, int glv)
+            {
+                int headSet = slotVariants?.FirstOrDefault(s => s.Suffix == "met" && !s.Glasses) is { SetId: > 0 } head
+                    ? head.SetId : 0;
+                var hidden = EqpVisibility.HiddenAccessories(headSet, top, glv, (set, slot) =>
+                    EqpVisibility.Entry(set, slot, overrides, vanilla) ?? ulong.MaxValue);   // unknown shows everything
+                var now = hidden.Count > 0
+                    ? "hidden:" + string.Join(",", hidden.OrderBy(p => p, StringComparer.Ordinal)) + $":{headSet}:{top}:{glv}"
+                    : "shown";
+                var before = System.Threading.Interlocked.Exchange(ref run.compositor.lastAccessoryEqpLog, now);
+                if (hidden.Count > 0 && before != now)
+                    run.compositor.log.Information("[Proteus] second skin: EQP hides accessories [{0}] (head e{1:D4}, top "
+                                  + "e{2:D4}, hands e{3:D4}) — no host there",
+                        string.Join(", ", hidden.OrderBy(p => p, StringComparer.Ordinal)), headSet, top, glv);
+                else if (hidden.Count == 0 && before != null && before.StartsWith("hidden:", StringComparison.Ordinal))
+                    run.compositor.log.Information("[Proteus] second skin: accessories shown again (head e{0:D4}, top e{1:D4}, "
+                                  + "hands e{2:D4}) — they can host again", headSet, top, glv);
+                return hidden;
             }
 
             /// <summary>
             /// The body slots the worn gear's EQP hides (see <see cref="EqpVisibility"/>): a top shipping its own legs still
-            /// has the pants model loaded, and a shell cut from it lies over the top's legs. Null, hiding nothing, when the
-            /// override blob cannot be read: a misread must never cost the character a limb.
+            /// has the pants model loaded, and a shell cut from it lies over the top's legs. Plus "ear" when the hat hides
+            /// earrings, so no earring hosts pieces nobody would see. Null, hiding nothing, when the override blob cannot be
+            /// read: a misread must never cost the character a limb (or a host).
             /// </summary>
             private HashSet<string>? ReadHiddenParts(string? metaBlob)
             {
@@ -308,6 +380,7 @@ public partial class CompositorService
                         // PenumbraBridge has already logged why (unavailable, or the IPC threw).
                         run.compositor.log.Information("[Proteus] second skin: Penumbra returned no meta manipulations — "
                                       + "treating every body slot as drawn");
+                        EarringsShownBecause("Penumbra returned no meta manipulations");
                         return null;
                     }
                     var overrides = EqpVisibility.ParsePenumbraEqp(metaBlob);
@@ -315,6 +388,7 @@ public partial class CompositorService
                     {
                         run.compositor.log.Information("[Proteus] second skin: Penumbra's EQP overrides are in a form "
                                       + "Proteus does not read — treating every body slot as drawn");
+                        EarringsShownBecause("Penumbra's EQP overrides are in a form Proteus does not read");
                         return null;
                     }
                     int SetOf(string part)
@@ -339,11 +413,16 @@ public partial class CompositorService
                         run.compositor.log.Information("[Proteus] second skin: EQP hides [{0}] (top e{1:D4}, legs e{2:D4}) — "
                                       + "no shell is cut from those slots",
                             string.Join(", ", hidden.OrderBy(p => p, StringComparer.Ordinal)), top, dwn);
+                    // Only now, after the body-slot line (which lists body slots only): the earring, on its own line.
+                    if (EarringsHiddenByHat(overrides, vanilla)) hidden.Add("ear");
+                    // Then the necklace, bracelet and rings the worn gear hides (#160), on their own line too.
+                    hidden.UnionWith(AccessoriesHiddenByGear(overrides, vanilla, top, SetOf("glv")));
                     return hidden;
                 }
                 catch (Exception ex)
                 {
                     run.compositor.log.Warning(ex, "[Proteus] second skin: EQP visibility read failed — treating every body slot as drawn");
+                    EarringsShownBecause("the EQP visibility read failed");
                     return null;
                 }
             }
@@ -373,7 +452,8 @@ public partial class CompositorService
                     // The caps this composite resolved before promotion: the build caps exactly what was promoted for it.
                     toeCaps: run.ToeCapMaps,
                     // One settings read per run, shared with the skin phase's bust standoff (#55).
-                    settingsOf: run.RunModSettings);
+                    settingsOf: run.RunModSettings,
+                    accessoryHeld: run.accessoryHeld);
                 run.shellAllHeld = run.compositor.secondSkin.LastBuildHeldAll;
                 // Handed to the retry latch at publish (#91).
                 run.shellWriteFailures += writes.Count;
@@ -411,8 +491,9 @@ public partial class CompositorService
                     run.nextSecondSkinActive = true;   // an accessory model was redirected — disable must full-redraw
                     run.nextBodyAtrUses = shells.BodyAtrUses;
 
-                    // Only new geometry forces the heavy path: an in-place reload applies a colorset-only .mtrl change. An enabled
-                    // shape-key change is a redraw trigger in its own right (ModelChanged can miss it).
+                    // Only new geometry forces the heavy path: a material/texture-only change takes the in-place reload (whether
+                    // that re-requests an accessory host's materials is settled in game QA). An enabled shape-key change is a
+                    // redraw trigger in its own right (ModelChanged can miss it).
                     var shapeSig = BodyShapeSignature(bodyShapes);
                     // Compared, not stored: the publish below records the signature.
                     bool shapesChanged = !string.Equals(shapeSig, run.compositor._lastCompositedBodyShapeSig, StringComparison.Ordinal);
@@ -422,17 +503,25 @@ public partial class CompositorService
                     bool hostsChanged = !hostPaths.SetEquals(run.compositor._lastShellHostPaths);
                     run.nextShellHostPaths = hostPaths;
 
+                    // Shell output is content-addressed, so a revert to files still on disk writes nothing yet retargets
+                    // redirects: diff against the map last PUBLISHED, ORed with the write flags (which also carry the effect
+                    // IMC key and smoothed-body writes). It can only add a reload, never lose one. Committed at publish.
+                    var diff = ShellRedirectDiff.Compare(run.compositor._lastShellRedirects, shells.Redirects);
+                    run.nextShellRedirects = new Dictionary<string, string>(shells.Redirects, StringComparer.OrdinalIgnoreCase);
+                    bool modelChanged = shells.ModelChanged || diff.ModelChanged;
+                    bool shellChanged = shells.ShellChanged || diff.AnyChanged;
+
                     // A forced trigger producing no change: the in-place reload cannot repair a shell whose host the game never
                     // reloaded, so redraw. Gated on "nothing changed" (colour edits are forced too), and skipped once the drawn check
                     // has confirmed this shell is on the character.
-                    bool nothingChanged = !shells.ModelChanged && !shapesChanged && !hostsChanged
-                                       && !shells.ShellChanged;
+                    bool nothingChanged = !modelChanged && !shapesChanged && !hostsChanged
+                                       && !shellChanged;
                     // Read against the probe still standing (the shell worn now); a changed shell no longer matches its key.
                     var standing = run.compositor._shellDrawnCheck;
                     bool confirmedDrawn = standing != null
                         && string.Equals(run.compositor._shellConfirmedDrawnKey, ShellProbeKey(standing), StringComparison.Ordinal);
                     bool unstickShell = run.force && nothingChanged && !confirmedDrawn;
-                    run.nextNeedFullRedraw = shells.ModelChanged || shapesChanged || hostsChanged
+                    run.nextNeedFullRedraw = modelChanged || shapesChanged || hostsChanged
                                       || unstickShell;
                     run.shellNeedsReload = run.nextNeedFullRedraw;
                     if (unstickShell)
@@ -442,13 +531,14 @@ public partial class CompositorService
                     else if (run.force && nothingChanged)
                         run.compositor.log.Debug("[Proteus] second skin unchanged on a forced composite and already "
                                 + "confirmed drawn — no redraw needed");
-                    if (shells.ModelChanged)
-                        run.compositor.log.Debug("[Proteus] second skin model changed — forcing a full redraw");
+                    if (modelChanged)
+                        run.compositor.log.Debug("[Proteus] second skin model changed — forcing a full redraw{0}",
+                            diff.ModelChanged && diff.FirstChange != null ? $" ({diff.FirstChange})" : "");
                     else if (shapesChanged)
                         run.compositor.log.Debug("[Proteus] second skin body shapes changed — forcing a full redraw");
                     else if (hostsChanged)
                         run.compositor.log.Debug("[Proteus] second skin host set changed — forcing a full redraw");
-                    else if (shells.ShellChanged)
+                    else if (shellChanged)
                         run.compositor.log.Debug("[Proteus] second skin material/textures changed — in-place reload");
                     run.nextShellMaterials = shells.ShellMaterials;
                     run.nextContentMaterials = shells.ContentMaterials;

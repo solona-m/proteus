@@ -172,10 +172,19 @@ public class GlamourerBridge : IDisposable
         try
         {
             var (ec, data) = getState.Invoke(objectIndex);
+            if (Interlocked.Exchange(ref getStateFailing, 0) == 1) log.Information("[Proteus] GetState recovered");
             return ec == GlamourerApiEc.Success ? data : null;
         }
-        catch (Exception ex) { log.Warning(ex, "[Proteus] GetState failed"); return null; }
+        catch (Exception ex)
+        {
+            // Read every composite (the accessory holders, #145): a Warning once per run of failures, Debug after it.
+            if (Interlocked.Exchange(ref getStateFailing, 1) == 0) log.Warning(ex, "[Proteus] GetState failed");
+            else log.Debug("[Proteus] GetState failed again ({0})", ex.GetType().Name);
+            return null;
+        }
     }
+
+    private int getStateFailing;
 
     /// <summary>
     /// Reapply the local player's Glamourer equipment state, reloading each slot in place without a full redraw.
@@ -309,22 +318,28 @@ public class GlamourerBridge : IDisposable
     }
 
     /// <summary>
-    /// Equip an item in an accessory slot ("rir", "ril", "wrs", "nek"), as <see cref="SetGlasses"/>. The slot must
-    /// match the one the shell was published for: the game only loads the one it asked for.
+    /// Glamourer's equip slot for an accessory slot suffix ("rir", "ril", "wrs", "nek", "ear"); Unknown for anything else.
+    /// </summary>
+    internal static ApiEquipSlot AccessorySlotFor(string slotName) => slotName switch
+    {
+        "ril" => ApiEquipSlot.LFinger,
+        "rir" => ApiEquipSlot.RFinger,
+        "wrs" => ApiEquipSlot.Wrists,
+        "nek" => ApiEquipSlot.Neck,
+        "ear" => ApiEquipSlot.Ears,
+        _     => ApiEquipSlot.Unknown,
+    };
+
+    /// <summary>
+    /// Equip an item in an accessory slot ("rir", "ril", "wrs", "nek", "ear"), as <see cref="SetGlasses"/>. The slot
+    /// must match the one the shell was published for: the game only loads the one it asked for.
     /// </summary>
     public bool SetAccessory(ulong itemId, string slotName)
     {
         if (!IsAvailable) return false;
         // Nothing to equip on without a drawn player, and no reason to pay the IPC to be told so.
         if (objectTable.LocalPlayer == null) return false;
-        var slot = slotName switch
-        {
-            "ril" => ApiEquipSlot.LFinger,
-            "rir" => ApiEquipSlot.RFinger,
-            "wrs" => ApiEquipSlot.Wrists,
-            "nek" => ApiEquipSlot.Neck,
-            _     => ApiEquipSlot.Unknown,
-        };
+        var slot = AccessorySlotFor(slotName);
         if (slot == ApiEquipSlot.Unknown)
         {
             log.Warning("[Proteus] SetAccessory: unknown slot \"{0}\"", slotName);

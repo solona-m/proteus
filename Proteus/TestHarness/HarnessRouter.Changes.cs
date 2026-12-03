@@ -16,12 +16,39 @@ internal sealed partial class HarnessRouter
 {
     private async Task<HarnessResponse> Equip(HarnessRequest request)
     {
-        var (body, bad) = JsonBody(request, "slot", "item", "set", "variant", "dyes");
+        var (body, bad) = JsonBody(request, "slot", "item", "set", "variant", "dyes", "nothing", "carrierOff");
         if (bad != null) return bad;
         string? rawSlot = OptionalString(body, "slot", out bad);
         if (bad != null) return bad;
         if (HarnessGear.Canonical(rawSlot) is not { } slot)
             return HarnessResponse.Error(400, "invalid-field", $"slot must be one of {string.Join(", ", HarnessGear.Slots)}");
+
+        // Take Proteus's own carrier off in place (Glamourer's Nothing, no redraw), as an outside slot change does, so QA can
+        // watch Proteus put it back. Only the literal true, and alone; nothing is recorded (ADR 0002, carrier off in place).
+        if (body.TryGetProperty("carrierOff", out var carrierOffEl))
+        {
+            if (carrierOffEl.ValueKind != JsonValueKind.True)
+                return HarnessResponse.Error(400, "invalid-field", "carrierOff must be true (leave it out to equip an item)");
+            if (body.TryGetProperty("item", out _) || body.TryGetProperty("set", out _) || body.TryGetProperty("variant", out _)
+                || body.TryGetProperty("dyes", out _) || body.TryGetProperty("nothing", out _))
+                return HarnessResponse.Error(400, "invalid-field", "carrierOff takes no item, set, variant, dyes or nothing");
+            var off = await OnFramework(() => changes.Gate(jobs.Busy, Game.AutoRefit().Busy) ?? changes.CarrierOff(slot));
+            return Answer(off);
+        }
+
+        // Empty the slot (Glamourer's Nothing, item 0) for the session: what testing a carrier slot needs. Only the literal
+        // true, and alone: a typo must never turn into an item equip.
+        if (body.TryGetProperty("nothing", out var nothingEl))
+        {
+            if (nothingEl.ValueKind != JsonValueKind.True)
+                return HarnessResponse.Error(400, "invalid-field", "nothing must be true (leave it out to equip an item)");
+            if (body.TryGetProperty("item", out _) || body.TryGetProperty("set", out _) || body.TryGetProperty("variant", out _)
+                || body.TryGetProperty("dyes", out _))
+                return HarnessResponse.Error(400, "invalid-field", "nothing takes no item, set, variant or dyes");
+            var emptied = await OnFramework(() => changes.Gate(jobs.Busy, Game.AutoRefit().Busy)
+                                                  ?? changes.Equip(slot, 0, null, 0, 0, nothing: true));
+            return Answer(emptied);
+        }
 
         bool hasItem = body.TryGetProperty("item", out var itemEl);
         bool hasSet = body.TryGetProperty("set", out var setEl);
@@ -183,6 +210,14 @@ internal sealed partial class HarnessRouter
         {
             if (changes.ApplySettling) { busy = "a design apply is still settling; wait for its answer"; return null; }
             if (changes.PoseSettling) { busy = "a pose change is still settling; wait for its answer"; return null; }
+            // An emptied slot may be about to get Proteus's carrier: restoring the original while a composite or a carrier
+            // re-ask is in flight could have the carrier land over it. Wait for /state phase idle. (Unload never asks.)
+            if (changes.HasNothingRecord && (!Game.CompositorIdle() || Game.CarrierRetryPending()))
+            {
+                busy = "a slot was emptied and the compositor is still working (or a carrier retry is pending); wait for "
+                     + "/state phase idle";
+                return null;
+            }
             var r = changes.PutBack();
             // Set in this same hop, so nothing lands between the stand-up and its confirming read.
             if (r.Pose.Any) changes.PoseSettling = true;

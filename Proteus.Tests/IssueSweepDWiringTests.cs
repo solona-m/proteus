@@ -327,8 +327,13 @@ public class IssueSweepDWiringTests
     [Trait("Plan", "EDGE-issue-sweep-d-38")]
     public void Prune_delete_survives_a_locked_file()
     {
-        // [EDGE-issue-sweep-d-38]
-        Assert.Contains("try { File.Delete(f); } catch { }", Source("Services/CompositorService.Publish.cs"));
+        // [EDGE-issue-sweep-d-38] The delete moved into ManagedOutputPrune (content-addressed output); a failed delete is
+        // swallowed there and retried next prune — ManagedOutputPruneTests.Locked_file_is_skipped_without_throwing runs it.
+        Assert.Contains("ManagedOutputPrune.Run(", Source("Services/CompositorService.Publish.cs"));
+        var prune = Source("Services/ManagedOutputPrune.cs");
+        int at = prune.IndexOf("File.Delete(f);", StringComparison.Ordinal);
+        Assert.True(at >= 0);
+        Assert.Contains("catch { /* held open: kept, retried next prune */ }", prune[at..]);
     }
 
     // ── harness hooks and the override ──

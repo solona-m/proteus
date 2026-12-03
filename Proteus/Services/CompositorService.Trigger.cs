@@ -109,10 +109,12 @@ public partial class CompositorService
     private bool RefreshEquippedModels()
     {
         // Capture who the walk saw inside the framework call, with the paths, so the owner matches the models.
+        // The read tick too, taken inside the call before the read (tuple elements evaluate in order).
         var walk = Plugin.Framework.RunOnFrameworkThread(() =>
-            (Paths: penumbra.GetActivePlayerModelPaths(),
+            (ReadAt: Environment.TickCount64,
+             Paths: penumbra.GetActivePlayerModelPaths(),
              Owner: Plugin.ObjectTable.LocalPlayer?.Name.TextValue)).GetAwaiter().GetResult();
-        return ApplyEquippedModels(walk.Paths, walk.Owner);
+        return ApplyEquippedModels(walk.Paths, walk.Owner, walk.ReadAt);
     }
 
     /// <summary>
@@ -120,7 +122,9 @@ public partial class CompositorService
     /// populated afterwards. Separate so <see cref="WaitForDrawStateToSettle"/> can apply the sample its settle
     /// decision was made on.
     /// </summary>
-    private bool ApplyEquippedModels(HashSet<string>? equipped, string? owner)
+    /// <param name="readAtTick">When the walk was read (inside its framework call, before the read): the accessory
+    /// walk's stamp, compared with the drawn check's read times.</param>
+    private bool ApplyEquippedModels(HashSet<string>? equipped, string? owner, long readAtTick)
     {
         // Empty counts as failure, not "wearing nothing": a drawn character always has models, so empty means
         // mid-teardown and would wipe all five maps. Likewise a walk with no body part (HasBodySlotModel).
@@ -128,8 +132,9 @@ public partial class CompositorService
         {
             _equippedPartModels = EquippedPartModelsFromModels(equipped);
             _equippedAccessoryModels = EquippedAccessoryModelsFromModels(equipped);
-            NoteAccessoryWalk();
+            NoteAccessoryWalk(readAtTick);
             _equippedMetModels = EquippedMetModelsFromModels(equipped, InvisibleGlasses.FacewearModelSets(Plugin.DataManager));
+            _equippedHeadModels = HeadGearModelsFromModels(equipped, InvisibleGlasses.FacewearModelSets(Plugin.DataManager));
             _bareBodyModels = BareBodyModelsFromModels(equipped);
             _humanPartModels = HumanPartModelsFromModels(equipped);
             NoteHairChange();
@@ -240,7 +245,7 @@ public partial class CompositorService
             var tDrawSettled = PhaseCounter.Begin();
 
             // Publish the equipped gear models every composite (equipping fires no event), from the settled sample.
-            ApplyEquippedModels(state.Models, state.Owner);
+            ApplyEquippedModels(state.Models, state.Owner, state.ReadAtTick);
 
             // Shape keys are read every composite (a mod toggle fires no redraw with the in-place reload). Only from a
             // usable sample: BodyShapeReader returns an empty map, not null, when the player isn't drawable.
@@ -400,7 +405,8 @@ public partial class CompositorService
         HashSet<string>? Models,     // .mdl game paths  — the second skin's shell sources
         HashSet<string>? Materials,  // .mtrl game paths — body type and char code
         string? Owner,               // captured in the same visit; see ApplyEquippedModels
-        IReadOnlyDictionary<string, HashSet<string>>? Shapes)
+        IReadOnlyDictionary<string, HashSet<string>>? Shapes,
+        long ReadAtTick)             // taken inside the visit, before the reads: the walk's read time
     {
         /// <summary>Null or empty is a teardown / loading-screen walk, not a character wearing nothing.</summary>
         public bool IsUsable => Models is { Count: > 0 } && Materials is { Count: > 0 } && HasBodySlotModel(Models);
@@ -418,11 +424,12 @@ public partial class CompositorService
         => Plugin.Framework.RunOnFrameworkThread(() =>
         {
             var player = Plugin.ObjectTable.LocalPlayer;
+            long readAt = Environment.TickCount64;
             var (models, materials) = penumbra.GetActivePlayerResourcePaths();
             IReadOnlyDictionary<string, HashSet<string>>? shapes = null;
             try { shapes = Interop.BodyShapeReader.ReadEnabledShapes(player?.Address ?? 0); }
             catch (Exception ex) { log.Warning("[Proteus] body-shape read failed: {0}", ex.Message); }
-            return new DrawSample(models, materials, player?.Name.TextValue, shapes);
+            return new DrawSample(models, materials, player?.Name.TextValue, shapes, readAt);
         }).GetAwaiter().GetResult();
 
     /// <summary>
@@ -436,7 +443,8 @@ public partial class CompositorService
                 EquippedAccessoryModelsFromModels(s.Models!),
                 EquippedMetModelsFromModels(s.Models!, InvisibleGlasses.FacewearModelSets(Plugin.DataManager)),
                 BareBodyModelsFromModels(s.Models!),
-                HumanPartModelsFromModels(s.Models!)),
+                HumanPartModelsFromModels(s.Models!),
+                HeadGearModelsFromModels(s.Models!, InvisibleGlasses.FacewearModelSets(Plugin.DataManager))),
             BodyTypeKey(s.Materials!)              ?? "-",
             CharCodeKey(CharCodeSet(s.Materials!)) ?? "-",
             BodyShapeSignature(s.Shapes));

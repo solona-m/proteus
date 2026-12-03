@@ -85,9 +85,10 @@ public sealed partial class SecondSkinService
             byte[]? Png(string? rel, ResampleFilter filter = ResampleFilter.Auto)
                 => service.LoadRemapped(rel, sidecarRoot, srcType, dstType, texSize, texSize, filter);
 
-            diffuse = Png(d.Diffuse);
-            normal = Png(d.Normal);
-            mask = Png(d.Mask);
+            // The overlay's own art: its alpha is its opacity, so transparent texels' colour must not bleed into edges.
+            diffuse = Png(d.Diffuse, ResampleFilter.AlphaWeighted);
+            normal = Png(d.Normal, ResampleFilter.AlphaWeighted);
+            mask = Png(d.Mask, ResampleFilter.AlphaWeighted);
             // NEAREST, always: the index's red/green are discrete colour-table row selectors. See ResampleFilter.
             index = Png(d.Index, ResampleFilter.Nearest);
 
@@ -319,7 +320,6 @@ public sealed partial class SecondSkinService
                 }
 
                 var gamePath = texPrefix + slot + ".tex";
-                var disk = Path.Combine(texturesDir, $"ss_{letter}_{slot}.tex");
                 var (sw, sh) = SizeOf(slot);
 
                 // The reinforced toe needs the NORMAL held back: its region, the placed cap's footprint, only exists after the
@@ -337,7 +337,9 @@ public sealed partial class SecondSkinService
                     continue;
                 }
 
-                var outcome = service.WriteShellSlot(slot, slots[slot], sw, sh, disk, compress, ref texturesChanged);
+                // Content-addressed: the game path stays, the file it resolves to is named by the bytes.
+                var outcome = service.WriteShellSlot(slot, slots[slot], sw, sh, texturesDir, letter, compress,
+                                                     ref texturesChanged, out var disk);
                 if (outcome != WriteOutcome.Written)
                 {
                     OutputWriteFailed = outcome == WriteOutcome.OutputWriteFailed;

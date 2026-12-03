@@ -50,8 +50,9 @@ public class StutterFixesWiringTests
     public void ReconcileOneCarrierRewalksBeforeARetry()
     {
         var body = Method(Carriers, "private void ReconcileOneCarrier(");
-        Before(body, "EquipAction.RewalkFirst", "RefreshEquippedModels()");
-        Before(body, "RefreshEquippedModels()", "TryBeginAsk(");
+        // The Equip decision's own re-walk (the evidence re-walk before Equip is CarrierStaleConfirmWiringTests').
+        Before(body, "EquipAction.RewalkFirst", "if (pass == 0 && !rewalked && RefreshEquippedModels()) continue;");
+        Before(body, "if (pass == 0 && !rewalked && RefreshEquippedModels()) continue;", "TryBeginAsk(");
     }
 
     // [AC-stutter-fixes-2] [EDGE-stutter-fixes-9]
@@ -128,10 +129,12 @@ public class StutterFixesWiringTests
     {
         var check = Method(PostRedraw, "private async Task CheckShellDrawnAsync(");
         Before(check, "_shellConfirmedDrawnKey = ShellProbeKey(expected);", "Interlocked.Exchange(ref _shellConfirmedDrawnAtTick");
-        var since = Method(Carriers, "private bool ShellConfirmedSince(");
-        Assert.Contains("CarrierDecisions.ConfirmationCounts(Interlocked.Read(ref _shellConfirmedDrawnAtTick), lastAskTick,", since);
+        Assert.Contains("Interlocked.Exchange(ref _shellConfirmedDrawnAtTick, modelsReadAt)", check);
+        var since = Method(Carriers, "private CarrierDecisions.CarrierEvidenceView WeighCarrierEvidence(");
+        Assert.Contains("CarrierDecisions.Weigh(", since);
+        Assert.Contains("Interlocked.Read(ref _shellConfirmedDrawnAtTick), lastAskTick,", since);
         Assert.Contains("Interlocked.Read(ref _lastObservedRedrawTick)", since);
-        Assert.Contains("ShellConfirmedSince(lastAsk)", Method(Carriers, "private void ReconcileOneCarrier("));
+        Assert.Contains("WeighCarrierEvidence(ringSlot, lastAsk, walkTick, walkShowsOurs)", Method(Carriers, "private void ReconcileOneCarrier("));
     }
 
     // [AC-stutter-fixes-1] [EDGE-stutter-fixes-40] [EDGE-stutter-fixes-47]
@@ -226,7 +229,8 @@ public class StutterFixesWiringTests
             foreach (Match m in Regex.Matches(File.ReadAllText(file), @"_equippedAccessoryModels = [^;]+;\s*(?<next>[^\r\n]*)"))
             {
                 sites++;
-                Assert.Contains("NoteAccessoryWalk();", m.Groups["next"].Value);
+                // Stamped with the walk's read time, never "now" (CarrierStaleConfirmWiringTests pins where it is taken).
+                Assert.Matches(@"NoteAccessoryWalk\(\w+\);", m.Groups["next"].Value);
             }
         Assert.True(sites >= 2, $"expected the two walk sites, found {sites}");
     }

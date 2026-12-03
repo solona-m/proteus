@@ -128,6 +128,8 @@ public partial class CompositorService
         private bool shellNeedsReload;
         private bool nextSecondSkinActive;
         private HashSet<string>? nextShellHostPaths;
+        // The shell redirect map this run built, committed as _lastShellRedirects at publish (see ShellRedirectDiff).
+        private Dictionary<string, string>? nextShellRedirects;
         private HashSet<string>? nextAppendHosts;
         private Dictionary<(string ModDir, string? Group, string? Option), List<string>>? nextShellMaterials;
         private Dictionary<string, ShellLightProfile>? nextShellLight;
@@ -147,6 +149,9 @@ public partial class CompositorService
         internal bool facewearWriteFailed;
         // GlassesChurn.Resting, read ONCE per run: the fingerprint and ShellPhase's chooser offer must agree.
         internal bool glassesResting;
+        /// <summary>Per carrier slot, whether a real piece is held there (read once at the gate); null when no host is wanted.</summary>
+        internal IReadOnlyDictionary<string, bool?>? accessoryHeld;
+        internal IReadOnlySet<string>? accessoryUnseenHeld;
         private List<string> shellCarrierSlots = null!;
         private long tGear;
         private string reloadKind = null!;
@@ -249,7 +254,7 @@ public partial class CompositorService
             texturesDirEarly = Path.Combine(compositor.managedModDir, "textures");
 
             // Collect what the last published manifest no longer names, one composite late (see PruneSupersededOutput).
-            compositor.PruneSupersededOutput();
+            compositor.PruneSupersededOutput(epoch);
 
             // Nothing is unpublished here, and nothing may be: clearing the manifest blacks out every redirect (EQDP
             // included) until the republish, across a whole trigger burst. ResolveUpstream and PrimeUpstreamCache keep
@@ -287,6 +292,7 @@ public partial class CompositorService
 
                 compositor._secondSkinActive = false;
                 compositor._lastShellHostPaths = new(StringComparer.OrdinalIgnoreCase);
+                compositor._lastShellRedirects = new(StringComparer.OrdinalIgnoreCase);
                 compositor._lastBodyAtrUses = [];   // no shell, nothing cut from a body to watch
                 compositor._lastSkinMaterialRedirects = new(StringComparer.OrdinalIgnoreCase);
                 compositor._lastHeadRedirects = new(StringComparer.OrdinalIgnoreCase);
@@ -989,9 +995,19 @@ public partial class CompositorService
             // An ambient trigger can stop here when the inputs hash to what is already published. Placed after resolution and
             // the design-binding overrides so the fingerprint covers them; nothing persistent is mutated before the return.
             glassesResting = compositor._glassesChurn.Resting(Environment.TickCount64);
+            // Who holds the accessory slots beyond the walk (#145, #160), read ONCE per run so the fingerprint and the
+            // chooser agree; only when a host is wanted.
+            if (gearOverlays.Count > 0 || contentLayers.Count > 0)
+            {
+                accessoryHeld = CompositorService.HeldSlots(compositor.ReadAccessoryHolders());
+                compositor.NoteGateHolders(accessoryHeld);
+                accessoryUnseenHeld = CarrierDecisions.UnseenHeld(accessoryHeld, compositor._equippedAccessoryModels,
+                    p => p.Contains($"a{InvisibleRing.EmperorSetId:D4}", StringComparison.OrdinalIgnoreCase));
+            }
             fingerprint = compositor.BuildCompositeFingerprint(
                 byMaterial, gearOverlays, maskPathsByMod, maskAssetsByMod, maskRowsByMod, maskDescByMod,
-                maskShellMods, baseKeys, contentLayers, toeCapMods, glassesResting: glassesResting);
+                maskShellMods, baseKeys, contentLayers, toeCapMods, glassesResting: glassesResting,
+                accessoryUnseenHeld: accessoryUnseenHeld, accessoryHeldRead: accessoryHeld != null);
 
             // The same inputs minus those only the shell reads (see the skin-reuse gate below).
             skinFingerprint = compositor.BuildCompositeFingerprint(
@@ -1112,8 +1128,8 @@ public partial class CompositorService
                 foreach (var (cEntry, cOverlay) in list.Take(PrefetchDepth))
                 {
                     var cd = cOverlay.Descriptor;
-                    if (cd.Diffuse != null) WarmBg(Path.Combine(cEntry.SidecarRoot, cd.Diffuse), coldSize, coldSize);
-                    if (cd.Normal  != null) WarmBg(Path.Combine(cEntry.SidecarRoot, cd.Normal),  coldSize, coldSize);
+                    if (cd.Diffuse != null) WarmBg(Path.Combine(cEntry.SidecarRoot, cd.Diffuse), coldSize, coldSize, ResampleFilter.AlphaWeighted);
+                    if (cd.Normal  != null) WarmBg(Path.Combine(cEntry.SidecarRoot, cd.Normal),  coldSize, coldSize, ResampleFilter.AlphaWeighted);
                     if (cd.Index   != null) WarmBg(Path.Combine(cEntry.SidecarRoot, cd.Index),   coldSize, coldSize,
                                                    ResampleFilter.Nearest);
                 }
@@ -1245,6 +1261,8 @@ public partial class CompositorService
             compositor._needFullRedraw    = nextNeedFullRedraw;
             compositor._secondSkinActive  = nextSecondSkinActive;
             if (nextShellHostPaths != null) compositor._lastShellHostPaths = nextShellHostPaths;
+            // What this run published for the shell, so the next diff is against what is live (null: no shell built).
+            compositor._lastShellRedirects = nextShellRedirects ?? new(StringComparer.OrdinalIgnoreCase);
 
             // Only on a real change (a settings write), under the config's gate like every other off-thread change.
             if (nextAppendHosts != null && !nextAppendHosts.SetEquals(compositor._appendHostModelPaths))

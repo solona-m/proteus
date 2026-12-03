@@ -210,9 +210,21 @@ internal static partial class BodyRetarget
     /// the skin would go back under that piece.</param>
     /// <param name="floor">Hold every move to the skin <paramref name="drawn"/> (see there). Off for a game top's refit,
     /// which clears its body and buries its own cloth 6-15 mm.</param>
+    /// <param name="rootedCover">Per node, whether it lies on a strand rooted in the body (see
+    /// <see cref="FaceCheck.RootedNode"/>); null for none. With <paramref name="floor"/>, a point pulled back behind a face
+    /// whose three corners are all rooted — and the neighbours that pull fades onto — goes no closer than
+    /// <see cref="RootedCoverMargin"/> to the skin, where any other point may go right down to it, and a lifted one among
+    /// them is read again at <see cref="Clearance"/> off the skin rather than on it. Slay Ride's fur cards, rooted 27-33 mm
+    /// inside the chest, pass through the bodice as authored: pulled back behind them down to the skin under each corner,
+    /// its large faces sagged through the curved breast between corners (2.4 mm of skin through it on Neolithe L and
+    /// Rosaline Coconut; 0.9 and 1.1 with the margin). The strand is lifted by what the pull could not give before the
+    /// margin, so it can end behind the point by what the margin then held back — a fur root behind the bodice. A point whose own cover is not all rooted never gets the margin — a bra under its top keeps the
+    /// order 1495 gave it — though one only reached by a rooted pull's fade, beside a real layer, may: on Slay Ride that
+    /// left at most one more point in front of a real layer per size. A cover only partly rooted is an ordinary cover,
+    /// and a garment with nothing rooted is refit exactly as without this.</param>
     internal static int KeepLayerOrder(Sets sets, IReadOnlyList<Covered> covered, Vec3[] nodeDelta, bool[]? stay,
                                        bool[] layered, TargetBody? drawn = null, bool liftOnly = false,
-                                       bool floor = false)
+                                       bool floor = false, bool[]? rootedCover = null)
     {
         if (covered.Count == 0) return 0;
         var movable = new bool[sets.NodeCount];
@@ -223,10 +235,11 @@ internal static partial class BodyRetarget
         int moved = 0;
         // Paired over the garment's cloth, as CoveredPoints pairs them to take an inner wall for a cover.
         var walls = Tuned.NoWallCover ? null : WallPartners(sets, layered);
+        if (Tuned.NoRootedCoverMargin) rootedCover = null;
         for (int round = 0; round < LayerOrderRounds; round++)
         {
             int now = KeepLayerOrderOnce(sets, covered, nodeDelta, movable, drawn, liftOnly, walls,
-                                         floor && !Tuned.NoLayerFloor);
+                                         floor && !Tuned.NoLayerFloor, rootedCover);
             if (now == 0) break;
             moved += now;
         }
@@ -237,12 +250,16 @@ internal static partial class BodyRetarget
     /// top's, which clears its body — that refit keeps the order as it was.</summary>
     internal static bool LayerFloorFor(bool clearBody) => !clearBody;
 
+    /// <summary>How far short of the skin a pull from a rooted cover stops (3 mm; see <see cref="KeepLayerOrder"/>'s
+    /// rootedCover).</summary>
+    internal const float RootedCoverMargin = 0.003f;
+
     /// <summary>Rounds <see cref="KeepLayerOrder"/> measures and moves again, at most (3).</summary>
     private const int LayerOrderRounds = 3;
 
     private static int KeepLayerOrderOnce(Sets sets, IReadOnlyList<Covered> covered, Vec3[] nodeDelta, bool[] movable,
                                           TargetBody? drawn, bool liftOnly = false, int[]? walls = null,
-                                          bool floor = false)
+                                          bool floor = false, bool[]? rootedCover = null)
     {
         Vector3 Now(int n) => ToVector(sets.NodeAt[n]) + ToVector(nodeDelta[n]);
         bool Finite(Vector3 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);
@@ -295,6 +312,24 @@ internal static partial class BodyRetarget
         // Back behind the cover, faded onto the neighbours, no further than the skin allows.
         var pull = Spread(sets, need, dir, movable);
         for (int n = 0; n < sets.NodeCount; n++) pull[n] = MathF.Min(pull[n], room[n]);
+        // Where that pull comes from a strand rooted in the body, it stops short of the skin (see KeepLayerOrder's
+        // rootedCover): the points behind an all-rooted cover and those its fade reaches — never a point whose own cover
+        // is not all rooted.
+        bool[]? margin = null;
+        if (rootedCover != null && skinOut != null)
+        {
+            var behindRooted = new float[sets.NodeCount];
+            for (int n = 0; n < sets.NodeCount; n++)
+            {
+                if (against[n] < 0) continue;
+                var c = covered[against[n]];
+                if (rootedCover[c.A] && rootedCover[c.B] && rootedCover[c.C]) behindRooted[n] = 1f;
+            }
+            var reach = Spread(sets, behindRooted, (Vector3[])dir.Clone(), movable);
+            margin = new bool[sets.NodeCount];
+            for (int n = 0; n < sets.NodeCount; n++)
+                margin[n] = reach[n] > 0f && (against[n] < 0 || behindRooted[n] > 0f);
+        }
 
         // The rest is the cover's to make up: its face lifted off the point by what the point could not give.
         var lift = new float[sets.NodeCount];
@@ -334,7 +369,9 @@ internal static partial class BodyRetarget
             // back whatever of the room the pull left (see KeepLayerOrder).
             if (skinOut != null && skinOut[n] != default)
             {
-                float excess = -Vector3.Dot(d, skinOut[n]) - room[n];
+                bool inMargin = margin?[n] == true;
+                float excess = -Vector3.Dot(d, skinOut[n])
+                               - (inMargin ? MathF.Min(room[n], MathF.Max(0f, stoodAt![n] - RootedCoverMargin)) : room[n]);
                 if (excess > 0f) d += skinOut[n] * excess;
                 // Read again where a lifted point's move ends: the plane at the start is the skin only there, and what of
                 // the lift runs along a curved skin sinks into it — on Rue+ Yiggle Large's underbust, 4 mm along it sank
@@ -342,7 +379,7 @@ internal static partial class BodyRetarget
                 var p = Now(n);
                 if (raise[n] > 0f && way[n] != default && drawn!.Deepest(p + d, PushProbeRange, out var end))
                 {
-                    float stood = MathF.Min(stoodAt![n], 0f);
+                    float stood = MathF.Min(stoodAt![n], inMargin ? Clearance : 0f);
                     float now = Vector3.Dot(p + d - end.Point, end.Normal);
                     if (now < stood) d += end.Normal * (stood - now);
                 }

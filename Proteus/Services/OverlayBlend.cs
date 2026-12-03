@@ -59,6 +59,144 @@ internal static class OverlayBlend
         });
     }
 
+    /// <summary>A copy of <paramref name="a"/> whose alpha is the alpha-over union of <paramref name="a"/>'s and
+    /// <paramref name="b"/>'s (the <see cref="UnionAlphaInto"/> formula); RGB from <paramref name="a"/>. Neither input
+    /// is touched.</summary>
+    internal static byte[] UnionAlpha(byte[] a, byte[] b)
+    {
+        var dst = (byte[])a.Clone();
+        int n = Math.Min(a.Length, b.Length) / 4;
+        ParallelPixels(0, n, 1, (from, to) =>
+        {
+            for (int p = from; p < to; p++)
+            {
+                int o = p * 4 + 3;
+                dst[o] = (byte)(dst[o] + (255 - dst[o]) * b[o] / 255);
+            }
+        });
+        return dst;
+    }
+
+    // ── A normal's own coverage (normal-own-coverage) ─────────────────────────
+    // An overlay's coverage seed is its diffuse's alpha when it has a diffuse. A normal that carries transparency of
+    // its own is gated by that instead, exactly as the same normal shipped alone; one saved fully opaque keeps the
+    // diffuse's cut-out.
+
+    /// <summary>Whether any texel of <paramref name="rgba"/> has alpha below 255. Serial; stops at the first.</summary>
+    internal static bool HasOwnAlpha(byte[] rgba)
+    {
+        for (int i = 3; i < rgba.Length; i += 4)
+            if (rgba[i] != 255) return true;
+        return false;
+    }
+
+    /// <summary>A coverage seed from a normal: RGB 255, alpha the normal's own. Not its blue: on skin.shpk that is
+    /// skin-colour influence, and a normal exported the usual way is blue 255 everywhere. A new buffer.</summary>
+    internal static byte[] NormalCoverageSeed(byte[] normalRgba)
+    {
+        var synth = new byte[normalRgba.Length];
+        ParallelPixels(0, normalRgba.Length, 4, (fromSi, toSi) =>
+        {
+            for (int si = fromSi; si < toSi; si += 4)
+            {
+                synth[si] = synth[si + 1] = synth[si + 2] = 255;
+                synth[si + 3] = normalRgba[si + 3];
+            }
+        });
+        return synth;
+    }
+
+    /// <summary>Whether the normal channel takes the normal's own alpha as its seed: only beside a diffuse seed, and
+    /// only for a normal with transparency of its own.</summary>
+    internal static bool NormalUsesOwnCoverage(bool hasDiffuseSeed, bool normalHasOwnAlpha) => hasDiffuseSeed && normalHasOwnAlpha;
+
+    /// <summary>Where a coverage request is seeded from.</summary>
+    internal enum CoverageSeed { Normal, Raw, ReloadDiffuse, Scale }
+
+    /// <summary>The seed of one coverage request: the normal's own seed first, for the normal channel when there is one;
+    /// otherwise the raw seed at its own size, a diffuse reload at another size, or a scale of the raw seed.</summary>
+    internal static CoverageSeed PickCoverageSeed(OverlayChannel ch, bool hasNormalSeed, bool atSeedSize, bool hasDiffuse)
+    {
+        if (ch == OverlayChannel.Normal && hasNormalSeed) return CoverageSeed.Normal;
+        if (atSeedSize) return CoverageSeed.Raw;
+        return hasDiffuse ? CoverageSeed.ReloadDiffuse : CoverageSeed.Scale;
+    }
+
+    // The legacy-path diagnostic: an opaque normal's relief under a genuinely soft diffuse, not its anti-aliased edge.
+    internal const int   SoftDiffuseMax     = 200;   // diffuse alpha 1..this is "clearly partial"
+    // 9×9: a window of radius r sees both ends of a linear ramp of up to r intermediate texels, and a 2K→4K upscale
+    // stretches a 1–2 texel AA ramp to 2–4.
+    internal const int   EdgeBandRadius     = 4;
+    internal const int   EdgeLow            = 16;    // a window holding both ≤ EdgeLow and ≥ EdgeHigh is an AA edge
+    internal const int   EdgeHigh           = 240;
+    internal const float MinSoftReliefShare = 0.05f; // soft texels' share of the relief the diffuse covers
+
+    /// <summary>
+    /// Whether a fully opaque <paramref name="normalRgba"/>'s relief sits under a genuinely soft or faint
+    /// <paramref name="diffuseRgba"/> (both w×h RGBA): texels with diffuse alpha 1..<see cref="SoftDiffuseMax"/> that are
+    /// not on a 0↔255 anti-aliased edge band make up at least <see cref="MinSoftReliefShare"/> of the texels where the
+    /// diffuse covers relief. Read-only; a diffuse with no partial texel returns before any relief is measured.
+    /// </summary>
+    internal static bool DiffuseScalesRelief(byte[] diffuseRgba, byte[] normalRgba, int w, int h)
+    {
+        int n = w * h;
+        if (n <= 0 || diffuseRgba.Length < n * 4 || normalRgba.Length < n * 4) return false;
+
+        bool anySoft = false;
+        for (int p = 0; p < n; p++)
+        {
+            int a = diffuseRgba[p * 4 + 3];
+            if (a >= 1 && a <= SoftDiffuseMax) { anySoft = true; break; }
+        }
+        if (!anySoft) return false;
+
+        var relief = ReliefPresence(normalRgba, w, h);
+
+        // Separable min and max of the diffuse alpha over the (2r+1)² window, clamped at the edges.
+        int r = EdgeBandRadius;
+        var rowMin = new byte[n]; var rowMax = new byte[n];
+        Parallel.For(0, h, y =>
+        {
+            for (int x = 0; x < w; x++)
+            {
+                byte lo = 255, hi = 0;
+                for (int dx = Math.Max(0, x - r); dx <= Math.Min(w - 1, x + r); dx++)
+                {
+                    byte a = diffuseRgba[(y * w + dx) * 4 + 3];
+                    if (a < lo) lo = a;
+                    if (a > hi) hi = a;
+                }
+                rowMin[y * w + x] = lo; rowMax[y * w + x] = hi;
+            }
+        });
+
+        long covered = 0, soft = 0;
+        object gate = new();
+        Parallel.For(0, h, () => (0L, 0L), (y, _, acc) =>
+        {
+            for (int x = 0; x < w; x++)
+            {
+                int p = y * w + x;
+                int a = diffuseRgba[p * 4 + 3];
+                if (a == 0 || relief[p] == 0) continue;
+                acc.Item1++;
+                if (a > SoftDiffuseMax) continue;
+                byte lo = 255, hi = 0;
+                for (int dy = Math.Max(0, y - r); dy <= Math.Min(h - 1, y + r); dy++)
+                {
+                    int q = dy * w + x;
+                    if (rowMin[q] < lo) lo = rowMin[q];
+                    if (rowMax[q] > hi) hi = rowMax[q];
+                }
+                if (lo <= EdgeLow && hi >= EdgeHigh) continue;   // anti-aliased edge, not soft colour
+                acc.Item2++;
+            }
+            return acc;
+        }, acc => { lock (gate) { covered += acc.Item1; soft += acc.Item2; } });
+
+        return covered > 0 && soft >= MinSoftReliefShare * covered;
+    }
+
     /// <summary>One channel of a blend mode, on 0–1, BEFORE it is clipped to the fabric. <see cref="RowBlend.Paint"/>
     /// is not here: it is alpha-over, driven by the overlay's own coverage, and the callers apply it directly.</summary>
     internal static float BlendChannel(RowBlend mode, float dst, float src) => mode switch

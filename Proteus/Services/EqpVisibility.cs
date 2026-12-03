@@ -26,12 +26,35 @@ internal static class EqpVisibility
 
     private const ulong BodyMask = 0xFFFF;
     private const ulong LegsMask = 0xFFul << 16;
+    private const ulong HandsMask = 0xFFul << 24;
+    private const ulong HeadMask = 0xFFFFFFul << 40;
+
+    // Penumbra.GameData EqpEntry: what the worn gear lets show of the accessories (#160).
+    private const ulong BodyShowHead     = 0x0400;
+    private const ulong BodyShowNecklace = 0x0800;
+    private const ulong BodyShowBracelet = 0x1000;
+    private const ulong HandShowBracelet = 0x10ul << 24;
+    private const ulong HandShowRingL    = 0x20ul << 24;
+    private const ulong HandShowRingR    = 0x40ul << 24;
+    private const ulong HeadShowNecklace = 0x20ul << 40;
+
+    /// <summary>The carrier slots gated on the worn gear's EQP (the earring has its own, race-aware decision).</summary>
+    internal static readonly IReadOnlySet<string> GatedAccessorySlots =
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "nek", "wrs", "rir", "ril" };
+
+    // Penumbra.GameData EqpEntry.HeadShowEarrings*: one bit per race group, on the head item's entry.
+    private const ulong EarringsHyurRoe        = 0x40ul << 40;
+    private const ulong EarringsLalaElezen     = 0x80ul << 40;
+    private const ulong EarringsMiqoHrothViera = 0x100ul << 40;
+    private const ulong EarringsAura           = 0x200ul << 40;
 
     /// <summary>Penumbra.GameData's Eqp.DefaultEntry: what a set in a collapsed block of the table reads as.</summary>
     private const ulong DefaultEntry = 0x3fe00070603f00;
 
     // Penumbra.GameData EquipSlot values.
+    internal const byte SlotHead = 3;
     internal const byte SlotBody = 4;
+    internal const byte SlotHands = 5;
     internal const byte SlotLegs = 7;
 
     private const int BlockSize = 160;
@@ -66,10 +89,71 @@ internal static class EqpVisibility
 
     private static ulong SlotMask(byte slot) => slot switch
     {
+        SlotHead => HeadMask,
         SlotBody => BodyMask,
+        SlotHands => HandsMask,
         SlotLegs => LegsMask,
         _        => 0,
     };
+
+    /// <summary>
+    /// The accessory carrier slots (of <see cref="GatedAccessorySlots"/>) the worn gear hides, so a piece there is never
+    /// loaded and a carrier there would draw nothing (#160). Sources follow Penumbra's <c>EqpCache.GetValues</c>: the body
+    /// entry from the top; the head entry from the hat, or the top when it clears BodyShowHead; the hands entry from the
+    /// gloves, or the top when it clears BodyShowHand. A set of 0 (an empty slot) shows everything and is never read, and
+    /// an unreadable entry (<c>ulong.MaxValue</c>) shows everything: a misread must never cost the player a host.
+    /// </summary>
+    internal static HashSet<string> HiddenAccessories(int headSet, int topSet, int glvSet, Func<int, byte, ulong> entry)
+    {
+        var body = topSet > 0 ? entry(topSet, SlotBody) : ulong.MaxValue;
+        var headSrc = topSet > 0 && (body & BodyShowHead) == 0 ? topSet : headSet;
+        var head = headSrc > 0 ? entry(headSrc, SlotHead) : ulong.MaxValue;
+        var handsSrc = topSet > 0 && (body & BodyShowHand) == 0 ? topSet : glvSet;
+        var hands = handsSrc > 0 ? entry(handsSrc, SlotHands) : ulong.MaxValue;
+
+        var hidden = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if ((body & BodyShowNecklace) == 0 || (head & HeadShowNecklace) == 0) hidden.Add("nek");
+        if ((body & BodyShowBracelet) == 0 || (hands & HandShowBracelet) == 0) hidden.Add("wrs");
+        if ((hands & HandShowRingR) == 0) hidden.Add("rir");
+        if ((hands & HandShowRingL) == 0) hidden.Add("ril");
+        hidden.IntersectWith(GatedAccessorySlots);
+        return hidden;
+    }
+
+    /// <summary>
+    /// The head item's "show earrings" bit for the wearer's race group, or null for a code naming no playable race. The
+    /// group follows the race (<see cref="ModelRace.Index"/>; a "c" prefix is fine): Midlander, Highlander and Roegadyn;
+    /// Elezen and Lalafell; Miqo'te, Hrothgar and Viera; Au Ra.
+    /// </summary>
+    internal static ulong? EarringBit(string? wearerCode)
+        => ModelRace.Index(wearerCode) is not { } n ? null : ((n - 1) / 2) switch
+        {
+            0 or 1 or 4 => EarringsHyurRoe,
+            2 or 5      => EarringsLalaElezen,
+            3 or 7 or 8 => EarringsMiqoHrothViera,
+            6           => EarringsAura,
+            _           => null,
+        };
+
+    /// <summary>
+    /// Whether the worn head item hides earrings for this wearer: pieces on an earring host would never draw (in game a
+    /// hidden earring is not loaded at all, so nothing else tells the chooser the slot is unusable). False for an empty
+    /// (or /displayhead-hidden) head slot, an unknown race, or an unreadable entry (<paramref name="entry"/> answering
+    /// <c>ulong.MaxValue</c>): a misread must never cost the player a host. <paramref name="entry"/> answers one set's entry for one slot, masked to it.
+    /// </summary>
+    internal static bool EarringsHidden(int headSet, string? wearerCode, Func<int, byte, ulong> entry)
+    {
+        if (headSet <= 0 || EarringBit(wearerCode) is not { } bit) return false;
+        return (entry(headSet, SlotHead) & bit) == 0;
+    }
+
+    /// <summary>
+    /// The race the earring decision is made for: the drawn race code, else Glamourer's face code, else null (earrings
+    /// count as shown). NEVER the body code: a Miqo'te woman's gear and body load at the shared c0201, which would judge
+    /// her by the Midlander/Roegadyn bit.
+    /// </summary>
+    internal static string? EarringWearerCode(string? drawnRaceCode, string? glamourerFaceCode)
+        => drawnRaceCode ?? glamourerFaceCode;
 
     /// <summary>
     /// A set's full entry in the vanilla table: a 64-bit control word saying which 160-entry blocks are present, then the

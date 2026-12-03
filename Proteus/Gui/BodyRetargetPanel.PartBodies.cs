@@ -99,6 +99,7 @@ internal sealed partial class BodyRetargetPanel
         if (StudioPartBodies.Override(bodyDir, dir) is { } own) partBodies[slot] = own;
         else partBodies.Remove(slot);
         to.Remove(slot);
+        wornCache.Invalidate(slot);
         foreach (string key in refusals.Keys.Where(k => k.StartsWith(slot + ">", StringComparison.Ordinal)).ToList())
             refusals.Remove(key);
         if (PartTarget(slot).Catalog is { } snapshot && WornOption(snapshot, slot, PartTarget(slot).Dir) is { } worn)

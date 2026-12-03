@@ -254,11 +254,14 @@ public class ContentAttributeGroup
     [JsonPropertyName("Options")]
     public Dictionary<string, int> Options { get; set; } = new(StringComparer.Ordinal);
 
-    /// <summary>The default mask with every selected option's bits toggled (xor): packs place bits both inside and outside it.</summary>
+    /// <summary>
+    /// The default mask with every selected option's bits toggled (xor): packs place bits both inside and outside it.
+    /// Each name counts once, so a name the group lists twice (whose options share one entry) can't cancel itself out.
+    /// </summary>
     public int MaskFor(IEnumerable<string>? selected)
     {
         int mask = DefaultMask;
-        foreach (var name in selected ?? [])
+        foreach (var name in (selected ?? []).Distinct(StringComparer.Ordinal))
             if (Options.TryGetValue(name, out var bits)) mask ^= bits;
         return mask & 0x3FF;
     }

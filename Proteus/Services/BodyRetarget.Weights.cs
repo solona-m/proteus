@@ -72,10 +72,20 @@ internal static partial class BodyRetarget
     /// <param name="CrotchEased">Cloth vertices between the legs eased off them (see <see cref="EaseCrotch"/>).</param>
     /// <param name="CrotchVetoed">Pieces between the legs left on them, because they go on down a leg.</param>
     /// <param name="CrotchNotes">For the log: where the crotch is, and why each piece was left on the legs.</param>
+    /// <param name="BustMoves">The bust bones moved onto their twins (see <see cref="MoveLostBustBones"/>), forward and
+    /// reverse; null when none were.</param>
+    /// <param name="BustMoved">Points the bust pass moved.</param>
+    /// <param name="BustMovedRigKept">Of those, points of a slot that kept its rig.</param>
+    /// <param name="HeldOnLostBust">The parts the user held that still ride a bust bone the new body does not weight,
+    /// each named with those bones ("mt_c0201e6125_top_a.mtrl #2 (iv_c_mune_l)").</param>
+    /// <param name="UnmovedJMune"><c>j_mune</c> bones carried onto a YAS body that no old body weighted, so the reverse
+    /// move left them, with their point counts.</param>
     internal sealed record WeightPlan(
         IReadOnlyDictionary<int, (string Bone, float W)[]?[]> PerMesh, int Reweighted, int Trimmed,
         IReadOnlySet<string> BodyBones, IReadOnlyList<byte[]> Donors, int CrotchEased = 0, int CrotchVetoed = 0,
-        IReadOnlyList<string>? CrotchNotes = null)
+        IReadOnlyList<string>? CrotchNotes = null, IReadOnlyDictionary<string, string>? BustMoves = null,
+        int BustMoved = 0, int BustMovedRigKept = 0, IReadOnlyList<string>? HeldOnLostBust = null,
+        IReadOnlyList<(string Bone, int Points)>? UnmovedJMune = null)
     {
         public (string Bone, float W)[]?[]? For(int mesh) => PerMesh.TryGetValue(mesh, out var w) ? w : null;
     }
@@ -188,21 +198,41 @@ internal static partial class BodyRetarget
         int vc = model.Positions.Length / 3;
         var result = new (string Bone, float W)[]?[vc];
         int reweighted = 0, trimmed = 0;
+        // The user's own held parts, before the slots that kept their rig join them: the bust pass tells the two apart.
+        var userHeld = held;
         held = RigKept(model, targets, rigKept, held);
+        HashSet<int>? rigKeptOnly = ReferenceEquals(held, userHeld) || held == null ? null
+            : held.Where(v => userHeld == null || !userHeld.Contains(v)).ToHashSet();
+        // Why each vertex's weights stand where they stand, for the "weights-kept" trace (see KeptCode).
+        var keptCode = PushTrace.Value != null ? new float[vc] : null;
         var sides = GarmentSides(own, vc, bodyBones);
         var legFill = tuned.LegsForAll ? new (string Bone, float W)[]?[vc] : LegFill(own, vc, bodyBones);
 
         foreach (int v in ClothVertices(model))
         {
-            if (held != null && held.Contains(v)) continue;
+            if (held != null && held.Contains(v))
+            {
+                if (keptCode != null) keptCode[v] = userHeld != null && userHeld.Contains(v) ? KeptUserHeld : KeptRigKept;
+                continue;
+            }
             var p = new Vector3(model.Positions[v * 3], model.Positions[v * 3 + 1], model.Positions[v * 3 + 2]);
             var mine = Influences(own, v);
             int side = sides[v];
             var legs = legFill[v];
 
             // All the garment's own bones: untouched, and no body lookup needed.
-            if (mine.Where(i => !bodyBones.Contains(i.Bone)).Sum(i => i.W) >= 0.999f) continue;
-            if (Nearest(targets, p, side, out float far, legs) is not { } body || body.Length == 0) continue;
+            if (mine.Where(i => !bodyBones.Contains(i.Bone)).Sum(i => i.W) >= 0.999f)
+            {
+                if (keptCode != null) keptCode[v] = mine.Any(i => BustTwins.ContainsKey(i.Bone)) ? KeptBustAsOwn : KeptOwnOnly;
+                continue;
+            }
+            if (keptCode != null && mine.Any(i => BustTwins.ContainsKey(i.Bone) && !bodyBones.Contains(i.Bone)))
+                keptCode[v] = KeptBustAsOwn;
+            if (Nearest(targets, p, side, out float far, legs) is not { } body || body.Length == 0)
+            {
+                if (keptCode != null && keptCode[v] == 0) keptCode[v] = KeptNoNewBody;
+                continue;
+            }
             var was = new Vector3(wasAt[v * 3], wasAt[v * 3 + 1], wasAt[v * 3 + 2]);
             if (sources != null)
             {
@@ -238,7 +268,11 @@ internal static partial class BodyRetarget
                     {
                         oldBody = Nearest(sources, was, side, out oldFar, legs);
                     }
-                    if (oldBody is not { Length: > 0 }) continue;
+                    if (oldBody is not { Length: > 0 })
+                    {
+                        if (keptCode != null && keptCode[v] == 0) keptCode[v] = KeptNoOldBody;
+                        continue;
+                    }
                     far = MathF.Max(far, oldFar);
                     if (Change(mine, oldBody, body, bodyBones) is { Count: > 0 } changed) body = [.. changed];
                 }
@@ -247,8 +281,16 @@ internal static partial class BodyRetarget
             if (Combine(mine, body, bodyBones, out bool cut) is not { } combined) continue;
             // Faded toward the author's weights as the bodies get far — see WeightFull.
             float fade = Fade(far);
-            if (fade <= 0f) continue;
-            if (fade < 1f) combined = MeshMath.BlendWeights([.. mine], 1f - fade, combined, fade, [], 0f, MaxInfluences);
+            if (fade <= 0f)
+            {
+                if (keptCode != null && keptCode[v] == 0) keptCode[v] = KeptNoNewBody;
+                continue;
+            }
+            if (fade < 1f)
+            {
+                combined = MeshMath.BlendWeights([.. mine], 1f - fade, combined, fade, [], 0f, MaxInfluences);
+                if (keptCode != null && keptCode[v] == 0) keptCode[v] = KeptFaded;
+            }
             result[v] = combined;
             reweighted++;
             if (cut) trimmed++;
@@ -317,6 +359,23 @@ internal static partial class BodyRetarget
         // PinSharedSeam. Last, so nothing above carries the refit's weights back onto it.
         if (seamFade != null) FadeSeamWeights(own, result, seamFade, seams?.ClassOf);
 
+        // Skin and cloth on the same bust bones — see BodyRetarget.LostBones. Last of all, so nothing above can put a bone
+        // the new body does not weight back. What the old bodies weighted is read from their files and the garment's own
+        // skin directly: the readings above drop out whenever a correspondence or the authored garment does not line up.
+        BustPass? bust = null;
+        if (!tuned.NoLostBoneMoves)
+        {
+            var (oldWeighted, newWeighted) = BustBoneSets(pairs, targets.Select(t => t.Skin), model, own, before);
+            bust = MoveLostBustBones(model, own, result, userHeld, rigKeptOnly, oldWeighted, newWeighted);
+        }
+
+        if (keptCode != null)
+        {
+            for (int v = 0; v < vc; v++)
+                if (keptCode[v] == 0 && result[v] == null) keptCode[v] = KeptReverted;
+            PushTrace.Value!("weights-kept", keptCode);
+        }
+
         if (trace != null && seams != null)
         {
             var clamped = new float[vc];
@@ -351,9 +410,27 @@ internal static partial class BodyRetarget
             if (any) perMesh[span.Mesh] = local;
         }
 
+        IReadOnlyDictionary<string, string>? bustMoves = bust is { Map.Any: true }
+            ? bust.Map.Forward.Concat(bust.Map.Reverse).ToDictionary(m => m.Key, m => m.Value, StringComparer.Ordinal)
+            : null;
         return new WeightPlan(perMesh, reweighted, trimmed, bodyBones, pairs.Select(p => p.TargetModel!).ToList(),
-                              crotch?.Eased ?? 0, crotch?.Vetoed ?? 0, crotch?.Notes);
+                              crotch?.Eased ?? 0, crotch?.Vetoed ?? 0, crotch?.Notes, bustMoves, bust?.Moved ?? 0,
+                              bust?.MovedRigKept ?? 0, bust?.HeldOn is { Count: > 0 } h ? h : null,
+                              bust?.Unmoved is { Count: > 0 } u ? u : null);
     }
+
+    // The "weights-kept" trace: why a vertex's weights stand where the weight pass left them. 0 is rewritten.
+    internal const float KeptUserHeld = 1f;
+    internal const float KeptRigKept = 1.5f;
+    internal const float KeptOwnOnly = 2f;
+    internal const float KeptNoNewBody = 3f;
+    internal const float KeptNoOldBody = 4f;
+    internal const float KeptFaded = 5f;
+    /// <summary>No new weights at the end for any other reason: the passes afterwards (layers, seams, the seam pin) put the
+    /// author's weights back, or the body lookup gave nothing to combine.</summary>
+    internal const float KeptReverted = 7f;
+    /// <summary>Carries a bust bone neither body rigs, which the pass took for one of the garment's own.</summary>
+    internal const float KeptBustAsOwn = 8f;
 
     /// <summary>
     /// <paramref name="held"/>, plus every vertex whose nearest new body is a slot that kept its rig: within one body
@@ -1246,6 +1323,15 @@ internal static partial class BodyRetarget
     /// </summary>
     internal static bool IsBodyExtraMaterial(string material)
         => !SecondSkinWriter.IsBodySkinMaterial(material) && BodyExtra.IsMatch(material);
+
+    /// <summary>
+    /// The one reading of "the garment's own cloth" (#130): not body skin, and not any material of a body mod's family
+    /// (<c>mt_cNNNNbNNNN_…</c>: pubic hair, genitals, piercings, nails, toe and finger accents, a body mod's underwear).
+    /// The game's own smallclothes (<c>mt_cNNNNe0000_…</c>) are equipment-named, so they are cloth. The featureless
+    /// bulge reads "cloth only" the same way (<c>Covers</c>), and <c>GarmentGenitals</c> finds genitals by this family.
+    /// </summary>
+    internal static bool IsGarmentClothMaterial(string material)
+        => !SecondSkinWriter.IsBodySkinMaterial(material) && !BodyModMaterial.IsMatch(material);
 
     private static readonly Regex BodyExtra = new(@"(^|/)mt_c\d{4}b\d{4}_.*(pierc|pube)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);

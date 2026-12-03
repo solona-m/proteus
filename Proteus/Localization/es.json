@@ -3075,6 +3075,10 @@
     "message": "Deshaz primero {0}: cambió el mismo modelo después, así que deshacer esto ahora también lo desharía.",
     "description": ""
   },
+  "ModelBackups.InTurns.Fmt": {
+    "message": "{0} y esto cambiaron {1} por turnos, así que ninguno puede deshacerse por separado sin deshacer también parte del otro. No se ha cambiado nada. Como referencia, el archivo tal como estaba antes de ambos se conserva en {2}.",
+    "description": ""
+  },
   "Parts.Selected.Fmt": {
     "message": "{0} pieza(s) marcada(s)",
     "description": ""
@@ -4001,6 +4005,34 @@
   },
   "Parts.Retarget.SwapSkin.Tip": {
     "message": "Activado: sustituye la piel de la prenda por la del cuerpo nuevo.\nDesactivado: redimensiona la piel propia de la prenda, conservando su forma (push-up, Skindenting).",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.Swapped.Fmt": {
+    "message": "Ajustado a {0}, la versión YAS de {1}: «Usar la versión YAS de un cuerpo cuando la tenga» está marcado.",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.WornDiffers.Fmt": {
+    "message": "Llevas {0}; ajustado a {1}, la versión YAS de la talla elegida, porque «Usar la versión YAS de un cuerpo cuando la tenga» está marcado.",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.Available.Fmt": {
+    "message": "Esta pieza está pesada para YAS y {0} no. {1} es su versión YAS: marca la casilla para ajustarla a ella.",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.None.Fmt": {
+    "message": "Esta pieza está pesada para YAS y {0} no, y {0} no tiene versión YAS en este mod de cuerpo: la tela del busto pasa a los huesos del busto normales.",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.PlainOnYas.Fmt": {
+    "message": "Esta pieza no está pesada para YAS y {0} sí: la tela del busto pasa a sus huesos del busto YAS.",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.Ambiguous.Fmt": {
+    "message": "{0} tiene más de una versión YAS en este mod de cuerpo ({1}): ajustado a {0} tal como se eligió. Elige una de ellas para usarla.",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.Looking": {
+    "message": "Buscando una versión YAS…",
     "description": ""
   },
   "Parts.Retarget.CutHidden": {
@@ -5364,7 +5396,7 @@
     "description": ""
   },
   "SizeSet.Yas.Tip": {
-    "message": "Rue, YAB y Tre tienen versiones para Yet Another Skeleton. Neolithe y Bibo no, y conservan sus tallas normales. Una pieza que ya está pesada para YAS siempre recibe tallas YAS.",
+    "message": "Rue, YAB y Tre tienen versiones para Yet Another Skeleton. Neolithe y Bibo no, y conservan sus tallas normales. Aquí, una pieza que ya está pesada para YAS siempre recibe tallas YAS. En el ajuste de una sola pieza de arriba, una talla elegida de un mod de cuerpo que tiene una versión YAS de ella en el mismo mod de cuerpo (las tallas Yiggle de LavaBod+) se ajusta a esa versión.",
     "description": ""
   },
   "SizeSet.Ends": {
@@ -6189,6 +6221,10 @@
   },
   "Settings.GearShaders.RowMatcapLater.Fmt": {
     "message": "Del material mejorado de {0} se recortó un matcap de fila, y {1} cambió {2} después de ese matcap. Deshaz primero {1}, después el matcap y después esto.",
+    "description": ""
+  },
+  "Settings.GearShaders.RowMatcapInTurns.Fmt": {
+    "message": "Del material mejorado de {0} se recortó un matcap de fila, y {1} y ese matcap cambiaron {2} por turnos, así que ninguno puede deshacerse por separado y esto se queda como está. Como referencia, el modelo tal como estaba antes de ambos se conserva en {3}.",
     "description": ""
   },
   "Settings.GearShaders.Busy": {

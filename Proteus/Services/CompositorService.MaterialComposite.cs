@@ -721,7 +721,7 @@ public partial class CompositorService
                     {
                         var srcSpace = srcType;
                         return run.compositor.textureLoader.GetOrDerive(overlayPath,
-                            $"gen2<{srcSpace}|{(filter == ResampleFilter.Nearest ? "n" : "a")}", w, h, () =>
+                            $"gen2<{srcSpace}|{TextureLoader.FilterKey(filter)}", w, h, () =>
                             {
                                 var native = run.compositor.textureLoader.LoadPngAsRgba(overlayPath, 4096, 4096, filter);
                                 if (native == null) return null;
@@ -895,7 +895,7 @@ public partial class CompositorService
                     }
                     gSrc = SourceHere(gd, gSrc);
                     var dp = Path.Combine(gEntry.SidecarRoot, gd.Diffuse);
-                    var img = LoadRemapped(dp, w, h, gSrc);
+                    var img = LoadRemapped(dp, w, h, gSrc, ResampleFilter.AlphaWeighted);
                     if (img == null) continue;
 
                     // A print has no silhouette of its own (it borrows the fabric's), so its rows are masked out rather than traced.
@@ -1038,23 +1038,34 @@ public partial class CompositorService
                     => compositor.textureLoader.GetOrDerive(path, key, w, h, make);
             }
 
+            /// <summary>Whether overlay <paramref name="d"/>'s stored normal has transparency of its own, so its relief follows
+            /// its own alpha rather than the diffuse's. Read off the file, never the remapped buffer: a cross-UV remap leaves
+            /// alpha 0 outside its islands and would flip every remapped opaque normal. Null (no normal, or unreadable) is
+            /// "unknown": the legacy gate applies, and nothing may report the normal as opaque.</summary>
+            internal bool? NormalOwnAlpha(OverlayEntry e, OverlayDescriptor d)
+                => d.Normal == null ? null : run.compositor.textureLoader.HasOwnAlpha(Path.Combine(e.SidecarRoot, d.Normal));
+
+            /// <summary><see cref="NormalOwnAlpha"/> as a decision: only a known own alpha switches the gate.</summary>
+            internal bool NormalHasOwnAlpha(OverlayEntry e, OverlayDescriptor d) => NormalOwnAlpha(e, d) == true;
+
             // One overlay's effective coverage: art alpha, then the Masks group, then opacity (same rules as CovAt).
-            private byte[]? CoverageOf(OverlayEntry e, ResolvedOverlay o, int tw, int th)
+            // normalSeed: seed from the normal's own alpha even when there is a diffuse (a normal with alpha of its own).
+            private byte[]? CoverageOf(OverlayEntry e, ResolvedOverlay o, int tw, int th, bool normalSeed = false)
             {
                 var d = o.Descriptor;
                 var srcT = SrcTypeOf(d);
                 byte[]? cov = null;
 
-                if (d.Diffuse != null)
+                if (d.Diffuse != null && !normalSeed)
                 {
                     var p = Path.Combine(e.SidecarRoot, d.Diffuse);
-                    cov = LoadRemapped(p, tw, th, srcT);
+                    cov = LoadRemapped(p, tw, th, srcT, ResampleFilter.AlphaWeighted);
                 }
                 else if (d.Normal != null)
                 {
                     // Alpha, not blue: on skin.shpk blue is skin-colour influence, never where the overlay is.
                     var p = Path.Combine(e.SidecarRoot, d.Normal);
-                    var n = LoadRemapped(p, tw, th, srcT);
+                    var n = LoadRemapped(p, tw, th, srcT, ResampleFilter.AlphaWeighted);
                     if (n != null)
                     {
                         cov = new byte[n.Length];
@@ -1064,7 +1075,7 @@ public partial class CompositorService
                 else if (d.Mask != null)
                 {
                     var p = Path.Combine(e.SidecarRoot, d.Mask);
-                    cov = LoadRemapped(p, tw, th, srcT);
+                    cov = LoadRemapped(p, tw, th, srcT, ResampleFilter.AlphaWeighted);
                 }
                 if (cov == null) return null;
 
@@ -1098,16 +1109,35 @@ public partial class CompositorService
 
             // What one overlay claims in `ch` from the overlays beneath it: its coverage, except that a Compound normal-only
             // overlay claims the normal channel only where it has relief (OverlayBlend.ReliefPresence). Replace mode overwrites
-            // by design, and an overlay with a diffuse is a surface whose silhouette hides the relief under it.
+            // by design, and an overlay with a diffuse is a surface whose silhouette hides the relief under it. A diffuse
+            // whose normal has alpha of its own lays relief down by that alpha, so in the normal channel it claims its
+            // silhouette and, united with it, the claim the same normal would make alone.
             private byte[]? ClaimCoverageOf(OverlayEntry e, ResolvedOverlay o, int tw, int th, OverlayChannel ch)
             {
                 var cov = CoverageOf(e, o, tw, th);
                 var d = o.Descriptor;
-                if (cov == null || ch != OverlayChannel.Normal || d.Diffuse != null || d.Normal == null
-                    || d.NormalMode != NormalMode.Compound)
-                    return cov;
+                if (cov == null || ch != OverlayChannel.Normal || d.Normal == null) return cov;
 
-                var n = LoadRemapped(Path.Combine(e.SidecarRoot, d.Normal), tw, th, SrcTypeOf(d));
+                if (d.Diffuse != null)
+                {
+                    if (!NormalHasOwnAlpha(e, d)) return cov;
+                    var tOwn = PhaseCounter.Begin();
+                    try
+                    {
+                        var own = CoverageOf(e, o, tw, th, normalSeed: true);
+                        if (own == null) return cov;
+                        if (d.NormalMode == NormalMode.Compound)
+                        {
+                            var rn = LoadRemapped(Path.Combine(e.SidecarRoot, d.Normal), tw, th, SrcTypeOf(d), ResampleFilter.AlphaWeighted);
+                            if (rn != null) own = ScaleAlphaByPlane(own, ReliefPresence(rn, tw, th));
+                        }
+                        return UnionAlpha(cov, own);
+                    }
+                    finally { run.compositor.blendOwnClaimStats.Stop(tOwn); }
+                }
+
+                if (d.NormalMode != NormalMode.Compound) return cov;
+                var n = LoadRemapped(Path.Combine(e.SidecarRoot, d.Normal), tw, th, SrcTypeOf(d), ResampleFilter.AlphaWeighted);
                 return n == null ? cov : ScaleAlphaByPlane(cov, ReliefPresence(n, tw, th));
             }
 
@@ -1176,8 +1206,8 @@ public partial class CompositorService
                 {
                     var pd = pairs[k].Overlay.Descriptor;
                     var root = pairs[k].Entry.SidecarRoot;
-                    if (pd.Diffuse != null && wD > 0) run.WarmBg(Path.Combine(root, pd.Diffuse), wD, hD);
-                    if (pd.Normal  != null && wN > 0) run.WarmBg(Path.Combine(root, pd.Normal),  wN, hN);
+                    if (pd.Diffuse != null && wD > 0) run.WarmBg(Path.Combine(root, pd.Diffuse), wD, hD, ResampleFilter.AlphaWeighted);
+                    if (pd.Normal  != null && wN > 0) run.WarmBg(Path.Combine(root, pd.Normal),  wN, hN, ResampleFilter.AlphaWeighted);
                     // The colour-row index map, decoded once per overlay.
                     if (pd.Index   != null && wD > 0) run.WarmBg(Path.Combine(root, pd.Index),   wD, hD,
                                                             ResampleFilter.Nearest);

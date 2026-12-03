@@ -15,7 +15,8 @@ public static class ContentSlot
     /// <summary>
     /// One equipment or accessory slot: the suffix a model path ends with, the label a person reads, and the
     /// <c>EquipSlotCategory</c> row that names it in the game's <c>Item</c> sheet. Both ring suffixes share 12
-    /// (RFinger), matching <see cref="InvisibleRing.CarrierSlots"/>.
+    /// (RFinger). Every <see cref="InvisibleRing.CarrierSlots"/> row (the earring included) agrees with these suffixes,
+    /// categories and <c>EquipSlotForLabel</c> names.
     /// </summary>
     public readonly record struct Slot(string Suffix, string Label, int Category);
 

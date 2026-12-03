@@ -136,6 +136,26 @@ internal static class AutoRefitDecisions
     internal static bool Proceed(Confidence confidence)
         => confidence is Confidence.Exact or Confidence.Likely or Confidence.Guess;
 
+    /// <summary>
+    /// Whether the reading from before the whole read (<paramref name="earlier"/>) stands in place of the one after it
+    /// (<paramref name="now"/>): a whole read must never turn a reading that can be refitted from unattended into one that
+    /// can't, where the two tie. With "fix pubes" (a one-size copy of a Bibo+ legs size) installed, Geometric's Small skirt
+    /// shares 60.4% with it and 60.3% with Bibo+ read whole; <see cref="Prefer"/> gives that tie to the larger pack, and
+    /// Bibo+ ranks its Type A/B/C Small sizes Ambiguous — too close for the garment to tell apart — where builds before
+    /// the whole read refitted it from the copy at Guess. That Guess is no better evidence: a one-size mod has no
+    /// runner-up, so it ranks at least Guess whenever its file reads and at least <see cref="BodySizeMatch.MinEvidence"/>
+    /// garment points touch it (else TooLittle, or Ambiguous through a cloth reading or an unreadable file). Kept anyway,
+    /// as every earlier build did, over a refusal.
+    /// <para/>
+    /// Only inside the tie band: the earlier mod's share in the new reading's family (<paramref name="earlierShareInNow"/>,
+    /// null when not in it) must be within <see cref="TieMargin"/> of that family's best (<paramref name="bestInNow"/>).
+    /// Outside it the whole read showed the earlier mod sharing clearly less, and the refusal stands.
+    /// </summary>
+    internal static bool KeepEarlier(Pick? now, Pick? earlier, float? earlierShareInNow, float bestInNow)
+        => earlier != null && Proceed(earlier.Confidence)
+           && (now == null || (!Proceed(now.Confidence) && !string.Equals(now.Dir, earlier.Dir, StringComparison.OrdinalIgnoreCase)))
+           && earlierShareInNow is { } share && share >= bestInNow - TieMargin - 1e-6f;
+
     /// <summary>The less sure of two readings: Exact, then Likely, Guess, Ambiguous, and no evidence below all of them.</summary>
     internal static Confidence Lower(Confidence a, Confidence b) => Rank(a) >= Rank(b) ? a : b;
 
@@ -392,16 +412,80 @@ internal static class AutoRefitDecisions
         return sampled.Where(m => m.Share >= best - FamilyMargin).Select(m => m.Dir).ToList();
     }
 
+    /// <summary>A body mod to read every size of (<see cref="ReadWhole"/>); its share also stands for each fork.</summary>
+    internal sealed record WholeRead(string Dir, IReadOnlyList<string> Forks);
+
+    /// <summary>
+    /// Which sampled mods to read every size of before the family is formed (#143): those a mod read whole clearly
+    /// out-shares. Three samples of Neolithe's 114 chests shared 61.2% with Slay Ride's top, while ProteusDress — a
+    /// one-size copy of Neolithe's SFW smallclothes body — was read whole and shared 97.8%, so Neolithe never entered the
+    /// family and the copy was taken for the body the top was made on (its own Almond XS shares 100%).
+    /// <para/>
+    /// A leader is a mod every size of which was sampled: never the game's body (one size per race: every game garment
+    /// would trigger, and its reading is exact already). It must share at least <see cref="WeakShare"/> (so the best
+    /// share after the read stays non-weak and nearness is reached exactly as before), more than <see cref="TieMargin"/>
+    /// above every partly-sampled mod, and — when the game's body is in the search order — more than the tie margin above
+    /// it: a copy that only ties the game's own body proves no sampling miss. A tie between a copy and its pack goes to
+    /// <see cref="Prefer"/> as before; triggering on ties would read Neolithe whole for every Neolithe garment.
+    /// <para/>
+    /// Read whole: every partly-sampled mod whose samples share at least <paramref name="floor"/> — by default
+    /// <see cref="WeakShare"/> (25%): with a lower floor Geometric's skirts read Tre (16.9% sampled) and lithe (6.9%) whole
+    /// for nothing, changing no answer — one member per step-1 geometry
+    /// key (forks: the preferred, then the switched-on, then the first given); groups in the order <see cref="Prefer"/>
+    /// ranks their read member — preferred, switched on, larger pack, first given — so a caller stopping at a 100% share
+    /// never loses a tie to a pack it did not read. Empty when nothing leads.
+    /// </summary>
+    internal static List<WholeRead> ReadWhole(IReadOnlyList<ModShare> sampled, IReadOnlyDictionary<string, string> geometry,
+                                              float floor = WeakShare, int samples = Samples)
+    {
+        var leaders = sampled.Where(m => m.Sizes <= samples
+                                         && !string.Equals(m.Dir, VanillaBodyCatalog.Key, StringComparison.OrdinalIgnoreCase))
+                             .ToList();
+        var partial = sampled.Where(m => m.Sizes > samples).ToList();
+        if (leaders.Count == 0 || partial.Count == 0) return [];
+        float lead = leaders.Max(m => m.Share);
+        // "At most the tie margin above" is inclusive: 1e-6 absorbs float rounding at the boundary (0.612 + 0.02).
+        if (lead < WeakShare || lead <= partial.Max(m => m.Share) + TieMargin + 1e-6f) return [];
+        foreach (var m in sampled)
+            if (string.Equals(m.Dir, VanillaBodyCatalog.Key, StringComparison.OrdinalIgnoreCase) && lead <= m.Share + TieMargin + 1e-6f)
+                return [];
+
+        // Groups in the order Prefer ranks their read member (preferred, switched on, larger pack, first given): the caller
+        // stops once one shares 100%, and anything still unread would have lost a tie to it, so the answer is unchanged.
+        return partial.Where(m => m.Share >= floor)
+                      .Select((m, i) => (m, i))
+                      .GroupBy(x => geometry.TryGetValue(x.m.Dir, out var g) ? g : "\0" + x.m.Dir, StringComparer.Ordinal)
+                      .Select(g => (g, first: g.Min(x => x.i),
+                                    read: g.OrderByDescending(x => x.m.Preferred).ThenByDescending(x => x.m.Enabled)
+                                           .ThenBy(x => x.i).First()))
+                      // The last tie by the group's FIRST member: step 2 keeps one member per fork group where its first
+                      // member stood, and Prefer's last tie-break is that position.
+                      .OrderByDescending(x => x.read.m.Preferred).ThenByDescending(x => x.read.m.Enabled)
+                      .ThenByDescending(x => x.read.m.Sizes).ThenBy(x => x.first)
+                      .Select(x => new WholeRead(x.read.m.Dir, x.g.Select(y => y.m.Dir)
+                                                               .Where(d => !string.Equals(d, x.read.m.Dir, StringComparison.OrdinalIgnoreCase))
+                                                               .ToList()))
+                      .ToList();
+    }
+
     /// <summary>
     /// The one mod to rank the garment's sizes in, from each family mod's best share over every size: the highest, and
     /// among those within <see cref="TieMargin"/> of it, the preferred body, then one switched on, then the larger pack.
     /// </summary>
-    internal static string? Choose(IReadOnlyList<ModShare> full)
+    internal static string? Choose(IReadOnlyList<ModShare> full) => Choose(full, out _);
+
+    /// <inheritdoc cref="Choose(IReadOnlyList{ModShare})"/>
+    /// <param name="decidedBy">What decided: "share" when one mod alone is in the tie band, else the rule that broke the
+    /// tie — "preferred", "switched on", "larger pack" or "order".</param>
+    internal static string? Choose(IReadOnlyList<ModShare> full, out string decidedBy)
     {
+        decidedBy = "share";
         if (full.Count == 0) return null;
         float best = full.Max(m => m.Share);
         if (best < MinShared) return null;
-        return Prefer(full.Select((m, i) => (m.Dir, m.Preferred, m.Enabled, m.Sizes, i, m.Share >= best - TieMargin)));
+        var (dir, rule) = Prefer(full.Select((m, i) => (m.Dir, m.Preferred, m.Enabled, m.Sizes, i, m.Share >= best - TieMargin)));
+        decidedBy = rule;
+        return dir;
     }
 
     /// <summary>
@@ -414,13 +498,23 @@ internal static class AutoRefitDecisions
     /// skin with both switched on still goes to the larger pack (Rue+ against "Elegy - Sylvie Bra &amp; Panties"), and in
     /// either reading so does a tie between two mods the table does not resolve to.
     /// </summary>
-    private static string Prefer(IEnumerable<(string Dir, bool Preferred, bool Enabled, int Sizes, int Index, bool Equal)> all)
-        => all.Where(x => x.Equal)
-              .OrderByDescending(x => x.Preferred)
-              .ThenByDescending(x => x.Enabled)
-              .ThenByDescending(x => x.Sizes)
-              .ThenBy(x => x.Index)
-              .First().Dir;
+    private static (string Dir, string Rule) Prefer(IEnumerable<(string Dir, bool Preferred, bool Enabled, int Sizes, int Index, bool Equal)> all)
+    {
+        var band = all.Where(x => x.Equal).ToList();
+        var ranked = band.OrderByDescending(x => x.Preferred)
+                         .ThenByDescending(x => x.Enabled)
+                         .ThenByDescending(x => x.Sizes)
+                         .ThenBy(x => x.Index)
+                         .ToList();
+        if (ranked.Count == 1) return (ranked[0].Dir, "share");
+        // The first rule on which the winner differs from the runner-up decided.
+        var (w, r) = (ranked[0], ranked[1]);
+        string rule = w.Preferred != r.Preferred ? "preferred"
+                    : w.Enabled != r.Enabled ? "switched on"
+                    : w.Sizes != r.Sizes ? "larger pack"
+                    : "order";
+        return (w.Dir, rule);
+    }
 
     // ── when no body matches exactly ─────────────────────────────────────────
     //
@@ -526,7 +620,7 @@ internal static class AutoRefitDecisions
         if (best > NearMax) return NearVerdict.NoneClose;
         float runnerUp = full.Where(m => !SameBody(m)).Select(m => m.Distance).DefaultIfEmpty(float.MaxValue).Min();
         if (best > runnerUp * NearClearRatio) return NearVerdict.Unclear;
-        chosen = Prefer(full.Select((m, i) => (m.Dir, m.Preferred, m.Enabled, m.Sizes, i, SameBody(m))));
+        chosen = Prefer(full.Select((m, i) => (m.Dir, m.Preferred, m.Enabled, m.Sizes, i, SameBody(m)))).Dir;
         return NearVerdict.Chosen;
     }
 
@@ -606,6 +700,68 @@ internal static class AutoRefitDecisions
         public string Key => GamePath.ToLowerInvariant() + "|" + (ModDir ?? "").ToLowerInvariant();
     }
 
+    /// <summary>
+    /// A forced remake of a worn own refit (#122), traced back by <see cref="OwnRefitSource"/>: the refit's file and
+    /// option, its group and whose, the author's option it was cut from (if known) and what to tick in its place on a
+    /// switch-back.
+    /// </summary>
+    internal sealed record Remake(string OwnRel, string Group, string OwnOption, string? AuthorOption, bool AuthorGroup,
+                                  IReadOnlyList<string> BackTo)
+    {
+        internal static Remake From(OwnRefitSource.Source s, string ownRel)
+            => new(ownRel, s.Group, s.OwnOption, s.AuthorOption, s.AuthorGroup, s.BackTo);
+    }
+
+    /// <summary>
+    /// The remake a piece's job keeps once its file is read again (#122): only while it goes on (<see cref="Reread.Proceed"/>)
+    /// and the slot still draws the refit being remade. Retargeted, or found drawing the author's file itself, it is a
+    /// plain forced refit of what is drawn — a remake there would switch back the player's own pick.
+    /// </summary>
+    internal static Remake? RemakeAfterReread(Remake? remake, Reread reread, Worn now)
+        => remake != null && reread == Reread.Proceed && now.Rel != null
+           && RefitCore.Normal(now.Rel) == RefitCore.Normal(remake.OwnRel)
+            ? remake : null;
+
+    /// <summary>One group to switch back on a remake: what to tick there in place of <paramref name="CutFrom"/>.</summary>
+    internal readonly record struct SwitchBack(string Group, IReadOnlyList<string> Options, string? CutFrom);
+
+    /// <summary>
+    /// The groups a remake switches back when the author's garment needs no refit (#122): the refit's group to its
+    /// <see cref="Remake.BackTo"/> ("Original" only in Proteus's own group); or, with the author's size for the body
+    /// known, that size — in the refit's group, or in its own group with the refit's group switched back too.
+    /// </summary>
+    internal static IReadOnlyList<SwitchBack> SwitchBacks(Remake remake, (string Group, string Option, string? WornOption)? authorSize = null)
+    {
+        if (authorSize is not { } a) return [new SwitchBack(remake.Group, remake.BackTo, remake.OwnOption)];
+        if (string.Equals(a.Group, remake.Group, StringComparison.OrdinalIgnoreCase))
+            return [new SwitchBack(remake.Group, [a.Option], remake.OwnOption)];
+        return [new SwitchBack(a.Group, [a.Option], a.WornOption), new SwitchBack(remake.Group, remake.BackTo, remake.OwnOption)];
+    }
+
+    /// <summary>
+    /// The mods' settings as if the remake's group were switched back (#122): where <paramref name="dir"/>'s selection in
+    /// the refit's group holds the refit option, a copy with it replaced by <see cref="Remake.BackTo"/> (others kept,
+    /// none twice). Replace-only: unchanged when the refit isn't ticked there, or the mod or group is absent. Null in,
+    /// null out; the input is never changed.
+    /// </summary>
+    internal static IReadOnlyDictionary<string, Proteus.Interop.PenumbraBridge.ModSettingsSnapshot>? AsSwitchedBack(
+        IReadOnlyDictionary<string, Proteus.Interop.PenumbraBridge.ModSettingsSnapshot>? settings, string dir, Remake remake)
+    {
+        if (settings == null || !settings.TryGetValue(dir, out var mod)
+            || mod.Options.FirstOrDefault(kv => string.Equals(kv.Key, remake.Group, StringComparison.OrdinalIgnoreCase)) is not
+               { Key: not null } group
+            || !group.Value.Contains(remake.OwnOption, StringComparer.OrdinalIgnoreCase))
+            return settings;
+        var selection = group.Value.Where(o => !string.Equals(o, remake.OwnOption, StringComparison.OrdinalIgnoreCase))
+                                   .Concat(remake.BackTo).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var options = new Dictionary<string, List<string>>(mod.Options, StringComparer.OrdinalIgnoreCase) { [group.Key] = selection };
+        var copy = new Dictionary<string, Proteus.Interop.PenumbraBridge.ModSettingsSnapshot>(settings, StringComparer.OrdinalIgnoreCase)
+        {
+            [dir] = mod with { Options = options },
+        };
+        return copy;
+    }
+
     /// <summary>What a queued piece's job does once the file is read again as it starts (see <see cref="Reresolved"/>).</summary>
     internal enum Reread
     {
@@ -627,9 +783,15 @@ internal static class AutoRefitDecisions
     /// queued by one look at everything worn, and the chest's job may have switched the group the legs are drawn from
     /// since — a legs job working on the file it was queued with would cut its refit from an option no longer on.
     /// </summary>
-    internal static Reread Reresolved(Worn queued, Worn now)
+    internal static Reread Reresolved(Worn queued, Worn now) => Reresolved(queued, now, null);
+
+    /// <inheritdoc cref="Reresolved(Worn, Worn)"/>
+    /// <param name="remaking">A forced remake's own refit file (#122): still drawn, the job goes on — the refit it was
+    /// queued to replace, not someone else's refit.</param>
+    internal static Reread Reresolved(Worn queued, Worn now, string? remaking)
     {
         if (!string.Equals(queued.ModDir ?? "", now.ModDir ?? "", StringComparison.OrdinalIgnoreCase)) return Reread.Abandon;
+        if (remaking != null && now.Rel != null && RefitCore.Normal(now.Rel) == RefitCore.Normal(remaking)) return Reread.Proceed;
         if (RefitCore.Normal(queued.Rel ?? "") == RefitCore.Normal(now.Rel ?? "")) return Reread.Proceed;
         if (now.ModDir == null || now.Rel == null) return Reread.Abandon;
         return RefitCore.Normal(now.Rel).StartsWith(RefitCore.Normal(BodyRetargetWriter.Subfolder) + "/", StringComparison.Ordinal)
@@ -726,6 +888,75 @@ internal static class AutoRefitDecisions
 
         /// <summary>The game's own accessory: jewellery, never a garment, whatever the switch for the game's gear.</summary>
         GameAccessory,
+
+        /// <summary>Drawn from the Studio's live preview (#100): it stands in for the mod's own file and comes down again,
+        /// so the piece is left until it does.</summary>
+        Previewed,
+
+        /// <summary>A shoe, glove or accessory whose chest or legs piece is drawn from the Studio's live preview: it is
+        /// sized or kept outside that piece, so it waits until the preview comes down.</summary>
+        PartnerPreviewed,
+    }
+
+    /// <summary>Whether a slot resolves to a Studio live-preview file. Null — the game's own gear — never asks, so a
+    /// predicate that throws on null (<c>PathKey</c>) is never reached.</summary>
+    internal static bool DrawnFromPreview(string? resolved, Func<string, bool> isPreview)
+        => resolved != null && isPreview(resolved);
+
+    /// <summary>The slots drawn from a Studio live-preview file.</summary>
+    internal static HashSet<string> PreviewedSlots(IEnumerable<(string Slot, string? Resolved)> resolved, Func<string, bool> isPreview)
+        => resolved.Where(r => DrawnFromPreview(r.Resolved, isPreview)).Select(r => r.Slot).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>Whether a shoe, glove or accessory waits for its chest or legs piece, drawn from a live preview: it is
+    /// sized off, or kept outside, what that piece draws, and the preview is not what it will draw.</summary>
+    internal static bool WaitsForPartner(string slot, IReadOnlySet<string> previewed)
+        => (IsAccessory(slot) || slot is "_glv" or "_sho") && (previewed.Contains("_top") || previewed.Contains("_dwn"));
+
+    /// <param name="Look">The look to keep: previewed slots as the last look saw them, or left out.</param>
+    /// <param name="Changed">The slots to walk.</param>
+    /// <param name="NoteOnly">Slots first seen behind a preview, by the game path seen: their first real reading is
+    /// noted, not refitted.</param>
+    /// <param name="Previewed">Every previewed slot read, sorted.</param>
+    /// <param name="Deferred">Changed dependents left for once their partner's preview is down.</param>
+    internal sealed record PreviewStepResult(Dictionary<string, Worn> Look, List<string> Changed,
+                                             Dictionary<string, string> NoteOnly, List<string> Previewed, List<string> Deferred);
+
+    /// <summary>
+    /// One walk's look through the Studio's live previews (#100). A preview stands in for the mod's own file and comes
+    /// down again, so neither putting it up nor taking it down is a change: a previewed slot keeps the last look's piece,
+    /// or is left out of the look if the last look never saw it. A slot first seen behind a preview at a first look is
+    /// noted by its game path, and its first real reading with that game path is noted, not refitted, as a first look
+    /// does; another item there counts. A refittable (<paramref name="mayRefit"/>) shoe, glove or accessory that changed
+    /// while its chest or legs piece is previewed waits, left out of the look so it counts once the preview is down.
+    /// </summary>
+    internal static PreviewStepResult PreviewStep(IReadOnlyDictionary<string, Worn>? before, IReadOnlyDictionary<string, Worn> read,
+                                                  IReadOnlySet<string> previewed, IReadOnlyDictionary<string, string> noteOnly,
+                                                  bool all, Func<string, bool> mayRefit)
+    {
+        bool first = before == null;
+        var note = first
+            ? new Dictionary<string, string>(StringComparer.Ordinal)
+            : noteOnly.Where(kv => read.ContainsKey(kv.Key) || previewed.Contains(kv.Key))
+                      .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
+        var look = new Dictionary<string, Worn>(StringComparer.Ordinal);
+        foreach (var (slot, worn) in read)
+        {
+            if (!previewed.Contains(slot)) { look[slot] = worn; continue; }
+            if (before != null && before.TryGetValue(slot, out var was)) look[slot] = was;
+            else if (first) note[slot] = worn.GamePath;
+        }
+        var noted = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var slot in look.Keys.Where(s => !previewed.Contains(s) && note.ContainsKey(s)).ToList())
+        {
+            if (string.Equals(note[slot], look[slot].GamePath, StringComparison.OrdinalIgnoreCase)) noted.Add(slot);
+            note.Remove(slot);
+        }
+        var changed = all ? look.Keys.Where(s => !previewed.Contains(s)).ToList()
+                          : Changed(before, look).Where(s => !noted.Contains(s)).ToList();
+        var deferred = changed.Where(s => WaitsForPartner(s, previewed) && mayRefit(s)).ToList();
+        foreach (var s in deferred) { changed.Remove(s); look.Remove(s); }
+        return new PreviewStepResult(look, changed, note,
+                                     read.Keys.Where(previewed.Contains).Order(StringComparer.Ordinal).ToList(), deferred);
     }
 
     /// <summary>Whether a newly worn piece in <paramref name="slot"/> may be refitted: as any piece, but the game's own

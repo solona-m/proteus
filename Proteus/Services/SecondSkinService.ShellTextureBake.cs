@@ -246,7 +246,9 @@ public sealed partial class SecondSkinService
                     try { mtrl = GearMaterialWriter.Build(template, texPaths, BuildRows(ov.ColorTableRows, isMaskShell: isMaskShell, neutralWhenEmpty: true), scroll, build.service.config.GearCutoutAlpha, linearizeDiffuse: isMaskShell, showBackfaces: spanning); }
                     catch (Exception ex) { build.service.log.Error(ex, "[Proteus] second skin: material build failed for {0}", shader); continue; }
 
-                    var matDisk = Path.Combine(build.materialsDir, $"ss_{diskChar}.mtrl");
+                    // Content-addressed by its own bytes (Penumbra re-identifies a material on every reload; models and
+                    // textures, cached by disk path, are what the names protect).
+                    var matDisk = Path.Combine(build.materialsDir, ShellOutputNames.Material(diskChar, ShellOutputNames.ContentHash(mtrl)));
                     try { build.shellChanged |= WriteIfChanged(matDisk, mtrl); }
                     catch (OutputWriteException ex)
                     {
@@ -260,12 +262,13 @@ public sealed partial class SecondSkinService
                     var shellKey = (entry.ModDirectory, ov.OptionGroup, ov.Option);
                     if (!build.shellMaterials.TryGetValue(shellKey, out var shellList))
                         build.shellMaterials[shellKey] = shellList = new List<string>();
-                    shellList.Add($"ss_{diskChar}.mtrl");
+                    shellList.Add(Path.GetFileName(matDisk));
 
+                    // Keyed by stem (ss_{letter}): the material's name changes with every colour edit, its stem does not.
                     if (BuildLightProfile(ov.ColorTableRows, isMaskShell, layerSurf.Key.Kind,
                             isScroll: string.Equals(shader, RenderModeInference.GlowShader,
                                                     StringComparison.OrdinalIgnoreCase)) is { } lightProfile)
-                        build.shellLight[$"ss_{diskChar}.mtrl"] = lightProfile;
+                        build.shellLight[$"ss_{diskChar}"] = lightProfile;
 
                     build.perHostLayers[hIdx].Add(new SecondSkinLayer
                     {

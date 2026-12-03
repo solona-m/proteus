@@ -263,6 +263,10 @@ public sealed partial class SecondSkinService
     private string? lastFacewearHoldLog, lastFacewearDisplacedLog, lastFacewearGuardLog, lastFacewearUnbuiltLog,
                     lastFacewearRestWaitLog;
 
+    /// <summary>The last "the hat hides earrings, no earring host" line, so it logs once per change.</summary>
+    private string? lastEarringHiddenLog;
+    private string? lastAccessoryHiddenLog;
+
     /// <summary>Store <paramref name="outcome"/> for <paramref name="hostKey"/>; true when it differs from the last one.</summary>
     internal static bool OutcomeChanged(Dictionary<string, string> byHost, object gate, string hostKey, string outcome)
     {
@@ -353,8 +357,8 @@ public sealed partial class SecondSkinService
         // Mod directory → the content materials (mod-relative) that back at least one DRAWN mesh this composite: what
         // the colour editor offers a grid for. Drawn, not declared, and not "placed on a host".
         Dictionary<string, HashSet<string>> ContentMaterials,
-        // Shell material disk leaf (ss_{letter}.mtrl) → what its rows want from the scene light. Only materials that ask
-        // for something appear.
+        // Shell stem (ss_{letter}; the disk leaf's hash changes with every edit) → what its rows want from the scene
+        // light. Only materials that ask for something appear.
         Dictionary<string, ShellLightProfile> ShellLight,
         // Per mod, the content MODEL files (mod-relative, forward slashes) whose meshes went into this build; the only
         // record that an imported garment is worn.
@@ -545,18 +549,17 @@ public sealed partial class SecondSkinService
     }
 
     /// <summary>
-    /// Content hash of each shell texture last written, to tell a real change from a rewrite of identical bytes.
-    /// Concurrent because shell layers bake in parallel (see the Parallel.For in ShellTextureBake) while the content
-    /// writers use the same memo: a plain Dictionary here was only safe as long as every caller agreed to lock it,
-    /// and they did not.
+    /// Source stamp of each pack file last copied, for <see cref="CopyPackFile(string,string)"/>. Generated shell
+    /// textures no longer use it: they are content-addressed, so an existing file is the same bytes. Concurrent because
+    /// content units republish while shell layers bake in parallel.
     /// </summary>
     private readonly ConcurrentDictionary<string, ulong> _texHashes = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Copy a pack file into the output, doing nothing when the same source is already there (memoised on a source
     /// stamp, not by reading both files). Returns true when the bytes on disk changed.
-    /// Shares <see cref="_texHashes"/> with the generated writers on purpose: the same ss_{letter}_{slot}.tex path can
-    /// belong to a shell one composite and a content unit the next. An unstat-able source falls through to the copy.
+    /// The destination is content-addressed by the caller (<see cref="PackCopyStamp"/>), so the memo only saves a
+    /// re-read within a session. An unstat-able source falls through to the copy.
     /// </summary>
     private bool CopyPackFile(string srcDisk, string dstDisk)
         => CopyPackFile(_texHashes, srcDisk, dstDisk);
@@ -678,8 +681,10 @@ public sealed partial class SecondSkinService
     }
 
     /// <summary>
-    /// Change detection for an in-memory texture buffer, NEVER a file name (that is <see cref="Hash"/>). Chunked and
-    /// parallel; the chunk size, not the thread count, decides the answer, so it is stable within a process.
+    /// Content hash for a buffer: change detection, and the hash shell output is named by
+    /// (<see cref="ShellOutputNames.ContentHash"/>). Chunked and parallel; the chunk size, not the thread count, decides
+    /// the answer, so it is stable across runs. Changing the algorithm renames every shell file once (harmless: the old
+    /// ones are pruned).
     /// </summary>
     internal static ulong SlotHash(byte[] data)
     {
@@ -731,7 +736,7 @@ public sealed partial class SecondSkinService
     /// A caller that still has to write then snaps for itself, which only happens when the output went missing.
     /// </summary>
     private TextureLoader.IndexPlan IndexPlanFor(
-        ulong content, byte[] data, int w, int h, string disk, out byte[]? snapped)
+        ulong content, byte[] data, int w, int h, string label, out byte[]? snapped)
     {
         snapped = null;
         if (_indexPlans.TryGetValue(content, out var cached)) return cached;
@@ -740,7 +745,8 @@ public sealed partial class SecondSkinService
         _indexPlans[content] = decided.Plan;
         snapped = decided.Snapped;
 
-        var name = Path.GetFileName(disk);
+        // A log label: the file name, or the shell slot before its content-addressed name exists.
+        var name = Path.GetFileName(label);
         switch (decided.Plan)
         {
             case TextureLoader.IndexPlan.Bc5:
@@ -766,22 +772,22 @@ public sealed partial class SecondSkinService
     /// <para/>
     /// Returns null when the file cannot be converted — undecodable, or an index that fails the trial — and the caller
     /// then republishes the author's bytes unchanged. Otherwise whether the output on disk changed.
-    /// Memoised on the SOURCE file's stamp in <see cref="_texHashes"/>, like <see cref="CopyPackFile(string,string)"/>,
-    /// with a marker folded in so toggling compression rewrites rather than reusing a byte copy.
+    /// Named by the SOURCE file's stamp (<see cref="PackCopyStamp"/>) with its own marker, so toggling compression
+    /// publishes a different file rather than reusing a byte copy, and an unchanged source is never read again.
+    /// <paramref name="dstDisk"/> is the published file (<paramref name="dstStemPath"/> plus the stamp).
     /// </summary>
-    internal bool? RepublishCompressed(bool isIndex, string srcFile, string dstDisk)
+    internal bool? RepublishCompressed(bool isIndex, string srcFile, string dstStemPath, out string dstDisk)
     {
-        ulong stamp;
+        dstDisk = "";
         try
         {
-            var info = new FileInfo(srcFile);
-            if (!info.Exists) return null;
-            stamp = StampHash(srcFile, info.LastWriteTimeUtc.Ticks, info.Length) ^ 0x9E3779B97F4A7C15ul;
+            if (!File.Exists(srcFile)) return null;
         }
         catch { return null; }
-
-        if (_texHashes.TryGetValue(dstDisk, out var prev) && prev == stamp && File.Exists(dstDisk))
-            return false;
+        // Re-encoded here, so the encoder in use is part of the name (PackCopyStamp adds the writer version).
+        dstDisk = ShellOutputNames.PackCopy(dstStemPath, PackCopyStamp(srcFile,
+            PackCopyReencoded ^ ShellOutputNames.EncoderSalt(TextureLoader.NativeEncoderAvailable)));
+        if (File.Exists(dstDisk)) return false;
 
         if (textureLoader.LoadTexAsRgba(srcFile) is not { } decoded) return null;
         var (rgba, w, h) = decoded;
@@ -805,9 +811,31 @@ public sealed partial class SecondSkinService
             return null;
         }
 
-        _texHashes[dstDisk] = stamp;
         log.Debug("[Proteus] content: re-encoded {0} as {1}", Path.GetFileName(srcFile), encoding);
         return true;
+    }
+
+    // Route markers folded into a pack copy's stamp: the same source published by a different route is a different file.
+    internal const ulong PackCopyBytes = 0x4259544553_000001ul;
+    internal const ulong PackCopySidecar = 0x5349444543_000002ul;
+    internal const ulong PackCopyReencoded = 0x9E3779B97F4A7C15ul;
+
+    /// <summary>
+    /// The stamp a republished pack texture is named by: the copied file's path, write time and length (stat only, so
+    /// an unchanged source is never re-read), XOR the route <paramref name="marker"/> and the texture writer version
+    /// (<see cref="ShellOutputNames.TextureWriterVersion"/>). A file that cannot be stat'ed gets the markers alone; its
+    /// copy then fails and reports properly.
+    /// </summary>
+    internal static ulong PackCopyStamp(string file, ulong marker)
+    {
+        marker ^= ShellOutputNames.TextureWriterSalt(compressing: false, nativeEncoder: false);
+        try
+        {
+            var info = new FileInfo(file);
+            if (info.Exists) return StampHash(file, info.LastWriteTimeUtc.Ticks, info.Length) ^ marker;
+        }
+        catch { /* fall through */ }
+        return marker;
     }
 
     /// <summary>
@@ -828,11 +856,14 @@ public sealed partial class SecondSkinService
     }
 
     /// <summary>
-    /// Republish <paramref name="srcDisk"/> into <paramref name="dstDisk"/>, re-encoded when we are compressing and
-    /// the author left it in a format a viewer's sync client would convert on their machine. Falls back to copying
-    /// the bytes. Returns whether the file on disk changed. The one door every pack texture goes through.
+    /// Republish <paramref name="srcDisk"/> under <paramref name="dstStemPath"/> (a path without extension), re-encoded
+    /// when we are compressing and the author left it in a format a viewer's sync client would convert on their
+    /// machine. Falls back to copying the bytes. <paramref name="dstDisk"/> is the published file, named by the copied
+    /// file's stamp and route (<see cref="PackCopyStamp"/>), so a changed source never reuses a name the game may still
+    /// hold. Returns whether a file was written. The one door every pack texture goes through.
     /// </summary>
-    internal bool RepublishPackTexture(string? modRoot, string texGamePath, string srcDisk, string dstDisk)
+    internal bool RepublishPackTexture(string? modRoot, string texGamePath, string srcDisk, string dstStemPath,
+                                       out string dstDisk)
     {
         if (config.EnableCompression && textureLoader.CompressionAffordable()
          && TextureLoader.IsSyncRecompressible(srcDisk))
@@ -842,14 +873,22 @@ public sealed partial class SecondSkinService
             // The sidecar copy first: built at import, and built here when it is missing — which is the check on
             // composition for a pack imported before compression was on, or one whose art has changed since.
             if (PackTextureCompressionCache.TryEnsure(modRoot, srcDisk, isIndex, textureLoader, log, out var cached))
-                return CopyPackFile(cached, dstDisk);
+            {
+                dstDisk = ShellOutputNames.PackCopy(dstStemPath, PackCopyStamp(cached, PackCopySidecar));
+                return !File.Exists(dstDisk) && CopyPackFile(cached, dstDisk);
+            }
 
             // No sidecar to keep it in (a pack with no mod root): convert straight into the output instead.
-            if (RepublishCompressed(isIndex, srcDisk, dstDisk) is { } converted)
-                return converted;
+            if (RepublishCompressed(isIndex, srcDisk, dstStemPath, out var converted) is { } wrote)
+            {
+                dstDisk = converted;
+                return wrote;
+            }
         }
 
-        return CopyPackFile(srcDisk, dstDisk);
+        dstDisk = ShellOutputNames.PackCopy(dstStemPath, PackCopyStamp(srcDisk, PackCopyBytes));
+        // The name is the source's stamp: an existing file is this source already copied (placed whole, temp then move).
+        return !File.Exists(dstDisk) && CopyPackFile(srcDisk, dstDisk);
     }
 
     /// <summary>True when the blue channel (byte 2 of each RGBA quad) is 255 across the whole buffer — i.e.
@@ -1224,9 +1263,12 @@ public sealed partial class SecondSkinService
         // This composite's toe-cap map per mod (CompositorService.ToeCapWanted); null = no cap anywhere.
         IReadOnlyDictionary<string, ToeCapMap>? toeCaps = null,
         // The run's shared settings reads (#55), so the shell and the skin's bust standoff judge one reading.
-        Func<string, ShellBodyAtr.ModSettings?>? settingsOf = null)
+        Func<string, ShellBodyAtr.ModSettings?>? settingsOf = null,
+        // Per carrier slot, whether a real piece is held there (Glamourer, else the draw object), read once at the
+        // composite's gate (CarrierDecisions.HeldReal); null = unknown, and the walk decides as before (#145, #160).
+        IReadOnlyDictionary<string, bool?>? accessoryHeld = null)
     {
-        var build = new ShellSetBuild(this, charCode, gearOverlays, outputRoot, bodyType, effectsFolder, equippedPartModels, equippedAccessories, gen2Allowed, invisibleGlassesSet, metModels, enabledBodyShapes, maskShellMods, bareBodyModels, drawnRaceCode, activeMaterials, emperorRingVariant, invisibleGlassesVariant, humanPartModels, contentLayers, allEntries, pristineHumanModels, shellTexSize, equippedSlotVariants, hiddenParts)
+        var build = new ShellSetBuild(this, charCode, gearOverlays, outputRoot, bodyType, effectsFolder, equippedPartModels, equippedAccessories, gen2Allowed, invisibleGlassesSet, metModels, enabledBodyShapes, maskShellMods, bareBodyModels, drawnRaceCode, activeMaterials, emperorRingVariant, invisibleGlassesVariant, humanPartModels, contentLayers, allEntries, pristineHumanModels, shellTexSize, equippedSlotVariants, hiddenParts, accessoryHeld)
         {
             WearerIsMan = wearerIsMan, MenMapsReady = menMapsReady, MenAllowed = menAllowed, ToeCaps = toeCaps,
             SettingsReader = settingsOf,
@@ -1275,7 +1317,7 @@ public sealed partial class SecondSkinService
 
         if (artPath != null)
         {
-            var art = LoadRemapped(artPath, entry.SidecarRoot, srcType, dstType, w, h);
+            var art = LoadRemapped(artPath, entry.SidecarRoot, srcType, dstType, w, h, ResampleFilter.AlphaWeighted);
             if (art == null)
             {
                 log.Warning("[Proteus] gear art failed to load: {0} (mod {1}) — dropping this shell",
@@ -1717,11 +1759,12 @@ public sealed partial class SecondSkinService
     }
 
     /// <summary>
-    /// Write one shell texture slot, skipping it when nothing changed. Shared by WriteTextures and the held-back normal
-    /// so they agree on compression and on "unchanged".
+    /// Write one shell texture slot under its content-addressed name (<see cref="ShellOutputNames.Texture"/>), skipping
+    /// the write when that file already exists. Shared by WriteTextures and the held-back normal so they agree on
+    /// compression and on "unchanged". <paramref name="disk"/> is the file the slot is published at.
     /// </summary>
-    private WriteOutcome WriteShellSlot(string slot, byte[] data, int w, int h, string disk, bool compress,
-                                        ref bool texturesChanged)
+    private WriteOutcome WriteShellSlot(string slot, byte[] data, int w, int h, string texturesDir, char letter,
+                                        bool compress, ref bool texturesChanged, out string disk)
     {
         // Compression (opt-in). "id" is compressed only when the trial encode proves it keeps every texel's row
         // (see IndexPlanFor): lossy error there picks the wrong row. The normal uses BC5 only when its blue (the
@@ -1734,7 +1777,7 @@ public sealed partial class SecondSkinService
         {
             if (IsIndexSlot(slot))
             {
-                plan = IndexPlanFor(content, data, w, h, disk, out snapped);
+                plan = IndexPlanFor(content, data, w, h, $"ss_{letter}_{slot}", out snapped);
                 encoding = plan == TextureLoader.IndexPlan.Uncompressed ? TexEncoding.Uncompressed : TexEncoding.Bc5;
             }
             else
@@ -1745,15 +1788,18 @@ public sealed partial class SecondSkinService
             }
         }
 
-        // Skip the write when content, encoding and size all match what we last wrote, or every recomposite forces a
-        // redraw. SlotHash (memory only). Hashed on the buffer handed in, before any snap: the snap is a function of
-        // it, so identical input still means identical output.
+        // The name is the content, encoding and size: the same three always give the same file, so an existing file
+        // is this slot already written (files are placed whole, temp then move). Hashed on the buffer handed in,
+        // before any snap: the snap is a function of it, so identical input still means identical output.
+        // The writer salt (version and BC7 encoder) too: an existing file is trusted across sessions, so only a new name
+        // carries a writer change to disk.
         var hash = content
                  ^ ((ulong)((int)encoding + 1) * 0x9E3779B97F4A7C15ul)
                  ^ ((ulong)w * 0xBF58476D1CE4E5B9ul)
-                 ^ ((ulong)h * 0x94D049BB133111EBul);
-        bool same = _texHashes.TryGetValue(disk, out var prev) && prev == hash && File.Exists(disk);
-        if (!same)
+                 ^ ((ulong)h * 0x94D049BB133111EBul)
+                 ^ ShellOutputNames.TextureWriterSalt(compress, TextureLoader.NativeEncoderAvailable);
+        disk = Path.Combine(texturesDir, ShellOutputNames.Texture(letter, slot, hash));
+        if (!File.Exists(disk))
         {
             // The plan already built the snapped buffer to verify it. Only a memo hit arrives here without one, and
             // then the sheet has to be snapped again — which costs a pass, but only when the output went missing.
@@ -1766,7 +1812,6 @@ public sealed partial class SecondSkinService
                 log.Error("[Proteus] second skin: failed to write {0}", disk);
                 return outcome;
             }
-            _texHashes[disk] = hash;
             texturesChanged = true;
         }
         return WriteOutcome.Written;
@@ -1823,10 +1868,9 @@ public sealed partial class SecondSkinService
                     density, material);
             }
 
-            // The name moves with the bytes and the compression setting.
-            ulong nameHash = Hash(norm) ^ (compress ? 0xC0FFEE_0000_C0DEul : 0ul);
-            var disk = Path.Combine(pn.TexturesDir, ShellTextureNames.ContentAddressedNormal(pn.Letter, nameHash));
-            var outcome = WriteShellSlot("norm", norm, pn.Size, pn.Size, disk, compress, ref texturesChanged);
+            // Named by WriteShellSlot from the bytes, encoding and size, like every other shell texture.
+            var outcome = WriteShellSlot("norm", norm, pn.Size, pn.Size, pn.TexturesDir, pn.Letter, compress,
+                                         ref texturesChanged, out var disk);
             if (outcome == WriteOutcome.Written)
             {
                 redirects[pn.GamePath] = Rel(pn.OutputRoot, disk);
@@ -1925,17 +1969,18 @@ public sealed partial class SecondSkinService
         string? Publish(string slot, byte[] rgba, int w, int h)
         {
             var gamePath = texPrefix + slot + ".tex";
-            var disk = Path.Combine(texturesDir, $"ss_{letter}_{slot}.tex");
-            // Same rules as the shell path: "id" only when the trial encode proves it, BC7 for the continuous slots.
+            // Its own encoding rule, not the shell slot writer's: "id" only when the trial encode proves it, BC7 for
+            // every other slot, the flat-normal fallback included.
             var content = Hash(rgba);
             var plan = TextureLoader.IndexPlan.Uncompressed;
             byte[]? snapped = null;
             var encoding = TexEncoding.Uncompressed;
-            if (config.EnableCompression && textureLoader.CompressionAffordable())
+            bool compressing = config.EnableCompression && textureLoader.CompressionAffordable();
+            if (compressing)
             {
                 if (IsIndexSlot(slot))
                 {
-                    plan = IndexPlanFor(content, rgba, w, h, disk, out snapped);
+                    plan = IndexPlanFor(content, rgba, w, h, $"ss_{letter}_{slot}", out snapped);
                     encoding = plan == TextureLoader.IndexPlan.Uncompressed
                         ? TexEncoding.Uncompressed
                         : TexEncoding.Bc5;
@@ -1949,8 +1994,11 @@ public sealed partial class SecondSkinService
             var hash = content
                      ^ ((ulong)((int)encoding + 1) * 0x9E3779B97F4A7C15ul)
                      ^ ((ulong)w * 0xBF58476D1CE4E5B9ul)
-                     ^ ((ulong)h * 0x94D049BB133111EBul);
-            if (!(_texHashes.TryGetValue(disk, out var prev) && prev == hash && File.Exists(disk)))
+                     ^ ((ulong)h * 0x94D049BB133111EBul)
+                     ^ ShellOutputNames.TextureWriterSalt(compressing, TextureLoader.NativeEncoderAvailable);
+            // Content-addressed like every shell texture: an existing file is these bytes already written.
+            var disk = Path.Combine(texturesDir, ShellOutputNames.Texture(letter, slot, hash));
+            if (!File.Exists(disk))
             {
                 // Only on a real write — see WriteShellSlot.
                 if (plan == TextureLoader.IndexPlan.Bc5AfterSnap)
@@ -1963,7 +2011,6 @@ public sealed partial class SecondSkinService
                     log.Error("[Proteus] content: failed to write {0}", disk);
                     return null;
                 }
-                _texHashes[disk] = hash;
                 wroteAnything = true;
             }
             redirects[gamePath] = Rel(outputRoot, disk);
@@ -1988,10 +2035,11 @@ public sealed partial class SecondSkinService
 
             try
             {
-                var disk = Path.Combine(texturesDir, $"ss_{letter}_{slot}.tex");
                 var gamePath = texPrefix + slot + ".tex";
-                // Through the memo, like the non-glow path: re-reading the pack's art is what dominates a composite.
-                if (RepublishPackTexture(packRoot, gamePath, file, disk)) wroteAnything = true;
+                // Named by the source's stamp, like the non-glow path: re-reading the pack's art is what dominates a composite.
+                if (RepublishPackTexture(packRoot, gamePath, file,
+                                         Path.Combine(texturesDir, $"ss_{letter}_{slot}"), out var disk))
+                    wroteAnything = true;
 
                 redirects[gamePath] = Rel(outputRoot, disk);
                 return gamePath;
@@ -2092,22 +2140,45 @@ public sealed partial class SecondSkinService
         // Where BaseModel was read from on disk, for an APPEND host: the file of the mod that supplies the worn item, so
         // Studio can say that mod is worn although the game draws our merged copy. Null for carriers and for an item
         // read from the game's own data.
-        string? BaseDisk = null);
+        string? BaseDisk = null,
+        // A worn item loading at the wearer's own race but not in the cut code: it carries that race's native pieces
+        // only, never the body (see ShellHostAllocation.MayCarry).
+        bool NativeOnly = false);
 
     /// <summary>
-    /// Every model the shell can be hosted on, in FILL priority (policy in the method body); a host holds up to
-    /// <c>MaxMaterials - BaseMatCount</c> layers. <paramref name="cutCode"/> is the race code the shell geometry is in;
-    /// a CARRIER may load under another code, a worn item may not. <paramref name="equipCode"/> predicts where our
-    /// not-yet-loaded injected glasses will appear.
+    /// The model paths the model-code vote counts: worn parts, accessories and head models. NEVER the Emperor's pieces
+    /// (our hosts resolve to our own output, so reading their race code is a feedback loop), and never the earring,
+    /// which was never in the vote: counting it could flip a tie and so the cut code of the whole body shell.
+    /// </summary>
+    internal static IEnumerable<string> ModelVotePaths(IReadOnlyDictionary<string, string>? parts,
+        IReadOnlyDictionary<string, string>? accessories, IReadOnlyList<string>? metModels)
+        => (parts?.Values ?? Enumerable.Empty<string>())
+            .Concat(accessories?.Where(kv => kv.Key != "ear").Select(kv => kv.Value) ?? Enumerable.Empty<string>())
+            .Concat(metModels ?? Enumerable.Empty<string>())
+            .Where(pth => !pth.Contains($"a{InvisibleRing.EmperorSetId:D4}", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The surfaces of the pieces no host could take, counted, for the log ("Body ×1, Native:0801 ×2").</summary>
+    internal static string UnplacedSummary(IEnumerable<ShellSurfaceKey> keys)
+        => string.Join(", ", keys.GroupBy(k => k.ToString(), StringComparer.Ordinal)
+            .OrderBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => $"{g.Key} ×{g.Count()}"));
+
+    /// <summary>
+    /// Every model the shell can be hosted on, in FILL priority (see <see cref="ShellHostPolicy.Order"/>); a host holds
+    /// up to <c>MaxMaterials - BaseMatCount</c> layers. <paramref name="cutCode"/> is the race code the shell geometry is
+    /// in; a CARRIER may load under another code, a worn item carries the body only in the cut code and native pieces
+    /// only at the wearer's own race. <paramref name="equipCode"/> predicts where our not-yet-loaded injected glasses
+    /// will appear. <paramref name="earringsShown"/> false (the hat hides earrings) offers no earring host at all.
     /// </summary>
     private List<HostAccessory> ChooseHosts(string cutCode, string equipCode, string wearerCode,
         IReadOnlyDictionary<string, string>? equipped,
         IReadOnlyList<string>? metModels, int? invisibleGlassesSet, string outputRoot,
         IReadOnlySet<string> hostedPackRoots,
-        int? emperorRingVariant, int? invisibleGlassesVariant,
-        out List<(HostAccessory Host, string By)> claimedCarriersOut)
+        int? emperorRingVariant, int? invisibleGlassesVariant, bool earringsShown,
+        out List<(HostAccessory Host, string By)> claimedCarriersOut,
+        IReadOnlySet<string>? hiddenAccessories = null, IReadOnlyDictionary<string, bool?>? heldSlots = null)
     {
-        return new HostChooser(this, cutCode, equipCode, wearerCode, equipped, metModels, invisibleGlassesSet, outputRoot, hostedPackRoots, emperorRingVariant, invisibleGlassesVariant).Run(out claimedCarriersOut);
+        return new HostChooser(this, cutCode, equipCode, wearerCode, equipped, metModels, invisibleGlassesSet, outputRoot, hostedPackRoots, emperorRingVariant, invisibleGlassesVariant, earringsShown, hiddenAccessories, heldSlots).Run(out claimedCarriersOut);
     }
 
 }

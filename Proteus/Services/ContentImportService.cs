@@ -740,8 +740,12 @@ public sealed partial class ContentImportService
         foreach (var g in pack.Groups.Where(g =>
                      string.Equals(g.Type, "Imc", StringComparison.OrdinalIgnoreCase)))
         {
-            var opts = g.Options.Where(o => o.AttributeMask != 0)
-                .ToDictionary(o => o.Name, o => (int)o.AttributeMask, StringComparer.Ordinal);
+            // Options that share a name share one entry with their bits combined: the selection arrives as names, so they
+            // can't be told apart, and this is how ImcEntrySource.MaskFor reads them too (a duplicate used to throw here
+            // and fail the whole import).
+            var opts = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var o in g.Options)
+                if (o.AttributeMask != 0) opts[o.Name] = opts.GetValueOrDefault(o.Name) | o.AttributeMask;
             if (opts.Count == 0 && g.DefaultAttributeMask == 0) continue;
             (result ??= []).Add(new ContentAttributeGroup
             {

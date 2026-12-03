@@ -180,6 +180,21 @@ internal interface IHarnessGame
     /// <summary>The Glamourer slot names Proteus's invisible carriers occupy. Framework thread.</summary>
     IReadOnlyCollection<string> CarrierSlots();
 
+    /// <summary>
+    /// The item id of the carrier Proteus recorded equipping in <paramref name="glamourerSlot"/> ("Ears", "RFinger", …),
+    /// or null; compared with a fresh Glamourer read of that slot. Framework thread.
+    /// </summary>
+    ulong? RecordedCarrierItemId(string glamourerSlot);
+
+    /// <summary>Whether a carrier re-ask is still scheduled, so Proteus may yet equip a carrier. Framework thread.</summary>
+    bool CarrierRetryPending();
+
+    /// <summary>
+    /// Drop Proteus's record of the carrier in <paramref name="glamourerSlot"/> (no gear write): the harness has just put
+    /// the player's own piece back over it. Framework thread.
+    /// </summary>
+    void ForgetCarrierRecord(string glamourerSlot);
+
     /// <summary>The player's effective collection, or null. Framework thread.</summary>
     Guid? PlayerCollection();
 
@@ -322,6 +337,16 @@ internal interface IHarnessGame
     /// game path and outcome; null when auto refit cannot run now. Framework thread.
     /// </summary>
     IReadOnlyList<(string Slot, string GamePath, string Outcome)>? RunAutoRefitNowFor(string modRoot) => null;
+
+    /// <summary>
+    /// Auto refit's Undo for the pieces worn from one mod (see <c>AutoRefitWatcher.RunUndoFor</c>, #122): false when it
+    /// could not start (busy, undoing, or a mod Proteus made). Framework thread.
+    /// </summary>
+    bool RunAutoRefitUndoFor(string modRoot) => false;
+
+    /// <summary>Whether a mod is one Proteus made for the game's own gear (<c>RefitModService.IsMadeByProteus</c>):
+    /// auto refit's Undo deletes such a mod once empty, so the harness's undo route refuses it. Any thread.</summary>
+    bool IsMadeByProteus(string modRoot) => false;
 
     /// <summary>A collection's auto refit preference as the configuration writes it; "" when it has none, null when it
     /// cannot be read. Framework thread.</summary>

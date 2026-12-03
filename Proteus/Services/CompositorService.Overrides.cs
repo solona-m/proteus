@@ -138,6 +138,9 @@ public partial class CompositorService
                 _secondSkinActive = false;
                 _lastSkinMaterialRedirects = new(StringComparer.OrdinalIgnoreCase);
                 _lastHeadRedirects = new(StringComparer.OrdinalIgnoreCase);
+                // The shell's manifest is withdrawn: the next enable diffs against nothing, never a map no longer live.
+                _lastShellRedirects = new(StringComparer.OrdinalIgnoreCase);
+                _lastShellHostPaths = new(StringComparer.OrdinalIgnoreCase);
                 ClearShellLocators();   // the shell is off the character; nothing left for them to describe
 
                 if (collId.HasValue)

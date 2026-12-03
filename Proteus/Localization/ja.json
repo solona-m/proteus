@@ -3075,6 +3075,10 @@
     "message": "先に{0}を元に戻してください。その後に同じモデルを変更しているため、今これを戻すとそれも消えてしまいます。",
     "description": ""
   },
+  "ModelBackups.InTurns.Fmt": {
+    "message": "{0} とこの変更が {1} を交互に変更したため、どちらか一方だけを元に戻すと、もう一方の変更の一部も元に戻ってしまいます。何も変更していません。参考までに、両方の変更前のファイルは {2} に保存されています。",
+    "description": ""
+  },
   "Parts.Selected.Fmt": {
     "message": "{0}個のパーツを選択中",
     "description": ""
@@ -4001,6 +4005,34 @@
   },
   "Parts.Retarget.SwapSkin.Tip": {
     "message": "オン：衣装の肌を新しい体型の肌に置き換えます。\nオフ：衣装自身の肌をリサイズし、造形（プッシュアップ、Skindentingなど）を保ちます。",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.Swapped.Fmt": {
+    "message": "{1}のYAS版である{0}にフィットしました：「YAS版があるボディはYAS版を使う」がオンです。",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.WornDiffers.Fmt": {
+    "message": "着用中は{0}です。「YAS版があるボディはYAS版を使う」がオンのため、選んだサイズのYAS版である{1}にフィットしました。",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.Available.Fmt": {
+    "message": "このパーツはYASにウェイトされていますが、{0}はそうではありません。{1}がそのYAS版です：チェックを入れるとそちらにフィットします。",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.None.Fmt": {
+    "message": "このパーツはYASにウェイトされていますが、{0}はそうではなく、このボディModに{0}のYAS版はありません：胸の布は通常の胸ボーンに移されます。",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.PlainOnYas.Fmt": {
+    "message": "このパーツはYASにウェイトされていませんが、{0}はYASです：胸の布はそのYAS胸ボーンに移されます。",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.Ambiguous.Fmt": {
+    "message": "{0}にはこのボディMod内にYAS版が複数あります（{1}）：選んだとおり{0}にフィットしました。使うにはどれか一つを選んでください。",
+    "description": ""
+  },
+  "Parts.Retarget.Yas.Looking": {
+    "message": "YAS版を探しています…",
     "description": ""
   },
   "Parts.Retarget.CutHidden": {
@@ -5364,7 +5396,7 @@
     "description": ""
   },
   "SizeSet.Yas.Tip": {
-    "message": "Rue、YAB、TreにはYet Another Skeleton版があります。NeolitheとBiboにはないため、通常のサイズのままです。すでにYASにウェイトされているパーツは常にYASサイズになります。",
+    "message": "Rue、YAB、TreにはYet Another Skeleton版があります。NeolitheとBiboにはないため、通常のサイズのままです。ここでは、すでにYASにウェイトされているパーツは常にYASサイズになります。上の単品フィットでは、同じボディMod内にYAS版があるボディModのサイズ（LavaBod+のYiggleサイズ）を選ぶと、そのYAS版にフィットします。",
     "description": ""
   },
   "SizeSet.Ends": {
@@ -6189,6 +6221,10 @@
   },
   "Settings.GearShaders.RowMatcapLater.Fmt": {
     "message": "{0} のアップグレード済みマテリアルから行マットキャップが切り出されており、そのマットキャップの後で {1} が {2} を変更しました。先に {1} を元に戻し、次にマットキャップ、最後にこれを元に戻してください。",
+    "description": ""
+  },
+  "Settings.GearShaders.RowMatcapInTurns.Fmt": {
+    "message": "{0} のアップグレード済みマテリアルから行マットキャップが切り出されており、{1} とそのマットキャップが {2} を交互に変更したため、どちらも単独では元に戻せません。これはそのままにします。参考までに、両方の変更前のモデルは {3} に保存されています。",
     "description": ""
   },
   "Settings.GearShaders.Busy": {

@@ -61,6 +61,29 @@ internal static class DrawnModelPaths
         return false;
     }
 
+    /// <summary>
+    /// The drawn HAT model(s), sorted: "_met" models that are neither bare (e0000) nor facewear. A hat decides whether
+    /// earrings show (its EQP entry), and so whether the earring may host, so a hat change must recomposite. When the
+    /// Glasses sheet cannot be read (<paramref name="facewearSets"/> null) every non-bare "_met" counts; our own glasses are
+    /// filtered by the equip signature's carrier check. A hat hidden with /displayhead loads no model.
+    /// </summary>
+    internal static List<string> HeadGearModelsFromModels(IEnumerable<string>? modelPaths, HashSet<int>? facewearSets)
+    {
+        var hats = new List<string>();
+        if (modelPaths == null) return hats;
+        foreach (var p in modelPaths)
+        {
+            var match = MetModelRe.Match(p);
+            if (!match.Success) continue;
+            if (string.Equals(match.Groups[1].Value, "e0000", StringComparison.OrdinalIgnoreCase)) continue;
+            if (facewearSets != null && int.TryParse(match.Groups[1].Value.AsSpan(1), out var set) && facewearSets.Contains(set))
+                continue;
+            hats.Add(match.Value);
+        }
+        hats.Sort(StringComparer.OrdinalIgnoreCase);
+        return hats;
+    }
+
     // The character's own HUMAN part models: face, hair, tail, Viera ears. A face draws SEVERAL models (_fac
     // beside _iri, _etc and a race's extras), so this is a list, not a by-slot map.
     private static readonly System.Text.RegularExpressions.Regex HumanPartModelRe = new(
@@ -122,15 +145,15 @@ internal static class DrawnModelPaths
         return models;
     }
 
-    // The second skin appends its shell into a ring/bracelet the player already wears (so the accessory
-    // stays visible), keyed by slot — chara/accessory/a0114/model/c0201a0114_rir.mdl → rir. Detect them
+    // The second skin appends its shell into a ring/bracelet/necklace/earring the player already wears (so the
+    // accessory stays visible), keyed by slot — chara/accessory/a0114/model/c0201a0114_rir.mdl → rir. Detect them
     // the same way as the equipment models above.
     private static readonly System.Text.RegularExpressions.Regex AccessoryModelRe = new(
-        @"chara/accessory/(a\d+)/model/c\d+a\d+_(rir|ril|wrs|nek)\.mdl",
+        @"chara/accessory/(a\d+)/model/c\d+a\d+_(rir|ril|wrs|nek|ear)\.mdl",
         System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
 
-    // Every accessory slot a modder can put a garment on — a jacket on a necklace, sleeves on a bracelet — earrings too,
-    // which the second skin never hosts in. The Emperor's New set is kept: carrying a mod on one is common, and the second
+    // Every accessory slot a modder can put a garment on — a jacket on a necklace, sleeves on a bracelet, earrings.
+    // The Emperor's New set is kept: carrying a mod on one is common, and the second
     // skin's own carrier is drawn from Proteus's managed mod, which the refit leaves alone by that.
     private static readonly System.Text.RegularExpressions.Regex AccessoryGarmentRe = new(
         @"chara/accessory/(a\d+)/model/c\d+a\d+_(nek|ear|wrs|rir|ril)\.mdl",

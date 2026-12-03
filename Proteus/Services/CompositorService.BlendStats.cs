@@ -46,6 +46,9 @@ public partial class CompositorService
     private readonly PhaseCounter blendBaseLoadStats = new();   // LoadBaseTexture
     private readonly PhaseCounter blendResolveStats  = new();   // ResolveUpstream
     private readonly PhaseCounter blendSuppressStats = new();   // Suppress: clone + SERIAL full-buffer pass
+    // A diffuse + own-alpha normal's own claim in the normal channel. Report-only and NOT exclusive: it contains the
+    // cov and load work it triggers, so overlayGlueMs must not subtract it.
+    private readonly PhaseCounter blendOwnClaimStats = new();
 
     private void ResetBlendStats()
     {
@@ -70,6 +73,7 @@ public partial class CompositorService
         blendBaseLoadStats.Reset();
         blendResolveStats.Reset();
         blendSuppressStats.Reset();
+        blendOwnClaimStats.Reset();
     }
 
     /// <summary>
@@ -410,7 +414,7 @@ public partial class CompositorService
             "blend {11} (islands {12:F0} | seam {13:F0}/{14} | ao {15:F0} [sil {16:F0}/{17} + blur {18:F0}/{19} ({59} cached) " +
             "+ apply {20:F0}] | tag {21:F0}/{22} | overlays {23:F0} [cov {24:F0}/{25} + idxmerge {26:F0}/{27} " +
             "+ diffuse {28:F0}/{29} + normal {30:F0}/{31} + seamdrop {32:F0}/{33} + load {34:F0}/{35} (gen2 {57:F0}/{58}, men {62:F0}/{63}) " +
-            "+ baseload {36:F0}/{37} + resolve {38:F0}/{39} + suppress {40:F0}/{41} + glue {42:F0}] | " +
+            "+ baseload {36:F0}/{37} + resolve {38:F0}/{39} + suppress {40:F0}/{41} + glue {42:F0}; ownclaim {65:F0}/{66}] | " +
             "maskrelief {43:F0} | maskdiffuse {44:F0} | rest {45:F0}) | " +
             "swizzle {46:F0}ms | encode {60:F0}ms ({61} surface(s)) | " +
             "write {47:F0}ms ({48} files, {49:F0} MB) | composite {50:F0}ms | total {51:F0}ms | " +
@@ -434,7 +438,8 @@ public partial class CompositorService
             DecodeBudgetText(textureLoader.EffectiveDecodeCacheBudgetBytes, textureLoader.DecodeCacheBudgetBytes,
                              textureLoader.LastFreeBytes),
             blendGen2Stats.Ms, blendGen2Stats.Calls, blendBlurCacheHits.Calls,
-            encode.Ms, encode.Calls, blendMenStats.Ms, blendMenStats.Calls, setupSteps);
+            encode.Ms, encode.Calls, blendMenStats.Ms, blendMenStats.Calls, setupSteps,
+            blendOwnClaimStats.Ms, blendOwnClaimStats.Calls);
     }
 
     /// <summary>The phases line's budget: what the cache may hold now, what is set, and the free memory behind it.</summary>

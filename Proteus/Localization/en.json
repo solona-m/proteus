@@ -3075,6 +3075,10 @@
     "message": "Undo {0} first: it changed the same model after this did, so undoing this now would also undo it.",
     "description": "Refusal when undoing a model edit while a later edit to the same model still stands. {0} names the later feature."
   },
+  "ModelBackups.InTurns.Fmt": {
+    "message": "{0} and this changed {1} in turns, so neither can be undone on its own without also undoing part of the other. Nothing was changed. For reference, the file as it was before both is kept at {2}.",
+    "description": "Refusal when two features edited the same model alternately (A, then B, then A again); neither can be undone alone. {0} = the other Proteus feature's name (see MeshVolume.Feature.*); {1} = the file's path inside the mod; {2} = path inside the mod of the backup holding the file from before both edits (e.g. Proteus/meshvolume-backup/...). Do not translate the paths."
+  },
   "Parts.Selected.Fmt": {
     "message": "{0} part(s) ticked",
     "description": "{0} is a count of the parts currently ticked in the list."
@@ -4002,6 +4006,34 @@
   "Parts.Retarget.SwapSkin.Tip": {
     "message": "On: replace the garment's skin with the new body's.\nOff: resize the garment's own skin, keeping its shaping (push-up, skindenting).",
     "description": ""
+  },
+  "Parts.Retarget.Yas.Swapped.Fmt": {
+    "message": "Refitted onto {0}, the YAS version of {1}: \"Use a body's YAS version where it has one\" is ticked.",
+    "description": "Under a refit's target size. {0} is the YAS version of the size (\"Omit · Yiggle - Sugar\"), {1} the size picked. The quoted text is the YAS checkbox (SizeSet.Yas): use its translation. YAS is Yet Another Skeleton: keep the name."
+  },
+  "Parts.Retarget.Yas.WornDiffers.Fmt": {
+    "message": "You're wearing {0}; refitted onto {1}, the YAS version of the size picked, because \"Use a body's YAS version where it has one\" is ticked.",
+    "description": "A warning under a refit's target size. {0} is the size the character wears, {1} the YAS version refitted onto. The quoted text is the YAS checkbox (SizeSet.Yas): use its translation."
+  },
+  "Parts.Retarget.Yas.Available.Fmt": {
+    "message": "This piece is weighted to YAS and {0} isn't. {1} is its YAS version: tick the box to refit onto it.",
+    "description": "A warning under a refit's target size. {0} is the size picked, {1} its YAS version. 'The box' is the YAS checkbox drawn just under it."
+  },
+  "Parts.Retarget.Yas.None.Fmt": {
+    "message": "This piece is weighted to YAS and {0} isn't, and {0} has no YAS version in this body mod: the cloth on the bust is moved onto the plain bust bones.",
+    "description": "A warning under a refit's target size. {0} is the size picked."
+  },
+  "Parts.Retarget.Yas.PlainOnYas.Fmt": {
+    "message": "This piece isn't weighted to YAS and {0} is: the cloth on the bust is moved onto its YAS bust bones.",
+    "description": "Under a refit's target size. {0} is the YAS size refitted onto."
+  },
+  "Parts.Retarget.Yas.Ambiguous.Fmt": {
+    "message": "{0} has more than one YAS version in this body mod ({1}): refitted onto {0} as picked. Pick one of them to use it.",
+    "description": "Under a refit's target size. {0} is the size picked, {1} its YAS versions, comma-separated."
+  },
+  "Parts.Retarget.Yas.Looking": {
+    "message": "Looking for a YAS version…",
+    "description": "Under a refit's target size while its YAS version is being looked up; Preview waits meanwhile."
   },
   "Parts.Retarget.CutHidden": {
     "message": "Remove hidden skin",
@@ -5364,7 +5396,7 @@
     "description": "Checkbox. YAS is Yet Another Skeleton, a skeleton mod: keep the name."
   },
   "SizeSet.Yas.Tip": {
-    "message": "Rue, YAB and Tre come in Yet Another Skeleton versions. Neolithe and Bibo don't, and keep their plain sizes. A piece already weighted to YAS always gets YAS sizes.",
+    "message": "Rue, YAB and Tre come in Yet Another Skeleton versions. Neolithe and Bibo don't, and keep their plain sizes. Here, a piece already weighted to YAS always gets YAS sizes. In the one-piece refit above, a size picked from a body mod that has a YAS version of it in the same body mod (LavaBod+'s Yiggle sizes) is refitted onto that version.",
     "description": "Tooltip of the YAS checkbox. Body mod names stay as they are."
   },
   "SizeSet.Ends": {
@@ -6190,6 +6222,10 @@
   "Settings.GearShaders.RowMatcapLater.Fmt": {
     "message": "{0} has a row matcap cut from its upgraded material, and {1} changed {2} after that matcap. Undo {1} first, then the matcap, then this.",
     "description": "Result of \"Undo for what I'm wearing\" for one file. {0} = the mod-relative material file; {1} = the name of a later Proteus feature (\"the brush\", \"part switches\"… see MeshVolume.Feature.*); {2} = the mod-relative model file it changed after the row matcap."
+  },
+  "Settings.GearShaders.RowMatcapInTurns.Fmt": {
+    "message": "{0} has a row matcap cut from its upgraded material, and {1} and that matcap changed {2} in turns, so neither can be undone on its own and this stays as it is. For reference, the model as it was before both is kept at {3}.",
+    "description": "Result of \"Undo for what I'm wearing\" for one file when a row matcap and a later feature changed its model in turns. {0} = the mod-relative material file; {1} = the later Proteus feature's name (see MeshVolume.Feature.*); {2} = the mod-relative model file; {3} = path inside the mod of the backup from before both. Do not translate the paths."
   },
   "Settings.GearShaders.Busy": {
     "message": "Working…",

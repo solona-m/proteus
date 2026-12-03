@@ -19,7 +19,9 @@ internal sealed class HarnessOutputLocks(IPluginLog? log) : IDisposable
 {
     internal const int MaxMs = 120_000;
     internal const int MaxFiles = 32;
-    internal const int MaxFailMoves = 20;
+    // 60: one failed write costs 6 moves (MoveIntoPlace retries 5) and a give-up takes 4 failed writes (24 moves) per
+    // layer; content-addressed output means an `ms` hold can no longer block a shell write, so give-up runs on this.
+    internal const int MaxFailMoves = 60;
     internal static readonly string[] Folders = ["textures", "materials", "models"];
 
     private static readonly Regex LeafRe = new(@"^[A-Za-z0-9_.*\-]+$", RegexOptions.CultureInvariant);

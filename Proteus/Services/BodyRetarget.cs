@@ -239,6 +239,9 @@ internal static partial class BodyRetarget
     /// <param name="SourceIsGameChest">The old body is the game's own chest, byte for byte (see
     /// <see cref="VanillaBodyCatalog.IsGameModel"/>): its bust is its bra, read with its skin (see
     /// <see cref="SmallclothesOverHoles"/>).</param>
+    /// <param name="GeometryOnly">The slot is here for where the garment goes alone; its weights are never read
+    /// (<see cref="PlanWeights"/> is not given it). A top's hands (<see cref="RefitCore.HandsAlongPair"/>): read for the
+    /// weights they would put finger bones on a cuff the author weighted to the wrist.</param>
     internal readonly record struct SlotPair(string Slot, IBodyCorrespondence Correspondence, ModelParts Target,
                                              byte[]? TargetModel = null, byte[]? SourceModel = null,
                                              IReadOnlySet<string>? TargetHidden = null, bool ShapeOnly = false,
@@ -246,7 +249,8 @@ internal static partial class BodyRetarget
                                              IReadOnlyDictionary<string, string>? Smallclothes = null,
                                              bool SourceIsGameChest = false,
                                              IReadOnlySet<string>? TargetSwitched = null,
-                                             Func<(SlotPair? Pair, string Why)>? Featureless = null)
+                                             Func<(SlotPair? Pair, string Why)>? Featureless = null,
+                                             bool GeometryOnly = false)
     {
         /// <summary>Whether the swap puts this slot's body skin in: it carries the body's file, and is not
         /// <see cref="ShapeOnly"/>.</summary>
@@ -281,7 +285,9 @@ internal static partial class BodyRetarget
     /// <param name="Held">Welded points the user held in place, by unticking their parts.</param>
     /// <param name="Laid">Skin points laid exactly onto the new body — see <see cref="LaySkin"/>.</param>
     /// <param name="Swap">What swapping the garment's skin for the body's did; null when it did not run.</param>
-    /// <param name="Folded">Triangles the refit left facing the wrong way — see <see cref="Solved"/>.</param>
+    /// <param name="Folded">The solver's count: welded triangles the refit left facing the wrong way (<c>Dot &lt; 0</c> only) — see
+    /// <see cref="Solved"/>. Drives the featureless-bulge guard and the panel's same-sex fold line; NOT the size-set and
+    /// cross-sex cloth count (<see cref="CrossSexRefit.ClothFolded(byte[], Planned, System.Action{string}?, System.Action{string}?, System.Action{string}?)"/>).</param>
     /// <param name="Smoothed">Vertices of the new body whose covered nipples were smoothed — see
     /// <see cref="SmoothCoveredNipples"/>.</param>
     /// <param name="Layered">Points lifted to keep the garment outside the other piece of its outfit — see
@@ -320,7 +326,8 @@ internal static partial class BodyRetarget
         IReadOnlyList<int>? DeepAt = null, int StandoffPulled = 0, float StandoffWorst = 0f, int StandoffHeld = 0,
         int OpenEdgeFitted = 0, int SmallclothesFallback = 0, int SourceSmallclothes = 0, int ShapeFallbacks = 0,
         int SeamPinnedNodes = 0, int SeamPinnedVertices = 0, int SeamSkipped = 0, int SeamBandHeld = 0,
-        int SeamBandNear = 0, string? SeamDropped = null, bool SeamKept = false)
+        int SeamBandNear = 0, string? SeamDropped = null, bool SeamKept = false, int LooseRefused = 0,
+        int WholeUnlanded = 0)
     {
         /// <summary>Share of moved nodes that landed on a body vertex exactly. Low means the author sculpted the
         /// garment's body mesh rather than copying it, and the seam may not come out perfect.</summary>
@@ -352,7 +359,9 @@ internal static partial class BodyRetarget
                                   float LayerResidual = 0f, int DeepCleared = 0, float DeepWorst = 0f,
                                   IReadOnlyList<int>? DeepAt = null, int StandoffPulled = 0, float StandoffWorst = 0f,
                                   int StandoffHeld = 0, int OpenEdgeFitted = 0, int SourceSmallclothes = 0,
-                                  int ShapeFallbacks = 0, SeamPin? Seam = null, int KneeMoved = 0, float KneeWorst = 0f);
+                                  int ShapeFallbacks = 0, SeamPin? Seam = null, int KneeMoved = 0, float KneeWorst = 0f,
+                                  IReadOnlySet<int>? SwapSet = null, int LooseRefused = 0, int WholeUnlanded = 0,
+                                  IReadOnlyList<Refusal>? Refusals = null, int WholeRounds = 0);
 
     /// <summary>
     /// The garment split into the two sets the two passes act on.
@@ -848,20 +857,35 @@ internal static partial class BodyRetarget
         var rebuildPairs = rebuildSwapsShapeOnly
             ? pairs.Select(p => p.ShapeOnly && shapeOnlyAsked!.Contains(p.Slot) ? p with { ShapeOnly = false } : p).ToList()
             : pairs;
+        // Only feet keep the whole-mesh rule (plan skin-swap-feet-only), and the reshaped glove, which nobody asked to change
+        // and whose hand would land on a slot the solve reads for its shape only. Every other mesh mostly on the body is the
+        // body's, laid whole: layWhole collects the meshes only that loose rule admits, and the solve confirms each lays.
+        bool feet = rebuildSwapsShapeOnly || FeetRule(garmentSlot, pairs) || FeetRule(garmentSlot, rebuildPairs);
+        var layWhole = new HashSet<int>();
         IReadOnlySet<int>? swapMeshes = SwapSlotSwapped(pairs, replaceSkin, swapSlot)
-            ? SwappedSkinMeshes(garment, rebuildPairs)
+            ? SwappedSkinMeshes(garment, rebuildPairs, feet, layWhole)
             : null;
         // Without a hold the rules can still part ways: the solver judges the skin on the body it was made on, the rebuild
         // on the new one once laid there, and the old body's legs can reach further up the waist than the new one's. Metro
         // Style's waist strip from Lithe+ came out 35 mm above where Neolithe's legs stop, 89% on them, so the rebuild kept
         // the old skin, Lithe's shading and all, while the solver had already parted the cloth from it. So every mesh the
         // solver parted is swapped too (see Rebuild's parted).
-        var parted = swapMeshes ?? PartedSkinMeshes(garment, pairs, garmentSlot, replaceSkin, swapSlot);
+        var parted = swapMeshes ?? PartedSkinMeshes(garment, pairs, garmentSlot, replaceSkin, swapSlot, feet, layWhole);
         bool deep = deepClear && clearBody && garmentSlot == "_top" && !Tuned.NoDeepClear;
         bool standoff = keepStandoff && clearBody && garmentSlot == "_top" && !Tuned.NoKeepStandoff;
         var solved = Solve(garment, pairs, garmentSlot, pushOut, held, replaceSkin, clearBody, keepShape,
                            ModelSkinReader.Read(garmentBytes, null, null), swapSlot, parted, chestSlot, trace, outfit,
-                           deep, standoff, liftUnderbust, relaxSinkGuard, sharedSeam);
+                           deep, standoff, liftUnderbust, relaxSinkGuard, sharedSeam, layWhole);
+        // A loose mesh the solve could not lay whole went back to today's rule: the rebuild takes the solve's final set.
+        if (solved.SwapSet != null)
+        {
+            parted = solved.SwapSet;
+            if (swapMeshes != null) swapMeshes = solved.SwapSet;
+        }
+        if (solved.Refusals is { Count: > 0 } refusals)
+            foreach (var r in refusals.GroupBy(r => r.Mesh).Select(g => g.First()))
+                log?.Invoke($"skin swap: skin mesh {r.Mesh} left to today's rule — point {r.Vertex} at "
+                            + $"({r.At.X:0.000}, {r.At.Y:0.000}, {r.At.Z:0.000}): {r.Reason}");
         var seamPin = solved.Seam;
         if (sharedSeam != null && seamPin != null)
         {
@@ -903,7 +927,9 @@ internal static partial class BodyRetarget
         var whole = keepShape != null && solved.Shapes is { } judged
             ? keepShape.Where((_, k) => k >= judged.Count || !judged[k].Released).ToList()
             : keepShape;
-        var weights = PlanWeights(model, pairs, acrossBodies, before: garmentBytes, held: held, keepShape: whole,
+        // A geometry-only pair moved the garment but never weights it: the same list when there is none.
+        var weightPairs = pairs.Any(p => p.GeometryOnly) ? pairs.Where(p => !p.GeometryOnly).ToList() : pairs;
+        var weights = PlanWeights(model, weightPairs, acrossBodies, before: garmentBytes, held: held, keepShape: whole,
                                   seamFade: seamPin is { Kept: true } ? seamPin.VertexFade : null);
         if (weights?.CrotchNotes is { } crotchNotes)
         {
@@ -911,6 +937,7 @@ internal static partial class BodyRetarget
             if (weights.CrotchEased > 0)
                 log?.Invoke($"crotch: {weights.CrotchEased} cloth points between the legs eased off them");
         }
+        if (weights != null) LogBust(weights, log, warn);
         if (replaceSkin || weights != null)
         {
             bool see = seeInside && tuckSlot != null && !Tuned.NoSeeInside;
@@ -1003,7 +1030,8 @@ internal static partial class BodyRetarget
                                 solved.SourceSmallclothes, solved.ShapeFallbacks,
                                 seamPin is { Kept: true } ? seamPin.PinnedNodes : 0,
                                 seamPin is { Kept: true } ? seamPin.PinnedVertices : 0, seamPin?.Skipped ?? 0,
-                                seamPin?.BandHeld ?? 0, seamPin?.BandNear ?? 0, seamPin?.Dropped, seamPin?.Kept == true);
+                                seamPin?.BandHeld ?? 0, seamPin?.BandNear ?? 0, seamPin?.Dropped, seamPin?.Kept == true,
+                                solved.LooseRefused, solved.WholeUnlanded);
 
         // Only the copies the written model draws: a slot whose skin no mesh of the garment reached adds none.
         var drawnMaterials = new HashSet<string>(SecondSkinWriter.Parse(model).MatNames.Select(m => m.TrimStart('/')),
@@ -1040,10 +1068,13 @@ internal static partial class BodyRetarget
     /// The skin meshes the solve parts the cloth welded to them from (see <see cref="Sets.From"/>): those the swap
     /// replaces, when the garment's own slot is swapped or <paramref name="swapSlot"/>'s is. Null when neither is.
     /// </summary>
+    /// <param name="feetRule">See <see cref="SwappedSkinMeshes"/>; null asks <see cref="FeetRule"/> of these pairs.</param>
+    /// <param name="layWhole">See <see cref="SwappedSkinMeshes"/>.</param>
     internal static IReadOnlySet<int>? PartedSkinMeshes(ModelParts garment, IReadOnlyList<SlotPair> pairs,
-                                                        string? garmentSlot, bool replaceSkin, string? swapSlot)
+                                                        string? garmentSlot, bool replaceSkin, string? swapSlot,
+                                                        bool? feetRule = null, ISet<int>? layWhole = null)
         => SwapSlotSwapped(pairs, replaceSkin, garmentSlot) || SwapSlotSwapped(pairs, replaceSkin, swapSlot)
-            ? SwappedSkinMeshes(garment, pairs)
+            ? SwappedSkinMeshes(garment, pairs, feetRule ?? FeetRule(garmentSlot, pairs), layWhole)
             : null;
 
     /// <inheritdoc cref="Plan"/>
@@ -1068,7 +1099,7 @@ internal static partial class BodyRetarget
                                  IReadOnlySet<int>? swapMeshes = null, string? chestSlot = null,
                                  Action<string, Vec3[]>? trace = null, Outfit? outfit = null, bool deepClear = false,
                                  bool keepStandoff = false, bool liftUnderbust = true, bool relaxSinkGuard = false,
-                                 SharedSeam? sharedSeam = null)
+                                 SharedSeam? sharedSeam = null, IReadOnlySet<int>? layWhole = null)
     {
         // With the skin replaced, the garment's OWN slot body is drawn after all — Rebuild embeds that very mesh in the
         // garment, so it is what the cloth ends up lying against. Asking for the swap is not enough: Rebuild only swaps
@@ -1080,10 +1111,19 @@ internal static partial class BodyRetarget
         // on the GARMENT's own slot — which body the push-out leaves out, the underbust — still asks ownSlotSwapped.
         bool slotSwapped = ownSlotSwapped || SwapSlotSwapped(pairs, replaceSkin, swapSlot);
 
-        var sets = Sets.From(garment, held,
-                             slotSwapped ? swapMeshes ?? PartedSkinMeshes(garment, pairs, garmentSlot, replaceSkin, swapSlot)
-                                         : null);
+        // The meshes only the loose rule admits (see SwappedSkinMeshes) are laid whole, and confirmed to lay before
+        // anything is sized from the sets: one that cannot goes back to today's rule (see ConfirmWholeLay).
+        var ownWhole = layWhole == null ? new HashSet<int>() : null;
+        var swapSet = slotSwapped
+            ? swapMeshes ?? PartedSkinMeshes(garment, pairs, garmentSlot, replaceSkin, swapSlot, layWhole: ownWhole)
+            : null;
+        IReadOnlySet<int>? looseOnly = layWhole ?? ownWhole;
         var source = SourceBody.Build(pairs);
+        WholeLay? wholeLay = swapSet != null && replaceSkin && looseOnly is { Count: > 0 }
+            ? ConfirmWholeLay(garment, held, swapSet, looseOnly, source, pairs, garmentSkin)
+            : null;
+        var sets = wholeLay?.Sets ?? Sets.From(garment, held, swapSet);
+        if (wholeLay != null) swapSet = wholeLay.SwapSet;
 
         var nodeDelta = new Vec3[sets.NodeCount];
         var snapped = new bool[sets.NodeCount];
@@ -1101,12 +1141,13 @@ internal static partial class BodyRetarget
 
         // Before the push-out, so the push-out measures cloth against the skin as it will actually be drawn.
         var carried = (Vec3[])nodeDelta.Clone();
-        int laid = replaceSkin ? LaySkin(sets, source, pairs, nodeDelta) : 0;
+        int laid = replaceSkin ? LaySkin(sets, source, pairs, nodeDelta, wholeLay?.NodeLanding) : 0;
         Stage("lay");
         // Held skin is left out of what the cloth follows only on the swapSlot path, where the hold is a kept foot: the
         // cloth beside it measured its gap from that foot, which the new legs do not draw. A Studio hold stays as it was.
         if (slotSwapped && laid > 0 && !Tuned.NoFollow)
-            FollowLaidSkin(garment, sets, carried, nodeDelta, snapped, pairs, swapSlot != null ? held : null);
+            FollowLaidSkin(garment, sets, carried, nodeDelta, snapped, pairs, swapSlot != null ? held : null,
+                           wholeLay?.WholeSkin);
         Stage("follow");
 
         // The skin drawn under the cloth as authored: the garment's own body mesh where it has one, and the other slots'
@@ -1244,7 +1285,8 @@ internal static partial class BodyRetarget
             Stage("shared-seam");
         }
 
-        if (covered != null) KeepLayerOrder(sets, covered, nodeDelta, stay, layered!, drawn, floor: LayerFloorFor(clearBody));
+        if (covered != null) KeepLayerOrder(sets, covered, nodeDelta, stay, layered!, drawn, floor: LayerFloorFor(clearBody),
+                                             rootedCover: faceCheck?.RootedNode);
         Stage("layer-order");
 
         // The worst push as the report says it: how far a pushed point now lies from where the push-out found it — the
@@ -1274,6 +1316,10 @@ internal static partial class BodyRetarget
             Stage("outfit-order");
         }
 
+        // For a diagnostic: how far the laid-on cloth ends above its authored depth, on what is written.
+        if (LaidOnLiftTrace.Value is { } lift && faceCheck != null && drawn != null)
+            lift(MeasureLaidOnLift(sets, faceCheck, drawn, nodeDelta));
+
         int vc = garment.Positions.Length / 3;
         var vertDelta = new Vec3[vc];
         for (int i = 0; i < vc; i++) vertDelta[i] = nodeDelta[sets.NodeOf[i]];
@@ -1292,7 +1338,152 @@ internal static partial class BodyRetarget
         return new Solved(edit, CountTrue(snapped), transferred, missed, pushed, worstMove, worstPush, sets.HeldCount,
                           laid, folded, stage.Shapes, outfitLayered, layerResidual, stage.DeepCleared, stage.DeepWorst,
                           stage.DeepAt, standoffPulled, standoffWorst, standoffHeld, stage.OpenEdgeFitted,
-                          source.SmallclothesLanded, stage.Fallbacks, seamPin, kneeMoved, kneeWorst);
+                          source.SmallclothesLanded, stage.Fallbacks, seamPin, kneeMoved, kneeWorst,
+                          wholeLay?.SwapSet, wholeLay?.Refused ?? 0, wholeLay?.Unlanded ?? 0, wholeLay?.Refusals,
+                          wholeLay?.Rounds ?? 0);
+    }
+
+    /// <summary>Why a mesh the loose rule admitted could not be laid whole (see <see cref="ConfirmWholeLay"/>).</summary>
+    internal readonly record struct Refusal(int Mesh, int Vertex, Vector3 At, string Reason);
+
+    /// <summary>
+    /// What <see cref="ConfirmWholeLay"/> settled on: the sets every pass of the solve is sized from, the final swapped
+    /// set, and each node laid whole with its landing on the new body.
+    /// </summary>
+    /// <param name="Refused">Meshes sent back to today's rule.</param>
+    /// <param name="Unlanded">Nodes laid whole without a confirmed landing: 0 by construction, counted to prove it.</param>
+    /// <param name="Rounds">How many times the sets were built.</param>
+    /// <param name="WholeSkin">Per garment vertex, whether its skin mesh is one laid whole (what the cloth follows — see
+    /// <see cref="FollowLaidSkin"/>).</param>
+    internal sealed record WholeLay(Sets Sets, IReadOnlySet<int> SwapSet, IReadOnlyDictionary<int, Vector3> NodeLanding,
+                                    IReadOnlyList<Refusal> Refusals, int Refused, int Unlanded, int Rounds, bool[] WholeSkin);
+
+    /// <summary>How close a landing must come to the new body's own skin to be snapped onto it (5 mm) — what
+    /// <see cref="LaySkin"/> has always allowed.</summary>
+    private const float LaySnap = 0.005f;
+
+    /// <summary>
+    /// Confirm that every mesh the loose rule admitted (plan skin-swap-feet-only) can be laid onto the new body whole, and
+    /// send back to today's rule any that cannot — before anything of the solve is sized from the sets.
+    /// <para/>
+    /// A mesh swapped is one the rebuild cuts, claims for a slot and has the cloth follow, and all three read it laid ON the
+    /// new body: today's rule only ever swaps skin within <see cref="LayFull"/>, which <see cref="LaySkin"/> lays exactly. A
+    /// loose mesh stands further off, so each of its nodes is laid whole — landed on its own side of the body, in a slot
+    /// whose skin is swapped, and snapped onto the new body's skin — and any point that cannot be refuses its mesh.
+    /// <para/>
+    /// A node shared with skin the loose rule did not admit (kept, or swapped by today's rule) is not laid whole: that skin
+    /// keeps today's lay and the seam with it. Refusing a mesh changes the sets — its cloth fuses back to its skin and the
+    /// seam lock regroups — so the sets are built again and every node judged again on them, confirmations kept by vertex,
+    /// until a round refuses nothing. The set only shrinks, so it ends.
+    /// </summary>
+    internal static WholeLay ConfirmWholeLay(ModelParts garment, IReadOnlySet<int>? held, IReadOnlySet<int> swapSet,
+                                             IReadOnlySet<int> layWhole, SourceBody source, IReadOnlyList<SlotPair> pairs,
+                                             XivLiveMesh.SkinnedMesh? garmentSkin)
+    {
+        int vc = garment.Positions.Length / 3;
+        var meshOf = new int[vc];
+        Array.Fill(meshOf, -1);
+        foreach (var part in garment.Parts)
+            if (part.Island < 0 && SecondSkinWriter.IsBodySkinMaterial(part.Material))
+                foreach (int v in part.Triangles)
+                    if (v >= 0 && v < vc) meshOf[v] = part.Mesh;
+
+        var sources = pairs.Where(p => p.Swaps)
+                           .Select(p => new BodySurface(p.Correspondence.Source,
+                                                        BodySurface.CellFor(MeanEdgeOf(p.Correspondence.Source))))
+                           .Where(s => !s.IsEmpty)
+                           .ToList();
+        // Snapped only onto skin the rebuild draws: a shape-only pair's body is never swapped in.
+        var targets = pairs.Where(p => p.Swaps).Select(p => p.TargetSurface()).Where(s => !s.IsEmpty).ToList();
+        var bones = garmentSkin != null ? BodyBonesOf(pairs) : null;
+
+        var swap = new HashSet<int>(swapSet);
+        var whole = new HashSet<int>(layWhole.Where(swap.Contains));
+        // A vertex that fails refuses its mesh, whose nodes then hold skin outside layWhole and are never eligible again:
+        // only confirmations need remembering across rounds.
+        var confirmed = new Dictionary<(int Vertex, int Side), Vector3>();
+        var refusals = new List<Refusal>();
+        int refusedMeshes = 0, rounds = 0;
+        while (true)
+        {
+            rounds++;
+            var sets = Sets.From(garment, held, swap);
+            var sides = garmentSkin != null ? NodeSides(sets, garmentSkin, bones!) : null;
+            var vertsOf = new List<int>[sets.NodeCount];
+            var seam = new bool[sets.NodeCount];
+            for (int v = 0; v < vc; v++)
+            {
+                int n = sets.NodeOf[v];
+                (vertsOf[n] ??= []).Add(v);
+                if (meshOf[v] >= 0 && !whole.Contains(meshOf[v])) seam[n] = true;
+            }
+
+            var refused = new HashSet<int>();
+            var eligible = new List<int>();
+            foreach (int n in sets.SkinNodes)
+            {
+                if (seam[n] || vertsOf[n] is not { } verts || !verts.All(v => meshOf[v] >= 0)) continue;
+                var at = ToVector(sets.NodeAt[n]);
+                if (!sources.Any(s => OnBodyLoose(s, at))) continue;
+                eligible.Add(n);
+                int side = sides?[n] ?? 0;
+                foreach (int v in verts)
+                {
+                    var key = (v, side);
+                    if (confirmed.ContainsKey(key)) continue;
+                    var p = At(garment, v);
+                    string? why = null;
+                    Vector3 snappedAt = default;
+                    if (!source.TryLand(p, SwapOverReach, out var q, out _, out int slot, side))
+                        why = side != 0 && source.TryLand(p, SwapOverReach, out _, out _, out _) ? "OwnSideOutOfReach" : "NoLanding";
+                    else if (!pairs[slot].Swaps) why = "NotSwappingSlot";
+                    else
+                    {
+                        bool onBody = false;
+                        float within = LaySnap;
+                        foreach (var surface in targets)
+                        {
+                            if (!surface.Nearest(q, within, out var hit)) continue;
+                            snappedAt = hit.Point;
+                            within = hit.Distance;
+                            onBody = true;
+                        }
+                        if (!onBody) why = "NoSnap";
+                    }
+                    if (why == null)
+                    {
+                        confirmed[key] = snappedAt;
+                        continue;
+                    }
+                    if (refused.Add(meshOf[v])) refusals.Add(new Refusal(meshOf[v], v, p, why));
+                }
+            }
+
+            if (refused.Count == 0)
+            {
+                var landing = new Dictionary<int, Vector3>();
+                int unlanded = 0;
+                foreach (int n in eligible)
+                {
+                    int side = sides?[n] ?? 0;
+                    var sum = Vector3.Zero;
+                    bool all = true;
+                    foreach (int v in vertsOf[n])
+                    {
+                        if (!confirmed.TryGetValue((v, side), out var q)) { all = false; break; }
+                        sum += q;
+                    }
+                    if (all) landing[n] = sum / vertsOf[n].Count;
+                    else unlanded++;
+                }
+                var wholeSkin = new bool[vc];
+                for (int v = 0; v < vc; v++) wholeSkin[v] = meshOf[v] >= 0 && whole.Contains(meshOf[v]);
+                return new WholeLay(sets, swap, landing, refusals, refusedMeshes, unlanded, rounds, wholeSkin);
+            }
+            refusedMeshes += refused.Count;
+            whole.ExceptWith(refused);
+            swap.ExceptWith(refused);
+        }
     }
 
     /// <summary>
@@ -1521,6 +1712,24 @@ internal static partial class BodyRetarget
         Array.Fill(fixedNode, true);
         foreach (int n in sets.AllNodes) fixedNode[n] = isSkin[n];
         return fixedNode;
+    }
+
+    /// <summary>What a solve left of its laid-on cloth (see <see cref="LaidOnLift"/>), for <see cref="LaidOnLiftTrace"/>.</summary>
+    private static LaidOnLift MeasureLaidOnLift(Sets sets, FaceCheck faceCheck, TargetBody drawn, Vec3[] nodeDelta)
+    {
+        var off = SignedOff(drawn);
+        int laidOnCount = 0, over = 0;
+        float worst = 0f, sunk = 0f;
+        for (int n = 0; n < sets.NodeCount; n++)
+        {
+            if (!faceCheck.LaidOn[n]) continue;
+            laidOnCount++;
+            float mm = faceCheck.LiftAboveAuthored(n, nodeDelta, off) * 1000f;
+            worst = MathF.Max(worst, mm);
+            sunk = MathF.Max(sunk, -mm);
+            if (mm > 1f) over++;
+        }
+        return new LaidOnLift(laidOnCount, worst, over, sunk);
     }
 
     /// <summary>How far outside <paramref name="drawn"/> a point is, along the normal of the skin it is deepest in;
@@ -2158,7 +2367,10 @@ internal static partial class BodyRetarget
     /// rewrite stays safe to do to somebody else's mod; the garment's own triangles, uvs and weights are kept.
     /// </summary>
     /// <returns>How many skin nodes were laid.</returns>
-    private static int LaySkin(Sets sets, SourceBody source, IReadOnlyList<SlotPair> pairs, Vec3[] nodeDelta)
+    /// <param name="whole">Nodes laid whole, at their confirmed landing on the new body (see <see cref="ConfirmWholeLay"/>);
+    /// null for none.</param>
+    private static int LaySkin(Sets sets, SourceBody source, IReadOnlyList<SlotPair> pairs, Vec3[] nodeDelta,
+                               IReadOnlyDictionary<int, Vector3>? whole = null)
     {
         var targets = new List<BodySurface>(pairs.Count);
         foreach (var pair in pairs)
@@ -2171,6 +2383,12 @@ internal static partial class BodyRetarget
         foreach (int n in sets.SkinNodes)
         {
             var p = ToVector(sets.NodeAt[n]);
+            if (whole != null && whole.TryGetValue(n, out var landed))
+            {
+                nodeDelta[n] = ToVec(landed - p);
+                laid++;
+                continue;
+            }
             if (!source.TryLand(p, LayReach, out var q, out float offBody)) continue;
             float w = 1f - MeshMath.Smoothstep((offBody - LayFull) / (LayReach - LayFull));
             if (w <= 0f) continue;

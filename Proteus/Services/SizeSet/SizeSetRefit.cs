@@ -736,6 +736,15 @@ internal static partial class SizeSetRefit
             // The chest beneath a legs piece's waist, when it lies over the belly (see RefitCore.ChestBeneath).
             return c.Beneath = piece.Slot == "_dwn" ? RefitCore.ChestBeneathOf(c.Garment, c.Pick!, race, mods, CatalogOf, Note) : null;
         }
+        bool ReachesHandsOf(Candidate c)
+        {
+            if (c.HandsRead) return c.Reaches;
+            c.HandsRead = true;
+            // A top's cloth over the hand takes the hands along (see RefitCore.HandsAlongPair).
+            return c.Reaches = piece.Slot == "_top" && RefitCore.ClothReachesHands(c.Garment, c.Bytes);
+        }
+        // The hands pair of each source and target hands, built once per piece.
+        var handsPairs = new RefitCore.HandsPairs();
         // Bodies' probe points and the distances between them, read once per piece.
         var probes = new Dictionary<string, System.Numerics.Vector3[]>(StringComparer.OrdinalIgnoreCase);
         System.Numerics.Vector3[] ProbesOf(string path) => probes.TryGetValue(path, out var p) ? p : probes[path] = BodyProbes(path, Note);
@@ -987,6 +996,21 @@ internal static partial class SizeSetRefit
                                     piece.Label, option, chestTo.Label);
                 }
 
+                // A top whose cloth reaches over the hand takes the hands along, for where its cuff goes. The size set
+                // never asks for the hands itself on a top, so nothing else is asked for.
+                if (piece.Slot == "_top" && ReachesHandsOf(chosen)
+                    && RefitCore.HandsAlongPair(piece.Slot, true, RefitCore.AskedSlots(piece.Slot, [], []),
+                                                chosen.Pick.Dir, sourceCat, chosen.Pick.Option, target.Dir, targetCat, to,
+                                                race, male,
+                                                RefitCore.MaskOf(chosen.Pick.Dir, sourceCat, RefitCore.HandsSlot, null),
+                                                RefitCore.MaskOf(target.Dir, targetCat, RefitCore.HandsSlot, null,
+                                                                 RefitCore.RaceNumber(race)),
+                                                uvRemap,
+                                                note => log.Information("[Proteus] size set: {0} {1}: {2}", piece.Label,
+                                                                        option, note),
+                                                out var handsPair, out _, handsPairs))
+                    pairs.Add(handsPair);
+
                 // The seam the piece shares with the other piece of a mod split at the waist, held where the author put
                 // it — the same answer every size of either piece gets (see RefitCore.ResolveSeamGate).
                 var sharedSeam = SharedSeamFor(request, piece, chosen.Garment, chosen.Bytes, target.Dir, targetCat, race,
@@ -1006,11 +1030,17 @@ internal static partial class SizeSetRefit
                                           + $"vertices) where the author put them ({sharedSeam.Label})"
                                         : $"not held — {plan.Report.SeamDropped ?? "every seam place is kept whole, held or skin"}");
                 plan = RefitCore.MatchSkinToBody(plan, chosen.SourcePath, targetPath, uvRemap, male, log);
-                // Folds are said, never refused (cross-sex-tops-yas).
+                // Folds are said, never refused (cross-sex-tops-yas). The one fold count every size reports: cloth faces
+                // turned over on the plan saved — the same number as the report (#102); the solver's own welded count
+                // stands beside it under its own label.
+                int folded = CrossSexRefit.ClothFolded(chosen.Bytes, plan,
+                    debug: line => log.Debug("[Proteus] size set: {0} {1}: {2}", piece.Label, option, line),
+                    warn: line => log.Warning("[Proteus] size set: {0} {1}: {2}", piece.Label, option, line));
                 // The body's skin triangles put in and left out where the author cut theirs (Keep hidden skin).
                 log.Information("[Proteus] size set: {0} onto {1} (moved up to {2:F1} mm, {3} folded; skin {4} added, "
-                              + "{5} cut)", piece.Label, option, plan.Report.WorstMove * 1000f, plan.Report.Folded,
-                                plan.Report.Swap?.Added ?? 0, plan.Report.Swap?.Cut ?? 0);
+                              + "{5} cut; the solve left {6} welded triangles turned)", piece.Label, option,
+                                plan.Report.WorstMove * 1000f, folded,
+                                plan.Report.Swap?.Added ?? 0, plan.Report.Swap?.Cut ?? 0, plan.Report.Folded);
                 if (RefitCore.ReleasedLog(plan.Report, chosen.ShapeNames) is { } released)
                     log.Information("[Proteus] size set: {0} {1}: let go of kept piece(s) that would sink moved whole: {2}",
                                     piece.Label, option, released);
@@ -1022,8 +1052,6 @@ internal static partial class SizeSetRefit
                 ct.ThrowIfCancellationRequested();
                 bool lead = !piece.FollowsChest && !leadSources.ContainsKey(leadKey);
                 string fromLabel = RefitCore.LabelFrom(across ? chosen.Entry.Name : null, [chosen.Pick.Option.Label]);
-                // The one fold count every size reports: cloth faces turned over on the plan saved.
-                int folded = CrossSexRefit.ClothFolded(chosen.Bytes, plan);
                 if (!group.Save(target.Dir, fromLabel,
                                 [new BodyRetargetWriter.Refit(option, plan.Model, toLabel, Materials: plan.Materials)], sourceOption,
                                 notes, sourceFilesWin: request.Remake && lead))
@@ -1145,7 +1173,7 @@ internal static partial class SizeSetRefit
             fromHere = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var e in inGroup.Where(e => string.Equals(e.GamePath, this.gamePath, StringComparison.OrdinalIgnoreCase)))
                 fromHere[e.Name] = e.From;
-            // A group of our own is rewritten whole by every save, which selects the size saved last by default: a fresh
+            // Every save into a group of our own sets its default to the size saved last (its keys and Ids are kept): a fresh
             // install, or a pack exported from here, would then draw "Bibo L" instead of the author's model. Its default
             // is put back afterwards — what it was, or "Original" for a group this run makes. The author's group is only
             // added to, and keeps its default untouched.

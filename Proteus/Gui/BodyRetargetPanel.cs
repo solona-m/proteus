@@ -222,7 +222,7 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
     private Task<SaveResult>? saveTask;
 
     /// <summary>Pair checks in flight, per <see cref="PairKey"/>, each tagged with the source it was started for.</summary>
-    private readonly Dictionary<string, (string Source, Task<string> Refusal)> validating = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (string Source, string Checked, Task<string> Refusal)> validating = new(StringComparer.Ordinal);
 
     /// <param name="Source">The "made for" body mod the ranking ran over. A ranking of another one — the user switched
     /// while it ran — names options of the wrong mod, and is dropped.</param>
@@ -286,6 +286,7 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
         gameHas.Clear();
         candidateFor = null;
         partBodies = new Dictionary<string, string>(StringComparer.Ordinal);
+        ClearYas(all: true);
     }
 
     /// <summary>The race the open garment is made for (<c>"0101"</c>), which every option list is filtered to.</summary>
@@ -487,6 +488,10 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
             // The sizes being refitted ONTO default to the ones the character is wearing right now.
             if (wornFor != ctx.ModelRel) PresetWornTargets(ctx);
 
+            // The YAS versions of the sizes picked, and every row whose size as refitted changed (see TrackYas). Ahead of
+            // the plan's key check below, which a changed size then takes the old preview down by.
+            TrackYas(ctx);
+
             // A part ticked or unticked since the refit ran: that plan is not what the user now asks for, so it may not
             // be saved. Taken down rather than kept, so the character does not show a refit Save would not write.
             if (planned != null && plannedKey != Key(ctx))
@@ -508,6 +513,7 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
         // A body picked this frame: everything above was decided for the old one. The next frame decides afresh.
         if (bodyDir != bodyBefore)
         {
+            wornCache.InvalidateAll();
             DrawSaved(ctx);
             return;
         }
@@ -1419,9 +1425,11 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
         => RetargetInputs.Assemble(Layout(ctx), Slots(ctx), from, ActiveTo(ctx), CrossSexEnd(ctx) ? null : studio?.Route);
 
     /// <summary>The sizes to refit onto of the parts that can take part: a part set to a body of its own sits out while
-    /// that body cannot be used (see <see cref="StudioPartBodies.Active"/>).</summary>
+    /// that body cannot be used (see <see cref="StudioPartBodies.Active"/>). Each the YAS version of the pick while the
+    /// size set's YAS box is ticked (see <see cref="StudioYas"/>).</summary>
     private IReadOnlyDictionary<string, List<BodyOption>> ActiveTo(in RetargetContext ctx)
-        => StudioPartBodies.Active(to, partBodies, PartsOffered(ctx), PartBodyReadable);
+        => StudioYas.EffectiveTargets(StudioPartBodies.Active(to, partBodies, PartsOffered(ctx), PartBodyReadable),
+                                      YasLookup, YasBox);
 
     /// <summary>
     /// Every slot worth offering, the garment's own first.
@@ -1584,6 +1592,7 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
             using (ImRaii.PushColor(ImGuiCol.Text, ProteusStyle.Warn))
                 ImGui.TextWrapped(targets.Count > 1 ? $"{target.Label}: {why}" : why);
         }
+        DrawYasNote(slot);
 
         ImGui.Spacing();
     }
@@ -1710,7 +1719,9 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
     private void DrawActions(in RetargetContext ctx)
     {
         var ps = Strings.Parts;
-        bool busy = detectTask != null || planTask != null || saveTask != null || validating.Count > 0;
+        bool busy = detectTask != null || planTask != null || saveTask != null || validating.Count > 0
+                    || StudioYas.Pending(StudioPartBodies.Active(to, partBodies, PartsOffered(ctx), PartBodyReadable),
+                                         YasLookup, YasBox);
 
         // Only the garment's own slot holds the button. An optional slot with one end chosen is not an unfinished
         // state to be nagged about, in either direction: the detector fills the source of every slot it recognises
@@ -2087,6 +2098,7 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
             refusals.Remove(key);
         foreach (string key in validating.Keys.Where(k => k.StartsWith(slot + ">", StringComparison.Ordinal)).ToList())
             validating.Remove(key);
+        StartYasLookup(slot);
 
         // The part's own body when it has one: its sizes are that body's files (see PartTarget).
         if (PartTarget(slot) is not { Catalog: { } snapshot } onto || SourceCatalog is not { } sources
@@ -2099,15 +2111,18 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
         bool? targetMale = targetSex != male ? targetSex : null;
         var masks = MasksFor(slot);
 
-        foreach (var target in Targets(slot))
+        foreach (var pick in Targets(slot))
         {
+            // The size the refit is made onto: the pick's YAS version while the box is ticked. Filed under the pick, which
+            // is what the row shows; tagged with what was checked, so a check of the other answer is dropped in Consume.
+            var target = EffectiveTarget(slot, pick);
             string targetPath = snapshot.PathOf(target);
             // The same size of one body mod needs no check. Never by the file's place alone across two mods: two body
             // mods laid out alike (a fork) share it, and a part on a body of its own is another mod's.
             if (AutoRefitDecisions.SameFile(SourceDir ?? "", source, targetDir ?? "", target)) continue;
 
             // A newer choice replaces an older check outright; the older one's answer is dropped in Consume by its tag.
-            validating[PairKey(slot, target)] = (source.Rel, Task.Run(() =>
+            validating[PairKey(slot, pick)] = (source.Rel, target.Rel, Task.Run(() =>
             {
                 try
                 {
@@ -2197,6 +2212,18 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
         var ps = Strings.Parts;
         string noEnd = inputs.EndSlot != null ? string.Format(ps.RetargetNeedToFmt, SlotName(inputs.EndSlot)) : "";
         string modelRel = ctx.ModelRel;
+        // A top whose cloth reaches the hand takes the hands along (see RefitCore.HandsAlongPair): the hands of the top's
+        // own bodies, never a part body's, picked from the catalogs the sizes are of and masked from the mods' own — as
+        // MasksFor reads them. Not for a pick for the other sex, nor when the hands were asked for as a part, even one
+        // sitting out (asked before StudioPartBodies.TakingPart drops it).
+        bool handsAllowed = targetMale == null && !crossSex;
+        var handsAsked = RefitCore.AskedSlots(garmentSlot, RetargetInputs.Chosen(Slots(ctx), from, to), []);
+        string? handsSourceDir = SourceDir ?? bodyDir, handsTargetDir = bodyDir, handsMaskSourceDir = SourceDir;
+        var handsSourceMod = fromCatalog ?? catalog;
+        var handsTargetMod = catalog;
+        var handsSourceSelected = SelectedOf(handsMaskSourceDir, handsSourceMod);
+        var handsTargetSelected = SelectedOf(handsTargetDir, handsTargetMod);
+        ushort? handsRace = RefitCore.RaceNumber(race);
 
         planTask = Task.Run(() =>
         {
@@ -2264,6 +2291,13 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
 
                 // ── the whole garment, refitted through its own slot ──
                 if (garmentSource == null) return new PlanResult(key, null, string.Format(ps.RetargetNeedFromFmt, garmentName));
+                bool reachesHands = handsAllowed && garmentSlot == "_top" && RefitCore.ClothReachesHands(garment, bytes);
+                var handsMasks = reachesHands
+                    ? (Source: RefitCore.MaskOf(handsMaskSourceDir, handsSourceMod, RefitCore.HandsSlot, handsSourceSelected),
+                       Target: RefitCore.MaskOf(handsTargetDir, handsTargetMod, RefitCore.HandsSlot, handsTargetSelected,
+                                                handsRace))
+                    : default;
+                var handsPairs = new RefitCore.HandsPairs();
                 foreach (var (option, targetPath) in targets)
                 {
                     if (Build(garmentSource, targetPath, garmentName, male, limbMasks, option, out var pair, out var landed,
@@ -2272,6 +2306,13 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
 
                     var pairs = new List<BodyRetarget.SlotPair> { pair };
                     pairs.AddRange(shared);
+                    if (reachesHands
+                        && RefitCore.HandsAlongPair(garmentSlot, true, handsAsked, handsSourceDir, sources, garmentFrom!,
+                                                    handsTargetDir, snapshot, option, garmentRace ?? "", male,
+                                                    handsMasks.Source, handsMasks.Target, uvRemap,
+                                                    note => log.Information("[Proteus] retarget: {0} {1}", modelRel, note),
+                                                    out var handsPair, out _, handsPairs))
+                        pairs.Add(handsPair);
                     // A top cut and cleared the way the automatic refit treats the game's own: its skin tucked in under
                     // the cloth the same way — and the game's own top refitted exactly as the automatic refit does it.
                     var plan = RetargetInputs.StudioPlan(garment, bytes, pairs, garmentSlot, held, layOnBody, acrossBodies,
@@ -2590,6 +2631,7 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
                 // The restore (RestoreForGarment) opens with what was read since this scan — no fresher than it.
                 catalogCache.Clear();
                 candidateFor = null;
+                ClearYas(all: false);
             }
             else log.Warning(bt.Exception, "[Proteus] retarget: finding body mods failed");
         }
@@ -2653,16 +2695,19 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
 
         foreach (string key in validating.Where(v => v.Value.Refusal.IsCompleted).Select(v => v.Key).ToList())
         {
-            var (sourceRel, task) = validating[key];
+            var (sourceRel, checkedRel, task) = validating[key];
             validating.Remove(key);
 
-            // Only the check for the pair that is chosen NOW counts; a slower check for an earlier choice is noise.
+            // Only the check for the pair that is chosen NOW counts; a slower check for an earlier choice is noise — and
+            // so is one of the pick's other answer, the YAS version or not (see StudioYas).
             string slot = key[..key.IndexOf('>')];
             if (!from.TryGetValue(slot, out var source) || source.Rel != sourceRel) continue;
-            if (!Targets(slot).Any(t => PairKey(slot, t) == key)) continue;
+            if (Targets(slot).FirstOrDefault(t => PairKey(slot, t) == key) is not { } pick) continue;
+            var target = EffectiveTarget(slot, pick);
+            if (!StudioYas.ValidationCurrent(checkedRel, target)) continue;
 
             string refusal = task.IsCompletedSuccessfully ? task.Result : task.Exception?.GetBaseException().Message ?? "";
-            if (refusal.Length > 0) refusals[key] = refusal;
+            if (refusal.Length > 0) refusals[key] = StudioYas.RefusalText(pick, target, refusal);
             else refusals.Remove(key);
         }
 

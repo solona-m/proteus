@@ -40,6 +40,7 @@ public sealed partial class SecondSkinService
         private readonly int? shellTexSize;
         private readonly IReadOnlyList<EquippedSlotVariants.Slot>? equippedSlotVariants;
         private readonly IReadOnlySet<string>? hiddenParts;
+        private readonly IReadOnlyDictionary<string, bool?>? accessoryHeld;
         private int contentIn;
         private int texSize;
         private Dictionary<(int, string, string), string> variantMemo = null!;
@@ -137,7 +138,7 @@ public sealed partial class SecondSkinService
         private Dictionary<string, IReadOnlyDictionary<string, List<string>>?> modSelections = new(StringComparer.OrdinalIgnoreCase);
         private Result? result;
 
-        public ShellSetBuild(SecondSkinService service, string charCode, IReadOnlyList<(OverlayEntry Entry, ResolvedOverlay Overlay)> gearOverlays, string outputRoot, string? bodyType, string? effectsFolder, IReadOnlyDictionary<string, string>? equippedPartModels, IReadOnlyDictionary<string, string>? equippedAccessories, Func<string, bool>? gen2Allowed, int? invisibleGlassesSet, IReadOnlyList<string>? metModels, IReadOnlyDictionary<string, HashSet<string>>? enabledBodyShapes, IReadOnlySet<string>? maskShellMods, IReadOnlyDictionary<string, string>? bareBodyModels, string? drawnRaceCode, IReadOnlySet<string>? activeMaterials, int? emperorRingVariant, int? invisibleGlassesVariant, IReadOnlyList<string>? humanPartModels, IReadOnlyList<(OverlayEntry Entry, ResolvedContent Content)>? contentLayers, IReadOnlyList<OverlayEntry>? allEntries, IReadOnlyDictionary<string, byte[]>? pristineHumanModels, int? shellTexSize, IReadOnlyList<EquippedSlotVariants.Slot>? equippedSlotVariants, IReadOnlySet<string>? hiddenParts = null)
+        public ShellSetBuild(SecondSkinService service, string charCode, IReadOnlyList<(OverlayEntry Entry, ResolvedOverlay Overlay)> gearOverlays, string outputRoot, string? bodyType, string? effectsFolder, IReadOnlyDictionary<string, string>? equippedPartModels, IReadOnlyDictionary<string, string>? equippedAccessories, Func<string, bool>? gen2Allowed, int? invisibleGlassesSet, IReadOnlyList<string>? metModels, IReadOnlyDictionary<string, HashSet<string>>? enabledBodyShapes, IReadOnlySet<string>? maskShellMods, IReadOnlyDictionary<string, string>? bareBodyModels, string? drawnRaceCode, IReadOnlySet<string>? activeMaterials, int? emperorRingVariant, int? invisibleGlassesVariant, IReadOnlyList<string>? humanPartModels, IReadOnlyList<(OverlayEntry Entry, ResolvedContent Content)>? contentLayers, IReadOnlyList<OverlayEntry>? allEntries, IReadOnlyDictionary<string, byte[]>? pristineHumanModels, int? shellTexSize, IReadOnlyList<EquippedSlotVariants.Slot>? equippedSlotVariants, IReadOnlySet<string>? hiddenParts = null, IReadOnlyDictionary<string, bool?>? accessoryHeld = null)
         {
             this.service = service;
             this.charCode = charCode;
@@ -164,6 +165,7 @@ public sealed partial class SecondSkinService
             this.shellTexSize = shellTexSize;
             this.equippedSlotVariants = equippedSlotVariants;
             this.hiddenParts = hiddenParts;
+            this.accessoryHeld = accessoryHeld;
         }
 
         /// <summary>See <see cref="SecondSkinService.Build"/>'s parameters of the same names.</summary>
@@ -312,7 +314,8 @@ public sealed partial class SecondSkinService
         {
             redirects = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             manipulations = new List<object>();
-            // Gear overlay identity → its shell material disk names (ss_{letter}.mtrl), for the colorset editor's glow button.
+            // Gear overlay identity → its shell material disk names (ss_{letter}_{hash}.mtrl), for the colorset editor's glow
+            // button, which matches them by stem (ss_{letter}).
             // A key can hold several: one mod/option's gear overlays all bake the same colour table.
             shellMaterials = new Dictionary<(string, string?, string?), List<string>>();
             // Shell material leaf → its light response, for the runtime applier (only materials that ask; see ShellLightProfile.Any).
@@ -348,12 +351,7 @@ public sealed partial class SecondSkinService
 
             // Equipment is keyed to a MODEL race, not the character's race (Viera and Hrothgar wear c0201 models), so the
             // shell, cut from equipment and hosted on accessories, uses the model code; charCode stays for the body itself.
-            var equippedPaths = (equippedPartModels?.Values ?? Enumerable.Empty<string>())
-                .Concat(equippedAccessories?.Values ?? Enumerable.Empty<string>())
-                .Concat(metModels ?? Enumerable.Empty<string>())
-                // NEVER count the Emperor's ring: it is our host and resolves to our own output, so reading its race code is a
-                // feedback loop.
-                .Where(pth => !pth.Contains($"a{EmperorSetId:D4}", StringComparison.OrdinalIgnoreCase));
+            var equippedPaths = ModelVotePaths(equippedPartModels, equippedAccessories, metModels);
 
             // Resolve the winner, breaking an exact tie with evidence the main vote didn't see (a 1-1 split across two
             // accessories is ordinary, since many vanilla accessories ship at c0101 only).
@@ -1103,9 +1101,10 @@ public sealed partial class SecondSkinService
                 unitSurface[i] = surfaces.Count - 1;
             }
 
-            // Accessories the shell can spill across, in fill priority (glasses -> rings -> bracelet -> necklace -> Emperor
-            // fallback), each holding MaxMaterials - BaseMatCount layers. An equipped host APPENDS; the Emperor REPLACES.
-            // Chosen against the body's cut space.
+            // Accessories the shell can spill across, in fill priority (ShellHostPolicy.Order: glasses -> worn rings,
+            // bracelet, necklace -> their carriers -> the earring -> worn accessories at the wearer's race -> fallback), each
+            // holding MaxMaterials - BaseMatCount layers. An equipped host APPENDS; a carrier REPLACES. Chosen against the
+            // body's cut space; the earring only while the hat lets earrings show (ReadHiddenParts adds "ear" when not).
             // The packs whose geometry this build places: a carrier slot holding one of their own leftover .mdl redirects must
             // not be vetoed as "another mod".
             var hostedPackRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -1114,7 +1113,10 @@ public sealed partial class SecondSkinService
 
             hosts = service.ChooseHosts(bodySurface.CutCode, equipCode, drawnRaceCode ?? charCode,
                 equippedAccessories, metModels, invisibleGlassesSet, outputRoot, hostedPackRoots,
-                emperorRingVariant, invisibleGlassesVariant, out claimedCarriers);
+                emperorRingVariant, invisibleGlassesVariant, earringsShown: hiddenParts?.Contains("ear") != true,
+                out claimedCarriers,
+                hiddenAccessories: hiddenParts?.Where(EqpVisibility.GatedAccessorySlots.Contains).ToHashSet(StringComparer.OrdinalIgnoreCase),
+                heldSlots: accessoryHeld);
 
             // Which surface each host carries: one model, one path, one EQDP entry, so only layers agreeing on a race code.
             hostSurface = new int[hosts.Count];
@@ -1165,13 +1167,9 @@ public sealed partial class SecondSkinService
             // natively-authored surface needs a CARRIER host, whose metadata is ours to change. The body never yields a host
             // to a human part, with ONE exception: a mod on the face material holds the facewear carrier before the body
             // fills the rest (ShellHostAllocation.FacewearReservation), since the face can only ride a carrier.
-            allocHosts = hosts.Select(h => new ShellHostAllocation.Host(
-                Capacity: SecondSkinWriter.MaxMaterials - h.BaseMatCount,
-                Carrier: h.BaseModel == null,
-                FacewearCarrier: h.BaseModel == null && h.Slot == "met" && h.Tree == "equipment",
-                EffectCarrier: EffectHostPlanner.CanHostEffectOnly(h.BaseModel != null, h.Prefix))).ToList();
-            allocSurfaces = surfaces.Select(sf => new ShellHostAllocation.Surface(
-                CarrierOnly: sf.Key.RequiresNativeHost, Face: sf.Key.Kind == ShellSurfaceKind.Face)).ToList();
+            allocHosts = hosts.Select(h => ShellHostAllocation.HostFor(h.BaseMatCount, h.BaseModel != null, h.Slot, h.Tree,
+                h.Prefix, h.ModelPath, h.NativeOnly)).ToList();
+            allocSurfaces = surfaces.Select(sf => ShellHostAllocation.SurfaceFor(sf.Key)).ToList();
             var units = contentUnits.Select((cu, u) => new ShellHostAllocation.Unit(
                 Surface: unitSurface[u],
                 EffectOnly: cu.EffectOnly,
@@ -1303,7 +1301,7 @@ public sealed partial class SecondSkinService
                 var rAlpha = service.BuildAlpha(rd, rEntry, rSrc, rDst, texSize, texSize, MaskAdds(rEntry, rOv));
                 alphaByLayer[i] = rAlpha;
                 if (rd.Normal == null || rAlpha == null) { service.statsCoverage.Stop(tCov); continue; }
-                var rNormal = service.LoadRemapped(rd.Normal, rEntry.SidecarRoot, rSrc, rDst, texSize, texSize);
+                var rNormal = service.LoadRemapped(rd.Normal, rEntry.SidecarRoot, rSrc, rDst, texSize, texSize, ResampleFilter.AlphaWeighted);
                 if (rNormal == null) { service.statsCoverage.Stop(tCov); continue; }
                 rNormal = (byte[])rNormal.Clone();   // LoadRemapped may hand back a shared cached buffer
                 int nn = Math.Min(rAlpha.Length, rNormal.Length / 4);
@@ -1441,7 +1439,8 @@ public sealed partial class SecondSkinService
                     mtrl = GearMaterialWriter.PatchColorTable(unit.Mtrl, unit.Rows);
                 }
 
-                var matDisk = Path.Combine(materialsDir, $"ss_{diskChar}.mtrl");
+                // Content-addressed by its own bytes, like a gear shell's (see ShellOutputNames).
+                var matDisk = Path.Combine(materialsDir, ShellOutputNames.Material(diskChar, ShellOutputNames.ContentHash(mtrl)));
                 try { shellChanged |= WriteIfChanged(matDisk, mtrl); }
                 catch (OutputWriteException ex)
                 {
@@ -1462,8 +1461,9 @@ public sealed partial class SecondSkinService
                     : unit.TexFiles.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase);
                 foreach (var (texGamePath, srcDisk) in republish)
                 {
-                    // The number is spent either way, so a shared texture does not rename the ones after it.
-                    var dstDisk = Path.Combine(texturesDir, $"ct_{diskChar}_{texIdx++}.tex");
+                    // The number is spent either way, so a shared texture does not rename the ones after it. The stem;
+                    // the published file adds the source's stamp (see RepublishPackTexture).
+                    var dstStem = Path.Combine(texturesDir, $"ct_{diskChar}_{texIdx++}");
 
                     // An earlier unit already serves this path from this very file: nothing to copy, nothing to say.
                     bool claimed = texSource.TryGetValue(texGamePath, out var from);
@@ -1471,7 +1471,8 @@ public sealed partial class SecondSkinService
 
                     // Re-encoded rather than byte-copied when the author left it uncompressed and we are compressing,
                     // so a viewer's sync client has nothing left to convert — see RepublishPackTexture.
-                    try { shellChanged |= service.RepublishPackTexture(unit.Entry.ModRoot, texGamePath, srcDisk, dstDisk); }
+                    string dstDisk;
+                    try { shellChanged |= service.RepublishPackTexture(unit.Entry.ModRoot, texGamePath, srcDisk, dstStem, out dstDisk); }
                     catch (Exception ex)
                     {
                         // Only a file that could not be put in place is worth a retry (#91); a missing source is not.
@@ -1500,7 +1501,7 @@ public sealed partial class SecondSkinService
                     var cKey = (oEntry.ModDirectory, oContent.OptionGroup, oContent.Option);
                     if (!shellMaterials.TryGetValue(cKey, out var cList))
                         shellMaterials[cKey] = cList = new List<string>();
-                    cList.Add($"ss_{diskChar}.mtrl");
+                    cList.Add(Path.GetFileName(matDisk));
                 }
 
                 perHostLayers[hIdx].Add(new SecondSkinLayer
@@ -1585,9 +1586,9 @@ public sealed partial class SecondSkinService
                     _ = Plugin.Framework.RunOnFrameworkThread(
                         () => Plugin.ChatGui.Print(new SeStringBuilder().AddUiForeground(msg, 25).Build()));
                 }
-                service.log.Warning("[Proteus] content: {0} piece material(s) could not be placed — every host is full or "
-                          + "cannot carry their surface. Free an accessory slot, or turn off a layer",
-                    contentUnhosted.Count);
+                service.log.Warning("[Proteus] content: {0} piece material(s) could not be placed [{1}] — every host is "
+                          + "full or cannot carry their surface. Free an accessory slot, or turn off a layer",
+                    contentUnhosted.Count, UnplacedSummary(contentUnhosted.Select(u => surfaces[unitSurface[u]].Key)));
             }
             else service._lastUnhostedContent = -1;
 

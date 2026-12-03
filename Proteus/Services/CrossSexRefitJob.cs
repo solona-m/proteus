@@ -41,7 +41,7 @@ internal static partial class CrossSexRefitJob
 
     /// <summary>One size made, or refused.</summary>
     /// <param name="Target">The body it was fitted to: the one picked, or its nude smallclothes (<see cref="Asked"/>).</param>
-    /// <param name="Folds">Cloth faces the refit turned over (<see cref="CrossSexRefit.ClothFolded(byte[], BodyRetarget.Planned, Action{string}?)"/>).</param>
+    /// <param name="Folds">Cloth faces the refit turned over: the garment's own cloth only, a body mod's extras and non-finite corners left out (<see cref="CrossSexRefit.ClothFolded(byte[], BodyRetarget.Planned, Action{string}?, Action{string}?, Action{string}?)"/>).</param>
     /// <param name="Landed">How the two bodies' skin landed on each other through the maps.</param>
     /// <param name="Asked">The body picked, when it was fitted to that body's nude smallclothes instead; null otherwise.</param>
     /// <param name="AskedLanded">How the skin landed on the body picked, then.</param>
@@ -251,7 +251,10 @@ internal static partial class CrossSexRefitJob
                                          log: line => i.Log.Debug("[Proteus] cross-sex refit: {0}", line),
                                          warn: line => i.Log.Warning("[Proteus] cross-sex refit: {0}", line));
             plan = RefitCore.MatchSkinToBody(plan, sourcePath, targetPath, i.UvRemap, sourceMale, i.Log, targetMale);
-            int folds = CrossSexRefit.ClothFolded(baked, plan);
+            // Named by the size it was made for, so a warning in a men's size set says which (QA, #130).
+            int folds = CrossSexRefit.ClothFolded(baked, plan,
+                                                  debug: line => i.Log.Debug("[Proteus] cross-sex refit: {0}: {1}", target.Label, line),
+                                                  warn: line => i.Log.Warning("[Proteus] cross-sex refit: {0}: {1}", target.Label, line));
             var (saved, preview, finishRefusal) = RefitCore.Finish(plan, route, who, targetPath, i.Log);
             sizes.Add(new Size(target, targetPath, plan, saved, preview, folds, landed, finishRefusal, asked, askedLanded));
         }
@@ -287,7 +290,9 @@ internal static partial class CrossSexRefitJob
             return null;
         }
         // The hand is the body's own: every skin mesh with skin on a hand let go lies on the made-for bodies.
-        var bodyMeshes = BodyRetarget.SwappedSkinMeshes(garment, [pair, hands with { ShapeOnly = false }]);
+        // The strict whole-mesh rule this gate was measured with: the reshaped glove's own swap keeps it too (Plan's feet
+        // rule takes rebuildSwapsShapeOnly), so the gate and the swap still judge alike (plan skin-swap-feet-only).
+        var bodyMeshes = BodyRetarget.SwappedSkinMeshes(garment, [pair, hands with { ShapeOnly = false }], feetRule: true);
         var letGo = reading.Ends.Except(reshaped.Ends).ToHashSet();
         var handMeshes = garment.Parts.Where(p => p.Island < 0 && SecondSkinWriter.IsBodySkinMaterial(p.Material)
                                                   && p.Triangles.Any(letGo.Contains))

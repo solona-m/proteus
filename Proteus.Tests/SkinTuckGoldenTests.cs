@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -428,7 +429,12 @@ public class SkinTuckGoldenTests(ITestOutputHelper output)
     }
 
     private (byte[] Garment, string Source, string Target, BodyRetarget.SlotPair Pair, UVRemapService Uv)
-        Setup(string garmentName, string rel)
+        Setup(string garmentName, string rel) => SetupCore(garmentName, rel, output.WriteLine);
+
+    /// <summary>A game top refit onto a Neolithe chest option, as these goldens set it up (also for
+    /// <see cref="HeldRulesReachDiagnosticTests"/>).</summary>
+    internal static (byte[] Garment, string Source, string Target, BodyRetarget.SlotPair Pair, UVRemapService Uv)
+        SetupCore(string garmentName, string rel, Action<string> write)
     {
         var data = new Lumina.GameData(LocalData.Path(LocalData.GameData));
         var log = Substitute.For<Dalamud.Plugin.Services.IPluginLog>();
@@ -441,7 +447,7 @@ public class SkinTuckGoldenTests(ITestOutputHelper output)
         string target = mod.PathOf(option);
         Assert.Null(BodyRetarget.BuildPair("_top", source, target, "_top", false, null, null, uv, out var pair));
         foreach (var (name, b) in new[] { ("garment", bytes), ("source", File.ReadAllBytes(source)), ("target", File.ReadAllBytes(target)) })
-            output.WriteLine($"input {name} sha {SkinTuckSheet.Sha(b)}");
+            write($"input {name} sha {SkinTuckSheet.Sha(b)}");
         return (bytes, source, target, pair, uv);
     }
 
@@ -449,6 +455,7 @@ public class SkinTuckGoldenTests(ITestOutputHelper output)
     [Trait("Plan", "AC-neckline-skin-tuck-3")]
     [Trait("Plan", "AC-open-patch-authored-4")]
     [Trait("Speed", "Slow")]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-37")]
     public void A_modders_cut_on_Neolithe_plans_as_before()
     {
         var (bytes, source, target, pair, _) = Setup("Neo-Ishgardian Top of Maiming", "neobelly chest - smallclothes/sfw m.mdl");
@@ -458,9 +465,9 @@ public class SkinTuckGoldenTests(ITestOutputHelper output)
         // As it was pinned: before cloth past the top's own open skin edge was read against the body it was made on
         // (build 1323), which takes 80 of its points in — see A_modders_cut_on_Neolithe_plans_as_fitted.
         // Before 1382's seam weights too (measured at 1382: 108 vertices on 32 seams took one weighting, the most any moved
-        // 0.098, positions untouched).
-        var plan = BodyRetarget.WithTuning(new BodyRetarget.Tuning(NoOpenEdgeFit: true, NoSeamWeights: true,
-                                                                   NoCoarseSag: true, NoPressedSkinCut: true, NoKneeStandoff: true),
+        // 0.098, positions untouched). And before slay-ride-bust-clip's held rules.
+        var plan = BodyRetarget.WithTuning(GenitalSwitchesTests.HeldOff(new BodyRetarget.Tuning(NoOpenEdgeFit: true, NoSeamWeights: true,
+                                                                   NoCoarseSag: true, NoPressedSkinCut: true, NoKneeStandoff: true)),
                                            () => MaimingCut(garment, bytes, pair));
         Pinned(plan.Model, MaimingStudioCut);
     }
@@ -475,22 +482,23 @@ public class SkinTuckGoldenTests(ITestOutputHelper output)
     [Trait("Plan", "AC-open-patch-authored-9")]
     [Trait("Plan", "EDGE-seam-weights-15")]
     [Trait("Speed", "Slow")]
+    [Trait("Plan", "EDGE-slay-ride-bust-clip-37")]
     public void A_modders_cut_on_Neolithe_plans_as_fitted()
     {
         var (bytes, source, target, pair, _) = Setup("Neo-Ishgardian Top of Maiming", "neobelly chest - smallclothes/sfw m.mdl");
         if (!SameInputs(("garment", bytes, MaimingSha), ("source", File.ReadAllBytes(source), VanillaTopSha),
                         ("target", File.ReadAllBytes(target), NeobellyMSha))) return;
         // As pinned on 1323: before 1382's seam weights (measured at 1382: 109 vertices on 33 seams, at most 0.099).
-        // And before 1501's coarse-face sag cap and pressed-skin cut.
-        var pinned = BodyRetarget.WithTuning(new BodyRetarget.Tuning(NoSeamWeights: true, NoCoarseSag: true, NoPressedSkinCut: true, NoKneeStandoff: true),
+        // And before 1501's coarse-face sag cap and pressed-skin cut, and before slay-ride-bust-clip's held rules.
+        var pinned = BodyRetarget.WithTuning(GenitalSwitchesTests.HeldOff(new BodyRetarget.Tuning(NoSeamWeights: true, NoCoarseSag: true, NoPressedSkinCut: true, NoKneeStandoff: true)),
                                              () => MaimingCut(ModelPartReader.Read(bytes)!, bytes, pair)).Model;
         Pinned(pinned, MaimingStudioCutFitted);
         // [EDGE-seam-weights-15] With them: the same cut, weights apart.
-        SeamWeightsTests.SameGeometry(pinned, BodyRetarget.WithTuning(Pre1501,
+        SeamWeightsTests.SameGeometry(pinned, BodyRetarget.WithTuning(GenitalSwitchesTests.HeldOff(Pre1501),
             () => MaimingCut(ModelPartReader.Read(bytes)!, bytes, pair)).Model);
     }
 
-    private static BodyRetarget.Planned MaimingCut(ModelParts garment, byte[] bytes, BodyRetarget.SlotPair pair)
+    internal static BodyRetarget.Planned MaimingCut(ModelParts garment, byte[] bytes, BodyRetarget.SlotPair pair)
         => BodyRetarget.Plan(garment, bytes, [pair], "_top", held: NoneHeld, replaceSkin: true, acrossBodies: true,
                              clearBody: false, cutHidden: true,
                              keepShape: RefitCore.ShapePieces(garment, RefitCore.DefaultKeepShape(garment)));
@@ -506,7 +514,7 @@ public class SkinTuckGoldenTests(ITestOutputHelper output)
         var garment = ModelPartReader.Read(bytes)!;
         var log = Substitute.For<Dalamud.Plugin.Services.IPluginLog>();
         // The new body's piercings carried, as every refit did when this was pinned.
-        var plan = BodyRetarget.WithTuning(Before with { NoCoarseSag = true, NoPressedSkinCut = true, NoKneeStandoff = true },
+        var plan = BodyRetarget.WithTuning(Before with { NoCoarseSag = true, NoPressedSkinCut = true, NoKneeStandoff = true, NoLooseSkinSwap = true },
             () => RefitCore.PlanRefit(garment, bytes, [pair], "_top", across: true, gameGear: true, out _,
                                       carryPiercings: true));
         Pinned(RefitCore.MatchSkinToBody(plan.Model, source, target, uv, false, log), DirndlGameRefit);
@@ -538,6 +546,11 @@ public class SkinTuckGoldenTests(ITestOutputHelper output)
         if (!SameInputs(("garment", bytes, MaimingSha), ("source", File.ReadAllBytes(source), VanillaTopSha),
                         ("target", File.ReadAllBytes(target), NeobellyMSha))) return;
         var garment = ModelPartReader.Read(bytes)!;
+        // [AC-laid-on-snapped-5] As builds 1525-1528 made it, with LaidOnSnapped; and as made now.
+        Pinned(BodyRetarget.WithTuning(new BodyRetarget.Tuning(NoOpenEdgeFit: true, NoSeamWeights: true, LaidOnSnapped: true),
+                                       () => MaimingCut(garment, bytes, pair)).Model, MaimingStudioCut1528);
+        Pinned(BodyRetarget.WithTuning(new BodyRetarget.Tuning(LaidOnSnapped: true),
+                                       () => MaimingCut(garment, bytes, pair)).Model, MaimingStudioCutFitted1528);
         Pinned(BodyRetarget.WithTuning(new BodyRetarget.Tuning(NoOpenEdgeFit: true, NoSeamWeights: true),
                                        () => MaimingCut(garment, bytes, pair)).Model, MaimingStudioCutNow);
         Pinned(MaimingCut(garment, bytes, pair).Model, MaimingStudioCutFittedNow);
@@ -554,10 +567,34 @@ public class SkinTuckGoldenTests(ITestOutputHelper output)
                         ("target", File.ReadAllBytes(target), AlmondXsSha))) return;
         var garment = ModelPartReader.Read(bytes)!;
         var log = Substitute.For<Dalamud.Plugin.Services.IPluginLog>();
-        var plan = BodyRetarget.WithTuning(Before,
+        var plan = BodyRetarget.WithTuning(Before with { NoLooseSkinSwap = true },
             () => RefitCore.PlanRefit(garment, bytes, [pair], "_top", across: true, gameGear: true, out _,
                                       carryPiercings: true));
         Pinned(RefitCore.MatchSkinToBody(plan.Model, source, target, uv, false, log), DirndlGameRefitNow);
+    }
+
+    // ── the Dirndl game refit with only feet keeping the whole-mesh rule (plan skin-swap-feet-only) ─────────────────────
+    // The two Dirndl pins above keep their bytes with NoLooseSkinSwap (proved 2026-12-01): the game bodice's own skin mesh
+    // stands off Neolithe's chest past LayFull, so it was kept, posed; now it is laid whole and swapped.
+
+    [LocalDataFact(LocalData.GameData, Neolithe)]
+    [Trait("Plan", "EDGE-skin-swap-feet-only-13")]
+    [Trait("Speed", "Slow")]
+    public void The_Dirndl_game_refit_swaps_its_skin_mesh_whole()
+    {
+        var (bytes, source, target, pair, uv) = Setup("Dirndl's Bodice", "extra chest - smallclothes/nsfw almond xs.mdl");
+        if (!SameInputs(("garment", bytes, DirndlSha), ("source", File.ReadAllBytes(source), VanillaTopSha),
+                        ("target", File.ReadAllBytes(target), AlmondXsSha))) return;
+        var garment = ModelPartReader.Read(bytes)!;
+        var log = Substitute.For<Dalamud.Plugin.Services.IPluginLog>();
+        var plan = BodyRetarget.WithTuning(Before,
+            () => RefitCore.PlanRefit(garment, bytes, [pair], "_top", across: true, gameGear: true, out _,
+                                      carryPiercings: true));
+        output.WriteLine($"swap {plan.Report.Swap}; refused {plan.Report.LooseRefused}; folded {plan.Report.Folded}");
+        Assert.Equal(0, plan.Report.LooseRefused);
+        Assert.Equal(0, plan.Report.Swap!.Value.Posed);
+        Assert.Equal(0, plan.Report.Folded);
+        Pinned(RefitCore.MatchSkinToBody(plan.Model, source, target, uv, false, log), DirndlGameRefitLoose);
     }
 
     private static HashSet<(int, int, int)> Positions(byte[] model)
@@ -579,10 +616,18 @@ public class SkinTuckGoldenTests(ITestOutputHelper output)
     // Pinned on build 1323.
     private const string MaimingStudioCutFitted = "28EF6EB3F30337E37E268FC8D5DC9330841188A93D15514B32D8E89FD027C703";
     private const string FloatGameTopCoarseNow = "8F2DF3F52C3E27A6DC080D7E6870C3A38BD44B7899B07D8E3101AB78F9B3D262";
-    private const string MaimingStudioCutNow = "D5FAA6B2E8002E8475D58C5009EC9C906F15BE2A25E0C57CC679439E437CDC49";
-    private const string MaimingStudioCutFittedNow = "DF2AD38C3162CE4D09A0A82EE6059CA6CC96F36946994BE216260C118DF1806B";
+    // Re-recorded 2026-12-02 with slay-ride-bust-clip's held rules (1 laid-on node, 15 held faces; no fold, turn, inversion
+    // or skin through more: HeldRulesReachDiagnosticTests). Builds 1525-1528; kept with LaidOnSnapped.
+    private const string MaimingStudioCut1528 = "20FE4AB8139216F39BA76FE44A8B94D84A46CF319E6F0C2BE372D7E42DB6D090";
+    private const string MaimingStudioCutFitted1528 = "C0B9C83FA2DAA8AAEE12749046206DEDBC70BC00333613BB5D4E883F117CDE50";
+    // Re-recorded 2026-12-02 (laid-on-snapped, build 1530): its one laid-on node was snapped skin-copy cloth, no longer
+    // held (laid on 1 -> 0, 1 snapped tucked); no fold, turn, inversion or skin through more than at 1528
+    // (HeldRulesReachDiagnosticTests.Snapped_exclusion_is_no_worse_than_the_hold).
+    private const string MaimingStudioCutNow = "368B4A2CAC04424A0290D72F00070FC4E87AB35E4F098E8653432F5AFD222400";
+    private const string MaimingStudioCutFittedNow = "9296B87942F0F3DF5C9BA281F6B1ED02308D7DC3D1EFC073EE0841D1A464F473";
     private const string DirndlGameRefitNow = "19984E46CCFC8F4EB8DE935D7256756965B1E35D9E29B8762143D2B7B072FD81";
     private const string DirndlGameRefit = "1B6456AF7163D39F5EDB5B2E38EE8F50B35D1B15BDCE0DDEF414BD4FDC5FD61B";
+    private const string DirndlGameRefitLoose = "A210A9C42917DB811F8579D5F7957602B9B1D2E6B26204C9BF990998BDEE9CF7";
 
     // Pinned on 72dde80, change (a)'s final commit.
     private const string GrownStudioCut = "B45430CC61D76DE199C6EF53366368A4F368C578C31535BD8E0C8A9E8F800AD9";

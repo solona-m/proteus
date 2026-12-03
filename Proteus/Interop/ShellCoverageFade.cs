@@ -57,7 +57,20 @@ public sealed unsafe class ShellCoverageFade : IDisposable
         public int W, H;
         public long Stamp;
         public int Step;
+        // The index texture it was built against (null: none, row 16A); an index-only change rebuilds.
+        public string? IdPath;
     }
+
+    /// <summary>
+    /// Whether a fade built for (<paramref name="hadStamp"/>, <paramref name="hadStep"/>, <paramref name="hadIdPath"/>)
+    /// can be reused for (<paramref name="stamp"/>, <paramref name="step"/>, <paramref name="idPath"/>): the normal's
+    /// file stamp, the step and the index texture must all match. The index is content-addressed and read off the
+    /// live material, so a new index under an unchanged normal arrives as a new path.
+    /// </summary>
+    internal static bool SameBuild(long stamp, int step, string? idPath, long hadStamp, int hadStep, string? hadIdPath)
+        => stamp == hadStamp && step == hadStep
+        && string.Equals(idPath is null ? null : Normalize(idPath), hadIdPath is null ? null : Normalize(hadIdPath),
+                         StringComparison.Ordinal);
 
     // One entry per shell, not per (shell, step): each holds a full-resolution BGRA buffer.
     private readonly Dictionary<string, Faded> _built = new();
@@ -92,7 +105,7 @@ public sealed unsafe class ShellCoverageFade : IDisposable
         if (!on && _applied.Count == 0) return;
 
         var seen = new HashSet<nint>();
-        bool walked = ForEachShellNormal(addr, (slot, path, leaf) =>
+        bool walked = ForEachShellNormal(addr, (slot, path, leaf, mat) =>
         {
             seen.Add(slot);
             var cur = *(nint*)slot;
@@ -106,7 +119,8 @@ public sealed unsafe class ShellCoverageFade : IDisposable
                 // Already showing this step: exit before GetOrBuild, which stats the file.
                 if (haveApplied && cur == ap.Ours && ap.Step == step) return;
 
-                var f = GetOrBuild(path, step, profile!);
+                // Looked up only past the early exit: it allocates a string per texture of the material.
+                var f = GetOrBuild(path, IndexSiblingOf((FFXIVClientStructs.FFXIV.Client.Graphics.Render.Material*)mat, leaf), step, profile!);
                 var bgra = f.Bgra;
                 if (bgra == null || f.Step != step) return;      // still building, or built for another step
 
@@ -154,19 +168,19 @@ public sealed unsafe class ShellCoverageFade : IDisposable
         return Math.Clamp(step, 0, Steps);
     }
 
-    private Faded GetOrBuild(string path, int step, ShellLightProfile profile)
+    private Faded GetOrBuild(string path, string? idPath, int step, ShellLightProfile profile)
     {
         long stamp = FileStamp(path);
         // Keyed by the shell, not the file name: content-addressed normals get a new name per revision.
         var key = Normalize(Services.ShellTextureNames.ShellKey(path));
-        // Reuse only while both the step and the file stamp are unchanged; a changed step replaces the entry.
-        if (_built.TryGetValue(key, out var f) && f.Stamp == stamp && f.Step == step) return f;
+        // Reuse only while the step, the file stamp and the index are unchanged; any change replaces the entry.
+        if (_built.TryGetValue(key, out var f) && SameBuild(stamp, step, idPath, f.Stamp, f.Step, f.IdPath)) return f;
 
-        f = new Faded { Stamp = stamp, Step = step };
+        f = new Faded { Stamp = stamp, Step = step, IdPath = idPath };
         _built[key] = f;
         var hide = (float[])profile.RowHide.Clone();   // snapshot: the publish can swap the profile mid-build
         float fade = 1f - step / (float)Steps;
-        Task.Run(() => Build(f, path, hide, fade));
+        Task.Run(() => Build(f, path, idPath, hide, fade));
         return f;
     }
 
@@ -180,7 +194,7 @@ public sealed unsafe class ShellCoverageFade : IDisposable
     /// Decode the shell's normal and its index, then scale the normal's blue — the coverage — by
     /// <paramref name="fade"/> wherever the index selects a row that asked to hide. Off the framework thread.
     /// </summary>
-    private void Build(Faded f, string normalPath, float[] rowHide, float fade)
+    private void Build(Faded f, string normalPath, string? idPath, float[] rowHide, float fade)
     {
         try
         {
@@ -188,9 +202,8 @@ public sealed unsafe class ShellCoverageFade : IDisposable
             if (decNorm == null) { log.Warning("[ProteusLight] could not decode shell normal {0}", normalPath); return; }
             var (norm, w, h) = decNorm.Value;
 
-            // The index sits beside the normal; named through ShellTextureNames because names may be content-addressed.
-            var idPath = Services.ShellTextureNames.IndexBeside(normalPath);
-            var decId = textures.LoadTexAsRgba(idPath);
+            // The index the live material draws with (content-addressed, so read off the handle, never derived).
+            var decId = idPath == null ? null : textures.LoadTexAsRgba(idPath);
             byte[]? id = null;
             int idW = 0, idH = 0;
             if (decId is { } di) { (id, idW, idH) = di; }
@@ -239,8 +252,31 @@ public sealed unsafe class ShellCoverageFade : IDisposable
     private static string MaterialLeaf(string textureLeaf)
         => Services.ShellTextureNames.MaterialLeaf(textureLeaf);
 
-    // Walk the character's materials → normal textures of our shell layers; false if not drawable this frame.
-    private bool ForEachShellNormal(nint addr, Action<nint /*Texture** slot*/, string /*path*/, string /*leaf*/> visit)
+    /// <summary>
+    /// The shell's index texture among <paramref name="mat"/>'s own textures (null when it has none): read off the live
+    /// material because the index is content-addressed and only the drawn material knows which generation the game holds.
+    /// Only Proteus's own output counts: a withheld index resolves to the bare game path, which is not a file.
+    /// </summary>
+    private static string? IndexSiblingOf(FFXIVClientStructs.FFXIV.Client.Graphics.Render.Material* mat, string normalLeaf)
+    {
+        var siblings = new List<string>();
+        foreach (ref var other in mat->TexturesSpan)
+        {
+            if (other.Texture == null) continue;
+            var name = other.Texture->FileName.ToString();
+            if (IsUnderProteus(name)) siblings.Add(name);
+        }
+        return Services.ShellTextureNames.PickIndexSibling(normalLeaf, siblings);
+    }
+
+    private static bool IsUnderProteus(string name)
+        => name.IndexOf("/Proteus/textures/", StringComparison.OrdinalIgnoreCase) >= 0
+        || name.IndexOf("\\Proteus\\textures\\", StringComparison.OrdinalIgnoreCase) >= 0;
+
+    // Walk the character's materials → normal textures of our shell layers, with the material they sit in; false if
+    // not drawable this frame.
+    private bool ForEachShellNormal(nint addr,
+        Action<nint /*Texture** slot*/, string /*path*/, string /*leaf*/, nint /*Material* */> visit)
     {
         var chara = (Character*)addr;
         var draw  = chara->GameObject.DrawObject;
@@ -263,10 +299,7 @@ public sealed unsafe class ShellCoverageFade : IDisposable
                     var name = handle->FileName.ToString();
                     if (string.IsNullOrEmpty(name)) continue;
 
-                    bool underProteus =
-                        name.IndexOf("/Proteus/textures/", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        name.IndexOf("\\Proteus\\textures\\", StringComparison.OrdinalIgnoreCase) >= 0;
-                    if (!underProteus) continue;
+                    if (!IsUnderProteus(name)) continue;
 
                     var path = name.Trim().Trim('"');
                     var leaf = Path.GetFileName(path);
@@ -274,7 +307,7 @@ public sealed unsafe class ShellCoverageFade : IDisposable
                     if (!Services.ShellTextureNames.TryNormalStem(leaf, out _))
                         continue;
 
-                    visit((nint)(&handle->Texture), path, leaf);
+                    visit((nint)(&handle->Texture), path, leaf, (nint)mat);
                 }
             }
         }

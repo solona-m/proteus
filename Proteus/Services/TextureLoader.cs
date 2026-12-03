@@ -25,9 +25,11 @@ public enum TexEncoding { Uncompressed, Bc5, Bc7 }
 /// <summary>
 /// How an overlay is resampled when its art is not at the requested size. <see cref="Auto"/> filters and suits
 /// continuous channels; <see cref="Nearest"/> is the only correct choice for an index (<c>_id</c>) texture, whose
-/// red/green are discrete colour-table row selectors that averaging would corrupt.
+/// red/green are discrete colour-table row selectors that averaging would corrupt. <see cref="AlphaWeighted"/> is for an
+/// overlay's own art, whose alpha is its opacity: Auto's kernel, but where a footprint's alphas differ its RGB is
+/// weighted by alpha, so the colour stored under transparent texels (usually black) never bleeds into an edge.
 /// </summary>
-public enum ResampleFilter { Auto, Nearest }
+public enum ResampleFilter { Auto, Nearest, AlphaWeighted }
 
 /// <summary>
 /// Loads textures from disk (.tex via Lumina, .png via StbImageSharp) as raw RGBA byte arrays,
@@ -1085,6 +1087,76 @@ public class TextureLoader
     }
 
     /// <summary>
+    /// Whether the stored image at <paramref name="path"/> has any texel with alpha below 255 — read off the file at its
+    /// own size, before any resample or remap. Null when nothing resolves or the file cannot be decoded. Only the answer
+    /// is cached, under the file's identity: 0, 1, or 2 for "unreadable", so a bad file is decoded (and logged) at most
+    /// once per file version. An RGB or grey PNG with no <c>tRNS</c> chunk answers from its header alone.
+    /// </summary>
+    public bool? HasOwnAlpha(string path)
+    {
+        var resolved = ResolveExisting(path);
+        if (resolved == null) return null;
+        var buf = GetOrDerive(resolved, "own-alpha", 1, 1, () =>
+        {
+            if (PngHeaderSaysOpaque(resolved) == true) return [0];
+            var img = LoadImageAsRgba(resolved);   // uncached: only the bool is kept
+            if (img is not { } i || i.rgba.Length == 0) return [2];
+            return [OverlayBlend.HasOwnAlpha(i.rgba) ? (byte)1 : (byte)0];
+        });
+        return buf is { Length: > 0 } b && b[0] != 2 ? b[0] == 1 : null;
+    }
+
+    /// <summary>True when <paramref name="path"/> is a PNG of colour type 0 (grey) or 2 (RGB) with no <c>tRNS</c> chunk
+    /// before its first <c>IDAT</c> — opaque by construction; false when it may carry alpha; null when it is not a
+    /// readable PNG.</summary>
+    internal static bool? PngHeaderSaysOpaque(string path)
+    {
+        try
+        {
+            using var fs = File.OpenRead(path);
+            Span<byte> sig = stackalloc byte[8];
+            if (fs.Read(sig) != 8 || sig[0] != 0x89 || sig[1] != 'P' || sig[2] != 'N' || sig[3] != 'G') return null;
+
+            Span<byte> head = stackalloc byte[8];
+            Span<byte> ihdr = stackalloc byte[13];
+            int colourType = -1;
+            while (fs.Read(head) == 8)
+            {
+                long len = ((long)head[0] << 24) | ((long)head[1] << 16) | ((long)head[2] << 8) | head[3];
+                string type = System.Text.Encoding.ASCII.GetString(head[4..8]);
+                if (type == "IHDR")
+                {
+                    if (len < 13 || fs.Read(ihdr) != 13) return null;
+                    colourType = ihdr[9];
+                    fs.Seek(len - 13 + 4, SeekOrigin.Current);   // rest of the data, then the CRC
+                    continue;
+                }
+                if (colourType < 0) return null;                  // IHDR must come first
+                if (type == "tRNS") return false;
+                if (type == "IDAT" || type == "IEND") return colourType is 0 or 2;
+                fs.Seek(len + 4, SeekOrigin.Current);
+            }
+            return null;
+        }
+        catch { return null; }
+    }
+
+    /// <summary><paramref name="path"/>, or the sibling <c>.png/.dds/.tex</c> that <see cref="LoadPngAsRgba"/> would
+    /// load in its place; null when neither exists.</summary>
+    private static string? ResolveExisting(string path)
+    {
+        if (File.Exists(path)) return path;
+        var dir = Path.GetDirectoryName(path) ?? string.Empty;
+        var stem = Path.GetFileNameWithoutExtension(path);
+        foreach (var ext in new[] { ".png", ".dds", ".tex" })
+        {
+            var cand = Path.Combine(dir, stem + ext);
+            if (File.Exists(cand)) return cand;
+        }
+        return null;
+    }
+
+    /// <summary>
     /// Load an overlay image (<c>.png</c>, <c>.tex</c> or <c>.dds</c>, by extension) as RGBA8, scaled to
     /// (targetW × targetH) if needed. Returns null on failure. <paramref name="filter"/> decides the resample —
     /// see <see cref="ResampleFilter"/>; index-texture callers must pass Nearest.
@@ -1155,7 +1227,7 @@ public class TextureLoader
         if (key == null) return Decode()?.rgba;
 
         // ...and the filter, since the same file at the same size decodes differently under each.
-        var fkey = filter == ResampleFilter.Nearest ? "|n" : "|a";
+        var fkey = "|" + FilterKey(filter);
 
         // Read-only for callers, so the cached array is shared (no clone).
         return GetOrDecode(key + "|" + targetW + "x" + targetH + fkey, Decode)?.Rgba;
@@ -2260,10 +2332,22 @@ public class TextureLoader
     {
         if (sw == dw && sh == dh) return src;
         if (filter == ResampleFilter.Nearest) return ScaleNearest(src, sw, sh, dw, dh);
+        bool weighted = filter == ResampleFilter.AlphaWeighted;
         return dw < sw || dh < sh
-            ? UVRemapService.ResizeBox(src, sw, sh, dw, dh)
-            : UVRemapService.ResizeBilinear(src, sw, sh, dw, dh);
+            ? UVRemapService.ResizeBox(src, sw, sh, dw, dh, weighted)
+            : UVRemapService.ResizeBilinear(src, sw, sh, dw, dh, weighted);
     }
+
+    /// <summary>
+    /// The cache-key token for a filter: every cache holding resampled art keys on it, so straight and weighted results
+    /// of the same file at the same size are never handed out for each other.
+    /// </summary>
+    internal static string FilterKey(ResampleFilter filter) => filter switch
+    {
+        ResampleFilter.Nearest       => "n",
+        ResampleFilter.AlphaWeighted => "w",
+        _                            => "a",
+    };
 
     /// <summary>
     /// The stored dimensions of an image, read from its header without decoding. Null for anything missing or
