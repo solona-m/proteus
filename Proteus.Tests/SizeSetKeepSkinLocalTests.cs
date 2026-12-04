@@ -333,7 +333,9 @@ public class SizeSetKeepSkinLocalTests(ITestOutputHelper output, KeepSkinRuns ru
 
     /// <summary>#102: every size's log line says the fold count its report carries; the solver's own count stands beside
     /// it under its own label.</summary>
-    [Fact]
+    // [AC-ci-runner-fixes-4] Its siblings' gate, KeepSkinRuns.Needs written out (attribute arguments must be constants).
+    [LocalDataFact(KeepSkinRuns.Sirius, Data.Rue, Data.Yab, Data.Bibo, Data.Neolithe, Data.Tbse, LocalData.ShiftPack, LocalData.GameData,
+                   LocalData.UvMaps, LocalData.TbseUvMaps)]
     [Trait("Plan", "AC-cloth-fold-count-4")]
     [Trait("Plan", "AC-cloth-fold-count-5")]
     [Trait("Plan", "EDGE-cloth-fold-count-14")]

@@ -18,12 +18,13 @@ public class PartsPanelMoveAllTests
     private static string Gui([CallerFilePath] string here = "")
         => Path.Combine(Path.GetDirectoryName(here)!, "..", "Proteus", "Gui");
 
-    /// <summary>PartsPanel.cs and its All partial, read as one.</summary>
+    /// <summary>PartsPanel.cs and its All partial, read as one, line endings normalised to "\n" (the searches below spell
+    /// "\n", and a CRLF checkout must read the same; [AC-ci-runner-fixes-2]).</summary>
     private static string Source()
     {
-        string main = File.ReadAllText(Path.Combine(Gui(), "PartsPanel.cs"));
+        string main = File.ReadAllText(Path.Combine(Gui(), "PartsPanel.cs")).ReplaceLineEndings("\n");
         string all = Path.Combine(Gui(), "PartsPanel.MoveAll.cs");
-        return File.Exists(all) ? main + "\n" + File.ReadAllText(all) : main;
+        return File.Exists(all) ? main + "\n" + File.ReadAllText(all).ReplaceLineEndings("\n") : main;
     }
 
     /// <summary>The body of the first method whose signature contains <paramref name="signature"/>, braces matched.</summary>
