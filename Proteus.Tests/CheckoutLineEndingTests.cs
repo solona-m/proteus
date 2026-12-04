@@ -106,8 +106,9 @@ public class CheckoutLineEndingTests
                             .Select(r => $"{r.Path} (i/{r.Index} w/{r.Worktree})").ToList();
         // A clone made with core.autocrlf=true before *.cs -text came in still holds CRLF copies until checked out again.
         Assert.True(converted.Count == 0,
-                    "checked out differently from how git stores them (a clone from before *.cs -text: check out again " +
-                    "with `git rm --cached -r -q .` then `git reset --hard`, or re-clone): " + string.Join("; ", converted));
+                    "checked out differently from how git stores them (a clone from before *.cs -text: re-clone, or " +
+                    "commit or stash your work first — reset --hard discards it — then `git rm --cached -r -q .` and " +
+                    "`git reset --hard`): " + string.Join("; ", converted));
 
         var unexpected = rows.Where(r => r.Flagged && !Unconverted.Contains(r.Path))
                              .Select(r => $"a new .cs is stored with CRLF/mixed line endings or as binary (i/{r.Index}) — {r.Path}")
