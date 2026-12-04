@@ -92,7 +92,8 @@ public partial class BulgeSpikeLocalTests(ITestOutputHelper output)
         return new BodyRetarget.CrotchAnchor(at.Y, at.X, scale, at);
     }
 
-    [Fact]
+    // [AC-ci-runner-fixes-4] Gated on the mods folder: it reads whichever inventory bodies are installed there.
+    [LocalDataFact(LocalData.Mods)]
     [Trait("Plan", "EDGE-featureless-bulge-2")]
     [Trait("Plan", "EDGE-featureless-bulge-5")]
     [Trait("Plan", "EDGE-featureless-bulge-37")]

@@ -1,3 +1,6 @@
 *.tif filter=lfs diff=lfs merge=lfs -text
 # Claude Code hook scripts run under sh: a CRLF checkout would break them.
 *.sh text eol=lf
+# C# source checks out exactly as stored on every machine (CI's autocrlf=true included): tests read source text, and
+# renormalizing would rewrite product files.
+*.cs -text

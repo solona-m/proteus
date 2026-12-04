@@ -66,7 +66,8 @@ public sealed partial class GlbExportTests
     public void Glb_MaterialsTexturesImages_UnchangedByEncoder()
     {
         var glb = Bake(MaterialMix());
-        Assert.Equal(ExpectedMaterialSignature, MaterialSignature(glb));
+        // [AC-ci-runner-fixes-3] The raw literal takes this file's own line endings; the signature joins with "\n".
+        Assert.Equal(ExpectedMaterialSignature.ReplaceLineEndings("\n"), MaterialSignature(glb));
     }
 
     private const string ExpectedMaterialSignature = """
