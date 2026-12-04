@@ -331,7 +331,7 @@ public class HarnessServerTests : IDisposable
         {
             var watch = System.Diagnostics.Stopwatch.StartNew();
             Assert.Equal(0, await HarnessServer.CloseGracefully(server).WaitAsync(Bound));
-            Assert.True(watch.ElapsedMilliseconds >= HarnessServer.DrainMilliseconds - 100, $"returned after {watch.ElapsedMilliseconds} ms");
+            Assert.InRange(watch.ElapsedMilliseconds, HarnessServer.DrainMilliseconds - 100, HarnessServer.DrainMilliseconds + 1000);
             Assert.Equal(0, await client.GetStream().ReadAsync(new byte[16]).AsTask().WaitAsync(Bound));   // the FIN, no reset
         }
         finally { Release(listener, server); client.Dispose(); }
@@ -363,10 +363,12 @@ public class HarnessServerTests : IDisposable
     [Trait("Plan", "EDGE-harness-close-drain-4")]
     public async Task Close_survives_a_client_reset()
     {
-        // [EDGE-harness-close-drain-4] The client resets while the drain is reading: the close completes, nothing thrown.
+        // [EDGE-harness-close-drain-4] The client resets while the drain is reading: the close completes, nothing thrown,
+        // and it was the reset that ended it (well before the time cap), not the cap.
         var (listener, client, server) = await Pair();
         try
         {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
             var close = HarnessServer.CloseGracefully(server);
             var writer = Task.Run(async () =>
             {
@@ -375,6 +377,8 @@ public class HarnessServerTests : IDisposable
                 client.Dispose();
             });
             await close.WaitAsync(Bound);
+            Assert.True(watch.ElapsedMilliseconds < HarnessServer.DrainMilliseconds - 100, $"ended after {watch.ElapsedMilliseconds} ms: the cap, not the reset");
+            Release(listener, server);
             await writer.WaitAsync(Bound);
         }
         finally { Release(listener, server); client.Dispose(); }
