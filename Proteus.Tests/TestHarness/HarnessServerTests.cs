@@ -191,6 +191,199 @@ public class HarnessServerTests : IDisposable
         finally { foreach (var c in open) c.Dispose(); }
     }
 
+    /// <summary>One shared JSON body far over the loopback window and the body limit (300 KB).</summary>
+    private static readonly byte[] LargeBody = Encoding.ASCII.GetBytes("{\"mod\":\"" + new string('a', 300_000) + "\"}");
+
+    private static ByteArrayContent Large()
+    {
+        var content = new ByteArrayContent(LargeBody);
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        return content;
+    }
+
+    /// <summary>Send <paramref name="count"/> requests one after another, never stopping at a failure and never retrying:
+    /// every answer that is not <paramref name="status"/> with <paramref name="code"/> is counted, grouped by what came back.</summary>
+    private static async Task<string> Failures(int count, int status, string code, Func<Task<HttpResponseMessage>> send)
+    {
+        var failures = new Dictionary<string, int>();
+        for (int i = 0; i < count; i++)
+        {
+            string? failure;
+            try
+            {
+                var r = await send();
+                failure = (int)r.StatusCode != status ? $"status {(int)r.StatusCode}"
+                        : (await HarnessFixture.Parse(r)).GetProperty("error").GetProperty("code").GetString() != code ? "wrong code"
+                        : null;
+            }
+            catch (Exception e)
+            {
+                var inner = e;
+                while (inner.InnerException != null) inner = inner.InnerException;
+                failure = $"{inner.GetType().Name}: {inner.Message}";
+            }
+            if (failure != null) failures[failure] = failures.GetValueOrDefault(failure) + 1;
+        }
+        int total = failures.Values.Sum();
+        return total == 0 ? "" : $"{total} of {count} failed: " + string.Join("; ", failures.Select(kv => $"{kv.Value} x {kv.Key}"));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-harness-close-drain-1")]
+    public async Task Refused_large_bodies_all_get_the_503()
+    {
+        // [AC-harness-close-drain-1] A full server refusing a body far over the window: the answer always arrives, never a
+        // reset (the close drained nothing, so the unread body reset the socket under the answer).
+        using var g = new HarnessFixture(readTimeout: TimeSpan.FromSeconds(30));
+        var open = new List<TcpClient>();
+        try
+        {
+            for (int i = 0; i < HarnessServer.MaxConnections; i++)
+            {
+                var c = new TcpClient();
+                await c.ConnectAsync(IPAddress.Loopback, g.Server.Port);
+                await c.GetStream().WriteAsync(Encoding.ASCII.GetBytes("GET /health HTTP/1.1\r\n"));
+                open.Add(c);
+            }
+            await WaitUntil(() => g.Server.OpenConnections == HarnessServer.MaxConnections);
+            Assert.Equal("", await Failures(200, 503, "too-many-connections", () => g.Client.PostAsync("/actions/refit", Large())));
+        }
+        finally { foreach (var c in open) c.Dispose(); }
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-harness-close-drain-2")]
+    public async Task Oversized_bodies_all_get_the_413()
+    {
+        // [AC-harness-close-drain-2] Served and too large: always the 413. Two hundred in a row on a four-slot server also
+        // guard that the now-running drain frees each slot at once (a 503 here would mean it held them).
+        Assert.Equal("", await Failures(200, 413, "body-too-large", () => f.Client.PostAsync("/actions/refit", Large())));
+        Assert.Equal(200, (await f.Get("/health")).Status);
+        await WaitUntil(() => f.Server.OpenConnections == 0);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-harness-close-drain-5")]
+    public async Task Oversized_headers_with_a_body_get_the_431()
+    {
+        // [EDGE-harness-close-drain-5] The header remainder and the body are left unread by the parser; the close drains them.
+        var pad = new string('x', 20 * 1024);
+        Assert.Equal("", await Failures(50, 431, "headers-too-large", () =>
+        {
+            var request = new HttpRequestMessage(HttpMethod.Post, "/actions/refit") { Content = Large() };
+            request.Headers.Add("X-Pad", pad);
+            return f.Client.SendAsync(request);
+        }));
+    }
+
+    private static readonly TimeSpan Bound = TimeSpan.FromSeconds(5);
+
+    /// <summary>A loopback connection: the client and the accepted side's stream (what the server's close is handed).</summary>
+    private static async Task<(TcpListener Listener, TcpClient Client, NetworkStream Server)> Pair()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var client = new TcpClient();
+        var accept = listener.AcceptTcpClientAsync();
+        await client.ConnectAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port).WaitAsync(Bound);
+        var server = await accept.WaitAsync(Bound);
+        return (listener, client, server.GetStream());
+    }
+
+    private static void Release(TcpListener listener, NetworkStream server)
+    {
+        server.Socket.Dispose();
+        server.Dispose();
+        listener.Stop();
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-harness-close-drain-3")]
+    [Trait("Plan", "EDGE-harness-close-drain-1")]
+    public async Task Close_drains_what_the_client_sent()
+    {
+        // [AC-harness-close-drain-3] [EDGE-harness-close-drain-1] Every byte the client sent before half-closing is read.
+        // Before the fix the drain asked TcpClient for its stream after the shutdown, which threw: it read 0.
+        var (listener, client, server) = await Pair();
+        try
+        {
+            var writer = Task.Run(async () =>
+            {
+                await client.GetStream().WriteAsync(new byte[300_000]);
+                client.Client.Shutdown(SocketShutdown.Send);
+            });
+            Assert.Equal(300_000, await HarnessServer.CloseGracefully(server).WaitAsync(Bound));
+            Release(listener, server);
+            await writer.WaitAsync(Bound);
+        }
+        finally { Release(listener, server); client.Dispose(); }
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-harness-close-drain-4")]
+    [Trait("Plan", "EDGE-harness-close-drain-2")]
+    public async Task Close_of_a_silent_client_ends_at_the_time_cap()
+    {
+        // [AC-harness-close-drain-4] [EDGE-harness-close-drain-2] A client that keeps the socket open and sends nothing:
+        // the drain waits its time and closes, never longer.
+        var (listener, client, server) = await Pair();
+        try
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            Assert.Equal(0, await HarnessServer.CloseGracefully(server).WaitAsync(Bound));
+            Assert.InRange(watch.ElapsedMilliseconds, HarnessServer.DrainMilliseconds - 100, HarnessServer.DrainMilliseconds + 1000);
+            Assert.Equal(0, await client.GetStream().ReadAsync(new byte[16]).AsTask().WaitAsync(Bound));   // the FIN, no reset
+        }
+        finally { Release(listener, server); client.Dispose(); }
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-harness-close-drain-4")]
+    [Trait("Plan", "EDGE-harness-close-drain-3")]
+    public async Task Close_stops_at_the_byte_cap()
+    {
+        // [AC-harness-close-drain-4] [EDGE-harness-close-drain-3] A client that keeps sending: the drain stops at its byte cap.
+        var (listener, client, server) = await Pair();
+        try
+        {
+            var writer = Task.Run(async () =>
+            {
+                try { await client.GetStream().WriteAsync(new byte[2 * 1024 * 1024]); }
+                catch (Exception) { /* the server closed with this unread */ }
+            });
+            long drained = await HarnessServer.CloseGracefully(server).WaitAsync(Bound);
+            Assert.InRange(drained, HarnessServer.MaxDrainBytes, HarnessServer.MaxDrainBytes + 8192 - 1);
+            Release(listener, server);
+            await writer.WaitAsync(Bound);
+        }
+        finally { Release(listener, server); client.Dispose(); }
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-harness-close-drain-4")]
+    public async Task Close_survives_a_client_reset()
+    {
+        // [EDGE-harness-close-drain-4] The client resets while the drain is reading: the close completes, nothing thrown,
+        // and it was the reset that ended it (well before the time cap), not the cap.
+        var (listener, client, server) = await Pair();
+        try
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var close = HarnessServer.CloseGracefully(server);
+            var writer = Task.Run(async () =>
+            {
+                await client.GetStream().WriteAsync(new byte[100_000]);
+                client.LingerState = new LingerOption(true, 0);
+                client.Dispose();
+            });
+            await close.WaitAsync(Bound);
+            Assert.True(watch.ElapsedMilliseconds < HarnessServer.DrainMilliseconds - 100, $"ended after {watch.ElapsedMilliseconds} ms: the cap, not the reset");
+            Release(listener, server);
+            await writer.WaitAsync(Bound);
+        }
+        finally { Release(listener, server); client.Dispose(); }
+    }
+
     private static async Task WaitUntil(Func<bool> condition)
     {
         var until = DateTime.UtcNow.AddSeconds(10);
