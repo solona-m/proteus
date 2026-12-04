@@ -49,8 +49,8 @@ internal static class RefitJob
         IReadOnlySet<string> installed;
         try
         {
-            offered = game.OfferedKeys(args.ModRoot);
-            installed = game.InstalledKeys(args.Mods);
+            offered = game.OfferedKeys(args.ModRoot, args.Mods, args.Keys);
+            installed = game.InstalledKeys(args.Mods, args.Keys);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

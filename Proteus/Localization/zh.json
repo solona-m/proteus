@@ -5663,8 +5663,12 @@
     "message": "无法读取其绑定，因此无法弯成男性形状",
     "description": "Why a men's version couldn't be made, after \"couldn't be made:\": the garment's skinning can't be read."
   },
-  "SizeSet.NotInstalledTip.Fmt": {
-    "message": "Penumbra 中未安装 {0}。请安装后关闭并重新打开此部分。",
+  "SizeSet.FromOptions.Tip.Fmt": {
+    "message": "{0} 在 Proteus 中没有自己的尺码表，因此尺码从它的选项中读取：\n{1}\n保存为“{0} S”等名称；只有一个尺码的体型保存为“{0}”。",
+    "description": ""
+  },
+  "SizeSet.NoBodyFits": {
+    "message": "已安装的体型模组都不适合此模组的部件：种族不同，或没有它们所需部位的尺码。",
     "description": ""
   },
   "ContentImport.Warn.EffectFileMissing.Fmt": {

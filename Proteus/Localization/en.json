@@ -5663,9 +5663,13 @@
     "message": "its rig can't be read, so it can't be bent to a man's shape",
     "description": "Why a men's version couldn't be made, after \"couldn't be made:\": the garment's skinning can't be read."
   },
-  "SizeSet.NotInstalledTip.Fmt": {
-    "message": "{0} isn't installed in Penumbra. Install it, then close and reopen this section.",
-    "description": "Tooltip of a body that can't be ticked because its mod isn't installed. {0} is the body."
+  "SizeSet.FromOptions.Tip.Fmt": {
+    "message": "{0} has no size list of its own in Proteus, so its sizes are read off its options:\n{1}\nThey're saved as \"{0} S\" and so on, or as \"{0}\" for a body of one size.",
+    "description": "Tooltip of a body in 'Every size for other bodies' that has no size list of its own. {0} is the body (its Penumbra folder name), {1} the lines saying which option each size is taken from."
+  },
+  "SizeSet.NoBodyFits": {
+    "message": "None of the installed body mods fits this mod's pieces: none is of their race, or has a size for the parts they need.",
+    "description": "Shown in 'Every size for other bodies' when body mods are installed but none fits the open mod's pieces."
   },
   "ContentImport.Warn.EffectFileMissing.Fmt": {
     "message": "\"{0}\" has an animated effect, but its file ({1}) is not in the pack, so it cannot be shown.",

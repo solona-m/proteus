@@ -60,9 +60,16 @@ internal static class SizeSetBatch
     internal static IReadOnlyList<string> WomensKeys
         => SupportedBodies.Choices.Where(c => !c.Male).Select(c => c.Key).ToList();
 
+    /// <summary>What a body key may be, for a usage error.</summary>
+    private static string KeyForms
+        => $"{string.Join(", ", SupportedBodies.Choices.Select(c => c.Key))}, all, "
+         + "or mod:women:<folder> / mod:men:<folder> for an installed body mod without a size list of its own";
+
     /// <summary>
-    /// The bodies asked for, as the table's keys in its order: case, spaces and repeats do not matter, "all" is every
-    /// women's body. Null, with why, when a key is not the table's or none is given.
+    /// The bodies asked for, in the order the size set runs them (<see cref="SupportedBodies.Ordered"/>): the table's keys
+    /// in its order, then <c>mod:women:&lt;folder&gt;</c> and <c>mod:men:&lt;folder&gt;</c> by folder. Case, spaces and
+    /// repeats do not matter; "all" is every known women's body. Null, with why, when a key is neither, a body key is
+    /// malformed (an empty folder, a separator, "." or "..", "@women" on a folder's), or none is given.
     /// </summary>
     internal static IReadOnlyList<string>? ParseKeys(string list, out string? error)
     {
@@ -70,18 +77,25 @@ internal static class SizeSetBatch
         var asked = list.Split(',').Select(k => k.Trim().ToLowerInvariant()).Where(k => k.Length > 0).ToList();
         if (asked.Count == 0)
         {
-            error = $"--bodies names no body; one or more of: {string.Join(", ", SupportedBodies.Choices.Select(c => c.Key))}, or all";
+            error = $"--bodies names no body; one or more of: {KeyForms}";
             return null;
         }
         if (asked.Contains("all")) asked = [.. asked.Where(k => k != "all"), .. WomensKeys];
-        var unknown = asked.Where(k => SupportedBodies.Choices.All(c => c.Key != k)).Distinct().ToList();
+        var keys = new List<string>();
+        var unknown = new List<string>();
+        foreach (string k in asked)
+        {
+            if (SupportedBodies.Choices.Any(c => c.Key == k)) keys.Add(k);
+            else if (DerivedBodies.TryParse(k, out string race, out string folder) && !folder.EndsWith(SizeSetRefit.AcrossSuffix, StringComparison.Ordinal))
+                keys.Add(DerivedBodies.KeyOf(folder, race == "0101"));
+            else unknown.Add(k);
+        }
         if (unknown.Count > 0)
         {
-            error = $"--bodies: no body called {string.Join(", ", unknown)}; one or more of: "
-                  + $"{string.Join(", ", SupportedBodies.Choices.Select(c => c.Key))}, or all";
+            error = $"--bodies: no body called {string.Join(", ", unknown.Distinct())}; one or more of: {KeyForms}";
             return null;
         }
-        return SupportedBodies.Choices.Select(c => c.Key).Where(asked.Contains).ToList();
+        return SupportedBodies.Ordered(keys);
     }
 
     /// <summary>
@@ -168,8 +182,10 @@ internal static class SizeSetBatch
     /// women's pieces' men's versions both.</summary>
     /// <param name="modRoot">The mod's folder: "for men" is offered for a women's piece whose author's men's model no file of
     /// reads as a model, too (see <see cref="SizeSetRefit.Offered"/>).</param>
+    /// <param name="installed">The body mods found: a body without a table asked for is offered by the slots the pieces
+    /// need when it is one of them, else by its key's race, so the run says it is missing. Only the asked ones are read.</param>
     internal static IReadOnlyList<string> RunKeys(IReadOnlyList<SizeSetRefit.Piece> pieces, IReadOnlyList<string> asked, bool men,
-                                                  string? modRoot = null)
+                                                  string? modRoot = null, IReadOnlyList<BodyModIndex.Entry>? installed = null)
     {
         var wanted = new HashSet<string>(asked, StringComparer.Ordinal);
         if (men)
@@ -178,7 +194,25 @@ internal static class SizeSetBatch
                 wanted.Add(key);
                 wanted.Add(key + SizeSetRefit.AcrossSuffix);
             }
-        return SizeSetRefit.Offered(pieces, modRoot).Select(c => c.Key).Where(wanted.Contains).ToList();
+        var bodies = AskedListed(asked, installed ?? []);
+        return SizeSetRefit.Offered(SizeSetRefit.Basis(pieces, modRoot), bodies, installed: installed ?? [])
+                           .Select(c => c.Key).Where(wanted.Contains).ToList();
+    }
+
+    /// <summary>Every known body, then the bodies without a table asked for, in the order the size set runs them.</summary>
+    internal static IReadOnlyList<SupportedBodies.Listed> AskedListed(IReadOnlyList<string> asked,
+                                                                      IReadOnlyList<BodyModIndex.Entry> installed)
+    {
+        var derived = SupportedBodies.Ordered(asked.Where(DerivedBodies.IsKey))
+                                     .Select(k => DerivedBodies.Resolve(k, installed) is { } d
+                                                      ? new SupportedBodies.Listed(k, d.Label, d.Male, d.From)
+                                                      : new SupportedBodies.Listed(k, DerivedBodies.LabelOf(k),
+                                                                                   DerivedBodies.RaceOf(k) == "0101"));
+        var listed = SupportedBodies.CuratedListed.ToList();
+        // Women's before men's, as the panel lists them.
+        var women = listed.Where(l => !l.Male).Concat(derived.Where(d => !d.Male));
+        var men = listed.Where(l => l.Male).Concat(derived.Where(d => d.Male));
+        return [.. women, .. men];
     }
 
     /// <summary>
@@ -229,10 +263,17 @@ internal static class SizeSetBatch
         // ── the pieces, read off the mod as it is: v3 reads too ──
         var dropped = new List<string>();
         var (pieces, endsLeftOut, _) = SizeSetRefit.ReadPieces(root, inputs.ReadGameFile, inputs.Ends, dropped.Add);
-        var keys = RunKeys(pieces, inputs.Keys, inputs.Men, root);
+        var keys = RunKeys(pieces, inputs.Keys, inputs.Men, root, bodies);
         var bodyKeys = keys.Select(k => k.Replace(SizeSetRefit.AcrossSuffix, "", StringComparison.Ordinal)).Distinct().ToList();
         var bodyMods = BodyModsOf(bodyKeys, bodies);
         var missing = bodyKeys.Where(k => !SupportedBodies.Installed(k, bodies)).ToList();
+        // A folder asked for that is a known body's: said which key to ask for instead — only when that key finds its
+        // body here, never pointing at one that would be missing too.
+        foreach (string key in missing.Where(DerivedBodies.IsKey))
+            if (bodies.FirstOrDefault(b => string.Equals(b.Dir, DerivedBodies.LabelOf(key), StringComparison.OrdinalIgnoreCase)) is { } held
+                && DerivedBodies.Excluded(held, bodies) is { } known && SupportedBodies.Installed(known.Key, bodies))
+                inputs.Log.Warning("[Proteus] size set: --bodies {0}: {1} is {2}, which has a size list of its own; ask for {3}",
+                                   key, held.Dir, known.Label, known.Key);
         if (pieces.Count == 0)
         {
             // Nothing to size: said as the panel says it, and the mod left exactly as it was — not even converted. The run
@@ -311,7 +352,7 @@ internal static class SizeSetBatch
         foreach (string key in keys)
             foreach (string slot in new[] { "_top", "_dwn" })
                 foreach (bool yas in new[] { false, true })
-                    if (SupportedBodies.Of(key, slot, yas) is { } body)
+                    if (SupportedBodies.Of(key, slot, yas, bodies) is { } body)
                         rows.Add(new BodyMod(key, slot, yas, SupportedBodies.Find(body, bodies)?.Dir));
         return rows;
     }

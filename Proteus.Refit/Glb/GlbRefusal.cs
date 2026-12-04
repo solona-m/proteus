@@ -96,4 +96,11 @@ internal sealed record GlbLimits
 
     /// <summary>Test seam: switches the genital rule off, to compare garment triangle counts with it on.</summary>
     public bool SkipGenitalRule { get; init; }
+
+    /// <summary>The entry-list and manifest bounds, as <see cref="PackArchive"/> takes them.</summary>
+    public PackReadLimits PackRead => new()
+    {
+        MaxEntries = MaxEntries, MaxManifestBytes = MaxManifestBytes, MaxManifestTotalBytes = MaxManifestTotalBytes,
+        MaxGroupFiles = MaxGroupFiles, BytesRead = BytesRead,
+    };
 }

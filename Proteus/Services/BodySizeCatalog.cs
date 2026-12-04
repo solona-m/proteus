@@ -231,7 +231,7 @@ internal sealed record BodySizeCatalog(string ModRoot, IReadOnlyList<BodyOption>
     /// The option a group starts on, as Penumbra's <c>SingleModGroup.FixSetting</c> reads it: none given is the first,
     /// past the last is the last. Null when it cannot be read (not a number, negative) or the group has no options.
     /// </summary>
-    private static int? DefaultIndex(JsonElement group, int count)
+    internal static int? DefaultIndex(JsonElement group, int count)
     {
         if (count == 0) return null;
         if (!group.TryGetProperty("DefaultSettings", out var d)) return 0;

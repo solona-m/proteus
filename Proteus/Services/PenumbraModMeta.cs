@@ -1457,7 +1457,7 @@ internal static class PenumbraModMeta
         {
             if (node is not System.Text.Json.Nodes.JsonObject group) continue;
             if (group["Name"] is not { } n || n.GetValueKind() != JsonValueKind.String
-                || !string.Equals(n.GetValue<string>(), at.Group, StringComparison.OrdinalIgnoreCase))
+                || !SameContainerName(n.GetValue<string>(), at.Group))
                 continue;
             if (at.Index is { } index)
                 return group["Containers"] is System.Text.Json.Nodes.JsonArray cs && index >= 0 && index < cs.Count
@@ -1586,9 +1586,56 @@ internal static class PenumbraModMeta
     {
         for (int i = 0; i < list.Count; i++)
             if (list[i]?["Name"] is { } n && n.GetValueKind() == JsonValueKind.String
-                && string.Equals(n.GetValue<string>(), name, StringComparison.OrdinalIgnoreCase))
+                && SameContainerName(n.GetValue<string>(), name))
                 return i;
         return -1;
+    }
+
+    /// <summary>
+    /// How the writers match a group or option by name (<see cref="FindContainer"/>, <see cref="IndexOfOption"/>): the
+    /// first whose name equals it, case-insensitively. <see cref="AmbiguousContainers"/> uses the same rule, so it names
+    /// exactly the containers a write could not tell apart.
+    /// </summary>
+    private static bool SameContainerName(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The containers of a v4 mod that a write by name cannot address uniquely: every option or Combining container of a
+    /// group whose name another group shares, and every option whose name another option of its group shares (matched as
+    /// <see cref="FindContainer"/> matches them). A copy meant for one of them could land in another. Empty for a v3 or
+    /// unreadable folder.
+    /// </summary>
+    internal static HashSet<ContainerRef> AmbiguousContainers(string modRoot)
+    {
+        var found = new HashSet<ContainerRef>();
+        try
+        {
+            var manifest = ReadManifest(modRoot, out bool readable, waitIfHeld: true);
+            if (!readable || FileVersionOf(manifest) < SingleFileVersion) return found;
+            if (!manifest.TryGetValue("Groups", out var groups) || groups.ValueKind != JsonValueKind.Array) return found;
+            static string NameOf(JsonElement o)
+                => o.ValueKind == JsonValueKind.Object && o.TryGetProperty("Name", out var n) && n.ValueKind == JsonValueKind.String
+                    ? n.GetString() ?? "" : "";
+            var all = groups.EnumerateArray().Where(g => g.ValueKind == JsonValueKind.Object).ToList();
+            foreach (var g in all)
+            {
+                var name = NameOf(g);
+                bool groupShared = all.Count(o => SameContainerName(NameOf(o), name)) > 1;
+                if (g.TryGetProperty("Containers", out var cs) && cs.ValueKind == JsonValueKind.Array)
+                {
+                    if (groupShared)
+                        for (int i = 0; i < cs.GetArrayLength(); i++) found.Add(new ContainerRef(name, null, i));
+                    continue;
+                }
+                if (!g.TryGetProperty("Options", out var opts) || opts.ValueKind != JsonValueKind.Array) continue;
+                var options = opts.EnumerateArray().Where(o => o.ValueKind == JsonValueKind.Object).Select(NameOf).ToList();
+                foreach (var o in options)
+                    if (groupShared || options.Count(x => SameContainerName(x, o)) > 1)
+                        found.Add(new ContainerRef(name, o));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException
+                                       or InvalidOperationException) { }
+        return found;
     }
 
     /// <summary>Rewrite one existing group in place, keeping its position. Throws when there is no such group.</summary>

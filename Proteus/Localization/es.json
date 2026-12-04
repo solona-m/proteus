@@ -5663,8 +5663,12 @@
     "message": "su rig no se puede leer, así que no se puede doblar a forma de hombre",
     "description": "Why a men's version couldn't be made, after \"couldn't be made:\": the garment's skinning can't be read."
   },
-  "SizeSet.NotInstalledTip.Fmt": {
-    "message": "{0} no está instalado en Penumbra. Instálalo y luego cierra y vuelve a abrir esta sección.",
+  "SizeSet.FromOptions.Tip.Fmt": {
+    "message": "{0} no tiene una lista de tallas propia en Proteus, así que sus tallas se leen de sus opciones:\n{1}\nSe guardan como «{0} S», etc., o como «{0}» si el cuerpo tiene una sola talla.",
+    "description": ""
+  },
+  "SizeSet.NoBodyFits": {
+    "message": "Ninguno de los mods de cuerpo instalados encaja con las piezas de este mod: ninguno es de su raza o tiene una talla para las partes que necesitan.",
     "description": ""
   },
   "ContentImport.Warn.EffectFileMissing.Fmt": {

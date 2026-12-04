@@ -350,7 +350,9 @@ public class Configuration : IPluginConfiguration
 
     /// <summary>
     /// The bodies last ticked in the Body size tool's "every size for other bodies" (keys of
-    /// <see cref="Services.SupportedBodies.Choices"/>), so an author adding sizes to one mod after another ticks them once.
+    /// <see cref="Services.SupportedBodies.Choices"/>, or <c>mod:women:&lt;folder&gt;</c> / <c>mod:men:&lt;folder&gt;</c> for an
+    /// installed body mod without a size list of its own), so an author adding sizes to one mod after another ticks them
+    /// once. A tick for a body not installed now is kept, and counts again once it is.
     /// </summary>
     public List<string> SizeSetBodies { get; set; } = [];
 

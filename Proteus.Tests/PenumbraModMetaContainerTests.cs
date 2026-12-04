@@ -131,4 +131,29 @@ public class PenumbraModMetaContainerTests
             PenumbraModMeta.EditContainers(mod, [new(new(""), D(("chara/x.tex", "x.tex")), D())]));
         Assert.Empty(PenumbraModMeta.ReadContainerRedirects(mod));
     }
+    [Fact]
+    [Trait("Plan", "EDGE-refit-variant-repoint-25")]
+    public void AmbiguousContainers_MatchesFindContainer()
+    {
+        using var k = new VariantRepointTestKit();
+        var mod = k.Mod("Dup", D(),
+                        groups: [("Colour", "Single", [("Red", D(("chara/r.tex", "r.tex")), []), ("red", D(("chara/r.tex", "r2.tex")), []),
+                                                       ("Blue", D(("chara/b.tex", "b.tex")), [])]),
+                                 ("Dup", "Single", [("A", D(("chara/a.tex", "a.tex")), [])]),
+                                 ("dup", "Combining", [("X", D(("chara/x.tex", "x.tex")), []), ("Y", D(("chara/y.tex", "y.tex")), [])]),
+                                 ("Solo", "Single", [("Only", D(("chara/o.tex", "o.tex")), [])])]);
+        var found = PenumbraModMeta.AmbiguousContainers(mod);
+        Assert.Equal(5, found.Count);
+        foreach (var at in new PenumbraModMeta.ContainerRef[] { new("Colour", "Red"), new("Colour", "red"), new("Dup", "A"),
+                                                              new("dup", null, 0), new("dup", null, 1) })
+            Assert.Contains(found, f => f.SameAs(at));
+        Assert.DoesNotContain(found, f => f.SameAs(new("Colour", "Blue")));
+        Assert.DoesNotContain(found, f => f.SameAs(new("Solo", "Only")));
+        // Why: a write by name meant for the second "red" lands in the first.
+        PenumbraModMeta.EditContainers(mod, [new(new("Colour", "red"), D(("chara/n.tex", "n.tex")), D())]);
+        var options = Manifest(mod)["Groups"]![0]!["Options"]!.AsArray();
+        Assert.NotNull(options[0]!["Files"]!["chara/n.tex"]);
+        Assert.Null(options[1]!["Files"]!["chara/n.tex"]);
+        Assert.Empty(PenumbraModMeta.AmbiguousContainers(k.LegacyMod("Old", Top)));
+    }
 }

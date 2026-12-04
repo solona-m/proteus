@@ -7,12 +7,16 @@ namespace Proteus.Services;
 
 /// <summary>
 /// The body mods a mod author can add every size of in one go (<see cref="SizeSetRefit"/>), and which of each mod's
-/// options those sizes are — the mod packer's own table (<c>modpacker/refit.py</c>), carried over so a size made here is
-/// the size the packer makes, under the same option name.
+/// options those sizes are. Nine bodies have a table of their own here — the mod packer's (<c>modpacker/refit.py</c>),
+/// carried over so a size made here is the size the packer makes, under the same option name: Neolithe alone has 114
+/// chests, and "every size" of it has to mean the four a pack offers, not all of them. Each is found among the installed
+/// mods by its FILES (<see cref="Find"/>), never by folder name — Penumbra lets a player name a mod's folder anything at
+/// import.
 /// <para/>
-/// A curated list, not every installed body: Neolithe alone has 114 chests, and "every size" of it has to mean the four
-/// a pack offers, not all of them. Each body is found among the installed mods by its FILES (<see cref="Find"/>), never by
-/// folder name — Penumbra lets a player name a mod's folder anything at import.
+/// Every other installed body mod is offered too, with a bounded table read off its own options
+/// (<see cref="DerivedBodies"/>), keyed by its folder. The lookups that take the installed list
+/// (<see cref="Of(string, string, bool, IReadOnlyList{BodyModIndex.Entry})"/>, <see cref="Installed"/>) answer a known key
+/// exactly as the table does and never build a derived one; a derived key only through <see cref="DerivedBodies.Resolve"/>.
 /// </summary>
 internal static class SupportedBodies
 {
@@ -37,8 +41,50 @@ internal static class SupportedBodies
     /// </param>
     /// <param name="Race">The race its models are (<c>"0201"</c>, <c>"0101"</c>): only a garment of that race is refitted
     /// onto it.</param>
+    /// <param name="Dir">The one installed body mod this table is of — a body without a table of its own
+    /// (<see cref="DerivedBodies"/>), found by that folder alone; null for the known tables, found by their files.</param>
     internal sealed record Body(string Key, string Label, string Slot, bool Yas, IReadOnlyList<Size> Sizes,
-                                bool Family = false, string Race = "0201");
+                                bool Family = false, string Race = "0201", string? Dir = null);
+
+    /// <summary>A body the size set lists: a known one, or an installed body mod without a table.</summary>
+    /// <param name="From">For a body without a table, which of its options each size is taken from (the row's tooltip);
+    /// null for a known one.</param>
+    internal sealed record Listed(string Key, string Label, bool Male, IReadOnlyList<string>? From = null);
+
+    /// <summary>Every known body, in the table's order: what the headless run starts from.</summary>
+    internal static IReadOnlyList<Listed> CuratedListed => Choices.Select(c => new Listed(c.Key, c.Label, c.Male)).ToList();
+
+    /// <summary>
+    /// The bodies installed, as the size set lists them: the known women's (table order), the women's without a table (by
+    /// label, case aside), the known men's, the men's without a table. Builds every derived table: the panel's scan, on a
+    /// worker; never the headless run, which builds only the ones asked for.
+    /// </summary>
+    internal static IReadOnlyList<Listed> InstalledList(IReadOnlyList<BodyModIndex.Entry> installed)
+    {
+        var derived = DerivedBodies.All(installed);
+        var list = new List<Listed>();
+        foreach (bool male in new[] { false, true })
+        {
+            list.AddRange(Choices.Where(c => c.Male == male && Installed(c.Key, installed)).Select(c => new Listed(c.Key, c.Label, male)));
+            list.AddRange(derived.Where(d => d.Male == male).OrderBy(d => d.Label, StringComparer.OrdinalIgnoreCase)
+                                 .Select(d => new Listed(d.Key, d.Label, male, d.From)));
+        }
+        return list;
+    }
+
+    /// <summary>
+    /// Keys in the order the size set runs them: the known ones in the table's order, then the derived women's, then the
+    /// derived men's, each by folder, case aside — the panel's order, so Studio and CLI break ties alike.
+    /// </summary>
+    internal static List<string> Ordered(IEnumerable<string> keys)
+    {
+        var all = keys.Distinct(StringComparer.Ordinal).ToList();
+        var known = Choices.Select(c => c.Key).Where(all.Contains);
+        var derived = all.Where(DerivedBodies.IsKey)
+                         .OrderBy(k => DerivedBodies.RaceOf(k) == "0101")
+                         .ThenBy(DerivedBodies.LabelOf, StringComparer.OrdinalIgnoreCase);
+        return [.. known, .. derived];
+    }
 
     /// <summary>The bodies an author can choose, in the order their sizes are added to a group: women's, then men's.</summary>
     internal static readonly IReadOnlyList<(string Key, string Label, bool Male)> Choices =
@@ -129,6 +175,9 @@ internal static class SupportedBodies
                                bool family = false)
         => new(key, label, "_top", yas, Letters.Select(s => new Size(s, chest(s), legs(s))).ToList(), family);
 
+    /// <summary>The known tables, every body, slot and rig.</summary>
+    internal static IReadOnlyList<Body> Tables => All;
+
     private static readonly Body[] All =
     [
         // ── chest garments ──
@@ -182,6 +231,20 @@ internal static class SupportedBodies
         => All.FirstOrDefault(b => b.Key == key && b.Slot == slot && b.Yas == yas);
 
     /// <summary>
+    /// The same for any key the size set takes: a known one exactly as <see cref="Of(string, string, bool)"/> (the very
+    /// same table, nothing derived); a derived one's table when its body mod is installed and its rig is
+    /// <paramref name="yas"/> — a body without a table has one table, tagged with its real rig.
+    /// </summary>
+    internal static Body? Of(string key, string slot, bool yas, IReadOnlyList<BodyModIndex.Entry> installed)
+        => !DerivedBodies.IsKey(key) ? Of(key, slot, yas)
+         : DerivedBodies.Resolve(key, installed)?.Of(slot) is { } table && table.Yas == yas ? table : null;
+
+    /// <summary>A body's table for a slot whatever its rig: plain first. For what only asks which race, whether it is
+    /// there, or which mod it is.</summary>
+    internal static Body? AnyRig(string key, string slot, IReadOnlyList<BodyModIndex.Entry> installed)
+        => Of(key, slot, false, installed) ?? Of(key, slot, true, installed);
+
+    /// <summary>
     /// The installed mod holding <paramref name="body"/>: the one whose options carry most of its sizes, and of two that
     /// carry as many — an old version left installed beside a new one — the later by name. Null when none has any.
     /// <para/>
@@ -195,6 +258,9 @@ internal static class SupportedBodies
     /// </summary>
     internal static BodyModIndex.Entry? Find(Body body, IEnumerable<BodyModIndex.Entry> installed)
     {
+        // A body without a table is its own mod, by folder: never another mod holding the same files.
+        if (body.Dir != null)
+            return installed.FirstOrDefault(e => string.Equals(e.Dir, body.Dir, StringComparison.OrdinalIgnoreCase));
         var wanted = body.Sizes.SelectMany(s => new[] { s.Rel, s.LegsRel }).OfType<string>()
                          .Select(RefitCore.Normal).ToHashSet(StringComparer.Ordinal);
         var hints = NameHints.GetValueOrDefault(body.Key, []);
@@ -216,7 +282,7 @@ internal static class SupportedBodies
     /// Words a body's mod is usually named with, for telling apart mods that hold the same files (see <see cref="Find"/>).
     /// Only a tie-break among mods that DO hold the body's files, so a loose word — "tre" — cannot pull in an outfit.
     /// </summary>
-    private static readonly Dictionary<string, string[]> NameHints = new(StringComparer.Ordinal)
+    internal static readonly Dictionary<string, string[]> NameHints = new(StringComparer.Ordinal)
     {
         ["neolithe"] = ["neolithe"],
         ["bibo"] = ["bibo"],
@@ -242,9 +308,11 @@ internal static class SupportedBodies
         return dirs;
     }
 
-    /// <summary>Whether any of a choice's sizes — chest or legs, plain or YAS — are in an installed mod.</summary>
+    /// <summary>Whether any of a choice's sizes — chest or legs, plain or YAS — are in an installed mod; for a body without
+    /// a table, whether its body mod is installed, of its key's sex and no known body's.</summary>
     internal static bool Installed(string key, IReadOnlyList<BodyModIndex.Entry> installed)
-        => All.Any(b => b.Key == key && Find(b, installed) != null);
+        => DerivedBodies.IsKey(key) ? DerivedBodies.Resolve(key, installed) != null
+         : All.Any(b => b.Key == key && Find(b, installed) != null);
 
     /// <summary>
     /// <paramref name="body"/>'s sizes for a garment made on <paramref name="sourceRel"/>, when that is an option of
@@ -300,6 +368,10 @@ internal static class SupportedBodies
     // stays "max" and "large". The x's before it come along: "XX-Large" is "xxlarge", which Multiplied refuses.
     private static readonly System.Text.RegularExpressions.Regex SizeFold =
         new(@"(?<![\p{L}\p{N}])(x*)(?:extra|x)[- ](large|small)", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>A name lower-cased with its spelled-out multipliers joined ("X-Large" → "xlarge"), as <see cref="SizeToken"/>
+    /// reads it.</summary>
+    internal static string FoldSizes(string name) => SizeFold.Replace(name.ToLowerInvariant(), "$1x$2");
 
     private static readonly System.Text.RegularExpressions.Regex Multiplied =
         new(@"^x{2,}(l|s|large|small)$", System.Text.RegularExpressions.RegexOptions.Compiled);
@@ -415,7 +487,7 @@ internal static class SupportedBodies
     }
 
     /// <summary>Whether <paramref name="word"/> stands in <paramref name="text"/> with no letter or digit either side.</summary>
-    private static bool HasWord(string text, string word)
+    internal static bool HasWord(string text, string word)
     {
         for (int at = text.IndexOf(word, StringComparison.OrdinalIgnoreCase); at >= 0;
              at = text.IndexOf(word, at + 1, StringComparison.OrdinalIgnoreCase))

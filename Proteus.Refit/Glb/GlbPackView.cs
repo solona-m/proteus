@@ -82,8 +82,9 @@ internal sealed class GlbPackView : IDisposable
         {
             Dictionary<string, ZipArchiveEntry> entries;
             // The central directory is read lazily: a malformed one throws here, not at OpenRead.
-            try { entries = CheckEntries(zip, limits); }
-            catch (InvalidDataException) { throw new GlbRefusal(GlbRefusal.NotAPack); }
+            try { entries = PackArchive.CheckEntries(zip, limits.PackRead); }
+            catch (Exception ex) when (ex is InvalidDataException or PackArchive.NotAPack)
+            { throw new GlbRefusal(GlbRefusal.NotAPack); }
             var contents = ReadContents(entries, limits);
             var defaults = GlbDefaultFiles.Resolve(contents);
             var view = new GlbPackView(zip, entries, contents, defaults, limits);
@@ -97,49 +98,12 @@ internal sealed class GlbPackView : IDisposable
         }
     }
 
-    /// <summary>Every entry by normalised name. Too many entries, or any name that could lead outside → not a pack.</summary>
-    private static Dictionary<string, ZipArchiveEntry> CheckEntries(ZipArchive zip, GlbLimits limits)
-    {
-        if (zip.Entries.Count > limits.MaxEntries) throw new GlbRefusal(GlbRefusal.NotAPack);
-        var result = new Dictionary<string, ZipArchiveEntry>(StringComparer.OrdinalIgnoreCase);
-        foreach (var e in zip.Entries)
-        {
-            var raw = e.FullName.Replace('\\', '/');
-            if (raw.EndsWith('/')) continue;   // directory markers
-            if (!ModPath.IsSafeRel(raw)) throw new GlbRefusal(GlbRefusal.NotAPack);
-            var name = PenumbraPackage.Normalize(raw);
-            // A repeated name: refused for a manifest; otherwise the last copy wins, as an extraction in order keeps it.
-            if (result.ContainsKey(name) && IsManifest(name)) throw new GlbRefusal(GlbRefusal.NotAPack);
-            result[name] = e;
-        }
-        return result;
-    }
-
-    private static bool IsManifest(string name)
-        => !name.Contains('/')
-        && (name.Equals("meta.json", StringComparison.OrdinalIgnoreCase)
-            || name.Equals("default_mod.json", StringComparison.OrdinalIgnoreCase)
-            || (name.StartsWith("group_", StringComparison.OrdinalIgnoreCase)
-                && name.EndsWith(".json", StringComparison.OrdinalIgnoreCase)));
-
-    /// <summary>The manifests, each read under <see cref="GlbLimits.MaxManifestBytes"/>, parsed by PenumbraPackage.</summary>
+    /// <summary>The manifests, read under <see cref="PackArchive"/>'s caps, parsed by PenumbraPackage.</summary>
     private static PenumbraPackage.Contents ReadContents(Dictionary<string, ZipArchiveEntry> entries, GlbLimits limits)
     {
-        var manifests = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
-        var names = entries.Keys.Where(IsManifest).ToList();
-        if (names.Count(n => n.StartsWith("group_", StringComparison.OrdinalIgnoreCase)) > limits.MaxGroupFiles)
-            throw new GlbRefusal(GlbRefusal.NotAPack);
-        long total = 0;
-        foreach (var name in names)
-        {
-            // Each manifest under its own cap, and all of them under one total: a pack of padded group files can't
-            // make the parse start from gigabytes.
-            long cap = Math.Min(limits.MaxManifestBytes, limits.MaxManifestTotalBytes - total);
-            manifests[name] = ReadCapped(entries[name], name, cap, limits, out long read)
-                              ?? throw new GlbRefusal(GlbRefusal.NotAPack);
-            total += read;
-        }
-        if (!manifests.ContainsKey("meta.json")) throw new GlbRefusal(GlbRefusal.NotAPack);
+        Dictionary<string, byte[]> manifests;
+        try { manifests = PackArchive.ReadManifests(entries, limits.PackRead); }
+        catch (PackArchive.NotAPack) { throw new GlbRefusal(GlbRefusal.NotAPack); }
         try
         {
             return PenumbraPackage.ReadManifests("pack.pmp", manifests,
@@ -150,39 +114,6 @@ internal sealed class GlbPackView : IDisposable
             // Whatever a hostile manifest makes the parser throw (bad JSON, duplicate keys, odd numbers) is "not a pack".
             throw new GlbRefusal(GlbRefusal.NotAPack);
         }
-    }
-
-    /// <summary>
-    /// An entry's bytes, or null when it declares or inflates past <paramref name="cap"/> or can't be read.
-    /// <paramref name="read"/> is how many bytes were inflated, kept or not. The declared size is checked first, but an
-    /// entry can inflate past what it declares: the <c>total &gt; cap</c> stop below is what bounds it.
-    /// </summary>
-    private static byte[]? ReadCapped(ZipArchiveEntry entry, string name, long cap, GlbLimits limits, out long read)
-    {
-        read = 0;
-        if (entry.Length > cap) return null;
-        try
-        {
-            using var src = entry.Open();
-            using var mem = new MemoryStream(entry.Length is > 0 and < int.MaxValue ? (int)Math.Min(entry.Length, cap) : 0);
-            var buf = new byte[81920];
-            long total = 0;
-            int n;
-            while ((n = src.Read(buf, 0, (int)Math.Min(buf.Length, cap + 1 - total))) > 0)
-            {
-                total += n;
-                read = total;
-                if (total > cap)
-                {
-                    limits.BytesRead?.Invoke(name, total);
-                    return null;
-                }
-                mem.Write(buf, 0, n);
-            }
-            limits.BytesRead?.Invoke(name, total);
-            return mem.ToArray();
-        }
-        catch (Exception ex) when (ex is InvalidDataException or IOException) { return null; }
     }
 
     /// <summary>
@@ -202,7 +133,7 @@ internal sealed class GlbPackView : IDisposable
         // The whole run's inflate allowance: a pack of zero-filled entries can't make it inflate without end.
         long left = limits.MaxInflatedBytes - inflated;
         if (left <= 0 || e.Length > left) return Remember(name, null, keep);
-        var bytes = ReadCapped(e, name, Math.Min(cap ?? limits.MaxEntryBytes, left), limits, out long read);
+        var bytes = PackArchive.ReadCapped(e, name, Math.Min(cap ?? limits.MaxEntryBytes, left), limits.BytesRead, out long read);
         inflated += read;
         return Remember(name, bytes, keep);
     }

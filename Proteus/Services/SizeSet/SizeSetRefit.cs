@@ -637,7 +637,10 @@ internal static partial class SizeSetRefit
         var gameBodies = new Dictionary<string, BodySizeCatalog>(StringComparer.Ordinal);
         if (ends)
         {
-            foreach (string race in keys.Select(k => SupportedBodies.Of(k, "_top", false)?.Race).OfType<string>().Distinct())
+            // A body without a table says its race in its key: no body list is read yet here (Prepare, framework thread).
+            foreach (string race in keys.Select(k => DerivedBodies.IsKey(k) ? DerivedBodies.RaceOf(k)
+                                                     : SupportedBodies.Of(k, "_top", false)?.Race)
+                                        .OfType<string>().Distinct())
                 gameBodies[race] = VanillaBodyCatalog.Read(race, readGameFile);
             // A women's shoe or glove made a men's may have been made on the game's women's body.
             if (MensKeys(keys.ToList()).Count > 0 && !gameBodies.ContainsKey("0201"))
@@ -657,8 +660,8 @@ internal static partial class SizeSetRefit
 
     /// <summary>The body mod a size set prefers on a tie, for a piece sized from <paramref name="sizeSlot"/>'s table: the
     /// first ticked key's body at the piece's race, else the first installed.</summary>
-    private static string Preferred(Request request, string sizeSlot, string race, string fallback)
-        => request.Keys.Select(k => SupportedBodies.Of(k, sizeSlot, false))
+    internal static string Preferred(Request request, string sizeSlot, string race, string fallback)
+        => request.Keys.Select(k => SupportedBodies.AnyRig(k, sizeSlot, request.Bodies))
                        .OfType<SupportedBodies.Body>()
                        .Where(b => b.Race == race)
                        .Select(b => SupportedBodies.Find(b, request.Bodies)?.Dir)
@@ -681,7 +684,7 @@ internal static partial class SizeSetRefit
         // A man's piece with only women's bodies ticked, or the other way about, has nothing to go to: not read at all,
         // and nothing to say — a unisex mod asked for Rue sizes is not missing anything for its men's models. A women's
         // piece's men's versions are ticked apart ("tbse@women") and made by RunAcross.
-        if (!request.Keys.Any(k => ForRace(k, sizeSlot, race)))
+        if (!request.Keys.Any(k => ForRace(k, sizeSlot, race, request.Bodies)))
         {
             runLog.Add(piece, SizeStatus.Skipped, Codes.NoBodyForRace, "none of the bodies asked for is of its race");
             return 0;
@@ -712,7 +715,8 @@ internal static partial class SizeSetRefit
         var sourceEntry = primary.Entry;
         log.Information("[Proteus] size set: {0} from {1} made on {2} / {3} ({4})", piece.Label, primary.Name,
                         sourceEntry.Name, primary.Pick!.Option.Label, primary.Pick.Confidence);
-        BodySizeMatch.NeedNear(sources.Choices.Count + 2 * SupportedBodies.Choices.Count);
+        BodySizeMatch.NeedNear(sources.Choices.Count
+                               + 2 * (SupportedBodies.Choices.Count + request.Keys.Count(DerivedBodies.IsKey)));
 
         var redirects = PenumbraModMeta.ReadAllRedirects(root);
         BodySizeCatalog? CatalogOf(string dir)
@@ -774,7 +778,7 @@ internal static partial class SizeSetRefit
         foreach (string key in request.Keys)
         {
             ct.ThrowIfCancellationRequested();
-            if (!ForRace(key, sizeSlot, race)) continue;
+            if (!ForRace(key, sizeSlot, race, request.Bodies)) continue;
             var (body, target, missing) = BodyFor(key, sizeSlot, yas, request.Bodies, sourceEntry, notes, piece.Label);
             if (missing != null)
                 runLog.Add(piece, SizeStatus.Skipped, Codes.NotInstalled, missing, group.Name, body: key, yas: yas);
@@ -982,7 +986,7 @@ internal static partial class SizeSetRefit
                 // The chest beneath goes along for its shape: the size's own chest for legs following one, else the body's
                 // middle chest — its chests share their belly.
                 if (across && BeneathOf(chosen) is { } beneath
-                    && ChestBeneathTo(key, size, piece.FollowsChest, yas, targetCat, race) is { } chestTo
+                    && ChestBeneathTo(key, size, piece.FollowsChest, yas, targetCat, race, request.Bodies) is { } chestTo
                     && RefitCore.ChestBeneathPair(beneath, target.Dir, targetCat, chestTo, male,
                                                   RefitCore.MaskOf(beneath.Dir, beneath.Catalog, "_top", null),
                                                   RefitCore.MaskOf(target.Dir, targetCat, "_top", null,
@@ -1118,12 +1122,15 @@ internal static partial class SizeSetRefit
     /// The target chest beneath a legs size: the size's own chest, for legs following a chest; else the body's middle
     /// chest ("M") — a body's chests share their belly — or its first. Null when the body has none here.
     /// </summary>
+    /// <param name="installed">The installed body mods, for a body without a table; none needed for a known one.</param>
     internal static BodyOption? ChestBeneathTo(string key, SupportedBodies.Size size, bool followsChest, bool yas,
-                                              BodySizeCatalog targetCat, string race)
+                                              BodySizeCatalog targetCat, string race,
+                                              IReadOnlyList<BodyModIndex.Entry>? installed = null)
     {
+        installed ??= [];
         string? rel = followsChest
             ? size.Rel
-            : (SupportedBodies.Of(key, "_top", yas) ?? SupportedBodies.Of(key, "_top", !yas)) is { } chests
+            : (SupportedBodies.Of(key, "_top", yas, installed) ?? SupportedBodies.Of(key, "_top", !yas, installed)) is { } chests
                 ? (chests.Sizes.FirstOrDefault(s => s.Name == "M") ?? chests.Sizes.FirstOrDefault())?.Rel
                 : null;
         return rel == null ? null : OptionByFile(targetCat.For("_top", race), rel);
@@ -1259,10 +1266,11 @@ internal static partial class SizeSetRefit
         else outcome(Codes.AuthorsOwn, $"the author's own \"{option}\"");
     }
 
-    /// <summary>Whether a ticked body has sizes for a piece of this slot and race.</summary>
-    private static bool ForRace(string key, string slot, string race)
-        => SupportedBodies.Of(key, slot, false) is { } plain ? plain.Race == race
-         : SupportedBodies.Of(key, slot, true) is { } yas && yas.Race == race;
+    /// <summary>Whether a ticked body has sizes for a piece of this slot and race. A body without a table that is not
+    /// installed answers by its key's race, so the run says it is not installed rather than passing it by.</summary>
+    internal static bool ForRace(string key, string slot, string race, IReadOnlyList<BodyModIndex.Entry> installed)
+        => SupportedBodies.AnyRig(key, slot, installed) is { } body ? body.Race == race
+         : DerivedBodies.IsKey(key) && DerivedBodies.Resolve(key, installed) == null && DerivedBodies.RaceOf(key) == race;
 
     /// <summary>
     /// The body to refit onto for one ticked key: its YAS sizes when wanted and installed, else its plain ones, else
@@ -1274,12 +1282,22 @@ internal static partial class SizeSetRefit
     /// <param name="source">The body mod the piece was made on; null for the game's own body, which is no family's.</param>
     /// <returns>The body and its mod; or, with neither, the note saying it is not installed (null when the table has
     /// nothing for the slot).</returns>
-    private static (SupportedBodies.Body? Body, BodyModIndex.Entry? Mod, string? Missing) BodyFor(string key, string slot,
+    internal static (SupportedBodies.Body? Body, BodyModIndex.Entry? Mod, string? Missing) BodyFor(string key, string slot,
         bool yas, IReadOnlyList<BodyModIndex.Entry> installed, BodyModIndex.Entry? source, List<string> notes, string piece)
     {
-        var plain = SupportedBodies.Of(key, slot, false);
-        var yasBody = SupportedBodies.Of(key, slot, true);
-        if (plain == null && yasBody == null) return (null, null, null);   // YAB Buff has no legs of its own: nothing to say
+        var plain = SupportedBodies.Of(key, slot, false, installed);
+        var yasBody = SupportedBodies.Of(key, slot, true, installed);
+        if (plain == null && yasBody == null)
+        {
+            // A body without a table that is not installed: said so, by its key's folder.
+            if (DerivedBodies.IsKey(key) && DerivedBodies.Resolve(key, installed) == null)
+            {
+                string gone = string.Format(Strings.SizeSet.NotInstalledFmt, piece, DerivedBodies.LabelOf(key));
+                notes.Add(gone);
+                return (null, null, gone);
+            }
+            return (null, null, null);   // YAB Buff has no legs of its own: nothing to say
+        }
 
         var order = yas ? new[] { yasBody, plain } : [plain, yasBody];
         foreach (var body in order.OfType<SupportedBodies.Body>())

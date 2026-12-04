@@ -5663,8 +5663,12 @@
     "message": "リグを読み取れないため、男性の形に曲げられません",
     "description": "Why a men's version couldn't be made, after \"couldn't be made:\": the garment's skinning can't be read."
   },
-  "SizeSet.NotInstalledTip.Fmt": {
-    "message": "{0}はPenumbraにインストールされていません。インストールしてから、この項目を閉じて開き直してください。",
+  "SizeSet.FromOptions.Tip.Fmt": {
+    "message": "{0}にはProteus独自のサイズ一覧がないため、サイズはそのオプションから読み取ります：\n{1}\n「{0} S」などの名前で保存されます（サイズが一つだけのボディは「{0}」）。",
+    "description": ""
+  },
+  "SizeSet.NoBodyFits": {
+    "message": "インストール済みのボディMODに、このMODのパーツに合うものがありません。種族が違うか、必要な部位のサイズがありません。",
     "description": ""
   },
   "ContentImport.Warn.EffectFileMissing.Fmt": {

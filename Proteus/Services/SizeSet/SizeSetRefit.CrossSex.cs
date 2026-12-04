@@ -29,26 +29,76 @@ internal static partial class SizeSetRefit
     /// <param name="Body">The table's key for it (<see cref="SupportedBodies.Choices"/>): whether it is installed.</param>
     /// <param name="ForMen">A men's body offered for a women's pieces' men's versions.</param>
     /// <param name="AcrossTip">Its tooltip says what those are.</param>
-    internal sealed record Choice(string Key, string Body, string Label, bool Male, bool ForMen, bool AcrossTip);
+    /// <param name="From">For a body without a table, which of its options each size is taken from (its tooltip).</param>
+    internal sealed record Choice(string Key, string Body, string Label, bool Male, bool ForMen, bool AcrossTip,
+                                  IReadOnlyList<string>? From = null);
+
+    /// <summary>What decides which bodies a mod is offered, read off its pieces (and files) once.</summary>
+    /// <param name="Races">The races of its pieces.</param>
+    /// <param name="Needs">Each (race, size table's slot) its pieces take their sizes from (<see cref="SizeSlotOf"/>): a
+    /// body without a table is offered only with a table for one of them.</param>
+    /// <param name="Across">Its women's pieces get men's versions offered ("for men").</param>
+    internal sealed record OfferBasis(IReadOnlySet<string> Races, IReadOnlySet<(string Race, string Slot)> Needs, bool Across);
+
+    /// <summary>The size table's slot a piece takes its sizes from: the chest's for chest, gloves and whatever follows a
+    /// chest; else the legs'.</summary>
+    internal static string SizeSlotOf(Piece p)
+        => p.Slot == "_top" || p.Slot == "_glv" || p.FollowsChest ? "_top" : "_dwn";
 
     /// <summary>
-    /// The bodies offered for a mod of <paramref name="pieces"/>: the women's when it has women's pieces, the men's when it
-    /// has men's, and the men's again "for men" when it has women's chest or legs pieces to cross (<see cref="AcrossPieces"/>)
-    /// — or, given <paramref name="modRoot"/>, one whose author's men's model no file of can be read as a model
+    /// The file-reading half of <see cref="Offered(IReadOnlyList{Piece}, string?)"/>: the races, the slots, and whether
+    /// "for men" is offered — for women's chest or legs pieces to cross (<see cref="AcrossPieces"/>), or, given
+    /// <paramref name="modRoot"/>, one whose author's men's model no file of can be read as a model
     /// (<see cref="UnparsableMensPaths"/>), which a run may cross after all.
     /// </summary>
-    /// <param name="modRoot">The mod's folder, to read the author's men's models' files by; null offers "for men" for
-    /// pieces with no men's model only. Reads files: called once per mod, never per frame.</param>
-    internal static IReadOnlyList<Choice> Offered(IReadOnlyList<Piece> pieces, string? modRoot = null)
+    /// <param name="modRoot">Null offers "for men" for pieces with no men's model only. Reads files: once per mod.</param>
+    internal static OfferBasis Basis(IReadOnlyList<Piece> pieces, string? modRoot = null)
     {
         var races = pieces.Select(p => p.Race).ToHashSet(StringComparer.Ordinal);
+        var needs = pieces.Select(p => (p.Race, SizeSlotOf(p))).ToHashSet();
         bool across = AcrossPieces(pieces).Count > 0 || modRoot != null && UnparsableMensPaths(pieces, modRoot).Count > 0;
+        return new OfferBasis(races, needs, across);
+    }
+
+    /// <summary>
+    /// The bodies offered for a mod of <paramref name="pieces"/> among every known body: the women's when it has women's
+    /// pieces, the men's when it has men's, and the men's again "for men" when it has women's pieces to cross (see
+    /// <see cref="Basis"/>).
+    /// </summary>
+    /// <param name="modRoot">The mod's folder (see <see cref="Basis"/>). Reads files: called once per mod, never per frame.</param>
+    internal static IReadOnlyList<Choice> Offered(IReadOnlyList<Piece> pieces, string? modRoot = null)
+        => Offered(Basis(pieces, modRoot), SupportedBodies.CuratedListed);
+
+    /// <summary>
+    /// The pure half: of <paramref name="bodies"/>, those offered for a mod of <paramref name="basis"/>, in their order —
+    /// a known body by its race; a body without a table by the slots its pieces need, when it is installed
+    /// (<paramref name="installed"/>), else by its key's race, so a run says it is missing — then the known men's again
+    /// "for men", only those listed. <paramref name="excludeDir"/> (the open mod) is never offered for itself.
+    /// </summary>
+    internal static IReadOnlyList<Choice> Offered(OfferBasis basis, IReadOnlyList<SupportedBodies.Listed> bodies,
+                                                  string? excludeDir = null,
+                                                  IReadOnlyList<BodyModIndex.Entry>? installed = null)
+    {
         var offered = new List<Choice>();
-        foreach (var (key, label, male) in SupportedBodies.Choices)
-            if (races.Contains(male ? "0101" : "0201")) offered.Add(new Choice(key, key, label, male, false, false));
-        if (across)
-            foreach (var (key, label, _) in SupportedBodies.Choices.Where(c => c.Male))
-                offered.Add(new Choice(key + AcrossSuffix, key, string.Format(Strings.SizeSet.ForMenFmt, label), true,
+        foreach (var b in bodies)
+        {
+            string race = b.Male ? "0101" : "0201";
+            if (!DerivedBodies.IsKey(b.Key))
+            {
+                if (basis.Races.Contains(race)) offered.Add(new Choice(b.Key, b.Key, b.Label, b.Male, false, false));
+                continue;
+            }
+            if (excludeDir != null
+                && string.Equals(DerivedBodies.LabelOf(b.Key), excludeDir, StringComparison.OrdinalIgnoreCase)) continue;
+            var resolved = installed != null ? DerivedBodies.Resolve(b.Key, installed) : null;
+            bool fits = resolved != null
+                ? basis.Needs.Any(n => n.Race == race && resolved.Of(n.Slot) != null)
+                : basis.Races.Contains(race);
+            if (fits) offered.Add(new Choice(b.Key, b.Key, b.Label, b.Male, false, false, b.From));
+        }
+        if (basis.Across)
+            foreach (var b in bodies.Where(b => b.Male && !DerivedBodies.IsKey(b.Key)))
+                offered.Add(new Choice(b.Key + AcrossSuffix, b.Key, string.Format(Strings.SizeSet.ForMenFmt, b.Label), true,
                                        true, true));
         return offered;
     }

@@ -55,6 +55,12 @@ internal static class Program
         Proteus.Refit --stains --game <FFXIV game\sqpack> --out <stains.json>
                       (the game's dyes for solona.art's data/stains.json: id, en/ja/de/fr names, #rrggbb, in shade
                        order; exit 1 writes nothing)
+        Proteus.Refit --variant-repoint <pack.pmp> --game <FFXIV game\sqpack> --out <fixed.pmp>
+                      [--declines <Equipment|Accessory>/<set>/<slot>[;...]]
+                      (the in-game "Gear variants" fix for a pack: each container's material redirects copied to every
+                       other folder the game's IMC gives the item's variants, recorded in Proteus/variantrepoint.json, as
+                       a NEW pack; the input is never written. --declines: items left as they are, recorded as declined.
+                       One JSON report on stdout; exit 1 writes nothing)
         Proteus.Refit --list --body-root <body mod> [--slot _top]
                       (a chest size of a body that picks its chest by option is listed as "<file>|<chest>";
                        quote it in a shell, which reads | as a pipe)
@@ -98,7 +104,10 @@ internal static class Program
                       [--tune <knob>,...]   (a diagnostic's knobs, as for --to)
                       (--men: a women's mod's chest, legs, shoes and gloves get men's versions; --no-ends leaves
                        shoes and gloves out)
-                      keys: neolithe, bibo, rue, yab, yab-buff, tre, rosaline, tbse, tbse-x ("all" = every women's body)
+                      keys: neolithe, bibo, rue, yab, yab-buff, tre, rosaline, tbse, tbse-x ("all" = every women's body
+                       above), or mod:women:<folder> / mod:men:<folder> for an installed body mod with no size list of
+                       its own: its sizes are read off its options (XS-XL by name, else its default option). Renaming
+                       its folder makes it a new body.
                       (the Studio's "Every size for other bodies" on a work copy outside the mod folder; a v3 mod is
                        converted to v4 in place first. The bodies are the mod folder's; the mod itself never is one.
                        The JSON report on stdout is local output: it names folders on this machine.)
@@ -130,6 +139,7 @@ internal static class Program
         try
         {
             var opts = Parse(args);
+            if (opts.ContainsKey("variant-repoint")) return VariantRepointCommand.Run(opts, Required, stdout, stderr);
             if (opts.ContainsKey("glb")) return Glb.GlbCommand.Run(opts, stdout, stderr);
             if (opts.ContainsKey("stains")) return StainsCommand.Run(opts, Required, stdout, stderr);
             // First: --measure also takes --bodies.

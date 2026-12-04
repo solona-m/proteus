@@ -973,4 +973,57 @@ public class VariantRepointWriterTests
         Assert.Equal(1, Assert.Single(outcomes).Redirects);
         Assert.Equal("green/m.mtrl", FilesOf(mod, new("Colour", "Green"))[MaterialPath(Top, 2)]);
     }
+    // ── declines carried over (Refit --variant-repoint --declines) ──────────
+
+    [Fact]
+    [Trait("Plan", "AC-refit-variant-repoint-11")]
+    public void AddDeclines_CreatesMergesRefuses()
+    {
+        using var k = new VariantRepointTestKit();
+        var mod = k.Dress("Dress", Top);
+        Assert.True(VariantRepointWriter.AddDeclines(mod, [Top.Key]));
+        var r = VariantRepointWriter.ReadRecord(mod)!;
+        Assert.Equal([Top.Key], r.Declined);
+        Assert.Empty(r.Items);
+        Assert.True(VariantRepointWriter.AddDeclines(mod, [Top.Key.ToUpperInvariant(), Earring.Key]));
+        Assert.Equal([Top.Key, Earring.Key], VariantRepointWriter.ReadRecord(mod)!.Declined);
+        var before = File.ReadAllBytes(RecordPath(mod));
+        Assert.True(VariantRepointWriter.AddDeclines(mod, [Earring.Key]));   // nothing new: nothing written
+        Assert.Equal(before, File.ReadAllBytes(RecordPath(mod)));
+
+        File.WriteAllText(RecordPath(mod), "{bad");
+        Assert.False(VariantRepointWriter.AddDeclines(mod, [RightRing.Key]));
+        Assert.Equal("{bad", File.ReadAllText(RecordPath(mod)));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-refit-variant-repoint-6")]
+    public void AddDeclines_StampsFingerprint()
+    {
+        using var k = new VariantRepointTestKit();
+        var mod = k.Dress("Dress", Top);
+        Assert.True(VariantRepointWriter.AddDeclines(mod, [Top.Key]));
+        Assert.Equal(VariantRepointPlan.Fingerprint(mod), VariantRepointWriter.ReadRecord(mod)!.Fingerprint);
+        var before = File.ReadAllBytes(RecordPath(mod));
+        var rec = VariantRepointWriter.Reconcile(mod);
+        Assert.False(rec.Stamped);
+        Assert.False(rec.ManifestChanged);
+        Assert.Equal(before, File.ReadAllBytes(RecordPath(mod)));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-refit-variant-repoint-11")]
+    [Trait("Plan", "EDGE-refit-variant-repoint-12")]
+    public void AddDeclines_LegacyAndSidecar_NoOp()
+    {
+        using var k = new VariantRepointTestKit();
+        var old = k.LegacyMod("Old", Top);
+        Assert.True(VariantRepointWriter.AddDeclines(old, [Top.Key]));
+        Assert.False(Directory.Exists(Path.Combine(old, "Proteus")));
+        var pack = k.Dress("Pack", Top);
+        Directory.CreateDirectory(Path.Combine(pack, "Proteus"));
+        File.WriteAllText(Path.Combine(pack, "Proteus", "metadata.json"), "{}");
+        Assert.True(VariantRepointWriter.AddDeclines(pack, [Top.Key]));
+        Assert.False(File.Exists(RecordPath(pack)));
+    }
 }

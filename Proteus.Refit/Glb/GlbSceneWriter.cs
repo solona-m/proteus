@@ -66,8 +66,9 @@ internal static class GlbSceneWriter
                 if (limits.ModelFault?.Invoke(index) is { } fault) throw fault;
                 var matNames = SecondSkinWriter.MaterialNames(mdl);
                 var attrNames = SecondSkinWriter.AttributeNames(mdl);
-                var hidden = ContentImcVisibility.For(attributeGroups, edits, model.GamePath, null, attrNames, null,
-                                                      (_, _) => null).Hidden;
+                // Parts shown as the pack's default options show them (an Imc group's default ticks, an option's edit).
+                var hidden = ContentImcVisibility.For(attributeGroups, edits, model.GamePath, null, attrNames,
+                                                      view.Defaults.Selection, (_, _) => null).Hidden;
                 var genital = limits.SkipGenitalRule ? [] : GenitalTriangles(mdl, matNames);
                 var names = matNames.Distinct(StringComparer.Ordinal).Take(limits.MaxMaterialsPerModel).ToList();
                 view.ChooseVariant(model, names, edits);

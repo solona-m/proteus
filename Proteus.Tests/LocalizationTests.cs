@@ -2193,4 +2193,49 @@ public sealed partial class LocalizationTests
         ["ru"] = ("ничего не сохраняется, пока вы его не измените", "поэтому при открытии оно копируется в новый мод"),
         ["zh"] = ("在你改动之前不会保存任何内容", "因此打开它会把它复制进一个新模组"),
     };
+
+    [Theory]
+    [MemberData(nameof(Translations))]
+    [Trait("Plan", "AC-size-set-installed-bodies-10")]
+    public void FromOptions_and_NoBodyFits_are_translated_not_copied(string lang)
+    {
+        // [AC-size-set-installed-bodies-10]
+        var en = Load(Source);
+        var loc = Load(lang);
+        foreach (string key in new[] { "SizeSet.FromOptions.Tip.Fmt", "SizeSet.NoBodyFits" })
+        {
+            Assert.True(loc.ContainsKey(key), $"{lang}: {key} missing");
+            Assert.NotEqual(en[key].Message, loc[key].Message);
+            Assert.Equal(Placeholders(en[key].Message), Placeholders(loc[key].Message));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(AllLocales))]
+    [Trait("Plan", "AC-size-set-installed-bodies-10")]
+    public void NotInstalledTip_key_is_gone(string lang)
+    {
+        // [AC-size-set-installed-bodies-10]
+        Assert.False(Load(lang).ContainsKey("SizeSet.NotInstalledTip.Fmt"), lang);
+    }
+
+    [Theory]
+    [InlineData("README.md", "installed in Penumbra", "XS to XL", "Renaming that folder")]
+    [InlineData("docs/README.de.md", "installierten Körper-Mods", "XS bis XL", "umbenannt")]
+    [InlineData("docs/README.es.md", "instalados en Penumbra", "de XS a XL", "cambias el nombre")]
+    [InlineData("docs/README.fr.md", "installés dans Penumbra", "de XS à XL", "Renommer ce dossier")]
+    [InlineData("docs/README.ja.md", "インストールされているボディMOD", "XS〜XL", "フォルダー名を変える")]
+    [InlineData("docs/README.ko.md", "설치된 바디 모드", "XS~XL", "폴더 이름을 바꾸면")]
+    [InlineData("docs/README.ru.md", "установленные в Penumbra", "от XS до XL", "переименовать эту папку")]
+    [InlineData("docs/README.zh.md", "已安装的身体模组", "XS 到 XL", "重命名该文件夹")]
+    [Trait("Plan", "AC-size-set-installed-bodies-10")]
+    public void Readme_says_the_size_set_lists_installed_bodies(string readme, string installed, string sizes, string rename)
+    {
+        // [AC-size-set-installed-bodies-10] The installed list, how a body without a table gets its sizes, and that
+        // renaming its folder makes a new body.
+        string text = SourceText.Read(readme);
+        Assert.Contains(installed, text);
+        Assert.Contains(sizes, text);
+        Assert.Contains(rename, text);
+    }
 }
