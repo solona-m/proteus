@@ -38,12 +38,16 @@ public class CheckoutLineEndingTests
             WorkingDirectory = ContributorGateConfigTests.RepoRoot,
             UseShellExecute = false,
             RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            // core.quotePath=false makes git write paths as UTF-8.
+            StandardOutputEncoding = System.Text.Encoding.UTF8,
         };
         foreach (var a in args) psi.ArgumentList.Add(a);
         using var p = Process.Start(psi)!;
+        var error = p.StandardError.ReadToEndAsync();
         string output = p.StandardOutput.ReadToEnd();
         p.WaitForExit();
-        Assert.True(p.ExitCode == 0, $"git {string.Join(' ', args)} exited {p.ExitCode}");
+        Assert.True(p.ExitCode == 0, $"git {string.Join(' ', args)} exited {p.ExitCode}: {error.Result}");
         return output;
     }
 
@@ -81,12 +85,13 @@ public class CheckoutLineEndingTests
                         l => l.Trim() == "*.cs -text");
 
         string[] cs = ["Proteus/Plugin.cs", "Proteus/Configuration.cs", "Proteus/Services/PresetService.cs", "Proteus.Tests/LocalData.cs"];
-        var attrs = Git(["check-attr", "text", "eol", "--", .. cs, ".claude/hooks/pr-gate.sh"])
+        var attrs = Git(["check-attr", "text", "eol", "filter", "--", .. cs, ".claude/hooks/pr-gate.sh", "Proteus/uvmaps/a.tif"])
             .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.Ordinal);
         foreach (var path in cs)
             Assert.Contains($"{path}: text: unset", attrs);
         Assert.Contains(".claude/hooks/pr-gate.sh: text: set", attrs);
         Assert.Contains(".claude/hooks/pr-gate.sh: eol: lf", attrs);
+        Assert.Contains("Proteus/uvmaps/a.tif: filter: lfs", attrs);   // the rules beside it keep working
     }
 
     // [AC-ci-runner-fixes-1] [EDGE-ci-runner-fixes-1] [EDGE-ci-runner-fixes-2] [EDGE-ci-runner-fixes-10] [EDGE-ci-runner-fixes-11]
@@ -99,7 +104,10 @@ public class CheckoutLineEndingTests
         // An empty w/ is a tracked file missing from the working tree (a delete not yet committed): nothing to compare.
         var converted = rows.Where(r => r.Worktree.Length > 0 && r.Worktree != r.Index)
                             .Select(r => $"{r.Path} (i/{r.Index} w/{r.Worktree})").ToList();
-        Assert.True(converted.Count == 0, "checked out differently from how git stores them: " + string.Join("; ", converted));
+        // A clone made with core.autocrlf=true before *.cs -text came in still holds CRLF copies until checked out again.
+        Assert.True(converted.Count == 0,
+                    "checked out differently from how git stores them (a clone from before *.cs -text: check out again " +
+                    "with `git rm --cached -r -q .` then `git reset --hard`, or re-clone): " + string.Join("; ", converted));
 
         var unexpected = rows.Where(r => r.Flagged && !Unconverted.Contains(r.Path))
                              .Select(r => $"a new .cs is stored with CRLF/mixed line endings or as binary (i/{r.Index}) — {r.Path}")

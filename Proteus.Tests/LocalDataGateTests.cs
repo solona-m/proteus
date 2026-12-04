@@ -22,7 +22,9 @@ public class LocalDataGateTests
         return args.Select(a => (string)a.Value!).ToArray();
     }
 
-    // [AC-ci-runner-fixes-4] [EDGE-ci-runner-fixes-6]
+    // [AC-ci-runner-fixes-4] [AC-ci-runner-fixes-5] [EDGE-ci-runner-fixes-6] [EDGE-ci-runner-fixes-9] Exactly the real needs:
+    // the tests run wherever those are present (the owner's machine) and skip wherever any is missing (CI, the LFS maps
+    // included).
     [Fact]
     public void Fixed_gates_declare_their_needs()
     {

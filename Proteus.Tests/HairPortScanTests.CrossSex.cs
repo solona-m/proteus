@@ -100,6 +100,7 @@ public partial class HairPortScanTests
         Assert.Contains($"{info.Length}:{info.LastWriteTimeUtc.Ticks}", key);
         var before = info.LastWriteTimeUtc;
         Setup.Put(root, "default group/h0005.mdl", HairModelOf(101, MenId, radius: 0.12f));
+        Assert.Equal(info.Length, new FileInfo(file).Length);
         // [AC-ci-runner-fixes-6] [EDGE-ci-runner-fixes-8] The same length, so only the time can re-key it: set later
         // explicitly, as a real edit lands, rather than trusting the clock to tick between two writes.
         File.SetLastWriteTimeUtc(file, before.AddMinutes(1));
