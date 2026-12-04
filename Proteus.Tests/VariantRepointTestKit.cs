@@ -292,6 +292,55 @@ internal sealed class VariantRepointTestKit : IDisposable
         }));
     }
 
+    // ── packs (Refit's --variant-repoint) ───────────────────────────────────
+
+    /// <summary>
+    /// A .pmp of a kit mod: every file under <paramref name="modRoot"/> by its relative name, a stub file for each redirect
+    /// target the folder lacks (so the pack looks like a real one), then <paramref name="extra"/> entries as given.
+    /// </summary>
+    public static void Pack(string modRoot, string pmpPath, IEnumerable<(string Name, byte[] Bytes)>? extra = null, bool stubs = true)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(pmpPath)!);
+        if (File.Exists(pmpPath)) File.Delete(pmpPath);
+        using var zip = ZipFile.Open(pmpPath, ZipArchiveMode.Create);
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in Directory.EnumerateFiles(modRoot, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+        {
+            var rel = Path.GetRelativePath(modRoot, file).Replace('\\', '/');
+            names.Add(rel);
+            zip.CreateEntryFromFile(file, rel);
+        }
+        if (stubs)
+            foreach (var r in PenumbraModMeta.ReadContainerRedirects(modRoot).Select(r => r.File.Replace('\\', '/')).Distinct(StringComparer.OrdinalIgnoreCase))
+                if (names.Add(r))
+                    using (var s = zip.CreateEntry(r).Open()) s.Write(Encoding.UTF8.GetBytes("stub " + r));
+        foreach (var (name, bytes) in extra ?? [])
+            using (var s = zip.CreateEntry(name).Open()) s.Write(bytes);
+    }
+
+    /// <summary>A pack's entries in order: name and decompressed bytes.</summary>
+    public static List<(string Name, byte[] Bytes)> ReadPackEntries(string pmpPath)
+    {
+        using var zip = ZipFile.OpenRead(pmpPath);
+        return zip.Entries.Select(e =>
+        {
+            using var s = e.Open();
+            using var m = new MemoryStream();
+            s.CopyTo(m);
+            return (e.FullName, m.ToArray());
+        }).ToList();
+    }
+
+    /// <summary>Unpack a pack into a (new) mod folder under <see cref="ModsRoot"/>, as Penumbra installs it.</summary>
+    public string Unpack(string pmpPath, string name)
+    {
+        var root = Path.Combine(ModsRoot, name);
+        if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        ZipFile.ExtractToDirectory(pmpPath, root);
+        if (!Priority.Contains(root)) Priority.Add(root);
+        return root;
+    }
+
     // ── Penumbra's meta blob ────────────────────────────────────────────────
 
     /// <summary>A <c>GetPlayerMetaManipulations</c> blob holding IMC records, in version 1 or 2.</summary>

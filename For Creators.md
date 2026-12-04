@@ -619,6 +619,9 @@ All of it lives inside the mod folder, so it travels with a Penumbra export. **B
 wearing your own source mods changes your working copy too** — turn it off while you work on a mod, or undo it before
 you pack.
 
+`Proteus.Refit --variant-repoint` applies the same fix to a .pmp offline, with the same copies recorded in
+`Proteus/variantrepoint.json`.
+
 To take the copies out, a user wears the pieces and presses **"Undo for what I'm wearing"** (those pieces are then
 left alone until "Repoint what I'm wearing now"). A copy someone repointed since is theirs and kept. When you ship an
 update, Proteus notices that its copies are gone and the mod changed, and looks at the pieces afresh.

@@ -55,6 +55,12 @@ internal static class Program
         Proteus.Refit --stains --game <FFXIV game\sqpack> --out <stains.json>
                       (the game's dyes for solona.art's data/stains.json: id, en/ja/de/fr names, #rrggbb, in shade
                        order; exit 1 writes nothing)
+        Proteus.Refit --variant-repoint <pack.pmp> --game <FFXIV game\sqpack> --out <fixed.pmp>
+                      [--declines <Equipment|Accessory>/<set>/<slot>[;...]]
+                      (the in-game "Gear variants" fix for a pack: each container's material redirects copied to every
+                       other folder the game's IMC gives the item's variants, recorded in Proteus/variantrepoint.json, as
+                       a NEW pack; the input is never written. --declines: items left as they are, recorded as declined.
+                       One JSON report on stdout; exit 1 writes nothing)
         Proteus.Refit --list --body-root <body mod> [--slot _top]
                       (a chest size of a body that picks its chest by option is listed as "<file>|<chest>";
                        quote it in a shell, which reads | as a pipe)
@@ -133,6 +139,7 @@ internal static class Program
         try
         {
             var opts = Parse(args);
+            if (opts.ContainsKey("variant-repoint")) return VariantRepointCommand.Run(opts, Required, stdout, stderr);
             if (opts.ContainsKey("glb")) return Glb.GlbCommand.Run(opts, stdout, stderr);
             if (opts.ContainsKey("stains")) return StainsCommand.Run(opts, Required, stdout, stderr);
             // First: --measure also takes --bodies.

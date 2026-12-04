@@ -639,6 +639,30 @@ internal static class VariantRepointWriter
         }
     }
 
+    /// <summary>
+    /// Record declines carried over from another copy of the mod (Refit's <c>--declines</c>: the items the user undid in
+    /// the installed copy this pack replaces), so they are left as they were. Refuses what <see cref="Apply"/> refuses: a
+    /// v3 folder or a Proteus sidecar pack is left untouched (true, nothing written). False when the record is there but
+    /// unreadable: it is never replaced. A record written here is stamped with the mod's fingerprint, as every write
+    /// does, so the next reconcile finds nothing to re-stamp.
+    /// </summary>
+    public static bool AddDeclines(string modRoot, IEnumerable<string> keys)
+    {
+        lock (ModManifestLock.Gate)
+        {
+            if (PenumbraModMeta.IsLegacyFolder(modRoot) || ShaderUpgradePlan.IsProteusPack(modRoot)) return true;
+            if (!TryReadRecord(modRoot, out var read)) return false;
+            var r = read ?? new Record();
+            bool added = false;
+            foreach (var k in keys)
+                if (!r.Declined.Contains(k, StringComparer.OrdinalIgnoreCase)) { r.Declined.Add(k); added = true; }
+            if (!added) return true;
+            r.Fingerprint = VariantRepointPlan.Fingerprint(modRoot, r.AllCopies());
+            WriteRecord(modRoot, r);
+            return true;
+        }
+    }
+
     /// <summary>"Repoint what I'm wearing now": the user asks again, so these items are no longer declined.</summary>
     public static void ClearDeclines(string modRoot, IEnumerable<Item> items)
     {

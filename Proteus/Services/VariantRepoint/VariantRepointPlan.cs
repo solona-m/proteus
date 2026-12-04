@@ -606,32 +606,51 @@ internal static class VariantRepointPlan
                 continue;
             }
 
-            var targets = new SortedDictionary<int, List<int>>();   // folder → the variants it fixes
-            for (int v = 0; v <= c.Count; v++)
-            {
-                if (c.AuthorFolders.ContainsKey(v)) continue;
-                int m = Effective(c, effective, v).MaterialId;
-                // MaterialId 0 names no folder the game loads (in-game QA: loadedFolder stays null): a v0000 copy would
-                // be a dead edit to the author's manifest.
-                if (m == 0 || m == c.Folder || c.Claimed(m)) continue;
-                if (!targets.TryGetValue(m, out var vs))
-                {
-                    // A folder copied into before is judged by its missing copies alone (a source added since); any
-                    // other by what it draws now.
-                    if (c.CopiedFolders.Contains(m) ? !MissingCopies(c, m).Any()
-                                                    : StateOf(c, m, resolved, inp) != VariantState.Wrong)
-                        continue;
-                    targets[m] = vs = [];
-                }
-                vs.Add(v);
-            }
-            var copies = targets.Keys.SelectMany(m => MissingCopies(c, m).Select(x => (m, x))).ToList();
-            if (copies.Count == 0) continue;
+            if (WriteFor(c, TargetFolders(c, effective, resolved, inp)) is not { } write) continue;
             if (!perMod.TryGetValue(c.ModRoot, out var mw)) perMod[c.ModRoot] = mw = new ModWrites(c.ModRoot, []);
             if (mw.Items.Any(i => i.Item == c.Item)) continue;
-            mw.Items.Add(new ItemWrite(c.Item, c.Folder, copies, targets.Values.SelectMany(v => v).Order().ToList()));
+            mw.Items.Add(write);
         }
         return new Plan([.. perMod.Values], left);
+    }
+
+    /// <summary>
+    /// The folders to copy into for one candidate, each with the variants it fixes: every folder an unclaimed variant
+    /// uses, other than X's own, that draws the wrong material (or, copied into before, still lacks a copy). Shared by
+    /// <see cref="Build"/> and the offline command, so both pick the same folders.
+    /// </summary>
+    internal static SortedDictionary<int, List<int>> TargetFolders(Candidate c,
+                                                                   IReadOnlyDictionary<PenumbraMetaImc.Key, ImcEntry> effective,
+                                                                   IReadOnlyDictionary<string, string?> resolved, Inputs inp)
+    {
+        var targets = new SortedDictionary<int, List<int>>();   // folder → the variants it fixes
+        for (int v = 0; v <= c.Count; v++)
+        {
+            if (c.AuthorFolders.ContainsKey(v)) continue;
+            int m = Effective(c, effective, v).MaterialId;
+            // MaterialId 0 names no folder the game loads (in-game QA: loadedFolder stays null): a v0000 copy would
+            // be a dead edit to the author's manifest.
+            if (m == 0 || m == c.Folder || c.Claimed(m)) continue;
+            if (!targets.TryGetValue(m, out var vs))
+            {
+                // A folder copied into before is judged by its missing copies alone (a source added since); any
+                // other by what it draws now.
+                if (c.CopiedFolders.Contains(m) ? !MissingCopies(c, m).Any()
+                                                : StateOf(c, m, resolved, inp) != VariantState.Wrong)
+                    continue;
+                targets[m] = vs = [];
+            }
+            vs.Add(v);
+        }
+        return targets;
+    }
+
+    /// <summary>The write for one candidate's target folders: its missing copies there, or null when there are none.</summary>
+    internal static ItemWrite? WriteFor(Candidate c, SortedDictionary<int, List<int>> targets)
+    {
+        var copies = targets.Keys.SelectMany(m => MissingCopies(c, m).Select(x => (m, x))).ToList();
+        return copies.Count == 0 ? null
+            : new ItemWrite(c.Item, c.Folder, copies, targets.Values.SelectMany(v => v).Order().ToList());
     }
 
     // ── signals, timing ─────────────────────────────────────────────────────
