@@ -15,9 +15,9 @@ namespace Proteus.Tests;
 /// </summary>
 public class ShaderUpgradeOrderingTests
 {
-    private const string Red = "red/top.mtrl";
+    internal const string Red = "red/top.mtrl";
 
-    private static MeshVolumeService.MaterialOutcome Brush(string mod, string rel)
+    internal static MeshVolumeService.MaterialOutcome Brush(string mod, string rel)
         => MeshVolumeService.ApplyWindMaterials(mod, ["/mt_c0201e6024_top_b.mtrl"],
                [new PenumbraModMeta.Redirect(Kit.TopPath, rel.Replace('/', '\\'), "")]);
 
@@ -70,34 +70,6 @@ public class ShaderUpgradeOrderingTests
     private static string ProteusLocName() => "gear shader upgrade";
 
     [Fact]
-    [Trait("Plan", "EDGE-dt-shader-upgrade-64")]
-    public void Wind_save_and_upgrade_on_one_file_never_lose_a_write()
-    {
-        for (int i = 0; i < 50; i++)
-        {
-            using var kit = new Kit();
-            var mod = kit.Dress("D" + i, Kit.FormA());
-            var plan = kit.Plan([Kit.Worn(Kit.TopPath, mod, Red)]);
-            // Dedicated threads, not the pool: beside the parallel quick suite a starved pool left both tasks unstarted past
-            // the deadlock guard (#49's kind); a real deadlock still trips it.
-            var up = Task.Factory.StartNew(() => ShaderUpgradeWriter.Apply(mod, plan.PerMod[0].Writes, () => true, Kit.WriteTex,
-                                                                             TexEncoding.Uncompressed),
-                                           CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-            var brush = Task.Factory.StartNew(() => Brush(mod, Red), CancellationToken.None, TaskCreationOptions.LongRunning,
-                                              TaskScheduler.Default);
-            Assert.True(Task.WaitAll([up, brush], TimeSpan.FromSeconds(10)), "deadlock");
-            var after = Kit.Get(mod, Red);
-            Assert.Equal("character.shpk", CharacterShaderUpgrade.ShaderOf(after));
-            // Whoever ran second saw character.shpk; the file is one coherent write, and the backups hold the original.
-            var backups = new[] { ShaderUpgradeWriter.BackupSubdir, MeshVolumeService.BackupSubdir }
-                .Select(s => Path.Combine(mod, "Proteus", s, "red", "top.mtrl")).Where(File.Exists).ToList();
-            Assert.Contains(backups, b => File.ReadAllBytes(b).AsSpan().SequenceEqual(Kit.FormA()));
-            Assert.True(ShaderUpgradePlan.IsSound(Kit.FormA(), after, LegacyForm.IndexMask, null)
-                     || MeshVolumeService.IsPatched(mod, Red));
-        }
-    }
-
-    [Fact]
     [Trait("Plan", "EDGE-dt-shader-upgrade-74")]
     public void Wind_save_leaves_a_diffuse_specular_material_legacy()
     {
@@ -125,6 +97,42 @@ public class ShaderUpgradeOrderingTests
         var (b, _) = TextureLoader.EnsureConstantValues(a, MeshVolumeService.VertexMovementMaxLengthId, 1f);
         Assert.NotNull(ShaderUpgradePlan.Constant(b, MeshVolumeService.VertexMovementScaleId));
         return b;
+    }
+}
+
+/// <summary>
+/// The wind save and the upgrade racing on one file, run alone: its 10 s deadlock guard is for an idle machine, and
+/// beside the parallel quick suite it tripped with no deadlock (50 rounds, 52 s). Alone it takes about a second.
+/// </summary>
+[Collection(TimingCollection.Name)]
+public class ShaderUpgradeRaceTests
+{
+    [Fact]
+    [Trait("Plan", "EDGE-dt-shader-upgrade-64")]
+    public void Wind_save_and_upgrade_on_one_file_never_lose_a_write()
+    {
+        for (int i = 0; i < 50; i++)
+        {
+            using var kit = new Kit();
+            var mod = kit.Dress("D" + i, Kit.FormA());
+            var plan = kit.Plan([Kit.Worn(Kit.TopPath, mod, ShaderUpgradeOrderingTests.Red)]);
+            // Dedicated threads, not the pool: beside the parallel quick suite a starved pool left both tasks unstarted past
+            // the deadlock guard (#49's kind); a real deadlock still trips it.
+            var up = Task.Factory.StartNew(() => ShaderUpgradeWriter.Apply(mod, plan.PerMod[0].Writes, () => true, Kit.WriteTex,
+                                                                             TexEncoding.Uncompressed),
+                                           CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            var brush = Task.Factory.StartNew(() => ShaderUpgradeOrderingTests.Brush(mod, ShaderUpgradeOrderingTests.Red),
+                                              CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            Assert.True(Task.WaitAll([up, brush], TimeSpan.FromSeconds(10)), "deadlock");
+            var after = Kit.Get(mod, ShaderUpgradeOrderingTests.Red);
+            Assert.Equal("character.shpk", CharacterShaderUpgrade.ShaderOf(after));
+            // Whoever ran second saw character.shpk; the file is one coherent write, and the backups hold the original.
+            var backups = new[] { ShaderUpgradeWriter.BackupSubdir, MeshVolumeService.BackupSubdir }
+                .Select(s => Path.Combine(mod, "Proteus", s, "red", "top.mtrl")).Where(File.Exists).ToList();
+            Assert.Contains(backups, b => File.ReadAllBytes(b).AsSpan().SequenceEqual(Kit.FormA()));
+            Assert.True(ShaderUpgradePlan.IsSound(Kit.FormA(), after, LegacyForm.IndexMask, null)
+                     || MeshVolumeService.IsPatched(mod, ShaderUpgradeOrderingTests.Red));
+        }
     }
 }
 

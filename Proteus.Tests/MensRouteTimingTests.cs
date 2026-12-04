@@ -14,7 +14,8 @@ namespace Proteus.Tests;
 /// Timing tests, run alone: xunit runs a collection that disables parallelisation after every parallel one has finished,
 /// so the rest of the suite is not competing for the CPU while they measure. They report, they don't assert: the same
 /// route measured 2.7–3.4 s depending on what ran before it in the process, so a fixed budget only flakes. The in-game
-/// refresh timeline is the real check.
+/// refresh timeline is the real check. Also races whose deadlock guard is set for an idle machine
+/// (<see cref="ShaderUpgradeRaceTests"/>): those do assert, and alone they never trip it.
 /// </summary>
 [CollectionDefinition(Name, DisableParallelization = true)]
 public sealed class TimingCollection
