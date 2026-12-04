@@ -32,7 +32,7 @@ public class SuiteBudgetTests
         "GoldenTests", "GoldenCrossBodyLocalTests", "SkinTuckGoldenTests",
         "SecondSkinWriterVerbatimTests", "ModelLodTrimmerTests", "ModelMaterialWriterTests", "ModelMaterialWriterLocalTests",
         "VertexColorWriterTests", "MatcapRowWriterTests", "MatcapReadbackLocalTests", "MatcapWriterGuardTests",
-        "MatcapFaceHornLocalTests", "ShaderUpgradeOrderingTests", "NailSocketTests", "PrGateTests",
+        "MatcapFaceHornLocalTests", "ShaderUpgradeOrderingTests", "ShaderUpgradeRaceTests", "NailSocketTests", "PrGateTests",
         "LocalizationTests", "SupplyChainTests",
         // Binary game-file writer guards the owner keeps in the quick suite (with SecondSkinWriterVerbatim, LodTrimmer, VertexColor).
         "FaceModelWriteTests",
