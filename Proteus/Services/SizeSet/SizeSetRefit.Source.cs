@@ -411,7 +411,8 @@ internal static partial class SizeSetRefit
     /// <see cref="TrustOn"/>, and, when it places nothing, the size the CLI's --made-on-size gave — only for a chest or legs
     /// piece no option name of which gives a size (<see cref="GivesSize"/>), on an option naming no other body, and only a
     /// size of this piece's table. Without a given size it is <see cref="TrustOn"/> exactly. Headless only: the Studio
-    /// never gives one (<see cref="Request.MadeOnSize"/>).
+    /// never gives one (<see cref="Request.MadeOnSize"/>). Never for a shoe or glove (<see cref="IsEnd"/>) — a glove-slot
+    /// jacket asks on purpose as a chest piece, with slot "_top" (<see cref="PlaceJacketOnMadeOn"/>).
     /// </summary>
     /// <param name="pieceOptions">Every option name of the piece, this one among them.</param>
     /// <param name="madeOnSize">The size given; null for none.</param>

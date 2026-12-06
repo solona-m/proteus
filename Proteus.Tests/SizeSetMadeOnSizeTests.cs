@@ -349,7 +349,8 @@ public class SizeSetMadeOnSizeTests
     {
         string usage = System.Text.RegularExpressions.Regex.Replace(RefitCli::Proteus.Refit.Program.Usage, @"\s+", " ");
         Assert.Contains("[--made-on-size <size>]", usage);
-        Assert.Contains("never for shoes or gloves", usage);
+        // [AC-glove-jacket-made-on-8] Glove-slot jackets take it now; plain gloves never do.
+        Assert.Contains("never for shoes or plain gloves", usage);
     }
 
     [Fact]

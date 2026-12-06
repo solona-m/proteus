@@ -44,7 +44,8 @@ internal static partial class SizeSetRefit
     /// <summary>
     /// The "Made on" body a shoe's own sizes are read on: only a shoe read as having no skin at all
     /// (<see cref="KeepEnds.Route.NoSkin"/>), with "Made on" set to an installed body that has legs of the shoe's race.
-    /// Null otherwise — and the shoe is read exactly as before. Never a glove's.
+    /// Null otherwise — and the shoe is read exactly as before. Never a glove's (a glove-slot jacket is placed by
+    /// <see cref="JacketMadeOnBody"/> instead, only where nothing else places it).
     /// </summary>
     internal static BodyModIndex.Entry? EndMadeOnBody(Request request, string slot, string race, KeepEnds.Route route)
     {
@@ -212,7 +213,11 @@ internal static partial class SizeSetRefit
     {
         var warnings = new List<string>();
         if (read.How == EndMadeOnHow.None) return warnings;
-        if (read.How == EndMadeOnHow.Name) warnings.Add(string.Format(Strings.SizeSet.MadeOnTrustedFmt, piece, bodyName));
+        // By the option's name, or (a glove-slot jacket, SizeSetRefit.MadeOnJacket.cs) by --made-on-size: a shoe's is
+        // never given, so its text is as it was.
+        if (read.How == EndMadeOnHow.Name)
+            warnings.Add(read.Own is { } t ? TrustedWarning(piece, bodyName, t)
+                                           : string.Format(Strings.SizeSet.MadeOnTrustedFmt, piece, bodyName));
         if (read.ClothOn is { Near: >= BodySizeMatch.MinEvidence } on
             && (on.Gap > EndClothGapWarn
                 || (read.How == EndMadeOnHow.Name && on.Inside > on.Near * KeepEnds.SiblingInsideAtMost)))

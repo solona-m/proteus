@@ -51,6 +51,11 @@ internal static class SizeSetBatchData
     /// <summary>Oops I Did It Again as it shipped, v3: its "Boot Size" Small/Medium/Large are Wild Rose boots with no skin
     /// at all, made on Bibo+ (not the "[Chaele]" add-on pack of the same name).</summary>
     internal const string OopsPack = LocalData.ModPacks + ":Oops I Did It Again - by Solona.pmp";
+    /// <summary>Cyberfluff 2077 Bomber Jacket as it shipped (the .pmp beside the .ttmp2, whose models can't be read here),
+    /// v3 with every file in default data — no group and no option name: a vinyl jacket on the gloves slot (e6116), its
+    /// women's model all torso cloth over arm and hand skin, made on Bibo+ Medium. Its other races' models are plain
+    /// gloves.</summary>
+    internal const string BomberPack = LocalData.ModPacks + ":Cyberfluff 2077 Bomber Jacket - by Solona.pmp";
 
     /// <summary>A pack unpacked into a work folder of its own.</summary>
     internal static string UnpackedPack(string pack)
