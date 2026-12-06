@@ -24,7 +24,8 @@ internal static class SizeSetCommand
         string modsRoot = required(opts, "mods-root");
         string game = required(opts, "game");
         string pluginDir = required(opts, "uvmaps");
-        bool men = opts.ContainsKey("men"), ends = !opts.ContainsKey("no-ends");
+        bool men = opts.ContainsKey("men"), ends = !opts.ContainsKey("no-ends"),
+             accessories = !opts.ContainsKey("no-accessories");
         string? skeleton = opts.GetValueOrDefault("skeleton");
         var keys = SizeSetBatch.ParseKeys(required(opts, "bodies"), out var keyError)
                    ?? throw new Program.UsageException(keyError!);
@@ -89,7 +90,8 @@ internal static class SizeSetCommand
             outcome = BodyRetarget.WithTuning(tuning, () => SizeSetBatch.Run(
                 new SizeSetBatch.Inputs(modRoot, modsRoot, keys, men, ends, ReadGame, uvRemap, log,
                                         skeleton == null ? null : Path.GetFullPath(skeleton),
-                                        MadeOn: madeOn, MadeOnSize: madeOnSize, Remake: remake),
+                                        MadeOn: madeOn, MadeOnSize: madeOnSize, Remake: remake,
+                                        Accessories: accessories),
                 runLog, p => stderr.WriteLine(p), cancel.Token));
         }
         finally

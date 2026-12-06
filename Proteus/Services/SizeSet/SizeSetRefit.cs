@@ -58,14 +58,19 @@ internal static partial class SizeSetRefit
     /// <see cref="Configuration.SizeSetKeepHiddenSkin"/>. Off by default.</param>
     /// <param name="Pubes">Bring each new body's pubes in with its skin (see <see cref="BodyRetarget.Rebuild"/>):
     /// <see cref="Configuration.SizeSetPubes"/>. Off by default.</param>
-    /// <param name="MadeOnSize">The size of <paramref name="MadeOn"/> a chest or legs piece was made on, for a piece with
-    /// too little skin to read and no option name giving a size (<see cref="TrustOnOrGiven"/>): the CLI's
+    /// <param name="MadeOnSize">The size of <paramref name="MadeOn"/> a chest or legs piece — or a skinless shoe, on its
+    /// legs (<see cref="EndByName"/>), never a glove — was made on, for a piece with too little skin to read and no option
+    /// name giving a size (<see cref="TrustOnOrGiven"/>): the CLI's
     /// --made-on-size. Headless only; null in game, where the Studio never sets it.</param>
+    /// <param name="Accessories">Size garments modded onto the wrists slot as the chest or legs they cover
+    /// (SizeSetRefit.Accessories.cs). The CLI's only, on unless --no-accessories; false in game, where the Studio never
+    /// sets it.</param>
     internal sealed record Request(string ModRoot, IReadOnlyList<string> Keys, bool Yas, bool Remake,
                                    IReadOnlyList<BodyModIndex.Entry> Bodies, Func<string, byte[]?>? ReadGameFile = null,
                                    bool Ends = true, Func<string, BodySizeCatalog?>? GameBody = null,
                                    bool Piercings = false, AcrossInputs? Across = null, string? MadeOn = null,
-                                   bool KeepHiddenSkin = false, bool Pubes = false, string? MadeOnSize = null)
+                                   bool KeepHiddenSkin = false, bool Pubes = false, string? MadeOnSize = null,
+                                   bool Accessories = false)
     {
         /// <summary>
         /// Whether a mod is one the size table resolves a body to (<see cref="SupportedBodies.Recognised"/>, women's and
@@ -118,7 +123,7 @@ internal static partial class SizeSetRefit
     internal static readonly HashSet<string> NothingToDo = new(StringComparer.Ordinal)
     {
         Codes.AlreadyThere, Codes.AuthorsOwn, Codes.MadeOnIt, Codes.NoOwnLegs, Codes.NoBodyForRace,
-        Codes.SameSkin, Codes.NoEnd,
+        Codes.SameSkin, Codes.NoEnd, Codes.NotAGarment,
     };
 
     /// <summary>
@@ -160,6 +165,30 @@ internal static partial class SizeSetRefit
 
     /// <summary>A shoe or glove: a piece that keeps its own foot or hand and is sized by its legs or arms.</summary>
     private static bool IsEnd(string slot) => AutoRefitDecisions.LimbOf(slot) != null;
+
+    /// <summary>
+    /// The accessory slots the CLI's size set reads pieces of (<see cref="Request.Accessories"/>): the wrists only, where
+    /// authors mod shoulder harnesses and sleeves onto a bracelet. Necklaces are out — a real one covers as much of a
+    /// chest as a garment does — and earrings and rings never lie on the chest or legs body.
+    /// </summary>
+    internal static readonly IReadOnlyList<string> AccessorySlots = ["_wrs"];
+
+    /// <summary>A wrists model of a Midlander woman or man: the accessory pieces <see cref="PiecesOf"/> reads when asked.</summary>
+    private static readonly Regex AccessoryPath = new(@"^chara/accessory/a\d{4}/model/c(0101|0201)a\d{4}_wrs\.mdl$",
+                                                      RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    /// <summary>
+    /// A piece's slot: a body slot's (<see cref="BodySizeCatalog.SlotOf"/>), else an accessory slot of
+    /// <see cref="AccessorySlots"/> its path names; null for neither. <see cref="BodySizeCatalog.KnownSlots"/> is not
+    /// widened for it: the Studio, the automatic refit and the cross-sex code read it as the slots a body can occupy.
+    /// </summary>
+    internal static string? PieceSlotOf(string gamePath)
+        => BodySizeCatalog.SlotOf(gamePath)
+           ?? (AccessoryPath.IsMatch(gamePath) ? AccessorySlots.FirstOrDefault(
+                   s => gamePath.EndsWith(s + ".mdl", StringComparison.OrdinalIgnoreCase)) : null);
+
+    /// <summary>A piece worn on an accessory slot, sized as the chest or legs its cloth covers (SizeSetRefit.Accessories.cs).</summary>
+    internal static bool IsAccessory(string slot) => AccessorySlots.Contains(slot, StringComparer.Ordinal);
 
     /// <summary>One model of the mod to make sizes of.</summary>
     /// <param name="GamePath">Where it is drawn.</param>
@@ -208,9 +237,12 @@ internal static partial class SizeSetRefit
     /// <param name="readGameFile">The game's own copy of a game path; null takes every model as the author's.</param>
     /// <param name="includeEnds">Shoes and gloves too (see <see cref="Request.Ends"/>).</param>
     /// <param name="droppedCopy">Told each game path left out as the game's own model or a copy of it, for the log.</param>
+    /// <param name="includeAccessories">Wrists models too (see <see cref="Request.Accessories"/>): the CLI's only. Without
+    /// it the list is exactly what it always was.</param>
     internal static List<Piece> PiecesOf(string modRoot, Func<string, byte[]?>? readGameFile = null, bool includeEnds = true,
                                          Action<string>? droppedCopy = null,
-                                         Action<string, string?, string, IReadOnlyList<string>>? regrouped = null)
+                                         Action<string, string?, string, IReadOnlyList<string>>? regrouped = null,
+                                         bool includeAccessories = false)
     {
         var redirects = PenumbraModMeta.ReadAllRedirects(modRoot);
         var record = BodyRetargetWriter.ReadRecord(modRoot);
@@ -220,14 +252,15 @@ internal static partial class SizeSetRefit
         var pieces = new List<Piece>();
         var models = readGameFile != null ? new Models(modRoot, readGameFile) : null;
 
-        foreach (var byPath in redirects.Where(r => PiecePath.IsMatch(r.GamePath)
-                                                    && (includeEnds || !IsEnd(BodySizeCatalog.SlotOf(r.GamePath)!)))
+        foreach (var byPath in redirects.Where(r => (PiecePath.IsMatch(r.GamePath)
+                                                     && (includeEnds || !IsEnd(BodySizeCatalog.SlotOf(r.GamePath)!)))
+                                                    || (includeAccessories && AccessoryPath.IsMatch(r.GamePath)))
                                         .GroupBy(r => r.GamePath.ToLowerInvariant()))
         {
             var authors = byPath.Where(r => !IsOurFile(ourFiles, r.File)).ToList();
             if (authors.Count == 0) continue;
             string gamePath = authors[0].GamePath;
-            string slot = BodySizeCatalog.SlotOf(gamePath)!;
+            string slot = PieceSlotOf(gamePath)!;
             string? group = SizeGroupOf(redirects, gamePath, record, single, rawGroups, ourFiles);
 
             var options = new List<(string? Option, string File)>();
@@ -272,12 +305,17 @@ internal static partial class SizeSetRefit
         bool SharesGroup(Piece p, string slot)
             => p.Group != null && pieces.Any(c => c.Slot == slot && c.Race == p.Race
                                                   && string.Equals(c.Group, p.Group, StringComparison.OrdinalIgnoreCase));
-        // A piece of another slot: two shoes (or two gloves) in one group are sized alike and share their options.
+        // A piece of another slot: two shoes (or two gloves) in one group are sized alike and share their options. A wrists
+        // piece never makes a shoe or glove unpaired: it joins nothing, so they are sized as they were without it.
         bool SharesWithAnother(Piece p)
             => p.Group != null && pieces.Any(c => c.Slot != p.Slot && c.Race == p.Race
+                                                  && (IsAccessory(p.Slot) || !IsAccessory(c.Slot))
                                                   && string.Equals(c.Group, p.Group, StringComparison.OrdinalIgnoreCase));
-        return pieces.OrderBy(p => p.Slot switch { "_top" => 0, "_dwn" => 1, _ => 2 })
-                     .Select(p => (p.Slot == "_dwn" || IsEnd(p.Slot)) && SharesGroup(p, "_top") ? p with { FollowsChest = true }
+        // An accessory last, the chest it is read by already read; one sized in a group with another piece of its race
+        // follows nothing and gets a note (a follower would need the chest's options, which v1 does not join).
+        return pieces.OrderBy(p => p.Slot switch { "_top" => 0, "_dwn" => 1, _ when IsAccessory(p.Slot) => 3, _ => 2 })
+                     .Select(p => IsAccessory(p.Slot) ? SharesWithAnother(p) ? p with { Unpaired = true } : p
+                                : (p.Slot == "_dwn" || IsEnd(p.Slot)) && SharesGroup(p, "_top") ? p with { FollowsChest = true }
                                 : p.Slot == "_sho" && SharesGroup(p, "_dwn") ? p with { FollowsLegs = true }
                                 : IsEnd(p.Slot) && SharesWithAnother(p) ? p with { Unpaired = true }
                                 : p)
@@ -562,9 +600,9 @@ internal static partial class SizeSetRefit
         // Said once, so a log export shows the choice the sizes were made with.
         if (request.KeepHiddenSkin) log.Information("[Proteus] size set: hidden skin kept whole");
         if (request.Pubes) log.Information("[Proteus] size set: the new bodies' pubes kept where their skin shows");
-        var (pieces, endsLeftOut, all) = ReadPieces(request.ModRoot, request.ReadGameFile, request.Ends,
+        var (pieces, endsLeftOut, all) = ReadPieces(request.ModRoot, request.ReadGameFile, request.Ends, accessories: request.Accessories, droppedCopy:
             path => log.Debug("[Proteus] size set: {0} is the game's own model or a copy of it, not a piece", path),
-            (path, was, now, rivals) => log.Information(
+            regrouped: (path, was, now, rivals) => log.Information(
                 "[Proteus] size set: {0}: sized in \"{1}\", not \"{2}\" — the game draws it from \"{1}\", so it is picked "
                 + "there, apart from the pieces sized in \"{2}\"; applied before it while on: {3}", path, now, was ?? "(none)",
                 rivals.Count == 0 ? "none" : string.Join(", ", rivals)));
@@ -586,12 +624,16 @@ internal static partial class SizeSetRefit
         // Which seam a waist split's pieces share, per body, worked out once for the run (see RefitCore.ResolveSeamGate):
         // never kept between runs.
         var seamGates = new RefitCore.SeamCache();
+        // The bodies an accessory's cover is measured on, each file read once for the run (SizeSetRefit.Accessories.cs).
+        var bodyFiles = new BodyFiles();
         foreach (var piece in pieces)
         {
             ct.ThrowIfCancellationRequested();
             try
             {
-                made += IsEnd(piece.Slot) ? RunEndsPiece(request, piece, uvRemap, log, progress, runLog, readings, leadSources, ct)
+                made += IsAccessory(piece.Slot) ? RunAccessoryPiece(request, piece, pieces, uvRemap, log, progress, runLog,
+                                                                    readings, bodyFiles, ct)
+                      : IsEnd(piece.Slot) ? RunEndsPiece(request, piece, uvRemap, log, progress, runLog, readings, leadSources, ct)
                                           : RunPiece(request, piece, uvRemap, log, progress, runLog, readings, madeOnReadings,
                                                      leadSources, ct, seamGates);
             }
@@ -617,11 +659,13 @@ internal static partial class SizeSetRefit
     /// afterwards gives the very list <see cref="PiecesOf"/> gives without them: racial copies are judged against their own
     /// slot's sibling, and no chest's or legs' follower flag hangs on a shoe or glove.
     /// </summary>
+    /// <param name="accessories">Wrists pieces too (<see cref="Request.Accessories"/>); "Include shoes and gloves" never
+    /// leaves them out.</param>
     internal static (List<Piece> Pieces, IReadOnlyList<Piece> EndsLeftOut, List<Piece> All) ReadPieces(
         string modRoot, Func<string, byte[]?>? readGame, bool ends, Action<string>? droppedCopy = null,
-        Action<string, string?, string, IReadOnlyList<string>>? regrouped = null)
+        Action<string, string?, string, IReadOnlyList<string>>? regrouped = null, bool accessories = false)
     {
-        var all = PiecesOf(modRoot, readGame, includeEnds: true, droppedCopy, regrouped);
+        var all = PiecesOf(modRoot, readGame, includeEnds: true, droppedCopy, regrouped, accessories);
         if (ends) return (all, [], all);
         return (all.Where(p => !IsEnd(p.Slot)).ToList(), all.Where(p => IsEnd(p.Slot)).ToList(), all);
     }

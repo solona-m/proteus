@@ -9,7 +9,8 @@ internal static partial class BodyRetarget
     /// <summary>
     /// A vertex is the hand's or the foot's when at least this share of its weight is on hand or foot bones (50%).
     /// Read off the author's weights, not the geometry: a heeled foot is turned onto the toe and stands centimetres off
-    /// any body's flat foot, its raised heel beside the calf, but it still follows the foot's bones.
+    /// any body's flat foot, its raised heel beside the calf, but it still follows the foot's bones. The size set's
+    /// accessory test has its own share for a body's forearm (<see cref="AccessoryCover.ForearmShare"/>), the same today.
     /// </summary>
     internal const float EndShare = 0.5f;
 

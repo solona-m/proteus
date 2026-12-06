@@ -23,16 +23,33 @@ internal static class AccessoryCover
     /// The share of a chest or legs body's skin under the cloth for a piece its author sizes with a chest or legs piece
     /// in the same option (see <see cref="SiblingPiece"/>) to count as covering it (5%). The sibling is what says it is a
     /// garment: Scarlet's piece on the bracelet slot, sized with its top in every "Top Size" option, covers 10.3% of
-    /// Neolithe's SFW M chest.
+    /// Neolithe's SFW M chest. The automatic refit's; the CLI's size set uses <see cref="SizeSetGarment"/>.
     /// </summary>
     internal const float WithSibling = 0.05f;
 
     /// <summary>
     /// The share for a piece with no such sibling (40%): only a garment over the torso, never jewellery. Cover alone does
     /// not tell them apart lower down — Covered In Ice's necklace covers 22.9% of the same chest, more than Scarlet's
-    /// garment — so a piece with nothing else to go by has to cover most of it.
+    /// garment — so a piece with nothing else to go by has to cover most of it. The automatic refit's; the CLI's size
+    /// set uses <see cref="SizeSetGarment"/>.
     /// </summary>
     internal const float Alone = 0.40f;
+
+    /// <summary>
+    /// The share of a chest or legs body's skin off the forearm (<see cref="ShareAboveForearm"/>) a wrists piece must cover
+    /// for the CLI's size set to size it as a garment (2.9%), sibling or not — the size set's alone; the automatic refit
+    /// keeps <see cref="WithSibling"/> and <see cref="Alone"/> on <see cref="Share"/>.
+    /// <para/>
+    /// Counted by place, not amount: a chest body runs down the arms to the wrists, so by <see cref="Share"/> the game's
+    /// own bracelets cover up to 9.7% of a chest (a0110, men's, on TBSE) and Alter's harness from 11.3% — no gap. Off the
+    /// forearm, every one of the game's 87 wrists models (3 women's on [IVCS] Bibo+ Smallclothes, Rue M and Neolithe M
+    /// chests and Rue WC and Neolithe M legs; 84 men's on TBSE's) covers 0.00%, and the two garments measured — Alter's
+    /// harness (11.3–14.6%) and Scarlet's bracelet-slot jacket (8.4–14.0%) on the three women's chests — cover what they
+    /// did. The value is the geometric midpoint of a 1% floor and the smaller garment's 8.4%, by a rule fixed before the
+    /// numbers were seen (<c>SizeSetFallingAlterLocalTests.Wrists_cover_above_forearm_sets_SizeSetGarment</c>). The
+    /// garment side rests on those two samples: a garment mostly on the forearm, long cuffs, reads as jewellery.
+    /// </summary>
+    internal const float SizeSetGarment = 0.029f;
 
     /// <summary>How much of the chosen chest and legs body the cloth covers.</summary>
     internal sealed record Cover(float Chest, float Legs)
@@ -50,7 +67,67 @@ internal static class AccessoryCover
     }
 
     /// <summary>The share of <paramref name="body"/>'s skin vertices with the accessory's cloth within reach.</summary>
-    internal static float Share(ModelParts accessory, ModelParts body)
+    internal static float Share(ModelParts accessory, ModelParts body) => CoveredShare(accessory, body, null);
+
+    /// <summary>
+    /// A body skin vertex is the forearm's or the hand's when at least this share of its weight is on forearm or hand
+    /// bones (<see cref="IsForearmOrHand"/>), 50% — the same as <see cref="BodyRetarget.EndShare"/> today, which says
+    /// which garment vertices are a glove's hand. Kept apart so a change to one is a decision about the other.
+    /// </summary>
+    internal const float ForearmShare = 0.5f;
+
+    private static readonly string[] ForearmBonePrefixes = ["j_ude_b_", "n_hhiji_", "n_hte_"];
+
+    /// <summary>
+    /// Where a bracelet sits: the forearm (<c>j_ude_b_</c>), the elbow (<c>n_hhiji_</c>), the wrist's twist
+    /// (<c>n_hte_</c>) and the hand (<see cref="BodyRetarget.IsHandBone"/>). The upper arm, shoulder, clavicle and spine
+    /// are not: a harness, a pauldron or a jacket sits there.
+    /// </summary>
+    internal static bool IsForearmOrHand(string bone)
+        => ForearmBonePrefixes.Any(p => bone.StartsWith(p, StringComparison.Ordinal)) || BodyRetarget.IsHandBone(bone);
+
+    /// <summary>
+    /// As <see cref="Share"/>, over the same skin vertices, counting a covered one only when less than
+    /// <see cref="ForearmShare"/> of its weight is on the forearm or hand (<see cref="IsForearmOrHand"/>): a chest body
+    /// runs down the arms to the wrists, so a bracelet covers as much of it as a harness over the shoulders, and only
+    /// where the cover lies tells them apart. The size set's garment test on the wrists slot.
+    /// <para/>
+    /// It fails closed — 0, and <paramref name="note"/> told why — when it cannot trust the body's weights: none read; a
+    /// count of them that is not the model's vertex count; or, on a chest, no vertex the forearm's or the hand's at all
+    /// (bone names it does not know). A body it cannot read so misses a garment; it never takes a bracelet for one.
+    /// </summary>
+    /// <param name="bodySkin">The body's rig, read from the same file in the same vertex order (<c>ModelSkinReader</c>).</param>
+    /// <param name="chest">The body is a chest, which has arms: one with no forearm found is refused. A legs body has none
+    /// to find.</param>
+    internal static float ShareAboveForearm(ModelParts accessory, ModelParts body, XivLiveMesh.SkinnedMesh? bodySkin,
+                                            bool chest, Action<string>? note = null)
+    {
+        if (bodySkin == null)
+        {
+            note?.Invoke("not measured: the body's weights could not be read");
+            return 0f;
+        }
+        int vc = body.Positions.Length / 3;
+        if (bodySkin.VertexCount != vc || bodySkin.BoneWeights.Length != vc * XivLiveMesh.SkinnedMesh.MaxInfluences)
+        {
+            note?.Invoke($"not measured: the body's weights do not match its model ({bodySkin.VertexCount} weighted, {vc} vertices)");
+            return 0f;
+        }
+        var forearm = new bool[vc];
+        bool any = false;
+        for (int v = 0; v < vc; v++)
+            any |= forearm[v] = BodyRetarget.EndShareOf(bodySkin, v, IsForearmOrHand) >= ForearmShare;
+        if (chest && !any)
+        {
+            note?.Invoke("not measured: no forearm found: the body's bone names are not recognised");
+            return 0f;
+        }
+        return CoveredShare(accessory, body, v => !forearm[v]);
+    }
+
+    /// <summary>The share of the body's skin vertices with the cloth within reach and <paramref name="counts"/> true (all,
+    /// when null); always over every skin vertex.</summary>
+    private static float CoveredShare(ModelParts accessory, ModelParts body, Func<int, bool>? counts)
     {
         var cloth = BodySurface.OfCloth(accessory, BodySurface.CellFor(0.01f));
         if (cloth.IsEmpty) return 0f;
@@ -59,6 +136,7 @@ internal static class AccessoryCover
         int covered = 0;
         foreach (int v in skin)
         {
+            if (counts != null && !counts(v)) continue;
             var p = new Vector3(body.Positions[v * 3], body.Positions[v * 3 + 1], body.Positions[v * 3 + 2]);
             if (cloth.Nearest(p, BodySizeMatch.ClothReach, out _)) covered++;
         }
