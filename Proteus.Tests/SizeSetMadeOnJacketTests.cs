@@ -267,12 +267,10 @@ public class SizeSetMadeOnJacketTests
         Assert.Null(SizeSetRefit.JacketHips(null, rueM, across: true));
         // Within one body mod, the source's own family's legs of that size.
         var rue = Table("rue", "_top");
-        var rueLegs = Table("rue", "_dwn");
         var fromM = new SizeSetRefit.TrustedSize("rue", "M", Option(rue.Sizes.First(x => x.Name == "M").Rel),
                                                  Option(rue.Sizes.First(x => x.Name == "M").LegsRel!));
         var l = rue.Sizes.First(x => x.Name == "L");
         Assert.Equal(SupportedBodies.FamilyLegs(fromM.Legs!.Rel, "L"), SizeSetRefit.JacketHips(fromM, l, across: false)?.TargetLegsRel);
-        Assert.NotNull(rueLegs);
     }
 
     [Fact]

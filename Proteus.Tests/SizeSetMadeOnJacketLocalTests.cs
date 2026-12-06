@@ -128,12 +128,40 @@ public class SizeSetMadeOnJacketLocalTests(ITestOutputHelper output, BomberRun b
         Assert.Contains(rows, s => ((string?)s["option"])?.StartsWith("Rue ", StringComparison.Ordinal) == true
                                    && (string?)s["status"] == "made");
         Assert.All(rows, s => Assert.Equal("_glv", (string?)s["slot"]));
-        Assert.Contains(string.Format(Strings.SizeSet.MadeOnGivenFmt, Piece, "Bibo+", "M"), Warnings());
         Assert.Contains("by --made-on-size M", bomber.Log);
-        // Nothing measured against the body, so no cloth-gap warning however loose the jacket sits.
-        string gapLead = Strings.SizeSet.EndClothGapFmt[..Strings.SizeSet.EndClothGapFmt.IndexOf('{')];
-        Assert.DoesNotContain(Warnings(), w => w.StartsWith(Piece + gapLead[Math.Min(gapLead.Length, 0)..], StringComparison.Ordinal)
-                                               && w != string.Format(Strings.SizeSet.MadeOnGivenFmt, Piece, "Bibo+", "M"));
+        // The given-size warning, once, and nothing else about the piece: no cloth-gap warning however loose it sits.
+        Assert.Equal([string.Format(Strings.SizeSet.MadeOnGivenFmt, Piece, "Bibo+", "M")],
+                     Warnings().Where(w => w.StartsWith(Piece, StringComparison.Ordinal)));
+    }
+
+    [LocalDataFact(Data.BomberPack, Data.Bibo, Data.Rue, Data.Tbse, LocalData.GameData, LocalData.TbseUvMaps)]
+    [Trait("Plan", "AC-glove-jacket-made-on-2")]
+    [Trait("Plan", "EDGE-glove-jacket-made-on-20")]
+    public void Bomber_hem_follows_the_hips_where_both_legs_are_known() // [AC-glove-jacket-made-on-2] [EDGE-glove-jacket-made-on-20]
+    {
+        // Onto Rue the placed Bibo M's legs and Rue's legs of that size are both known: the hips ride along. Within
+        // Bibo+ no legs are known for the size (the family's legs are not), so the hips stay as they are — still made.
+        foreach (string size in new[] { "Rue S", "Rue M", "Rue L" })
+            Assert.Matches(new Regex($@"{Regex.Escape(Piece)} {size}: hips: "), bomber.Log);
+        foreach (string size in new[] { "Bibo S", "Bibo L" })
+        {
+            Assert.Contains($"{Piece} {size}: hips left as they are: no legs known for it", bomber.Log);
+            Assert.Contains(Rows(WomensJacket), s => (string?)s["option"] == size && (string?)s["status"] == "made");
+        }
+    }
+
+    [LocalDataFact(Data.BomberPack, Data.Bibo, Data.Rue, Data.Tbse, LocalData.GameData, LocalData.TbseUvMaps)]
+    [Trait("Plan", "EDGE-glove-jacket-made-on-7")]
+    public void Bomber_is_placed_without_reading_its_skin() // [EDGE-glove-jacket-made-on-7]
+    {
+        // Its arm skin reads every Bibo+ chest size alike (Ambiguous, S listed first): only the given size places it.
+        var womens = bomber.Log.Split('\n').Where(l => l.Contains("c0201e6116_glv", StringComparison.Ordinal)
+                                                       || l.Contains(Piece, StringComparison.Ordinal)).ToList();
+        Assert.Contains(womens, l => l.Contains("taken as Bibo+", StringComparison.Ordinal)
+                                     && l.Contains("by --made-on-size M", StringComparison.Ordinal));
+        Assert.DoesNotContain(womens, l => l.Contains(" read on ", StringComparison.Ordinal)
+                                           || l.Contains("ranked", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(Rows(WomensJacket), s => (string?)s["option"] == "Bibo S" && (string?)s["reasonCode"] == SizeSetRefit.Codes.MadeOnIt);
     }
 
     [LocalDataFact(Data.BomberPack, Data.Bibo, Data.Rue, Data.Tbse, LocalData.GameData, LocalData.TbseUvMaps)]
@@ -387,6 +415,41 @@ public class SizeSetMadeOnJacketGuardLocalTests(ITestOutputHelper output)
                                     : e.Catalog, Data.Bibo, Data.Rue);
         var run = Run([("Jacket", Entry("c0201e6116_glv.mdl"))], "Bibo+", "M", ["rue"], bodies);
         Assert.Contains(run.Rows, r => r.Contains("|Rue L|Skipped|" + SizeSetRefit.Codes.NoSuchSize + "|", StringComparison.Ordinal));
+    }
+
+    [LocalDataFact(Data.BomberPack, Data.Bibo, Data.Rue)]
+    [Trait("Plan", "AC-glove-jacket-made-on-4")]
+    [Trait("Plan", "EDGE-glove-jacket-made-on-10")]
+    public void A_covering_jacket_with_no_size_says_why_as_a_chest_piece() // [AC-glove-jacket-made-on-4] [EDGE-glove-jacket-made-on-10]
+    {
+        // Made on given but no size (the Studio's case): its option names give none — not "couldn't tell which body".
+        var bodies = Installed(null, Data.Bibo, Data.Rue);
+        var run = Run([("Everything", Entry("c0201e6116_glv.mdl"))], "Bibo+", null, ["bibo"], bodies);
+        Assert.Contains(string.Format(Strings.SizeSet.MadeOnNoSizeNameFmt, "Hands — e6116", "Bibo+"), run.Notes);
+        Assert.Contains(run.Rows, r => r.Contains("|Skipped|" + SizeSetRefit.Codes.NotMadeOn + "|", StringComparison.Ordinal));
+        Assert.DoesNotContain(run.Rows, r => r.Contains("|" + SizeSetRefit.Codes.Unreadable + "|", StringComparison.Ordinal)
+                                             || r.Contains("|Made|", StringComparison.Ordinal));
+    }
+
+    [LocalDataFact(Data.BomberPack, Data.Bibo, Data.Rue)]
+    [Trait("Plan", "AC-glove-jacket-made-on-6")]
+    [Trait("Plan", "EDGE-glove-jacket-made-on-22")]
+    public void Two_placed_sizes_each_size_is_cut_from_the_nearer() // [AC-glove-jacket-made-on-6] [EDGE-glove-jacket-made-on-22]
+    {
+        // The jacket placed twice by name, on Bibo S and Bibo L: both are the sizes they were made on, and Bibo M and
+        // each Rue size is cut from one of them, said with how it was chosen.
+        var bodies = Installed(null, Data.Bibo, Data.Rue);
+        byte[] jacket = Entry("c0201e6116_glv.mdl");
+        var run = Run([("Bibo Small", jacket), ("Bibo Large", jacket)], "Bibo+", null, ["bibo", "rue"], bodies);
+        Assert.Contains(run.Rows, r => r.Contains("|Bibo S|Skipped|" + SizeSetRefit.Codes.MadeOnIt + "|", StringComparison.Ordinal));
+        Assert.Contains(run.Rows, r => r.Contains("|Bibo L|Skipped|" + SizeSetRefit.Codes.MadeOnIt + "|", StringComparison.Ordinal));
+        Assert.Contains(run.Rows, r => r.Contains("|Bibo M|Made|", StringComparison.Ordinal));
+        var chosen = run.Notes.Concat(run.Log)
+                        .Where(l => Regex.IsMatch(l, @" from Bibo (Small|Large) \(by .+, [0-9.]+ mm ahead\)")).ToList();
+        foreach (string l in chosen) output.WriteLine(l);
+        Assert.Contains(chosen, l => l.Contains("Bibo M from", StringComparison.Ordinal));
+        // Rue L, the biggest bust, is nearer the placed Large than the Small.
+        Assert.Contains(chosen, l => l.Contains("Rue L from Bibo Large", StringComparison.Ordinal));
     }
 
     [LocalDataFact(Data.Bibo, Data.Rue, Data.BomberPack)]

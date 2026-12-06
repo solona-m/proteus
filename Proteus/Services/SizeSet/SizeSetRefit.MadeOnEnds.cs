@@ -202,8 +202,8 @@ internal static partial class SizeSetRefit
     }
 
     /// <summary>
-    /// What Check in game says of a size cut from one of a skinless shoe's sizes placed on the "Made on" body: that the
-    /// size was taken by its name (<see cref="Strings.SizeSet.MadeOnTrustedFmt"/>); and that its cloth sits more than
+    /// What Check in game says of a size cut from one of a skinless shoe's sizes, or a glove-slot jacket's, placed on the "Made on" body: that the
+    /// size was taken by its name (<see cref="Strings.SizeSet.MadeOnTrustedFmt"/>) or by --made-on-size (<see cref="Strings.SizeSet.MadeOnGivenFmt"/>, a jacket only); and, for a shoe (a jacket is never measured), that its cloth sits more than
     /// <see cref="EndClothGapWarn"/> off the size it was placed on — or, placed by name, inside it — when enough of it is
     /// near to tell (<see cref="Strings.SizeSet.EndClothGapFmt"/>).
     /// </summary>
@@ -226,7 +226,7 @@ internal static partial class SizeSetRefit
     }
 
     /// <summary>
-    /// What is said of a shoe none of whose sizes could be read or placed: with "Made on" tried on it, why none could be
+    /// What is said of a shoe, or a glove-slot jacket covering the chest, none of whose sizes could be read or placed: with "Made on" tried on it, why none could be
     /// placed there (<see cref="UnreadableNote"/>); else as before.
     /// </summary>
     /// <param name="anyRead">Any of its files could be read at all.</param>
