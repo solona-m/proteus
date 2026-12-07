@@ -119,6 +119,24 @@ public class GlassesAdoptionWiringTests
     }
 
     [Fact]
+    [Trait("Plan", "EDGE-glasses-adopt-carrier-5")]
+    public void TakeOverIsSerialised() // [EDGE-glasses-adopt-carrier-5]
+    {
+        var body = Adopt;
+        Before(body, "lock (_glassesAdoptLock)", "Volatile.Read(ref _glassesRecordGeneration) != generation");
+        Before(body, "lock (_glassesAdoptLock)", "_glassesAdoptBudget.TryTake(");
+        Before(body, "lock (_glassesAdoptLock)", "_injectedGlasses = true");
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-glasses-adopt-carrier-17")]
+    public void OnlyThePreferredPairIsGated() // [EDGE-glasses-adopt-carrier-17]
+    {
+        Assert.Contains("InvisibleGlasses.IsPreferred(g)", MayBeDue);
+        Before(Adopt, "InvisibleGlasses.IsPreferred(g)", "WornGlassesRow()");
+    }
+
+    [Fact]
     [Trait("Plan", "EDGE-glasses-adopt-carrier-1")]
     public void UnreadableIsNotMemoised() // [EDGE-glasses-adopt-carrier-1]
         => Before(Adopt, "case GlassesRecord.Adoption.Unreadable:", "NoteNotOurs(");

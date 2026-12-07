@@ -25,6 +25,12 @@ public static class InvisibleGlasses
     /// chara/equipment/e{set}/material/v{Variant}/.</param>
     public readonly record struct Identity(ulong ItemId, int ModelSet, int Variant);
 
+    /// <summary>
+    /// The resolved carrier is the preferred pair itself, not the lowest-row fallback a patch could leave. Only the
+    /// preferred pair is ever taken over when Proteus did not equip it: the fallback is a widely worn real item.
+    /// </summary>
+    public static bool IsPreferred(Identity g) => g.ModelSet == PreferredModelSet && g.Variant == PreferredVariant;
+
     /// <summary>The carrier's English name, for the tooltip when the client's sheet cannot be read.</summary>
     public const string PreferredName = "Gold Eyepatch (Right)";
 

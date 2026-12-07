@@ -146,6 +146,9 @@ public partial class CompositorService
     // The removal stamp a grace-end re-check was scheduled for (once per removal). Interlocked only.
     private long _glassesAdoptRecheckFor;
 
+    // Serialises the last step of a take-over (re-check, budget, record).
+    private readonly object _glassesAdoptLock = new();
+
     private string GlassesAdoptKeyNow()
         => CarrierDecisions.GlassesAdoptKey(Volatile.Read(ref _glassesRecordGeneration), _equippedMetModels,
                                             Interlocked.Read(ref _glamourerForeignChanges));
@@ -162,7 +165,8 @@ public partial class CompositorService
     /// holding a "not ours" verdict for this state. No IPC: the idle early-out asks it.
     /// </summary>
     private bool AdoptionMayBeDue(InvisibleGlasses.Identity g)
-        => GlassesRecord.MayAdopt(config.AutoInvisibleGlasses, _injectedGlasses, IsOurGlassesWorn(g.ModelSet),
+        => InvisibleGlasses.IsPreferred(g)
+           && GlassesRecord.MayAdopt(config.AutoInvisibleGlasses, _injectedGlasses, IsOurGlassesWorn(g.ModelSet),
                                   MsSinceOurGlassesRemoval())
            && !_glassesAdoptBudget.Exhausted(Interlocked.Read(ref _glamourerForeignChanges))
            && _glassesAdoptMemo.ReadDue(GlassesAdoptKeyNow());
@@ -180,6 +184,7 @@ public partial class CompositorService
         bool drawn = IsOurGlassesWorn(g.ModelSet);
         // Refused only by our own removal's grace: the walk may be that removal's, so look again once it has ended,
         // whether or not a shell is active (nothing else may come along to ask).
+        if (!InvisibleGlasses.IsPreferred(g)) return false;   // never the fallback row: a widely worn real item
         if (GlassesRecord.GraceRecheckDelayMs(config.AutoInvisibleGlasses, _injectedGlasses, drawn, since) is { } delay)
         {
             long removedAt = Interlocked.Read(ref _glassesRemovedAt);
@@ -220,13 +225,18 @@ public partial class CompositorService
                 return false;
         }
 
-        if (Volatile.Read(ref _glassesRecordGeneration) != generation || _injectedGlasses)
+        // One take-over at a time: the composite and the redraw-hook reconcile can both get here, and two passing the
+        // generation check would each spend a budget slot and log. The record setter only saves the config.
+        lock (_glassesAdoptLock)
         {
-            log.Debug("[Proteus] invisible glasses: the record changed while we read Glamourer's state — dropping this take-over");
-            return false;
+            if (Volatile.Read(ref _glassesRecordGeneration) != generation || _injectedGlasses)
+            {
+                log.Debug("[Proteus] invisible glasses: the record changed while we read Glamourer's state — dropping this take-over");
+                return false;
+            }
+            if (!_glassesAdoptBudget.TryTake(Interlocked.Read(ref _glamourerForeignChanges))) return false;
+            _injectedGlasses = true;
         }
-        if (!_glassesAdoptBudget.TryTake(Interlocked.Read(ref _glamourerForeignChanges))) return false;
-        _injectedGlasses = true;
         log.Information("[Proteus] invisible glasses: item #{0} (e{1:D4}) is worn with no record of Proteus equipping it — "
                       + "taking it over as our carrier (a Glamourer design or automation put it back) [{2}]",
             g.ItemId, g.ModelSet, where);

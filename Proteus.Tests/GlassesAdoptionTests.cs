@@ -229,6 +229,17 @@ public sealed class GlassesAdoptionTests
     }
 
     [Fact]
+    [Trait("Plan", "EDGE-glasses-adopt-carrier-17")]
+    public void OnlyThePreferredPairIsEverTakenOver() // [EDGE-glasses-adopt-carrier-17]
+    {
+        // A patch dropping e5521 v3 leaves the lowest-row fallback (a widely worn real pair): never taken over.
+        Assert.True(InvisibleGlasses.IsPreferred(new InvisibleGlasses.Identity(Ours, InvisibleGlasses.PreferredModelSet,
+                                                                               InvisibleGlasses.PreferredVariant)));
+        Assert.False(InvisibleGlasses.IsPreferred(new InvisibleGlasses.Identity(1, 5501, 1)));
+        Assert.False(InvisibleGlasses.IsPreferred(new InvisibleGlasses.Identity(Ours, InvisibleGlasses.PreferredModelSet, 1)));
+    }
+
+    [Fact]
     [Trait("Plan", "EDGE-glasses-adopt-carrier-18")]
     public void IdleSkipStopsForAnAdoptableCarrier() // [EDGE-glasses-adopt-carrier-18]
     {
