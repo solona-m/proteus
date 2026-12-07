@@ -455,7 +455,7 @@ public class SizeSetRefitTests(ITestOutputHelper output)
     }
 
     /// <summary>A kept end's skin positions in <paramref name="original"/> are all present, exactly, in <paramref name="saved"/>.</summary>
-    private static int EndPointsMissing(byte[] original, string slot, byte[] saved)
+    internal static int EndPointsMissing(byte[] original, string slot, byte[] saved)
     {
         var parts = ModelPartReader.Read(original)!;
         var reading = KeepEnds.Read(slot, parts, original)!;

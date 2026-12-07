@@ -45,7 +45,8 @@ internal static partial class SizeSetRefit
     /// <summary>
     /// The "Made on" body a shoe's own sizes are read on: only a shoe read as having no skin at all
     /// (<see cref="KeepEnds.Route.NoSkin"/>), with "Made on" set to an installed body that has legs of the shoe's race.
-    /// Null otherwise — and the shoe is read exactly as before. Never a glove's.
+    /// Null otherwise — and the shoe is read exactly as before. Never a glove's (a glove-slot jacket is placed by
+    /// <see cref="JacketMadeOnBody"/> instead, only where nothing else places it).
     /// </summary>
     internal static BodyModIndex.Entry? EndMadeOnBody(Request request, string slot, string race, KeepEnds.Route route)
     {
@@ -225,8 +226,9 @@ internal static partial class SizeSetRefit
     }
 
     /// <summary>
-    /// What Check in game says of a size cut from one of a skinless shoe's sizes placed on the "Made on" body: that the
-    /// size was taken by its name, or by --made-on-size (<see cref="TrustedWarning"/>); and that its cloth sits more than
+    /// What Check in game says of a size cut from one of a skinless shoe's or a glove-slot jacket's sizes placed on the
+    /// "Made on" body: that the size was taken by its name, or by --made-on-size (<see cref="TrustedWarning"/>); and, for
+    /// a shoe (a jacket is never measured, so its ClothOn is null), that its cloth sits more than
     /// <see cref="EndClothGapWarn"/> off the size it was placed on — or, placed by name, inside it — when enough of it is
     /// near to tell (<see cref="Strings.SizeSet.EndClothGapFmt"/>).
     /// </summary>
@@ -247,7 +249,7 @@ internal static partial class SizeSetRefit
     }
 
     /// <summary>
-    /// What is said of a shoe none of whose sizes could be read or placed: with "Made on" tried on it, why none could be
+    /// What is said of a shoe, or a glove-slot jacket covering the chest, none of whose sizes could be read or placed: with "Made on" tried on it, why none could be
     /// placed there (<see cref="UnreadableNote"/>); else as before.
     /// </summary>
     /// <param name="anyRead">Any of its files could be read at all.</param>

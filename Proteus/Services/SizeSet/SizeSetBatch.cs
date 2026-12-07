@@ -32,7 +32,8 @@ internal static class SizeSetBatch
     /// For tests.</param>
     /// <param name="MadeOn">The body mod's folder under <paramref name="ModsRoot"/> the chest and legs were made on, for the
     /// sizes the automatic reading cannot place (<see cref="SizeSetRefit.Request.MadeOn"/>); null for none.</param>
-    /// <param name="MadeOnSize">The size of <paramref name="MadeOn"/> a skinless chest, legs or shoe piece with no size in its
+    /// <param name="MadeOnSize">The size of <paramref name="MadeOn"/> a skinless chest, legs or shoe piece, or a glove-slot
+    /// jacket, with no size in its
     /// option names was made on (<see cref="SizeSetRefit.Request.MadeOnSize"/>), checked by <see cref="MadeOnSize"/>; null
     /// for none. Unused without <paramref name="MadeOn"/>.</param>
     /// <param name="Remake">Make again the sizes the mod already has (<see cref="SizeSetRefit.Request.Remake"/>), as the

@@ -50,7 +50,9 @@ internal static partial class SizeSetRefit
     /// <param name="MadeOn">The body mod's folder the author says the chest and legs were made on, for the sizes the
     /// automatic reading cannot place (see <c>SizeSetRefit.Source.cs</c>); null reads every size automatically. A shoe
     /// with no skin at all has its own sizes read on it, by where its shaft sits on that body's legs, else by their option
-    /// names (see <c>SizeSetRefit.MadeOnEnds.cs</c>); a glove's, and any shoe with skin, never read it. A skinless women's
+    /// names (see <c>SizeSetRefit.MadeOnEnds.cs</c>); a glove's, and any shoe with skin, never read it — but a glove nothing
+    /// else places whose cloth covers its chest, a jacket on the gloves slot, is placed on its chest sizes by name or
+    /// <paramref name="MadeOnSize"/> (see <c>SizeSetRefit.MadeOnJacket.cs</c>). A skinless women's
     /// shoe or glove made a men's is read there first, when its cloth sits on it (see <c>SizeSetRefit.CrossSexEnds.cs</c>).</param>
     /// <param name="KeepHiddenSkin">Chest and legs keep each new body's skin whole where the author deleted theirs
     /// (<see cref="BodyRetarget.Plan"/>'s cutHidden off — the Studio's "Remove hidden skin" rule, own-sex sizes and men's
@@ -59,8 +61,9 @@ internal static partial class SizeSetRefit
     /// <param name="Pubes">Bring each new body's pubes in with its skin (see <see cref="BodyRetarget.Rebuild"/>):
     /// <see cref="Configuration.SizeSetPubes"/>. Off by default.</param>
     /// <param name="MadeOnSize">The size of <paramref name="MadeOn"/> a chest or legs piece — or a skinless shoe, on its
-    /// legs (<see cref="EndByName"/>), never a glove — was made on, for a piece with too little skin to read and no option
-    /// name giving a size (<see cref="TrustOnOrGiven"/>): the CLI's
+    /// legs (<see cref="EndByName"/>), or a glove-slot jacket, on its chest (<see cref="PlaceJacketOnMadeOn"/>), never a
+    /// plain glove — was made on, for a piece with too little skin to read and no option name giving a size
+    /// (<see cref="TrustOnOrGiven"/>): the CLI's
     /// --made-on-size. Headless only; null in game, where the Studio never sets it.</param>
     /// <param name="Accessories">Size garments modded onto the wrists slot as the chest or legs they cover
     /// (SizeSetRefit.Accessories.cs). The CLI's only, on unless --no-accessories; false in game, where the Studio never

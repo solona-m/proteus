@@ -351,7 +351,8 @@ public class SizeSetMadeOnSizeTests
     {
         string usage = System.Text.RegularExpressions.Regex.Replace(RefitCli::Proteus.Refit.Program.Usage, @"\s+", " ");
         Assert.Contains("[--made-on-size <size>]", usage);
-        Assert.Contains("a skinless shoe placed on that body's legs too; never for gloves", usage);
+        // [AC-glove-jacket-made-on-8] Skinless shoes and glove-slot jackets take it now; plain gloves never do.
+        Assert.Contains("a skinless shoe placed on that body's legs too; never for plain gloves", usage);
         Assert.DoesNotContain("never for shoes or gloves", usage);
     }
 
