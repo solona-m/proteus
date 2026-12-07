@@ -126,6 +126,9 @@ public class HarnessPickProbeTests : IDisposable
         }
         Assert.Equal("invalid-field", Code((await f.Get("/studio/pick-probe?x=abc&y=1")).Body));
         Assert.Empty(studio.Probes);
+        // The viewport bound is the game's, checked where it is known: on the framework thread.
+        Assert.Contains("if (point.X >= viewport.X || point.Y >= viewport.Y)\n                return ProbeRefused(400, \"invalid-field\"",
+                        Harness().Replace("\r\n", "\n"));
     }
 
     [Fact, Trait("Plan", "EDGE-pick-hidden-parts-25")]
@@ -137,6 +140,7 @@ public class HarnessPickProbeTests : IDisposable
         Assert.Null(HarnessStudio.ParsePickProbe(Q(("index", "2"))).Request);
         Assert.Null(HarnessStudio.ParsePickProbe(Q(("x", "1"), ("y", "1"), ("index", "2"))).Request);
         Assert.Null(HarnessStudio.ParsePickProbe(Q(("model", "top"), ("colour", "red"))).Request);
+        Assert.Null(HarnessStudio.ParsePickProbe(Q(("model", "top"), ("attribute", ""))).Request);
         Assert.NotNull(HarnessStudio.ParsePickProbe(Q(("model", "top"))).Request);
     }
 
@@ -223,13 +227,14 @@ public class HarnessPickProbeTests : IDisposable
         Assert.Equal((true, "a"), LiveBrush.ClickVerdict(true, false, false, false, false, "a"));
         Assert.Null(LiveBrush.PickExclude(false, null));
         Assert.Null(LiveBrush.PickExclude(true, null));
+        Assert.Contains("stale = !brushArmed", Harness());   // a target left from an earlier arming says so
     }
 
     [Fact, Trait("Plan", "EDGE-pick-hidden-parts-19")]
     public void Unbuilt_target_never_claims()
     {
         Assert.Contains("claims = brushArmed && ready && hit != null;", Harness());
-        Assert.Equal((false, "not-built"), LiveBrush.TargetReadiness(null, "k|", "k|", false, 0));
+        Assert.Equal((false, "not-built"), LiveBrush.TargetReadiness(null, "k|", "k|", 0));
     }
 
     [Fact, Trait("Plan", "EDGE-pick-hidden-parts-20")]
@@ -264,9 +269,9 @@ public class HarnessPickProbeTests : IDisposable
     {
         var m = Mesh();
         int n = m.VertexCount * 3;
-        Assert.Equal((true, (string?)null), LiveBrush.TargetReadiness(m, "k|s", "k|s", false, n));
-        Assert.Equal((false, "unreadable"), LiveBrush.TargetReadiness(m, "k|s", "k|s", false, n + 3));
-        Assert.Equal((false, "not-built"), LiveBrush.TargetReadiness(m, "k|other", "k|s", false, n));
+        Assert.Equal((true, (string?)null), LiveBrush.TargetReadiness(m, "k|s", "k|s", n));
+        Assert.Equal((false, "unreadable"), LiveBrush.TargetReadiness(m, "k|s", "k|s", n + 3));
+        Assert.Equal((false, "not-built"), LiveBrush.TargetReadiness(m, "k|other", "k|s", n));
     }
 
     [Fact, Trait("Plan", "EDGE-pick-hidden-parts-36")]
@@ -274,8 +279,8 @@ public class HarnessPickProbeTests : IDisposable
     {
         var m = Mesh();
         int n = m.VertexCount * 3;
-        Assert.Equal((true, (string?)null), LiveBrush.TargetReadiness(m, "k|grafted", "k|grafted", true, n));
-        Assert.Equal((false, "not-built"), LiveBrush.TargetReadiness(m, "k|s", "k|grafted", true, n));
+        Assert.Equal((true, (string?)null), LiveBrush.TargetReadiness(m, "k|grafted", "k|grafted", n));
+        Assert.Equal((false, "not-built"), LiveBrush.TargetReadiness(m, "k|s", "k|grafted", n));
         var probe = Member(Harness(), "internal StudioPickProbeOutcome Probe(");
         Assert.Contains("grafted ? targetKey + \"|grafted\"", probe);
         Assert.Contains("bool[] flags = [];\n                if (!grafted)", probe.Replace("\r\n", "\n"));
@@ -406,8 +411,9 @@ public class HarnessPickProbeTests : IDisposable
         Assert.Contains("FillEdited(m, probeEdited);", probe);
         // The live tools and the probe hit the target through one helper, with the Move tools' polygon filter as before.
         var on = Member(brush, "private LiveMeshHit? TargetHitOn(");
-        Assert.Contains("TargetRuleHit(rule, posed, m.Triangles", on);
-        Assert.Contains("t => pickable(PolygonOf(m, t))", on);
+        Assert.Contains("TargetRuleHit(rule, posed, m.Triangles, origin, dir, hidden, t => LockedTriangle(m, t), SkinBlocks,", on);
+        Assert.Contains("skinMoves ? [] : skinTriangle,", on);
+        Assert.Contains("polygonPickable is { } pickable ? t => pickable(PolygonOf(m, t)) : null", on);
         Assert.Contains("(o, d) => TargetHitOn(m, world, rule, o, d, hiddenTriangle)", Member(brush, "private LiveMeshHit? MouseTargetHit("));
     }
 

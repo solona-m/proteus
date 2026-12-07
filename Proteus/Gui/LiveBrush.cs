@@ -1431,8 +1431,8 @@ public sealed unsafe partial class LiveBrush(IObjectTable objects, IDataManager 
         if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) onPicked?.Invoke(bestFile);
     }
 
-    /// <summary>A worn model pick tried: its file, the attributes the game hides on it, and its hit along the ray (or none).</summary>
-    private readonly record struct PickCandidate(string File, string Name, IReadOnlySet<string> Hidden, LiveMeshHit? Hit);
+    /// <summary>A worn model pick tried: its file and its hit along the ray (or none).</summary>
+    private readonly record struct PickCandidate(string File, LiveMeshHit? Hit);
 
     /// <summary>
     /// One worn model as pick sees it along a ray: null when pick leaves it out (<paramref name="excluded"/> says why:
@@ -1479,7 +1479,7 @@ public sealed unsafe partial class LiveBrush(IObjectTable objects, IDataManager 
         if (posedBuffer.Length < m.VertexCount) posedBuffer = new Vector3[m.VertexCount];
         poser.Pose(m, pose, pbd, posedBuffer);
         // The pick mesh is already read without the hidden parts: no flags of its own to pass.
-        return new PickCandidate(file, name, hidden, SeeThroughRaycast(posedBuffer, m.Triangles, origin, dir, [], null, e.Skin));
+        return new PickCandidate(file, SeeThroughRaycast(posedBuffer, m.Triangles, origin, dir, [], null, e.Skin));
     }
 
     /// <summary>The nearest of <paramref name="hits"/> — the first on a tie — or -1 when none hit.</summary>

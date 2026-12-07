@@ -147,7 +147,7 @@ public sealed unsafe partial class LiveBrush
             string? expectedKey = drawn != null ? targetKey + "|" + string.Join(",", EnabledShapes(drawn, drawn->ModelResourceHandle))
                                 : grafted ? targetKey + "|grafted" : null;
             var (ready, reason) = expectedKey == null ? (false, "not-worn")
-                : TargetReadiness(target.Mesh, meshKey, expectedKey, grafted, volume.Positions().Length);
+                : TargetReadiness(target.Mesh, meshKey, expectedKey, volume.Positions().Length);
             LiveMeshHit? hit = null, hitWithHidden = null;
             IReadOnlySet<string> hiddenForBrush = new HashSet<string>();
             if (ready && target.Mesh is { } m)
@@ -168,7 +168,7 @@ public sealed unsafe partial class LiveBrush
             claims = brushArmed && ready && hit != null;
             targetView = new
             {
-                file = targetKey, ready, reason, grafted, hiddenForBrush = hiddenForBrush.Order(StringComparer.Ordinal).ToList(),
+                file = targetKey, stale = !brushArmed, ready, reason, grafted, hiddenForBrush = hiddenForBrush.Order(StringComparer.Ordinal).ToList(),
                 hit = HitView(hit, "target"), hitWithHidden = HitView(hitWithHidden, "target"), claims,
             };
         }
@@ -293,7 +293,7 @@ public sealed unsafe partial class LiveBrush
     /// drawn model's shapes, or <c>|grafted</c> when worn through a shell) whose vertex count matches the solve.
     /// </summary>
     internal static (bool Ready, string? Reason) TargetReadiness(SkinnedMesh? mesh, string? meshKey, string expectedKey,
-                                                                 bool grafted, int positionsLength)
+                                                                 int positionsLength)
     {
         if (mesh == null || meshKey != expectedKey) return (false, "not-built");
         if (positionsLength != mesh.VertexCount * 3) return (false, "unreadable");

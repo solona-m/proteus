@@ -413,6 +413,8 @@ public class PickHiddenPartsTests
         Assert.Null(cache.Get(key, Bytes, (b, h) => ModelSkinReader.Read(b, null, null, h), side));
         Assert.Null(cache.Get(key, Bytes, (b, h) => ModelSkinReader.Read(b, null, null, h), side));
         Assert.Equal(1, got);
+        // The pick probe tells this apart from an unreadable file (EDGE-21: excluded "all-hidden").
+        Assert.True(cache.KnownEmpty(key));
     }
 
     [Fact, Trait("Plan", "EDGE-pick-hidden-parts-6")]
@@ -425,6 +427,7 @@ public class PickHiddenPartsTests
         Assert.Null(cache.Get(key, Bytes, (b, h) => ModelSkinReader.Read(b, null, null, h), Set()));
         Assert.Null(cache.Get(key, Bytes, (b, h) => ModelSkinReader.Read(b, null, null, h), Set()));
         Assert.Equal(2, got);
+        Assert.False(cache.KnownEmpty(key));   // the probe calls this "unreadable", not "all-hidden"
     }
 
     [Fact, Trait("Plan", "EDGE-pick-hidden-parts-7")]
