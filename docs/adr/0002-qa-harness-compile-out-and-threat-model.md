@@ -309,6 +309,17 @@ itself: a body mod never gets sizes of itself, as in the Studio). No new
 threat class: it writes only the sizes "Make every size" already writes, into the mod asked,
 after the same backup. Compiled out of every CI build like the rest of the harness.
 
+**Amendment (2026-12-07, read-only Studio pick probe).** `GET /studio/pick-probe` answers what a
+click would pick on the live character along a ray (a screen point, or aimed through a worn
+model's triangle): per worn model its hit with and without the parts the game hides, the pick
+winner, and the Studio target's hit. It runs the Studio's own pick and target hit code on the
+framework thread with its own pose, poser and buffers, and reads only game memory the plugin
+already reads each frame (worn models, their attribute and shape masks, the camera, the pose).
+It writes nothing — no file, mod, collection setting, character, Studio or session state, and
+nothing to put back; it fills only the in-memory caches a frame fills. Paths in the answer are
+scrubbed as every Studio answer is. No new IPC and no new threat class. Compiled out of every
+CI build like the rest of the harness.
+
 ## Consequences
 
 Easier: QA can test the plugin in a running game unattended once the user turns

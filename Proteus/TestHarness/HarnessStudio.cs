@@ -16,7 +16,46 @@ internal static class HarnessStudio
     internal static readonly string[] SetFields = ["tool", "mode", "view", "mirror", "adjacent", "falloffMm", "moveSkin", "unlockAll", "lock", "unlock", "part", "freeze"];
     internal static readonly string[] DragFields = ["offsetMm", "axis", "degrees", "factor", "factors", "undo"];
 
+    internal static readonly string[] PickProbeKeys = ["x", "y", "model", "attribute", "index"];
+
     // ── bodies ──────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// <c>GET /studio/pick-probe</c>'s query: exactly one aim — <c>x</c> and <c>y</c> (finite pixels; the viewport bound
+    /// is checked on the framework thread), or <c>model</c> with optional <c>attribute</c> and <c>index</c> (≥ 0).
+    /// </summary>
+    internal static (StudioPickProbeRequest? Request, string? Error) ParsePickProbe(IReadOnlyDictionary<string, string> query)
+    {
+        if (query.Keys.FirstOrDefault(k => !PickProbeKeys.Contains(k, StringComparer.Ordinal)) is { } unknown)
+            return (null, $"unknown query field {unknown}; give x and y, or model[, attribute][, index]");
+        bool hasX = query.ContainsKey("x"), hasY = query.ContainsKey("y");
+        bool modelForm = query.ContainsKey("model") || query.ContainsKey("attribute") || query.ContainsKey("index");
+        if ((hasX || hasY) && modelForm) return (null, "give x and y, or model — not both");
+        if (hasX || hasY)
+        {
+            if (!hasX || !hasY) return (null, "x and y go together");
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            var style = System.Globalization.NumberStyles.Float;
+            if (!float.TryParse(query["x"], style, inv, out var x) || !float.TryParse(query["y"], style, inv, out var y)
+                || !float.IsFinite(x) || !float.IsFinite(y) || x < 0 || y < 0)
+                return (null, "x and y must be finite pixel positions in the game's viewport, top-left origin");
+            return (new StudioPickProbeRequest(new Vector2(x, y), null, null, null), null);
+        }
+        string? model = query.TryGetValue("model", out var m) && m.Length > 0 ? m : null;
+        if (model == null)
+            return (null, query.ContainsKey("attribute") || query.ContainsKey("index")
+                ? "attribute and index need model" : "give x and y, or model");
+        string? attribute = query.TryGetValue("attribute", out var a) ? a : null;
+        if (attribute is { Length: 0 }) return (null, "attribute must not be empty");
+        int? index = null;
+        if (query.TryGetValue("index", out var it))
+        {
+            if (!int.TryParse(it, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var i))
+                return (null, "index must be a whole number, 0 or more");
+            index = i;
+        }
+        return (new StudioPickProbeRequest(null, model, attribute, index), null);
+    }
 
     /// <summary>A <c>studio-set</c> body; every field optional, at least one given. Fields outside <see cref="SetFields"/>
     /// are refused by the router before this.</summary>

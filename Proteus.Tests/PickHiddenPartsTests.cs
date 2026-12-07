@@ -318,23 +318,27 @@ public class PickHiddenPartsTests
     [Fact, Trait("Plan", "AC-pick-hidden-parts-1")]
     public void Pick_reads_each_model_without_every_hidden_part()
     {
-        var pick = Method(Source("Gui/LiveBrush.cs"), "private void UpdatePick(");
+        var brush = Source("Gui/LiveBrush.cs");
+        Assert.Contains("PickModel(model, exclude, modsRoot, pbd, ray.Origin, ray.Dir, pose, poser, ref pickWorld, out _)",
+                        Method(brush, "private void UpdatePick("));
+        var pick = Method(brush, "private PickCandidate? PickModel(");
         Assert.Contains("var hidden = HiddenAttributes(model, handle, includeVariants: true);", pick);
         Assert.Contains("PickMeshCache.Key(BodyShapeReader.PathKey(file), shapes, hidden)", pick);
         Assert.Contains("(b, h) => ModelSkinReader.Read(b, shapes, LiveCharacter.GamePathOf(penumbra, name) ?? name, h)", pick);
-        Assert.Contains("MouseHit(projection, pickWorld, m.Triangles, [], e.Skin, out overUi)", pick);
+        Assert.Contains("SeeThroughRaycast(posedBuffer, m.Triangles, origin, dir, [], null, e.Skin)", pick);
     }
 
     [Fact, Trait("Plan", "AC-pick-hidden-parts-5")]
     public void Every_target_hit_test_sees_through_the_hidden_triangles()
     {
         var brush = Source("Gui/LiveBrush.cs");
-        Assert.Contains("MouseHit(projection, world, m.Triangles, hiddenTriangle, skinMoves ? [] : skinTriangle, out overUi)",
+        Assert.Contains("MouseTargetHit(m, RuleFor(moveTools: false, polygonPick: false, hideLocked), out bool overUi)",
                         Method(brush, "private void UpdateBrush("));
-        Assert.Contains("MouseHit(projection, world, m.Triangles, hiddenTriangle,\n                       t => !SkinBlocks(t)",
-                        Method(brush, "private void UpdateMove(").Replace("\r\n", "\n"));
-        Assert.Contains("MouseHit(projection, world, m.Triangles, hiddenTriangle, t => !LockedTriangle(m, t), out overUi)",
-                        Method(brush, "private LiveMeshHit? MouseHitPastLocked("));
+        Assert.Contains("MouseTargetHit(m, RuleFor(moveTools: true, polygonClicked != null && polygonPickable != null, hideLocked: false)",
+                        Method(brush, "private void UpdateMove("));
+        Assert.Contains("=> MouseRayHit(OverUiNow, MouseScreenRay, (o, d) => TargetHitOn(m, world, rule, o, d, hiddenTriangle), out overUi);",
+                        brush);
+        Assert.DoesNotContain("MouseHitPastLocked", brush);
         // The flags are only ever set where the target is read, never handed to the pick.
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(brush, @"(?m)^\s+hiddenTriangle = ").Count);
     }

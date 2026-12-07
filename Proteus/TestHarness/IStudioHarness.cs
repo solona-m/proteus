@@ -55,6 +55,13 @@ internal sealed record StudioMatcapPreviewRequest(IReadOnlyList<string> Parts, s
 /// <summary>What <c>matcap-preview</c> did: refused, or the preview's state (see <c>/studio</c>'s <c>matcapPreview</c>).</summary>
 internal sealed record StudioMatcapPreviewOutcome(StudioRefusal? Refused, object? Preview, IReadOnlyDictionary<string, object?>? State);
 
+/// <summary><c>GET /studio/pick-probe</c>'s aim, already validated: a screen point (viewport pixels, top-left origin), or a
+/// worn model (file, game path or one unique substring) with an optional attribute and triangle index.</summary>
+internal sealed record StudioPickProbeRequest(Vector2? Screen, string? Model, string? Attribute, int? Index);
+
+/// <summary>What the pick probe found: refused, or its answer body (see <c>adversarial-qa.md</c>).</summary>
+internal sealed record StudioPickProbeOutcome(StudioRefusal? Refused, object? Body);
+
 /// <summary>The harness's Studio session: what it opened, what it saved, and the panel to put back.</summary>
 internal sealed class StudioSession(string modDir, string file, object snapshot, bool windowOpened)
 {
@@ -144,4 +151,9 @@ internal interface IStudioHarness
     /// <summary>The Matcaps tool's click preview on the session's model, as a thumbnail click runs it: switch to Matcaps,
     /// tick the parts, pick and request. Writes nothing into any mod. Framework thread.</summary>
     StudioMatcapPreviewOutcome MatcapPreview(StudioMatcapPreviewRequest request, StudioSession session);
+
+    /// <summary>What a click would pick on the live character along the probe's ray, as the Studio's own picking and
+    /// target hit tests compute it, from the state the last drawn frame left. Framework thread. Reads only: no session,
+    /// nothing to put back.</summary>
+    StudioPickProbeOutcome PickProbe(StudioPickProbeRequest request);
 }

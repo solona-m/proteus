@@ -127,4 +127,15 @@ internal sealed class FakeStudio(Action<string> fw) : IStudioHarness
         if (!request.End) Tool = "matcap";
         return new StudioMatcapPreviewOutcome(null, new { state = PreviewState, note = (string?)null, drawnNote = (string?)null, gamePaths = Array.Empty<string>() }, View());
     }
+
+    public List<StudioPickProbeRequest> Probes = [];
+    public StudioRefusal? ProbeRefusal;
+    public object ProbeBody = new { pick = new { winner = (string?)null } };
+
+    public StudioPickProbeOutcome PickProbe(StudioPickProbeRequest request)
+    {
+        fw(nameof(PickProbe));
+        Probes.Add(request);
+        return ProbeRefusal != null ? new StudioPickProbeOutcome(ProbeRefusal, null) : new StudioPickProbeOutcome(null, ProbeBody);
+    }
 }

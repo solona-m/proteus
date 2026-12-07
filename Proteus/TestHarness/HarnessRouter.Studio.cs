@@ -20,6 +20,23 @@ internal sealed partial class HarnessRouter
         return StudioAnswer(result);
     }
 
+    /// <summary>
+    /// <c>GET /studio/pick-probe</c>: what a click would pick along a ray. Read-only, so not gated (as <c>GET /studio</c>)
+    /// and nothing recorded for put-back.
+    /// </summary>
+    private async Task<HarnessResponse> StudioPickProbe(HarnessRequest request)
+    {
+        var (probe, error) = HarnessStudio.ParsePickProbe(request.Query);
+        if (probe == null) return HarnessResponse.Error(400, "invalid-field", error!);
+        var result = await OnFramework(() =>
+        {
+            if (Game.Studio is not { } port) return ChangeResult.Fail(503, "studio-unavailable", "the Studio is not available");
+            var outcome = port.PickProbe(probe);
+            return outcome.Refused is { } r ? ChangeResult.Fail(r.Status, r.Code, r.Message) : ChangeResult.Ok(outcome.Body!);
+        });
+        return StudioAnswer(result);
+    }
+
     private async Task<HarnessResponse> StudioOpen(HarnessRequest request)
     {
         var (body, bad) = JsonBody(request, "mod", "model", "show");

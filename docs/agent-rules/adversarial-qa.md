@@ -80,6 +80,7 @@ four requests were open at once: retry when one finishes; it is never a busy run
 | `POST /actions/glamourer-apply` | `{"design":"<guid>"}` (optionally `"allowAutoWriters":true`) → 200 `{design, activeBefore, activeAfter, finalizedSeen, settled, echoWindowOpen, echoMsLeft}`. Applies a Glamourer design to the character through Glamourer's own `ApplyDesign` IPC, as a user or plugin does (Proteus sees `finalized=DesignApplied`), and answers once its deferred work has settled. 409 `busy`, `auto-refit-busy`, `shader-upgrade-busy`, `variant-repoint-busy`, `hair-port-busy`, `not-logged-in`, `presets-pinned`, `put-back-first`, `auto-writers-on`, `model-change`, `glamourer-refused`; 404 `design-not-found`; 503 `glamourer-unavailable`, `record-failed`, `harness-stopping`. |
 | `POST /actions/binding-edit` | `{"mod","group","option","row":<n>,"diffuse":"#RRGGBB"}` sets one live colour row (sub-row A) of a mod the active binding captured, through the colour editor's path; `{"mod","group","option","clear":true}` clears that option's live override, through **Reset to defaults**' (live-only) path. Leave `group`/`option` out for a simple mod's top level. → 200 `{mod, group, option, governed, live}`. Never writes the binding store or the mod's files. `group`/`option` resolve as on `GET /bindings` (wrong case edits the mod's own option). 409 `binding-off`, `no-active-binding`, `not-bound`, `preset-driven`, `no-override-rows`, `busy`, `mod-unreadable`; 404 `row-not-found`, `mod-not-found`, `option-not-found`. |
 | `GET /studio` | The Studio's state: `open {modDir,file,gamePath}`, `freeze` (the character freeze — see **Freeze character**), `window`, `tool`, `mode` (parts/polygons/all), `view`, `settings {mirror,adjacent,falloffMm,moveSkin}`, `effective {mirrorNow,adjacentNow,falloffMm,skinMovesNow,followReady}` (`effective.falloffMm` is 0 when the falloff does not apply: All mode, or adjacent off), `parts [{label,material,island,skin,locked,moves}]`, `chosen`, `all {seeds,movingRows,rows,includesSkin,pivot}`, `pivot`, `help`, `edit {dirty,canUndo,worstMm,saveOwed,editVersion}`, `status`, `matcapPreview {state: none|building|shown|note, note, drawnNote, gamePaths}` (the Matcaps click preview), `harnessOpened`, `session`. Positions are model space, metres. |
+| `GET /studio/pick-probe` | Read-only. **Aim:** one of `?x=<px>&y=<px>` (viewport pixels, top-left origin, as `/screenshot` and the mouse) or `?model=<file, game path or one unique substring>[&attribute=<name>][&index=<n>]` (that worn model's `index`-th triangle, middle by default, among those whose submesh names `attribute`, from its unfiltered read; cast as the mouse ray at that triangle's screen point, `ray.kind: screen`, or a camera ray if it is off screen, `camera-fallback`). **Answer:** 200 `{elapsedMs, ray{kind,origin,direction,screen}, aim{file,attribute,triangle,read,hiddenInGame,world,distance}, armed{brush,pick,painting,gizmoCapturing,moveTools,hideLocked,skinMoves,rule}, models:[{file,gamePath,excluded,hidden,hit,hitWithHidden}], pick{exclude,winner,distance,winnerWithHidden}, target{file,ready,reason,grafted,hiddenForBrush,hit,hitWithHidden,claims}, click{pickRuns,picks}}`. **Meaning:** `hit` is what Studio picking uses (game-hidden parts see-through), `hitWithHidden` the same ray against every part. Each triangle's `read` (`pick`, `unfiltered`, `target`) names the mesh its index counts in. `target` is the open model's hit under the current tool's rule, with see-through flags; IMC variant switches stay hittable. A grafted target (worn through a shell) is `ready` only once the brush has built it; `reason` is `not-built`, `unreadable` or `not-worn`. `click.picks` is what a left click would open now. `armed`, the target, `skinMoves` and the rule are as the last drawn frame left them — the probe brings nothing up to date, so keep the Studio window shown. Mouse-over-window and Alt are not modelled. Writes nothing; no session needed; nothing to put back. **Errors:** 400 `invalid-field`; 404 `model-not-worn`, `attribute-not-on-model`; 409 `model-ambiguous`, `not-ready`; 503 `studio-unavailable`. |
 | `POST /actions/studio-open` | `{"mod":"<folder>","model":"<file or game path>","show":true}` → 200 the `/studio` body. Opens the model as picking it does; `show` brings the window up on the Studio tab. Refused: `managed-mod`, `mod-not-found`, `model-not-in-mod` (the message lists the models), `model-ambiguous` (give the file), `legacy-mod`, `studio-has-edits`, `studio-busy`, `put-back-first` (a session is already recorded), `busy`, `auto-refit-busy`, `harness-stopping`. |
 | `POST /actions/studio-set` | Any of `{"tool":"move\|rotate\|scale\|inflate\|deflate\|navigate","mode":"parts\|polygons\|all","view":"character\|model","mirror":b,"adjacent":b,"falloffMm":1..300,"moveSkin":b,"unlockAll":true,"lock":[label],"unlock":[label],"part":"<label>","freeze":b}`, applied in that order → 200 `{applied, locks:[{label,result}], chosen, state}`. `freeze` is a memory-only override of the Studio's Freeze character setting for the session (never saved; put-back clears it, `output.freeze`). Refused: `invalid-field`, `wrong-tool` (locks outside Move, Rotate or Scale), `no-studio-session`, `studio-changed`, `dragging`, `busy`, `auto-refit-busy`, `harness-stopping`. |
 | `POST /actions/studio-drag` | One of `{"offsetMm":[x,y,z]}` (Move), `{"axis":"x\|y\|z" or [x,y,z],"degrees":d}` (Rotate), `{"factor":f}` / `{"factors":[x,y,z]}` (Scale), `{"undo":true}` → 200 `{kind, moved, nodes, worstMm, pivot, saved, status, state}`. Runs the gizmo's own drag about its pivot and saves at once. Refused: `invalid-field`, `wrong-tool`, `nothing-to-move`, `nothing-to-undo`, `no-studio-session`, `studio-changed`, `dragging`, `busy`, `auto-refit-busy`, `harness-stopping`. |
@@ -399,6 +400,41 @@ idle camera counts as one, `WatchingCutscene`). A parasol does not stop it.
 - `learned` lists the timelines learned as idle (slot 0 within ~10 s of standing still);
   `unknownReleases` counts freezes let go for an action. A one-shot emote cannot be
   played (the `emote` allowlist is sit and groundsit), so that check is the owner's.
+
+### Picking past hidden parts
+
+A click on the character picks the nearest worn model the game **draws**: parts a model
+switches off (an attribute or IMC variant off) are see-through to picking, and to the open
+model's brush, part click and Move pick (except IMC variant parts, which Toggle Parts turns
+off and must stay clickable). Check it with `GET /studio/pick-probe`:
+1. `GET /state` first (a hold can wake the automatic writers: wait for `autoRefit.busy`,
+   `hairPort` and the compositor to be idle). Note the worn models and whether the hair is
+   `…/hair/h0181/…`.
+2. Find a hidden part in front of something: probe each worn model (`?model=<file>`) and
+   read `models[].hidden` — nothing needs to be armed or open for this. For a model with
+   hidden names, probe `?model=<it>&attribute=<one hidden name>`, varying `index`, until
+   that model's `hitWithHidden` is set, its `hit` is null and `pick.winnerWithHidden` is
+   that model. If nothing worn hides a part in front of another garment, hold a mod option
+   that switches one off (`/actions/mod-settings`), check `/state` again and repeat.
+3. **Pick:** `studio-open` a worn garment that is neither the hidden-part model nor the one
+   behind it (`show: true`), `studio-set {"tool":"navigate","view":"character"}`, probe the
+   ray: `armed.pick` true, `pick.winner` not the hidden-part model, `click.picks` =
+   `pick.winner`. `?model=<the garment behind>` → `pick.winner` is it. Cross-check with
+   `/screenshot` at `ray.screen`.
+4. **The open model:** put-back, redo the holds, check `/state`; `studio-open` the
+   hidden-part model itself (`show: true`, navigate, character view) and probe the same ray:
+   `target.hitWithHidden` set, `target.hit` null (or a farther drawn part), `target.claims`
+   false, `click.pickRuns` true, `click.picks` not the hidden-part model.
+5. **IMC variants stay clickable:** put-back; open as the target a worn model with a part off
+   by an IMC variant attribute (`atr_?v_?` in `models[].hidden` — e.g. hold "BWM - Spike Heels
+   with stockings - no strap" with the stocking off), navigate, character view, probe
+   `?model=<it>&attribute=<that atr_?v_?>`: `target.hit` set, `target.hiddenForBrush` without it.
+6. **The reported case (Peek-a-Bangs),** only if step 1 showed `/hair/h0181/`: `mod-settings
+   {"mod":"[HS] Cultist - Peek-a-Bangs","enabled":true,"options":{"Races":["<your race's option>"]}}`
+   (its default data turns off `atrx_peek_side`, `atrx_peek_pin1`, `atrx_peek_pin2`), then steps
+   3 and 4 with `model=h0181&attribute=atrx_peek_side`. Otherwise report it UNVERIFIED: the
+   harness cannot set the hairstyle.
+7. `POST /actions/put-back`.
 
 ## Matcaps
 
