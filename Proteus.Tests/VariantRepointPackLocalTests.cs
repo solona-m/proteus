@@ -181,16 +181,15 @@ public sealed class VariantRepointPackLocalTests(ITestOutputHelper output) : IDi
         finally { try { Directory.Delete(work, recursive: true); } catch { /* temp */ } }
     }
 
-    /// <summary>A pack's manifests unpacked into a folder of their own.</summary>
+    /// <summary>A pack's manifests unpacked into a folder of their own, read through the CLI's own guarded reader.</summary>
     private string Unpacked(string pack, string name)
     {
         var root = Path.Combine(dir, name);
+        Directory.CreateDirectory(root);
         using var zip = ZipFile.OpenRead(pack);
-        foreach (var e in zip.Entries.Where(e => PackArchive.IsManifest(e.FullName.Replace('\\', '/'))))
-        {
-            Directory.CreateDirectory(root);
-            e.ExtractToFile(Path.Combine(root, e.FullName), overwrite: true);
-        }
+        var entries = PackArchive.CheckEntries(zip, PackReadLimits.Default);
+        foreach (var (entry, bytes) in PackArchive.ReadManifests(entries, PackReadLimits.Default))
+            File.WriteAllBytes(Path.Combine(root, entry), bytes);
         return root;
     }
 
