@@ -397,6 +397,15 @@ public class HarnessPickProbeTests : IDisposable
     [Fact, Trait("Plan", "AC-pick-hidden-parts-7")]
     public void Probe_uses_the_shipped_paths()
     {
+        // Probe's inline branches (unsafe body, not runnable headless): what feeds winnerWithHidden, the not-worn
+        // reason, MatchModel's errors as statuses, and the cache's all-hidden vs unreadable label.
+        var probeText = Harness().Replace("\r\n", "\n");
+        Assert.Contains("if (excluded is null or \"all-hidden\") { withHiddenHits.Add(withHidden); withHiddenFiles.Add(w.File); }", probeText);
+        Assert.Contains("var (ready, reason) = expectedKey == null ? (false, \"not-worn\")", probeText);
+        Assert.Contains("if (matchError == \"model-ambiguous\")\n                return ProbeRefused(409, matchError,", probeText);
+        Assert.Contains("return ProbeRefused(404, \"model-not-worn\",", probeText);
+        Assert.Contains("excluded = pickCache.KnownEmpty(key) ? \"all-hidden\" : \"unreadable\"; return null;", Brush());
+
         var brush = Brush();
         var update = Member(brush, "private void UpdatePick(");
         Assert.Contains("PickModel(", update);
