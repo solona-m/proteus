@@ -587,6 +587,9 @@ public partial class CompositorService : IDisposable
         penumbra.LocalPlayerRedrawn            += OnLocalPlayerRedrawn;
         glamourer.LocalPlayerStateChanged      += OnGlamourerStateChanged;
         glamourer.LocalPlayerCustomizationChanged += OnGlamourerCustomizationChanged;
+        // Glamourer state changes Proteus did not make: the stray-carrier take-over's latch and memo count them.
+        glamourer.LocalPlayerStateChangedAny += OnGlamourerAnyChange;
+        glamourer.LocalPlayerStateFinalized += OnGlamourerFinalized;
         glamourer.LocalPlayerEquipmentChanged  += OnGlamourerEquipmentChanged;
         Plugin.Framework.Update += OnBootPoll;
         Plugin.Framework.Update += OnRedrawHoldPoll;
@@ -707,6 +710,8 @@ public partial class CompositorService : IDisposable
         penumbra.LocalPlayerRedrawn              -= OnLocalPlayerRedrawn;
         glamourer.LocalPlayerStateChanged        -= OnGlamourerStateChanged;
         glamourer.LocalPlayerCustomizationChanged -= OnGlamourerCustomizationChanged;
+        glamourer.LocalPlayerStateChangedAny -= OnGlamourerAnyChange;
+        glamourer.LocalPlayerStateFinalized -= OnGlamourerFinalized;
         glamourer.LocalPlayerEquipmentChanged   -= OnGlamourerEquipmentChanged;
         Plugin.Framework.Update -= OnBootPoll;
         Plugin.Framework.Update -= OnRedrawHoldPoll;

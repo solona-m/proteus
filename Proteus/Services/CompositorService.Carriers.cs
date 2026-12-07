@@ -12,7 +12,9 @@ public partial class CompositorService
 {
     // ── Invisible auto-glasses (opt-in) ──────────────────────────────────────────
     // Ownership is remembered, not inferred: the carrier is a real item players wear by choice, so the injected glasses
-    // are ours only when we recorded equipping them (Configuration.InjectedGlasses) and that item is still worn.
+    // are ours only when we recorded equipping them (Configuration.InjectedGlasses) and that item is still worn. The one
+    // exception is a take-over (AdoptCarrierGlassesIfOurs): while the option is on, Glamourer reporting EXACTLY the
+    // carrier's row with no record — a design or automation saved while our pair was on put it back — makes it ours.
 
     // Don't re-equip the invisible pair within this window: a recomposite before the model loads would loop inject → recomposite.
     private const int GlassesInjectCooldownMs = 5000;
@@ -128,6 +130,150 @@ public partial class CompositorService
     // Our carrier item worn with no record of equipping it; reported once per session.
     private int _unclaimedGlassesLogged;
 
+    // ── Taking over a stray carrier (a design or automation put it back) ─────────────────────────────
+    // Take-overs in a row with no foreign Glamourer change between them (see GlassesAdoptBudget).
+    private readonly GlassesAdoptBudget _glassesAdoptBudget = new();
+
+    // The last "not ours" verdict, so a sibling row on the carrier's set costs one Glamourer read, not one per redraw.
+    private readonly GlassesAdoptMemo _glassesAdoptMemo = new();
+
+    // Glamourer state changes for the local player that Proteus did not make (CarrierWrites.InOwnWrite). Interlocked only.
+    private long _glamourerForeignChanges;
+
+    // The latch line, logged once per latch.
+    private string? _glassesAdoptLatchLog;
+
+    // The removal stamp a grace-end re-check was scheduled for (once per removal). Interlocked only.
+    private long _glassesAdoptRecheckFor;
+
+    // Serialises the last step of a take-over (re-check, budget, record).
+    private readonly object _glassesAdoptLock = new();
+
+    private string GlassesAdoptKeyNow()
+        => CarrierDecisions.GlassesAdoptKey(Volatile.Read(ref _glassesRecordGeneration), _equippedMetModels,
+                                            Interlocked.Read(ref _glamourerForeignChanges));
+
+    private long? MsSinceOurGlassesRemoval()
+    {
+        long removedAt = Interlocked.Read(ref _glassesRemovedAt);
+        return removedAt == 0 ? null : unchecked(Environment.TickCount64 - removedAt);
+    }
+
+    /// <summary>
+    /// Whether a take-over of a stray carrier could be due right now — every gate before the Glamourer read: the option
+    /// on, no record, our set in the walk, outside our own removal's grace, the budget not latched, and the memo not
+    /// holding a "not ours" verdict for this state. No IPC: the idle early-out asks it.
+    /// </summary>
+    private bool AdoptionMayBeDue(InvisibleGlasses.Identity g)
+        => InvisibleGlasses.IsPreferred(g)
+           && GlassesRecord.MayAdopt(config.AutoInvisibleGlasses, _injectedGlasses, IsOurGlassesWorn(g.ModelSet),
+                                  MsSinceOurGlassesRemoval())
+           && !_glassesAdoptBudget.Exhausted(Interlocked.Read(ref _glamourerForeignChanges))
+           && _glassesAdoptMemo.ReadDue(GlassesAdoptKeyNow());
+
+    /// <summary>
+    /// Take over a carrier Proteus has no record of equipping, when Glamourer reports EXACTLY our carrier's row and the
+    /// invisible-glasses option is on: a Glamourer design or automation saved while our pair was on puts it back with
+    /// no record, and left alone it shows its real gold frames. Only sets the record; the existing host and removal
+    /// paths act on it. Never another row on the same model set. Off the framework thread (a Glamourer read).
+    /// </summary>
+    /// <returns>True when the record was set by this call.</returns>
+    private bool AdoptCarrierGlassesIfOurs(InvisibleGlasses.Identity g, string where)
+    {
+        long? since = MsSinceOurGlassesRemoval();
+        bool drawn = IsOurGlassesWorn(g.ModelSet);
+        // Refused only by our own removal's grace: the walk may be that removal's, so look again once it has ended,
+        // whether or not a shell is active (nothing else may come along to ask).
+        if (!InvisibleGlasses.IsPreferred(g)) return false;   // never the fallback row: a widely worn real item
+        if (GlassesRecord.GraceRecheckDelayMs(config.AutoInvisibleGlasses, _injectedGlasses, drawn, since) is { } delay)
+        {
+            long removedAt = Interlocked.Read(ref _glassesRemovedAt);
+            if (Interlocked.Exchange(ref _glassesAdoptRecheckFor, removedAt) != removedAt)
+                _ = Task.Delay(delay).ContinueWith(_ => RecheckGlassesAdoption(rearmed: false));
+            return false;
+        }
+
+        if (!AdoptionMayBeDue(g))
+        {
+            long foreign = Interlocked.Read(ref _glamourerForeignChanges);
+            if (GlassesRecord.MayAdopt(config.AutoInvisibleGlasses, _injectedGlasses, drawn, since)
+                && _glassesAdoptBudget.Exhausted(foreign)
+                && SecondSkinService.LogLineChanged(ref _glassesAdoptLatchLog, foreign.ToString()))
+                log.Information("[Proteus] invisible glasses: not taking the carrier over again — taken over {0} times in "
+                              + "a row with nothing else changing; leaving it alone until Glamourer's state changes",
+                    GlassesAdoptBudget.Cap);
+            return false;
+        }
+
+        string key = GlassesAdoptKeyNow();
+        // Captured before the read, checked after (see _glassesRecordGeneration).
+        var generation = Volatile.Read(ref _glassesRecordGeneration);
+        var worn = WornGlassesRow();
+        switch (GlassesRecord.EvaluateAdoption(config.AutoInvisibleGlasses, _injectedGlasses, IsOurGlassesWorn(g.ModelSet),
+                                               since, worn, g.ItemId))
+        {
+            case GlassesRecord.Adoption.Unreadable:
+                return false;   // not memoised: the next call reads again
+            case GlassesRecord.Adoption.NotOurs:
+                _glassesAdoptMemo.NoteNotOurs(key);
+                log.Debug("[Proteus] invisible glasses: e{0:D4} is worn as {1}, not our carrier item #{2} — not ours to take over",
+                    g.ModelSet, worn == 0 ? "no glasses row" : $"item #{worn}", g.ItemId);
+                return false;
+            case GlassesRecord.Adoption.Adopt:
+                break;
+            default:
+                return false;
+        }
+
+        // One take-over at a time: the composite and the redraw-hook reconcile can both get here, and two passing the
+        // generation check would each spend a budget slot and log. The record setter only saves the config.
+        lock (_glassesAdoptLock)
+        {
+            if (Volatile.Read(ref _glassesRecordGeneration) != generation || _injectedGlasses)
+            {
+                log.Debug("[Proteus] invisible glasses: the record changed while we read Glamourer's state — dropping this take-over");
+                return false;
+            }
+            if (!_glassesAdoptBudget.TryTake(Interlocked.Read(ref _glamourerForeignChanges))) return false;
+            _injectedGlasses = true;
+        }
+        log.Information("[Proteus] invisible glasses: item #{0} (e{1:D4}) is worn with no record of Proteus equipping it — "
+                      + "taking it over as our carrier (a Glamourer design or automation put it back) [{2}]",
+            g.ItemId, g.ModelSet, where);
+        return true;
+    }
+
+    /// <summary>
+    /// The grace-end look at a stray carrier (see <see cref="AdoptCarrierGlassesIfOurs"/>). Not gated on a second skin
+    /// being active, unlike <see cref="OnCarrierRetry"/>: with no shell nothing else may come along to take it off.
+    /// </summary>
+    private void RecheckGlassesAdoption(bool rearmed)
+    {
+        try
+        {
+            if (_disposed || !config.PluginEnabled)
+            {
+                log.Debug("[Proteus] glasses adoption re-check skipped — {0}", _disposed ? "disposed" : "plugin disabled");
+                return;
+            }
+            // A composite in flight runs its own reconcile first, with fresher arguments; come back once after it.
+            if (Volatile.Read(ref _compositesInFlight) > 0)
+            {
+                if (!rearmed) _ = Task.Delay(CarrierRetryRearmMs).ContinueWith(_ => RecheckGlassesAdoption(rearmed: true));
+                return;
+            }
+            ReconcileInvisibleGlasses(_lastGearWanted, _lastShellBuilt, _lastShellOnFacewear,
+                                      alreadyHosted: true, facewearWriteFailed: LastFacewearWriteFailed);
+        }
+        catch (Exception ex) { log.Debug("[Proteus] glasses adoption re-check failed: {0}", ex.Message); }
+    }
+
+    /// <summary>A Glamourer state change for the local player: counted unless Proteus made it (the take-over latch and memo).</summary>
+    private void NoteGlamourerStateChange()
+    {
+        if (!CarrierWrites.InOwnWrite) Interlocked.Increment(ref _glamourerForeignChanges);
+    }
+
     // The first "held our record" reading is worth an Information line; the rest are per-redraw noise.
     private int _glassesHoldLogged;
 
@@ -232,8 +378,9 @@ public partial class CompositorService
     private bool IsOurGlassesWorn(int ourSet) => CurrentMetSets().Contains(ourSet);
 
     /// <summary>
-    /// Whether the pair on the player's face is ours to act on: we recorded equipping it, and our carrier's model is
-    /// among the ones being drawn. Any thread, and no IPC.
+    /// Whether the pair on the player's face is ours to act on: we recorded equipping it (or took it over — see
+    /// <see cref="AdoptCarrierGlassesIfOurs"/>), and our carrier's model is among the ones being drawn. Any thread, and
+    /// no IPC.
     /// <para/>
     /// Deliberately NOT gated on the row Glamourer reports. That reading's job is to REVOKE the record — see
     /// <see cref="GlassesRecord"/>, which runs first in every reconcile and clears it the moment another item answers
@@ -251,8 +398,7 @@ public partial class CompositorService
             var bonusId = Plugin.Framework.RunOnFrameworkThread(
                 () => glamourer.GetObjectState(0)?["Bonus"]?["Glasses"]?["BonusId"]?.ToObject<ulong?>())
                 .GetAwaiter().GetResult();
-            // Glamourer packs a bonus item as (type << 48) | row id.
-            return bonusId is { } id ? id & 0x0000_FFFF_FFFF_FFFFUL : null;
+            return bonusId is { } id ? GlassesRecord.RowOfBonusId(id) : null;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -328,7 +474,9 @@ public partial class CompositorService
     /// Keep the invisible-glasses carrier in line with the current composite: equip our pair when the shell is published on
     /// the facewear slot, no facewear is worn and Penumbra already serves our model there; take ours off whenever the shell
     /// is not on it (the feature off, nothing hosted, the shell moved, or the build or its facewear write failed), since
-    /// the carrier's own model is a visible gold eyepatch. Never touches a pair we have no record of equipping. Writes only
+    /// the carrier's own model is a visible gold eyepatch. Never touches a pair we have no record of equipping, unless it
+    /// is exactly our carrier's row with the option on — then it is taken over first (<see cref="AdoptCarrierGlassesIfOurs"/>,
+    /// not in remove-only mode) and treated as ours. Writes only
     /// when the slot's occupant must change. Framework-thread game write. The rules are <see cref="CarrierDecisions.Glasses"/>.
     /// </summary>
     /// <param name="gearWanted">Gear overlays are active, so a shell is supposed to exist.</param>
@@ -347,6 +495,10 @@ public partial class CompositorService
     {
         if (InvisibleGlasses.Resolve(Plugin.DataManager, log) is not { } g) return;
 
+        // A stray carrier (a design or automation put it back) becomes ours here when it is exactly our row. Never in
+        // remove-only mode, which stays free of IPC; the full reconcile follows it in the same composite.
+        bool adopted = !removeOnly && AdoptCarrierGlassesIfOurs(g, "reconcile");
+
         // A walk taken while the character reloads (a redraw just before this composite) can miss our pair that is still
         // on: with our record standing and the shell NOT on the facewear slot, Glamourer decides whether it is on (QA:
         // the walk said "pending injection" while the gold eyepatch was being drawn, so nothing took it off).
@@ -362,12 +514,17 @@ public partial class CompositorService
         // Glamourer says another pair (or none) is worn: ours is gone, so forget it, or a pair the player puts on later
         // would be taken for it. Guarded on holding a record at all, since the state read is IPC and this runs on every
         // redraw. What the reading means is decided in GlassesRecord — see there for why a wrong clear is permanent.
-        ulong? worn = _injectedGlasses ? JudgeGlassesRecord(g) : null;
+        // Just read when it was taken over: no second Glamourer read.
+        ulong? worn = adopted ? g.ItemId : _injectedGlasses ? JudgeGlassesRecord(g) : null;
         bool glamourerSaysOurs = walkMayMissOurs && CarrierDecisions.GlassesConfirmedOurs(_injectedGlasses, worn, g.ItemId);
 
         // The live check is Penumbra IPC: never in remove-only mode, whose only outcome is a removal.
         var d = DecideGlasses(g, gearWanted, shellBuilt, hostedOnFacewear, facewearWriteFailed, liveCheck: !removeOnly,
                               glamourerSaysOurs, out var liveExpected, out var liveResolved);
+        // Taken over just now: the decision this call acts on may predate it (the shell went elsewhere because the
+        // slot was not offered), so recomposite onto the pair rather than take it off.
+        d = CarrierDecisions.GlassesAfterAdoption(d, adopted, config.AutoInvisibleGlasses, gearWanted, shellBuilt,
+                                                  _glassesChurn.Resting(Environment.TickCount64), facewearWriteFailed);
         if (removeOnly && d.Action != CarrierDecisions.GlassesAction.Remove) return;
 
         switch (d.Action)
@@ -402,6 +559,7 @@ public partial class CompositorService
                 if (!equipped) return;
                 Interlocked.Exchange(ref _lastGlassesEquipTick, Environment.TickCount64);
                 _injectedGlasses = true;
+                _glassesAdoptBudget.Reset();
                 SecondSkinService.LogLineChanged(ref _lastGlassesStopLog, null);
                 if (alreadyHosted)
                 {
@@ -427,8 +585,15 @@ public partial class CompositorService
                 if (Interlocked.Exchange(ref _unclaimedGlassesLogged, 1) == 0
                     && WornGlassesRow() == g.ItemId)
                     log.Information("[Proteus] invisible glasses: item #{0} (e{1:D4}) is worn but Proteus has no record "
-                                  + "of equipping it — leaving it alone. If you did not put it on yourself (an older "
-                                  + "build could equip it and forget), take it off manually.", g.ItemId, g.ModelSet);
+                                  + "of equipping it and is not taking it over (the invisible-glasses option is off, or "
+                                  + "it was taken over repeatedly just now) — leaving it alone.", g.ItemId, g.ModelSet);
+                break;
+
+            case CarrierDecisions.GlassesAction.Rehost:
+                log.Information("[Proteus] invisible glasses: took item #{0} (e{1:D4}) over while the shell was hosted "
+                              + "elsewhere — recompositing to host on it", g.ItemId, g.ModelSet);
+                TriggerRecomposite("invisible-glasses-adopted", force: true, skinFingerprintAuthoritative: true,
+                                   autoRedrawExempt: true);
                 break;
 
             case CarrierDecisions.GlassesAction.Remove:

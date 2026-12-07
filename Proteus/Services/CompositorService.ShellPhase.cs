@@ -249,7 +249,8 @@ public partial class CompositorService
                 invisibleGlassesSet = run.compositor.config.AutoInvisibleGlasses
                     ? InvisibleGlasses.Resolve(Plugin.DataManager, run.compositor.log)?.ModelSet : null;
                 // The chooser knows our pair only by model set, which real spectacles share: hide the set when the worn pair is
-                // not one we equipped. Our carrier item worn by the player's choice is theirs too, and is never rewritten.
+                // not ours. A stray carrier row was already taken over before the gate (AdoptStrayGlasses) while the option is
+                // on, so what is hidden here is another row on our set, or a carrier the option did not take over.
                 if (invisibleGlassesSet is int ourSet && run.compositor.IsOurGlassesWorn(ourSet)
                     && InvisibleGlasses.Resolve(Plugin.DataManager, run.compositor.log) is { } ourGlasses
                     && !run.compositor.OurGlassesAreOn(ourGlasses))

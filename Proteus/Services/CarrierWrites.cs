@@ -30,7 +30,27 @@ internal static class CarrierWrites
     /// <returns>What the write returned, or false when it was refused — which every caller already reads as
     /// "did not happen", so no record of equipping is kept either.</returns>
     internal static bool Guarded(Func<Func<bool>, bool> onFramework, Func<bool> goneAway, Func<bool> write)
-        => onFramework(() => !goneAway() && write());
+        => onFramework(() => !goneAway() && AsOwnWrite(write));
+
+    /// <summary>How many of Proteus's own Glamourer writes are running on this thread.</summary>
+    [ThreadStatic] private static int ownWriteDepth;
+
+    /// <summary>
+    /// A Glamourer write Proteus itself is making is running on this thread. Glamourer raises its state-change events
+    /// synchronously inside the call, on the writing thread, so a handler that reads this tells Proteus's own writes
+    /// (carriers, in-place reloads) from a design, automation or the player — which is what the stray-carrier
+    /// take-over latch counts (<see cref="GlassesAdoptBudget"/>). Not only carrier writes: every Glamourer write
+    /// Proteus makes goes through <see cref="AsOwnWrite{T}"/>.
+    /// </summary>
+    internal static bool InOwnWrite => ownWriteDepth > 0;
+
+    /// <summary>Run <paramref name="write"/> marked as Proteus's own Glamourer write (<see cref="InOwnWrite"/>).</summary>
+    internal static T AsOwnWrite<T>(Func<T> write)
+    {
+        ownWriteDepth++;
+        try { return write(); }
+        finally { ownWriteDepth--; }
+    }
 
     internal enum EquipResult { Written, Failed, Gone, SlotHeld }
 
@@ -48,7 +68,7 @@ internal static class CarrierWrites
         {
             if (goneAway()) return new EquipOutcome(EquipResult.Gone);
             if (slotHeldKey() is { } key) return new EquipOutcome(EquipResult.SlotHeld, key);
-            return new EquipOutcome(write() ? EquipResult.Written : EquipResult.Failed);
+            return new EquipOutcome(AsOwnWrite(write) ? EquipResult.Written : EquipResult.Failed);
         });
 
     /// <summary>

@@ -3299,9 +3299,9 @@
     "message": "Host on invisible glasses (keep rings free)",
     "description": "Checkbox in Settings > Hosting."
   },
-  "Settings.Hosting.InvisibleGlasses.Tip": {
-    "message": "When on and you have no glasses equipped, Proteus has Glamourer equip an\ninvisible glasses item so the second skin rides the facewear slot instead of a\nring. This writes a (hidden) bonus item to your Glamourer state; it's removed\nwhen you disable Proteus, equip real glasses, or turn this off.",
-    "description": "Tooltip. \"second skin\" is a Proteus concept: an extra garment-like layer over the body. Contains deliberate line breaks - keep the same number, moving them where your language needs."
+  "Settings.Hosting.InvisibleGlasses.Tip.Fmt": {
+    "message": "When on and you have no glasses equipped, Proteus has Glamourer equip an\ninvisible glasses item so the second skin rides the facewear slot instead of a\nring. This writes a (hidden) bonus item to your Glamourer state; it's removed\nwhen you disable Proteus, equip real glasses, or turn this off.\nWhile this is on, Proteus treats a worn {0} as its own: it carries the\nsecond skin on it or takes it off. To wear that eyepatch yourself, turn this\noff and put it back on.",
+    "description": "Tooltip. {0} is the game's own name for the carrier item (Gold Eyepatch (Right)) in the client's language - keep it. \"second skin\" is a Proteus concept: an extra garment-like layer over the body. Contains deliberate line breaks - keep the same number, moving them where your language needs."
   },
   "Settings.Hosting.RestoreAccessory.Btn": {
     "message": "Restore changed accessory",

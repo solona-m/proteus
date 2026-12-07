@@ -263,7 +263,8 @@ internal sealed class SettingsTab
             compositor.TriggerRecomposite("auto-glasses-toggle");
         }
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip(s.InvisibleGlassesTip);
+            ImGui.SetTooltip(string.Format(s.InvisibleGlassesTipFmt,
+                InvisibleGlasses.CarrierName(Plugin.DataManager, Plugin.Log)));
 
         // An in-place reload can't reload the hosting ring/bracelet's .mdl, so this forces a full redraw to restore its original model.
         if (ImGui.Button(s.RestoreAccessory))

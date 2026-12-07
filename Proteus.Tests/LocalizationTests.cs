@@ -2238,4 +2238,52 @@ public sealed partial class LocalizationTests
         Assert.Contains(sizes, text);
         Assert.Contains(rename, text);
     }
+
+    /// <summary>The invisible-glasses tooltip names the carrier (the client's own name, {0}) and says it is taken over.</summary>
+    [Theory]
+    [MemberData(nameof(AllLocales))]
+    [Trait("Plan", "AC-glasses-adopt-carrier-5")]
+    public void InvisibleGlasses_tip_names_the_carrier_in_every_language(string lang) // [AC-glasses-adopt-carrier-5]
+    {
+        var entries = Load(lang);
+        Assert.False(entries.ContainsKey("Settings.Hosting.InvisibleGlasses.Tip"), $"[{lang}] the old key is gone");
+        Assert.True(entries.TryGetValue("Settings.Hosting.InvisibleGlasses.Tip.Fmt", out var tip), $"[{lang}] no .Tip.Fmt");
+        Assert.Single(Regex.Matches(tip!.Message, @"\{0\}"));
+        if (lang == Source) Assert.Contains("turn this", tip.Message);
+        else Assert.NotEqual(Load(Source)["Settings.Hosting.InvisibleGlasses.Tip.Fmt"].Message, tip.Message);
+    }
+
+    /// <summary>The tooltip is formatted on every hovered frame: a stray brace in any translation would throw there.</summary>
+    [Theory]
+    [MemberData(nameof(AllLocales))]
+    [Trait("Plan", "AC-glasses-adopt-carrier-5")]
+    [Trait("Plan", "EDGE-glasses-adopt-carrier-24")]
+    public void InvisibleGlasses_tip_formats_in_every_language(string lang) // [AC-glasses-adopt-carrier-5] [EDGE-glasses-adopt-carrier-24]
+    {
+        var msg = Load(lang)["Settings.Hosting.InvisibleGlasses.Tip.Fmt"].Message;
+        Assert.Contains("xX-carrier-Xx", string.Format(msg, "xX-carrier-Xx"));
+    }
+
+    /// <summary>The tooltip is formatted with the carrier's name, and the English README keeps its promise true.</summary>
+    [Fact]
+    [Trait("Plan", "AC-glasses-adopt-carrier-5")]
+    public void InvisibleGlasses_tip_is_formatted_and_the_readme_names_the_exception() // [AC-glasses-adopt-carrier-5]
+    {
+        var settings = System.IO.File.ReadAllText(System.IO.Path.Combine(
+            System.IO.Path.GetDirectoryName(ReadmePath())!, "Proteus", "Gui", "SettingsTab.cs"));
+        Assert.Contains("string.Format(s.InvisibleGlassesTipFmt,", settings);
+        Assert.Contains("InvisibleGlasses.CarrierName(Plugin.DataManager, Plugin.Log)", settings);
+
+        var lines = ReadmeText(Source).Split('\n');
+        Assert.Contains("Gold Eyepatch (Right)", lines.Single(l => l.StartsWith("- **Wear mods without giving up a gear slot.**", StringComparison.Ordinal)));
+        Assert.Contains("Gold Eyepatch (Right)", lines.Single(l => l.StartsWith("| Host on invisible glasses |", StringComparison.Ordinal)));
+    }
+
+    private static string ReadmePath()
+    {
+        var dir = new System.IO.DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "proteus.slnx"))) dir = dir.Parent;
+        Assert.True(dir != null, $"Could not find proteus.slnx above {AppContext.BaseDirectory}.");
+        return System.IO.Path.Combine(dir!.FullName, "README.md");
+    }
 }
