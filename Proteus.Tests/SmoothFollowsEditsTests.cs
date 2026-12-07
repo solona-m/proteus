@@ -701,7 +701,9 @@ public class SmoothFollowsEditsTests : IDisposable
         Assert.Equal(0, lookups);
 
         var brush = Source("Gui/LiveBrush.cs");
-        Assert.Contains("smoothedCopies.Check(name, LiveCharacter.FilePath(name)", Method(brush, "private bool EnsureTarget("));
+        Assert.Contains("if (!IsTargetModel(name)) continue;", Method(brush, "private bool EnsureTarget("));
+        var isTarget = brush[brush.IndexOf("private bool IsTargetModel(", StringComparison.Ordinal)..];
+        Assert.Contains("smoothedCopies.Check(name, LiveCharacter.FilePath(name)", isTarget[..isTarget.IndexOf(");", StringComparison.Ordinal)]);
         Assert.Contains("liveBrush.ManagedModelSource = compositor.GetManagedModelSource", Source("Gui/PartsPanel.cs"));
     }
 
