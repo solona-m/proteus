@@ -30,7 +30,7 @@ internal static class HarnessStudio
             return (null, $"unknown query field {unknown}; give x and y, or model[, attribute][, index]");
         bool hasX = query.ContainsKey("x"), hasY = query.ContainsKey("y");
         bool modelForm = query.ContainsKey("model") || query.ContainsKey("attribute") || query.ContainsKey("index");
-        if ((hasX || hasY) && modelForm) return (null, "give x and y, or model — not both");
+        if ((hasX || hasY) && modelForm) return (null, "give x and y, or model[, attribute][, index] — not both");
         if (hasX || hasY)
         {
             if (!hasX || !hasY) return (null, "x and y go together");
@@ -38,7 +38,7 @@ internal static class HarnessStudio
             var style = System.Globalization.NumberStyles.Float;
             if (!float.TryParse(query["x"], style, inv, out var x) || !float.TryParse(query["y"], style, inv, out var y)
                 || !float.IsFinite(x) || !float.IsFinite(y) || x < 0 || y < 0)
-                return (null, "x and y must be finite pixel positions in the game's viewport, top-left origin");
+                return (null, "x and y must be numbers, 0 or more, inside the game's viewport (pixels, top-left origin)");
             return (new StudioPickProbeRequest(new Vector2(x, y), null, null, null), null);
         }
         string? model = query.TryGetValue("model", out var m) && m.Length > 0 ? m : null;
@@ -51,7 +51,7 @@ internal static class HarnessStudio
         if (query.TryGetValue("index", out var it))
         {
             if (!int.TryParse(it, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var i))
-                return (null, "index must be a whole number, 0 or more");
+                return (null, $"index must be a whole number from 0 to {int.MaxValue}");
             index = i;
         }
         return (new StudioPickProbeRequest(null, model, attribute, index), null);
