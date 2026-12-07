@@ -5,9 +5,10 @@ namespace Proteus.Tests;
 
 /// <summary>
 /// The record of having equipped the invisible-glasses carrier decides two things at once: whether the shell may
-/// host on that pair, and whether Proteus may ever take it off again. Nothing re-adopts a carrier, so a record
-/// dropped while the pair is still worn is not recoverable — the player is left wearing a Gold Eyepatch that
-/// Proteus will neither hide nor remove, and has to clear the slot in Glamourer by hand.
+/// host on that pair, and whether Proteus may ever take it off again. Only the exact carrier row is ever taken back
+/// over, and only while the invisible-glasses option is on (<see cref="GlassesAdoptionTests"/>); with it off, a record
+/// dropped while the pair is still worn is not recoverable — the player is left wearing a Gold Eyepatch that Proteus
+/// will neither hide nor remove, and has to clear the slot in Glamourer by hand.
 /// </summary>
 public sealed class GlassesRecordTests
 {
@@ -63,8 +64,9 @@ public sealed class GlassesRecordTests
     /// Keep and Hold preserve the record, which is what <c>CompositorService.OurGlassesAreOn</c> removes on, and
     /// ForgetAndRelease hands the slot back deliberately and recomposites off it.
     /// <para/>
-    /// Dropping it any other way is unrecoverable: nothing re-adopts a carrier, so the pair stays on the player's
-    /// face, unhidden because the shell moves to another host and unremoved because there is no record to remove on.
+    /// Dropping it any other way is unrecoverable with the option off (only the exact carrier row is taken back over,
+    /// and only while it is on), so the pair stays on the player's face, unhidden because the shell moves to another
+    /// host and unremoved because there is no record to remove on.
     /// </summary>
     [Theory]
     [InlineData(null)]

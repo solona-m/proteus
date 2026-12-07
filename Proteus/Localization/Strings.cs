@@ -1774,11 +1774,15 @@ public sealed class SettingsStrings
     public readonly string InvisibleGlasses = ProteusLoc.Localize(
         "Settings.Hosting.InvisibleGlasses.Label", "Host on invisible glasses (keep rings free)") + "###invisibleGlasses";
 
-    public readonly string InvisibleGlassesTip = ProteusLoc.Localize("Settings.Hosting.InvisibleGlasses.Tip",
+    /// <summary>{0} = the carrier item's name as the client shows it (<see cref="Services.InvisibleGlasses.CarrierName"/>).</summary>
+    public readonly string InvisibleGlassesTipFmt = ProteusLoc.Localize("Settings.Hosting.InvisibleGlasses.Tip.Fmt",
         "When on and you have no glasses equipped, Proteus has Glamourer equip an\n" +
         "invisible glasses item so the second skin rides the facewear slot instead of a\n" +
         "ring. This writes a (hidden) bonus item to your Glamourer state; it's removed\n" +
-        "when you disable Proteus, equip real glasses, or turn this off.");
+        "when you disable Proteus, equip real glasses, or turn this off.\n" +
+        "While this is on, Proteus treats a worn {0} as its own: it carries the\n" +
+        "second skin on it or takes it off. To wear that eyepatch yourself, turn this\n" +
+        "off and put it back on.");
 
     public readonly string RestoreAccessory =
         ProteusLoc.Localize("Settings.Hosting.RestoreAccessory.Btn", "Restore changed accessory") + "###restoreAccessory";

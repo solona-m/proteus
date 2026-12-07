@@ -529,7 +529,8 @@ public partial class CompositorService
         bool withdrawing = _secondSkinActive || _lastSkinMaterialRedirects.Count > 0 || _lastHeadRedirects.Count > 0;
         if (!RedrawHold.IdleNothingToDo(RefreshBurstReasonsSnapshot(), forced, IsEmptyOutputDrawn(),
                 holdsCarrierRecord: _injectedCarrierSlots.Count > 0 || _injectedGlasses, withdrawing,
-                anyOverlayEnabled: () => discovery.DiscoverEnabled().Count > 0))
+                anyOverlayEnabled: () => discovery.DiscoverEnabled().Count > 0,
+                adoptableCarrier: InvisibleGlasses.Resolve(Plugin.DataManager, log) is { } g && AdoptionMayBeDue(g)))
             return false;
         var tl = ClaimRefresh();
         log.Debug("[Proteus] Recomposite not needed: no enabled mods and the empty output is already drawn ({0})", tl.Reasons);

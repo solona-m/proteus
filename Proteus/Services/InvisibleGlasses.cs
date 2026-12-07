@@ -9,7 +9,9 @@ namespace Proteus.Services;
 /// and the redirect needs its model set. Every row is a real item a player can wear, and while hosted the carrier's
 /// model is replaced, so a player's own pair of the same item vanishes: the carrier is an obscure pair,
 /// <see cref="PreferredModelSet"/>-<see cref="PreferredVariant"/>, not the lowest row (Oval Spectacles, widely worn).
-/// The choice is stable across sessions (needed to detect and clean up our own injection).
+/// The choice is stable across sessions (needed to detect and clean up our own injection). While the invisible-glasses
+/// option is on, a worn carrier item is taken over as Proteus's own — hosted on or taken off — even when Proteus did not
+/// equip it (a Glamourer design or automation saved with our pair puts it back); the option's tooltip says so.
 /// </summary>
 public static class InvisibleGlasses
 {
@@ -23,8 +25,12 @@ public static class InvisibleGlasses
     /// chara/equipment/e{set}/material/v{Variant}/.</param>
     public readonly record struct Identity(ulong ItemId, int ModelSet, int Variant);
 
+    /// <summary>The carrier's English name, for the tooltip when the client's sheet cannot be read.</summary>
+    public const string PreferredName = "Gold Eyepatch (Right)";
+
     private static readonly object Gate = new();
     private static Identity? cached;
+    private static string? cachedName;
     private static System.Collections.Generic.HashSet<int>? cachedSets;
     private static bool warned;
 
@@ -103,6 +109,33 @@ public static class InvisibleGlasses
             }
         }
     }
+
+    /// <summary>
+    /// The carrier's name as the game client shows it (its language), for the option's tooltip; the English
+    /// <see cref="PreferredName"/> when the sheet cannot be read. Cached once read.
+    /// </summary>
+    public static string CarrierName(IDataManager data, IPluginLog log)
+    {
+        if (Resolve(data, log) is not { } g) return PreferredName;
+        lock (Gate)
+        {
+            if (cachedName != null) return cachedName;
+            string? sheetName = null;
+            try
+            {
+                if (data.GetExcelSheet<Glasses>()?.GetRowOrDefault((uint)g.ItemId) is { } row)
+                    sheetName = row.Name.ExtractText();
+            }
+            catch { /* the fallback below */ }
+            var name = CarrierNameOr(sheetName);
+            if (!string.IsNullOrWhiteSpace(sheetName)) cachedName = name;
+            return name;
+        }
+    }
+
+    /// <summary>The sheet's name, or <see cref="PreferredName"/> when it is missing or blank.</summary>
+    internal static string CarrierNameOr(string? sheetName)
+        => string.IsNullOrWhiteSpace(sheetName) ? PreferredName : sheetName.Trim();
 
     private static void WarnOnce(IPluginLog log, string reason)
     {

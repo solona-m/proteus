@@ -3299,8 +3299,8 @@
     "message": "투명 안경에 얹기 (반지를 비워 둠)",
     "description": ""
   },
-  "Settings.Hosting.InvisibleGlasses.Tip": {
-    "message": "이 설정이 켜져 있고 안경을 착용하지 않은 경우, Proteus는 Glamourer로 하여금\n투명 안경 아이템을 착용시켜 세컨드 스킨이 반지 대신 얼굴 장식 칸에 얹히도록\n합니다. 이는 Glamourer 상태에 (숨겨진) 보너스 아이템을 기록하며, Proteus를\n비활성화하거나 실제 안경을 착용하거나 이 설정을 끄면 제거됩니다.",
+  "Settings.Hosting.InvisibleGlasses.Tip.Fmt": {
+    "message": "이 설정이 켜져 있고 안경을 착용하지 않은 경우, Proteus는 Glamourer로 하여금\n투명 안경 아이템을 착용시켜 세컨드 스킨이 반지 대신 얼굴 장식 칸에 얹히도록\n합니다. 이는 Glamourer 상태에 (숨겨진) 보너스 아이템을 기록하며, Proteus를\n비활성화하거나 실제 안경을 착용하거나 이 설정을 끄면 제거됩니다.\n이 설정이 켜져 있는 동안 착용한 {0}은(는) Proteus의 것으로 취급되어 세컨드\n스킨을 얹거나 벗겨집니다. 그 안대를 직접 착용하려면 이 설정을 끈 뒤\n다시 착용하세요.",
     "description": ""
   },
   "Settings.Hosting.RestoreAccessory.Btn": {

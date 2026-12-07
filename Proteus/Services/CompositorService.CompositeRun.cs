@@ -149,6 +149,8 @@ public partial class CompositorService
         internal bool facewearWriteFailed;
         // GlassesChurn.Resting, read ONCE per run: the fingerprint and ShellPhase's chooser offer must agree.
         internal bool glassesResting;
+        // This run took a stray carrier over (AdoptStrayGlasses): never skipped as "inputs unchanged", which cannot see ownership.
+        private bool adoptedThisRun;
         /// <summary>Per carrier slot, whether a real piece is held there (read once at the gate); null when no host is wanted.</summary>
         internal IReadOnlyDictionary<string, bool?>? accessoryHeld;
         internal IReadOnlySet<string>? accessoryUnseenHeld;
@@ -190,6 +192,7 @@ public partial class CompositorService
                 SortStacks();
                 if (!PrimeBases()) return;
                 SetupMark("prime");
+                AdoptStrayGlasses();
                 if (!GateUnchanged()) return;
                 GateSkinReuse();
                 InheritMaskColorsets();
@@ -989,6 +992,15 @@ public partial class CompositorService
             return true;
         }
 
+        /// <summary>
+        /// Take over a stray invisible-glasses carrier (a design or automation put it back) before the gate, so the
+        /// fingerprint's equip signature and the host chooser both see it as ours and the chooser REPLACEs it this run.
+        /// Its own step: the gate below mutates nothing persistent.
+        /// </summary>
+        private void AdoptStrayGlasses()
+            => adoptedThisRun = InvisibleGlasses.Resolve(Plugin.DataManager, compositor.log) is { } g
+                                && compositor.AdoptCarrierGlassesIfOurs(g, "composite");
+
         private bool GateUnchanged()
         {
             // ── Unchanged-inputs gate ────────────────────────────────────────
@@ -1018,7 +1030,9 @@ public partial class CompositorService
             // or by a Glamourer design): asked last, only when everything else says skip, and only of watched mods.
             string shapesWhy = "";
             bool shapesMoved = false;
-            if (SkipUnchanged(force, Volatile.Read(ref compositor._forcePending) != 0, compositor._shellOutputIncomplete,
+            // A run that took a carrier over is never skipped: the fingerprint cannot see ownership, and the skip path's
+            // reconcile would act on the decision made while the pair was unowned.
+            if (SkipUnchanged(force || adoptedThisRun, Volatile.Read(ref compositor._forcePending) != 0, compositor._shellOutputIncomplete,
                     compositor._lastCompositeFingerprint, fingerprint,
                     () => shapesMoved = ShellBodyAtr.Moved(compositor._lastBodyAtrUses, null,
                                                            compositor.secondSkin.PlayerModSettings, out shapesWhy, out var t)

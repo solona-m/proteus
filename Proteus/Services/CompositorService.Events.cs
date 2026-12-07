@@ -779,6 +779,13 @@ public partial class CompositorService
         TriggerRecomposite("glamourer-equip", force: false);
     }
 
+    // Every local-player Glamourer state change, before the bridge's echo filtering: counted unless Proteus made it.
+    // One Interlocked increment, safe on whatever thread Glamourer raises it.
+    private void OnGlamourerAnyChange(Glamourer.Api.Enums.StateChangeType _) => NoteGlamourerStateChange();
+
+    // A change that may report only on finalization (a design apply's close) is counted too.
+    private void OnGlamourerFinalized(Glamourer.Api.Enums.StateFinalizationType _) => NoteGlamourerStateChange();
+
     private void OnGlamourerCustomizationChanged()
     {
         if (!config.PluginEnabled) return;

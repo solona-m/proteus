@@ -3299,8 +3299,8 @@
     "message": "寄载于隐形眼镜（保持戒指空闲）",
     "description": ""
   },
-  "Settings.Hosting.InvisibleGlasses.Tip": {
-    "message": "开启后，若你没有装备眼镜，Proteus 会让 Glamourer 装备一件隐形眼镜物品，\n使第二层皮肤占用脸部装饰栏位而非戒指。这会向你的 Glamourer 状态写入一件\n（隐藏的）附加物品；当你禁用 Proteus、装备真正的眼镜或关闭此项时会被移除。",
+  "Settings.Hosting.InvisibleGlasses.Tip.Fmt": {
+    "message": "开启后，若你没有装备眼镜，Proteus 会让 Glamourer 装备一件隐形眼镜物品，\n使第二层皮肤占用脸部装饰栏位而非戒指。这会向你的 Glamourer 状态写入一件\n（隐藏的）附加物品；当你禁用 Proteus、装备真正的眼镜或关闭此项时会被移除。\n开启期间，Proteus 会把佩戴中的{0}视为自己的：在其上承载第二层皮肤，\n或将其摘下。若要自己佩戴这只眼罩，请关闭此项后重新戴上。",
     "description": ""
   },
   "Settings.Hosting.RestoreAccessory.Btn": {

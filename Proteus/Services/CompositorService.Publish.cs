@@ -318,7 +318,8 @@ public partial class CompositorService
         Interlocked.Exchange(ref _lastOwnReapplyTick, Environment.TickCount64);
         // Counted, but at Debug: the brush reloads once per stroke.
         log.Debug("{0}", redrawLedger.Reloaded("live brush"));
-        return glamourer.ReapplyPlayerState();
+        // Our own write: its state-change events must not count as foreign (the stray-carrier take-over latch).
+        return CarrierWrites.AsOwnWrite(glamourer.ReapplyPlayerState);
     }
 
     /// <summary>
@@ -391,7 +392,8 @@ public partial class CompositorService
             bool reapplied;
             try
             {
-                reapplied = Plugin.Framework.RunOnFrameworkThread(glamourer.ReapplyPlayerState)
+                // Marked as our own inside the framework lambda: Glamourer raises its events on that thread, during the call.
+                reapplied = Plugin.Framework.RunOnFrameworkThread(() => CarrierWrites.AsOwnWrite(glamourer.ReapplyPlayerState))
                     .GetAwaiter().GetResult();
             }
             catch (Exception ex)
