@@ -218,11 +218,15 @@ public static partial class SecondSkinWriter
     /// Is this submesh switched off by the pack's toggles? A submesh draws only when every attribute it names
     /// is on; an untagged submesh (mask 0) always draws.
     /// </summary>
-    private static bool IsHidden(Source src, uint mask, IReadOnlySet<string> hidden)
+    private static bool IsHidden(Source src, uint mask, IReadOnlySet<string> hidden) => IsHidden(src.AttrNames, mask, hidden);
+
+    /// <summary>The same rule by a model's attribute names, bit <c>i</c> of <paramref name="mask"/> naming
+    /// <c>attrNames[i]</c> — for readers that hold the names but not a parsed <see cref="Source"/>.</summary>
+    internal static bool IsHidden(IReadOnlyList<string> attrNames, uint mask, IReadOnlySet<string> hidden)
     {
         if (mask == 0) return false;
-        for (int bit = 0; bit < 32 && bit < src.AttrNames.Length; bit++)
-            if ((mask & (1u << bit)) != 0 && hidden.Contains(src.AttrNames[bit]))
+        for (int bit = 0; bit < 32 && bit < attrNames.Count; bit++)
+            if ((mask & (1u << bit)) != 0 && hidden.Contains(attrNames[bit]))
                 return true;
         return false;
     }

@@ -73,7 +73,24 @@ public sealed unsafe class LiveBrush(IObjectTable objects, IDataManager data, Pe
 
     // ── the target garment, rebuilt when it or its enabled shapes change ──
     private string? meshKey;
-    private SkinnedMesh? mesh;
+
+    /// <summary>The target as read, with each triangle's submesh attribute mask and the names the masks index — one
+    /// value, assigned whole, so the masks always belong to the mesh they are applied to.</summary>
+    private sealed record TargetRead(SkinnedMesh? Mesh, uint[] Masks, string[] AttrNames)
+    {
+        internal static readonly TargetRead Empty = new(null, [], []);
+    }
+
+    private TargetRead target = TargetRead.Empty;
+    private SkinnedMesh? mesh => target.Mesh;
+
+    /// <summary>
+    /// The target's triangles the game is hiding right now (an attribute switched off — not an IMC variant, which is
+    /// what Toggle Parts turns off and must still be clickable back on): see-through to the target's hit tests, so a
+    /// click on them is no hit and falls through to picking what is drawn behind. Empty, or one flag per triangle.
+    /// </summary>
+    private bool[] hiddenTriangle = [];
+    private readonly SeeThroughMemo seeThrough = new();
     private bool[] skinTriangle = [];
     private int[] spareBase = [];
 
@@ -83,7 +100,7 @@ public sealed unsafe class LiveBrush(IObjectTable objects, IDataManager data, Pe
     private Vector3[] world = [];
 
     // ── pick mode: every worn model from a mod ──
-    private readonly Dictionary<string, (SkinnedMesh Mesh, bool[] Skin)> pickMeshes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly PickMeshCache pickCache = new();
     private Vector3[] pickWorld = [];
 
     public Vector3? Cursor { get; private set; }
@@ -379,7 +396,7 @@ public sealed unsafe class LiveBrush(IObjectTable objects, IDataManager data, Pe
 
         var io = ImGui.GetIO();
         var hit = hideLocked ? MouseHitPastLocked(projection, m, out bool overUi)
-                             : MouseHit(projection, world, m.Triangles, skinMoves ? [] : skinTriangle, out overUi);
+                             : MouseHit(projection, world, m.Triangles, hiddenTriangle, skinMoves ? [] : skinTriangle, out overUi);
 
         // Picking a part instead of painting: every click under Toggle Parts, and a Shift-click under a brush (a lock).
         bool locking = lockClicked != null && (pickParts || io.KeyShift);
@@ -476,7 +493,7 @@ public sealed unsafe class LiveBrush(IObjectTable objects, IDataManager data, Pe
         // rather than being stopped by it. Picking a part looks through locked parts too, which the preview no longer
         // draws (PartsPanel.HiddenOnCharacter), but skin still stops it, as it does the brushes — unless "Move skin too" lets skin be picked.
         var hit = polygonClicked != null && polygonPickable is { } pickable
-            ? MouseHit(projection, world, m.Triangles,
+            ? MouseHit(projection, world, m.Triangles, hiddenTriangle,
                        t => !SkinBlocks(t) && pickable(PolygonOf(m, t)), out bool overUi)
             : MouseHitPastLocked(projection, m, out overUi);
 
@@ -602,9 +619,14 @@ public sealed unsafe class LiveBrush(IObjectTable objects, IDataManager data, Pe
             if (key != meshKey)
             {
                 meshKey = key;
-                mesh = ModelSkinReader.Read(targetBytes!, shapes, LiveCharacter.GamePathOf(penumbra, name) ?? name);
-                if (mesh != null) Prepare(mesh);
+                var read = ModelSkinReader.Read(targetBytes!, shapes, LiveCharacter.GamePathOf(penumbra, name) ?? name,
+                                                null, out var masks, out var names);
+                target = new TargetRead(read, masks, names);
+                if (read != null) Prepare(read);
             }
+            // What the game hides of it right now, read every frame: an Atr switch can flip without the mesh changing.
+            hiddenTriangle = seeThrough.Get(target, target.Masks, target.AttrNames,
+                                            HiddenAttributes(model, handle, includeVariants: false));
             if (mesh == null) { Problem = Strings.Parts.LiveUnreadable; return false; }
             if (volume!.Positions().Length != mesh.VertexCount * 3) { Problem = Strings.Parts.LiveUnreadable; return false; }
             return true;
@@ -690,12 +712,72 @@ public sealed unsafe class LiveBrush(IObjectTable objects, IDataManager data, Pe
         if (key != meshKey)
         {
             meshKey = key;
-            mesh = ModelSkinReader.Read(targetBytes!, null, graftedGamePath);
-            if (mesh != null) Prepare(mesh);
+            var read = ModelSkinReader.Read(targetBytes!, null, graftedGamePath);
+            target = new TargetRead(read, [], []);
+            if (read != null) Prepare(read);
         }
+        // No drawn model, so no live switches to honour.
+        hiddenTriangle = [];
         if (mesh == null) { Problem = Strings.Parts.LiveUnreadable; return false; }
         if (volume!.Positions().Length != mesh.VertexCount * 3) { Problem = Strings.Parts.LiveUnreadable; return false; }
         return true;
+    }
+
+    /// <summary>
+    /// The attributes the game has switched off on this model — read as <c>BodyShapeReader.ReadEnabledShapes</c> reads
+    /// them, without its variants-only filter: every one leaves its parts undrawn.
+    /// </summary>
+    private static HashSet<string> HiddenAttributes(Model* model, ModelResourceHandle* handle, bool includeVariants)
+    {
+        uint attrMask = model->EnabledAttributeIndexMask;
+        var pairs = new List<(string, int)>();
+        foreach (var kv in handle->Attributes)
+            pairs.Add((kv.Item1.ToString(), kv.Item2));
+        return ModelSkinReader.HiddenAttributes(attrMask, pairs, includeVariants);
+    }
+
+    /// <summary>
+    /// <see cref="ModelSkinReader.HiddenTriangles"/> for the target, rebuilt only when the target is read anew or the game's hidden set
+    /// changes — the brush asks every frame. The flags are empty, or exactly one per triangle of the read they came with.
+    /// </summary>
+    internal sealed class SeeThroughMemo
+    {
+        private object? read;
+        private string? key;
+        private bool[] flags = [];
+
+        internal bool[] Get(object targetRead, uint[] triangleMasks, IReadOnlyList<string> attributeNames, IReadOnlySet<string> hidden)
+        {
+            var k = string.Join("|", hidden.Order(StringComparer.Ordinal));
+            if (ReferenceEquals(read, targetRead) && key == k) return flags;
+            read = targetRead;
+            key = k;
+            return flags = ModelSkinReader.HiddenTriangles(triangleMasks, attributeNames, hidden);
+        }
+    }
+
+    /// <summary>
+    /// Pick meshes by model file, enabled shapes and hidden attributes. A model the hidden switches empty entirely is
+    /// remembered as nothing to pick, so it is not read from disk every frame; one that cannot be read at all, or whose
+    /// file is not there this moment (mid-rewrite), is not remembered and is tried again next frame.
+    /// </summary>
+    internal sealed class PickMeshCache
+    {
+        private readonly Dictionary<string, (SkinnedMesh Mesh, bool[] Skin)?> entries = new(StringComparer.OrdinalIgnoreCase);
+
+        internal static string Key(string pathKey, IEnumerable<string> shapes, IEnumerable<string> hidden)
+            => pathKey + "|" + string.Join(",", shapes) + "|" + string.Join(",", hidden.Order(StringComparer.Ordinal));
+
+        internal (SkinnedMesh Mesh, bool[] Skin)? Get(string key, Func<byte[]?> bytes,
+                                                     Func<byte[], IReadOnlySet<string>?, SkinnedMesh?> read,
+                                                     IReadOnlySet<string> hidden)
+        {
+            if (entries.TryGetValue(key, out var known)) return known;
+            if (bytes() is not { } b) return null;
+            if (read(b, hidden) is { } m) return entries[key] = (m, SkinTriangles(m));
+            if (hidden.Count > 0 && read(b, null) != null) entries[key] = null;
+            return null;
+        }
     }
 
     private static HashSet<string> EnabledShapes(Model* model, ModelResourceHandle* handle)
@@ -752,24 +834,41 @@ public sealed unsafe class LiveBrush(IObjectTable objects, IDataManager data, Pe
     /// The garment under the mouse, or null. Skin still stops the ray — cloth behind an arm is not under the
     /// mouse — but a skin hit is no hit.
     /// </summary>
-    private static LiveMeshHit? MouseHit(ScreenProjection projection, Vector3[] posed, int[] triangles, bool[] skin,
-                                         out bool overUi)
+    /// <param name="hiddenInGame">Triangles the game is not drawing, see-through like nothing were there: the target's
+    /// <see cref="hiddenTriangle"/>, or empty for a mesh already read without them (the pick's).</param>
+    private static LiveMeshHit? MouseHit(ScreenProjection projection, Vector3[] posed, int[] triangles, bool[] hiddenInGame,
+                                         bool[] skin, out bool overUi)
     {
         overUi = ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow);
         var mouse = ImGui.GetIO().MousePos - ImGui.GetMainViewport().Pos;
         if (!ScreenProjection.TryScreenRay(mouse, out var origin, out var dir)) return null;
-        var hit = LiveMeshPicker.Raycast(posed, triangles, origin, dir);
-        return hit is { } h && h.Triangle < skin.Length && skin[h.Triangle] ? null : hit;
+        return SeeThroughRaycast(posed, triangles, origin, dir, hiddenInGame, null, skin);
     }
 
-    /// <summary>The nearest triangle under the mouse that <paramref name="accept"/> takes; the rest are see-through.</summary>
-    private static LiveMeshHit? MouseHit(ScreenProjection projection, Vector3[] posed, int[] triangles,
+    /// <summary>The nearest triangle under the mouse that <paramref name="accept"/> takes; the rest are see-through,
+    /// as are <paramref name="hiddenInGame"/>'s.</summary>
+    private static LiveMeshHit? MouseHit(ScreenProjection projection, Vector3[] posed, int[] triangles, bool[] hiddenInGame,
                                          Func<int, bool> accept, out bool overUi)
     {
         overUi = ImGui.IsWindowHovered(ImGuiHoveredFlags.AnyWindow);
         var mouse = ImGui.GetIO().MousePos - ImGui.GetMainViewport().Pos;
         if (!ScreenProjection.TryScreenRay(mouse, out var origin, out var dir)) return null;
-        return LiveMeshPicker.Raycast(posed, triangles, origin, dir, accept);
+        return SeeThroughRaycast(posed, triangles, origin, dir, hiddenInGame, accept, null);
+    }
+
+    /// <summary>
+    /// The nearest triangle the ray meets that is drawn (not flagged in <paramref name="hiddenInGame"/>) and that
+    /// <paramref name="accept"/> takes — the rest do not block the ray — and then no hit at all when that triangle is
+    /// flagged in <paramref name="noHitIfFirst"/> (skin stops the ray but is no hit).
+    /// </summary>
+    internal static LiveMeshHit? SeeThroughRaycast(ReadOnlySpan<Vector3> posed, ReadOnlySpan<int> triangles, Vector3 origin,
+                                                   Vector3 direction, bool[] hiddenInGame, Func<int, bool>? accept,
+                                                   bool[]? noHitIfFirst)
+    {
+        Func<int, bool>? take = hiddenInGame.Length == 0 ? accept
+            : t => !(t < hiddenInGame.Length && hiddenInGame[t]) && (accept?.Invoke(t) ?? true);
+        var hit = LiveMeshPicker.Raycast(posed, triangles, origin, direction, take);
+        return hit is { } h && noHitIfFirst != null && h.Triangle < noHitIfFirst.Length && noHitIfFirst[h.Triangle] ? null : hit;
     }
 
     /// <summary>
@@ -1059,11 +1158,11 @@ public sealed unsafe class LiveBrush(IObjectTable objects, IDataManager data, Pe
 
     /// <summary>
     /// The garment under the mouse, looking through the locked parts, which the preview does not draw. Skin still stops
-    /// the ray, and a skin hit is still no hit unless skin moves (<see cref="SkinBlocks"/>) — see the other <see cref="MouseHit(ScreenProjection, Vector3[], int[], bool[], out bool)"/>.
+    /// the ray, and a skin hit is still no hit unless skin moves (<see cref="SkinBlocks"/>) — see the other <see cref="MouseHit(ScreenProjection, Vector3[], int[], bool[], bool[], out bool)"/>.
     /// </summary>
     private LiveMeshHit? MouseHitPastLocked(ScreenProjection projection, SkinnedMesh m, out bool overUi)
     {
-        var hit = MouseHit(projection, world, m.Triangles, t => !LockedTriangle(m, t), out overUi);
+        var hit = MouseHit(projection, world, m.Triangles, hiddenTriangle, t => !LockedTriangle(m, t), out overUi);
         return hit is { } h && SkinBlocks(h.Triangle) ? null : hit;
     }
 
@@ -1276,21 +1375,23 @@ public sealed unsafe class LiveBrush(IObjectTable objects, IDataManager data, Pe
             if (!inMods && !gameGear) continue;
 
             var shapes = EnabledShapes(model, handle);
-            var key = BodyShapeReader.PathKey(file) + "|" + string.Join(",", shapes);
-            if (!pickMeshes.TryGetValue(key, out var entry))
-            {
-                var bytes = File.Exists(file) ? File.ReadAllBytes(file)
-                          : gameGear              ? data.GetFile(file)?.Data
-                          : null;
-                var read = bytes != null ? ModelSkinReader.Read(bytes, shapes, LiveCharacter.GamePathOf(penumbra, name) ?? name) : null;
-                if (read == null) continue;
-                pickMeshes[key] = entry = (read, SkinTriangles(read));
-            }
+            // Parts the game hides (an Atr switch, an IMC variant) are not under the mouse, however near they would be:
+            // a hair's switched-off strands hanging in front of the shirt must not catch the click.
+            var hidden = HiddenAttributes(model, handle, includeVariants: true);
+            var key = PickMeshCache.Key(BodyShapeReader.PathKey(file), shapes, hidden);
+            var entry = pickCache.Get(key,
+                () => File.Exists(file) ? File.ReadAllBytes(file)
+                    : gameGear          ? data.GetFile(file)?.Data
+                    : null,
+                (b, h) => ModelSkinReader.Read(b, shapes, LiveCharacter.GamePathOf(penumbra, name) ?? name, h),
+                hidden);
+            if (entry is not { } e) continue;
 
-            var m = entry.Mesh;
+            var m = e.Mesh;
             if (pickWorld.Length < m.VertexCount) pickWorld = new Vector3[m.VertexCount];
             poser.Pose(m, pose, pbd, pickWorld);
-            if (MouseHit(projection, pickWorld, m.Triangles, entry.Skin, out overUi) is { } h
+            // The pick mesh is already read without the hidden parts: no flags of its own to pass.
+            if (MouseHit(projection, pickWorld, m.Triangles, [], e.Skin, out overUi) is { } h
                 && (best == null || h.Distance < best.Value.Distance))
             {
                 best = h;
