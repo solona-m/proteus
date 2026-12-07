@@ -398,8 +398,7 @@ public partial class CompositorService
             var bonusId = Plugin.Framework.RunOnFrameworkThread(
                 () => glamourer.GetObjectState(0)?["Bonus"]?["Glasses"]?["BonusId"]?.ToObject<ulong?>())
                 .GetAwaiter().GetResult();
-            // Glamourer packs a bonus item as (type << 48) | row id.
-            return bonusId is { } id ? id & 0x0000_FFFF_FFFF_FFFFUL : null;
+            return bonusId is { } id ? GlassesRecord.RowOfBonusId(id) : null;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

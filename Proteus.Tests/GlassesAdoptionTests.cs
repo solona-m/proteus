@@ -124,6 +124,25 @@ public sealed class GlassesAdoptionTests
         => Assert.Equal(GlassesRecord.Adoption.Unreadable, Evaluate(worn: null));
 
     [Fact]
+    [Trait("Plan", "EDGE-glasses-adopt-carrier-3")]
+    public void GlamourersNothingReadsAsNoRow() // [EDGE-glasses-adopt-carrier-3]
+    {
+        // Real values from the owner's Glamourer: row 243 (the carrier), row 1, and "Nothing" (CustomItemId(0,0,Glasses)).
+        Assert.Equal(243UL, GlassesRecord.RowOfBonusId(562949953421555));
+        Assert.Equal(1UL, GlassesRecord.RowOfBonusId(562949953421313));
+        Assert.Equal(0UL, GlassesRecord.RowOfBonusId(844424946909184));
+        Assert.Equal(0UL, GlassesRecord.RowOfBonusId(0));
+        // A custom model (e5521 v3 as a raw model, no sheet row): never our row, never "none".
+        ulong custom = 5521UL | (3UL << 16) | (1UL << 24) | (1UL << 48) | (1UL << 49);
+        Assert.Equal(GlassesRecord.CustomGlassesRow, GlassesRecord.RowOfBonusId(custom));
+
+        // So a "Nothing" reading while our model is still drawn holds the record (the redraw race), as designed.
+        Assert.Equal(GlassesRecord.Decision.Hold,
+            GlassesRecord.Evaluate(true, GlassesRecord.RowOfBonusId(844424946909184), 243, ourModelDrawn: true));
+        Assert.Equal(GlassesRecord.Adoption.NotOurs, Evaluate(worn: GlassesRecord.RowOfBonusId(844424946909184)));
+    }
+
+    [Fact]
     [Trait("Plan", "EDGE-glasses-adopt-carrier-2")]
     public void OurRowWithoutTheModelDrawnIsNotEligible() // [EDGE-glasses-adopt-carrier-2]
     {

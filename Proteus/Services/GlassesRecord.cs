@@ -64,6 +64,24 @@ internal static class GlassesRecord
         return ourModelDrawn ? Decision.ForgetAndRelease : Decision.Forget;
     }
 
+    /// <summary>A custom (model-only) Glasses item Glamourer reports: no sheet row, never our carrier, never "none".</summary>
+    internal const ulong CustomGlassesRow = ulong.MaxValue;
+
+    /// <summary>
+    /// The Glasses sheet row in a Glamourer bonus item id (0 = none). Glamourer packs a sheet item as
+    /// <c>row | BonusItemFlag(1&lt;&lt;49)</c>, and a custom one — its "Nothing" included — as
+    /// <c>model | variant&lt;&lt;16 | slot&lt;&lt;24 | CustomFlag(1&lt;&lt;48) | BonusItemFlag</c>. Masking the flags alone read
+    /// "Nothing" as 16777216 (the slot bits), so "no glasses" never came out as 0 and the redraw race's Hold never
+    /// fired (in-game QA, build 1535).
+    /// </summary>
+    internal static ulong RowOfBonusId(ulong bonusId)
+    {
+        const ulong customFlag = 1UL << 48;
+        if ((bonusId & customFlag) != 0)
+            return (bonusId & 0xFFFF) == 0 ? 0 : CustomGlassesRow;   // model 0 is Glamourer's "Nothing"
+        return bonusId & 0x0000_FFFF_FFFF_FFFFUL;
+    }
+
     // ── Taking over a carrier we have no record of ───────────────────────────────────────────────────
 
     internal enum Adoption
