@@ -3299,8 +3299,8 @@
     "message": "Alojar en gafas invisibles (dejar los anillos libres)",
     "description": ""
   },
-  "Settings.Hosting.InvisibleGlasses.Tip": {
-    "message": "Cuando está activado y no llevas gafas equipadas, Proteus hace que Glamourer equipe\nunas gafas invisibles para que la segunda piel ocupe la ranura facial en lugar de un\nanillo. Esto escribe un objeto extra (oculto) en tu estado de Glamourer; se retira\ncuando desactivas Proteus, te pones gafas reales o desactivas esta opción.",
+  "Settings.Hosting.InvisibleGlasses.Tip.Fmt": {
+    "message": "Cuando está activado y no llevas gafas equipadas, Proteus hace que Glamourer equipe\nunas gafas invisibles para que la segunda piel ocupe la ranura facial en lugar de un\nanillo. Esto escribe un objeto extra (oculto) en tu estado de Glamourer; se retira\ncuando desactivas Proteus, te pones gafas reales o desactivas esta opción.\nMientras esté activado, Proteus trata un {0} equipado como suyo: lleva la\nsegunda piel en él o lo retira. Para llevar ese parche tú mismo, desactiva esto\ny vuelve a ponértelo.",
     "description": ""
   },
   "Settings.Hosting.RestoreAccessory.Btn": {

@@ -78,7 +78,8 @@ public sealed partial class SecondSkinService
             // Prefer a host we can move into cut space; never rewrite an item the player chose; never end up with no host.
             //
             // 1. Facewear CARRIER — our injected pair or a degenerate (invisible) item, REPLACED, so Build may rewrite its
-            //    EQDP. The player's own visible pair is NOT a candidate.
+            //    EQDP. A pair the player wears is NOT a candidate, unless it is exactly our carrier row, which Proteus
+            //    takes over while the option is on — then it is our injected pair.
             foreach (var metPath in OrderMetCandidates(metModels, invisibleGlassesSet))
             {
                 // Our own pair is REPLACED, so its bytes are never needed — and reading them can fail: once we publish it the
