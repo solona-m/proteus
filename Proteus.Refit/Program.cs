@@ -89,7 +89,7 @@ internal static class Program
                       (refit for the other sex: chest and legs garments, both ways; women's shoes and gloves for men, by their legs or chest bodies)
         Proteus.Refit --size-set <unpacked mod folder> --bodies <key>[,<key>...]|all
                       --mods-root <Penumbra mod folder> --game <FFXIV game\sqpack> --uvmaps <Proteus plugin dir>
-                      [--men] [--no-ends] [--skeleton <men's base .sklb>] [--report <file.json>]
+                      [--men] [--no-ends] [--no-accessories] [--skeleton <men's base .sklb>] [--report <file.json>]
                       [--made-on <body mod folder under --mods-root>]   (the body the chest and legs were made on,
                        for the sizes it cannot read itself: an older release of a body; a chest or legs piece
                        without enough skin to tell its sizes by is placed on that body's size its option names give
@@ -100,13 +100,16 @@ internal static class Program
                        skinless shoe's or glove's men's version is read there first)
                       [--made-on-size <size>]   (with --made-on: the size of that body a chest or legs piece, or such a
                        glove-slot jacket, was made on, used only when the piece hasn't enough skin to tell its sizes by
-                       and none of its option names gives a size: S, M, L, or WC as the body names them; never for
-                       shoes or plain gloves)
+                       and none of its option names gives a size: S, M, L, or WC as the body names them; a skinless
+                       shoe placed on that body's legs too; never for plain gloves)
                       [--remake]   (make again the sizes the mod already has, as the Studio's "Remake" does; without
                        it they are skipped, and a mod with every size reports so)
                       [--tune <knob>,...]   (a diagnostic's knobs, as for --to)
                       (--men: a women's mod's chest, legs, shoes and gloves get men's versions; --no-ends leaves
                        shoes and gloves out)
+                      (a garment modded onto the wrists slot (_wrs), such as a shoulder harness on a bracelet, is
+                       sized as the chest or legs it covers, cut from what the chest or legs piece beside it was
+                       made on; a real bracelet is left as it is; --no-accessories leaves wrists pieces out)
                       keys: neolithe, bibo, rue, yab, yab-buff, tre, rosaline, tbse, tbse-x ("all" = every women's body
                        above), or mod:women:<folder> / mod:men:<folder> for an installed body mod with no size list of
                        its own: its sizes are read off its options (XS-XL by name, else its default option). Renaming
@@ -1377,7 +1380,7 @@ internal static class Program
     private static string Required(Dictionary<string, string> opts, string key)
         => opts.TryGetValue(key, out var v) && v.Length > 0 ? v : throw new UsageException($"--{key} is required.");
 
-    private static Dictionary<string, string> Parse(string[] args)
+    internal static Dictionary<string, string> Parse(string[] args)
     {
         var opts = new Dictionary<string, string>(StringComparer.Ordinal);
         for (int i = 0; i < args.Length; i++)
@@ -1385,7 +1388,7 @@ internal static class Program
             if (!args[i].StartsWith("--", StringComparison.Ordinal))
                 throw new UsageException($"Unexpected argument \"{args[i]}\".");
             string key = args[i][2..];
-            opts[key] = key is "list" or "detect" or "finish" or "inspect" or "save" or "measure" or "no-push" or "whole" or "piercings" or "keep-default" or "shares" or "time" or "bands" or "skin-map" or "skin-side" or "off" or "islands" or "face-poke" or "skin-out" or "bake-uvmaps" or "report-only" or "men" or "no-ends" or "no-hands" or "remake" or "check" or "no-dye" or "stains" ? "" : i + 1 < args.Length ? args[++i] : throw new UsageException($"--{key} needs a value.");
+            opts[key] = key is "list" or "detect" or "finish" or "inspect" or "save" or "measure" or "no-push" or "whole" or "piercings" or "keep-default" or "shares" or "time" or "bands" or "skin-map" or "skin-side" or "off" or "islands" or "face-poke" or "skin-out" or "bake-uvmaps" or "report-only" or "men" or "no-ends" or "no-accessories" or "no-hands" or "remake" or "check" or "no-dye" or "stains" ? "" : i + 1 < args.Length ? args[++i] : throw new UsageException($"--{key} needs a value.");
         }
         return opts;
     }

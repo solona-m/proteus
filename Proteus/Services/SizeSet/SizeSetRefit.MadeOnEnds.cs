@@ -10,7 +10,8 @@ namespace Proteus.Services;
 /// <summary>
 /// A women's shoe with no skin at all — a boot all leather — sized on the body chosen under "Made on": each of the
 /// author's sizes placed on that body's legs by where its shaft's cloth sits, or, where that is unclear, by the size its
-/// option name gives (as KAN-6 places a skinless chest or legs piece, <see cref="TrustOn"/>). From there it is sized as
+/// option name gives (as KAN-6 places a skinless chest or legs piece, <see cref="TrustOn"/>) — or, no option name of the
+/// shoe giving one, by the CLI's --made-on-size (<see cref="EndByName"/>). From there it is sized as
 /// any shoe is (<c>SizeSetRefit.Ends.cs</c>): the author's foot kept, only the shaft refitted. The rules, with no file
 /// read here but the bodies the cloth is measured against.
 /// </summary>
@@ -105,18 +106,39 @@ internal static partial class SizeSetRefit
     }
 
     /// <summary>
+    /// The size a skinless shoe's option places it on by name on the "Made on" body's legs — or, when no option name of
+    /// the shoe gives a size (none at all included: a shoe served outside any size group has no option), the size the
+    /// CLI's --made-on-size gave (<see cref="TrustOnOrGiven"/>, its rules exactly, on the body slot the shoe is placed
+    /// on: the legs). Without a given size it is <see cref="TrustOn"/> exactly, so the Studio, which never gives one,
+    /// places as before.
+    /// </summary>
+    /// <param name="pieceOptions">Every option name of the shoe, this one among them.</param>
+    /// <param name="madeOnSize">The size given; null for none.</param>
+    internal static (TrustedSize? Trusted, MadeOnFit Fit, string Why) EndByName(string? option,
+                                                                                  IReadOnlyList<string?> pieceOptions,
+                                                                                  string? madeOnSize,
+                                                                                  SupportedBodies.Body? table,
+                                                                                  BodySizeCatalog madeOn, string race,
+                                                                                  bool followsChest)
+        => TrustOnOrGiven(option, pieceOptions, madeOnSize, table, madeOn, "_dwn", race, followsChest);
+
+    /// <summary>
     /// One of a skinless shoe's sizes placed on the "Made on" body: on the size its shaft's cloth sits on when that
-    /// reading is kept (clear, and no collision), else on the size its option name gives (<see cref="TrustOn"/>), else
-    /// nowhere — with the name's reason, the last step tried.
+    /// reading is kept (clear, and no collision), else on the size its option name gives — or, no option name of the
+    /// shoe giving one, the size --made-on-size gave (<see cref="EndByName"/>) — else nowhere, with the name's reason,
+    /// the last step tried.
     /// </summary>
     /// <param name="keptCloth">The shaft's cloth reading, when clear and kept; null to place by name.</param>
     /// <param name="yas">The shoe is rigged for YAS: the table it is placed on by name is the body's YAS one.</param>
     /// <param name="followsChest">It follows a chest: named by the chest table, placed on the legs that size is worn with.</param>
     /// <param name="clothOn">How the shaft's cloth sits on a size (<see cref="BodySizeMatch.ClothAgainst"/>), for Check
     /// in game; given by the caller, which holds the reading.</param>
+    /// <param name="pieceOptions">Every option name of the shoe; null for this one alone.</param>
+    /// <param name="madeOnSize">The size the CLI's --made-on-size gave; null for none (the Studio never gives one).</param>
     internal static EndMadeOnRead PlaceEndOnMadeOn((BodyOption Option, float Gap, BodySizeMatch.Ranking Ranking)? keptCloth,
                                                    string? option, BodyModIndex.Entry madeOn, string race, bool yas,
-                                                   bool followsChest, Func<BodyOption, (int Near, int Inside, float Gap)?> clothOn)
+                                                   bool followsChest, Func<BodyOption, (int Near, int Inside, float Gap)?> clothOn,
+                                                   IReadOnlyList<string?>? pieceOptions = null, string? madeOnSize = null)
     {
         var table = SupportedBodies.MadeOnTable(madeOn, followsChest ? "_top" : "_dwn", race, yas);
         if (keptCloth is { } c)
@@ -130,10 +152,12 @@ internal static partial class SizeSetRefit
                                      $"read on {madeOn.Name} by its shaft's cloth as {c.Option.Label} ({c.Ranking.Confidence}, "
                                      + $"{c.Gap * 1000f:F1} mm off)");
         }
-        var (trusted, fit, why) = TrustOn(option, table, madeOn.Catalog, "_dwn", race, followsChest);
+        var (trusted, fit, why) = EndByName(option, pieceOptions ?? [option], madeOnSize, table, madeOn.Catalog, race,
+                                            followsChest);
         return trusted is { } t
             ? new EndMadeOnRead(EndMadeOnHow.Name, t.On, Confidence.NoBodyMesh, clothOn(t.On), t, MadeOnFit.Trusted,
-                                $"taken as {madeOn.Name} {t.On.Label} by its name ({why})")
+                                t.Given ? $"taken as {madeOn.Name} {t.On.Label} by --made-on-size {madeOnSize} ({why})"
+                                        : $"taken as {madeOn.Name} {t.On.Label} by its name ({why})")
             : new EndMadeOnRead(EndMadeOnHow.None, null, Confidence.NoBodyMesh, null, null, fit,
                                 $"not placed on {madeOn.Name}: {why}");
     }
@@ -202,8 +226,9 @@ internal static partial class SizeSetRefit
     }
 
     /// <summary>
-    /// What Check in game says of a size cut from one of a skinless shoe's sizes, or a glove-slot jacket's, placed on the "Made on" body: that the
-    /// size was taken by its name (<see cref="Strings.SizeSet.MadeOnTrustedFmt"/>) or by --made-on-size (<see cref="Strings.SizeSet.MadeOnGivenFmt"/>, a jacket only); and, for a shoe (a jacket is never measured), that its cloth sits more than
+    /// What Check in game says of a size cut from one of a skinless shoe's or a glove-slot jacket's sizes placed on the
+    /// "Made on" body: that the size was taken by its name, or by --made-on-size (<see cref="TrustedWarning"/>); and, for
+    /// a shoe (a jacket is never measured, so its ClothOn is null), that its cloth sits more than
     /// <see cref="EndClothGapWarn"/> off the size it was placed on — or, placed by name, inside it — when enough of it is
     /// near to tell (<see cref="Strings.SizeSet.EndClothGapFmt"/>).
     /// </summary>
@@ -213,11 +238,9 @@ internal static partial class SizeSetRefit
     {
         var warnings = new List<string>();
         if (read.How == EndMadeOnHow.None) return warnings;
-        // By the option's name, or (a glove-slot jacket, SizeSetRefit.MadeOnJacket.cs) by --made-on-size: a shoe's is
-        // never given, so its text is as it was.
         if (read.How == EndMadeOnHow.Name)
-            warnings.Add(read.Own is { } t ? TrustedWarning(piece, bodyName, t)
-                                           : string.Format(Strings.SizeSet.MadeOnTrustedFmt, piece, bodyName));
+            warnings.Add(read.Own is { } own ? TrustedWarning(piece, bodyName, own)
+                                             : string.Format(Strings.SizeSet.MadeOnTrustedFmt, piece, bodyName));
         if (read.ClothOn is { Near: >= BodySizeMatch.MinEvidence } on
             && (on.Gap > EndClothGapWarn
                 || (read.How == EndMadeOnHow.Name && on.Inside > on.Near * KeepEnds.SiblingInsideAtMost)))

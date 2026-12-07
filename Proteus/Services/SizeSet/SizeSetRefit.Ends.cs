@@ -186,6 +186,8 @@ internal static partial class SizeSetRefit
 
         // What a size may be cut from, kept by file — or by file and option for a skinless shoe placed by its name.
         var endSources = new Dictionary<string, EndSource?>(StringComparer.Ordinal);
+        // Every option name of the piece: none giving a size lets --made-on-size place a skinless shoe (EndByName).
+        var pieceOptions = piece.Options.Select(o => (string?)o.Option).ToList();
         EndSource? ReadEndSource(string? option, string file)
         {
             if (ReadFile(option, file) is not { } f) return null;
@@ -206,7 +208,8 @@ internal static partial class SizeSetRefit
             string key = EndSourceKey(file, option, byName: !byCloth);
             if (endSources.TryGetValue(key, out var known)) return known;
             var placed = PlaceEndOnMadeOn(byCloth ? f.Cloth : null, option, onBody, race, f.Yas, piece.FollowsChest,
-                                          on => BodySizeMatch.ClothAgainst(f.Reading.LimbView, onBody.Catalog.PathOf(on)));
+                                          on => BodySizeMatch.ClothAgainst(f.Reading.LimbView, onBody.Catalog.PathOf(on)),
+                                          pieceOptions, request.MadeOnSize);
             string shaft = byCloth ? "" : f.Cloth is { } c ? $"shaft unclear ({c.Ranking.Confidence}); " : "shaft unclear; ";
             Note($"{option ?? file}: no skin; {shaft}{placed.Why}");
             if (placed.How == EndMadeOnHow.None)
@@ -237,7 +240,8 @@ internal static partial class SizeSetRefit
                 if (ReadFile(option, file) is not { Found.Route: KeepEnds.Route.NoSkin } f) continue;
                 var table = SupportedBodies.MadeOnTable(madeOnBody, piece.FollowsChest ? "_top" : "_dwn", race, f.Yas);
                 reads.Add((option, ClothClear(f.Cloth) ? f.Cloth!.Value.Option : null,
-                           TrustOn(option, table, madeOnBody.Catalog, "_dwn", race, piece.FollowsChest).Trusted?.On));
+                           EndByName(option, pieceOptions, request.MadeOnSize, table, madeOnBody.Catalog, race,
+                                     piece.FollowsChest).Trusted?.On));
             }
             if (ClothCollides(reads, out string collides))
             {
@@ -478,6 +482,9 @@ internal static partial class SizeSetRefit
                     continue;
                 }
 
+                // The size it was made on before the author's own: a shoe placed by --made-on-size with no option name
+                // (Falling's) has no author's option for TrustedOwn to name, so its own size is caught here. Keep this
+                // order.
                 if (AutoRefitDecisions.SameFile(fromPick.Dir, fromPick.Option, target.Dir, to!))
                 {
                     log.Information("[Proteus] size set: {0}: {1} is the size it was made on", piece.Label, option);

@@ -107,6 +107,10 @@ internal static partial class SizeSetRefit
         internal const string PieceFailed = "piece-failed";
         internal const string EndsLeftOut = "ends-left-out";
         internal const string AuthorsMens = "authors-mens";
+        /// <summary>A wrists piece covering too little of the chest or legs off the forearm: jewellery, nothing to do.</summary>
+        internal const string NotAGarment = "not-a-garment";
+        /// <summary>A wrists garment not sized: it covers both chest and legs, or comes in several models.</summary>
+        internal const string AccessoryLeftOut = "accessory-left-out";
     }
 
     /// <summary>

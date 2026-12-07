@@ -302,18 +302,16 @@ public class SizeSetMadeOnJacketTests
     [Fact]
     [Trait("Plan", "AC-glove-jacket-made-on-7")]
     [Trait("Plan", "EDGE-glove-jacket-made-on-25")]
-    public void Shoes_and_plain_gloves_never_reach_a_given_size() // [AC-glove-jacket-made-on-7] [EDGE-glove-jacket-made-on-25]
+    public void A_given_size_never_places_on_a_shoe_or_glove_slot_itself() // [AC-glove-jacket-made-on-7] [EDGE-glove-jacket-made-on-25]
     {
+        // Asked on a shoe's or glove's own slot, the given size is refused: a glove-slot jacket asks as a chest piece
+        // ("_top"), and a skinless shoe on the legs ("_dwn", SizeSetEndsMadeOnSizeTests) — a plain glove never asks.
         var bibo = Bibo();
         foreach (var (slot, table) in new[] { ("_glv", BiboChest), ("_sho", BiboLegs) })
         {
             var (trusted, _, _) = SizeSetRefit.TrustOnOrGiven(null, [null], "M", table, bibo.Catalog, slot, "0201", false);
             Assert.Null(trusted);
         }
-        // Only a glove nothing places, that covers the chest, asks as a chest piece — and a skinless shoe still places by
-        // its name alone (no given size reaches it).
-        var shoe = SizeSetRefit.PlaceEndOnMadeOn(null, null, bibo, "0201", yas: false, followsChest: false, _ => null);
-        Assert.Equal(How.None, shoe.How);
     }
 
     [Fact]
@@ -333,7 +331,7 @@ public class SizeSetMadeOnJacketTests
                       + "otherwise is placed on that body's chest size its option names give, else --made-on-size's, and "
                       + "sized as a chest piece", usage);
         Assert.Contains("or such a glove-slot jacket, was made on", usage);
-        Assert.Contains("never for shoes or plain gloves", usage);
-        Assert.DoesNotContain("never for shoes or gloves)", usage);
+        Assert.Contains("a skinless shoe placed on that body's legs too; never for plain gloves", usage);
+        Assert.DoesNotContain("never for shoes or gloves", usage);
     }
 }
