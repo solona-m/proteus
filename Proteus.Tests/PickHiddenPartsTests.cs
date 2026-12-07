@@ -296,6 +296,54 @@ public class PickHiddenPartsTests
         Assert.Equal(2, LiveBrush.SeeThroughRaycast(hair.Positions, hair.Triangles, ThroughVariant, Down, flags, null, null)?.Triangle);
     }
 
+    // ── the wiring in LiveBrush, which the helpers above cannot see ──
+
+    private static string Source(string relative, [System.Runtime.CompilerServices.CallerFilePath] string here = "")
+        => File.ReadAllText(Path.Combine(Path.GetDirectoryName(here)!, "..", "Proteus", relative));
+
+    private static string Method(string source, string signature)
+    {
+        int at = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(at >= 0, $"no {signature}");
+        int open = source.IndexOf('{', at), depth = 0;
+        for (int i = open; i < source.Length; i++)
+        {
+            if (source[i] == '{') depth++;
+            else if (source[i] == '}' && --depth == 0) return source[open..(i + 1)];
+        }
+        Assert.Fail($"unbalanced {signature}");
+        return "";
+    }
+
+    [Fact, Trait("Plan", "AC-pick-hidden-parts-1")]
+    public void Pick_reads_each_model_without_every_hidden_part()
+    {
+        var pick = Method(Source("Gui/LiveBrush.cs"), "private void UpdatePick(");
+        Assert.Contains("var hidden = HiddenAttributes(model, handle, includeVariants: true);", pick);
+        Assert.Contains("PickMeshCache.Key(BodyShapeReader.PathKey(file), shapes, hidden)", pick);
+        Assert.Contains("(b, h) => ModelSkinReader.Read(b, shapes, LiveCharacter.GamePathOf(penumbra, name) ?? name, h)", pick);
+        Assert.Contains("MouseHit(projection, pickWorld, m.Triangles, [], e.Skin, out overUi)", pick);
+    }
+
+    [Fact, Trait("Plan", "AC-pick-hidden-parts-5")]
+    public void Every_target_hit_test_sees_through_the_hidden_triangles()
+    {
+        var brush = Source("Gui/LiveBrush.cs");
+        Assert.Contains("MouseHit(projection, world, m.Triangles, hiddenTriangle, skinMoves ? [] : skinTriangle, out overUi)",
+                        Method(brush, "private void UpdateBrush("));
+        Assert.Contains("MouseHit(projection, world, m.Triangles, hiddenTriangle,\n                       t => !SkinBlocks(t)",
+                        Method(brush, "private void UpdateMove(").Replace("\r\n", "\n"));
+        Assert.Contains("MouseHit(projection, world, m.Triangles, hiddenTriangle, t => !LockedTriangle(m, t), out overUi)",
+                        Method(brush, "private LiveMeshHit? MouseHitPastLocked("));
+        // The flags are only ever set where the target is read, never handed to the pick.
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(brush, @"(?m)^\s+hiddenTriangle = ").Count);
+    }
+
+    [Fact, Trait("Plan", "AC-pick-hidden-parts-6")]
+    public void The_target_leaves_variant_switches_clickable()
+        => Assert.Contains("HiddenAttributes(model, handle, includeVariants: false)",
+                           Method(Source("Gui/LiveBrush.cs"), "private bool EnsureTarget("));
+
     // ── edges ──
 
     [Fact, Trait("Plan", "EDGE-pick-hidden-parts-1")]
@@ -416,6 +464,14 @@ public class PickHiddenPartsTests
         var m = ModelSkinReader.Read(many, null, HairPath, Set(Side))!;
         Assert.Equal([3, 4, 5, 6, 7, 8], m.Triangles);   // the strand still goes, the rest stay
 
+        // The file declares fewer submeshes than the mesh lists: the record past that count is not the file's, so the
+        // variant strand it would tag is read untagged — kept, mask 0.
+        var short2 = Hair();
+        BitConverter.TryWriteBytes(short2.AsSpan(SecondSkinWriter.Parse(short2).Mh + 8), (ushort)2);
+        var kept = ModelSkinReader.Read(short2, null, HairPath, Set(Variant), out var shortMasks, out _)!;
+        Assert.Equal(3, kept.TriangleCount);
+        Assert.Equal(0u, shortMasks[2]);
+
         // A first submesh beyond the table: no ranges, nothing hidden, nothing thrown.
         var beyond = Hair();
         BitConverter.TryWriteBytes(beyond.AsSpan(MeshHeader(beyond, 0) + 10), (ushort)50);
@@ -450,8 +506,11 @@ public class PickHiddenPartsTests
     public void Target_ray_through_hidden_only_is_no_hit()
     {
         var hair = ReadWithMasks(Hair(), out var masks, out var names);
-        var flags = ModelSkinReader.HiddenTriangles(masks, names, Set(Side));
-        Assert.Null(LiveBrush.SeeThroughRaycast(hair.Positions, hair.Triangles, new Vector3(50f, 0.3f, 10f), Down, flags, null, null));
+        var flags = ModelSkinReader.HiddenTriangles(masks, names, Set(Side, Variant));
+        // Through the variant strand alone: hit while drawn, nothing at all once it is hidden.
+        Assert.Equal(2, LiveBrush.SeeThroughRaycast(hair.Positions, hair.Triangles, ThroughVariant, Down, [], null, null)?.Triangle);
+        Assert.Null(LiveBrush.SeeThroughRaycast(hair.Positions, hair.Triangles, ThroughVariant, Down, flags, null, null));
+        // Through a hidden strand in front of a drawn one: the drawn one.
         Assert.Equal(1, LiveBrush.SeeThroughRaycast(hair.Positions, hair.Triangles, ThroughStrand, Down, flags, null, null)?.Triangle);
     }
 

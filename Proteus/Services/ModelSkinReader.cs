@@ -183,11 +183,11 @@ public static partial class ModelSkinReader
             if (ranges != null)
             {
                 ranges.Clear();
-                ushort si = BitConverter.ToUInt16(s, mo + 10), sc = BitConverter.ToUInt16(s, mo + 12);
-                for (int su = 0; su < sc; su++)
+                ushort subIdx = BitConverter.ToUInt16(s, mo + 10), subCount = BitConverter.ToUInt16(s, mo + 12);
+                for (int su = 0; su < subCount; su++)
                 {
-                    if (si + su >= src.SubmeshCount) break;
-                    int ss = src.SubmeshStart + (si + su) * 16;
+                    if (subIdx + su >= src.SubmeshCount) break;
+                    int ss = src.SubmeshStart + (subIdx + su) * 16;
                     if (ss + 16 > s.Length) break;
                     uint so = BitConverter.ToUInt32(s, ss), cnt = BitConverter.ToUInt32(s, ss + 4);
                     ranges.Add((so, so + cnt, BitConverter.ToUInt32(s, ss + 8)));

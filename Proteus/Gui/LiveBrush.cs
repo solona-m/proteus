@@ -732,7 +732,8 @@ public sealed unsafe class LiveBrush(IObjectTable objects, IDataManager data, Pe
         uint attrMask = model->EnabledAttributeIndexMask;
         var pairs = new List<(string, int)>();
         foreach (var kv in handle->Attributes)
-            pairs.Add((kv.Item1.ToString(), kv.Item2));
+            if (kv.Item2 is >= 0 and < 32 && (attrMask & (1u << kv.Item2)) == 0)   // only an off one is worth naming
+                pairs.Add((kv.Item1.ToString(), kv.Item2));
         return ModelSkinReader.HiddenAttributes(attrMask, pairs, includeVariants);
     }
 
