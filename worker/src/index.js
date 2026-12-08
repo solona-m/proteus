@@ -258,7 +258,7 @@ const STATIC_PROXIES = {
 
   // Cue-cumber's user README (install steps, switching from the unlisted repository). Proxied from the
   // PicklesPlayback repo's `main` branch, the release line, so a push to its `test` branch publishes nothing here.
-  // English only. Its links must stay ABSOLUTE, for the same reason as Milieu's (that repo pins this in ReadmeTests).
+  // English only. Its links must stay ABSOLUTE, for the same reason as Milieu's (that repo pins this in DistributionTests.Readme_LinksAreAbsolute).
   '/cue-cumber/README.md': {
     origin: `https://raw.githubusercontent.com/${OWNER}/${CUE_CUMBER_REPO}/main/README.md`,
     type: 'text/markdown; charset=utf-8',
