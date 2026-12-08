@@ -153,11 +153,14 @@ about.
 | `/pickles/aiscan-v1/ffmpeg.exe` (and `.onnx`, `.onnx.data`) | the same, in `solona-m/Pickles-Playlist-Editor` |
 | `/milieu/v2611.40.0.0/latest.zip`, `/milieu/testing-40/latest.zip` | the same, in `solona-m/milieu` |
 | `/milieu/backdrops-v2/moon.atex` | the same, in `solona-m/milieu` |
+| `/cue-cumber/v2612.125.0.0/latest.zip`, `/cue-cumber/testing-1/latest.zip` | the same, in `solona-m/PicklesPlayback` |
 | `/` and `/README.md` | the project README, from `raw.githubusercontent.com` |
 | `/ja`, `/ja/`, `/ja/README.md` (and `en de fr zh ko es ru`) | that language's README — English is the repo root, the rest are `docs/README.<lang>.md` |
 | `/TROUBLESHOOTING.md`, `/For%20Creators.md`, `/TERMS.md` | the docs the README links to (TERMS.md is the Terms of Service) |
 | `/milieu`, `/milieu/`, `/milieu/README.md` | Milieu's user README, from the milieu repo's `test` branch |
 | `/milieu/icon.png` | Milieu's icon, same branch |
+| `/cue-cumber`, `/cue-cumber/`, `/cue-cumber/README.md` | Cue-cumber's user README, from the PicklesPlayback repo's `main` branch |
+| `/cue-cumber/icon.png` | Cue-cumber's icon, same branch |
 | `/repo.json` | a **static asset** (see below); the worker proxies `solona-m/plugins` `main` only if the asset is missing |
 
 ### repo.json is a static asset
@@ -260,6 +263,21 @@ curl.exe -sL "https://dl.solona.info/milieu/backdrops-v2/moon.atex" -o moon.atex
 curl.exe -sI "https://dl.solona.info/milieu/backdrops-v2/moon.atex" | findstr /i cf-cache-status   # HIT
 ```
 
+### A fifth origin: Cue-cumber
+
+Cue-cumber's release zips are mirrored under `/cue-cumber/`, resolving against `solona-m/PicklesPlayback` (the repo
+keeps the plugin's internal name). Zips use the same tag shapes as Proteus (`v<version>`, `testing-<n>`). Its README
+page (`/cue-cumber`) and icon (`/cue-cumber/icon.png`) come from that repo's `main` branch, its release line, so a push
+to its `test` branch changes nothing here. The README's links must stay absolute (that repo's `ReadmeTests.Readme_LinksAreAbsolute`, in DistributionTests.cs, pins it).
+Its builds before it went public stay in the unlisted bucket under `/u/`.
+
+After a deploy, check it end to end:
+
+```powershell
+curl.exe -sI "https://dl.solona.info/cue-cumber/icon.png"                                      # 200, image/png
+curl.exe -s -o NUL -w "%{http_code}" "https://dl.solona.info/cue-cumber/v1.0/payload.exe"     # 404
+```
+
 ### Documents render for browsers, stay raw for tools
 
 Every document path negotiates on `Accept`:
@@ -312,8 +330,8 @@ structurally from the English source.
 
 Rendering uses `marked`, which does **not** sanitise — raw HTML in the source passes through. The only
 raw HTML in these documents is the `<!--i18n-->` markers, which are stripped before parsing. Every
-document here comes from `solona-m/proteus` or Milieu's README on `solona-m/milieu`'s `test` branch: same
-owner, no automation that can push to either, and anyone who could inject into them can already ship a
+document here comes from `solona-m/proteus`, Milieu's README on `solona-m/milieu`'s `test` branch, or Cue-cumber's
+README on `solona-m/PicklesPlayback`'s `main` branch: same owner, no automation that can push to any of them, and anyone who could inject into them can already ship a
 plugin listed in the same `repo.json`. So this is a trust argument rather than a safety one. Do not point
 the renderer at markdown from anywhere else without adding a sanitiser.
 

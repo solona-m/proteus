@@ -216,9 +216,9 @@ function switcherHtml(current) {
  *
  * NOTE: marked does not sanitise, and passes raw HTML in the source straight through. Every document
  * rendered here comes from solona-m/proteus (whose only raw HTML is the i18n nav markers stripped
- * below) or from solona-m/milieu's README on `test`. Both belong to the same owner, have no automation
- * that can push to them, and nobody can edit either without already being able to ship plugin code
- * listed in the same repo.json — so this is a trust argument, not a safety one. Do not point this at
+ * below), from solona-m/milieu's README on `test`, or from solona-m/PicklesPlayback's README on `main`.
+ * All three belong to the same owner, have no automation that can push to them, and nobody can edit any
+ * of them without already being able to ship plugin code listed in the same repo.json — so this is a trust argument, not a safety one. Do not point this at
  * markdown from anywhere else without adding a sanitiser first.
  */
 export function renderMarkdown(md, fallbackTitle = 'Proteus', opts = {}) {

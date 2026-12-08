@@ -67,6 +67,7 @@ const GH = 'https://github.com/solona-m/proteus/releases/download';
 const CAM = 'https://github.com/solona-m/camera-tools-ffxiv/releases/download';
 const PKL = 'https://github.com/solona-m/Pickles-Playlist-Editor/releases/download';
 const MIL = 'https://github.com/solona-m/milieu/releases/download';
+const CUE = 'https://github.com/solona-m/PicklesPlayback/releases/download';
 const stripEpoch = (u) => (u ?? '').replace(/\?e=\d+$/, '');
 
 console.log('accepted paths:');
@@ -120,6 +121,24 @@ await check('milieu rejects hyphenated stem', '/milieu/backdrops-v2/living-room.
 await check('milieu rejects atex under a zip tag', '/milieu/v1.0/moon.atex', 404, null);
 await check('milieu rejects zip under a backdrops tag', '/milieu/backdrops-v2/latest.zip', 404, null);
 await check('milieu rejects over-long backdrops tag', '/milieu/backdrops-v1234567/moon.atex', 404, null);
+
+// [AC-cue-cumber-main-channel-1] [EDGE-cue-cumber-main-channel-10] Cue-cumber's zips, and everything else under its prefix.
+console.log('cue-cumber (fifth origin repo, solona-m/PicklesPlayback):');
+await check('cue-cumber stable zip', '/cue-cumber/v2612.125.0.0/latest.zip', 200, `${CUE}/v2612.125.0.0/latest.zip`);
+await check('cue-cumber testing zip', '/cue-cumber/testing-1/latest.zip', 200, `${CUE}/testing-1/latest.zip`);
+await check('cue-cumber rejects other files', '/cue-cumber/v1.0/payload.exe', 404, null);
+await check('cue-cumber rejects bad tag', '/cue-cumber/random/latest.zip', 404, null);
+await check('cue-cumber prefix alone', '/cue-cumber/latest.zip', 404, null);
+await check('cue-cumber rejects nesting', '/cue-cumber/v1.0/sub/latest.zip', 404, null);
+await check('cue-cumber rejects proteus asset tags', '/cue-cumber/uvmaps-v1/x.tif', 404, null);
+await check('cue-cumber rejects aiscan tags', '/cue-cumber/aiscan-v1/ffmpeg.exe', 404, null);
+await check('cue-cumber rejects backdrops tags', '/cue-cumber/backdrops-v2/moon.atex', 404, null);
+await check('cue-cumber rejects over-long testing tag', '/cue-cumber/testing-12345678901/latest.zip', 404, null);
+await check('cue-cumber longest testing tag', '/cue-cumber/testing-1234567890/latest.zip', 200, `${CUE}/testing-1234567890/latest.zip`);
+await check('cue-cumber longest v tag', `/cue-cumber/v${'1'.repeat(31)}/latest.zip`, 200, `${CUE}/v${'1'.repeat(31)}/latest.zip`);
+await check('cue-cumber rejects over-long v tag', `/cue-cumber/v${'1'.repeat(32)}/latest.zip`, 404, null);
+await check('milieu still routes only to its own repo', '/milieu/v2612.125.0.0/latest.zip', 200, `${MIL}/v2612.125.0.0/latest.zip`);
+await check('pickles does not serve cue-cumber zips', '/pickles/v2612.125.0.0/latest.zip', 404, null);
 
 // Unlisted plugins come from R2 under the secret key, never from GitHub.
 const KEY = '0123456789abcdef0123456789abcdef';
@@ -181,6 +200,12 @@ await check('old github pack route is gone', '/vfxbrowser/thumbs-v1/manifest.jso
 await check('milieu rejects traversal', '/milieu/backdrops-v2/../../etc/passwd', 404, null);
 await check('milieu rejects encoded traversal', '/milieu/backdrops-v2/%2e%2e/moon.atex', 404, null);
 await check('milieu rejects encoded slash', '/milieu/backdrops-v2%2Fmoon.atex', 404, null);
+// [EDGE-cue-cumber-main-channel-10] The first two are normalised by the URL parser; the last two keep their dots.
+await check('cue-cumber rejects traversal', '/cue-cumber/v1.0/../../etc/passwd', 404, null);
+await check('cue-cumber rejects encoded traversal', '/cue-cumber/%2e%2e/latest.zip', 404, null);
+await check('cue-cumber rejects encoded slash', '/cue-cumber/v1.0%2Flatest.zip', 404, null);
+await check('cue-cumber rejects encoded-slash traversal', '/cue-cumber/v1.0/..%2Flatest.zip', 404, null);
+await check('cue-cumber rejects nested encoded traversal', '/cue-cumber/..%2f..%2fx/latest.zip', 404, null);
 
 // A third repo: Pickles Playlist Editor's AI-score assets, under its own prefix.
 // [AC-ai-assets-download-9] [EDGE-ai-assets-download-22] [EDGE-ai-assets-download-24] (Pickles plan ids)
@@ -295,6 +320,39 @@ console.log('milieu readme (the page for new Milieu users):');
     && res.headers.get('content-type') === 'image/png';
   if (ok) { pass++; console.log('  ok   /milieu/icon.png proxies the Milieu icon'); }
   else { fail++; console.log(`  FAIL /milieu/icon.png: ${res.status} ${fetched[0]}`); }
+}
+
+// [AC-cue-cumber-main-channel-3] The README page and icon, from main, with the Contract's TTLs.
+console.log('cue-cumber readme (the page for Cue-cumber players):');
+{
+  const CUE_README = 'https://raw.githubusercontent.com/solona-m/PicklesPlayback/main/README.md';
+  for (const p of ['/cue-cumber', '/cue-cumber/', '/cue-cumber/README.md']) {
+    store.clear();
+    fetched = [];
+    const res = await worker.fetch(new Request('https://dl.example.com' + p), {}, ctx);
+    const ok = res.status === 200 && fetched[0] === CUE_README
+      && res.headers.get('content-type')?.startsWith('text/markdown')
+      && /max-age=900\b/.test(res.headers.get('cache-control') || '');
+    if (ok) { pass++; console.log(`  ok   ${p} proxies Cue-cumber's README from main`); }
+    else { fail++; console.log(`  FAIL ${p}: status ${res.status}, fetched ${fetched[0]}, cache-control ${res.headers.get('cache-control')}`); }
+  }
+  store.clear();
+  fetched = [];
+  const html = await worker.fetch(new Request('https://dl.example.com/cue-cumber', { headers: { accept: 'text/html' } }), {}, ctx);
+  const page = await html.text();
+  const ok = html.headers.get('content-type')?.startsWith('text/html') && /<title>[^<]*Cue-cumber/.test(page) && !/<title>[^<]*Proteus/.test(page) && page.includes('href="/cue-cumber/icon.png"');
+  if (ok) { pass++; console.log('  ok   /cue-cumber renders for a browser, titled Cue-cumber, with its own icon'); }
+  else { fail++; console.log(`  FAIL /cue-cumber html: ${html.headers.get('content-type')} ${page.slice(0, 200)}`); }
+}
+
+{
+  store.clear();
+  fetched = [];
+  const res = await worker.fetch(new Request('https://dl.example.com/cue-cumber/icon.png'), {}, ctx);
+  const ok = res.status === 200 && fetched[0] === 'https://raw.githubusercontent.com/solona-m/PicklesPlayback/main/PicklesPlayback/images/icon.png'
+    && res.headers.get('content-type') === 'image/png' && /max-age=86400\b/.test(res.headers.get('cache-control') || '');
+  if (ok) { pass++; console.log('  ok   /cue-cumber/icon.png proxies the Cue-cumber icon'); }
+  else { fail++; console.log(`  FAIL /cue-cumber/icon.png: ${res.status} ${fetched[0]} ${res.headers.get('cache-control')}`); }
 }
 
 console.log('project readme (proxied, and the front door):');
