@@ -268,7 +268,7 @@ curl.exe -sI "https://dl.solona.info/milieu/backdrops-v2/moon.atex" | findstr /i
 Cue-cumber's release zips are mirrored under `/cue-cumber/`, resolving against `solona-m/PicklesPlayback` (the repo
 keeps the plugin's internal name). Zips use the same tag shapes as Proteus (`v<version>`, `testing-<n>`). Its README
 page (`/cue-cumber`) and icon (`/cue-cumber/icon.png`) come from that repo's `main` branch, its release line, so a push
-to its `test` branch changes nothing here. The README's links must stay absolute (that repo's `ReadmeTests` pin it).
+to its `test` branch changes nothing here. The README's links must stay absolute (that repo's `DistributionTests.Readme_LinksAreAbsolute` pins it).
 Its builds before it went public stay in the unlisted bucket under `/u/`.
 
 After a deploy, check it end to end:
