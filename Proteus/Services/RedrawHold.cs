@@ -299,13 +299,16 @@ internal sealed class RedrawHold
     /// <summary>
     /// With no overlay mod enabled and the empty output already drawn, an equipment-only burst has nothing to do: no
     /// draw-state sampling, manifest write or Penumbra reload (a user's log showed 118 such runs, each a publish and a
-    /// reload). Every reason in the burst must be skippable; a forced trigger, a carrier record, or a withdrawal never
-    /// skips. <paramref name="anyOverlayEnabled"/> is a Penumbra read, asked last and only when all else allows.
+    /// reload). Every reason in the burst must be skippable; a forced trigger, a carrier record, a withdrawal, or a
+    /// stray invisible-glasses carrier Proteus may take over (<paramref name="adoptableCarrier"/>: only the composite's
+    /// empty-output path can take it over and off) never skips. <paramref name="anyOverlayEnabled"/> is a Penumbra
+    /// read, asked last and only when all else allows.
     /// </summary>
     internal static bool IdleNothingToDo(IReadOnlyCollection<string> burstReasons, bool forced, bool emptyOutputDrawn,
-                                         bool holdsCarrierRecord, bool withdrawing, Func<bool> anyOverlayEnabled)
+                                         bool holdsCarrierRecord, bool withdrawing, Func<bool> anyOverlayEnabled,
+                                         bool adoptableCarrier = false)
     {
-        if (forced || !emptyOutputDrawn || holdsCarrierRecord || withdrawing) return false;
+        if (forced || !emptyOutputDrawn || holdsCarrierRecord || withdrawing || adoptableCarrier) return false;
         if (burstReasons.Count == 0 || burstReasons.Count >= BurstReasonCap) return false;
         foreach (var r in burstReasons)
             if (Array.IndexOf(IdleSkippableReasons, r) < 0) return false;

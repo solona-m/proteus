@@ -13,7 +13,9 @@ public class CarrierStaleConfirmWiringTests
     private static string ProteusDir([CallerFilePath] string here = "")
         => Path.Combine(Path.GetDirectoryName(here)!, "..", "Proteus");
 
-    private static string Source(string relative) => File.ReadAllText(Path.Combine(ProteusDir(), relative));
+    // [AC-ci-runner-fixes-2] Line endings normalised: the searches below spell "\n", and a CRLF checkout must read the same.
+    private static string Source(string relative)
+        => File.ReadAllText(Path.Combine(ProteusDir(), relative)).ReplaceLineEndings("\n");
 
     private static string Method(string source, string signature)
     {

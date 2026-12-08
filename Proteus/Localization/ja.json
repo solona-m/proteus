@@ -3299,8 +3299,8 @@
     "message": "透明なメガネにホストする（指輪を空けておく）",
     "description": ""
   },
-  "Settings.Hosting.InvisibleGlasses.Tip": {
-    "message": "オンのときにメガネを装備していない場合、ProteusはGlamourerに透明なメガネを\n装備させ、セカンドスキンが指輪ではなく顔装備スロットに乗るようにします。\nこれはGlamourerの状態に（非表示の）ボーナスアイテムを書き込みます。Proteusを\n無効にするか、実際のメガネを装備するか、この設定をオフにすると削除されます。",
+  "Settings.Hosting.InvisibleGlasses.Tip.Fmt": {
+    "message": "オンのときにメガネを装備していない場合、ProteusはGlamourerに透明なメガネを\n装備させ、セカンドスキンが指輪ではなく顔装備スロットに乗るようにします。\nこれはGlamourerの状態に（非表示の）ボーナスアイテムを書き込みます。Proteusを\n無効にするか、実際のメガネを装備するか、この設定をオフにすると削除されます。\nオンの間、装備中の{0}はProteusのものとして扱われ、セカンドスキンを\n乗せるか外されます。その眼帯を自分で着けたい場合は、この設定をオフにして\nから着け直してください。",
     "description": ""
   },
   "Settings.Hosting.RestoreAccessory.Btn": {

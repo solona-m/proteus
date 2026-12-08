@@ -289,7 +289,7 @@ internal static class CarrierDecisions
     /// <summary>Polls per host decision before giving up on the live check (a later reconcile may still equip).</summary>
     internal const int GlassesLivePollCap = 6;
 
-    internal enum GlassesAction { None, Equip, RetryAfter, Remove, Unclaimed, RemovalInFlight, Rest, StopPolling }
+    internal enum GlassesAction { None, Equip, RetryAfter, Remove, Unclaimed, RemovalInFlight, Rest, StopPolling, Rehost }
 
     /// <param name="RetryMs">For <see cref="GlassesAction.RetryAfter"/>: when to look again.</param>
     /// <param name="ChargeCooldown">A removal that can oscillate with an equip: charge the inject cooldown.</param>
@@ -341,6 +341,26 @@ internal static class CarrierDecisions
         return new GlassesDecision(GlassesAction.Remove, ChargeCooldown: wanted,
                                    FailureRemoval: wanted && (!shellBuilt || facewearWriteFailed));
     }
+
+    /// <summary>
+    /// A reconcile that acts on the LAST host decision (redraw hook, retry, grace re-check, the gate's skip path) and
+    /// has just taken the pair over must not trust a decision made while the pair was unowned: that decision put the
+    /// shell elsewhere only because the facewear slot was not offered. When the slot could host, recomposite onto it
+    /// (<see cref="GlassesAction.Rehost"/>) rather than take off a pair the shell would have used.
+    /// </summary>
+    public static GlassesDecision GlassesAfterAdoption(GlassesDecision d, bool adoptedNow, bool featureOn, bool gearWanted,
+                                                       bool shellBuilt, bool resting, bool facewearWriteFailed)
+        => adoptedNow && d.Action == GlassesAction.Remove && featureOn && gearWanted && shellBuilt && !resting
+           && !facewearWriteFailed
+            ? new GlassesDecision(GlassesAction.Rehost)
+            : d;
+
+    /// <summary>
+    /// The take-over memo's key: a "not ours" verdict holds until the record, the facewear walk or a Glamourer state
+    /// change Proteus did not cause moves it.
+    /// </summary>
+    public static string GlassesAdoptKey(int generation, IReadOnlyList<string>? metWalk, long foreignChanges)
+        => $"{generation}|{(metWalk == null ? "?" : string.Join(",", metWalk))}|{foreignChanges}";
 
     /// <summary>
     /// Our recorded pair is drawn at <paramref name="ourWalkedMetPath"/> but the newest published manifest has no redirect
@@ -433,6 +453,60 @@ internal sealed class GlassesChurn
     public long RestEndsAt
     {
         get { lock (sync) return restUntil; }
+    }
+}
+
+/// <summary>
+/// Remembers the last "not ours" take-over verdict, so a player steadily wearing another row on the carrier's model set
+/// costs one Glamourer read, not one per redraw.
+/// </summary>
+internal sealed class GlassesAdoptMemo
+{
+    private volatile string? notOursKey;
+
+    /// <summary>A Glamourer read is due unless this exact key was last judged "not ours".</summary>
+    public bool ReadDue(string key) => !string.Equals(notOursKey, key, StringComparison.Ordinal);
+
+    public void NoteNotOurs(string key) => notOursKey = key;
+}
+
+/// <summary>
+/// Bounds take-overs of a stray carrier: something that keeps putting the eyepatch back (a design re-applied on every
+/// redraw) would otherwise drive take-over → removal → put back forever. <see cref="Cap"/> take-overs in a row with
+/// no foreign Glamourer change between them LATCH it: no more until Glamourer's state changes for a reason other than
+/// Proteus, or Proteus equips its own pair (<see cref="Reset"/>). Deliberately not a time window — one re-arms on time
+/// alone, so a loop would flicker <see cref="Cap"/> times per window forever.
+/// </summary>
+internal sealed class GlassesAdoptBudget
+{
+    internal const int Cap = 3;
+
+    private readonly object sync = new();
+    private long runForeign = long.MinValue;
+    private int run;
+
+    /// <summary>Latched: <see cref="Cap"/> take-overs already made with the foreign-change count unmoved. Consumes nothing.</summary>
+    public bool Exhausted(long foreignChanges)
+    {
+        lock (sync) return runForeign == foreignChanges && run >= Cap;
+    }
+
+    /// <summary>Count a take-over if the latch allows it; a moved foreign-change count starts a new run.</summary>
+    public bool TryTake(long foreignChanges)
+    {
+        lock (sync)
+        {
+            if (runForeign != foreignChanges) { runForeign = foreignChanges; run = 0; }
+            if (run >= Cap) return false;
+            run++;
+            return true;
+        }
+    }
+
+    /// <summary>Proteus equipped its own pair: whatever came before is settled.</summary>
+    public void Reset()
+    {
+        lock (sync) { runForeign = long.MinValue; run = 0; }
     }
 }
 

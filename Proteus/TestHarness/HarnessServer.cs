@@ -15,6 +15,10 @@ internal sealed class HarnessServer : IDisposable
 {
     internal const int MaxConnections = 4;
 
+    /// <summary>How long, and how much, the close after an answer drains what the client still sends.</summary>
+    internal const int DrainMilliseconds = 500;
+    internal const int MaxDrainBytes = 1024 * 1024;
+
     private readonly TcpListener listener = new(IPAddress.Loopback, 0);
     private readonly Func<HarnessRequest, Task<HarnessResponse>> handle;
     private readonly string token;
@@ -73,17 +77,18 @@ internal sealed class HarnessServer : IDisposable
         {
             try
             {
+                var stream = client.GetStream();
                 // Read the request first (briefly, bounded by the parser): answering before it arrives left its bytes
                 // unread at the close, and Windows then reset the socket and the client never saw the 503 (#67 QA).
                 using (var read = new CancellationTokenSource(TimeSpan.FromMilliseconds(500)))
                 {
-                    try { await HarnessHttp.ReadAsync(client.GetStream(), read.Token).ConfigureAwait(false); }
+                    try { await HarnessHttp.ReadAsync(stream, read.Token).ConfigureAwait(false); }
                     catch (OperationCanceledException) { /* nothing (more) sent: answer anyway */ }
                 }
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
-                await HarnessHttp.WriteAsync(client.GetStream(),
+                await HarnessHttp.WriteAsync(stream,
                                              HarnessResponse.Error(503, "too-many-connections", "too many connections; retry"), cts.Token).ConfigureAwait(false);
-                await CloseGracefully(client).ConfigureAwait(false);
+                await CloseGracefully(stream).ConfigureAwait(false);
             }
             catch (Exception) { /* the client went away */ }
         }
@@ -111,7 +116,7 @@ internal sealed class HarnessServer : IDisposable
                                ?? await handle(parsed.Request!).ConfigureAwait(false);
                 using var write = new CancellationTokenSource(TimeSpan.FromSeconds(30));
                 await HarnessHttp.WriteAsync(stream, response, write.Token).ConfigureAwait(false);
-                await CloseGracefully(client).ConfigureAwait(false);
+                await CloseGracefully(stream).ConfigureAwait(false);
             }
             catch (Exception) { /* IO failure or client gone: nothing to answer */ }
         }
@@ -120,24 +125,28 @@ internal sealed class HarnessServer : IDisposable
     /// <summary>
     /// Close after an answer without losing it: closing a Windows socket with request bytes still unread (a 413, a
     /// 431, a refused fifth connection) sends a reset that can discard the answer before the client reads it. So
-    /// say we are done sending, then drain what the client sent for a moment, bounded in time and bytes.
+    /// say we are done sending, then drain what the client sent for a moment, bounded in time and bytes. The stream is the
+    /// caller's, taken before the shutdown: <see cref="TcpClient.GetStream"/> refuses a socket once it is shut down for
+    /// sending, which is why this drain never ran before (every close threw there and reset under its answer). Returns
+    /// the bytes drained.
     /// </summary>
-    private static async Task CloseGracefully(TcpClient client)
+    internal static async Task<long> CloseGracefully(NetworkStream stream)
     {
+        long total = 0;
         try
         {
-            client.Client.Shutdown(SocketShutdown.Send);
-            using var drain = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
+            stream.Socket.Shutdown(SocketShutdown.Send);
+            using var drain = new CancellationTokenSource(TimeSpan.FromMilliseconds(DrainMilliseconds));
             var buffer = new byte[8192];
-            long total = 0;
-            while (total < 1024 * 1024)
+            while (total < MaxDrainBytes)
             {
-                int n = await client.GetStream().ReadAsync(buffer, drain.Token).ConfigureAwait(false);
+                int n = await stream.ReadAsync(buffer, drain.Token).ConfigureAwait(false);
                 if (n == 0) break;
                 total += n;
             }
         }
         catch (Exception) { /* timed out or the client went away: close anyway */ }
+        return total;
     }
 
     public void Dispose()

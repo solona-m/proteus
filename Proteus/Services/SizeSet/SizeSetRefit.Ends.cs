@@ -58,9 +58,11 @@ internal static partial class SizeSetRefit
     /// <summary>One of the author's sizes of a shoe or glove, read: what its sizes may be cut from.</summary>
     /// <param name="MadeOn">How a skinless shoe's size was placed on the "Made on" body (<c>SizeSetRefit.MadeOnEnds.cs</c>);
     /// null for one read off the shoe itself.</param>
+    /// <param name="Jacket">A glove-slot jacket placed on the "Made on" body's chest sizes (<c>SizeSetRefit.MadeOnJacket.cs</c>):
+    /// sized onto every chest size, each cut from the nearest of its placed sizes.</param>
     private sealed record EndSource(string? Option, byte[] Bytes, ModelParts Garment, HashSet<string> Bones,
                                     KeepEnds.Reading Reading, KeepEnds.Found Found, SiblingPiece.Candidate? Sibling,
-                                    EndMadeOnRead? MadeOn = null)
+                                    EndMadeOnRead? MadeOn = null, bool Jacket = false)
     {
         public bool SkinOnly => Found.Route == KeepEnds.Route.SkinOnly;
     }
@@ -184,6 +186,8 @@ internal static partial class SizeSetRefit
 
         // What a size may be cut from, kept by file — or by file and option for a skinless shoe placed by its name.
         var endSources = new Dictionary<string, EndSource?>(StringComparer.Ordinal);
+        // Every option name of the piece: none giving a size lets --made-on-size place a skinless shoe (EndByName).
+        var pieceOptions = piece.Options.Select(o => (string?)o.Option).ToList();
         EndSource? ReadEndSource(string? option, string file)
         {
             if (ReadFile(option, file) is not { } f) return null;
@@ -204,7 +208,8 @@ internal static partial class SizeSetRefit
             string key = EndSourceKey(file, option, byName: !byCloth);
             if (endSources.TryGetValue(key, out var known)) return known;
             var placed = PlaceEndOnMadeOn(byCloth ? f.Cloth : null, option, onBody, race, f.Yas, piece.FollowsChest,
-                                          on => BodySizeMatch.ClothAgainst(f.Reading.LimbView, onBody.Catalog.PathOf(on)));
+                                          on => BodySizeMatch.ClothAgainst(f.Reading.LimbView, onBody.Catalog.PathOf(on)),
+                                          pieceOptions, request.MadeOnSize);
             string shaft = byCloth ? "" : f.Cloth is { } c ? $"shaft unclear ({c.Ranking.Confidence}); " : "shaft unclear; ";
             Note($"{option ?? file}: no skin; {shaft}{placed.Why}");
             if (placed.How == EndMadeOnHow.None)
@@ -235,7 +240,8 @@ internal static partial class SizeSetRefit
                 if (ReadFile(option, file) is not { Found.Route: KeepEnds.Route.NoSkin } f) continue;
                 var table = SupportedBodies.MadeOnTable(madeOnBody, piece.FollowsChest ? "_top" : "_dwn", race, f.Yas);
                 reads.Add((option, ClothClear(f.Cloth) ? f.Cloth!.Value.Option : null,
-                           TrustOn(option, table, madeOnBody.Catalog, "_dwn", race, piece.FollowsChest).Trusted?.On));
+                           EndByName(option, pieceOptions, request.MadeOnSize, table, madeOnBody.Catalog, race,
+                                     piece.FollowsChest).Trusted?.On));
             }
             if (ClothCollides(reads, out string collides))
             {
@@ -254,7 +260,29 @@ internal static partial class SizeSetRefit
                 _ => EndReadKind.Read,
             };
         });
-        if (primaryAt < 0 || ReadEndSource(piece.Options[primaryAt].Option, piece.Options[primaryAt].File) is not { } src)
+        var src = primaryAt < 0 ? null : ReadEndSource(piece.Options[primaryAt].Option, piece.Options[primaryAt].File);
+        // A glove nothing places, that covers the chest, is a jacket on the gloves slot: placed on the "Made on" body's
+        // chest sizes by its name, else by --made-on-size (SizeSetRefit.MadeOnJacket.cs). Only where today's run gives up,
+        // and never a glove a chest piece in its option sizes (route D's, even refused): every other glove is as before.
+        var jackets = new List<EndSource>();
+        if (src == null && JacketMadeOnBody(request, piece) is { } jacketBody
+            && fileReads.Values.All(f => f == null || f.Siblings.Count == 0))
+        {
+            var (placed, fits, covers) = PlaceJackets(request, piece, jacketBody, ReadFile, Note, ct);
+            jackets.AddRange(placed);
+            if (jackets.Count > 0)
+            {
+                src = jackets[0];
+                madeOnUsed = jacketBody;
+            }
+            else if (covers)
+            {
+                var (said, code) = EndsUnplaced(piece.Label, anyRead, request.MadeOn, jacketBody.Name, fits);
+                runLog.Note(said, piece, SizeStatus.Skipped, code, piece.Group ?? piece.GroupName);
+                return 0;
+            }
+        }
+        if (src == null)
         {
             var (said, code) = EndsUnplaced(piece.Label, anyRead, madeOnUsed == null ? null : request.MadeOn, madeOnUsed?.Name,
                                             madeOnFits.Values);
@@ -277,9 +305,17 @@ internal static partial class SizeSetRefit
         bool yas = request.Yas || SupportedBodies.IsYas(src.Bones);
         // A skinless shoe placed on the "Made on" body: each of the author's sizes placed there is that size of the body,
         // never remade (as a skinless chest or legs piece's are, KAN-6).
+        // A glove-slot jacket's placed sizes are skipped as the size it was made on instead (PlacedOnTarget, below).
         var madeOnOwn = new List<(string? Option, TrustedSize? Trusted)>();
-        if (src.MadeOn != null)
+        if (src.MadeOn != null && !src.Jacket)
             madeOnOwn.AddRange(piece.Options.Select(o => (o.Option, ReadEndSource(o.Option, o.File)?.MadeOn?.Own)));
+        // A jacket's placed sizes measured against each target, as a chest piece's are: bodies' probe points read once per
+        // piece, and its own skin's.
+        var jacketProbes = new Dictionary<string, System.Numerics.Vector3[]>(StringComparer.OrdinalIgnoreCase);
+        System.Numerics.Vector3[] JacketProbes(string path)
+            => jacketProbes.TryGetValue(path, out var p) ? p : jacketProbes[path] = BodyProbes(path, Note);
+        System.Numerics.Vector3[] JacketSkin(EndSource j)
+            => BodySizeMatch.NearProbePoints(BodySizeMatch.SkinPoints(j.Reading.LimbView));
 
         foreach (string key in request.Keys)
         {
@@ -297,7 +333,8 @@ internal static partial class SizeSetRefit
                  : targetMasks[slot] = RefitCore.MaskOf(target.Dir, targetCat, slot, null, RefitCore.RaceNumber(race));
             bool primaryAcross = !string.Equals(target.Dir, pick.Dir, StringComparison.OrdinalIgnoreCase);
 
-            foreach (var (option, size, fixedRel) in EndTargets(body, piece, gloves, skinOnly, follows, primaryAcross, pick))
+            foreach (var (option, size, fixedRel) in EndTargets(body, piece, gloves && !src.Jacket, skinOnly, follows,
+                                                                primaryAcross, pick))
             {
                 ct.ThrowIfCancellationRequested();
                 var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -351,6 +388,38 @@ internal static partial class SizeSetRefit
                     }
                     (from, sourceOption) = (led!, leadOption);
                     Note($"{option} from \"{leadOption}\", as its {(limb == "_top" ? "chest" : "legs")} piece there was");
+                }
+
+                // A glove-slot jacket: a size one of its sizes was placed on is that size, never remade; any other is cut
+                // from the nearest of its placed sizes, as a chest piece's are.
+                if (src.Jacket && size != null && OptionByFile(targetCat.For(limb, race), size.Rel) is { } jacketTo)
+                {
+                    if (PlacedOnTarget(jackets.Select(j => j.Found.Pick!), target.Dir, jacketTo))
+                    {
+                        log.Information("[Proteus] size set: {0}: {1} is the size it was made on", piece.Label, option);
+                        Out(SizeStatus.Skipped, Codes.MadeOnIt, "the size it was made on");
+                        continue;
+                    }
+                    if (jackets.Count > 1)
+                    {
+                        var candidates = jackets.Select((j, i) =>
+                        {
+                            var p = j.Found.Pick!;
+                            string sourceBody = CatalogOf(p.Dir)!.PathOf(p.Option), targetBody = targetCat.PathOf(jacketTo);
+                            var near = BodyDistance(sourceBody, targetBody, JacketProbes);
+                            var skin = SkinDistance(JacketSkin(j), targetBody);
+                            return (new SourceDistance(near.P90, near.Mean, skin.P90, skin.Mean, i, ByMadeOn: true),
+                                    Ineligible(p.Dir, p.Option, body.Family, target.Dir, jacketTo));
+                        }).ToList();
+                        if (NearestJacketSource(candidates) is not { } nearest)
+                        {
+                            Note($"{option}: none of the author's sizes goes onto it");
+                            Out(SizeStatus.Skipped, Codes.NoSource, "none of the author's sizes goes onto it");
+                            continue;
+                        }
+                        (from, sourceOption) = (jackets[nearest.Index], jackets[nearest.Index].Option);
+                        Note($"{option} from {from.Option ?? "its file"} (by {nearest.Step}, {nearest.Gap * 1000f:F1} mm ahead)");
+                    }
                 }
 
                 var fromPick = from.Found.Pick!;
@@ -413,6 +482,9 @@ internal static partial class SizeSetRefit
                     continue;
                 }
 
+                // The size it was made on before the author's own: a shoe placed by --made-on-size with no option name
+                // (Falling's) has no author's option for TrustedOwn to name, so its own size is caught here. Keep this
+                // order.
                 if (AutoRefitDecisions.SameFile(fromPick.Dir, fromPick.Option, target.Dir, to!))
                 {
                     log.Information("[Proteus] size set: {0}: {1} is the size it was made on", piece.Label, option);
@@ -454,10 +526,42 @@ internal static partial class SizeSetRefit
                 var outfit = partner != null ? OutfitPartners.Load(root, partner, Note) : null;
                 // A kept foot or hand is always cut, whatever Request.KeepHiddenSkin says: uncut, a shoe would carry the
                 // whole legs body through any skirt worn over it (see KeepEnds.Plan).
-                var plan = KeepEnds.Plan(from.Garment, from.Bytes, from.Reading, limbPair, endPair, across,
-                                         line => log.Debug("[Proteus] size set: {0}", line),
-                                         line => log.Warning("[Proteus] size set: {0}", line), outfit,
-                                         request.Piercings, carryPubes: request.Pubes);
+                // A glove-slot jacket's hem follows onto the new size's hips, as a chest piece's does; unknown or refused,
+                // the hips are left as they are and the size is still made.
+                List<BodyRetarget.SlotPair>? hips = null;
+                if (from.Jacket)
+                {
+                    string? why = null;
+                    if (JacketHips(from.MadeOn?.Own, size, across) is not { } h)
+                        why = "no legs known for it";
+                    else if (OptionByFile(sourceCat.For("_dwn", race), h.SourceLegsRel) is not { } legsFrom
+                             || OptionByFile(targetCat.For("_dwn", race), h.TargetLegsRel) is not { } legsTo)
+                        why = "the legs are not installed";
+                    else if (AutoRefitDecisions.SameFile(fromPick.Dir, legsFrom, target.Dir, legsTo))
+                        why = "the same legs";
+                    else if (BodyRetarget.BuildPair("_dwn", sourceCat.PathOf(legsFrom), targetCat.PathOf(legsTo),
+                                                    SlotName("_dwn"), male, sourceMask("_dwn"),
+                                                    targetMask("_dwn")?.Onto(legsTo), uvRemap, out var legsPair) is { } refused)
+                        why = refused;
+                    else
+                    {
+                        hips = [legsPair];
+                        log.Information("[Proteus] size set: {0} {1}: hips: {2}", piece.Label, option,
+                                        legsPair.Correspondence.Describe());
+                    }
+                    if (why != null)
+                        log.Information("[Proteus] size set: {0} {1}: hips left as they are: {2}", piece.Label, option, why);
+                }
+                var plan = hips == null
+                    ? KeepEnds.Plan(from.Garment, from.Bytes, from.Reading, limbPair, endPair, across,
+                                    line => log.Debug("[Proteus] size set: {0}", line),
+                                    line => log.Warning("[Proteus] size set: {0}", line), outfit,
+                                    request.Piercings, carryPubes: request.Pubes)
+                    : KeepEnds.Plan(from.Garment, from.Bytes, from.Reading, limbPair, endPair, replaceSkin: across, across,
+                                    clearBody: false, alsoHeld: null, extra: hips,
+                                    line => log.Debug("[Proteus] size set: {0}", line),
+                                    line => log.Warning("[Proteus] size set: {0}", line), outfit,
+                                    request.Piercings, carryPubes: request.Pubes);
                 if (outfit != null)
                     log.Information("[Proteus] size set: {0} {1}: kept outside its {2} piece's refit {3}: {4} points "
                                   + "lifted, {5:F1} mm short at most", piece.Label, option,
@@ -481,13 +585,15 @@ internal static partial class SizeSetRefit
                 ct.ThrowIfCancellationRequested();
                 if (from.MadeOn != null)
                 {
-                    // A skinless boot's ankle is all cloth, which the seam above never sees: measured here, inside the pass.
+                    // A skinless boot's ankle is all cloth, which the seam above never sees: measured here, inside the pass
+                    // (a glove-slot jacket's wrist too).
+                    string join = gloves ? "wrist" : "ankle";
                     var (joinEdges, joinWorst) = JoinStretch(from.Garment, from.Reading.Ends, plan);
-                    log.Information("[Proteus] size set: {0} {1}: ankle join stretched up to {2:F1} mm over {3} edges, "
-                                  + "{4} triangles folded", piece.Label, option, joinWorst * 1000f, joinEdges, folded);
+                    log.Information("[Proteus] size set: {0} {1}: {2} join stretched up to {3:F1} mm over {4} edges, "
+                                  + "{5} triangles folded", piece.Label, option, join, joinWorst * 1000f, joinEdges, folded);
                     if (joinWorst > KeepEnds.SeamWarn)
-                        log.Warning("[Proteus] size set: {0} {1}: the ankle join stretched by {2:F1} mm — look at it in game",
-                                    piece.Label, option, joinWorst * 1000f);
+                        log.Warning("[Proteus] size set: {0} {1}: the {2} join stretched by {3:F1} mm — look at it in game",
+                                    piece.Label, option, join, joinWorst * 1000f);
                 }
                 if (group.Save(target.Dir, fromLabel,
                                [new BodyRetargetWriter.Refit(option, plan.Model, to!.Label,
@@ -507,6 +613,66 @@ internal static partial class SizeSetRefit
         }
         group.RestoreDefault();
         return group.Saved;
+    }
+
+    /// <summary>
+    /// A glove nothing else places, taken as a jacket on the gloves slot where its cloth covers the "Made on" body's chest
+    /// (<see cref="CoversChest"/>): each covering file, in the author's order, placed on that body's chest sizes by its
+    /// name, else by --made-on-size (<see cref="PlaceJacketOnMadeOn"/>). A file that covers too little is gloves, and adds
+    /// nothing.
+    /// </summary>
+    /// <returns>What its sizes may be cut from, in the author's order; the reasons of the covering files placed nowhere;
+    /// and whether any file covered the chest at all — none did, and the glove is said as before.</returns>
+    private static (List<EndSource> Placed, List<MadeOnFit> Fits, bool Covers) PlaceJackets(
+        Request request, Piece piece, BodyModIndex.Entry madeOn, Func<string?, string, EndFile?> readFile,
+        Action<string> note, CancellationToken ct)
+    {
+        var placed = new List<EndSource>();
+        var fits = new List<MadeOnFit>();
+        bool covers = false;
+        var pieceOptions = piece.Options.Select(o => o.Option).ToList();
+        var chests = new Dictionary<bool, (BodyOption On, ModelParts Model)?>();
+        (BodyOption On, ModelParts Model)? ChestFor(bool yas)
+        {
+            if (chests.TryGetValue(yas, out var have)) return have;
+            (BodyOption, ModelParts)? chest = null;
+            if (JacketCoverChest(madeOn, piece.Race, yas, request.MadeOnSize) is { } on)
+                try
+                {
+                    string path = madeOn.Catalog.PathOf(on);
+                    if (File.Exists(path) && ModelPartReader.Read(File.ReadAllBytes(path)) is { } model) chest = (on, model);
+                    else note($"{madeOn.Name} {on.Label} could not be read: its cover not measured");
+                }
+                catch (Exception e) when (e is not OperationCanceledException)
+                {
+                    note($"{madeOn.Name} {on.Label} could not be read ({e.Message}): its cover not measured");
+                }
+            return chests[yas] = chest;
+        }
+        var measured = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (option, file) in piece.Options)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (readFile(option, file) is not { } f || ChestFor(f.Yas) is not { } chest) continue;
+            float share = AccessoryCover.Share(f.Garment, chest.Model);
+            bool jacket = CoversChest(share);
+            if (measured.Add(RefitCore.Normal(file)))
+                note($"{option ?? file} covers {share:P1} of {madeOn.Name} {chest.On.Label}'s chest"
+                   + (jacket ? ": sized as a chest piece on the Made on body" : ": gloves, not a jacket"));
+            if (!jacket) continue;
+            covers = true;
+            var read = PlaceJacketOnMadeOn(option, pieceOptions, request.MadeOnSize, madeOn, piece.Race, f.Yas);
+            note($"{option ?? file}: {read.Why}");
+            if (read.How == EndMadeOnHow.None)
+            {
+                fits.Add(read.Fit);
+                continue;
+            }
+            var pick = new AutoRefitDecisions.Pick(madeOn.Dir, read.On!, read.Confidence, false);
+            placed.Add(new EndSource(option, f.Bytes, f.Garment, f.Bones, f.Reading,
+                                     new KeepEnds.Found(KeepEnds.Route.Cloth, pick), null, read, Jacket: true));
+        }
+        return (placed, fits, covers);
     }
 
     /// <summary>

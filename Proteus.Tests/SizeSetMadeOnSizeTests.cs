@@ -180,11 +180,12 @@ public class SizeSetMadeOnSizeTests
     }
 
     [Fact]
-    [Trait("Plan", "AC-refit-made-on-size-6")]
+    [Trait("Plan", "EDGE-refit-ends-accessories-8")]
     [Trait("Plan", "EDGE-refit-made-on-size-17")]
-    public void Shoes_and_gloves_never_take_the_given_size() // [AC-refit-made-on-size-6] [EDGE-refit-made-on-size-17]
+    public void TrustOnOrGiven_never_searches_a_shoe_or_glove_slot() // [EDGE-refit-ends-accessories-8] [EDGE-refit-made-on-size-17]
     {
-        // Exactly TrustOn: the given size is never even tried (a catalog holding shoes would otherwise be searched).
+        // Exactly TrustOn: the given size is never even tried on a shoe or glove slot (a catalog holding shoes would
+        // otherwise be searched). A skinless shoe takes it on the slot it is placed on, the legs (EndByName).
         foreach (string slot in new[] { "_sho", "_glv" })
         {
             var given = Given(null, [null], "S", slot: slot);
@@ -345,11 +346,14 @@ public class SizeSetMadeOnSizeTests
 
     [Fact]
     [Trait("Plan", "AC-refit-made-on-size-7")]
-    public void Cli_usage_documents_made_on_size() // [AC-refit-made-on-size-7]
+    [Trait("Plan", "AC-refit-ends-accessories-10")]
+    public void Cli_usage_documents_made_on_size() // [AC-refit-made-on-size-7] [AC-refit-ends-accessories-10]
     {
         string usage = System.Text.RegularExpressions.Regex.Replace(RefitCli::Proteus.Refit.Program.Usage, @"\s+", " ");
         Assert.Contains("[--made-on-size <size>]", usage);
-        Assert.Contains("never for shoes or gloves", usage);
+        // [AC-glove-jacket-made-on-8] Skinless shoes and glove-slot jackets take it now; plain gloves never do.
+        Assert.Contains("a skinless shoe placed on that body's legs too; never for plain gloves", usage);
+        Assert.DoesNotContain("never for shoes or gloves", usage);
     }
 
     [Fact]

@@ -68,6 +68,11 @@ internal static class LocalData
     /// a sheet of their own) where the hips, butt and crotch skin would be — that skin is cut away under them.</summary>
     internal const string MusePack = ModPacks + ":[YAS] Muse+.pmp";
 
+    /// <summary>Cultist's "[HS] Cultist - Peek-a-Bangs", installed: a long hair whose alternative strands are submeshes
+    /// tagged <c>atrx_peek_*</c>, switched off by the mod's Atr settings (plan pick-hidden-parts). The Elezen install
+    /// model, which Proteus has not edited; only ever read.</summary>
+    internal const string PeekABangsElezen = Mods + ":[HS] Cultist - Peek-a-Bangs/files/install/elezen.mdl";
+
     /// <summary>red's "[HS] Beach Briefs (TBSE)" v3.1.0: e0194 legs made on The Body SE, whose own skin carries Gen A–D's
     /// penises each behind an IMC variant tag (<c>atr_dv_e…f</c> with <c>atr_dv_j</c>); its "Briefs" option turns
     /// <c>j</c> off and hides them all (plan genital-switches).</summary>

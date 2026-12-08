@@ -122,7 +122,7 @@ public class MatcapRowWriterTests
         }
     }
 
-    [LocalDataFact]
+    [LocalDataFact(LocalData.GameData)]   // [AC-ci-runner-fixes-4]
     [Trait("Plan", "EDGE-matcap-row-41")]
     public void Three_lod_model_copies_and_moves_exactly_the_row_triangles()
     {

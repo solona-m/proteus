@@ -330,6 +330,10 @@ public sealed partial class PartsPanel : IStudioHarness
         rowGlassTriangles = matcapRowOnly > 0 && matcapRowGlass ? matcapRowGlassTriangles : 0,
     };
 
+    // No HarnessSync: the probe reads the live brush as the last drawn frame left it and changes no panel state.
+    StudioPickProbeOutcome IStudioHarness.PickProbe(StudioPickProbeRequest request)
+        => liveBrush.Probe(request, penumbra.GetModDirectory());
+
     StudioMatcapPreviewOutcome IStudioHarness.MatcapPreview(StudioMatcapPreviewRequest request, StudioSession session)
     {
         HarnessSync();

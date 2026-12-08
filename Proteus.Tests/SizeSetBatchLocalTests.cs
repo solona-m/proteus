@@ -36,6 +36,13 @@ internal static class SizeSetBatchData
     internal const string HellForLeather = LocalData.Mods + ":Hell for Leather - by Solona";
     internal const string Heartthrob = LocalData.Mods + ":Heartthrob - by Solona";
     internal const string ScarletPack = LocalData.ModPacks + ":Scarlet - by Solona.pmp";
+    /// <summary>The Bibo+ copy Alter's top reads as made on (its Smallclothes chest).</summary>
+    internal const string IvcsBibo = LocalData.Mods + ":[IVCS] Bibo+";
+    /// <summary>solona.art's Falling: skinless shoes in a Multi group of their own (no option name), made on Bibo+.</summary>
+    internal const string FallingPack = LocalData.ModPacks + ":Falling - by Solona (solona-art).pmp";
+    /// <summary>solona.art's Alter, upgraded: a shoulder harness modded onto the wrists slot (a0097) beside a top read as
+    /// made on [IVCS] Bibo+, every group Multi with one option.</summary>
+    internal const string AlterPack = LocalData.ModPacks + ":Alter - by Solona (solona-art).pmp";
     /// <summary>Oblique as it shipped, v3: made on Bibo+ before Dawntrail, so no installed body reads its skin. The
     /// installed copy has sizes added since; tests never read it.</summary>
     internal const string ObliquePack = LocalData.ModPacks + ":Oblique v1.0.0.pmp";
@@ -51,6 +58,11 @@ internal static class SizeSetBatchData
     /// <summary>Oops I Did It Again as it shipped, v3: its "Boot Size" Small/Medium/Large are Wild Rose boots with no skin
     /// at all, made on Bibo+ (not the "[Chaele]" add-on pack of the same name).</summary>
     internal const string OopsPack = LocalData.ModPacks + ":Oops I Did It Again - by Solona.pmp";
+    /// <summary>Cyberfluff 2077 Bomber Jacket as it shipped (the .pmp beside the .ttmp2, whose models can't be read here),
+    /// v3 with every file in default data — no group and no option name: a vinyl jacket on the gloves slot (e6116), its
+    /// women's model all torso cloth over arm and hand skin, made on Bibo+ Medium. Its other races' models are plain
+    /// gloves.</summary>
+    internal const string BomberPack = LocalData.ModPacks + ":Cyberfluff 2077 Bomber Jacket - by Solona.pmp";
 
     /// <summary>A pack unpacked into a work folder of its own.</summary>
     internal static string UnpackedPack(string pack)
@@ -106,7 +118,7 @@ internal static class SizeSetBatchData
         string copy, IReadOnlyList<string> keys, bool men, string[] bodyMods, bool ends = true, string? uvmaps = null,
         Func<string, byte[]?>? readGame = null, Action<string>? progress = null, CancellationToken ct = default,
         string? modsRoot = null, string? madeOn = null, Dalamud.Plugin.Services.IPluginLog? log = null,
-        string? madeOnSize = null)
+        string? madeOnSize = null, bool accessories = false)
     {
         log ??= Substitute.For<Dalamud.Plugin.Services.IPluginLog>();
         var runLog = new SizeSetRefit.RunLog();
@@ -114,7 +126,7 @@ internal static class SizeSetBatchData
             new SizeSetBatch.Inputs(copy, modsRoot ?? LocalData.Path(LocalData.Mods), keys, men, ends, readGame ?? (_ => null),
                                     new UVRemapService(log, uvmaps ?? LocalData.Path(LocalData.UvMaps)), log,
                                     ModDirs: modsRoot == null ? bodyMods.Select(Folder).ToList() : bodyMods, MadeOn: madeOn,
-                                    MadeOnSize: madeOnSize),
+                                    MadeOnSize: madeOnSize, Accessories: accessories),
             runLog, progress ?? (_ => { }), ct);
         return (outcome, runLog);
     }

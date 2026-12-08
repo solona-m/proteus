@@ -3299,8 +3299,8 @@
     "message": "Héberger sur des lunettes invisibles (garder les bagues libres)",
     "description": ""
   },
-  "Settings.Hosting.InvisibleGlasses.Tip": {
-    "message": "Quand ceci est activé et que vous ne portez pas de lunettes, Proteus fait équiper par\nGlamourer des lunettes invisibles afin que la seconde peau occupe l'emplacement de\nvisage plutôt qu'une bague. Cela écrit un objet bonus (masqué) dans votre état\nGlamourer ; il est retiré quand vous désactivez Proteus, équipez de vraies lunettes,\nou désactivez ceci.",
+  "Settings.Hosting.InvisibleGlasses.Tip.Fmt": {
+    "message": "Quand ceci est activé et que vous ne portez pas de lunettes, Proteus fait équiper par\nGlamourer des lunettes invisibles afin que la seconde peau occupe l'emplacement de\nvisage plutôt qu'une bague. Cela écrit un objet bonus (masqué) dans votre état\nGlamourer ; il est retiré quand vous désactivez Proteus, équipez de vraies lunettes,\nou désactivez ceci.\nTant que ceci est activé, Proteus traite un {0} porté comme le sien : il y place\nla seconde peau ou le retire. Pour porter ce cache-œil vous-même, désactivez\nceci et remettez-le.",
     "description": ""
   },
   "Settings.Hosting.RestoreAccessory.Btn": {

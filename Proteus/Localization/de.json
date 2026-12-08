@@ -3299,8 +3299,8 @@
     "message": "Auf unsichtbarer Brille hosten (Ringe frei halten)",
     "description": ""
   },
-  "Settings.Hosting.InvisibleGlasses.Tip": {
-    "message": "Wenn dies an ist und du keine Brille trägst, lässt Proteus Glamourer eine unsichtbare\nBrille anlegen, damit die zweite Haut den Brillen-Slot statt eines Rings nutzt. Das\nschreibt einen (verborgenen) Bonus-Gegenstand in deinen Glamourer-Zustand; er wird\nentfernt, wenn du Proteus deaktivierst, eine echte Brille anlegst oder dies ausschaltest.",
+  "Settings.Hosting.InvisibleGlasses.Tip.Fmt": {
+    "message": "Wenn dies an ist und du keine Brille trägst, lässt Proteus Glamourer eine unsichtbare\nBrille anlegen, damit die zweite Haut den Brillen-Slot statt eines Rings nutzt. Das\nschreibt einen (verborgenen) Bonus-Gegenstand in deinen Glamourer-Zustand; er wird\nentfernt, wenn du Proteus deaktivierst, eine echte Brille anlegst oder dies ausschaltest.\nSolange dies an ist, behandelt Proteus eine getragene {0} als seine eigene: Es\nlegt die zweite Haut darauf oder nimmt sie ab. Um diese Augenklappe selbst zu\ntragen, schalte dies aus und lege sie wieder an.",
     "description": ""
   },
   "Settings.Hosting.RestoreAccessory.Btn": {

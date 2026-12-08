@@ -40,10 +40,11 @@ internal static partial class SizeSetRefit
     /// <param name="Across">Its women's pieces get men's versions offered ("for men").</param>
     internal sealed record OfferBasis(IReadOnlySet<string> Races, IReadOnlySet<(string Race, string Slot)> Needs, bool Across);
 
-    /// <summary>The size table's slot a piece takes its sizes from: the chest's for chest, gloves and whatever follows a
-    /// chest; else the legs'.</summary>
+    /// <summary>The size table's slot a piece takes its sizes from: the chest's for chest, gloves, an accessory and whatever
+    /// follows a chest; else the legs'. An accessory's is the chest's as the offer's basis: which part it covers is known
+    /// only once it is read.</summary>
     internal static string SizeSlotOf(Piece p)
-        => p.Slot == "_top" || p.Slot == "_glv" || p.FollowsChest ? "_top" : "_dwn";
+        => p.Slot == "_top" || p.Slot == "_glv" || p.FollowsChest || IsAccessory(p.Slot) ? "_top" : "_dwn";
 
     /// <summary>
     /// The file-reading half of <see cref="Offered(IReadOnlyList{Piece}, string?)"/>: the races, the slots, and whether
