@@ -88,11 +88,12 @@ console.log('static/ holds only what it should:');
 
 console.log('no static file shadows a Worker path:');
 {
-  // [AC-static-repo-json-3] [EDGE-static-repo-json-9] With html_handling = "none" an asset matches only its exact
+  // [AC-static-repo-json-3] [EDGE-static-repo-json-9] [EDGE-cue-cumber-main-channel-11] With html_handling = "none" an asset matches only its exact
   // path. _headers itself is config, never served. So the question is whether any Worker path names a file here.
   const workerPaths = [
     '/', '/README.md', '/TROUBLESHOOTING.md', '/For%20Creators.md', '/TERMS.md', '/icon.png',
     '/milieu', '/milieu/', '/milieu/README.md', '/milieu/icon.png',
+    '/cue-cumber', '/cue-cumber/', '/cue-cumber/README.md', '/cue-cumber/icon.png', '/cue-cumber/v2612.125.0.0/latest.zip',
     ...LANGS.flatMap(({ code }) => [`/${code}`, `/${code}/`, mirrorPathFor(code)]),
     '/uvmaps-v1/bibo_to_gen3_transfer.tif', '/effects-v2/sky.jpeg', '/matcaps-v3/Gem.1.png',
     '/v2611.1839.0.0/latest.zip', '/testing-309/latest.zip', '/camera-tools/v2609.12.0.0/latest.zip',

@@ -30,6 +30,10 @@ const PICKLES_REPO = 'Pickles-Playlist-Editor';
 // Milieu (solona-m/milieu), own prefix like Camera Tools: its plugin zips and the pre-converted bundled scenes
 // that tools/publish-backdrops.ps1 publishes under backdrops-v<N> (pinned by size and SHA-256 in BackdropPins.cs).
 const MILIEU_REPO = 'milieu';
+// Cue-cumber (solona-m/PicklesPlayback; the repo keeps the plugin's internal name), own prefix like Milieu: its plugin
+// zips, plus its README page and icon from the repo's `main` branch (the release line: its first listing was stable).
+// Before it went public its builds lived in the unlisted bucket below, and those old zips stay there.
+const CUE_CUMBER_REPO = 'PicklesPlayback';
 // Unlisted plugins: builds of private plugins, kept in the UNLISTED R2 bucket (not GitHub, so nothing is public) and
 // served only under /u/<UNLISTED_KEY>/, where UNLISTED_KEY is a worker secret (32 hex). The key is a shared
 // secret, not authentication: anyone given the repo.json URL can install. Object keys: `repo.json`, `README.md`
@@ -95,7 +99,7 @@ async function serveUnlisted(request, env, key, file, wantsHtml) {
 // Stable releases tag `v2608.309.0.0`, testing builds tag `testing-309`.
 //
 // Each entry carries the repo its paths resolve against, because the mirror fronts several repos (Proteus,
-// Camera Tools, Pickles Playlist Editor, Milieu).
+// Camera Tools, Pickles Playlist Editor, Milieu, Cue-cumber).
 // Proteus's paths are the bare `/<tag>/<file>` forms and MUST stay that way: ProteusAssets.BaseUrls
 // builds them as `MirrorBase + tag + "/"` in every shipped build, so adding a prefix to them would
 // break every copy of the plugin already installed. A second plugin therefore gets a prefix segment
@@ -120,6 +124,8 @@ const ROUTES = [
   // Milieu: release zips, and the bundled scene textures (lowercase stems, .atex only).
   { rx: /^\/milieu\/(v[0-9][0-9.]{0,30}|testing-[0-9]{1,10})\/(latest\.zip)$/, repo: MILIEU_REPO },
   { rx: /^\/milieu\/(backdrops-v[0-9]{1,6})\/([a-z0-9]{1,40}\.atex)$/, repo: MILIEU_REPO },
+  // Cue-cumber: release zips only.
+  { rx: /^\/cue-cumber\/(v[0-9][0-9.]{0,30}|testing-[0-9]{1,10})\/(latest\.zip)$/, repo: CUE_CUMBER_REPO },
 ];
 
 const YEAR = 31536000;
@@ -250,6 +256,24 @@ const STATIC_PROXIES = {
     ttl: 86400,
   },
 
+  // Cue-cumber's user README (install steps, switching from the unlisted repository). Proxied from the
+  // PicklesPlayback repo's `main` branch, the release line, so a push to its `test` branch publishes nothing here.
+  // English only. Its links must stay ABSOLUTE, for the same reason as Milieu's (that repo pins this in ReadmeTests).
+  '/cue-cumber/README.md': {
+    origin: `https://raw.githubusercontent.com/${OWNER}/${CUE_CUMBER_REPO}/main/README.md`,
+    type: 'text/markdown; charset=utf-8',
+    ttl: 900,
+    markdown: true,
+    docPath: 'README.md',
+    title: 'Cue-cumber',
+    icon: '/cue-cumber/icon.png',
+  },
+  '/cue-cumber/icon.png': {
+    origin: `https://raw.githubusercontent.com/${OWNER}/${CUE_CUMBER_REPO}/main/PicklesPlayback/images/icon.png`,
+    type: 'image/png',
+    ttl: 86400,
+  },
+
   // One pinned path per shipped language, `/ja/README.md` and friends, including `/en/README.md`.
   // These are the paths the switcher links to and the ones every translated README's own links
   // resolve to. They are PINNED: whatever the browser's Accept-Language says, the path decides, so a
@@ -277,6 +301,8 @@ const STATIC_ALIASES = {
   '/': '/README.md',
   '/milieu': '/milieu/README.md',
   '/milieu/': '/milieu/README.md',
+  '/cue-cumber': '/cue-cumber/README.md',
+  '/cue-cumber/': '/cue-cumber/README.md',
   ...Object.fromEntries(LANGS.flatMap(({ code }) =>
     [[`/${code}`, mirrorPathFor(code)], [`/${code}/`, mirrorPathFor(code)]])),
 };
