@@ -122,6 +122,9 @@ public class SizeSetWristsMadeOnLocalTests(ITestOutputHelper output, BomberWrist
     /// </summary>
     private const int MostFolded = 20;
 
+    /// <summary>Folded faces a Bibo+ size may have: none, as measured.</summary>
+    private const int MostFoldedBibo = 0;
+
     private List<JsonObject> Rows(JsonObject report)
         => report["sizes"]!.AsArray().OfType<JsonObject>()
                  .Where(s => ((string?)s["gamePath"])?.Equals(BomberWristsRun.WristsPath, StringComparison.OrdinalIgnoreCase) == true)
@@ -213,7 +216,9 @@ public class SizeSetWristsMadeOnLocalTests(ITestOutputHelper output, BomberWrist
 
     [LocalDataFact(Data.BomberPack, Data.Bibo, Data.Rue, LocalData.GameData, LocalData.TbseUvMaps)]
     [Trait("Plan", "AC-wrists-jacket-made-on-1")]
-    public void Bomber_on_the_bracelet_gets_Bibo_and_Rue_sizes() // [AC-wrists-jacket-made-on-1]
+    [Trait("Plan", "EDGE-wrists-jacket-made-on-10")]
+    [Trait("Plan", "EDGE-wrists-jacket-made-on-21")]
+    public void Bomber_on_the_bracelet_gets_Bibo_and_Rue_sizes() // [AC-wrists-jacket-made-on-1] [EDGE-wrists-jacket-made-on-10] [EDGE-wrists-jacket-made-on-21]
     {
         Print();
         Assert.Equal(0, bomber.Exit);
@@ -225,10 +230,13 @@ public class SizeSetWristsMadeOnLocalTests(ITestOutputHelper output, BomberWrist
                                     $"{s["option"]}: {s["status"]} {s["reasonCode"]}"));
         Assert.All(rows, s => Assert.Equal("_wrs", (string?)s["slot"]));
         Assert.DoesNotContain(rows, s => (string?)s["reasonCode"] is SizeSetRefit.Codes.Unreadable or SizeSetRefit.Codes.NotMadeOn);
-        var cover = Regex.Match(bomber.Log, @"covers ([0-9.]+)% of Bibo\+ .*'s chest: placed on Made on as a jacket");
+        var cover = Regex.Match(bomber.Log, @"covers ([0-9.]+)% of Bibo\+ .*'s chest: tried on Made on as a jacket");
         Assert.True(cover.Success, "no cover line");
         Assert.True(float.Parse(cover.Groups[1].Value, CultureInfo.InvariantCulture) / 100f >= SizeSetRefit.JacketCoverAtLeast);
         Assert.Single(Regex.Matches(bomber.Log, @"taken as Bibo\+ .* by --made-on-size M"));
+        Assert.Single(Regex.Matches(bomber.Log, Regex.Escape("its hem on the legs rides onto each size's hips")));
+        Assert.DoesNotContain("(no source: a stand-in)", bomber.Log);
+        Assert.DoesNotContain(rows, s => (string?)s["reasonCode"] == SizeSetRefit.Codes.AccessoryLeftOut);
     }
 
     [LocalDataFact(Data.BomberPack, Data.Bibo, Data.Rue, LocalData.GameData, LocalData.TbseUvMaps)]
@@ -258,9 +266,11 @@ public class SizeSetWristsMadeOnLocalTests(ITestOutputHelper output, BomberWrist
             output.WriteLine($"{option}: {inside} breast cloth inside (deepest {deepest * 1000f:F1} mm); cloth against the "
                            + $"chest {against}; folded {row["folded"]}");
             Assert.Equal(0, inside);
-            if (against is { } on)
-                Assert.True(on.Inside <= on.Near * KeepEnds.SiblingInsideAtMost, $"{option}: {on.Inside} of {on.Near} inside");
-            Assert.True((int)row["folded"]! <= MostFolded, $"{option}: {row["folded"]} folded faces");
+            Assert.NotNull(against);
+            var on = against.Value;
+            Assert.True(on.Inside <= on.Near * KeepEnds.SiblingInsideAtMost, $"{option}: {on.Inside} of {on.Near} inside");
+            int most = option.StartsWith("Bibo ", StringComparison.Ordinal) ? MostFoldedBibo : MostFolded;
+            Assert.True((int)row["folded"]! <= most, $"{option}: {row["folded"]} folded faces, {most} at most");
         }
     }
 
@@ -321,8 +331,8 @@ public class SizeSetWristsMadeOnLocalTests(ITestOutputHelper output, BomberWrist
     }
 
     [LocalDataFact(Data.BomberPack, Data.Bibo, Data.Rue, LocalData.GameData, LocalData.TbseUvMaps)]
-    [Trait("Plan", "AC-wrists-jacket-made-on-6")]
-    public void Bomber_on_the_bracelet_run_time_is_recorded() // [AC-wrists-jacket-made-on-6]
+    [Trait("Plan", "AC-wrists-jacket-made-on-1")]
+    public void Bomber_on_the_bracelet_run_time_is_recorded() // [AC-wrists-jacket-made-on-1]
     {
         var seconds = Made().Select(s => (double)s["seconds"]!).OrderBy(s => s).ToList();
         output.WriteLine($"setup {bomber.SetupSeconds:F1} s (measured alone {MeasuredSetupSeconds} s); made sizes "

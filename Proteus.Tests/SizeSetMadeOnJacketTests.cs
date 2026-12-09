@@ -317,6 +317,26 @@ public class SizeSetMadeOnJacketTests
     }
 
     [Fact]
+    [Trait("Plan", "AC-wrists-jacket-made-on-4")]
+    [Trait("Plan", "EDGE-wrists-jacket-made-on-16")]
+    public void JacketHipsPair_says_why_the_hips_are_left() // [AC-wrists-jacket-made-on-4] [EDGE-wrists-jacket-made-on-16]
+    {
+        var bibo = Bibo();
+        var m = BiboChest.Sizes.First(x => x.Name == "M");
+        var legsM = SizeSetRefit.OptionByFile(bibo.Catalog.For("_dwn", "0201"), m.LegsRel ?? BiboLegs.Sizes[0].Rel)!;
+        var own = new SizeSetRefit.TrustedSize("bibo", "M", ChestOf(bibo, BiboChest, "M"), legsM);
+        (BodyRetarget.SlotPair? Pair, string? Why) Hips(SupportedBodies.Size? size, BodyModIndex.Entry target, SizeSetRefit.TrustedSize? from = null)
+            => SizeSetRefit.JacketHipsPair(from ?? own, size, across: true, bibo.Dir, bibo.Catalog, target.Dir, target.Catalog,
+                                           "0201", false, null, _ => throw new InvalidOperationException("mask asked"), null);
+        var onto = new SupportedBodies.Size("M", m.Rel, legsM.Rel);
+        Assert.Equal((null, "no legs known for it"), Hips(onto, bibo, own with { Legs = null }));
+        Assert.Equal((null, "no legs known for it"), Hips(onto with { LegsRel = null }, bibo));
+        Assert.Equal((null, "the legs are not installed"), Hips(onto, Entry("Chest only",
+            new BodySizeCatalog("<body>", BiboChest.Sizes.Select(x => Option(x.Rel)).ToList()))));
+        Assert.Equal((null, "the same legs"), Hips(onto, bibo));
+    }
+
+    [Fact]
     [Trait("Plan", "EDGE-glove-jacket-made-on-17")]
     [Trait("Plan", "EDGE-glove-jacket-made-on-21")]
     public void Cover_chest_and_placing_use_the_right_table() // [EDGE-glove-jacket-made-on-17] [EDGE-glove-jacket-made-on-21]

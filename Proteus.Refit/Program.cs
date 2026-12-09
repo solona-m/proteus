@@ -110,9 +110,9 @@ internal static class Program
                       (a garment modded onto the wrists slot (_wrs), such as a shoulder harness on a bracelet, is
                        sized as the chest or legs it covers, cut from what the chest or legs piece beside it was
                        made on; one covering the chest with no chest piece in the mod is, with --made-on, placed on
-                       that body's chest size as a glove-slot jacket is (its option names, else --made-on-size) and
-                       its cloth cleared of each new body; a real bracelet is left as it is; --no-accessories leaves
-                       wrists pieces out)
+                       that body's chest size as a glove-slot jacket is (its option names, else --made-on-size), its
+                       cloth cleared of each new body and its hem carried onto each size's hips; a real bracelet is
+                       left as it is; --no-accessories leaves wrists pieces out)
                       keys: neolithe, bibo, rue, yab, yab-buff, tre, rosaline, tbse, tbse-x ("all" = every women's body
                        above), or mod:women:<folder> / mod:men:<folder> for an installed body mod with no size list of
                        its own: its sizes are read off its options (XS-XL by name, else its default option). Renaming
