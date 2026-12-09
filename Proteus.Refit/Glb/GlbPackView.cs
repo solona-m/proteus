@@ -197,14 +197,17 @@ internal sealed class GlbPackView : IDisposable
 
     /// <summary>
     /// The game path a model's material name resolves to, or null when it names no gear material. A full
-    /// <c>chara/…</c> name is used as it is. A short <c>/mt_c0201e6255_top_a.mtrl</c> goes to its set's
-    /// <c>material/vNNNN/</c> folder: the item's chosen variant (<see cref="ChooseVariant"/>) when the file ships there,
-    /// else the default-option IMC entry's material id for the item's governing variant when the pack ships the file
-    /// there, else the lowest folder the pack ships the file in.
+    /// <c>chara/…</c> name is used as it is. A short <c>/mt_c0201e6255_top_a.mtrl</c> goes to a set's
+    /// <c>material/vNNNN/</c> folder — the model's own set when the pack ships the name there (where the game reads it,
+    /// whatever set the name says: a jacket moved onto a bracelet keeps its glove material's name), else the set the name
+    /// says (<see cref="ResolvedSet"/>) — and there to the item's chosen variant (<see cref="ChooseVariant"/>) when the
+    /// file ships there, else the default-option IMC entry's material id for the item's governing variant when the pack
+    /// ships the file there, else the lowest folder the pack ships the file in.
     /// </summary>
     public string? MaterialPath(GlbModel model, string materialName, ContentImcEdits? edits)
     {
-        if (Leaf(materialName) is not var (leaf, tag)) return FullPath(materialName);
+        if (Leaf(materialName) is not var (leaf, nameTag)) return FullPath(materialName);
+        string tag = ResolvedSet(model, leaf, nameTag);
         if (variantOf.TryGetValue(model.GamePath, out var chosen) && chosen is { } v && tag == model.SetTag
             && Ships(At(tag, v, leaf)))
             return At(tag, v, leaf);
@@ -212,6 +215,15 @@ internal sealed class GlbPackView : IDisposable
         var shipped = Folders(tag, leaf);
         return shipped.Count > 0 ? At(tag, shipped.Min, leaf) : At(tag, 1, leaf);
     }
+
+    /// <summary>
+    /// The set a short gear material name resolves in for <paramref name="model"/>: the model's own set when the pack
+    /// ships <paramref name="leaf"/> in any <c>vNNNN</c> folder of it (where the game looks), else the set the name says.
+    /// The game would look only in the model's set; the name's own set is kept for a name the model's set doesn't ship,
+    /// so an export is never worse than before (it shows that copy, or the flat fallback as before).
+    /// </summary>
+    private string ResolvedSet(GlbModel model, string leaf, string nameTag)
+        => nameTag != model.SetTag && Folders(model.SetTag, leaf).Count > 0 ? model.SetTag : nameTag;
 
     private static string? FullPath(string materialName)
     {
@@ -264,7 +276,7 @@ internal sealed class GlbPackView : IDisposable
 
     /// <summary>
     /// The one material folder an item shows, chosen once per model, among the <c>vNNNN</c> folders of the model's set that
-    /// ship any of its materials (the lowest <see cref="GlbLimits.MaxVariantCandidates"/>, plus the IMC entry's). Each is
+    /// ship any of its materials (its own names, and another set's names the model's set ships: <see cref="ResolvedSet"/>) (the lowest <see cref="GlbLimits.MaxVariantCandidates"/>, plus the IMC entry's). Each is
     /// scored by how many of the item's materials it ships, then by the pixels of the textures the bake decodes (normal,
     /// diffuse, and the <c>_id</c> of a character-shader material with a colour table), read from .tex headers alone.
     /// The author's IMC folder stands unless a folder shipping as many of the item's materials has more than
@@ -279,7 +291,7 @@ internal sealed class GlbPackView : IDisposable
         if (variantOf.ContainsKey(model.GamePath)) return;
         variantOf[model.GamePath] = null;
         var leaves = materialNames.Select(Leaf).OfType<(string Leaf, string Tag)>()
-                                  .Where(l => l.Tag == model.SetTag).Select(l => l.Leaf)
+                                  .Where(l => ResolvedSet(model, l.Leaf, l.Tag) == model.SetTag).Select(l => l.Leaf)
                                   .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var shippedIn = leaves.ToDictionary(l => l, l => Folders(model.SetTag, l), StringComparer.OrdinalIgnoreCase);
         var all = new SortedSet<int>(shippedIn.Values.SelectMany(f => f));
