@@ -41,7 +41,7 @@ public sealed partial class GlbExportTests
     /// <summary>The red of material <paramref name="index"/>'s base texture at its first texel.</summary>
     private static int BaseRed(GlbFile glb, int index = 0) => BaseImage(glb, index).Data[0];
 
-    // [AC-glb-variant-dye-1] [EDGE-glb-variant-dye-15]
+    // [AC-glb-variant-dye-1] [EDGE-glb-variant-dye-15] [EDGE-glb-own-set-material-9]
     [Fact]
     public void Glb_Mannequin_FleshTone()
     {
@@ -64,7 +64,7 @@ public sealed partial class GlbExportTests
                                          .Sum(p => r.Glb.Indices(p).Length / 3));
     }
 
-    // [AC-glb-variant-dye-2]
+    // [AC-glb-variant-dye-2] [AC-glb-own-set-material-3]
     [Fact]
     public void Glb_Variant_RichestWins()
     {
@@ -96,7 +96,7 @@ public sealed partial class GlbExportTests
         Near(GlbMaterialBaker.ToSrgb8((float)(Half)0.1f), (byte)BaseRed(Run(Pack(tableless, "tl.pmp"), Out("tl.glb")).Glb));
     }
 
-    // [EDGE-glb-variant-dye-18]
+    // [EDGE-glb-variant-dye-18] [AC-glb-own-set-material-3] [EDGE-glb-own-set-material-5]
     [Fact]
     public void Glb_Variant_OneFolderPerItem()
     {
@@ -146,7 +146,7 @@ public sealed partial class GlbExportTests
         Assert.True(read.Where(k => k.Key.Contains("v0001")).Sum(k => k.Value) > 1 << 20);
     }
 
-    // [AC-glb-variant-dye-2] [EDGE-glb-variant-dye-1]
+    // [AC-glb-variant-dye-2] [EDGE-glb-variant-dye-1] [AC-glb-own-set-material-3]
     [Theory]
     [InlineData(3, 3)]
     [InlineData(-1, 1)]
@@ -255,7 +255,7 @@ public sealed partial class GlbExportTests
         Assert.Equal(0.6f, BaseFactor(s.Glb.Materials[0]), 3);   // no allowance left to bake either: the flat fallback
     }
 
-    // [EDGE-glb-variant-dye-7]
+    // [EDGE-glb-variant-dye-7] [EDGE-glb-own-set-material-9]
     [Fact]
     public void Glb_Variant_FullPathAndSingleFolder_Unchanged()
     {
