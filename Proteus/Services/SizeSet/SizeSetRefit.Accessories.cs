@@ -318,7 +318,7 @@ internal static partial class SizeSetRefit
                 return 0;
         }
         // "Made on" placed the chest only: a piece sized as the legs is said and sized as before.
-        var placedJacket = covered == "_top" ? madeOn : null;
+        var placedJacket = ChestOnly(covered, madeOn);
         if (placedJacket is { } placedOn)
         {
             Note(placedOn.Read.Why);
@@ -437,6 +437,12 @@ internal static partial class SizeSetRefit
         group.RestoreDefault();
         return group.Saved;
     }
+
+    /// <summary>
+    /// A "Made on" placement, kept only for a piece sized as the chest: placed and then sized as the legs (its chest
+    /// reading failed closed), nothing "Made on" is said or done for it — no placement line, hips or warning.
+    /// </summary>
+    internal static T? ChestOnly<T>(string? covered, T? placed) where T : struct => covered == "_top" ? placed : null;
 
     /// <summary>
     /// What a wrists piece covers of the chest and legs off the forearm. A jacket placed on "Made on" whose chest reading

@@ -1003,6 +1003,18 @@ public class SizeSetAccessoryTests
     }
 
     [Fact]
+    [Trait("Plan", "AC-wrists-jacket-made-on-3")]
+    [Trait("Plan", "AC-wrists-jacket-made-on-6")]
+    public void A_made_on_placement_counts_only_for_a_piece_sized_as_the_chest() // [AC-wrists-jacket-made-on-3] [AC-wrists-jacket-made-on-6]
+    {
+        (int Body, string Why)? placed = (1, "taken as");
+        Assert.Equal(placed, SizeSetRefit.ChestOnly("_top", placed));
+        Assert.Null(SizeSetRefit.ChestOnly("_dwn", placed));
+        Assert.Null(SizeSetRefit.ChestOnly(null, placed));
+        Assert.Null(SizeSetRefit.ChestOnly<(int, string)>("_top", null));
+    }
+
+    [Fact]
     [Trait("Plan", "AC-wrists-jacket-made-on-6")]
     [Trait("Plan", "EDGE-wrists-jacket-made-on-10")]
     [Trait("Plan", "EDGE-wrists-jacket-made-on-21")]
