@@ -61,9 +61,12 @@ public class SizeSetAccessoryTests
     /// <summary>Cloth lying on the patches at <paramref name="at"/> (each a multiple of 100).</summary>
     private static ModelParts ClothOn(params int[] at) => ModelPartReader.Read(ClothBytes(at))!;
 
-    private static byte[] ClothBytes(params int[] at)
+    private static byte[] ClothBytes(params int[] at) => ClothBytes(null, at);
+
+    /// <summary>Cloth on the patches at <paramref name="at"/>, rigged to <paramref name="weights"/> when given.</summary>
+    private static byte[] ClothBytes((string Bone, float W)[]? weights, params int[] at)
         => SyntheticModel.Build([], new SyntheticModel.Mesh(
-               Cloth, at.Select(x => new SyntheticModel.Sub(0, TrianglesPerIsland: 1, OffsetX: x)).ToArray()));
+               Cloth, at.Select(x => new SyntheticModel.Sub(0, TrianglesPerIsland: 1, OffsetX: x, Weights: weights)).ToArray()));
 
     [Fact]
     [Trait("Plan", "AC-refit-ends-accessories-4")]
@@ -189,26 +192,44 @@ public class SizeSetAccessoryTests
 
     /// <summary>A Rue body mod holding only the table's first chest size, written as the skinned body above (torso, upper
     /// arm, forearm and wrist patches) — or, <paramref name="legsOnly"/>, only its first legs size, unwritten.</summary>
-    private static BodyModIndex.Entry RueBody(string dir, bool legsOnly = false)
+    /// <param name="withLegs">Also its first legs size, written as the same body.</param>
+    /// <param name="yas">Its YAS chest table's first size instead.</param>
+    /// <param name="unwritten">The chest size listed but no file written.</param>
+    private static BodyModIndex.Entry RueBody(string dir, bool legsOnly = false, bool withLegs = false, bool yas = false,
+                                              bool unwritten = false)
     {
-        var table = SupportedBodies.Of("rue", legsOnly ? "_dwn" : "_top", false)!;
-        string rel = table.Sizes[0].Rel;
-        if (!legsOnly)
+        var options = new List<BodyOption>();
+        void Add(string slot, bool write)
         {
-            string path = Path.Combine(dir, rel.Replace('/', Path.DirectorySeparatorChar));
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllBytes(path, BodyBytes());
+            var size = SupportedBodies.Of("rue", slot, slot == "_top" && yas)!.Sizes[0];
+            if (write)
+            {
+                string path = Path.Combine(dir, size.Rel.Replace('/', Path.DirectorySeparatorChar));
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllBytes(path, BodyBytes());
+            }
+            options.Add(new BodyOption("Size", "", size.Name, size.Rel, $"chara/equipment/e0000/model/c0201e0000{slot}.mdl", slot));
         }
-        string slot = legsOnly ? "_dwn" : "_top";
-        var option = new BodyOption("Size", "", table.Sizes[0].Name, rel, $"chara/equipment/e0000/model/c0201e0000{slot}.mdl", slot);
-        return new BodyModIndex.Entry(dir, "Rue Test", new BodySizeCatalog(dir, [option]));
+        if (legsOnly) Add("_dwn", false);
+        else
+        {
+            Add("_top", !unwritten);
+            if (withLegs) Add("_dwn", true);
+        }
+        return new BodyModIndex.Entry(dir, "Rue Test", new BodySizeCatalog(dir, options));
     }
 
-    private static (SizeSetRefit.RunLog Log, int Made) Run(string root, IReadOnlyList<BodyModIndex.Entry> bodies)
+    /// <summary>The first chest size's name of the Rue table <see cref="RueBody"/> writes.</summary>
+    private static string RueFirst(bool yas = false) => SupportedBodies.Of("rue", "_top", yas)!.Sizes[0].Name;
+
+    private static (SizeSetRefit.RunLog Log, int Made) Run(string root, IReadOnlyList<BodyModIndex.Entry> bodies,
+                                                           string? madeOn = null, string? madeOnSize = null,
+                                                           IPluginLog? log = null)
     {
         var runLog = new SizeSetRefit.RunLog();
-        int made = SizeSetRefit.Run(new SizeSetRefit.Request(root, ["rue"], false, false, bodies, Accessories: true), runLog,
-                                    null, Log, _ => { }, default);
+        int made = SizeSetRefit.Run(new SizeSetRefit.Request(root, ["rue"], false, false, bodies, MadeOn: madeOn,
+                                                             MadeOnSize: madeOnSize, Accessories: true), runLog,
+                                    null, log ?? Log, _ => { }, default);
         return (runLog, made);
     }
 
@@ -435,6 +456,7 @@ public class SizeSetAccessoryTests
     [Trait("Plan", "EDGE-refit-ends-accessories-9")]
     [Trait("Plan", "EDGE-refit-ends-accessories-24")]
     [Trait("Plan", "EDGE-refit-ends-accessories-30")]
+    [Trait("Plan", "AC-wrists-jacket-made-on-6")]
     public void A_readable_lone_wrists_garment_with_no_source_is_noted() // [AC-refit-ends-accessories-6] [EDGE-refit-ends-accessories-9] [EDGE-refit-ends-accessories-24] [EDGE-refit-ends-accessories-30]
     {
         string bodyDir = Temp("rue"), legsDir = Temp("rue-legs");
@@ -485,6 +507,7 @@ public class SizeSetAccessoryTests
     [Fact]
     [Trait("Plan", "AC-refit-ends-accessories-7")]
     [Trait("Plan", "EDGE-refit-ends-accessories-20")]
+    [Trait("Plan", "AC-wrists-jacket-made-on-6")]
     public void The_studio_never_sizes_accessories_and_the_flag_turns_them_off() // [AC-refit-ends-accessories-7] [EDGE-refit-ends-accessories-20]
     {
         var prepared = SizeSetLaunch.Prepare(new Dictionary<string, string>(), @"C:\mods", _ => null, @"C:\mods\Outfit", ["rue"],
@@ -598,6 +621,305 @@ public class SizeSetAccessoryTests
         {
             Delete(bodyDir, root);
         }
+    }
+
+    // ── a lone jacket on the wrists slot, placed on "Made on" ──────────────────────────────────────────────────
+
+    /// <summary>Over the torso and both arm patches: 9 of 21 (42.9%), at least the jacket gate.</summary>
+    private static readonly int[] JacketAt = [0, 100, 600];
+
+    private static bool Logged(IPluginLog log, string text)
+        => log.ReceivedCalls().Any(c => c.GetMethodInfo().Name == nameof(IPluginLog.Information)
+                                        && c.GetArguments().SelectMany(a => a is object[] many ? many : [a])
+                                            .Any(a => a?.ToString()?.Contains(text, StringComparison.Ordinal) == true));
+
+    private static int LoggedCount(IPluginLog log, string text)
+        => log.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(IPluginLog.Information)
+                                          && c.GetArguments().SelectMany(a => a is object[] many ? many : [a])
+                                              .Any(a => a?.ToString()?.Contains(text, StringComparison.Ordinal) == true));
+
+    [Fact]
+    [Trait("Plan", "AC-wrists-jacket-made-on-1")]
+    [Trait("Plan", "AC-wrists-jacket-made-on-3")]
+    [Trait("Plan", "EDGE-wrists-jacket-made-on-13")]
+    public void A_lone_wrists_jacket_is_placed_on_made_on_by_the_given_size() // [AC-wrists-jacket-made-on-1] [AC-wrists-jacket-made-on-3] [EDGE-wrists-jacket-made-on-13]
+    {
+        var (body, _) = Body();
+        Assert.Equal(9f / Vertices, AccessoryCover.Share(ClothOn(JacketAt), body), 4);
+        Assert.True(SizeSetRefit.CoversChest(AccessoryCover.Share(ClothOn(JacketAt), body)));
+
+        string bodyDir = Temp("rue");
+        string root = Mod([(Wrists, "wrs.mdl")], content: new Dictionary<string, byte[]> { ["wrs.mdl"] = ClothBytes(JacketAt) });
+        try
+        {
+            var log = Substitute.For<IPluginLog>();
+            var rue = RueBody(bodyDir);
+            var (runLog, made) = Run(root, [rue], madeOn: bodyDir, madeOnSize: RueFirst(), log: log);
+            string label = SizeSetRefit.PiecesOf(root, includeAccessories: true).Single().Label;
+            Assert.Equal(0, made);
+            var madeOnIt = runLog.Sizes.Single(s => s.ReasonCode == Codes.MadeOnIt);
+            Assert.Contains(RueFirst(), madeOnIt.Option);
+            Assert.All(runLog.Sizes.Where(s => s != madeOnIt), s => Assert.Equal(Codes.NoSuchSize, s.ReasonCode));
+            Assert.DoesNotContain(runLog.Sizes, s => s.ReasonCode is Codes.Unreadable or Codes.NotMadeOn);
+            Assert.DoesNotContain(string.Format(Strings.SizeSet.UnreadableFmt, label), runLog.Notes);
+            Assert.Equal(1, LoggedCount(log, "by --made-on-size"));
+            Assert.True(Logged(log, "placed on Made on as a jacket"));
+        }
+        finally
+        {
+            Delete(bodyDir, root);
+        }
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-wrists-jacket-made-on-5")]
+    public void A_lone_wrists_jacket_is_placed_by_its_option_name() // [EDGE-wrists-jacket-made-on-5]
+    {
+        string bodyDir = Temp("rue");
+        string root = Mod([], [("Size", "Single", [(RueFirst(), [(Wrists, "wrs.mdl")])])],
+                          new Dictionary<string, byte[]> { ["wrs.mdl"] = ClothBytes(JacketAt) });
+        try
+        {
+            var log = Substitute.For<IPluginLog>();
+            var (runLog, _) = Run(root, [RueBody(bodyDir)], madeOn: bodyDir, madeOnSize: "XXL", log: log);
+            Assert.Contains(RueFirst(), runLog.Sizes.Single(s => s.ReasonCode == Codes.MadeOnIt).Option);
+            Assert.True(Logged(log, "by its name"));
+            Assert.False(Logged(log, "by --made-on-size"));
+        }
+        finally
+        {
+            Delete(bodyDir, root);
+        }
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-wrists-jacket-made-on-6")]
+    [Trait("Plan", "EDGE-wrists-jacket-made-on-20")]
+    public void A_lone_harness_under_the_jacket_gate_is_not_placed() // [AC-wrists-jacket-made-on-6] [EDGE-wrists-jacket-made-on-20]
+    {
+        var (body, skin) = Body();
+        Assert.Equal(3f / Vertices, AccessoryCover.Share(ClothOn(0), body), 4);
+        Assert.False(SizeSetRefit.CoversChest(AccessoryCover.Share(ClothOn(0), body)));
+        Assert.True(AccessoryCover.ShareAboveForearm(ClothOn(0), body, skin, chest: true) >= AccessoryCover.SizeSetGarment);
+
+        string bodyDir = Temp("rue");
+        string root = Mod([(Wrists, "wrs.mdl")], content: new Dictionary<string, byte[]> { ["wrs.mdl"] = ClothBytes(0) });
+        try
+        {
+            var log = Substitute.For<IPluginLog>();
+            var (runLog, made) = Run(root, [RueBody(bodyDir)], madeOn: bodyDir, madeOnSize: RueFirst(), log: log);
+            string label = SizeSetRefit.PiecesOf(root, includeAccessories: true).Single().Label;
+            Assert.Equal(0, made);
+            Assert.Equal(Codes.Unreadable, runLog.Sizes.Single().ReasonCode);
+            Assert.Equal([string.Format(Strings.SizeSet.UnreadableFmt, label)], runLog.Notes);
+            Assert.True(Logged(log, "not a jacket, not placed on Made on"));
+            Assert.False(Logged(log, "taken as"));
+        }
+        finally
+        {
+            Delete(bodyDir, root);
+        }
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-wrists-jacket-made-on-6")]
+    [Trait("Plan", "EDGE-wrists-jacket-made-on-2")]
+    [Trait("Plan", "EDGE-wrists-jacket-made-on-3")]
+    public void Made_on_never_places_a_wrists_piece_beside_a_chest_piece() // [AC-wrists-jacket-made-on-6] [EDGE-wrists-jacket-made-on-2] [EDGE-wrists-jacket-made-on-3]
+    {
+        string bodyDir = Temp("rue");
+        // The outfit's chest piece, unwritten: unreadable, and still a chest piece of the mod.
+        string outfit = Mod([(Top, "top.mdl"), (Wrists, "wrs.mdl")],
+                            content: new Dictionary<string, byte[]> { ["wrs.mdl"] = ClothBytes(JacketAt) });
+        // A chest piece in its own option, unwritten.
+        string beside = Mod([], [("Style", "Single", [("A", [(Top, "a/top.mdl"), (Wrists, "a/wrs.mdl")])])],
+                            new Dictionary<string, byte[]> { ["a/wrs.mdl"] = ClothBytes(JacketAt) });
+        try
+        {
+            var rue = RueBody(bodyDir);
+            foreach (string root in new[] { outfit, beside })
+            {
+                var log = Substitute.For<IPluginLog>();
+                var (runLog, made) = Run(root, [rue], madeOn: bodyDir, madeOnSize: RueFirst(), log: log);
+                var wrists = runLog.Sizes.Where(s => s.GamePath == Wrists).ToList();
+                Assert.Equal(0, made);
+                Assert.DoesNotContain(wrists, s => s.ReasonCode is Codes.MadeOnIt or Codes.NotMadeOn);
+                // The outfit's chest: today's "couldn't tell". Beside it in one group: unpaired before any reading
+                // (WristsMadeOnBody's chest-sibling rule is proved on its own in SizeSetMadeOnJacketTests).
+                Assert.Contains(wrists, s => s.ReasonCode == (root == outfit ? Codes.Unreadable : Codes.Unpaired));
+                Assert.False(Logged(log, "taken as"));
+            }
+        }
+        finally
+        {
+            Delete(bodyDir, outfit, beside);
+        }
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-wrists-jacket-made-on-5")]
+    [Trait("Plan", "EDGE-wrists-jacket-made-on-6")]
+    [Trait("Plan", "EDGE-wrists-jacket-made-on-8")]
+    public void An_unplaced_wrists_jacket_says_why_as_a_made_on_piece() // [AC-wrists-jacket-made-on-5] [EDGE-wrists-jacket-made-on-6] [EDGE-wrists-jacket-made-on-8]
+    {
+        string bodyDir = Temp("rue");
+        string root = Mod([(Wrists, "wrs.mdl")], content: new Dictionary<string, byte[]> { ["wrs.mdl"] = ClothBytes(JacketAt) });
+        try
+        {
+            var rue = RueBody(bodyDir);
+            string label = SizeSetRefit.PiecesOf(root, includeAccessories: true).Single().Label;
+            foreach (string? given in new[] { null, "XXL" })
+            {
+                var (runLog, made) = Run(root, [rue], madeOn: bodyDir, madeOnSize: given);
+                Assert.Equal(0, made);
+                Assert.Equal(Codes.NotMadeOn, runLog.Sizes.Single().ReasonCode);
+                Assert.Equal([string.Format(Strings.SizeSet.MadeOnNoSizeNameFmt, label, "Rue Test")], runLog.Notes);
+            }
+        }
+        finally
+        {
+            Delete(bodyDir, root);
+        }
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-wrists-jacket-made-on-1")]
+    public void Made_on_not_installed_keeps_todays_note() // [EDGE-wrists-jacket-made-on-1]
+    {
+        string bodyDir = Temp("rue");
+        string root = Mod([(Wrists, "wrs.mdl")], content: new Dictionary<string, byte[]> { ["wrs.mdl"] = ClothBytes(JacketAt) });
+        try
+        {
+            var (runLog, _) = Run(root, [RueBody(bodyDir)], madeOn: "missing body", madeOnSize: RueFirst());
+            string label = SizeSetRefit.PiecesOf(root, includeAccessories: true).Single().Label;
+            Assert.Equal(Codes.Unreadable, runLog.Sizes.Single().ReasonCode);
+            Assert.Equal([string.Format(Strings.SizeSet.UnreadableFmt, label)], runLog.Notes);
+        }
+        finally
+        {
+            Delete(bodyDir, root);
+        }
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-wrists-jacket-made-on-6")]
+    [Trait("Plan", "EDGE-wrists-jacket-made-on-9")]
+    public void A_bracelet_with_made_on_is_still_not_a_garment() // [AC-wrists-jacket-made-on-6] [EDGE-wrists-jacket-made-on-9]
+    {
+        var (body, _) = Body();
+        Assert.True(SizeSetRefit.CoversChest(AccessoryCover.Share(ClothOn(200, 300, 400), body)));
+
+        string bodyDir = Temp("rue");
+        string root = Mod([(Wrists, "wrs.mdl")], content: new Dictionary<string, byte[]> { ["wrs.mdl"] = ClothBytes(200, 300, 400) });
+        try
+        {
+            var log = Substitute.For<IPluginLog>();
+            var (runLog, made) = Run(root, [RueBody(bodyDir)], madeOn: bodyDir, madeOnSize: RueFirst(), log: log);
+            Assert.Equal(0, made);
+            Assert.Equal(Codes.NotAGarment, runLog.Sizes.Single().ReasonCode);
+            Assert.Empty(runLog.Notes);
+            Assert.Empty(runLog.Warnings);
+            Assert.False(Logged(log, "taken as"));
+        }
+        finally
+        {
+            Delete(bodyDir, root);
+        }
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-wrists-jacket-made-on-10")]
+    public void A_wrists_piece_over_chest_and_legs_with_made_on_is_left_out() // [EDGE-wrists-jacket-made-on-10]
+    {
+        string bodyDir = Temp("rue");
+        string root = Mod([(Wrists, "wrs.mdl")], content: new Dictionary<string, byte[]> { ["wrs.mdl"] = ClothBytes(JacketAt) });
+        try
+        {
+            var (runLog, made) = Run(root, [RueBody(bodyDir, withLegs: true)], madeOn: bodyDir, madeOnSize: RueFirst());
+            Assert.Equal(0, made);
+            var outcome = runLog.Sizes.Single();
+            Assert.Equal(Codes.AccessoryLeftOut, outcome.ReasonCode);
+            Assert.Contains("covers both chest and legs", outcome.Reason);
+        }
+        finally
+        {
+            Delete(bodyDir, root);
+        }
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-wrists-jacket-made-on-12")]
+    public void A_yas_rigged_wrists_jacket_is_placed_on_the_yas_table() // [EDGE-wrists-jacket-made-on-12]
+    {
+        string bodyDir = Temp("rue");
+        string root = Mod([(Wrists, "wrs.mdl")],
+                          content: new Dictionary<string, byte[]> { ["wrs.mdl"] = ClothBytes([("iv_c_mune_l", 1f)], JacketAt) });
+        try
+        {
+            var rue = RueBody(bodyDir, yas: true);
+            var (runLog, _) = Run(root, [rue], madeOn: bodyDir, madeOnSize: RueFirst(yas: true));
+            var placed = runLog.Sizes.Single(s => s.ReasonCode == Codes.MadeOnIt);
+            Assert.True(placed.Yas);
+            Assert.Contains(RueFirst(yas: true), placed.Option);
+        }
+        finally
+        {
+            Delete(bodyDir, root);
+        }
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-wrists-jacket-made-on-17")]
+    public void An_unreadable_made_on_chest_is_not_measured() // [EDGE-wrists-jacket-made-on-17]
+    {
+        string bodyDir = Temp("rue");
+        string root = Mod([(Wrists, "wrs.mdl")], content: new Dictionary<string, byte[]> { ["wrs.mdl"] = ClothBytes(JacketAt) });
+        try
+        {
+            var log = Substitute.For<IPluginLog>();
+            var (runLog, _) = Run(root, [RueBody(bodyDir, unwritten: true)], madeOn: bodyDir, madeOnSize: RueFirst(), log: log);
+            Assert.Equal(Codes.NotAGarment, runLog.Sizes.Single().ReasonCode);
+            Assert.True(Logged(log, "its cover not measured"));
+            Assert.False(Logged(log, "taken as"));
+        }
+        finally
+        {
+            Delete(bodyDir, root);
+        }
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-wrists-jacket-made-on-18")]
+    public void Made_on_changes_nothing_before_the_cover_reading() // [EDGE-wrists-jacket-made-on-18]
+    {
+        string bodyDir = Temp("rue");
+        string unpaired = Mod([], [("Body", "Single", [("A", [(Top, "a/top.mdl"), (Wrists, "a/wrs.mdl")]),
+                                                      ("B", [(Top, "b/top.mdl")])])]);
+        string several = Mod([], [("Style", "Single", [("A", [(Wrists, "a/wrs.mdl")]), ("B", [(Wrists, "b/wrs.mdl")])])]);
+        try
+        {
+            var rue = RueBody(bodyDir);
+            var (one, _) = Run(unpaired, [rue], madeOn: bodyDir, madeOnSize: RueFirst());
+            var (other, _) = Run(unpaired, [rue]);
+            Assert.Equal(other.Sizes.Where(s => s.GamePath == Wrists).Select(s => s.ReasonCode),
+                         one.Sizes.Where(s => s.GamePath == Wrists).Select(s => s.ReasonCode));
+            var (many, _) = Run(several, [rue], madeOn: bodyDir, madeOnSize: RueFirst());
+            Assert.Equal(Codes.AccessoryLeftOut, many.Sizes.Single().ReasonCode);
+            Assert.Contains("several models of it", many.Sizes.Single().Reason);
+        }
+        finally
+        {
+            Delete(bodyDir, unpaired, several);
+        }
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-wrists-jacket-made-on-7")]
+    public void Cli_usage_says_a_lone_wrists_jacket_is_placed_on_made_on() // [AC-wrists-jacket-made-on-7]
+    {
+        string usage = System.Text.RegularExpressions.Regex.Replace(RefitCli::Proteus.Refit.Program.Usage, @"\s+", " ");
+        Assert.Contains("one covering the chest with no chest piece in the mod is, with --made-on, placed on that body's "
+                        + "chest size as a glove-slot jacket is", usage);
     }
 
     [Fact]

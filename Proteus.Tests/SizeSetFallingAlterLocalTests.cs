@@ -121,6 +121,7 @@ public class SizeSetFallingAlterLocalTests(ITestOutputHelper output)
     [Trait("Plan", "AC-refit-ends-accessories-9")]
     [Trait("Plan", "EDGE-refit-ends-accessories-16")]
     [Trait("Plan", "EDGE-refit-ends-accessories-25")]
+    [Trait("Plan", "AC-wrists-jacket-made-on-6")]
     public void Alter_harness_takes_the_chest_sizes() // [AC-refit-ends-accessories-4] [AC-refit-ends-accessories-9] [EDGE-refit-ends-accessories-16] [EDGE-refit-ends-accessories-25]
     {
         string copy = Data.UnpackedPack(Data.AlterPack);
@@ -197,6 +198,7 @@ public class SizeSetFallingAlterLocalTests(ITestOutputHelper output)
     [LocalDataFact(Data.AlterPack, Data.IvcsBibo, Data.Bibo, Data.Rue, LocalData.GameData, LocalData.UvMaps)]
     [Trait("Plan", "AC-refit-ends-accessories-6")]
     [Trait("Plan", "EDGE-refit-ends-accessories-24")]
+    [Trait("Plan", "AC-wrists-jacket-made-on-6")]
     public void Alter_harness_alone_is_noted() // [AC-refit-ends-accessories-6] [EDGE-refit-ends-accessories-24]
     {
         string copy = Data.UnpackedPack(Data.AlterPack);

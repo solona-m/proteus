@@ -61,13 +61,14 @@ internal static partial class SizeSetRefit
     /// <param name="Pubes">Bring each new body's pubes in with its skin (see <see cref="BodyRetarget.Rebuild"/>):
     /// <see cref="Configuration.SizeSetPubes"/>. Off by default.</param>
     /// <param name="MadeOnSize">The size of <paramref name="MadeOn"/> a chest or legs piece — or a skinless shoe, on its
-    /// legs (<see cref="EndByName"/>), or a glove-slot jacket, on its chest (<see cref="PlaceJacketOnMadeOn"/>), never a
-    /// plain glove — was made on, for a piece with too little skin to read and no option name giving a size
+    /// legs (<see cref="EndByName"/>), or a glove-slot or lone wrists-slot jacket, on its chest
+    /// (<see cref="PlaceJacketOnMadeOn"/>, <see cref="WristsMadeOnBody"/>), never a plain glove — was made on, for a piece with too little skin to read and no option name giving a size
     /// (<see cref="TrustOnOrGiven"/>): the CLI's
     /// --made-on-size. Headless only; null in game, where the Studio never sets it.</param>
     /// <param name="Accessories">Size garments modded onto the wrists slot as the chest or legs they cover
-    /// (SizeSetRefit.Accessories.cs). The CLI's only, on unless --no-accessories; false in game, where the Studio never
-    /// sets it.</param>
+    /// (SizeSetRefit.Accessories.cs) — one covering the chest with no chest piece in the mod placed on
+    /// <paramref name="MadeOn"/>'s chest as a glove-slot jacket is. The CLI's only, on unless --no-accessories; false in
+    /// game, where the Studio never sets it.</param>
     internal sealed record Request(string ModRoot, IReadOnlyList<string> Keys, bool Yas, bool Remake,
                                    IReadOnlyList<BodyModIndex.Entry> Bodies, Func<string, byte[]?>? ReadGameFile = null,
                                    bool Ends = true, Func<string, BodySizeCatalog?>? GameBody = null,

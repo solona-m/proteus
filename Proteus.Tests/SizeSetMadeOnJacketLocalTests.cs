@@ -138,6 +138,7 @@ public class SizeSetMadeOnJacketLocalTests(ITestOutputHelper output, BomberRun b
     [LocalDataFact(Data.BomberPack, Data.Bibo, Data.Rue, Data.Tbse, LocalData.GameData, LocalData.TbseUvMaps)]
     [Trait("Plan", "AC-glove-jacket-made-on-2")]
     [Trait("Plan", "EDGE-glove-jacket-made-on-20")]
+    [Trait("Plan", "AC-wrists-jacket-made-on-6")]
     public void Bomber_hem_follows_the_hips_where_both_legs_are_known() // [AC-glove-jacket-made-on-2] [EDGE-glove-jacket-made-on-20]
     {
         // Onto Rue the placed Bibo M's legs and Rue's legs of that size are both known: the hips ride along. Within
@@ -189,6 +190,7 @@ public class SizeSetMadeOnJacketLocalTests(ITestOutputHelper output, BomberRun b
     [LocalDataFact(Data.BomberPack, Data.Bibo, Data.Rue, Data.Tbse, LocalData.GameData, LocalData.TbseUvMaps)]
     [Trait("Plan", "AC-glove-jacket-made-on-9")]
     [Trait("Plan", "AC-glove-jacket-made-on-2")]
+    [Trait("Plan", "AC-wrists-jacket-made-on-6")]
     public void Bomber_sizes_are_valid_and_keep_the_hand() // [AC-glove-jacket-made-on-9] [AC-glove-jacket-made-on-2]
     {
         Print();
