@@ -271,7 +271,8 @@ public sealed class LogExportService
     /// The Proteus lines dalamud.log holds from the <see cref="PriorWindow"/> before <paramref name="started"/>, up to byte
     /// <paramref name="end"/> (where the export's "same window" slice begins), verbatim and in file order — the newest
     /// <paramref name="maxLines"/> of them — and a one-line note when there is something to say: the log is missing or
-    /// unreadable, its timestamps are not trusted, or earlier lines were dropped. Streams the window, holding only the kept
+    /// unreadable, it rolled over since <paramref name="end"/> was read, its timestamps are not trusted, or earlier lines
+    /// were dropped. Streams the window, holding only the kept
     /// lines. Never throws.
     /// </summary>
     internal static (List<string> Lines, string? Note) ReadProteusBefore(string path, long? end, DateTimeOffset started,
@@ -282,8 +283,9 @@ public sealed class LogExportService
         {
             // ReadWrite share: Dalamud's writer holds the file open.
             using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            // Shorter than before means it rolled over since the length was read: read the new one up to its end.
-            stop = Math.Min(stop, fs.Length);
+            // Shorter than before means it rolled over since the length was read: the "same window" slice then takes all of
+            // the new file, so reading any of it here would list its lines twice.
+            if (fs.Length < stop) return ([], "(dalamud.log rolled over)");
             var since = started - PriorWindow;
             if (WindowStart(fs, stop, since, started, chunk) is not { } start)
                 return ([], "(dalamud.log timestamps not readable)");

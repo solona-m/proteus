@@ -289,16 +289,17 @@ public class LogExportServiceTests
         finally { Delete(path); }
     }
 
-    // [EDGE-copy-logs-prior-10]
+    // [EDGE-copy-logs-prior-10] [AC-copy-logs-prior-6] A log shorter than the length read before rolled over in between: the
+    // slice takes all of the new file, so this section lists none of it rather than every line twice.
     [Fact]
-    public void ReadProteusBeforeClampsEndPastFileLength()
+    public void ReadProteusBeforeRolledOverLogGivesNote()
     {
         var path = TempLog(Mixed);
         try
         {
             var (lines, note) = LogExportService.ReadProteusBefore(path, LengthOf(path) + 1000, Started);
-            Assert.Null(note);
-            Assert.Equal(MixedKept, lines);
+            Assert.Empty(lines);
+            Assert.Equal("(dalamud.log rolled over)", note);
         }
         finally { Delete(path); }
     }
@@ -430,6 +431,27 @@ public class LogExportServiceTests
         }
     }
 
+    // [EDGE-copy-logs-prior-17] A BOM before the only entry: the backward scan must read its timestamp past the BOM, or it
+    // finds no timestamp at all and calls the log unreadable.
+    [Fact]
+    public void ReadProteusBeforeBomBeforeTheOnlyEntry()
+    {
+        foreach (var newline in new[] { "\n", "\r\n" })
+        {
+            var path = TempLog([L(3, "ERR", "[Proteus] only"), "   at X()"], newline, bom: true);
+            try
+            {
+                foreach (var chunk in new[] { 33, 64 * 1024 })
+                {
+                    var (lines, note) = LogExportService.ReadProteusBefore(path, LengthOf(path), Started, chunk: chunk);
+                    Assert.Null(note);
+                    Assert.Equal([L(3, "ERR", "[Proteus] only"), "   at X()"], lines);
+                }
+            }
+            finally { Delete(path); }
+        }
+    }
+
     // [AC-copy-logs-prior-2][AC-copy-logs-prior-3] The real dalamud.log, read where it exists. It holds other people's
     // names and private chat, so the failure messages give counts and indexes only, never a line.
     [LocalDataFact(LocalData.DalamudLog)]
@@ -451,6 +473,8 @@ public class LogExportServiceTests
             CultureInfo.InvariantCulture, DateTimeStyles.None, out var at) && l.Length >= 37 && l[30] == ' ' && l[31] == '['
             && l[35] == ']' && l[36] == ' ' ? at : null;
         bool Tagged(string l) => l.Length >= 46 && l.AsSpan(37).StartsWith("[Proteus]") && (l.Length == 46 || l[46] == ' ');
+        // Proves the tag sits where both counts look for it: a moved tag would make both 0 and pass on nothing.
+        Assert.True(all.Any(l => Stamp(l) != null && Tagged(l)), "no [Proteus] entry anywhere in dalamud.log");
         var newest = all.Select(Stamp).LastOrDefault(s => s != null);
         Assert.True(newest != null, "no timestamp in dalamud.log");
         var started = newest!.Value + TimeSpan.FromMilliseconds(1);
