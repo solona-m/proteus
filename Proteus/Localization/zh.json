@@ -3232,7 +3232,7 @@
     "description": ""
   },
   "Settings.Diag.CopyLogs.Tip": {
-    "message": "执行一次完整刷新，并把期间 Proteus 记录的所有日志保存到\n桌面上的文本文件中。报告问题时请附上该文件。",
+    "message": "执行一次完整刷新，并把期间以及此前 10 分钟内 Proteus 记录的所有日志保存到\n桌面上的文本文件中。报告问题时请附上该文件。",
     "description": ""
   },
   "Settings.Diag.Reach.EffectsOnly.Fmt": {

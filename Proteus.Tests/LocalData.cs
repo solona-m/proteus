@@ -39,6 +39,11 @@ internal static class LocalData
     /// only read, to generate and verify the embedded <c>tbse_bulge.json</c>.</summary>
     internal const string TbseBulgeReference = "PROTEUS_TBSE_BULGE_REF";
 
+    /// <summary>The live Dalamud log, through the OS's own <c>APPDATA</c> rather than a <c>PROTEUS_*</c> variable: skipped
+    /// wherever the game is not installed (CI included, where APPDATA is set but the file does not exist). Only ever read;
+    /// it holds other people's names and private chat, so a test never prints its lines.</summary>
+    internal const string DalamudLog = "APPDATA:XIVLauncher/dalamud.log";
+
     /// <summary>The game's data, under <see cref="Game"/>: what Lumina opens.</summary>
     internal const string GameData = Game + ":game/sqpack";
 

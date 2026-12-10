@@ -315,7 +315,7 @@ Das Paket ist eine direkte Kopie des Mod-Ordners, es geht also nichts verloren: 
 
 Fünf Schaltflächen hier sind erwähnenswert:
 
-- **Protokolle kopieren** — führt eine vollständige Aktualisierung durch und speichert alles, was Proteus dabei protokolliert, in eine Textdatei auf deinem Desktop, ohne deinen Windows-Benutzernamen. Hänge diese Datei an, wenn du ein Problem meldest.
+- **Protokolle kopieren** — führt eine vollständige Aktualisierung durch und speichert alles, was Proteus dabei protokolliert, und was es in den 10 Minuten davor protokolliert hat, in eine Textdatei auf deinem Desktop, ohne deinen Windows-Benutzernamen, den Namen deines Charakters und die Namen deiner Penumbra-Sammlungen. Hänge diese Datei an, wenn du ein Problem meldest.
 - **Geändertes Accessoire wiederherstellen** — erzwingt ein volles Neuzeichnen, falls eine zweite Haut nach dem Deaktivieren oder Tauschen einmal auf einem Ring oder Armband hängen bleibt.
 - **Texturcache leeren** — nutzen, wenn eine Texturänderung nicht auftaucht, z. B. weil du ein Overlay in derselben Größe neu exportiert hast.
 - **Leuchteffekt-Texturen** — öffnet den Ordner, aus dem Proteus die Scroll-Maps für animiertes Leuchten liest. Lege Bilder hinein, und sie erscheinen in der Effekt-Auswahlliste jedes Ausrüstungs-Overlays. Fahre über die Schaltfläche, um den vollen Pfad zu sehen.

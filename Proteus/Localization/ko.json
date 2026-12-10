@@ -3232,7 +3232,7 @@
     "description": ""
   },
   "Settings.Diag.CopyLogs.Tip": {
-    "message": "전체 새로 고침을 실행하고, 그동안 Proteus가 남긴 로그를 모두\n바탕 화면의 텍스트 파일로 저장합니다. 문제를 제보할 때 이 파일을 첨부하세요.",
+    "message": "전체 새로 고침을 실행하고, 그동안과 그 전 10분 동안 Proteus가 남긴 로그를 모두\n바탕 화면의 텍스트 파일로 저장합니다. 문제를 제보할 때 이 파일을 첨부하세요.",
     "description": ""
   },
   "Settings.Diag.Reach.EffectsOnly.Fmt": {

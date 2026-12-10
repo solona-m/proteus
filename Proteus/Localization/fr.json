@@ -3232,7 +3232,7 @@
     "description": ""
   },
   "Settings.Diag.CopyLogs.Tip": {
-    "message": "Lance une actualisation complète et enregistre tout ce que Proteus journalise pendant ce temps\ndans un fichier texte sur votre bureau. Joignez ce fichier lorsque vous signalez un problème.",
+    "message": "Lance une actualisation complète et enregistre tout ce que Proteus journalise pendant ce temps, et ce qu'il a journalisé\ndans les 10 minutes précédentes, dans un fichier texte sur votre bureau. Joignez ce fichier lorsque vous signalez un problème.",
     "description": ""
   },
   "Settings.Diag.Reach.EffectsOnly.Fmt": {
