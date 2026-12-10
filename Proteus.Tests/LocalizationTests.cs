@@ -205,6 +205,46 @@ public sealed partial class LocalizationTests
         }
     }
 
+    /// <summary>The Copy Logs tooltip says the file also holds the 10 minutes before the press, translated, not copied,
+    /// keeping English's line break.</summary>
+    [Theory]
+    [MemberData(nameof(Translations))]
+    [Trait("Plan", "AC-copy-logs-prior-7")]
+    public void CopyLogsTip_is_translated_not_copied(string lang)
+    {
+        const string key = "Settings.Diag.CopyLogs.Tip";
+        var en = Load(Source);
+        var tr = Load(lang);
+        Assert.Contains("10 minutes", en[key].Message);
+        Assert.True(tr.ContainsKey(key), $"[{lang}] has no {key}");
+        Assert.NotEqual(en[key].Message, tr[key].Message);
+        Assert.Equal(en[key].Message.Count(c => c == '\n'), tr[key].Message.Count(c => c == '\n'));
+        Assert.Contains("10", tr[key].Message);
+    }
+
+    /// <summary>Each README's Copy Logs bullet says the file also holds the 10 minutes before the press; English's also
+    /// names the character and collection names it removes.</summary>
+    [Theory]
+    [MemberData(nameof(AllLocales))]
+    [Trait("Plan", "AC-copy-logs-prior-7")]
+    public void Readme_Copy_Logs_bullet_says_ten_minutes_before(string lang)
+    {
+        var label = new Dictionary<string, string>
+        {
+            ["en"] = "Copy Logs", ["de"] = "Protokolle kopieren", ["es"] = "Copiar registros", ["fr"] = "Copier les journaux",
+            ["ja"] = "ログをコピー", ["ko"] = "로그 복사", ["ru"] = "Скопировать журналы", ["zh"] = "复制日志",
+        }[lang];
+        var bullets = ReadmeText(lang).Split('\n').Where(l => l.StartsWith($"- **{label}**", StringComparison.Ordinal)).ToList();
+        Assert.Single(bullets);
+        Assert.Contains("10", bullets[0]);
+        if (lang == Source)
+        {
+            Assert.Contains("10 minutes before", bullets[0]);
+            Assert.Contains("character", bullets[0]);
+            Assert.Contains("collection", bullets[0]);
+        }
+    }
+
     /// <summary>The fourth release notes are translated, not copied, and quote each language's own labels for the
     /// controls they name.</summary>
     [Theory]
