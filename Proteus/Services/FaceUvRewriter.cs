@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Proteus.Services;
 
@@ -31,8 +32,10 @@ internal static partial class FaceUvRewriter
     /// <param name="tiled">
     /// Take a mesh laid out wholly inside one OTHER tile of the sheet (u 1..2, say) as the same layout shifted: it is
     /// converted inside that tile and the shift put back, since the texture repeats and the game draws it the same.
-    /// Gear authors do that with skin — Beautiful Slayer's lies at u 1.03..1.99. Off for faces, where it has never
-    /// been seen and a refusal is the safer answer.
+    /// Gear authors do that with skin — Beautiful Slayer's lies at u 1.03..1.99. A mesh whose islands sit in more than
+    /// one tile (Romper's skin: some at v -1..0, the rest at 0..1) is converted island by island the same way
+    /// (<see cref="IslandShifts"/>); an island that itself crosses a tile line is read as authored. Off for faces,
+    /// where it has never been seen and a refusal is the safer answer.
     /// </param>
     internal static byte[]? RewriteFaceUv0(byte[] mdl, Func<string, bool> keepMaterial,
                                            UVRemapService.UvConversion convert,
@@ -132,17 +135,21 @@ internal static partial class FaceUvRewriter
                 // A mesh wholly inside one other tile is the same layout shifted by whole sheets: converted where it
                 // would sit in [0,1], the shift put back after. Only when nothing of it straddles a tile edge.
                 float uShift = 0f, vShift = 0f;
+                float rawULo = uLo, rawUHi = uHi, rawVLo = vLo, rawVHi = vHi;
+                bool fitsOneTile = true;
                 if (tiled)
                 {
                     float uTile = MathF.Floor(uLo + UvTileSlack), vTile = MathF.Floor(vLo + UvTileSlack);
                     if (uHi <= uTile + 1f + UvTileSlack) uShift = uTile;
                     if (vHi <= vTile + 1f + UvTileSlack) vShift = vTile;
+                    fitsOneTile = uHi <= uTile + 1f + UvTileSlack && vHi <= vTile + 1f + UvTileSlack;
                     uLo -= uShift;
                     uHi -= uShift;
                 }
 
-                // The affine reads u as a position in the [0,1] sheet; a mesh tiled outside it is refused whole.
-                if (uLo < -UvTileSlack || uHi > 1f + UvTileSlack)
+                // The affine reads u as a position in the [0,1] sheet; a mesh tiled outside it is refused whole. A tiled
+                // mesh never is: each vertex left off the tile is shifted onto it by its own whole sheets below.
+                if (!tiled && (uLo < -UvTileSlack || uHi > 1f + UvTileSlack))
                 {
                     log?.Invoke($"face uv: mesh {m} sits outside the [0,1] tile (u {uLo:F3}..{uHi:F3}) — "
                               + "refusing to rewrite this model");
@@ -157,19 +164,45 @@ internal static partial class FaceUvRewriter
 
                 // Morph replacements no authored triangle names. LOD0 only, the LOD Parse reads shapes for; a
                 // LOD1/LOD2 morph vertex is placed by its own X.
-                SurfaceMirror.PlaceUnclaimed(sides, x, tris,
-                    lod == 0 && src.Shapes.Count > 0 ? MorphPairs(src, ibBase, U32(mo + 16), vc) : null,
-                    out int morphs, out int lost);
+                var pairs = lod == 0 && src.Shapes.Count > 0 ? MorphPairs(src, ibBase, U32(mo + 16), vc).ToList() : null;
+                SurfaceMirror.PlaceUnclaimed(sides, x, tris, pairs, out int morphs, out int lost);
                 morphSided += morphs;
                 unsided += lost;
 
+                var counts = new IslandCounts();
+                var islandShift = tiled ? IslandShifts(uv, tris, uShift, vShift, pairs, counts) : null;
+                // An island that itself crosses a U tile line has no tile to be read in, and the affine pins its far side
+                // to the sheet's edge: refused, so the skin stays as authored (what such a mesh always got).
+                if (counts.CrossingU > 0)
+                {
+                    log?.Invoke($"face uv: mesh {m}: {counts.CrossingU} island(s) cross a U tile line (u {rawULo:F2}..{rawUHi:F2}) "
+                              + "— refusing to rewrite this model");
+                    return null;
+                }
+                if (tiled && (!fitsOneTile || counts.Moved > 0 || counts.Crossing > 0))
+                {
+                    log?.Invoke($"face uv: mesh {m} lies across UV tiles (u {rawULo:F2}..{rawUHi:F2}, v {rawVLo:F2}..{rawVHi:F2}) "
+                              + $"— {counts.Moved} island(s) converted in their own tile, {counts.Crossing} crossing a tile line");
+                    if (counts.Crossing > 0)
+                        log?.Invoke($"face uv: mesh {m}: {counts.Crossing} island(s) cross a tile line — their vertices past "
+                                  + "it read at the sheet's edge");
+                }
                 for (int i = 0; i < vc; i++)
                 {
-                    if (convert(uv[i].U - uShift, uv[i].V - vShift, sides[i]) is not { } r) continue;   // unmapped: as authored
+                    // A tiled mesh whose islands sit in more than one tile (Romper's skin: some at v -1..0, the rest
+                    // at 0..1) has no one shift: each island takes its own whole sheets too, so the maps read it where
+                    // the game draws it, and gets them back after, so the island stays whole in its own tile.
+                    float us = uShift, vs = vShift;
+                    if (islandShift != null)
+                    {
+                        us += islandShift[i].U;
+                        vs += islandShift[i].V;
+                    }
+                    if (convert(uv[i].U - us, uv[i].V - vs, sides[i]) is not { } r) continue;   // unmapped: as authored
                     // Clamped because the affine's ends land a rounding step outside the sheet, and a u of
                     // 1.0005 does not clip — it WRAPS to the far edge and drags the triangle across the face.
                     if (!WriteUv0(outBytes, uvAt + i * uvStride, uvE.Type,
-                                  Math.Clamp(r.U, 0f, 1f) + uShift, r.V + vShift))
+                                  Math.Clamp(r.U, 0f, 1f) + us, r.V + vs))
                     {
                         log?.Invoke($"face uv: mesh {m} declares a uv0 type ({uvE.Type}) this cannot write "
                                   + "— refusing to rewrite this model");
@@ -210,4 +243,84 @@ internal static partial class FaceUvRewriter
     /// <summary>How far outside the [0,1] tile a face mesh's u may stray before <see cref="RewriteFaceUv0"/>
     /// refuses it: for the rounding at an island's edge, not for a tiled mesh.</summary>
     private const float UvTileSlack = 0.01f;
+
+    /// <summary>What <see cref="IslandShifts"/> found in one mesh, for the log: islands moved to another tile, islands
+    /// crossing a tile line (read as authored; <see cref="CrossingU"/> of them across a U line, which refuses the model),
+    /// and vertices no triangle names (one-point islands).</summary>
+    internal sealed class IslandCounts
+    {
+        internal int Moved, Crossing, CrossingU, OnePoint;
+    }
+
+    /// <summary>
+    /// Per vertex, the whole sheets its UV island (the vertices its triangles join) lies off the [0,1] tile once the
+    /// mesh's own shift is taken off: 0 for an island on the tile (within <see cref="UvTileSlack"/>), or one that itself
+    /// crosses a tile line (left as it was); otherwise the floor of the island's low corner, so the whole island moves
+    /// together and stays whole. A vertex no triangle names is an island of one point, under the same rule — unless it
+    /// is a shape key's replacement (<paramref name="morphs"/>, LOD0's), which takes the tile of the vertex it replaces
+    /// (the first pair naming it wins), since it is drawn in that vertex's place. A replacement never widens an island.
+    /// Indices and pairs past the vertex count are ignored.
+    /// </summary>
+    internal static (float U, float V)[] IslandShifts((float U, float V)[] uv, IReadOnlyList<ushort> tris,
+                                                     float uShift, float vShift,
+                                                     IReadOnlyList<(ushort Base, ushort Replacement)>? morphs = null,
+                                                     IslandCounts? counts = null)
+    {
+        int n = uv.Length;
+        var parent = new int[n];
+        var named = new bool[n];
+        for (int i = 0; i < n; i++) parent[i] = i;
+        int Find(int a) { while (parent[a] != a) a = parent[a] = parent[parent[a]]; return a; }
+        for (int t = 0; t + 2 < tris.Count; t += 3)
+        {
+            int a = tris[t], b = tris[t + 1], c = tris[t + 2];
+            if (a >= n || b >= n || c >= n) continue;
+            named[a] = named[b] = named[c] = true;
+            parent[Find(b)] = Find(a);
+            parent[Find(c)] = Find(a);
+        }
+        var lo = new Dictionary<int, (float U, float V)>();
+        var hi = new Dictionary<int, (float U, float V)>();
+        for (int i = 0; i < n; i++)
+        {
+            int r = Find(i);
+            float u = uv[i].U - uShift, v = uv[i].V - vShift;
+            lo[r] = lo.TryGetValue(r, out var l) ? (MathF.Min(l.U, u), MathF.Min(l.V, v)) : (u, v);
+            hi[r] = hi.TryGetValue(r, out var h) ? (MathF.Max(h.U, u), MathF.Max(h.V, v)) : (u, v);
+        }
+        static bool OnTile(float low, float high) => low >= -UvTileSlack && high <= 1f + UvTileSlack;
+        static bool Crosses(float low, float high)
+            => !OnTile(low, high) && high > MathF.Floor(low + UvTileSlack) + 1f + UvTileSlack;
+        static float Shift(float low, float high)
+        {
+            if (OnTile(low, high)) return 0f;
+            float tile = MathF.Floor(low + UvTileSlack);
+            return high <= tile + 1f + UvTileSlack ? tile : 0f;               // wholly in one other tile, or crossing
+        }
+        var shifts = new (float U, float V)[n];
+        for (int i = 0; i < n; i++)
+        {
+            int r = Find(i);
+            shifts[i] = (Shift(lo[r].U, hi[r].U), Shift(lo[r].V, hi[r].V));
+        }
+        if (counts != null)
+            foreach (int r in lo.Keys)
+            {
+                if (!named[r]) { counts.OnePoint++; continue; }
+                if (Crosses(lo[r].U, hi[r].U)) counts.CrossingU++;
+                if (Crosses(lo[r].U, hi[r].U) || Crosses(lo[r].V, hi[r].V)) counts.Crossing++;
+                else if (Shift(lo[r].U, hi[r].U) != 0f || Shift(lo[r].V, hi[r].V) != 0f) counts.Moved++;
+            }
+        if (morphs != null)
+        {
+            var set = new bool[n];
+            foreach (var (b, rep) in morphs)
+            {
+                if (b >= n || rep >= n || named[rep] || set[rep]) continue;
+                shifts[rep] = shifts[b];
+                set[rep] = true;
+            }
+        }
+        return shifts;
+    }
 }

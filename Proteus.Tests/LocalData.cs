@@ -202,6 +202,10 @@ internal static class LocalData
     /// remade with the refit CLI's <c>--size-set</c>), read by the on-demand Slay Ride diagnostics.</summary>
     internal const string SlayRideNow = "PROTEUS_SLAY_DIR";
 
+    /// <summary><c>PROTEUS_ROMPER_DIR</c>: Romper's source pack unzipped and sized by this build's refit CLI
+    /// (<c>--size-set … --men</c>), outside solona-art, read by the on-demand skin-uv-tiles acceptance check.</summary>
+    internal const string RomperNow = "PROTEUS_ROMPER_DIR";
+
     /// <summary><c>PROTEUS_SLAY_MARGINLESS</c>: the same, made by this build with <c>--tune NoRootedCoverMargin</c>.</summary>
     internal const string SlayRideMarginless = "PROTEUS_SLAY_MARGINLESS";
 
