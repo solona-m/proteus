@@ -69,10 +69,11 @@ internal static partial class SizeSetRefit
     /// (SizeSetRefit.Accessories.cs) — one covering the chest with no chest piece in the mod placed on
     /// <paramref name="MadeOn"/>'s chest as a glove-slot jacket is. The CLI's only, on unless --no-accessories; false in
     /// game, where the Studio never sets it.</param>
-    /// <param name="LegsFrom">The legs body file (relative to the body mod a chest piece was made on) its hem was made on,
-    /// for a chest piece whose hem's legs cannot be read — twins that share their hips (Neolithe's SFW and Gen legs of one
-    /// size) leave the reading Ambiguous, and the hips were then left as they were. The CLI's --legs-from; used only when
-    /// the reading does not proceed and the body has that file. Headless only; null in game.</param>
+    /// <param name="LegsFrom">The legs body file (relative to the body mod a chest piece was made on) its hem was made on:
+    /// a PIN, taken for every chest piece made on the first body mod it names a legs file of (<see cref="LegsPin"/>),
+    /// whatever the hem reads as — the reading is still made, and logged when it differs. A piece made on another body
+    /// mod reads its own legs. The CLI's --legs-from, for a hem that cannot be read or is read wrong. Headless only; null
+    /// in game.</param>
     internal sealed record Request(string ModRoot, IReadOnlyList<string> Keys, bool Yas, bool Remake,
                                    IReadOnlyList<BodyModIndex.Entry> Bodies, Func<string, byte[]?>? ReadGameFile = null,
                                    bool Ends = true, Func<string, BodySizeCatalog?>? GameBody = null,
@@ -634,27 +635,37 @@ internal static partial class SizeSetRefit
         var seamGates = new RefitCore.SeamCache();
         // The bodies an accessory's cover is measured on, each file read once for the run (SizeSetRefit.Accessories.cs).
         var bodyFiles = new BodyFiles();
-        foreach (var piece in pieces)
+        // The CLI's --legs-from, bound for the whole run to the first body mod it names a legs file of.
+        var legsPin = new LegsPin(request.LegsFrom);
+        try
         {
-            ct.ThrowIfCancellationRequested();
-            try
+            foreach (var piece in pieces)
             {
-                made += IsAccessory(piece.Slot) ? RunAccessoryPiece(request, piece, pieces, uvRemap, log, progress, runLog,
-                                                                    readings, bodyFiles, ct)
-                      : IsEnd(piece.Slot) ? RunEndsPiece(request, piece, uvRemap, log, progress, runLog, readings, leadSources, ct)
-                                          : RunPiece(request, piece, uvRemap, log, progress, runLog, readings, madeOnReadings,
-                                                     leadSources, ct, seamGates);
+                ct.ThrowIfCancellationRequested();
+                try
+                {
+                    made += IsAccessory(piece.Slot) ? RunAccessoryPiece(request, piece, pieces, uvRemap, log, progress, runLog,
+                                                                        readings, bodyFiles, ct)
+                          : IsEnd(piece.Slot) ? RunEndsPiece(request, piece, uvRemap, log, progress, runLog, readings, leadSources, ct)
+                                              : RunPiece(request, piece, uvRemap, log, progress, runLog, readings, madeOnReadings,
+                                                         leadSources, ct, seamGates, legsPin);
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception e)
+                {
+                    log.Error(e, "[Proteus] size set: {0} failed", piece.GamePath);
+                    runLog.Note(string.Format(Strings.SizeSet.PieceFailedFmt, piece.Label, e.Message), piece, SizeStatus.Failed,
+                                Codes.PieceFailed, piece.Group ?? piece.GroupName);
+                }
             }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (Exception e)
-            {
-                log.Error(e, "[Proteus] size set: {0} failed", piece.GamePath);
-                runLog.Note(string.Format(Strings.SizeSet.PieceFailedFmt, piece.Label, e.Message), piece, SizeStatus.Failed,
-                            Codes.PieceFailed, piece.Group ?? piece.GroupName);
-            }
+        }
+        finally
+        {
+            // A cancelled run's report still says what the pin did to the pieces it reached.
+            runLog.Warnings.AddRange(legsPin.Warnings());
         }
         // The women's chest and legs pieces' men's versions, after every piece's own sizes.
         made += RunAcross(request, pieces, all, uvRemap, log, progress, runLog, ct);
@@ -724,7 +735,7 @@ internal static partial class SizeSetRefit
                                 Dictionary<string, AutoRefitDecisions.Pick?> readings,
                                 Dictionary<string, SourceReading> madeOnReadings,
                                 Dictionary<string, string> leadSources, CancellationToken ct,
-                                RefitCore.SeamCache? seamGates = null)
+                                RefitCore.SeamCache? seamGates = null, LegsPin? legsPin = null)
     {
         var notes = runLog.Notes;
         string root = request.ModRoot;
@@ -780,15 +791,10 @@ internal static partial class SizeSetRefit
             c.LegsRead = true;
             // The legs its hem sits on, for a chest piece.
             if (piece.Slot != "_top" || c.Entry.Catalog.For("_dwn", race) is not { Count: > 0 } legsOptions) return null;
-            var ranking = BodySizeMatch.Rank(c.Garment, legsOptions, c.Entry.Catalog.PathOf, c.Bones);
-            if (ranking.Best is { } best && AutoRefitDecisions.Proceed(ranking.Confidence)) c.SourceLegs = best.Option;
-            else if (request.LegsFrom != null && OptionByFile(legsOptions, request.LegsFrom) is { } given)
-            {
-                c.SourceLegs = given;
-                Note($"{c.Name}: the hem's legs not read ({ranking.Confidence}), taken as given: {given.Label}");
-            }
-            else Note($"{c.Name}: the hem's legs not read ({ranking.Confidence}), hips left as they are");
-            return c.SourceLegs;
+            var ranking = BodySizeMatch.Rank(c.Garment, legsOptions, c.Entry.Catalog.PathOf, c.Bones,
+                                             hem: RefitCore.HemReading(piece.Slot, "_dwn"));
+            var (given, whyNot) = legsPin?.Resolve(c.Entry.Dir, c.Entry.Name, legsOptions, c.Name, c.Bytes) ?? (null, null);
+            return c.SourceLegs = HemLegs(ranking, given, whyNot, c.Name, Note);
         }
         RefitCore.ChestBeneath? BeneathOf(Candidate c)
         {

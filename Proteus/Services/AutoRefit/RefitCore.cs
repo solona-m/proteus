@@ -356,6 +356,13 @@ internal static partial class RefitCore
     /// <summary>Whether a record's key is a part of the refit's own (not the chest beneath, nor a kept end).</summary>
     internal static bool IsOwnPart(string key) => key != ChestBeneathKey && !key.StartsWith("end:", StringComparison.Ordinal);
 
+    /// <summary>
+    /// Whether reading a <paramref name="primary"/> garment against the <paramref name="slot"/> bodies is a chest piece's
+    /// HEM read against the legs — the one reading that takes the tucked-hem rule (<see cref="BodySizeMatch.RankByCloth"/>
+    /// with <c>hem</c>). Every caller that reads a chest piece's legs asks this, so they all read the hem the same way.
+    /// </summary>
+    internal static bool HemReading(string primary, string slot) => primary == "_top" && slot == "_dwn";
+
     /// <summary>The model of a body part or an accessory — the pieces a size group can hold several of.</summary>
     private static readonly System.Text.RegularExpressions.Regex PieceModel = new(
         @"_(top|dwn|glv|sho|nek|ear|wrs|rir|ril)\.mdl$",

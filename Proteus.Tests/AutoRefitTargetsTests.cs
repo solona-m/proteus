@@ -806,4 +806,44 @@ public class AutoRefitTargetsTests
         Assert.Empty(new AutoRefitTargets(only, Find, "0201").CoveredAcrossRue(["_top", "_dwn"]));
         Assert.Empty(new AutoRefitTargets(only, Find, "0201").CoveredAcrossRue([]));
     }
+
+    [Fact]
+    [Trait("Plan", "AC-hem-legs-tuck-4")]
+    [Trait("Plan", "EDGE-hem-legs-tuck-21")]
+    public void A_top_whose_hem_reads_goes_onto_mixed_bodies_as_a_dress_does()
+    {
+        // Once a top's hem reads (RefitCore.HemReading), its legs are a part it reaches, as a dress's are.
+        // (a) Across: made on YAB+, chest onto Bibo+, legs onto YAB+'s own size.
+        var across = new AutoRefitTargets(Mixed(Ref(Bibo, "_top", "M"), Ref(Yab, "_dwn", "S")), Find, "0201");
+        Assert.True(across.AuthorSizesPassedOver("_top", Bibo, Yab.Dir, ["_dwn"]));
+        Assert.False(across.AuthorSizesPassedOver("_top", Bibo, Yab.Dir, []));
+        var moved = across.PlanParts("_top", Bibo, Of(Bibo, "_top", "M"), Yab.Dir, Of(Yab, "_top", "S"),
+                                     [("_dwn", Of(Yab, "_dwn", "S"))]);
+        Assert.Equal(Yab, Assert.Single(moved.Others).Body);
+        Assert.True(moved.Across);
+        Assert.False(moved.AlreadyFits);
+
+        // (b) Kept on the body it was made on: the legs go along onto it, and the chat says so (MixedKept).
+        var kept = new AutoRefitTargets(Mixed(Ref(Bibo, "_top", "L"), Ref(Yab, "_dwn", "S")), Find, "0201")
+            .PlanParts("_top", Bibo, Of(Bibo, "_top", "L"), Bibo.Dir, Of(Bibo, "_top", "M"), [("_dwn", Of(Bibo, "_dwn", "M"))]);
+        Assert.Equal(["_dwn"], kept.KeptOnLead);
+        Assert.Equal(Bibo, Assert.Single(kept.Others).Body);
+
+        // (c) Legs across the Rue line: left out, listed, and the chat says so (PartsLeftOut).
+        var pref = Mixed(Ref(Bibo, "_top", "L"));
+        pref.SetBody("_dwn", Rue.Dir);
+        pref.Legs = Ref(Rue, "_dwn", "M");
+        var rue = new AutoRefitTargets(pref, Find, "0201")
+            .PlanParts("_top", Bibo, Of(Bibo, "_top", "L"), Bibo.Dir, Of(Bibo, "_top", "M"), [("_dwn", Of(Bibo, "_dwn", "M"))]);
+        var left = Assert.Single(rue.Left);
+        Assert.Equal("_dwn", left.Slot);
+        Assert.Contains("Rue goes only with Rue", left.Why);
+        Assert.True(left.Listed);
+
+        // What the player is told for (b) and (c).
+        string watcher = SourceText.Read("Proteus/Services/AutoRefit/AutoRefitWatcher.cs");
+        Assert.Contains("parts.KeptOnLead.Where(", watcher);
+        Assert.Contains("\"Chat.AutoRefit.MixedKept.Fmt\"", watcher);
+        Assert.Contains("\"Chat.AutoRefit.PartsLeftOut.Fmt\"", watcher);
+    }
 }

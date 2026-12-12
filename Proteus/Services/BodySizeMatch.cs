@@ -99,6 +99,38 @@ internal static class BodySizeMatch
 
         /// <summary>Whether the top score is worth selecting for the user rather than merely showing.</summary>
         public bool Preselect => Confidence is Confidence.Exact or Confidence.Likely;
+
+        /// <summary>How the tucked-hem rule (<see cref="RankByCloth"/> with <c>hem</c>) read or refused this ranking;
+        /// <see cref="HemTuck.NotTried"/> when it was not reached.</summary>
+        public HemTuck HemStep { get; init; } = HemTuck.NotTried;
+    }
+
+    /// <summary>
+    /// What the tucked-hem rule of <see cref="RankByCloth"/> did: read the size the hem nearly clears, or which of its
+    /// steps refused it. <see cref="NotTried"/> whenever the rule was not reached — no <c>hem</c>, a size the cloth clears
+    /// strictly, a reading from the skin, or no cloth evidence.
+    /// </summary>
+    internal enum HemTuck
+    {
+        NotTried,
+
+        /// <summary>Read: one size the hem nearly clears, every other size plainly passed into (twins aside).</summary>
+        Read,
+
+        /// <summary>No size the hem nearly clears (each has more than <see cref="NearlyClearsBelow"/> inside).</summary>
+        NoneNearlyClear,
+
+        /// <summary>Two different sizes both nearly cleared: their gaps differ by more than <see cref="SameAnswer"/>.</summary>
+        SizesTie,
+
+        /// <summary>A size the cloth plainly passes into stands at the same gap as the read one: the gap cannot tell them apart.</summary>
+        GapCannotTell,
+
+        /// <summary>No larger size the cloth plainly passes into, so nothing pins the read size as the tightest.</summary>
+        NothingPassedInto,
+
+        /// <summary>A size neither nearly cleared nor plainly passed into, and no twin of the read one.</summary>
+        MiddleSize,
     }
 
     /// <summary>
@@ -106,6 +138,20 @@ internal static class BodySizeMatch
     /// tuck the odd waistband vertex under the skin on purpose.
     /// </summary>
     internal const float ClearsBelow = 0.005f;
+
+    /// <summary>
+    /// For a chest piece's hem only (the tucked-hem rule of <see cref="RankByCloth"/>): the share of nearby cloth that may
+    /// sit inside a legs body and still count as NEARLY clearing it (2%). Slay Ride's bodysuit hem, made on Neolithe, sits
+    /// 6 of its 451 hem points (1.33%) into Default SFW Small — past <see cref="ClearsBelow"/>, so no size cleared and its
+    /// hips were never refitted. 2% is 1.5 times that.
+    /// </summary>
+    internal const float NearlyClearsBelow = 0.02f;
+
+    /// <summary>
+    /// For the tucked-hem rule: a size the hem's cloth plainly passes into (10% of the cloth near it inside it). The size
+    /// after Slay Ride's Small, Default SFW Medium, has 219 of 452 (48%); every larger one more.
+    /// </summary>
+    internal const float PlainlyInside = 0.10f;
 
     /// <summary>How close cloth has to be to a body to count as sitting on it, for the cloth reading (30 mm).</summary>
     internal const float ClothReach = 0.03f;
@@ -120,9 +166,11 @@ internal static class BodySizeMatch
     /// <param name="skinPoints">The garment's <see cref="SkinPoints"/>, when the caller has them already.</param>
     /// <param name="rigByPath">The bones a body file was rigged to before its bones were moved for another race
     /// (<see cref="BakedBodyCatalog.RiggedBefore"/>); null, or null for a file, reads the file's own.</param>
+    /// <param name="hem">This is a chest piece's hem read against the legs (<see cref="RefitCore.HemReading"/>): when the
+    /// reading falls to the cloth, the tucked-hem rule of <see cref="RankByCloth"/> applies.</param>
     public static Ranking Rank(ModelParts garment, IReadOnlyList<BodyOption> candidates, Func<BodyOption, string> pathOf,
                                IReadOnlySet<string>? garmentBones = null, List<Vector3>? skinPoints = null,
-                               Func<string, IReadOnlySet<string>?>? rigByPath = null)
+                               Func<string, IReadOnlySet<string>?>? rigByPath = null, bool hem = false)
     {
         var probes = skinPoints ?? SkinPoints(garment);
         if (probes.Count == 0) return new Ranking(Confidence.NoBodyMesh, []);
@@ -186,7 +234,7 @@ internal static class BodySizeMatch
         // Too little of the garment's body mesh lies on this slot's body to be evidence either way. The cloth may still
         // say — a top's torso never reaches the legs models, but its hem hangs right over them.
         if (touching.Count < MinEvidence)
-            return RankByCloth(garment, bodies.Select(b => b.Option).ToList(), pathOf) is { } byCloth
+            return RankByCloth(garment, bodies.Select(b => b.Option).ToList(), pathOf, hem) is { } byCloth
                        ? byCloth
                        : new Ranking(Confidence.TooLittle, scores);
 
@@ -205,8 +253,12 @@ internal static class BodySizeMatch
     /// <returns>Null when the cloth does not reach this slot's bodies either, so there is nothing to read.</returns>
     /// <remarks>Called directly for a garment with no skin there at all — a boot's cloth shaft, read with its kept foot
     /// taken out — which <see cref="Rank"/> would give up on as having no body mesh before reaching the cloth.</remarks>
+    /// <param name="hem">A chest piece's hem read against the legs (<see cref="RefitCore.HemReading"/>). When no size of
+    /// the first-listed family clears strictly, the hem is then read by the size it NEARLY clears — see
+    /// <see cref="TuckedHem"/> — instead of being given up as ambiguous. Authors tuck a top's hem a little under the
+    /// hips it was made on: Slay Ride's sits 1.3% into Neolithe's SFW Small and half into every larger size.</param>
     internal static Ranking? RankByCloth(ModelParts garment, IReadOnlyList<BodyOption> options,
-                                        Func<BodyOption, string> pathOf)
+                                        Func<BodyOption, string> pathOf, bool hem = false)
     {
         var cloth = ClothProbes(garment);
         if (cloth.Count == 0) return null;
@@ -226,20 +278,35 @@ internal static class BodySizeMatch
         // The size is read within ONE family, and the family is the author's first-listed one.
         //
         // "Tightest body the cloth clears" is the right signal along a size axis and the wrong one across families.
-        // Across them it rewards any body that is fatter wherever the garment happens to have room: Neolithe's Neobelly
-        // legs fill a top's hem with their belly, so they read tighter than the plain legs without being what the top
-        // was made for. A hem cannot tell belly from no belly, so the family is not read from it at all — the plain,
-        // first-listed family is taken, the size is read within it, and the other families follow for the user to
-        // choose.
+        // Across them it rewards any body that is fatter wherever the garment happens to have room: Neolithe's Gen A/B/C
+        // and Puffy legs are other meshes whose crotch a hem never reaches, so how the cloth sits on them says nothing
+        // of the size the top was made for. The family is not read from the hem at all — the first-listed family is
+        // taken, the size is read within it, and the other families follow for the user to choose. (A family is one
+        // MESH: Neolithe's Neobelly SFW legs share Default SFW's, so they are read alongside it — the hem tells their
+        // belly apart only by a hair, which FirstListedAmongEquals settles by the author's listing.)
         string primary = evidence.OrderBy(r => IndexIn(options, r.Option)).First().Family;
         var scores = new List<Score>();
         Confidence confidence = Confidence.Ambiguous;
+        HemTuck step = HemTuck.NotTried;
         foreach (var family in evidence.GroupBy(r => r.Family)
                                        .OrderBy(g => g.Key == primary ? 0 : 1)
                                        .ThenBy(g => g.Min(r => IndexIn(options, r.Option))))
         {
             var members = family.ToList();
             var clearing = members.Where(Clears).OrderBy(r => r.Gap).ToList();
+
+            if (family.Key == primary && clearing.Count == 0 && hem)
+            {
+                var (tucked, why) = TuckedHem(members.Select(r => (r.Option, r.Near, r.Inside, r.Gap)).ToList(), options);
+                step = why;
+                if (tucked != null)
+                {
+                    scores.AddRange(tucked);
+                    confidence = Confidence.Likely;
+                    continue;
+                }
+            }
+
             var head = FirstListedAmongEquals(clearing.Select(r => new Score(r.Option, 0f, r.Gap)).ToList(), options);
             scores.AddRange(head);
             scores.AddRange(members.Where(r => !Clears(r)).OrderBy(r => r.Gap).Select(r => new Score(r.Option, 0f, r.Gap)));
@@ -254,9 +321,56 @@ internal static class BodySizeMatch
                        : Confidence.Guess;
         }
 
-        return new Ranking(confidence, scores, FromCloth: true);
+        return new Ranking(confidence, scores, FromCloth: true) { HemStep = step };
 
         static bool Clears((BodyOption, int Near, int Inside, float, string) r) => r.Inside <= r.Near * ClearsBelow;
+    }
+
+    /// <summary>
+    /// The tucked-hem rule: read a chest piece's hem by the legs size it NEARLY clears, when no size of the first-listed
+    /// family clears it strictly. An author tucks a top's hem a little under the hips it was made on, so it sits slightly
+    /// into that size and plainly into every larger one. Read only when that is decisive:
+    /// <list type="number">
+    /// <item>N, the sizes with no more than <see cref="NearlyClearsBelow"/> of the nearby cloth inside, is not empty;</item>
+    /// <item>every member of N is the same answer: its gap within <see cref="SameAnswer"/> of N's best;</item>
+    /// <item>no size outside N at that gap has the cloth plainly inside it (<see cref="PlainlyInside"/>) — the gap
+    /// could not tell it from N;</item>
+    /// <item>the twins T, the other sizes at that gap with less than <see cref="PlainlyInside"/> inside, share N's hips
+    /// (Neolithe's Neobelly SFW Small beside Default SFW Small);</item>
+    /// <item>every other size has the cloth plainly inside it, and there is at least one: a larger size it passes into
+    /// pins N as the tightest.</item>
+    /// </list>
+    /// The family is then ordered N (by gap, the author's listing first among equals), T by gap, then the rest by gap.
+    /// </summary>
+    /// <returns>The family's scores when read, else null; and the step that read or refused it.</returns>
+    private static (IReadOnlyList<Score>? Scores, HemTuck Step) TuckedHem(
+        List<(BodyOption Option, int Near, int Inside, float Gap)> members, IReadOnlyList<BodyOption> options)
+    {
+        var nearly = members.Where(r => r.Inside <= r.Near * NearlyClearsBelow).OrderBy(r => r.Gap).ToList();
+        if (nearly.Count == 0) return (null, HemTuck.NoneNearlyClear);
+
+        float best = nearly[0].Gap;
+        // Within SameAnswer either way: Neobelly SFW Small's gap is a hair BELOW Default SFW Small's (3.19 vs 3.21 mm).
+        bool SameGap(float gap) => MathF.Abs(gap - best) <= MathF.Max(best, 1e-6f) * SameAnswer;
+        if (nearly.Any(r => !SameGap(r.Gap))) return (null, HemTuck.SizesTie);
+
+        var rest = members.Where(r => !nearly.Contains(r)).ToList();
+        if (rest.Any(r => SameGap(r.Gap) && r.Inside >= r.Near * PlainlyInside)) return (null, HemTuck.GapCannotTell);
+
+        var twins = rest.Where(r => SameGap(r.Gap)).OrderBy(r => r.Gap).ToList();
+        var others = rest.Where(r => !SameGap(r.Gap)).ToList();
+        if (others.Count == 0) return (null, HemTuck.NothingPassedInto);
+        if (others.Any(r => r.Inside < r.Near * PlainlyInside)) return (null, HemTuck.MiddleSize);
+
+        // Among N the author's listing decides, whichever order the sizes were scored in: they are one answer.
+        var rank = new Dictionary<BodyOption, int>();
+        for (int i = 0; i < options.Count; i++) rank.TryAdd(options[i], i);
+        var head = nearly.OrderBy(r => rank.TryGetValue(r.Option, out int i) ? i : int.MaxValue)
+                         .Select(r => new Score(r.Option, 0f, r.Gap));
+        var scores = head.Concat(twins.Select(r => new Score(r.Option, 0f, r.Gap)))
+                         .Concat(others.OrderBy(r => r.Gap).Select(r => new Score(r.Option, 0f, r.Gap)))
+                         .ToList();
+        return (scores, HemTuck.Read);
     }
 
     /// <summary>
@@ -519,7 +633,8 @@ internal static class BodySizeMatch
 
     /// <param name="ContentKey">Identifies the MODEL rather than the file, so two copies of one body deduplicate.</param>
     /// <param name="TopologyKey">Identifies the MESH — vertex count and mesh layout — so two sizes of one body share it
-    /// and a different family (Neobelly, Gen C) does not.</param>
+    /// and a different family (Neolithe's Gen variants, Neobelly Gen C) does not. Neolithe's Neobelly SFW legs share
+    /// Default SFW's mesh, and so this key.</param>
     /// <param name="Bones">The bones the body is rigged to — which of two identical meshes a garment was made for.</param>
     private sealed record Candidate(BodySurface Surface, HashSet<(int, int, int)> Snap, string ContentKey,
                                     string TopologyKey, IReadOnlySet<string> Bones);
