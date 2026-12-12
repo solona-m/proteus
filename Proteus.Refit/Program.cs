@@ -105,6 +105,8 @@ internal static class Program
                       [--remake]   (make again the sizes the mod already has, as the Studio's "Remake" does; without
                        it they are skipped, and a mod with every size reports so)
                       [--tune <knob>,...]   (a diagnostic's knobs, as for --to)
+                      [--legs-from <rel>]   (the legs body file, in the body the chest was made on, its hem was made
+                       on: used when the hem's legs cannot be read, so the hips still follow onto each size)
                       (--men: a women's mod's chest, legs, shoes and gloves get men's versions; --no-ends leaves
                        shoes and gloves out)
                       (a garment modded onto the wrists slot (_wrs), such as a shoulder harness on a bracelet, is

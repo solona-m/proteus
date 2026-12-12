@@ -69,12 +69,16 @@ internal static partial class SizeSetRefit
     /// (SizeSetRefit.Accessories.cs) — one covering the chest with no chest piece in the mod placed on
     /// <paramref name="MadeOn"/>'s chest as a glove-slot jacket is. The CLI's only, on unless --no-accessories; false in
     /// game, where the Studio never sets it.</param>
+    /// <param name="LegsFrom">The legs body file (relative to the body mod a chest piece was made on) its hem was made on,
+    /// for a chest piece whose hem's legs cannot be read — twins that share their hips (Neolithe's SFW and Gen legs of one
+    /// size) leave the reading Ambiguous, and the hips were then left as they were. The CLI's --legs-from; used only when
+    /// the reading does not proceed and the body has that file. Headless only; null in game.</param>
     internal sealed record Request(string ModRoot, IReadOnlyList<string> Keys, bool Yas, bool Remake,
                                    IReadOnlyList<BodyModIndex.Entry> Bodies, Func<string, byte[]?>? ReadGameFile = null,
                                    bool Ends = true, Func<string, BodySizeCatalog?>? GameBody = null,
                                    bool Piercings = false, AcrossInputs? Across = null, string? MadeOn = null,
                                    bool KeepHiddenSkin = false, bool Pubes = false, string? MadeOnSize = null,
-                                   bool Accessories = false)
+                                   bool Accessories = false, string? LegsFrom = null)
     {
         /// <summary>
         /// Whether a mod is one the size table resolves a body to (<see cref="SupportedBodies.Recognised"/>, women's and
@@ -778,6 +782,11 @@ internal static partial class SizeSetRefit
             if (piece.Slot != "_top" || c.Entry.Catalog.For("_dwn", race) is not { Count: > 0 } legsOptions) return null;
             var ranking = BodySizeMatch.Rank(c.Garment, legsOptions, c.Entry.Catalog.PathOf, c.Bones);
             if (ranking.Best is { } best && AutoRefitDecisions.Proceed(ranking.Confidence)) c.SourceLegs = best.Option;
+            else if (request.LegsFrom != null && OptionByFile(legsOptions, request.LegsFrom) is { } given)
+            {
+                c.SourceLegs = given;
+                Note($"{c.Name}: the hem's legs not read ({ranking.Confidence}), taken as given: {given.Label}");
+            }
             else Note($"{c.Name}: the hem's legs not read ({ranking.Confidence}), hips left as they are");
             return c.SourceLegs;
         }
