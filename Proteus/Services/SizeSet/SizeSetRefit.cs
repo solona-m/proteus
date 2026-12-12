@@ -72,8 +72,8 @@ internal static partial class SizeSetRefit
     /// <param name="LegsFrom">The legs body file (relative to the body mod a chest piece was made on) its hem was made on:
     /// a PIN, taken for every chest piece made on the first body mod it names a legs file of (<see cref="LegsPin"/>),
     /// whatever the hem reads as — the reading is still made, and logged when it differs. A piece made on another body
-    /// mod reads its own legs. The CLI's --legs-from, for a hem that cannot be read or is read wrong. Headless only; null
-    /// in game.</param>
+    /// mod reads its own legs, and a piece placed by name (<see cref="TrustOnOrGiven"/>) keeps the table's, with a note.
+    /// The CLI's --legs-from, for a hem that cannot be read or is read wrong. Headless only; null in game.</param>
     internal sealed record Request(string ModRoot, IReadOnlyList<string> Keys, bool Yas, bool Remake,
                                    IReadOnlyList<BodyModIndex.Entry> Bodies, Func<string, byte[]?>? ReadGameFile = null,
                                    bool Ends = true, Func<string, BodySizeCatalog?>? GameBody = null,
@@ -110,7 +110,8 @@ internal static partial class SizeSetRefit
 
     /// <param name="Made">Sizes saved.</param>
     /// <param name="Notes">Every size left out, and why — for the author to read.</param>
-    /// <param name="Warnings">Sizes saved that want a look in game: a men's version's folds and moved bones.</param>
+    /// <param name="Warnings">Sizes saved that want a look in game: a men's version's folds and moved bones; and what
+    /// the CLI's --legs-from pin did beyond one body and one source garment (<see cref="LegsPin.Warnings"/>).</param>
     /// <param name="Summary">What the result line says (<see cref="ResultLine"/>).</param>
     internal sealed record Result(int Made, IReadOnlyList<string> Notes, IReadOnlyList<string>? Warnings = null,
                                   Summary Summary = Summary.Added);

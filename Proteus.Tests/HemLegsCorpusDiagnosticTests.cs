@@ -140,11 +140,20 @@ public sealed class HemLegsCorpusDiagnosticTests(ITestOutputHelper output)
             if (r.After.HemStep != HemTuck.NotTried)
             {
                 steps[r.After.HemStep] = steps.GetValueOrDefault(r.After.HemStep) + 1;
-                var shares = r.After.Scores.Select(s => (s.Option, On(r.Garment, cat.PathOf(s.Option)))).ToList();
+                // The first-listed family's sizes, the ones the rule reads: N (nearly cleared), its twins, the rest.
+                string? primary = BodySizeMatch.TopologyOf(cat.PathOf(r.After.Scores[0].Option));
+                var family = r.After.Scores.Where(x => BodySizeMatch.TopologyOf(cat.PathOf(x.Option)) == primary)
+                                           .Select(x => (x.Option, On: On(r.Garment, cat.PathOf(x.Option)))).ToList();
                 var near = BodySizeMatch.ClothAgainst(r.Garment, cat.PathOf(r.After.Scores[0].Option))?.Near ?? 0;
-                float best = shares.Min(s => s.Item2.Share);
-                string twin = r.After.HemStep == HemTuck.Read && shares.Count > 1 ? $"{shares[1].Item2.Share:F4}" : "";
-                var pinning = shares.Where(s => s.Item2.Share >= BodySizeMatch.PlainlyInside).Select(s => s.Item2.Share).DefaultIfEmpty(float.NaN).Min();
+                var nearly = family.Where(x => x.On.Share <= BodySizeMatch.NearlyClearsBelow).ToList();
+                float best = nearly.Count > 0 ? nearly.MinBy(x => x.On.Gap).On.Share : family.Min(x => x.On.Share);
+                float b = nearly.Count > 0 ? nearly.Min(x => x.On.Gap) : float.NaN;
+                var twinShares = family.Where(x => x.On.Share > BodySizeMatch.NearlyClearsBelow && x.On.Share < BodySizeMatch.PlainlyInside
+                                                   && MathF.Abs(x.On.Gap - b) <= b * BodySizeMatch.SameAnswer)
+                                       .Select(x => $"{x.On.Share:F4}").ToList();
+                string twin = string.Join(",", twinShares);
+                var pinning = family.Where(x => x.On.Share >= BodySizeMatch.PlainlyInside).Select(x => x.On.Share)
+                                    .DefaultIfEmpty(float.NaN).Min();
                 tsv.Append($"{Path.GetRelativePath(modsRoot, top).Split(Path.DirectorySeparatorChar)[0]}\t{Path.GetRelativePath(modsRoot, top)}\t")
                    .Append($"{r.Race}\t{r.MadeOn.Dir}\t{Where(r.Before)}\t{Where(r.After)}\t{r.After.HemStep}\t{near}\t")
                    .Append($"{best:F4}\t{twin}\t{pinning:F4}\n");
@@ -275,16 +284,19 @@ public sealed class HemLegsCorpusDiagnosticTests(ITestOutputHelper output)
             if (r.After == null || r.Before == null) { lines.Add($"{label}\t{r.MadeOn.Name}\tnot judged: no legs for its race"); return false; }
             var cat = r.MadeOn.Catalog;
             string head = $"{label}\t{r.MadeOn.Name}\t{r.After.HemStep}\t{r.After.Best?.Option.Rel ?? "-"}";
-            string naming = Naming(modDir, path, r.After.Best?.Option.Rel, r.MadeOn.Name, out int off, out int tolerance);
+            string naming = Naming(modDir, path, r.After.Best?.Option.Rel, TableOf(r.MadeOn, r.Pick!.Option.Rel),
+                                   out int off, out int tolerance);
             if (r.After.HemStep != HemTuck.Read) { lines.Add($"{head}\t{naming}\tnot judged: refused reading ({r.After.HemStep})"); return false; }
 
             var readLegs = r.After.Best!.Value.Option;
             var legsOptions = cat.For("_dwn", r.Race);
-            var (line, chestOf) = Line(r.MadeOn, readLegs.Rel, legsOptions, cat.For("_top", r.Race), r.Race);
+            var table = TableOf(r.MadeOn, r.Pick!.Option.Rel);
+            var (line, chestOf) = Line(r.MadeOn, table, readLegs.Rel, legsOptions, cat.For("_top", r.Race));
             lineLengths.TryAdd(r.MadeOn.Name, []);
             lineLengths[r.MadeOn.Name].Add(line.Count);
             int at = line.FindIndex(o => RefitCore.Normal(o.Rel) == RefitCore.Normal(readLegs.Rel));
-            if (line.Count < 3 || at < 0) { lines.Add($"{head}\t{naming}\tnot judged: no neighbour source to compare (line {line.Count})"); return false; }
+            if (at < 0) { lines.Add($"{head}\t{naming}\tnot judged: the read legs are on no table line (line {line.Count})"); return false; }
+            if (line.Count < 3) { lines.Add($"{head}\t{naming}\tnot judged: no neighbour source to compare (line {line.Count})"); return false; }
             if (at == line.Count - 1) { lines.Add($"{head}\t{naming}\tnot judged: no larger size"); return false; }
             var target = line[^1];
             if (chestOf(target) is not { } targetChest) { lines.Add($"{head}\t{naming}\tnot judged: no table chest for the target"); return false; }
@@ -294,6 +306,7 @@ public sealed class HemLegsCorpusDiagnosticTests(ITestOutputHelper output)
             var (s0, g0) = On(r.Garment, cat.PathOf(readLegs));
             string root = Path.Combine(modsRoot, r.MadeOn.Dir);
             string outDir = Path.Combine(work, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path)))[..12]);
+            string? refused = null;
             Refit? Run(string tag, BodyOption? from)
             {
                 string dir = Path.Combine(outDir, tag);
@@ -305,8 +318,14 @@ public sealed class HemLegsCorpusDiagnosticTests(ITestOutputHelper output)
                     "--race", r.Race, "--out-dir", dir,
                 };
                 if (from != null) args.AddRange(["--legs-from", from.Rel, "--legs-to", target.Rel]);
-                var task = Task.Run(() => RefitCli::Proteus.Refit.Program.Dispatch([.. args], TextWriter.Null, TextWriter.Null));
-                if (!task.Wait(TimeSpan.FromMinutes(3)) || task.Result != 0) return null;
+                var err = new StringWriter();
+                var task = Task.Run(() => RefitCli::Proteus.Refit.Program.Dispatch([.. args], TextWriter.Null, err));
+                if (!task.Wait(TimeSpan.FromMinutes(3))) { refused ??= $"{tag} timed out"; return null; }
+                if (task.Result != 0)
+                {
+                    refused ??= $"{tag} exit {task.Result}: " + err.ToString().Trim().Split('\n').LastOrDefault()?.Trim();
+                    return null;
+                }
                 string made = Path.Combine(dir, "Out.mdl");
                 if (!File.Exists(made) || ModelPartReader.Read(File.ReadAllBytes(made)) is not { } parts) return null;
                 var (s, g) = On(parts, cat.PathOf(target));
@@ -317,7 +336,7 @@ public sealed class HemLegsCorpusDiagnosticTests(ITestOutputHelper output)
             var b = Run("B", null);
             var others = line.Where(o => o != readLegs && o != target).Select(o => (o, Run("A'-" + Path.GetFileNameWithoutExtension(o.Rel), o))).ToList();
             if (a == null || b == null || others.Any(x => x.Item2 == null))
-            { lines.Add($"{head}\t{naming}\tnot judged: refit refused or timed out"); return false; }
+            { lines.Add($"{head}\t{naming}\tnot judged: refit refused or timed out ({refused ?? "no model written"})"); return false; }
 
             var why = new List<string>();
             float minOther = others.Min(x => x.Item2!.D);
@@ -343,80 +362,99 @@ public sealed class HemLegsCorpusDiagnosticTests(ITestOutputHelper output)
         return all;
     }
 
-    /// <summary>
-    /// The read legs' own size line: the made-on body's table sizes, in order, through
-    /// <see cref="SupportedBodies.FamilyLegs"/> to legs files its catalog has — each file once, and once per geometry —
-    /// and, per legs file, the table chest of that size.
-    /// </summary>
-    private static (List<BodyOption> Line, Func<BodyOption, BodyOption?> ChestOf) Line(
-        BodyModIndex.Entry madeOn, string readRel, IReadOnlyList<BodyOption> legsOptions, IReadOnlyList<BodyOption> chests, string race)
+    /// <summary>The made-on body's size table holding the chest the top was read as made on; else its first.</summary>
+    private static SupportedBodies.Body? TableOf(BodyModIndex.Entry madeOn, string chestRel)
     {
         var bodies = new[] { madeOn };
-        var table = SupportedBodies.CuratedListed.Select(l => l.Key).Distinct()
-                                   .SelectMany(k => new[] { SupportedBodies.Of(k, "_top", false), SupportedBodies.Of(k, "_top", true) })
-                                   .OfType<SupportedBodies.Body>()
-                                   .FirstOrDefault(b => SupportedBodies.Find(b, bodies) == madeOn);
+        var tables = SupportedBodies.CuratedListed.Select(l => l.Key).Distinct()
+                                    .SelectMany(k => new[] { SupportedBodies.Of(k, "_top", false), SupportedBodies.Of(k, "_top", true) })
+                                    .OfType<SupportedBodies.Body>()
+                                    .Where(b => SupportedBodies.Find(b, bodies) == madeOn).ToList();
+        return tables.FirstOrDefault(t => t.Sizes.Any(z => RefitCore.Normal(z.Rel) == RefitCore.Normal(chestRel)))
+               ?? tables.FirstOrDefault();
+    }
+
+    /// <summary>
+    /// The read legs' own size line: the table's sizes, in order, through <see cref="SupportedBodies.FamilyLegs"/> to legs
+    /// files the catalog has — each file once, and once per geometry, the read legs always kept — and, per legs file, the
+    /// table chest of that size.
+    /// </summary>
+    private static (List<BodyOption> Line, Func<BodyOption, BodyOption?> ChestOf) Line(
+        BodyModIndex.Entry madeOn, SupportedBodies.Body? table, string readRel, IReadOnlyList<BodyOption> legsOptions,
+        IReadOnlyList<BodyOption> chests)
+    {
         var line = new List<BodyOption>();
         var chestOf = new Dictionary<BodyOption, BodyOption>();
-        if (table == null) return (line, _ => null);
+        if (table == null || SizeSetRefit.OptionByFile(legsOptions, readRel) is not { } read) return (line, _ => null);
+        string Shape(BodyOption o) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(madeOn.Catalog.PathOf(o))));
         var files = new HashSet<string>(StringComparer.Ordinal);
-        var shapes = new HashSet<string>(StringComparer.Ordinal);
+        var shapes = new HashSet<string>(StringComparer.Ordinal) { Shape(read) };
         foreach (var size in table.Sizes)
         {
             if (SupportedBodies.FamilyLegs(readRel, size.Name) is not { } rel
                 || SizeSetRefit.OptionByFile(legsOptions, rel) is not { } legs) continue;
-            string path = madeOn.Catalog.PathOf(legs);
-            if (!files.Add(RefitCore.Normal(legs.Rel))
-                || !shapes.Add(Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))))) continue;
+            bool isRead = RefitCore.Normal(legs.Rel) == RefitCore.Normal(read.Rel);
+            if (!files.Add(RefitCore.Normal(legs.Rel)) || (!isRead && !shapes.Add(Shape(legs)))) continue;
             line.Add(legs);
             if (SizeSetRefit.OptionByFile(chests, size.Rel) is { } chest) chestOf[legs] = chest;
         }
         return (line, o => chestOf.GetValueOrDefault(o));
     }
 
+    private static readonly Regex ChestGroup = new(@"top|shirt|chest|bust|bra|cup|blouse|bodice", RegexOptions.IgnoreCase);
+
     /// <summary>
     /// The size the mod's own option names give the top (<see cref="SupportedBodies.SizeToken"/>) against the read legs'
-    /// size word: "exact", "off by n" or "no size named". Off by one is within tolerance only on a body whose chest and legs
-    /// sizes are independent (Bibo+, Rue+, Neolithe).
+    /// size word: "exact", "off by n" or "no size named". The tolerance is 0 steps, except 1 for a CHEST-size name (an
+    /// option of a group about the top's size) on a body whose legs sizes are chosen apart from its chest — its size table
+    /// lists more than one legs size of its own (Bibo+, Neolithe, YAB+); one whose table gives a single legs body for every
+    /// chest (Rue+, Rosaline) ties them.
     /// </summary>
-    private static string Naming(string modDir, string topPath, string? readRel, string bodyName, out int off, out int tolerance)
+    private static string Naming(string modDir, string topPath, string? readRel, SupportedBodies.Body? table,
+                                 out int off, out int tolerance)
     {
         off = 0;
-        tolerance = Regex.IsMatch(bodyName, "bibo|rue|neolithe", RegexOptions.IgnoreCase) ? 1 : 0;
+        tolerance = 0;
         string rel = RefitCore.Normal(Path.GetRelativePath(modDir, topPath));
-        string? named = OptionNames(modDir, rel).Select(SupportedBodies.SizeToken).FirstOrDefault(t => t != null);
+        var named = OptionNames(modDir, rel).Select(o => (o.Group, Token: SupportedBodies.SizeToken(o.Option)))
+                                            .FirstOrDefault(o => o.Token != null);
         string? legsWord = readRel == null ? null
                          : SupportedBodies.SizeToken(Path.GetFileNameWithoutExtension(readRel.Replace('\\', '/').Split('/')[^1]));
-        if (named == null || legsWord == null) return "no size named";
-        off = Math.Abs(Array.IndexOf(SizeOrder, named) - Array.IndexOf(SizeOrder, legsWord));
-        return off == 0 ? $"named {named}: exact" : $"named {named}: off by {off}";
+        if (named.Token == null || legsWord == null) return "no size named";
+        bool independent = table != null && SupportedBodies.Of(table.Key, "_dwn", table.Yas) is { Sizes.Count: > 1 };
+        if (independent && ChestGroup.IsMatch(named.Group)) tolerance = 1;
+        off = Math.Abs(Array.IndexOf(SizeOrder, named.Token) - Array.IndexOf(SizeOrder, legsWord));
+        string kind = tolerance == 1 ? "chest size" : "size";
+        return off == 0 ? $"named {kind} {named.Token}: exact" : $"named {kind} {named.Token}: off by {off}";
     }
 
-    /// <summary>The names of the options that put <paramref name="rel"/> on the game, from the mod's json.</summary>
-    private static IEnumerable<string> OptionNames(string modDir, string rel)
+    /// <summary>The options (with their group) that put <paramref name="rel"/> on the game, from the mod's json.</summary>
+    private static IEnumerable<(string Group, string Option)> OptionNames(string modDir, string rel)
     {
-        var names = new List<string>();
+        var names = new List<(string, string)>();
         foreach (string json in Directory.EnumerateFiles(modDir, "*.json", SearchOption.TopDirectoryOnly))
         {
             try
             {
                 using var doc = JsonDocument.Parse(File.ReadAllText(json));
-                Walk(doc.RootElement);
+                Walk(doc.RootElement, "");
             }
             catch (JsonException) { }
         }
         return names;
 
-        void Walk(JsonElement e)
+        void Walk(JsonElement e, string group)
         {
-            if (e.ValueKind == JsonValueKind.Array) { foreach (var x in e.EnumerateArray()) Walk(x); return; }
+            if (e.ValueKind == JsonValueKind.Array) { foreach (var x in e.EnumerateArray()) Walk(x, group); return; }
             if (e.ValueKind != JsonValueKind.Object) return;
-            if (e.TryGetProperty("Name", out var name) && name.ValueKind == JsonValueKind.String
-                && e.TryGetProperty("Files", out var files) && files.ValueKind == JsonValueKind.Object
+            bool named = e.TryGetProperty("Name", out var name) && name.ValueKind == JsonValueKind.String;
+            if (named && e.TryGetProperty("Files", out var files) && files.ValueKind == JsonValueKind.Object
                 && files.EnumerateObject().Any(f => f.Value.ValueKind == JsonValueKind.String
                                                     && RefitCore.Normal(f.Value.GetString()!) == rel))
-                names.Add(name.GetString()!);
-            foreach (var p in e.EnumerateObject()) Walk(p.Value);
+                names.Add((group, name.GetString()!));
+            // A group names the options under it.
+            string inner = named && e.TryGetProperty("Options", out _) ? name.GetString()! : group;
+            foreach (var p in e.EnumerateObject()) Walk(p.Value, inner);
         }
     }
 }

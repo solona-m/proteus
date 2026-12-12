@@ -124,8 +124,12 @@ public sealed class BodySizeMatchHemTests : IDisposable
     [Trait("Plan", "EDGE-hem-legs-tuck-4")]
     public void Twins_in_the_tuck_read_as_the_first_listed()
     {
+        // The twin sits 10 µm higher: as tucked (1%), its gap 0.4% SMALLER — so only the author's listing, not the gap,
+        // can put the first-listed first in both orders.
         var cloth = Tucked();
-        BodyOption s = Body("s", 0f), twin = Body("s2", 0f, shift: 0.001f), m = Body("m", 0.002f);
+        BodyOption s = Body("s", 0f), twin = Body("s2", 0.00001f, shift: 0.001f), m = Body("m", 0.002f);
+        Assert.Equal(On(cloth, s).Share, On(cloth, twin).Share, 4);
+        Assert.True(On(cloth, twin).GapMm < On(cloth, s).GapMm, "the twin's gap must be the smaller");
 
         var first = Read(cloth, [s, twin, m], hem: true);
         Assert.Equal(Confidence.Likely, first.Confidence);
@@ -137,6 +141,21 @@ public sealed class BodySizeMatchHemTests : IDisposable
         Assert.Equal(twin, swapped.Best!.Value.Option);
 
         Assert.Equal(first.Scores, Read(cloth, [s, twin, m], hem: true).Scores);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-hem-legs-tuck-18")]
+    public void Larger_sizes_with_larger_gaps_read_the_one_nearly_cleared()
+    {
+        // As Slay Ride: the sizes the hem passes into sit with MORE room over the rest of it (Medium 4.09 mm vs 3.21 mm).
+        var cloth = ClothOf(new Column(3, -0.001f, -0.07f), new Column(147, 0.001f, -0.03f), new Column(150, 0.009f, 0.01f));
+        BodyOption s = Body("s", 0f), m = Body("m", 0.002f), l = Body("l", 0.003f);
+        Assert.True(On(cloth, m).GapMm > On(cloth, s).GapMm && On(cloth, l).GapMm > On(cloth, s).GapMm);
+
+        var hem = Read(cloth, [s, m, l], hem: true);
+        Assert.Equal(Confidence.Likely, hem.Confidence);
+        Assert.Equal(HemTuck.Read, hem.HemStep);
+        Assert.Equal(s, hem.Best!.Value.Option);
     }
 
     [Fact]

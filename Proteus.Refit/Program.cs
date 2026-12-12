@@ -108,7 +108,8 @@ internal static class Program
                       [--legs-from <rel>]   (the legs body file, in the body the chest was made on, its hem was made
                        on: taken for every chest piece made on the first body mod it names a legs file of, whatever
                        the hem reads as (the reading is logged when it differs; a piece made on another body reads its
-                       own; the report warns when it pins more than one source garment))
+                       own, and one placed by its option name keeps the table's legs; the report warns when it pins
+                       more than one source garment))
                       (--men: a women's mod's chest, legs, shoes and gloves get men's versions; --no-ends leaves
                        shoes and gloves out)
                       (a garment modded onto the wrists slot (_wrs), such as a shoulder harness on a bracelet, is

@@ -363,9 +363,7 @@ internal static class BodySizeMatch
         if (others.Any(r => r.Inside < r.Near * PlainlyInside)) return (null, HemTuck.MiddleSize);
 
         // Among N the author's listing decides, whichever order the sizes were scored in: they are one answer.
-        var rank = new Dictionary<BodyOption, int>();
-        for (int i = 0; i < options.Count; i++) rank.TryAdd(options[i], i);
-        var head = nearly.OrderBy(r => rank.TryGetValue(r.Option, out int i) ? i : int.MaxValue)
+        var head = nearly.OrderBy(r => IndexIn(options, r.Option))
                          .Select(r => new Score(r.Option, 0f, r.Gap));
         var scores = head.Concat(twins.Select(r => new Score(r.Option, 0f, r.Gap)))
                          .Concat(others.OrderBy(r => r.Gap).Select(r => new Score(r.Option, 0f, r.Gap)))
