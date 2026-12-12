@@ -385,6 +385,10 @@ internal static class BodySizeMatch
         return ClothOn(cloth, body);
     }
 
+    /// <summary>The mesh family a body file belongs to (<see cref="Candidate.TopologyKey"/>), which the cloth reading
+    /// reads one size line within; null when it cannot be read. For diagnostics that must name the same family.</summary>
+    internal static string? TopologyOf(string bodyPath) => Load(bodyPath)?.TopologyKey;
+
     /// <summary>
     /// Whether the garment's cloth clears the body at <paramref name="bodyPath"/> as an author fits it: no more than
     /// <see cref="ClearsBelow"/> of the cloth near it inside it. True when too little cloth is near to say — nothing then
