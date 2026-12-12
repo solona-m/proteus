@@ -215,6 +215,21 @@ public sealed class HemLegsTests
     }
 
     [Fact]
+    [Trait("Plan", "AC-hem-legs-tuck-6")]
+    public void A_piece_placed_by_name_keeps_the_tables_legs_and_says_the_pin_was_not_applied()
+    {
+        // A chest piece placed by its option name (TrustOnOrGiven) has no hem to read: its legs are the table's, and
+        // --legs-from given says it was not applied to it.
+        string source = SourceText.Read("Proteus/Services/SizeSet/SizeSetRefit.Source.cs");
+        int at = source.IndexOf("if (read.Trusted is { } trusted)", StringComparison.Ordinal);
+        Assert.True(at >= 0, "the placed-by-name branch moved");
+        string branch = source[at..Math.Min(source.Length, at + 700)];
+        Assert.Contains("(c.Trusted, c.SourceLegs, c.LegsRead) = (trusted, trusted.Legs, true)", branch);
+        Assert.Contains("request.LegsFrom != null", branch);
+        Assert.Contains("--legs-from not applied: placed by name", branch);
+    }
+
+    [Fact]
     [Trait("Plan", "AC-hem-legs-tuck-8")]
     [Trait("Plan", "EDGE-hem-legs-tuck-14")]
     public void A_detection_from_the_build_before_is_not_reused()
