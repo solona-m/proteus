@@ -3232,7 +3232,7 @@
     "description": "Button that opens the folder holding the saved log."
   },
   "Settings.Diag.CopyLogs.Tip": {
-    "message": "Run a full refresh and save everything Proteus logs while it runs to a text\nfile on your desktop. Attach that file when you report a problem.",
+    "message": "Run a full refresh and save everything Proteus logs while it runs, and what it logged in\nthe 10 minutes before, to a text file on your desktop. Attach that file when you report a problem.",
     "description": "Tooltip. Contains deliberate line breaks - keep the same number, moving them where your language needs."
   },
   "Settings.Diag.Reach.EffectsOnly.Fmt": {

@@ -2253,7 +2253,8 @@ public sealed partial class AutoRefitWatcher : IDisposable
             : DetectAcross(garment, bones, slot, race, targetMod, state.List, vanillaCat, g.Permanent);
         var otherFrom = source is { } found && AutoRefitDecisions.Proceed(found.Confidence) && CatalogOf(found.Dir) is { } from
             ? OtherParts(garment, slot, race, found, from,
-                         (s, options) => BodySizeMatch.Rank(garment, options, from.PathOf, bones))
+                         (s, options) => BodySizeMatch.Rank(garment, options, from.PathOf, bones,
+                                                            hem: RefitCore.HemReading(slot, s)))
             : new Dictionary<string, string>(StringComparer.Ordinal);
         detections.Put(cacheKey, new DetectionCache.Entry(source?.Dir ?? "", source?.Option.Rel ?? "",
                                                            source?.Confidence ?? Confidence.Ambiguous,

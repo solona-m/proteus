@@ -39,6 +39,11 @@ internal static class LocalData
     /// only read, to generate and verify the embedded <c>tbse_bulge.json</c>.</summary>
     internal const string TbseBulgeReference = "PROTEUS_TBSE_BULGE_REF";
 
+    /// <summary>The live Dalamud log, through the OS's own <c>APPDATA</c> rather than a <c>PROTEUS_*</c> variable: skipped
+    /// wherever the game is not installed (CI included, where APPDATA is set but the file does not exist). Only ever read;
+    /// it holds other people's names and private chat, so a test never prints its lines.</summary>
+    internal const string DalamudLog = "APPDATA:XIVLauncher/dalamud.log";
+
     /// <summary>The game's data, under <see cref="Game"/>: what Lumina opens.</summary>
     internal const string GameData = Game + ":game/sqpack";
 
@@ -193,9 +198,21 @@ internal static class LocalData
     /// breasts. Only ever read.</summary>
     internal const string SlayRideMod = Mods + ":Slay Ride - by Solona";
 
+    /// <summary><c>PROTEUS_HEM_SCAN_OUT</c>: a folder the tucked-hem corpus scan writes <c>hem-scan.tsv</c> into (plan
+    /// hem-legs-tuck); the outcome check samples that TSV. On demand only.</summary>
+    internal const string HemScanOut = "PROTEUS_HEM_SCAN_OUT";
+
+    /// <summary><c>PROTEUS_HEM_OUTCOME</c>: a work folder for the tucked-hem outcome check's refits (plan hem-legs-tuck).
+    /// On demand only, run after the corpus scan.</summary>
+    internal const string HemOutcome = "PROTEUS_HEM_OUTCOME";
+
     /// <summary><c>PROTEUS_SLAY_DIR</c>: a size set's <c>Body Retarget</c> folder of Slay Ride made by this build (a work copy
     /// remade with the refit CLI's <c>--size-set</c>), read by the on-demand Slay Ride diagnostics.</summary>
     internal const string SlayRideNow = "PROTEUS_SLAY_DIR";
+
+    /// <summary><c>PROTEUS_ROMPER_DIR</c>: Romper's source pack unzipped and sized by this build's refit CLI
+    /// (<c>--size-set … --men</c>), outside solona-art, read by the on-demand skin-uv-tiles acceptance check.</summary>
+    internal const string RomperNow = "PROTEUS_ROMPER_DIR";
 
     /// <summary><c>PROTEUS_SLAY_MARGINLESS</c>: the same, made by this build with <c>--tune NoRootedCoverMargin</c>.</summary>
     internal const string SlayRideMarginless = "PROTEUS_SLAY_MARGINLESS";

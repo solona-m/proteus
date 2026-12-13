@@ -857,7 +857,13 @@ internal static partial class SizeSetRefit
                             c.OtherBody = WarnsOtherBody(request.MadeOn, slot, read);
                             // Placed by name: its hem's legs are the table's, the garment having nothing to read them by.
                             if (read.Trusted is { } trusted)
+                            {
                                 (c.Trusted, c.SourceLegs, c.LegsRead) = (trusted, trusted.Legs, true);
+                                // --legs-from pins a hem READ from the garment; one placed by name keeps the table's legs.
+                                if (slot == "_top" && request.LegsFrom != null)
+                                    note($"{c.Name}: --legs-from not applied: placed by name, its hem's legs are the table's"
+                                         + $" ({trusted.Legs?.Label ?? "none"})");
+                            }
                             if (c.OtherBody)
                                 note($"{c.Name}: read as made on {c.Entry.Name} ({took.Confidence}), not on the body chosen "
                                      + "under Made on; sized from it as read");

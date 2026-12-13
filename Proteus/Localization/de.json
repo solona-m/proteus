@@ -3232,7 +3232,7 @@
     "description": ""
   },
   "Settings.Diag.CopyLogs.Tip": {
-    "message": "Führt eine vollständige Aktualisierung aus und speichert alles, was Proteus dabei\nprotokolliert, in einer Textdatei auf deinem Desktop. Hänge sie an, wenn du ein Problem meldest.",
+    "message": "Führt eine vollständige Aktualisierung aus und speichert alles, was Proteus dabei protokolliert, und was es in den\n10 Minuten davor protokolliert hat, in einer Textdatei auf deinem Desktop. Hänge sie an, wenn du ein Problem meldest.",
     "description": ""
   },
   "Settings.Diag.Reach.EffectsOnly.Fmt": {

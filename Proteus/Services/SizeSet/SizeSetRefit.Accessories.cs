@@ -18,6 +18,12 @@ namespace Proteus.Services;
 /// Unlike the automatic refit, which knows one target and no source, the cover is measured on the source body — the one
 /// the cloth was made against; a target of another shape could move it either way. Only a piece with no source is
 /// measured on a stand-in (<see cref="AccessoryStandIn"/>), where it decides between "couldn't tell" and nothing to do.
+/// <para/>
+/// A jacket moved onto the wrists slot with no chest piece in its mod at all (Cyberfluff 2077 Bomber Jacket on the Acacia
+/// Bracelet) takes the "Made on" body's chest as its source (<see cref="WristsMadeOnBody"/>), placed as a glove-slot
+/// jacket is — its cover there at least <see cref="JacketCoverAtLeast"/>, then its option name, else --made-on-size — and
+/// its hem rides onto each size's hips (<see cref="JacketHipsPair"/>). Sized here, not on the glove route, its cloth is
+/// cleared of each new body, so a clip the author left in the bust is carried into no size.
 /// </summary>
 internal static partial class SizeSetRefit
 {
@@ -202,15 +208,53 @@ internal static partial class SizeSetRefit
         BodySizeCatalog? CatalogOf(string dir)
             => request.Bodies.FirstOrDefault(b => string.Equals(b.Dir, dir, StringComparison.OrdinalIgnoreCase))?.Catalog;
 
+        // Rigged for YAS, or asked for: read once, when first needed (placing on "Made on", or sizing).
+        bool? yasKnown = null;
+        bool Yas() => yasKnown ??= request.Yas
+                                   || SupportedBodies.IsYas(new HashSet<string>(SecondSkinWriter.Parse(bytes).BoneNames,
+                                                                                StringComparer.Ordinal));
+
         // ── what each part was made on: the piece in its own option, else the outfit's only one; read automatically ──
+        // With no chest piece of its race in the mod at all, a jacket on the wrists slot is placed on "Made on"'s chest
+        // as a glove-slot jacket is: its cover there first (CoversChest), then its option name, else --made-on-size.
         var sources = new Dictionary<string, AutoRefitDecisions.Pick?>(StringComparer.Ordinal);
+        (BodyModIndex.Entry Body, EndMadeOnRead Read)? madeOn = null;
+        (BodyModIndex.Entry Body, MadeOnFit Fit)? madeOnUnplaced = null;
         AutoRefitDecisions.Pick? SourceOf(string part)
         {
             if (sources.TryGetValue(part, out var known)) return known;
             AutoRefitDecisions.Pick? Read(SiblingPiece.Candidate c)
                 => SiblingReading(request, c, part, (slot, r) => Preferred(request, slot, r, first), readings, Note);
             var siblings = SiblingPiece.Find(redirects, record, file, part, race, Note);
-            return sources[part] = AccessorySource(siblings, () => OutfitPiece(pieces, piece, part), Read, SlotName(part), Note);
+            var found = AccessorySource(siblings, () => OutfitPiece(pieces, piece, part), Read, SlotName(part), Note);
+            if (found == null && WristsMadeOnBody(request, piece, pieces, part, siblings.Count) is { } madeOnBody)
+                found = PlaceOnMadeOn(madeOnBody);
+            return sources[part] = found;
+        }
+        AutoRefitDecisions.Pick? PlaceOnMadeOn(BodyModIndex.Entry body)
+        {
+            if (JacketCoverChest(body, race, Yas(), request.MadeOnSize) is not { } on) return null;
+            var (chest, _) = bodyFiles.Of(body.Catalog.PathOf(on));
+            if (chest == null)
+            {
+                Note($"{body.Name} {on.Label} could not be read: its cover not measured");
+                return null;
+            }
+            float share = AccessoryCover.Share(garment, chest);
+            bool jacket = CoversChest(share);
+            Note($"covers {share:P1} of {body.Name} {on.Label}'s chest"
+               + (jacket ? ": tried on Made on as a jacket" : ": not a jacket, not placed on Made on"));
+            if (!jacket) return null;
+            var read = PlaceJacketOnMadeOn(sourceOption, piece.Options.Select(o => o.Option).ToList(), request.MadeOnSize,
+                                           body, race, Yas());
+            if (read.How == EndMadeOnHow.None)
+            {
+                madeOnUnplaced = (body, read.Fit);
+                Note(read.Why);
+                return null;
+            }
+            madeOn = (body, read);
+            return new AutoRefitDecisions.Pick(body.Dir, read.On!, read.Confidence, false);
         }
 
         // ── how much of each part it covers off the forearm: on its source body, else on the stand-in ──
@@ -238,7 +282,13 @@ internal static partial class SizeSetRefit
             return share;
         }
 
-        var cover = new AccessoryCover.Cover(CoverOf("_top"), CoverOf("_dwn"));
+        float chestCover = CoverOf("_top");
+        // A jacket placed on "Made on" is a chest piece: what its hem covers of the legs rides onto each size's hips
+        // (JacketHipsPair), as a glove-slot jacket's does — never a reason to leave it out as covering both.
+        // Only once its chest reading makes it a garment there: a chest reading that fails closed (no forearm found,
+        // weights that don't match) leaves the legs measured as before.
+        var cover = WristsCover(chestCover, () => CoverOf("_dwn"),
+                                jacket: madeOn != null && chestCover >= AccessoryCover.SizeSetGarment);
         var (outcome, covered) = AccessoryVerdict(cover, SourceOf,
             pick => CatalogOf(pick.Dir) is { } cat && AccessoryCover.ClearsSource(garment, cat.PathOf(pick.Option)));
         switch (outcome)
@@ -256,13 +306,23 @@ internal static partial class SizeSetRefit
                            groupName);
                 return 0;
             case AccessoryOutcome.NoSource:
-                Note($"covers its {SlotName(covered!)} but nothing readable says what it was made on");
-                Unreadable();
-                return 0;
             case AccessoryOutcome.OffBody:
-                Note($"its cloth sits inside the {SlotName(covered!)} body it would be cut from");
-                Unreadable();
+                Note(outcome == AccessoryOutcome.NoSource
+                         ? $"covers its {SlotName(covered!)} but nothing readable says what it was made on"
+                         : $"its cloth sits inside the {SlotName(covered!)} body it would be cut from");
+                // "Made on" is tried for the chest only: a legs piece is said as before.
+                var tried = covered == "_top" ? madeOn?.Body ?? madeOnUnplaced?.Body : null;
+                var said = WristsUnsizedNote(piece.Label, outcome, tried?.Dir, tried?.Name,
+                                             covered == "_top" ? madeOnUnplaced?.Fit : null, covered == "_top" && madeOn != null);
+                runLog.Note(said.Note, piece, SizeStatus.Skipped, said.Code, groupName);
                 return 0;
+        }
+        // "Made on" placed the chest only: a piece sized as the legs is said and sized as before.
+        var placedJacket = ChestOnly(covered, madeOn);
+        if (placedJacket is { } placedOn)
+        {
+            Note(placedOn.Read.Why);
+            Note("placed on Made on as a jacket: its hem on the legs rides onto each size's hips");
         }
 
         string part = covered!;
@@ -272,10 +332,9 @@ internal static partial class SizeSetRefit
         string sourcePath = sourceCat.PathOf(pick.Option);
         log.Information("[Proteus] size set: {0} sized as the {1}, made on {2} / {3} ({4})", piece.Label, SlotName(part),
                         sourceEntry.Name, pick.Option.Label, pick.Confidence);
-        var bones = new HashSet<string>(SecondSkinWriter.Parse(bytes).BoneNames, StringComparer.Ordinal);
-        bool yas = request.Yas || SupportedBodies.IsYas(bones);
 
         // ── where the sizes go: the same bookkeeping as a chest or legs piece's ──
+        bool yas = Yas();
         using var group = new SizeGroup(root, piece);
         foreach (string key in request.Keys)
         {
@@ -329,7 +388,25 @@ internal static partial class SizeSetRefit
                     Out(SizeStatus.Refused, Codes.RefusedPair, refusal);
                     continue;
                 }
-                var plan = RefitCore.PlanAccessoryRefit(garment, bytes, [pair], part == "_top" ? "_top" : null, across,
+                // A jacket placed on "Made on": its hem follows onto the new size's hips, as a glove-slot jacket's does.
+                var pairs = new List<BodyRetarget.SlotPair> { pair };
+                if (placedJacket is { } jacket)
+                {
+                    var (legsPair, why) = JacketHipsPair(jacket.Read.Own, size, across, pick.Dir, sourceCat, target.Dir,
+                                                         targetCat, race, male, RefitCore.MaskOf(pick.Dir, sourceCat, "_dwn", null),
+                                                         legsTo => RefitCore.MaskOf(target.Dir, targetCat, "_dwn", null,
+                                                                                    RefitCore.RaceNumber(race))?.Onto(legsTo),
+                                                         uvRemap);
+                    if (legsPair is { } legs)
+                    {
+                        pairs.Add(legs);
+                        log.Information("[Proteus] size set: {0} {1}: hips: {2}", piece.Label, option,
+                                        legs.Correspondence.Describe());
+                    }
+                    else
+                        log.Information("[Proteus] size set: {0} {1}: hips left as they are: {2}", piece.Label, option, why ?? "");
+                }
+                var plan = RefitCore.PlanAccessoryRefit(garment, bytes, pairs, part == "_top" ? "_top" : null, across,
                                                         out var pieceNames,
                                                         line => log.Debug("[Proteus] size set: {0}", line),
                                                         line => log.Warning("[Proteus] size set: {0}", line));
@@ -347,12 +424,50 @@ internal static partial class SizeSetRefit
                 if (group.Save(target.Dir, fromLabel,
                                [new BodyRetargetWriter.Refit(option, plan.Model, to.Label, null, plan.Materials)],
                                sourceOption, notes))
+                {
                     Out(SizeStatus.Made, null, null, fromLabel, Measures.Of(plan, folded), sourceOption);
+                    if (placedJacket is { } placed)
+                        foreach (string warning in EndMadeOnWarnings(piece.Label, sourceOption, placed.Read, placed.Body.Name))
+                            AddWarningOnce(runLog, warning);
+                }
                 else
                     Out(SizeStatus.Failed, Codes.SaveFailed, notes[^1]);
             }
         }
         group.RestoreDefault();
         return group.Saved;
+    }
+
+    /// <summary>
+    /// A "Made on" placement, kept only for a piece sized as the chest: placed and then sized as the legs (its chest
+    /// reading failed closed), nothing "Made on" is said or done for it — no placement line, hips or warning.
+    /// </summary>
+    internal static T? ChestOnly<T>(string? covered, T? placed) where T : struct => covered == "_top" ? placed : null;
+
+    /// <summary>
+    /// What a wrists piece covers of the chest and legs off the forearm. A jacket placed on "Made on" whose chest reading
+    /// makes it a garment there is a chest piece: its legs are never read — what its hem covers rides onto each size's
+    /// hips (<see cref="JacketHipsPair"/>), as a glove-slot jacket's does — so it is never left out as covering both,
+    /// whichever body the legs stand-in would be.
+    /// </summary>
+    internal static AccessoryCover.Cover WristsCover(float chest, Func<float> legs, bool jacket)
+        => new(chest, jacket ? 0f : legs());
+
+    /// <summary>
+    /// What is said of a wrists piece left unsized for want of a body to cut it from: as a piece placed on "Made on"
+    /// when that was tried on it — why it could not be placed there (<see cref="UnreadableNote"/>), or, placed, that its
+    /// cloth sits inside the size it was placed on; else "couldn't tell", as before.
+    /// </summary>
+    /// <param name="madeOnDir">The "Made on" body tried, or null when none was.</param>
+    /// <param name="unplacedFit">Why placing it there failed; null when it was placed or never tried.</param>
+    /// <param name="placed">It was placed on "Made on".</param>
+    internal static (string Note, string Code) WristsUnsizedNote(string label, AccessoryOutcome outcome, string? madeOnDir,
+                                                                 string? madeOnName, MadeOnFit? unplacedFit, bool placed)
+    {
+        if (madeOnDir != null && outcome == AccessoryOutcome.NoSource && unplacedFit is { } fit)
+            return UnreadableNote(label, madeOnDir, madeOnName, false, [fit], noneParsed: false);
+        if (madeOnDir != null && outcome == AccessoryOutcome.OffBody && placed)
+            return (string.Format(Strings.SizeSet.NotMadeOnFmt, label, madeOnName ?? madeOnDir), Codes.NotMadeOn);
+        return (string.Format(Strings.SizeSet.UnreadableFmt, label), Codes.Unreadable);
     }
 }

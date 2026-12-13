@@ -316,7 +316,7 @@ Le pack est une copie directe du dossier du mod, donc rien n'est perdu : options
 
 Cinq boutons ici méritent d'être connus :
 
-- **Copier les journaux** — lance un rafraîchissement complet et enregistre dans un fichier texte sur votre bureau tout ce que Proteus journalise pendant ce temps, votre nom d'utilisateur Windows retiré. Joignez ce fichier quand vous signalez un problème.
+- **Copier les journaux** — lance un rafraîchissement complet et enregistre dans un fichier texte sur votre bureau tout ce que Proteus journalise pendant ce temps, et ce qu'il a journalisé dans les 10 minutes précédentes, sans votre nom d'utilisateur Windows, le nom de votre personnage ni les noms de vos collections Penumbra. Joignez ce fichier quand vous signalez un problème.
 - **Restaurer l'accessoire modifié** — force un redessin complet si une seconde peau reste coincée sur une bague ou un bracelet après une désactivation ou un échange.
 - **Vider le cache de textures** — à utiliser quand une modification de texture n'apparaît pas, par exemple après avoir réexporté un calque à la même taille.
 - **Textures d'effet lumineux** — ouvre le dossier dans lequel Proteus lit les cartes de défilement de lueur animée. Déposez-y des images et elles apparaîtront dans la liste Effet de chaque calque d'équipement. Survolez le bouton pour voir le chemin complet.

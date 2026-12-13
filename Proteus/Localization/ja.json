@@ -3232,7 +3232,7 @@
     "description": ""
   },
   "Settings.Diag.CopyLogs.Tip": {
-    "message": "完全な更新を実行し、その間にProteusが記録したログをすべて\nデスクトップのテキストファイルに保存します。問題を報告するときに添付してください。",
+    "message": "完全な更新を実行し、その間とその前の10分間にProteusが記録したログをすべて\nデスクトップのテキストファイルに保存します。問題を報告するときに添付してください。",
     "description": ""
   },
   "Settings.Diag.Reach.EffectsOnly.Fmt": {

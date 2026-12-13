@@ -91,7 +91,7 @@ internal static class SizeSetCommand
                 new SizeSetBatch.Inputs(modRoot, modsRoot, keys, men, ends, ReadGame, uvRemap, log,
                                         skeleton == null ? null : Path.GetFullPath(skeleton),
                                         MadeOn: madeOn, MadeOnSize: madeOnSize, Remake: remake,
-                                        Accessories: accessories),
+                                        Accessories: accessories, LegsFrom: opts.GetValueOrDefault("legs-from")),
                 runLog, p => stderr.WriteLine(p), cancel.Token));
         }
         finally

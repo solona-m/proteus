@@ -3232,7 +3232,7 @@
     "description": ""
   },
   "Settings.Diag.CopyLogs.Tip": {
-    "message": "Ejecuta una actualización completa y guarda todo lo que Proteus registra mientras tanto\nen un archivo de texto en tu escritorio. Adjúntalo cuando informes de un problema.",
+    "message": "Ejecuta una actualización completa y guarda todo lo que Proteus registra mientras tanto, y lo que registró en\nlos 10 minutos anteriores, en un archivo de texto en tu escritorio. Adjúntalo cuando informes de un problema.",
     "description": ""
   },
   "Settings.Diag.Reach.EffectsOnly.Fmt": {

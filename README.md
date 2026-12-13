@@ -321,7 +321,7 @@ The pack is a straight copy of the mod folder, so nothing is lost: options, colo
 
 Five buttons here are worth knowing about:
 
-- **Copy Logs** — runs a full refresh and saves everything Proteus logs while it runs to a text file on your desktop, with your Windows user name removed. Attach that file when you report a problem.
+- **Copy Logs** — runs a full refresh and saves everything Proteus logs while it runs, and what it logged in the 10 minutes before, to a text file on your desktop, with your Windows user name, your character's name and your Penumbra collection names removed. Attach that file when you report a problem.
 - **Restore changed accessory** — forces a full redraw if a second skin ever gets stuck on a ring or bracelet after disabling or swapping.
 - **Clear texture cache** — use when a texture edit isn't showing up, e.g. you re-exported an overlay at the same size.
 - **Glow Effect Textures** — opens the folder Proteus reads animated-glow scroll maps from. Drop images in it and they appear in every gear overlay's Effect dropdown. Hover the button to see the full path.

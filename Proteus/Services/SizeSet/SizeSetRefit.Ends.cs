@@ -531,26 +531,17 @@ internal static partial class SizeSetRefit
                 List<BodyRetarget.SlotPair>? hips = null;
                 if (from.Jacket)
                 {
-                    string? why = null;
-                    if (JacketHips(from.MadeOn?.Own, size, across) is not { } h)
-                        why = "no legs known for it";
-                    else if (OptionByFile(sourceCat.For("_dwn", race), h.SourceLegsRel) is not { } legsFrom
-                             || OptionByFile(targetCat.For("_dwn", race), h.TargetLegsRel) is not { } legsTo)
-                        why = "the legs are not installed";
-                    else if (AutoRefitDecisions.SameFile(fromPick.Dir, legsFrom, target.Dir, legsTo))
-                        why = "the same legs";
-                    else if (BodyRetarget.BuildPair("_dwn", sourceCat.PathOf(legsFrom), targetCat.PathOf(legsTo),
-                                                    SlotName("_dwn"), male, sourceMask("_dwn"),
-                                                    targetMask("_dwn")?.Onto(legsTo), uvRemap, out var legsPair) is { } refused)
-                        why = refused;
-                    else
+                    var (legsPair, why) = JacketHipsPair(from.MadeOn?.Own, size, across, fromPick.Dir, sourceCat, target.Dir,
+                                                         targetCat, race, male, sourceMask("_dwn"),
+                                                         legsTo => targetMask("_dwn")?.Onto(legsTo), uvRemap);
+                    if (legsPair is { } legs)
                     {
-                        hips = [legsPair];
+                        hips = [legs];
                         log.Information("[Proteus] size set: {0} {1}: hips: {2}", piece.Label, option,
-                                        legsPair.Correspondence.Describe());
+                                        legs.Correspondence.Describe());
                     }
-                    if (why != null)
-                        log.Information("[Proteus] size set: {0} {1}: hips left as they are: {2}", piece.Label, option, why);
+                    else
+                        log.Information("[Proteus] size set: {0} {1}: hips left as they are: {2}", piece.Label, option, why ?? "");
                 }
                 var plan = hips == null
                     ? KeepEnds.Plan(from.Garment, from.Bytes, from.Reading, limbPair, endPair, across,

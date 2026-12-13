@@ -15,7 +15,8 @@ namespace Proteus.Services;
 /// Never placed by its own skin, unlike a chest piece (KAN-6 reads skin first): every chest size of a body has the same
 /// arms, so a ranking of arm skin can only tie and fall to the first size listed — a wrong bust, the given size passed
 /// over, and no warning. Nor by its cloth, which a loose jacket clears on a smaller bust than it was made on. The rules,
-/// with no file read here.
+/// with no file read here. The same placing serves a jacket moved onto the wrists slot (<see cref="WristsMadeOnBody"/>),
+/// sized as a wrists piece (<c>SizeSetRefit.Accessories.cs</c>).
 /// </summary>
 internal static partial class SizeSetRefit
 {
@@ -33,9 +34,54 @@ internal static partial class SizeSetRefit
     /// </summary>
     internal static BodyModIndex.Entry? JacketMadeOnBody(Request request, Piece piece)
     {
-        if (piece.Slot != "_glv" || piece.FollowsChest || piece.Unpaired || request.MadeOn is not { } dir) return null;
+        if (piece.Slot != "_glv" || piece.FollowsChest || piece.Unpaired) return null;
+        return MadeOnChestBody(request, piece.Race);
+    }
+
+    /// <summary>The installed body "Made on" names, when it has chest sizes of the race; else null.</summary>
+    internal static BodyModIndex.Entry? MadeOnChestBody(Request request, string race)
+    {
+        if (request.MadeOn is not { } dir) return null;
         var body = request.Bodies.FirstOrDefault(b => string.Equals(b.Dir, dir, StringComparison.OrdinalIgnoreCase));
-        return body != null && body.Catalog.For("_top", piece.Race).Count > 0 ? body : null;
+        return body != null && body.Catalog.For("_top", race).Count > 0 ? body : null;
+    }
+
+    /// <summary>
+    /// The "Made on" body a garment modded onto the wrists slot may be placed on as a jacket (Cyberfluff 2077 Bomber
+    /// Jacket moved onto the Acacia Bracelet): asked as a chest piece only, with no chest piece of its race anywhere in
+    /// the mod — none beside it, none in the outfit — and "Made on" set to an installed body with chest sizes of its race.
+    /// Null otherwise, and the piece is said as before. Whether it is a jacket is its cover's to say
+    /// (<see cref="CoversChest"/>), measured on that body's chest.
+    /// </summary>
+    /// <param name="part">The part its source is asked for ("_top" or "_dwn"): never the legs.</param>
+    /// <param name="chestSiblings">The chest pieces in its own option (<see cref="SiblingPiece.Find"/>).</param>
+    internal static BodyModIndex.Entry? WristsMadeOnBody(Request request, Piece piece, IReadOnlyList<Piece> pieces, string part,
+                                                         int chestSiblings)
+    {
+        if (piece.Slot != "_wrs" || piece.Unpaired || part != "_top" || chestSiblings > 0) return null;
+        if (pieces.Any(p => p.Slot == "_top" && p.Race == piece.Race)) return null;
+        return MadeOnChestBody(request, piece.Race);
+    }
+
+    /// <summary>
+    /// The legs a jacket's hem rides onto beside its chest (<see cref="JacketHips"/>), as a body pair: null with the
+    /// reason when either legs is unknown, not installed, the same file, or refused — the hips are then left as they are.
+    /// Each side's legs mask is given for the legs; a chest's is never used for them.
+    /// </summary>
+    internal static (BodyRetarget.SlotPair? Pair, string? Why) JacketHipsPair(
+        TrustedSize? own, SupportedBodies.Size? size, bool across, string sourceDir, BodySizeCatalog sourceCat,
+        string targetDir, BodySizeCatalog targetCat, string race, bool male, BodyRetarget.BodyDraw? sourceLegsMask,
+        Func<BodyOption, BodyRetarget.BodyDraw?> targetLegsMask, UVRemapService? uvRemap)
+    {
+        if (JacketHips(own, size, across) is not { } h) return (null, "no legs known for it");
+        if (OptionByFile(sourceCat.For("_dwn", race), h.SourceLegsRel) is not { } legsFrom
+            || OptionByFile(targetCat.For("_dwn", race), h.TargetLegsRel) is not { } legsTo)
+            return (null, "the legs are not installed");
+        if (AutoRefitDecisions.SameFile(sourceDir, legsFrom, targetDir, legsTo)) return (null, "the same legs");
+        if (BodyRetarget.BuildPair("_dwn", sourceCat.PathOf(legsFrom), targetCat.PathOf(legsTo), SlotName("_dwn"), male,
+                                   sourceLegsMask, targetLegsMask(legsTo), uvRemap, out var legsPair) is { } refused)
+            return (null, refused);
+        return (legsPair, null);
     }
 
     /// <summary>

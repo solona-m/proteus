@@ -1810,8 +1810,8 @@ public sealed class SettingsStrings
         ProteusLoc.Localize("Settings.Diag.CopyLogs.Busy", "Refreshing and capturing…") + "###copyLogs";
 
     public readonly string CopyLogsTip = ProteusLoc.Localize("Settings.Diag.CopyLogs.Tip",
-        "Run a full refresh and save everything Proteus logs while it runs to a text\n" +
-        "file on your desktop. Attach that file when you report a problem.");
+        "Run a full refresh and save everything Proteus logs while it runs, and what it logged in\n" +
+        "the 10 minutes before, to a text file on your desktop. Attach that file when you report a problem.");
 
     public readonly string CopyLogsSaved = ProteusLoc.Localize("Settings.Diag.CopyLogs.Saved", "Saved:");
 

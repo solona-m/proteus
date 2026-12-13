@@ -114,6 +114,49 @@ public class SizeSetMadeOnJacketTests
         Assert.Null(SizeSetRefit.JacketMadeOnBody(Request("Bibo+", legsOnly), Glove()));
     }
 
+    private static SizeSetRefit.Piece Wrists(string race = "0201", bool unpaired = false)
+        => new($"chara/accessory/a0134/model/c{race}a0134_wrs.mdl", "_wrs", null, [(null, "wrs.mdl")], "Wrists — a0134",
+               "Body", race, Unpaired: unpaired);
+
+    private static SizeSetRefit.Piece Top(string race, params string[] files)
+        => new($"chara/equipment/e6000/model/c{race}e6000_top.mdl", "_top", files.Length > 1 ? "Size" : null,
+               files.Select((f, i) => (files.Length > 1 ? (string?)$"O{i}" : null, f)).ToList(), "Body — e6000", "Body", race);
+
+    [Fact]
+    [Trait("Plan", "AC-wrists-jacket-made-on-1")]
+    [Trait("Plan", "EDGE-wrists-jacket-made-on-1")]
+    [Trait("Plan", "EDGE-wrists-jacket-made-on-2")]
+    [Trait("Plan", "EDGE-wrists-jacket-made-on-3")]
+    [Trait("Plan", "EDGE-wrists-jacket-made-on-4")]
+    [Trait("Plan", "EDGE-wrists-jacket-made-on-11")]
+    public void Only_a_lone_wrists_piece_with_an_installed_made_on_chest_is_placed() // [AC-wrists-jacket-made-on-1] [EDGE-wrists-jacket-made-on-1] [EDGE-wrists-jacket-made-on-2] [EDGE-wrists-jacket-made-on-3] [EDGE-wrists-jacket-made-on-4] [EDGE-wrists-jacket-made-on-11]
+    {
+        var bibo = Bibo();
+        var wrists = Wrists();
+        var request = Request("Bibo+", bibo);
+        Assert.Same(bibo, SizeSetRefit.MadeOnChestBody(request, "0201"));
+        Assert.Same(bibo, SizeSetRefit.WristsMadeOnBody(request, wrists, [wrists], "_top", 0));
+
+        Assert.Null(SizeSetRefit.WristsMadeOnBody(Request(null, bibo), wrists, [wrists], "_top", 0));
+        Assert.Null(SizeSetRefit.WristsMadeOnBody(Request("Rue+", bibo), wrists, [wrists], "_top", 0));        // not installed
+        Assert.Null(SizeSetRefit.WristsMadeOnBody(Request("Bibo+", Entry("Bibo+", Catalog([BiboLegs]))), wrists, [wrists],
+                                                  "_top", 0));                                                    // no chests
+        var mens = Wrists(race: "0101");
+        Assert.Null(SizeSetRefit.WristsMadeOnBody(request, mens, [mens], "_top", 0));                             // no men's chests
+        Assert.Null(SizeSetRefit.WristsMadeOnBody(request, wrists, [wrists], "_dwn", 0));                         // legs: never
+        Assert.Null(SizeSetRefit.WristsMadeOnBody(request, wrists, [wrists], "_top", 1));                         // a chest sibling
+        Assert.Null(SizeSetRefit.WristsMadeOnBody(request, wrists, [Top("0201", "top.mdl"), wrists], "_top", 0));
+        Assert.Null(SizeSetRefit.WristsMadeOnBody(request, wrists, [Top("0201", "s.mdl", "m.mdl"), wrists], "_top", 0));
+        var unpaired = Wrists(unpaired: true);
+        Assert.Null(SizeSetRefit.WristsMadeOnBody(request, unpaired, [unpaired], "_top", 0));
+        var glove = Glove();
+        Assert.Null(SizeSetRefit.WristsMadeOnBody(request, glove, [glove], "_top", 0));
+        // A men's top beside a women's jacket says nothing of the jacket's chest.
+        Assert.Same(bibo, SizeSetRefit.WristsMadeOnBody(request, wrists, [Top("0101", "top.mdl"), wrists], "_top", 0));
+        // The glove route's own gate is unchanged.
+        Assert.Same(bibo, SizeSetRefit.JacketMadeOnBody(request, Glove()));
+    }
+
     // ── placing ─────────────────────────────────────────────────────────────────────────────────────────────────
 
     [Fact]
@@ -274,6 +317,26 @@ public class SizeSetMadeOnJacketTests
     }
 
     [Fact]
+    [Trait("Plan", "AC-wrists-jacket-made-on-4")]
+    [Trait("Plan", "EDGE-wrists-jacket-made-on-16")]
+    public void JacketHipsPair_says_why_the_hips_are_left() // [AC-wrists-jacket-made-on-4] [EDGE-wrists-jacket-made-on-16]
+    {
+        var bibo = Bibo();
+        var m = BiboChest.Sizes.First(x => x.Name == "M");
+        var legsM = SizeSetRefit.OptionByFile(bibo.Catalog.For("_dwn", "0201"), m.LegsRel ?? BiboLegs.Sizes[0].Rel)!;
+        var own = new SizeSetRefit.TrustedSize("bibo", "M", ChestOf(bibo, BiboChest, "M"), legsM);
+        (BodyRetarget.SlotPair? Pair, string? Why) Hips(SupportedBodies.Size? size, BodyModIndex.Entry target, SizeSetRefit.TrustedSize? from = null)
+            => SizeSetRefit.JacketHipsPair(from ?? own, size, across: true, bibo.Dir, bibo.Catalog, target.Dir, target.Catalog,
+                                           "0201", false, null, _ => throw new InvalidOperationException("mask asked"), null);
+        var onto = new SupportedBodies.Size("M", m.Rel, legsM.Rel);
+        Assert.Equal((null, "no legs known for it"), Hips(onto, bibo, own with { Legs = null }));
+        Assert.Equal((null, "no legs known for it"), Hips(onto with { LegsRel = null }, bibo));
+        Assert.Equal((null, "the legs are not installed"), Hips(onto, Entry("Chest only",
+            new BodySizeCatalog("<body>", BiboChest.Sizes.Select(x => Option(x.Rel)).ToList()))));
+        Assert.Equal((null, "the same legs"), Hips(onto, bibo));
+    }
+
+    [Fact]
     [Trait("Plan", "EDGE-glove-jacket-made-on-17")]
     [Trait("Plan", "EDGE-glove-jacket-made-on-21")]
     public void Cover_chest_and_placing_use_the_right_table() // [EDGE-glove-jacket-made-on-17] [EDGE-glove-jacket-made-on-21]
@@ -333,5 +396,24 @@ public class SizeSetMadeOnJacketTests
         Assert.Contains("or such a glove-slot jacket, was made on", usage);
         Assert.Contains("a skinless shoe placed on that body's legs too; never for plain gloves", usage);
         Assert.DoesNotContain("never for shoes or gloves", usage);
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-wrists-jacket-made-on-5")]
+    [Trait("Plan", "EDGE-wrists-jacket-made-on-7")]
+    [Trait("Plan", "EDGE-wrists-jacket-made-on-19")]
+    public void WristsUnsizedNote_names_the_made_on_reason() // [AC-wrists-jacket-made-on-5] [EDGE-wrists-jacket-made-on-7] [EDGE-wrists-jacket-made-on-19]
+    {
+        var s = Strings.SizeSet;
+        Assert.Equal((string.Format(s.MadeOnNoSizeTableFmt, "W", "Bibo+"), Codes.NotMadeOn),
+                     SizeSetRefit.WristsUnsizedNote("W", SizeSetRefit.AccessoryOutcome.NoSource, "bibo dir", "Bibo+", Fit.NoTable, false));
+        Assert.Equal((string.Format(s.MadeOnNoSizeNameFmt, "W", "Bibo+"), Codes.NotMadeOn),
+                     SizeSetRefit.WristsUnsizedNote("W", SizeSetRefit.AccessoryOutcome.NoSource, "bibo dir", "Bibo+", Fit.NoMatch, false));
+        Assert.Equal((string.Format(s.NotMadeOnFmt, "W", "Bibo+"), Codes.NotMadeOn),
+                     SizeSetRefit.WristsUnsizedNote("W", SizeSetRefit.AccessoryOutcome.OffBody, "bibo dir", "Bibo+", null, true));
+        Assert.Equal((string.Format(s.UnreadableFmt, "W"), Codes.Unreadable),
+                     SizeSetRefit.WristsUnsizedNote("W", SizeSetRefit.AccessoryOutcome.NoSource, null, null, null, false));
+        Assert.Equal((string.Format(s.UnreadableFmt, "W"), Codes.Unreadable),
+                     SizeSetRefit.WristsUnsizedNote("W", SizeSetRefit.AccessoryOutcome.OffBody, null, null, null, false));
     }
 }
