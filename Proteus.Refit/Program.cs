@@ -105,6 +105,11 @@ internal static class Program
                       [--remake]   (make again the sizes the mod already has, as the Studio's "Remake" does; without
                        it they are skipped, and a mod with every size reports so)
                       [--tune <knob>,...]   (a diagnostic's knobs, as for --to)
+                      [--legs-from <rel>]   (the legs body file, in the body the chest was made on, its hem was made
+                       on: taken for every chest piece made on the first body mod it names a legs file of, whatever
+                       the hem reads as (the reading is logged when it differs; a piece made on another body reads its
+                       own, and one placed by its option name keeps the table's legs; the report warns when it pins
+                       more than one source garment))
                       (--men: a women's mod's chest, legs, shoes and gloves get men's versions; --no-ends leaves
                        shoes and gloves out)
                       (a garment modded onto the wrists slot (_wrs), such as a shoulder harness on a bracelet, is
@@ -1165,7 +1170,7 @@ internal static class Program
                 throw new UsageException("--legs moves along one body mod's size words; across body mods give --legs-to.");
             var pinned = opts.TryGetValue("legs-from", out var legsFrom) ? Find(src, "_dwn", legsFrom) : null;
             var fixedTo = opts.TryGetValue("legs-to", out var legsTo) ? Find(dst, "_dwn", legsTo) : null;
-            legs = Legs.Detect(src, dst, garment, garmentBytes, race, opts.GetValueOrDefault("legs"), fixedTo,
+            legs = Legs.Detect(slot, src, dst, garment, garmentBytes, race, opts.GetValueOrDefault("legs"), fixedTo,
                                targets.Select(t => t.Label).ToList(), pinned, out legsSkipped);
         }
 
@@ -1425,6 +1430,8 @@ internal static class Program
         public string? TargetFor(string label) => Targets.GetValueOrDefault(label);
         public string? NoteFor(string label) => Notes.GetValueOrDefault(label);
 
+        /// <param name="slot">The garment's own slot: a chest piece's hem takes the tucked-hem reading
+        /// (<see cref="RefitCore.HemReading"/>).</param>
         /// <param name="src">The body mod the garment was made on — where its legs are detected.</param>
         /// <param name="dst">The body mod the sizes are for.</param>
         /// <param name="map"><c>S=Small,M=Medium,L=Large</c>: the legs size word each garment size wants, within
@@ -1434,7 +1441,7 @@ internal static class Program
         /// giving — within one mesh the cloth reading favours whichever legs fill the hem most, so a top made on the
         /// plain legs can read as Neobelly.</param>
         /// <param name="why">When null is returned, why the hips are not refitted.</param>
-        public static Legs? Detect(BodySizeCatalog src, BodySizeCatalog dst, ModelParts garment, byte[] garmentBytes,
+        public static Legs? Detect(string slot, BodySizeCatalog src, BodySizeCatalog dst, ModelParts garment, byte[] garmentBytes,
                                    string? race, string? map, BodyOption? fixedTo, IReadOnlyList<string> labels,
                                    BodyOption? pinned, out string? why)
         {
@@ -1457,7 +1464,8 @@ internal static class Program
             else
             {
                 var bones = new HashSet<string>(SecondSkinWriter.Parse(garmentBytes).BoneNames, StringComparer.Ordinal);
-                var ranking = BodySizeMatch.Rank(garment, options, src.PathOf, bones);
+                var ranking = BodySizeMatch.Rank(garment, options, src.PathOf, bones,
+                                                 hem: RefitCore.HemReading(slot, "_dwn"));
                 if (ranking.Best is not { } best
                     || ranking.Confidence is BodySizeMatch.Confidence.NoBodyMesh or BodySizeMatch.Confidence.TooLittle
                                           or BodySizeMatch.Confidence.Ambiguous)

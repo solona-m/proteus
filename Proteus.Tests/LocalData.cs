@@ -198,6 +198,14 @@ internal static class LocalData
     /// breasts. Only ever read.</summary>
     internal const string SlayRideMod = Mods + ":Slay Ride - by Solona";
 
+    /// <summary><c>PROTEUS_HEM_SCAN_OUT</c>: a folder the tucked-hem corpus scan writes <c>hem-scan.tsv</c> into (plan
+    /// hem-legs-tuck); the outcome check samples that TSV. On demand only.</summary>
+    internal const string HemScanOut = "PROTEUS_HEM_SCAN_OUT";
+
+    /// <summary><c>PROTEUS_HEM_OUTCOME</c>: a work folder for the tucked-hem outcome check's refits (plan hem-legs-tuck).
+    /// On demand only, run after the corpus scan.</summary>
+    internal const string HemOutcome = "PROTEUS_HEM_OUTCOME";
+
     /// <summary><c>PROTEUS_SLAY_DIR</c>: a size set's <c>Body Retarget</c> folder of Slay Ride made by this build (a work copy
     /// remade with the refit CLI's <c>--size-set</c>), read by the on-demand Slay Ride diagnostics.</summary>
     internal const string SlayRideNow = "PROTEUS_SLAY_DIR";

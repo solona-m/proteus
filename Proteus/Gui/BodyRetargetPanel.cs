@@ -2072,7 +2072,8 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
                 // A kept-end garment's leg or arm is read alone: its heeled foot lies on no body's flat one.
                 if (layout.KeepEnds && slot == layout.Primary) continue;
                 rankings[slot] = BodySizeMatch.Rank(garment, snapshot.For(slot, garmentRace), snapshot.PathOf, garmentBones,
-                                                   rigByPath: BakedBodyCatalog.RiggedBefore);
+                                                   rigByPath: BakedBodyCatalog.RiggedBefore,
+                                                   hem: RefitCore.HemReading(layout.Primary, slot));
             }
             if (layout.KeepEnds)
             {
