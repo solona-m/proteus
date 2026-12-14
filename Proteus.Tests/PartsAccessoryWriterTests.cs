@@ -512,6 +512,7 @@ public class PartsAccessoryWriterTests : IDisposable
 
     [Fact]
     [Trait("Plan", "EDGE-parts-accessory-37")]
+    [Trait("Plan", "EDGE-parts-accessory-41")]
     public void SweepStaging_removes_only_marked_folders_in_the_two_places()
     {
         string Marked(string dir, bool manifest = false)
@@ -561,6 +562,154 @@ public class PartsAccessoryWriterTests : IDisposable
 
         Assert.True(File.Exists(Path.Combine(outside, "keep.txt")));
         Assert.True(File.Exists(Path.Combine(outside, PartsAccessoryWriter.StagingMarker)));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-parts-accessory-37")]
+    public void Sweep_runs_at_save_start_before_own_staging()
+    {
+        var leftover = Path.Combine(Config, PartsAccessoryWriter.StagingFolder, "crashed");
+        Directory.CreateDirectory(leftover);
+        File.WriteAllBytes(Path.Combine(leftover, PartsAccessoryWriter.StagingMarker), []);
+        int seen = -1;
+        PartsAccessoryWriter.BeforeMove = _ =>
+            seen = Directory.EnumerateDirectories(Path.Combine(Config, PartsAccessoryWriter.StagingFolder)).Count();
+
+        var r = PartsAccessoryWriter.Write(Request(MakeSource(), ["1.1"]));
+        Assert.True(r.Ok, r.Message);
+        Assert.False(Directory.Exists(leftover));
+        Assert.Equal(1, seen);   // only this save's own staging folder when it moves
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-parts-accessory-41")]
+    public void Sweep_leaves_marked_staging_with_manifest_and_warns()
+    {
+        var leftover = Path.Combine(ModsRoot, PartsAccessoryWriter.InRootStagingPrefix + "old");
+        Directory.CreateDirectory(leftover);
+        File.WriteAllBytes(Path.Combine(leftover, PartsAccessoryWriter.StagingMarker), []);
+        File.WriteAllText(Path.Combine(leftover, "meta.json"), "{}");
+        var warnings = new List<string>();
+
+        var r = PartsAccessoryWriter.Write(Request(MakeSource(), ["1.1"]) with { Warn = warnings.Add });
+        Assert.True(r.Ok, r.Message);
+        Assert.True(Directory.Exists(leftover));
+        Assert.Contains(warnings, w => w.Contains(PartsAccessoryWriter.InRootStagingPrefix + "old"));
+        Assert.DoesNotContain(warnings, w => w.Contains(ModsRoot));   // a folder name, never the path
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-parts-accessory-42")]
+    public void Marker_removed_after_move()
+    {
+        var r = PartsAccessoryWriter.Write(Request(MakeSource(), ["1.1"]));
+        Assert.True(r.Ok, r.Message);
+        Assert.False(File.Exists(Path.Combine(r.Root, PartsAccessoryWriter.StagingMarker)));
+        Assert.DoesNotContain(PartsAccessoryWriter.StagingMarker, r.Files.Keys);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-parts-accessory-42")]
+    public void Crash_before_move_leaves_marked_staging()
+    {
+        // An exception the writer does not expect stands in for a crash: whatever is left is marked for the sweep.
+        PartsAccessoryWriter.BeforeMove = _ => throw new InvalidOperationException("crash");
+        Assert.Throws<InvalidOperationException>(() => PartsAccessoryWriter.Write(Request(MakeSource(), ["1.1"])));
+        var staging = Assert.Single(Directory.EnumerateDirectories(Path.Combine(Config, PartsAccessoryWriter.StagingFolder)));
+        Assert.True(File.Exists(Path.Combine(staging, PartsAccessoryWriter.StagingMarker)));
+        Assert.Equal(["Source"], ModFolders());
+        Assert.Equal(1, PartsAccessoryWriter.SweepStaging(ModsRoot, Config));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-parts-accessory-42")]
+    public void Marker_delete_failure_only_logs()
+    {
+        string? marker = null;
+        PartsAccessoryWriter.BeforeMove = _ =>
+        {
+            var staging = Directory.EnumerateDirectories(Path.Combine(Config, PartsAccessoryWriter.StagingFolder)).Single();
+            File.SetAttributes(Path.Combine(staging, PartsAccessoryWriter.StagingMarker), FileAttributes.ReadOnly);
+        };
+        var warnings = new List<string>();
+        var r = PartsAccessoryWriter.Write(Request(MakeSource(), ["1.1"]) with { Warn = warnings.Add });
+        try
+        {
+            Assert.True(r.Ok, r.Message);
+            marker = Path.Combine(r.Root, PartsAccessoryWriter.StagingMarker);
+            Assert.True(File.Exists(marker));
+            Assert.Contains(warnings, w => w.Contains("marker"));
+        }
+        finally
+        {
+            if (marker != null && File.Exists(marker)) File.SetAttributes(marker, FileAttributes.Normal);
+        }
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-parts-accessory-38")]
+    public void Files_lists_every_authored_file_with_its_hash()
+    {
+        var r = PartsAccessoryWriter.Write(Request(MakeSource(), ["1.1", "2.1"]));
+        Assert.True(r.Ok, r.Message);
+        var onDisk = Directory.EnumerateFiles(r.Root, "*", SearchOption.AllDirectories)
+                              .ToDictionary(f => Path.GetRelativePath(r.Root, f).Replace('\\', '/'),
+                                            f => PartsAccessoryWriter.Hash(File.ReadAllBytes(f)));
+        Assert.Equal(onDisk.OrderBy(kv => kv.Key), r.Files.OrderBy(kv => kv.Key));
+        Assert.Contains("meta.json", r.Files.Keys);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-parts-accessory-36")]
+    [Trait("Plan", "AC-parts-accessory-7")]
+    public void Retarget_null_with_map_refuses()
+    {
+        // A material already at the u16 size limit can't grow by the owned names: refused, never copied unretargeted.
+        var full = Fixture("gear_top_a.mtrl");
+        BitConverter.GetBytes((ushort)0xFFF0).CopyTo(full, 0x04);
+        var r = PartsAccessoryWriter.Write(Request(MakeSource(mtrlB: full), ["2.1"]));
+        Assert.Equal(PartsAccessoryWriter.MaterialUnretargetable, r.Code);
+        Assert.Equal(["Source"], ModFolders());
+        Assert.True(StagingEmpty());
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-parts-accessory-32")]
+    public void Failure_messages_carry_no_absolute_path()
+    {
+        var source = MakeSource();
+        PartsAccessoryWriter.BeforeMove = target => throw new IOException($"The process cannot access '{target}'.");
+        var r = PartsAccessoryWriter.Write(Request(source, ["1.1"]));
+        Assert.Equal(PartsAccessoryWriter.WriteFailed, r.Code);
+        Assert.DoesNotContain(ModsRoot, r.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-parts-accessory-6")]
+    [Trait("Plan", "AC-parts-accessory-3")]
+    public void Unselected_option_texture_yields_to_the_game()
+    {
+        // The selection is known and picks nothing for the n texture, which only an unselected option ships: the worn
+        // item draws the game's there, so the accessory keeps the game's path too.
+        var source = MakeSource();
+        var defaults = source.Manifest.DefaultFiles.Where(kv => kv.Key != TexN).ToDictionary(kv => kv.Key, kv => kv.Value);
+        var group = new PenumbraPackage.PackGroup("Look", "Single", 0,
+            [new PenumbraPackage.PackOption("Plain", null, new Dictionary<string, string>(), []),
+             new PenumbraPackage.PackOption("Shiny", null, new Dictionary<string, string> { [TexN] = "tex/n.tex" }, [])], null);
+        var withOption = source with
+        {
+            Manifest = source.Manifest with { DefaultFiles = defaults, Groups = [group] },
+            Selection = new Dictionary<string, List<string>> { ["Look"] = ["Plain"] },
+        };
+        var req = Request(withOption, ["1.1"]) with { GameHasFile = gp => gp == TexId || gp == TexN };
+        var r = PartsAccessoryWriter.Write(req);
+        Assert.True(r.Ok, r.Message);
+        Assert.Equal(2, r.TexturesFromGame);      // id and n from the game
+        Assert.Single(r.OwnedTextures);           // m only
+
+        // Where the game ships nothing at that path, the option's file is still used.
+        var r2 = PartsAccessoryWriter.Write(Request(withOption, ["1.1"]));
+        Assert.Equal(2, r2.OwnedTextures.Count);
     }
 
     // ── rollback ────────────────────────────────────────────────────────────

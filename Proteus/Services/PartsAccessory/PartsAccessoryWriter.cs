@@ -40,11 +40,12 @@ internal static class PartsAccessoryWriter
     /// <param name="DefaultName">The localised "Accessory".</param>
     /// <param name="WornFolder">The material folder the worn variant uses, when known.</param>
     /// <param name="StagingRoot">The plugin's config directory, where staging goes when it shares the mods root's volume.</param>
+    /// <param name="Warn">Told what went wrong without failing the save (a leftover left in place, a marker not deleted).</param>
     internal sealed record Request(
         string ModsRoot, byte[]? ModelBytes, string? ModelFile, ModelParts Parts, IReadOnlySet<string> Kept,
         IReadOnlyList<string> ModelGamePaths, PartsAccessoryPlan.SourceMod? Source, string Subject, string Name,
         string DefaultName, int? WornFolder, IReadOnlyList<int> Folders, string? StagingRoot,
-        Func<string, byte[]?> ReadGameFile, Func<string, bool> GameHasFile);
+        Func<string, byte[]?> ReadGameFile, Func<string, bool> GameHasFile, Action<string>? Warn = null);
 
     /// <summary>One copied material, for the result line and the harness.</summary>
     internal sealed record MaterialInfo(string Name, string File, PartsAccessoryPlan.From From);
@@ -79,6 +80,28 @@ internal static class PartsAccessoryWriter
         if (string.IsNullOrWhiteSpace(r.ModsRoot) || !Directory.Exists(r.ModsRoot))
             return Result.Refuse(NoModDir, ProteusLoc.Localize("Parts.Accessory.Fail.NoModDir", "Penumbra's mod directory isn't available."));
 
+        // Leftovers of a crashed save first, before this save makes its own staging folder.
+        SweepStaging(r.ModsRoot, r.StagingRoot, dir => r.Warn?.Invoke($"a staging folder holding a whole mod was left in place: {Path.GetFileName(dir)}"));
+        try { return WriteCore(r); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            // A read of a source file that vanished or is locked: nothing is staged yet at that point.
+            return Result.Refuse(WriteFailed, string.Format(ProteusLoc.Localize("Parts.Accessory.Fail.Write.Fmt",
+                "Failed to write the accessory: {0}"), Clean(ex.Message, r)));
+        }
+    }
+
+    /// <summary>An exception's message with the mods root and staging root taken out: answers never carry an absolute path.</summary>
+    private static string Clean(string message, Request r)
+    {
+        foreach (var root in new[] { r.StagingRoot, r.ModsRoot, r.ModelFile is { } f ? Path.GetDirectoryName(f) : null })
+            if (!string.IsNullOrEmpty(root)) message = message.Replace(root, "…", StringComparison.OrdinalIgnoreCase);
+        return message;
+    }
+
+    private static Result WriteCore(Request r)
+    {
+
         // The model: the game's gear as the panel parsed it; a mod's from disk, only if it is still the file opened.
         byte[] model;
         if (r.ModelBytes != null) model = r.ModelBytes;
@@ -88,7 +111,7 @@ internal static class PartsAccessoryWriter
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
             {
                 return Result.Refuse(ModelUnreadable, string.Format(ProteusLoc.Localize("Parts.Accessory.Fail.Unreadable.Fmt",
-                    "The model could not be read: {0}"), ex.Message));
+                    "The model could not be read: {0}"), Clean(ex.Message, r)));
             }
             if (!SameTopology(ModelPartReader.Read(model), r.Parts))
                 return Result.Refuse(StudioChanged, ProteusLoc.Localize("Parts.Accessory.Fail.Changed",
@@ -101,7 +124,7 @@ internal static class PartsAccessoryWriter
         catch (ModelAttributeWriter.ModelEditException ex)
         {
             return Result.Refuse(ModelUnreadable, string.Format(ProteusLoc.Localize("Parts.Accessory.Fail.Unreadable.Fmt",
-                "The model could not be read: {0}"), ex.Message));
+                "The model could not be read: {0}"), Clean(ex.Message, r)));
         }
 
         string modName = PartsAccessoryPlan.ModName(r.Name, r.Subject, r.DefaultName);
@@ -139,7 +162,7 @@ internal static class PartsAccessoryWriter
             foreach (var tex in PartsAccessoryPlan.TexturesOf(res.Bytes))
             {
                 if (retarget.ContainsKey(tex) || missing.Contains(tex, StringComparer.OrdinalIgnoreCase)) continue;
-                if (r.Source != null && PartsAccessoryPlan.SourceFile(r.Source, tex) is { } disk)
+                if (r.Source != null && PartsAccessoryPlan.SourceFile(r.Source, tex, r.GameHasFile) is { } disk)
                 {
                     shipped.Add(tex);
                     string owned = PartsAccessoryPlan.OwnedTexturePath(tex, dirName, taken, r.GameHasFile);
@@ -208,10 +231,10 @@ internal static class PartsAccessoryWriter
                 JsonSerializer.SerializeToUtf8Bytes(sidecar, ProteusJson.MetadataWrite));
 
             // The manifest last, whole, in one atomic write: a rescan of an in-root staging folder mid-write sees no mod.
-            PenumbraModMeta.AtomicWrite(Path.Combine(staging, PenumbraModMeta.MetaFile),
+            Put(PenumbraModMeta.MetaFile, new System.Text.UTF8Encoding(false).GetBytes(
                 PenumbraModMeta.NewMetaJsonWithDefaultData(finalName, "Proteus", description,
                     ownedFiles.ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.OrdinalIgnoreCase),
-                    new Dictionary<string, string> { [ModCreationService.DummySwapPath] = ModCreationService.DummySwapPath }));
+                    new Dictionary<string, string> { [ModCreationService.DummySwapPath] = ModCreationService.DummySwapPath })));
 
             BeforeMove?.Invoke(target);
             if (Directory.Exists(target))
@@ -227,14 +250,19 @@ internal static class PartsAccessoryWriter
                 return Result.Refuse(FolderExists, string.Format(ProteusLoc.Localize("Parts.Accessory.Fail.FolderExists.Fmt",
                     "A mod folder named \"{0}\" appeared while saving. Try again."), dirName));
             }
-            // Only now, once it is a mod: until the move a crash leaves a marked folder the sweep may take.
-            try { File.Delete(Path.Combine(target, StagingMarker)); } catch (IOException) { /* harmless if left */ }
+            // Only now, once it is a mod: until the move a crash leaves a marked folder the sweep may take. A marker left
+            // behind harms nothing (the sweep never matches a folder not named as staging), so it only warns.
+            try { File.Delete(Path.Combine(target, StagingMarker)); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                r.Warn?.Invoke($"the staging marker in {dirName} could not be deleted ({ex.GetType().Name})");
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
         {
             DeleteStaging(staging);
             return Result.Refuse(WriteFailed, string.Format(ProteusLoc.Localize("Parts.Accessory.Fail.Write.Fmt",
-                "Failed to write the accessory: {0}"), ex.Message));
+                "Failed to write the accessory: {0}"), Clean(ex.Message, r)));
         }
 
         return new Result("", "", target, dirName, finalName, races,

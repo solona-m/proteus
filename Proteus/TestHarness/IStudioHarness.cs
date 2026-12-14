@@ -73,11 +73,22 @@ internal sealed record StudioAccessoryStart(StudioRefusal? Refused, int Run);
 /// <param name="Result">Null while running. The new mod is named by folder only; every path is mod-relative.</param>
 internal sealed record StudioAccessoryStatus(int Run, bool Running, StudioAccessoryResult? Result);
 
+/// <summary>One material the accessory copied: the name the model draws it by, its file in the new mod, and whether it
+/// came from the source mod or the game.</summary>
+internal sealed record StudioAccessoryMaterial(string Name, string File, string From);
+
 /// <summary>A finished accessory save. <see cref="Code"/> is empty on success, else a writer or registration code.</summary>
+/// <param name="Registered">Penumbra accepted the folder (AddMod); filing it follows across frames, and it is never
+/// switched on by the harness.</param>
+/// <param name="OwnedTextures">The textures copied under paths only the accessory owns, mod-relative.</param>
+/// <param name="ResultLine">The Studio's status line for the save (mod names only).</param>
 internal sealed record StudioAccessoryResult(string Code, string Message, string ModDir, string ModName,
                                              IReadOnlyList<StudioFile> Files, IReadOnlyList<string> Races,
                                              IReadOnlyList<string> SkinLeftOut, int TexturesFromGame, int TexturesMissing,
-                                             int Skeletons, bool ExtraBoneWithoutSkeleton, bool Registered);
+                                             int Skeletons, bool ExtraBoneWithoutSkeleton, bool Registered,
+                                             IReadOnlyList<string>? Parts = null,
+                                             IReadOnlyList<StudioAccessoryMaterial>? Materials = null,
+                                             IReadOnlyList<string>? OwnedTextures = null, string? ResultLine = null);
 
 /// <summary>The harness's Studio session: what it opened, what it saved, and the panel to put back.</summary>
 internal sealed class StudioSession(string modDir, string file, object snapshot, bool windowOpened)

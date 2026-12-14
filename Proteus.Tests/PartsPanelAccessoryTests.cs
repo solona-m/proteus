@@ -125,6 +125,50 @@ public class PartsPanelAccessoryTests
     }
 
     [Fact]
+    [Trait("Plan", "EDGE-parts-accessory-43")]
+    [Trait("Plan", "AC-parts-accessory-10")]
+    public void Harness_saves_are_filed_but_never_switched_on()
+    {
+        var harness = File.ReadAllText(Path.Combine(RepoRoot(), "Proteus", "Gui", "PartsPanel.Harness.Accessory.cs"));
+        Assert.Contains("StartAccessorySave(enable: false)", harness);
+        Assert.DoesNotContain("StartAccessorySave()", harness);
+
+        var refit = File.ReadAllText(Path.Combine(RepoRoot(), "Proteus", "Services", "RefitModService.cs"));
+        var pump = refit[refit.IndexOf("internal string? Pump()", StringComparison.Ordinal)..];
+        int skip = pump.IndexOf("if (!p.Enable)", StringComparison.Ordinal);
+        int enable = pump.IndexOf("SetModEnabled", StringComparison.Ordinal);
+        Assert.True(skip >= 0 && skip < enable);
+        var branch = pump[skip..enable];
+        Assert.Contains("return", branch);
+        Assert.DoesNotContain("TriggerRecomposite", branch);
+
+        var panel = File.ReadAllText(Path.Combine(RepoRoot(), "Proteus", "Gui", "PartsPanel.Accessory.cs"));
+        Assert.Contains("}, enable);", panel);   // the flag reaches Register
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-parts-accessory-1")]
+    public void Result_line_survives_the_pump()
+    {
+        var panel = File.ReadAllText(Path.Combine(RepoRoot(), "Proteus", "Gui", "PartsPanel.cs"));
+        Assert.Contains("status = PumpStatus(madeMod)", panel);
+        var accessory = File.ReadAllText(Path.Combine(RepoRoot(), "Proteus", "Gui", "PartsPanel.Accessory.cs"));
+        Assert.Contains("accessoryLines[result.DirName] = status;", accessory);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-parts-accessory-28")]
+    public void Callers_wait_only_for_their_own_mod()
+    {
+        var copy = File.ReadAllText(Path.Combine(RepoRoot(), "Proteus", "Gui", "PartsPanel.VanillaCopy.cs"));
+        Assert.Contains("refitMods.IsPendingFor(copyAwaitingEnable)", copy);
+        var watcher = File.ReadAllText(Path.Combine(RepoRoot(), "Proteus", "Services", "AutoRefit", "AutoRefitWatcher.cs"));
+        Assert.Contains("refitMods.IsPendingFor(dir)", watcher);
+        Assert.DoesNotContain("refitMods.IsPending)", watcher + copy);
+        Assert.DoesNotContain("refitMods.IsPending ", watcher + copy);
+    }
+
+    [Fact]
     [Trait("Plan", "EDGE-parts-accessory-4")]
     public void Result_line_reports_skin_left_out_and_cautions()
     {

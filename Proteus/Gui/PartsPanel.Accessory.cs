@@ -34,7 +34,16 @@ public sealed partial class PartsPanel
 
     /// <summary>The last finished save, for the harness: the writer's result and, once registered, the registration.</summary>
     // A property: only harness builds read it back.
-    private (int Run, PartsAccessoryWriter.Result Written, string? RegisterError, IReadOnlyList<string> SkinLeftOut)? accessoryLast { get; set; }
+    private (int Run, PartsAccessoryWriter.Result Written, string? RegisterError, IReadOnlyList<string> SkinLeftOut,
+             IReadOnlyList<string> Parts)? accessoryLast { get; set; }
+
+    /// <summary>A finished save's result line, by mod folder, until <see cref="RefitModService.Pump"/> files that mod.</summary>
+    private readonly Dictionary<string, string> accessoryLines = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The status after <see cref="RefitModService.Pump"/> finished a mod: an accessory's result line above
+    /// Pump's own line, so the races, cautions and skin left out stay on screen.</summary>
+    private string PumpStatus(string pumped)
+        => refitMods.LastFinished is { } dir && accessoryLines.Remove(dir, out var line) ? line + "\n" + pumped : pumped;
 
     /// <summary>Counts the saves started, so the harness can tell its own save's result from an earlier one.</summary>
     private int accessoryRun;
@@ -181,9 +190,6 @@ public sealed partial class PartsPanel
         var modRedirectPaths = redirects.Select(r => r.GamePath).ToList();
         accessoryJob = Task.Run(() =>
         {
-            PartsAccessoryWriter.SweepStaging(modsRoot, stagingRoot,
-                dir => log.Warning("[Proteus] accessory: a staging folder holding a whole mod was left in place: {0}", dir));
-
             PartsAccessoryPlan.SourceMod? source = null;
             if (sourceRoot != null)
             {
@@ -197,14 +203,21 @@ public sealed partial class PartsPanel
             var result = PartsAccessoryWriter.Write(new PartsAccessoryWriter.Request(
                 modsRoot, bytes, file, modelParts, kept, gamePaths, source, subject, name,
                 ProteusLoc.Localize("Parts.Accessory.DefaultName", "Accessory"), worn, folders, stagingRoot,
-                readGame, GameFileExists));
+                readGame, GameFileExists, message => log.Warning("[Proteus] accessory: {0}", message)));
+            // Torn down while writing: rolled back here, as the framework may not run the finish any more.
+            if (result.Ok && accessoryCancelled)
+            {
+                if (!PartsAccessoryWriter.RollBack(result))
+                    log.Warning("[Proteus] accessory {0} was written but not registered, and could not be removed", result.DirName);
+                return PartsAccessoryWriter.Result.Refuse("cancelled", "cancelled");
+            }
             if (result.Ok)
             {
                 try { compositor.PrewarmPackTextures(result.Root); }
                 catch (Exception ex) { log.Warning("[Proteus] accessory: texture prewarm failed: {0}", ex.Message); }
             }
             return result;
-        }).ContinueWith(t => Plugin.Framework.RunOnFrameworkThread(() => FinishAccessorySave(t, run, key, skinLeftOut, enable)));
+        }).ContinueWith(t => Plugin.Framework.RunOnFrameworkThread(() => FinishAccessorySave(t, run, key, skinLeftOut, enable, [.. kept.OrderBy(l => l, StringComparer.Ordinal)])));
         return null;
     }
 
@@ -213,7 +226,7 @@ public sealed partial class PartsPanel
 
     /// <summary>Back on the framework thread: register the written mod, or say why not.</summary>
     private void FinishAccessorySave(Task<PartsAccessoryWriter.Result> job, int run, string key, IReadOnlyList<string> skinLeftOut,
-                                     bool enable)
+                                     bool enable, IReadOnlyList<string> keptLabels)
     {
         accessoryJob = null;
         PartsAccessoryWriter.Result result;
@@ -232,14 +245,14 @@ public sealed partial class PartsPanel
             // Torn down meanwhile: nothing is registered after teardown.
             if (result.Ok && !PartsAccessoryWriter.RollBack(result))
                 log.Warning("[Proteus] accessory {0} was written but not registered, and could not be removed", result.DirName);
-            accessoryLast = (run, result, "cancelled", skinLeftOut);
+            accessoryLast = (run, result, "cancelled", skinLeftOut, keptLabels);
             return;
         }
 
         if (!result.Ok)
         {
             accessoryError = result.Message;
-            accessoryLast = (run, result, null, skinLeftOut);
+            accessoryLast = (run, result, null, skinLeftOut, keptLabels);
             log.Warning("[Proteus] accessory: {0} ({1})", result.Message, result.Code);
             return;
         }
@@ -253,14 +266,16 @@ public sealed partial class PartsPanel
         if (!made.Ok)
         {
             accessoryError = made.Message;
-            accessoryLast = (run, result, made.Message, skinLeftOut);
+            accessoryLast = (run, result, made.Message, skinLeftOut, keptLabels);
             return;
         }
 
-        accessoryLast = (run, result, null, skinLeftOut);
+        accessoryLast = (run, result, null, skinLeftOut, keptLabels);
         status = AccessoryResultLine(result, skinLeftOut);
         statusIsError = false;
-        log.Information("[Proteus] accessory {0} saved from {1} part(s)", result.DirName, result.Files.Count);
+        // Pump's own "made … switched on" line replaces the status when it files the mod: kept to go above it then.
+        accessoryLines[result.DirName] = status;
+        log.Information("[Proteus] accessory {0} saved from {1} part(s)", result.DirName, keptLabels.Count);
 
         // Only for the model it was saved from: another opened meanwhile keeps its own ticks.
         if (string.Equals(ViewportKey, key, StringComparison.Ordinal))

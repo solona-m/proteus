@@ -83,12 +83,16 @@ internal static class PartsAccessoryPlan
     /// <summary>
     /// The file the source mod supplies for <paramref name="gamePath"/>: what the player's selection picks, else the
     /// first of its files that exists. Null when it ships none. Never a path outside the mod's folder.
+    /// <para/>
+    /// With the selection known, a file only an unselected option ships is taken only where the game ships nothing at
+    /// that path (<paramref name="gameHasFile"/>): the game's is what the worn item draws there now.
     /// </summary>
-    internal static string? SourceFile(SourceMod mod, string gamePath)
+    internal static string? SourceFile(SourceMod mod, string gamePath, Func<string, bool>? gameHasFile = null)
     {
         var sources = SourcesFor(mod.Manifest, gamePath);
         if (sources.Count == 0) return null;
         if (ContentPieceResolver.SelectedMaterialFile(mod.Root, sources, mod.Selection) is { } picked) return picked;
+        if (mod.Selection != null && gameHasFile != null && gameHasFile(gamePath)) return null;
         foreach (var s in sources)
         {
             if (s.File.Length == 0) continue;
@@ -106,7 +110,8 @@ internal static class PartsAccessoryPlan
     {
         if (mod != null)
             foreach (var gp in candidates)
-                if (SourceFile(mod, gp) is { } disk) return new Resolved(File.ReadAllBytes(disk), From.Mod, gp);
+                if (SourceFile(mod, gp, g => gameFile(g) is { Length: > 0 }) is { } disk)
+                    return new Resolved(File.ReadAllBytes(disk), From.Mod, gp);
         foreach (var gp in candidates)
             if (gameFile(gp) is { Length: > 0 } bytes) return new Resolved(bytes, From.Game, gp);
         return null;

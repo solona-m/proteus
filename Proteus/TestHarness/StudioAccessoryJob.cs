@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace Proteus.TestHarness;
@@ -39,12 +40,16 @@ internal static class StudioAccessoryJob
                 if (r.ModDir.Length > 0) job.SetModDir(r.ModDir);
                 job.SetResult(new
                 {
+                    summary = r.Code.Length == 0 ? "saved" : "refused", code = r.Code.Length > 0 ? r.Code : null,
                     modDir = r.ModDir.Length > 0 ? r.ModDir : null, modName = r.ModName.Length > 0 ? r.ModName : null,
-                    registered = r.Registered, files = r.Files, races = r.Races, skinLeftOut = r.SkinLeftOut,
-                    texturesFromGame = r.TexturesFromGame, texturesMissing = r.TexturesMissing, skeletons = r.Skeletons,
-                    extraBoneWithoutSkeleton = r.ExtraBoneWithoutSkeleton, kept = r.Registered,
                     // Filed but never switched on by the harness (ADR 0002): hold it on with mod-settings.
-                    enabled = false,
+                    registered = r.Registered, enabled = false, kept = r.Registered,
+                    parts = r.Parts ?? [], skinLeftOut = r.SkinLeftOut, races = r.Races,
+                    materials = (r.Materials ?? []).Select(m => new { name = m.Name, file = m.File, from = m.From }).ToList(),
+                    textures = (r.OwnedTextures ?? []).Select(t => new { file = t, owned = true }).ToList(),
+                    textureCounts = new { copied = r.OwnedTextures?.Count ?? 0, game = r.TexturesFromGame, missing = r.TexturesMissing },
+                    files = r.Files, skeletons = r.Skeletons, extraBoneWithoutSkeleton = r.ExtraBoneWithoutSkeleton,
+                    resultLine = r.ResultLine,
                 });
                 if (r.Code.Length > 0) job.Fail(new JobError(r.Code, r.Message));
                 job.Progress("");

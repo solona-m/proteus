@@ -37,7 +37,10 @@ public class HarnessStudioAccessoryTests : IDisposable
     private static StudioAccessoryResult Saved(string code = "")
         => new(code, code.Length > 0 ? "refused" : "", code.Length > 0 ? "" : "Belt (Outfit)", code.Length > 0 ? "" : "Belt (Outfit)",
                code.Length > 0 ? [] : [new StudioFile("meta.json", "aa"), new StudioFile("Proteus/metadata.json", "bb")],
-               ["0201"], ["1.3"], 1, 0, 0, false, Registered: code.Length == 0);
+               ["0201"], ["1.3"], 1, 0, 0, false, Registered: code.Length == 0, Parts: ["1.1"],
+               Materials: code.Length > 0 ? [] : [new StudioAccessoryMaterial("/mt_a.mtrl", "chara/equipment/e6255/material/v0001/mt_a.mtrl", "mod")],
+               OwnedTextures: code.Length > 0 ? [] : ["chara/equipment/e6255/texture/n_pacc01234567.tex"],
+               ResultLine: code.Length > 0 ? null : "Saved as the accessory mod \"Belt (Outfit)\".");
 
     public static TheoryData<string, string> BadBodies => new()
     {
@@ -92,6 +95,14 @@ public class HarnessStudioAccessoryTests : IDisposable
         Assert.Equal(2, result.GetProperty("files").GetArrayLength());
         Assert.Equal("aa", result.GetProperty("files")[0].GetProperty("sha256").GetString());
         Assert.Equal(["1.3"], result.GetProperty("skinLeftOut").EnumerateArray().Select(e => e.GetString()));
+        Assert.Equal("saved", result.GetProperty("summary").GetString());
+        Assert.Equal(["1.1"], result.GetProperty("parts").EnumerateArray().Select(e => e.GetString()));
+        var material = Assert.Single(result.GetProperty("materials").EnumerateArray());
+        Assert.Equal("mod", material.GetProperty("from").GetString());
+        Assert.True(Assert.Single(result.GetProperty("textures").EnumerateArray()).GetProperty("owned").GetBoolean());
+        var counts = result.GetProperty("textureCounts");
+        Assert.Equal((1, 1, 0), (counts.GetProperty("copied").GetInt32(), counts.GetProperty("game").GetInt32(), counts.GetProperty("missing").GetInt32()));
+        Assert.Contains("Belt (Outfit)", result.GetProperty("resultLine").GetString());
 
         var (req, session) = Assert.Single(studio.Accessories);
         Assert.Equal(["1.1", "1.3"], req.Parts);
@@ -108,6 +119,7 @@ public class HarnessStudioAccessoryTests : IDisposable
         var (_, body) = await f.Post("/actions/studio-accessory", """{"parts":["1.1"]}""");
         var job = await f.WaitJob(body.GetProperty("job").GetString()!);
         Assert.Equal("material-missing", job.GetProperty("error").GetProperty("code").GetString());
+        Assert.Equal("refused", job.GetProperty("result").GetProperty("summary").GetString());
         Assert.False(job.GetProperty("result").GetProperty("registered").GetBoolean());
     }
 

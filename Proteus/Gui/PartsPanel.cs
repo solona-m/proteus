@@ -484,7 +484,7 @@ public sealed partial class PartsPanel
         frame.Mark("autosave");
         ConsumeApplySizes();
         // A mod made for a refit is switched on across frames; this is where it finishes and says so.
-        if (refitMods.Pump() is { } madeMod) { status = madeMod; statusIsError = false; }
+        if (refitMods.Pump() is { } madeMod) { status = PumpStatus(madeMod); statusIsError = false; }
         RedrawIfCopyEnabled();
         frame.Mark("apply sizes");
 

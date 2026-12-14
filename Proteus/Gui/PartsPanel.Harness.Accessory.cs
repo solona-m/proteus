@@ -69,7 +69,9 @@ public sealed partial class PartsPanel
             code, message, w.DirName, w.ModName,
             [.. w.Files.OrderBy(f => f.Key, System.StringComparer.OrdinalIgnoreCase).Select(f => new StudioFile(f.Key, f.Value))],
             w.Races, last.SkinLeftOut, w.TexturesFromGame, w.TexturesMissing.Count, w.Skeletons, w.ExtraBoneWithoutSkeleton,
-            registered));
+            registered, last.Parts,
+            [.. w.Materials.Select(m => new StudioAccessoryMaterial(m.Name, m.File, m.From == Services.PartsAccessory.PartsAccessoryPlan.From.Mod ? "mod" : "game"))],
+            w.OwnedTextures, w.Ok ? AccessoryResultLine(w, last.SkinLeftOut) : null));
     }
 }
 #endif

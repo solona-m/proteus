@@ -251,6 +251,7 @@ internal sealed class RefitModService(PenumbraBridge penumbra, CompositorService
 
         if (!p.Enable)
         {
+            LastFinished = p.DirName;
             queue.Dequeue();
             nextAttempt = 0;
             log.Information("[Proteus] mod {0} filed and left switched off", p.DirName);
@@ -280,6 +281,7 @@ internal sealed class RefitModService(PenumbraBridge penumbra, CompositorService
 
     private string Done(Pending p, bool enabled)
     {
+        LastFinished = p.DirName;
         queue.Dequeue();
         nextAttempt = 0;
         if (enabled) compositor.TriggerRecomposite("refit-mod-created", deferWhileHeld: ownedByAutoRefit);
@@ -383,8 +385,8 @@ internal sealed class RefitModService(PenumbraBridge penumbra, CompositorService
     private readonly PendingQueue queue = new();
     private long nextAttempt;
 
-    /// <summary>Some mod made here is still being registered and switched on; see <see cref="Pump"/>.</summary>
-    internal bool IsPending => queue.Count > 0;
+    /// <summary>The folder of the mod <see cref="Pump"/> last finished (filed, switched on or given up on).</summary>
+    internal string? LastFinished { get; private set; }
 
     /// <summary>The mod in folder <paramref name="dirName"/> is still being registered and switched on.</summary>
     internal bool IsPendingFor(string dirName) => queue.Contains(dirName);
