@@ -95,7 +95,9 @@ internal static class PartsAccessoryWriter
     private static string Clean(string message, Request r)
     {
         foreach (var root in new[] { r.StagingRoot, r.ModsRoot, r.ModelFile is { } f ? Path.GetDirectoryName(f) : null })
-            if (!string.IsNullOrEmpty(root)) message = message.Replace(root, "…", StringComparison.OrdinalIgnoreCase);
+            if (!string.IsNullOrEmpty(root))
+                foreach (var form in new[] { root, root.Replace('/', '\\'), root.Replace('\\', '/') })
+                    message = message.Replace(form.TrimEnd('/', '\\'), "…", StringComparison.OrdinalIgnoreCase);
         return message;
     }
 
@@ -258,7 +260,8 @@ internal static class PartsAccessoryWriter
                 r.Warn?.Invoke($"the staging marker in {dirName} could not be deleted ({ex.GetType().Name})");
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException
+                                       or ArgumentException or NotSupportedException)
         {
             DeleteStaging(staging);
             return Result.Refuse(WriteFailed, string.Format(ProteusLoc.Localize("Parts.Accessory.Fail.Write.Fmt",
