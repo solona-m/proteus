@@ -234,6 +234,24 @@ name already listed is reused (409 `exists`), never installed twice; the new fol
 found by that name in Penumbra's list, never by count alone; Proteus itself writes and
 deletes nothing under the mod root. The installed mod stays: it is never put back.
 
+**Amendment (2026-12-13, save ticked parts as an accessory).** `studio-accessory` presses
+the Studio's "Save the selected parts to an accessory mod" on the harness session's model
+(plan parts-accessory): Proteus writes a NEW slotless accessory mod (a content pack) into
+the mod root through its own writer — staged, manifest last, moved into place — and
+registers it with Penumbra's existing AddMod, the same call a refit mod is made with (no
+new IPC). The threat: a local caller with the token can add mods to the owner's Penumbra.
+Mitigations: the token; local builds only, compiled out of every CI build; only on a model
+the harness opened (`studio-open`), refused while a Studio edit is unsaved; the source mod
+is never written; the new folder is always a fresh name (`… (2)` on a clash, never an
+existing folder); nothing of the user's is touched, so nothing needs putting back. Like
+install-mod's, the new mod is kept and never put back — the harness deletes nothing — but
+unlike a Studio save it is filed and left switched off, so the player's collection is never
+changed for good; QA wears it only through the existing temporary hold (`mod-settings`),
+which put-back drops. Keeping it was decided in auto mode under the owner's standing
+authorization, not asked of the owner. The
+job answers its folder and every authored file with its SHA-256, mod-relative, so QA can
+check it is untouched before removing it by hand.
+
 **Amendment (2026-11-25, studio freeze).** The Studio holds the player character still
 while a brush or Move/Rotate/Scale works on it (`CharacterFreeze`, which sets the
 player's own action-timeline slot speeds to 0 and writes back each held slot still at

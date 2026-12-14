@@ -953,6 +953,8 @@ public sealed partial class PartsPanel
     /// <param name="refreshGame">False on teardown, when nothing should be poked beyond landing the file.</param>
     public void Leave(bool refreshGame = true)
     {
+        // Torn down with an accessory still being written: its output is rolled back rather than registered later.
+        if (!refreshGame && accessoryJob != null) accessoryCancelled = true;
         FinishMove(refreshGame);   // a drag cut off by leaving still counts, and still undoes
         FlushPending(refreshGame);
         EndLivePreview(refreshGame);
@@ -4071,6 +4073,9 @@ public sealed partial class PartsPanel
             }
         if (!canAdd && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
             ImGui.SetTooltip(ticked.Count == 0 ? ps.NeedParts : nameTaken ? ps.NameTaken : ps.NeedName);
+
+        // The other way to use the ticked parts: a new slotless accessory instead of a switch. Not limited by the budget.
+        DrawAccessorySave();
 
         if (pending.Count == 0) return;
 

@@ -2447,6 +2447,118 @@
     "message": "Proteus está desactivado: actívalo en Ajustes.",
     "description": ""
   },
+  "Parts.Accessory.Btn": {
+    "message": "Guardar las partes seleccionadas como mod de accesorio",
+    "description": ""
+  },
+  "Parts.Accessory.Tip": {
+    "message": "Copia las partes marcadas en un mod nuevo propio, que se lleva como accesorio sea cual sea tu ropa. Este mod queda como está. La casilla Nombre da nombre al mod nuevo.",
+    "description": ""
+  },
+  "Parts.Accessory.Saving": {
+    "message": "Guardando el accesorio…",
+    "description": ""
+  },
+  "Parts.Accessory.NeedParts": {
+    "message": "Marca las partes que debe conservar el accesorio.",
+    "description": ""
+  },
+  "Parts.Accessory.ImportedPiece": {
+    "message": "Esta pieza ya se lleva como accesorio.",
+    "description": ""
+  },
+  "Parts.Accessory.NotGear": {
+    "message": "Solo el equipo y los accesorios pueden guardarse como accesorio, no el pelo, las caras, las colas ni las orejas.",
+    "description": ""
+  },
+  "Parts.Accessory.OnlySkin": {
+    "message": "Solo hay piel marcada. La piel nunca forma parte de un accesorio.",
+    "description": ""
+  },
+  "Parts.Accessory.EditPending": {
+    "message": "Guarda primero tu edición: el accesorio se copia del archivo guardado.",
+    "description": ""
+  },
+  "Parts.Accessory.Busy": {
+    "message": "Espera a que termine el guardado en curso.",
+    "description": ""
+  },
+  "Parts.Accessory.DefaultName": {
+    "message": "Accesorio",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.NoModDir": {
+    "message": "El directorio de mods de Penumbra no está disponible.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.Unreadable.Fmt": {
+    "message": "No se pudo leer el modelo: {0}",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.Changed": {
+    "message": "El archivo del modelo cambió desde que se abrió. Ábrelo de nuevo y guarda.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.BadName": {
+    "message": "Ese nombre no sirve para un mod. Escribe otro en la casilla Nombre.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.NoFreeName.Fmt": {
+    "message": "No se encontró un nombre de mod libre para «{0}».",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.MaterialMissing.Fmt": {
+    "message": "No se encontró el material {0}, ni en el mod ni en el juego.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.Retarget.Fmt": {
+    "message": "No se pudo apuntar el material {0} a las texturas propias del accesorio.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.FolderExists.Fmt": {
+    "message": "Apareció una carpeta de mod llamada «{0}» mientras se guardaba. Inténtalo de nuevo.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.Write.Fmt": {
+    "message": "No se pudo escribir el accesorio: {0}",
+    "description": ""
+  },
+  "Parts.Accessory.Description.Fmt": {
+    "message": "Partes de {0} de {1}, guardadas como accesorio por Proteus.",
+    "description": ""
+  },
+  "Parts.Accessory.DescriptionNoAuthor.Fmt": {
+    "message": "Partes de {0}, guardadas como accesorio por Proteus.",
+    "description": ""
+  },
+  "Parts.Accessory.Saved.Fmt": {
+    "message": "Guardado como el mod de accesorio «{0}». Se muestra sea cual sea tu ropa, en cuanto Penumbra lo active.",
+    "description": ""
+  },
+  "Parts.Accessory.Races.Fmt": {
+    "message": "Encaja en: {0}.",
+    "description": ""
+  },
+  "Parts.Accessory.SkinLeftOut.Fmt": {
+    "message": "Omitidas por ser piel: {0}.",
+    "description": ""
+  },
+  "Parts.Accessory.TextureMissing.Fmt": {
+    "message": "{0} textura(s) que nombra el material no se encontraron en ningún sitio y se dibujan con un sustituto.",
+    "description": ""
+  },
+  "Parts.Accessory.NoExtraSkeleton": {
+    "message": "Algunas partes siguen huesos adicionales para los que el accesorio no tiene esqueleto; puede que no se muevan contigo.",
+    "description": ""
+  },
+  "Parts.Accessory.NoDye": {
+    "message": "El tinte no se conserva.",
+    "description": ""
+  },
+  "Parts.Accessory.OriginalStillShows": {
+    "message": "El original sigue mostrando estas partes mientras se lleva; crea un interruptor arriba para ocultarlas ahí.",
+    "description": ""
+  },
   "Parts.Add.Btn": {
     "message": "Crear un interruptor con las piezas marcadas",
     "description": ""
@@ -4345,6 +4457,10 @@
   },
   "Refit.Mod.Enabled.Fmt": {
     "message": "Se creó «{0}» y se activó.",
+    "description": ""
+  },
+  "Refit.Mod.LeftOff.Fmt": {
+    "message": "Se creó «{0}» y se dejó desactivado.",
     "description": ""
   },
   "Refit.Mod.NotEnabled.Fmt": {

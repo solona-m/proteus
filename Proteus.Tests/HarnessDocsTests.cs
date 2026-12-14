@@ -36,6 +36,21 @@ public class HarnessDocsTests
     }
 
     [Fact]
+    [Trait("Plan", "AC-parts-accessory-10")]
+    public void AdversarialQaDoc_CoversStudioAccessory()
+    {
+        string doc = File.ReadAllText(Path.Combine(RepoRoot, "docs", "agent-rules", "adversarial-qa.md"));
+        string row = doc.Split('\n').Single(l => l.StartsWith("| `POST /actions/studio-accessory`", StringComparison.Ordinal));
+        foreach (var required in new[] { "kept, never put back", "left switched off", "mod-settings", "files", "studio-busy", "never flushed" })
+            Assert.Contains(required, row);
+        string adr = File.ReadAllText(Path.Combine(RepoRoot, "docs", "adr", "0002-qa-harness-compile-out-and-threat-model.md"));
+        Assert.Contains("save ticked parts as an accessory", adr);
+        Assert.Contains("left switched off", adr);
+        string agents = File.ReadAllText(Path.Combine(RepoRoot, "AGENTS.md"));
+        Assert.Contains("Services/PartsAccessory/", agents);
+    }
+
+    [Fact]
     [Trait("Plan", "EDGE-binding-reapply-37")]
     public void AdversarialQaDoc_CoversRequiredTopics()
     {

@@ -62,6 +62,23 @@ internal sealed record StudioPickProbeRequest(Vector2? Screen, string? Model, st
 /// <summary>What the pick probe found: refused, or its answer body (see <c>adversarial-qa.md</c>).</summary>
 internal sealed record StudioPickProbeOutcome(StudioRefusal? Refused, object? Body);
 
+/// <summary><c>studio-accessory</c>, already validated: the parts to save as a new accessory mod, and its name (the
+/// Name box's text; null or empty for the default).</summary>
+internal sealed record StudioAccessoryRequest(IReadOnlyList<string> Parts, string? Name);
+
+/// <summary>What starting <c>studio-accessory</c> did: refused, or started save number <see cref="Run"/>.</summary>
+internal sealed record StudioAccessoryStart(StudioRefusal? Refused, int Run);
+
+/// <summary>Save <see cref="Run"/>'s state: still writing, or done with <see cref="Result"/>.</summary>
+/// <param name="Result">Null while running. The new mod is named by folder only; every path is mod-relative.</param>
+internal sealed record StudioAccessoryStatus(int Run, bool Running, StudioAccessoryResult? Result);
+
+/// <summary>A finished accessory save. <see cref="Code"/> is empty on success, else a writer or registration code.</summary>
+internal sealed record StudioAccessoryResult(string Code, string Message, string ModDir, string ModName,
+                                             IReadOnlyList<StudioFile> Files, IReadOnlyList<string> Races,
+                                             IReadOnlyList<string> SkinLeftOut, int TexturesFromGame, int TexturesMissing,
+                                             int Skeletons, bool ExtraBoneWithoutSkeleton, bool Registered);
+
 /// <summary>The harness's Studio session: what it opened, what it saved, and the panel to put back.</summary>
 internal sealed class StudioSession(string modDir, string file, object snapshot, bool windowOpened)
 {
@@ -156,4 +173,13 @@ internal interface IStudioHarness
     /// target hit tests compute it, from the state the last drawn frame left. Framework thread. Reads only: no session,
     /// nothing to put back.</summary>
     StudioPickProbeOutcome PickProbe(StudioPickProbeRequest request);
+
+    /// <summary>"Save the selected parts to an accessory mod" on the session's model: tick the parts, fill the Name box and
+    /// press the button, refused as the button is disabled. The new mod is kept, never put back (as install-mod's).
+    /// Framework thread.</summary>
+    StudioAccessoryStart StartAccessory(StudioAccessoryRequest request, StudioSession session);
+
+    /// <summary>The state of accessory save <paramref name="run"/>; null when that save is not this panel's latest.
+    /// Framework thread.</summary>
+    StudioAccessoryStatus? AccessoryStatus(int run);
 }

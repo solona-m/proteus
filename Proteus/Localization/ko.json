@@ -2447,6 +2447,118 @@
     "message": "Proteus가 비활성화되어 있습니다 — 설정에서 켜 주세요.",
     "description": ""
   },
+  "Parts.Accessory.Btn": {
+    "message": "선택한 파츠를 액세서리 모드로 저장",
+    "description": ""
+  },
+  "Parts.Accessory.Tip": {
+    "message": "체크한 파츠를 별도의 새 모드로 복사해, 무엇을 입든 액세서리로 착용합니다. 이 모드는 그대로 남습니다. 새 모드의 이름은 이름 칸에서 정합니다.",
+    "description": ""
+  },
+  "Parts.Accessory.Saving": {
+    "message": "액세서리 저장 중…",
+    "description": ""
+  },
+  "Parts.Accessory.NeedParts": {
+    "message": "액세서리에 남길 파츠를 체크하세요.",
+    "description": ""
+  },
+  "Parts.Accessory.ImportedPiece": {
+    "message": "이 조각은 이미 액세서리로 착용되고 있습니다.",
+    "description": ""
+  },
+  "Parts.Accessory.NotGear": {
+    "message": "장비와 액세서리만 액세서리로 저장할 수 있으며, 머리카락, 얼굴, 꼬리, 귀는 안 됩니다.",
+    "description": ""
+  },
+  "Parts.Accessory.OnlySkin": {
+    "message": "피부만 체크되어 있습니다. 피부는 액세서리에 포함되지 않습니다.",
+    "description": ""
+  },
+  "Parts.Accessory.EditPending": {
+    "message": "먼저 편집을 저장하세요. 액세서리는 저장된 파일에서 복사됩니다.",
+    "description": ""
+  },
+  "Parts.Accessory.Busy": {
+    "message": "현재 저장이 끝날 때까지 기다리세요.",
+    "description": ""
+  },
+  "Parts.Accessory.DefaultName": {
+    "message": "액세서리",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.NoModDir": {
+    "message": "Penumbra 모드 폴더를 사용할 수 없습니다.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.Unreadable.Fmt": {
+    "message": "모델을 읽을 수 없습니다: {0}",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.Changed": {
+    "message": "모델 파일이 연 이후로 바뀌었습니다. 다시 연 다음 저장하세요.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.BadName": {
+    "message": "그 이름은 모드에 쓸 수 없습니다. 이름 칸에 다른 이름을 입력하세요.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.NoFreeName.Fmt": {
+    "message": "\"{0}\"에 쓸 수 있는 빈 모드 이름을 찾지 못했습니다.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.MaterialMissing.Fmt": {
+    "message": "재질 {0}을(를) 모드에서도 게임에서도 찾을 수 없습니다.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.Retarget.Fmt": {
+    "message": "재질 {0}이(가) 액세서리 자체 텍스처를 가리키도록 바꿀 수 없었습니다.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.FolderExists.Fmt": {
+    "message": "저장하는 동안 \"{0}\"(이)라는 모드 폴더가 생겼습니다. 다시 시도하세요.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.Write.Fmt": {
+    "message": "액세서리를 쓰지 못했습니다: {0}",
+    "description": ""
+  },
+  "Parts.Accessory.Description.Fmt": {
+    "message": "{1}의 {0} 파츠, Proteus가 액세서리로 저장함.",
+    "description": ""
+  },
+  "Parts.Accessory.DescriptionNoAuthor.Fmt": {
+    "message": "{0}의 파츠, Proteus가 액세서리로 저장함.",
+    "description": ""
+  },
+  "Parts.Accessory.Saved.Fmt": {
+    "message": "액세서리 모드 \"{0}\"(으)로 저장했습니다. Penumbra가 켜고 나면 무엇을 입든 표시됩니다.",
+    "description": ""
+  },
+  "Parts.Accessory.Races.Fmt": {
+    "message": "맞는 종족: {0}.",
+    "description": ""
+  },
+  "Parts.Accessory.SkinLeftOut.Fmt": {
+    "message": "피부라서 제외됨: {0}.",
+    "description": ""
+  },
+  "Parts.Accessory.TextureMissing.Fmt": {
+    "message": "재질이 지정한 텍스처 {0}개를 찾지 못해 대체 텍스처로 표시됩니다.",
+    "description": ""
+  },
+  "Parts.Accessory.NoExtraSkeleton": {
+    "message": "일부 파츠는 액세서리에 스켈레톤이 없는 추가 본을 따르므로 함께 움직이지 않을 수 있습니다.",
+    "description": ""
+  },
+  "Parts.Accessory.NoDye": {
+    "message": "염색은 옮겨지지 않습니다.",
+    "description": ""
+  },
+  "Parts.Accessory.OriginalStillShows": {
+    "message": "원본을 착용하는 동안에는 이 파츠도 계속 보입니다. 원본에서 숨기려면 위에서 스위치를 만드세요.",
+    "description": ""
+  },
   "Parts.Add.Btn": {
     "message": "선택한 부위로 스위치 만들기",
     "description": ""
@@ -4345,6 +4457,10 @@
   },
   "Refit.Mod.Enabled.Fmt": {
     "message": "\"{0}\"을(를) 만들고 켰습니다.",
+    "description": ""
+  },
+  "Refit.Mod.LeftOff.Fmt": {
+    "message": "\"{0}\"을(를) 만들고 꺼 둔 채로 두었습니다.",
     "description": ""
   },
   "Refit.Mod.NotEnabled.Fmt": {

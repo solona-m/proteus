@@ -700,6 +700,19 @@ internal sealed partial class HarnessChanges(IHarnessGame game, SessionNames nam
         return ChangeResult.Ok(new Dictionary<string, object?> { ["preview"] = o.Preview, ["state"] = WithSession(o.State) });
     }
 
+    /// <summary>
+    /// Start "Save the selected parts to an accessory mod" on the session's model. The source mod is never written and
+    /// the new mod is kept (as install-mod's): nothing is recorded for put-back. Null run on a refusal.
+    /// </summary>
+    public (ChangeResult? Refused, int Run) StudioAccessory(StudioAccessoryRequest request)
+    {
+        if (SessionRefusal() is { } refused) return (refused, 0);
+        var o = game.Studio!.StartAccessory(request, studio!);
+        if (o.Refused is { } r) return (ChangeResult.Fail(r.Status, r.Code, r.Message), 0);
+        log?.Information("[Proteus] test harness: started accessory save {0} from {1}", o.Run, studio!.ModDir);
+        return (null, o.Run);
+    }
+
     /// <summary>The state body with the session added.</summary>
     internal Dictionary<string, object?> WithSession(IReadOnlyDictionary<string, object?>? state)
     {
