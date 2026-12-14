@@ -18,7 +18,7 @@ public class HarnessTimingCollectionTests
     [
         typeof(DispatchTicketTests), typeof(HarnessAutoRefitNowTests), typeof(HarnessAutoRefitUndoTests), typeof(HarnessBindingsHttpTests), typeof(HarnessBindingsTests), typeof(HarnessCarrierOffTests), typeof(HarnessChangesHttpTests), typeof(HarnessChangesTests), typeof(HarnessEquipNothingTests), typeof(HarnessFreezeOverrideTests),
         typeof(HarnessHairPortTests), typeof(HarnessHostTests), typeof(HarnessInstallModTests), typeof(HarnessJobsTests), typeof(HarnessMatcapTests), typeof(HarnessMoveFaultTests), typeof(HarnessOptionHoldTests), typeof(HarnessOutputRoutesTests), typeof(HarnessPickProbeTests), typeof(HarnessPoseRoutesTests), typeof(HarnessQaRoutesTests), typeof(HarnessRouterTests),
-        typeof(HarnessServerTests), typeof(HarnessStudioRouteTests), typeof(OffThreadTests),
+        typeof(HarnessServerTests), typeof(HarnessStudioAccessoryTests), typeof(HarnessStudioRouteTests), typeof(OffThreadTests),
     ];
 
     [Fact]

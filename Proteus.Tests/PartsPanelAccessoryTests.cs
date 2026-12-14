@@ -129,7 +129,7 @@ public class PartsPanelAccessoryTests
     [Trait("Plan", "AC-parts-accessory-10")]
     public void Harness_saves_are_filed_but_never_switched_on()
     {
-        var harness = File.ReadAllText(Path.Combine(RepoRoot(), "Proteus", "Gui", "PartsPanel.Harness.Accessory.cs"));
+        var harness = File.ReadAllText(Path.Combine(RepoRoot(), "Proteus", "Gui", "PartsPanel.Harness.cs"));
         Assert.Contains("StartAccessorySave(enable: false)", harness);
         Assert.DoesNotContain("StartAccessorySave()", harness);
 
