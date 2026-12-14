@@ -1821,9 +1821,30 @@ internal static class PenumbraModMeta
         IDictionary<string, string> files,
         IDictionary<string, string>? swaps = null,
         IReadOnlyList<object>? manipulations = null)
-    {
-        var path = Path.Combine(modRoot, MetaFile);
+        => AtomicWrite(Path.Combine(modRoot, MetaFile), ManifestWithDefaultData(modName, preserved, files, swaps, manipulations));
 
+    /// <summary>
+    /// A complete new v4 manifest (<see cref="NewMetaJson"/>) with its <c>DefaultData</c> already in it, as one string,
+    /// so a writer filling a fresh folder can put the manifest down last in a single atomic write. Pure.
+    /// </summary>
+    public static string NewMetaJsonWithDefaultData(string name, string author, string description,
+        IDictionary<string, string> files, IDictionary<string, string>? swaps = null)
+    {
+        using var doc = JsonDocument.Parse(NewMetaJson(name, author, description));
+        var preserved = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        foreach (var p in doc.RootElement.EnumerateObject()) preserved[p.Name] = p.Value.Clone();
+        return ManifestWithDefaultData(name, preserved, files, swaps, null);
+    }
+
+    /// <summary>The manifest JSON <see cref="WriteDefaultData"/> writes: <paramref name="preserved"/> with
+    /// <c>DefaultData</c> replaced. Pure.</summary>
+    private static string ManifestWithDefaultData(
+        string modName,
+        Dictionary<string, JsonElement> preserved,
+        IDictionary<string, string> files,
+        IDictionary<string, string>? swaps,
+        IReadOnlyList<object>? manipulations)
+    {
         using var stream = new MemoryStream();
         using (var w = new Utf8JsonWriter(stream, ProteusJson.WriterOptions))
         {
@@ -1864,7 +1885,7 @@ internal static class PenumbraModMeta
             w.WriteEndObject();
         }
 
-        AtomicWrite(path, System.Text.Encoding.UTF8.GetString(stream.ToArray()));
+        return System.Text.Encoding.UTF8.GetString(stream.ToArray());
     }
 
     /// <summary>

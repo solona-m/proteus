@@ -2447,6 +2447,118 @@
     "message": "Proteus 已禁用——请在设置中启用。",
     "description": ""
   },
+  "Parts.Accessory.Btn": {
+    "message": "将选中的部件保存为饰品模组",
+    "description": ""
+  },
+  "Parts.Accessory.Tip": {
+    "message": "将勾选的部件复制到一个独立的新模组，无论穿什么都作为饰品显示。此模组保持不变。新模组的名称取自名称框。",
+    "description": ""
+  },
+  "Parts.Accessory.Saving": {
+    "message": "正在保存饰品…",
+    "description": ""
+  },
+  "Parts.Accessory.NeedParts": {
+    "message": "请勾选饰品要保留的部件。",
+    "description": ""
+  },
+  "Parts.Accessory.ImportedPiece": {
+    "message": "此部件已作为饰品显示。",
+    "description": ""
+  },
+  "Parts.Accessory.NotGear": {
+    "message": "只有装备和饰品可以保存为饰品，头发、脸、尾巴和耳朵不行。",
+    "description": ""
+  },
+  "Parts.Accessory.OnlySkin": {
+    "message": "只勾选了皮肤。皮肤不会成为饰品的一部分。",
+    "description": ""
+  },
+  "Parts.Accessory.EditPending": {
+    "message": "请先保存你的编辑：饰品是从已保存的文件复制的。",
+    "description": ""
+  },
+  "Parts.Accessory.Busy": {
+    "message": "请等待当前保存完成。",
+    "description": ""
+  },
+  "Parts.Accessory.DefaultName": {
+    "message": "饰品",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.NoModDir": {
+    "message": "无法使用 Penumbra 的模组目录。",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.Unreadable.Fmt": {
+    "message": "无法读取模型：{0}",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.Changed": {
+    "message": "模型文件在打开后已更改。请重新打开再保存。",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.BadName": {
+    "message": "该名称不能用作模组名。请在名称框中输入其他名称。",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.NoFreeName.Fmt": {
+    "message": "找不到可用于“{0}”的空闲模组名。",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.MaterialMissing.Fmt": {
+    "message": "在模组和游戏中都找不到材质 {0}。",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.Retarget.Fmt": {
+    "message": "无法将材质 {0} 指向饰品自己的纹理。",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.FolderExists.Fmt": {
+    "message": "保存时出现了名为“{0}”的模组文件夹。请重试。",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.Write.Fmt": {
+    "message": "写入饰品失败：{0}",
+    "description": ""
+  },
+  "Parts.Accessory.Description.Fmt": {
+    "message": "{1} 的 {0} 的部件，由 Proteus 保存为饰品。",
+    "description": ""
+  },
+  "Parts.Accessory.DescriptionNoAuthor.Fmt": {
+    "message": "{0} 的部件，由 Proteus 保存为饰品。",
+    "description": ""
+  },
+  "Parts.Accessory.Saved.Fmt": {
+    "message": "已保存为饰品模组“{0}”。Penumbra 启用后，无论穿什么都会显示。",
+    "description": ""
+  },
+  "Parts.Accessory.Races.Fmt": {
+    "message": "适用：{0}。",
+    "description": ""
+  },
+  "Parts.Accessory.SkinLeftOut.Fmt": {
+    "message": "因是皮肤而略去：{0}。",
+    "description": ""
+  },
+  "Parts.Accessory.TextureMissing.Fmt": {
+    "message": "材质指定的 {0} 个纹理在任何地方都找不到，将以替代纹理显示。",
+    "description": ""
+  },
+  "Parts.Accessory.NoExtraSkeleton": {
+    "message": "部分部件跟随饰品没有骨架的额外骨骼，可能不会随你移动。",
+    "description": ""
+  },
+  "Parts.Accessory.NoDye": {
+    "message": "染色不会保留。",
+    "description": ""
+  },
+  "Parts.Accessory.OriginalStillShows": {
+    "message": "穿着原装备时这些部件仍会显示；如需在原装备上隐藏，请在上方创建开关。",
+    "description": ""
+  },
   "Parts.Add.Btn": {
     "message": "用勾选的部件创建开关",
     "description": ""
@@ -4345,6 +4457,10 @@
   },
   "Refit.Mod.Enabled.Fmt": {
     "message": "已创建“{0}”并启用。",
+    "description": ""
+  },
+  "Refit.Mod.LeftOff.Fmt": {
+    "message": "已创建“{0}”，并保持关闭。",
     "description": ""
   },
   "Refit.Mod.NotEnabled.Fmt": {

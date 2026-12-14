@@ -2447,6 +2447,118 @@
     "message": "Proteusは無効です。設定から有効にしてください。",
     "description": ""
   },
+  "Parts.Accessory.Btn": {
+    "message": "選択したパーツをアクセサリーModとして保存",
+    "description": ""
+  },
+  "Parts.Accessory.Tip": {
+    "message": "チェックしたパーツを新しい独立したModにコピーし、何を着ていてもアクセサリーとして表示します。このModはそのまま残ります。新しいModの名前は「名前」欄で決まります。",
+    "description": ""
+  },
+  "Parts.Accessory.Saving": {
+    "message": "アクセサリーを保存中…",
+    "description": ""
+  },
+  "Parts.Accessory.NeedParts": {
+    "message": "アクセサリーに残すパーツにチェックを入れてください。",
+    "description": ""
+  },
+  "Parts.Accessory.ImportedPiece": {
+    "message": "このパーツはすでにアクセサリーとして表示されています。",
+    "description": ""
+  },
+  "Parts.Accessory.NotGear": {
+    "message": "アクセサリーとして保存できるのは装備とアクセサリーだけです。髪、顔、尻尾、耳はできません。",
+    "description": ""
+  },
+  "Parts.Accessory.OnlySkin": {
+    "message": "チェックされているのは肌だけです。肌はアクセサリーに含まれません。",
+    "description": ""
+  },
+  "Parts.Accessory.EditPending": {
+    "message": "先に編集を保存してください。アクセサリーは保存済みのファイルからコピーされます。",
+    "description": ""
+  },
+  "Parts.Accessory.Busy": {
+    "message": "現在の保存が終わるまでお待ちください。",
+    "description": ""
+  },
+  "Parts.Accessory.DefaultName": {
+    "message": "アクセサリー",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.NoModDir": {
+    "message": "Penumbraのモッドフォルダーを利用できません。",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.Unreadable.Fmt": {
+    "message": "モデルを読み込めませんでした: {0}",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.Changed": {
+    "message": "開いた後にモデルのファイルが変更されました。もう一度開いてから保存してください。",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.BadName": {
+    "message": "その名前はModに使えません。「名前」欄に別の名前を入力してください。",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.NoFreeName.Fmt": {
+    "message": "「{0}」に使える空きのMod名が見つかりませんでした。",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.MaterialMissing.Fmt": {
+    "message": "マテリアル {0} がModにもゲームにも見つかりませんでした。",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.Retarget.Fmt": {
+    "message": "マテリアル {0} をアクセサリー専用のテクスチャに向けられませんでした。",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.FolderExists.Fmt": {
+    "message": "保存中に「{0}」というModフォルダーが現れました。もう一度お試しください。",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.Write.Fmt": {
+    "message": "アクセサリーを書き込めませんでした: {0}",
+    "description": ""
+  },
+  "Parts.Accessory.Description.Fmt": {
+    "message": "{1} 作 {0} のパーツ。Proteus がアクセサリーとして保存しました。",
+    "description": ""
+  },
+  "Parts.Accessory.DescriptionNoAuthor.Fmt": {
+    "message": "{0} のパーツ。Proteus がアクセサリーとして保存しました。",
+    "description": ""
+  },
+  "Parts.Accessory.Saved.Fmt": {
+    "message": "アクセサリーMod「{0}」として保存しました。Penumbraで有効になれば、何を着ていても表示されます。",
+    "description": ""
+  },
+  "Parts.Accessory.Races.Fmt": {
+    "message": "対応: {0}。",
+    "description": ""
+  },
+  "Parts.Accessory.SkinLeftOut.Fmt": {
+    "message": "肌のため除外: {0}。",
+    "description": ""
+  },
+  "Parts.Accessory.TextureMissing.Fmt": {
+    "message": "マテリアルが指定するテクスチャのうち {0} 個が見つからず、代替で表示されます。",
+    "description": ""
+  },
+  "Parts.Accessory.NoExtraSkeleton": {
+    "message": "一部のパーツはアクセサリーにスケルトンのない追加ボーンに従うため、一緒に動かないことがあります。",
+    "description": ""
+  },
+  "Parts.Accessory.NoDye": {
+    "message": "染色は引き継がれません。",
+    "description": ""
+  },
+  "Parts.Accessory.OriginalStillShows": {
+    "message": "元の装備を着ている間はこれらのパーツも表示されます。そちらで隠すには上でスイッチを作ってください。",
+    "description": ""
+  },
   "Parts.Add.Btn": {
     "message": "チェックしたパーツからスイッチを作成",
     "description": ""
@@ -4345,6 +4457,10 @@
   },
   "Refit.Mod.Enabled.Fmt": {
     "message": "「{0}」を作成して有効にしました。",
+    "description": ""
+  },
+  "Refit.Mod.LeftOff.Fmt": {
+    "message": "「{0}」を作成し、無効のままにしました。",
     "description": ""
   },
   "Refit.Mod.NotEnabled.Fmt": {

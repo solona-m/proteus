@@ -136,6 +136,8 @@ internal static class AutoRefitUndo
         try
         {
             if (!RefitModService.IsMadeByProteus(root)) return false;
+            // A Proteus content pack (an accessory saved from ticked parts) draws through its sidecar, not its groups.
+            if (File.Exists(Path.Combine(root, SidecarDiscoveryService.SidecarSubdir, "metadata.json"))) return false;
 
             if (PenumbraModMeta.TryReadGroups(root) is not { } groups || groups.Count > 0) return false;
             // A mod made fresh has no default data at all, which reads as unknown; the manifest was readable, so that

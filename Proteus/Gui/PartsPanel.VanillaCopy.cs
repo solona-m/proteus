@@ -286,7 +286,7 @@ public sealed partial class PartsPanel
     /// <summary>Once the copy's mod is switched on, redraw so the character draws it; the preview, if up, already does.</summary>
     private void RedrawIfCopyEnabled()
     {
-        if (copyAwaitingEnable == null || refitMods.IsPending) return;
+        if (copyAwaitingEnable == null || refitMods.IsPendingFor(copyAwaitingEnable)) return;
         copyAwaitingEnable = null;
         copyNotDrawnYet = null;
         if (!preview.Active) compositor.RedrawForChangedModel("Studio parts");

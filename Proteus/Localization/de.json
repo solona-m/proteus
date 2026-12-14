@@ -2447,6 +2447,118 @@
     "message": "Proteus ist deaktiviert — aktiviere es in den Einstellungen.",
     "description": ""
   },
+  "Parts.Accessory.Btn": {
+    "message": "Die markierten Teile als Accessoire-Mod speichern",
+    "description": ""
+  },
+  "Parts.Accessory.Tip": {
+    "message": "Kopiert die markierten Teile in einen eigenen neuen Mod, der als Accessoire getragen wird, egal was du trägst. Dieser Mod bleibt, wie er ist. Das Namensfeld benennt den neuen Mod.",
+    "description": ""
+  },
+  "Parts.Accessory.Saving": {
+    "message": "Accessoire wird gespeichert…",
+    "description": ""
+  },
+  "Parts.Accessory.NeedParts": {
+    "message": "Markiere die Teile, die das Accessoire behalten soll.",
+    "description": ""
+  },
+  "Parts.Accessory.ImportedPiece": {
+    "message": "Dieses Teil wird bereits als Accessoire getragen.",
+    "description": ""
+  },
+  "Parts.Accessory.NotGear": {
+    "message": "Nur Ausrüstung und Accessoires können als Accessoire gespeichert werden, keine Haare, Gesichter, Schwänze oder Ohren.",
+    "description": ""
+  },
+  "Parts.Accessory.OnlySkin": {
+    "message": "Nur Haut ist markiert. Haut gehört nie zu einem Accessoire.",
+    "description": ""
+  },
+  "Parts.Accessory.EditPending": {
+    "message": "Speichere zuerst deine Bearbeitung: Das Accessoire wird aus der gespeicherten Datei kopiert.",
+    "description": ""
+  },
+  "Parts.Accessory.Busy": {
+    "message": "Warte, bis das aktuelle Speichern abgeschlossen ist.",
+    "description": ""
+  },
+  "Parts.Accessory.DefaultName": {
+    "message": "Accessoire",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.NoModDir": {
+    "message": "Penumbras Mod-Verzeichnis ist nicht verfügbar.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.Unreadable.Fmt": {
+    "message": "Das Modell konnte nicht gelesen werden: {0}",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.Changed": {
+    "message": "Die Datei des Modells hat sich seit dem Öffnen geändert. Öffne sie erneut und speichere dann.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.BadName": {
+    "message": "Dieser Name kann nicht für einen Mod verwendet werden. Gib im Namensfeld einen anderen ein.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.NoFreeName.Fmt": {
+    "message": "Für „{0}“ wurde kein freier Mod-Name gefunden.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.MaterialMissing.Fmt": {
+    "message": "Das Material {0} wurde weder im Mod noch im Spiel gefunden.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.Retarget.Fmt": {
+    "message": "Das Material {0} konnte nicht auf die eigenen Texturen des Accessoires umgestellt werden.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.FolderExists.Fmt": {
+    "message": "Während des Speicherns ist ein Mod-Ordner namens „{0}“ aufgetaucht. Versuche es erneut.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.Write.Fmt": {
+    "message": "Das Accessoire konnte nicht geschrieben werden: {0}",
+    "description": ""
+  },
+  "Parts.Accessory.Description.Fmt": {
+    "message": "Teile von {0} von {1}, von Proteus als Accessoire gespeichert.",
+    "description": ""
+  },
+  "Parts.Accessory.DescriptionNoAuthor.Fmt": {
+    "message": "Teile von {0}, von Proteus als Accessoire gespeichert.",
+    "description": ""
+  },
+  "Parts.Accessory.Saved.Fmt": {
+    "message": "Als Accessoire-Mod „{0}“ gespeichert. Er wird angezeigt, egal was du trägst, sobald Penumbra ihn eingeschaltet hat.",
+    "description": ""
+  },
+  "Parts.Accessory.Races.Fmt": {
+    "message": "Passt: {0}.",
+    "description": ""
+  },
+  "Parts.Accessory.SkinLeftOut.Fmt": {
+    "message": "Ausgelassen, weil Haut: {0}.",
+    "description": ""
+  },
+  "Parts.Accessory.TextureMissing.Fmt": {
+    "message": "{0} Textur(en), die das Material nennt, wurden nirgends gefunden und werden mit einem Ersatz gezeichnet.",
+    "description": ""
+  },
+  "Parts.Accessory.NoExtraSkeleton": {
+    "message": "Einige Teile folgen zusätzlichen Knochen, für die das Accessoire kein Skelett hat; sie bewegen sich eventuell nicht mit.",
+    "description": ""
+  },
+  "Parts.Accessory.NoDye": {
+    "message": "Färbung wird nicht übernommen.",
+    "description": ""
+  },
+  "Parts.Accessory.OriginalStillShows": {
+    "message": "Das Original zeigt diese Teile weiterhin, solange es getragen wird; erstelle oben einen Schalter, um sie dort auszublenden.",
+    "description": ""
+  },
   "Parts.Add.Btn": {
     "message": "Schalter aus den markierten Teilen erstellen",
     "description": ""
@@ -4345,6 +4457,10 @@
   },
   "Refit.Mod.Enabled.Fmt": {
     "message": "\"{0}\" erstellt und eingeschaltet.",
+    "description": ""
+  },
+  "Refit.Mod.LeftOff.Fmt": {
+    "message": "„{0}“ erstellt und ausgeschaltet gelassen.",
     "description": ""
   },
   "Refit.Mod.NotEnabled.Fmt": {

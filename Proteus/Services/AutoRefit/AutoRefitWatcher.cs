@@ -2645,7 +2645,7 @@ public sealed partial class AutoRefitWatcher : IDisposable
         if (madeForGame)
         {
             var until = Environment.TickCount64 + MadeModTimeoutMs;
-            while (await OnFramework(() => refitMods.IsPending) && Environment.TickCount64 < until)
+            while (await OnFramework(() => refitMods.IsPendingFor(dir)) && Environment.TickCount64 < until)
                 await Task.Delay(250, ct);
         }
 

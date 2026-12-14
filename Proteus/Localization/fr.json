@@ -2447,6 +2447,118 @@
     "message": "Proteus est désactivé — activez-le dans les Paramètres.",
     "description": ""
   },
+  "Parts.Accessory.Btn": {
+    "message": "Enregistrer les parties sélectionnées comme mod d'accessoire",
+    "description": ""
+  },
+  "Parts.Accessory.Tip": {
+    "message": "Copie les parties cochées dans un nouveau mod à part, porté comme accessoire quoi que vous portiez. Ce mod reste tel quel. Le champ Nom nomme le nouveau mod.",
+    "description": ""
+  },
+  "Parts.Accessory.Saving": {
+    "message": "Enregistrement de l'accessoire…",
+    "description": ""
+  },
+  "Parts.Accessory.NeedParts": {
+    "message": "Cochez les parties que l'accessoire doit garder.",
+    "description": ""
+  },
+  "Parts.Accessory.ImportedPiece": {
+    "message": "Cette pièce est déjà portée comme accessoire.",
+    "description": ""
+  },
+  "Parts.Accessory.NotGear": {
+    "message": "Seuls l'équipement et les accessoires peuvent être enregistrés comme accessoire, pas les cheveux, visages, queues ou oreilles.",
+    "description": ""
+  },
+  "Parts.Accessory.OnlySkin": {
+    "message": "Seule de la peau est cochée. La peau ne fait jamais partie d'un accessoire.",
+    "description": ""
+  },
+  "Parts.Accessory.EditPending": {
+    "message": "Enregistrez d'abord votre modification : l'accessoire est copié depuis le fichier enregistré.",
+    "description": ""
+  },
+  "Parts.Accessory.Busy": {
+    "message": "Attendez la fin de l'enregistrement en cours.",
+    "description": ""
+  },
+  "Parts.Accessory.DefaultName": {
+    "message": "Accessoire",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.NoModDir": {
+    "message": "Le dossier des mods de Penumbra n'est pas disponible.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.Unreadable.Fmt": {
+    "message": "Le modèle n'a pas pu être lu : {0}",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.Changed": {
+    "message": "Le fichier du modèle a changé depuis son ouverture. Rouvrez-le, puis enregistrez.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.BadName": {
+    "message": "Ce nom ne peut pas servir pour un mod. Saisissez-en un autre dans le champ Nom.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.NoFreeName.Fmt": {
+    "message": "Aucun nom de mod libre trouvé pour « {0} ».",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.MaterialMissing.Fmt": {
+    "message": "Le matériau {0} est introuvable, ni dans le mod ni dans le jeu.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.Retarget.Fmt": {
+    "message": "Le matériau {0} n'a pas pu être redirigé vers les textures propres de l'accessoire.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.FolderExists.Fmt": {
+    "message": "Un dossier de mod nommé « {0} » est apparu pendant l'enregistrement. Réessayez.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.Write.Fmt": {
+    "message": "Échec de l'écriture de l'accessoire : {0}",
+    "description": ""
+  },
+  "Parts.Accessory.Description.Fmt": {
+    "message": "Parties de {0} par {1}, enregistrées comme accessoire par Proteus.",
+    "description": ""
+  },
+  "Parts.Accessory.DescriptionNoAuthor.Fmt": {
+    "message": "Parties de {0}, enregistrées comme accessoire par Proteus.",
+    "description": ""
+  },
+  "Parts.Accessory.Saved.Fmt": {
+    "message": "Enregistré comme le mod d'accessoire « {0} ». Il s'affiche quoi que vous portiez, dès que Penumbra l'a activé.",
+    "description": ""
+  },
+  "Parts.Accessory.Races.Fmt": {
+    "message": "Convient à : {0}.",
+    "description": ""
+  },
+  "Parts.Accessory.SkinLeftOut.Fmt": {
+    "message": "Omises car ce sont de la peau : {0}.",
+    "description": ""
+  },
+  "Parts.Accessory.TextureMissing.Fmt": {
+    "message": "{0} texture(s) nommée(s) par le matériau introuvable(s) : un substitut est utilisé.",
+    "description": ""
+  },
+  "Parts.Accessory.NoExtraSkeleton": {
+    "message": "Certaines parties suivent des os supplémentaires sans squelette dans l'accessoire ; elles risquent de ne pas bouger avec vous.",
+    "description": ""
+  },
+  "Parts.Accessory.NoDye": {
+    "message": "La teinture n'est pas reprise.",
+    "description": ""
+  },
+  "Parts.Accessory.OriginalStillShows": {
+    "message": "L'original montre toujours ces parties quand il est porté ; créez un interrupteur ci-dessus pour les y masquer.",
+    "description": ""
+  },
   "Parts.Add.Btn": {
     "message": "Créer un interrupteur à partir des pièces cochées",
     "description": ""
@@ -4345,6 +4457,10 @@
   },
   "Refit.Mod.Enabled.Fmt": {
     "message": "« {0} » créé et activé.",
+    "description": ""
+  },
+  "Refit.Mod.LeftOff.Fmt": {
+    "message": "« {0} » créé et laissé désactivé.",
     "description": ""
   },
   "Refit.Mod.NotEnabled.Fmt": {

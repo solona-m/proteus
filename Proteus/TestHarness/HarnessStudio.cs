@@ -20,6 +20,29 @@ internal static class HarnessStudio
 
     // ── bodies ──────────────────────────────────────────────────────────────
 
+    /// <summary>The longest accessory name the route takes (the mod name and its folder are built from it).</summary>
+    internal const int MaxAccessoryName = 128;
+
+    /// <summary>
+    /// A <c>studio-accessory</c> body: <c>parts</c> a non-empty array of distinct part labels, <c>name</c> an optional
+    /// string up to <see cref="MaxAccessoryName"/> characters. Fields outside those are refused by the router before this.
+    /// </summary>
+    internal static (StudioAccessoryRequest? Request, string? Error) ParseAccessory(JsonElement body)
+    {
+        var labels = new List<string>();
+        if (!body.TryGetProperty("parts", out var parts) || !Labels(parts, labels))
+            return (null, "parts must be a non-empty array of part labels");
+        if (labels.Distinct(StringComparer.Ordinal).Count() != labels.Count) return (null, "parts must not repeat a label");
+        string? name = null;
+        if (body.TryGetProperty("name", out var n))
+        {
+            if (n.ValueKind != JsonValueKind.String) return (null, "name must be a string");
+            name = n.GetString()!;
+            if (name.Length > MaxAccessoryName) return (null, $"name must be at most {MaxAccessoryName} characters");
+        }
+        return (new StudioAccessoryRequest(labels, name), null);
+    }
+
     /// <summary>
     /// <c>GET /studio/pick-probe</c>'s query: exactly one aim — <c>x</c> and <c>y</c> (finite pixels; the viewport bound
     /// is checked on the framework thread), or <c>model</c> with optional <c>attribute</c> and <c>index</c> (≥ 0).

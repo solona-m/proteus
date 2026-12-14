@@ -138,4 +138,25 @@ internal sealed class FakeStudio(Action<string> fw) : IStudioHarness
         Probes.Add(request);
         return ProbeRefusal != null ? new StudioPickProbeOutcome(ProbeRefusal, null) : new StudioPickProbeOutcome(null, ProbeBody);
     }
+
+    public StudioRefusal? AccessoryRefusal;
+    public List<(StudioAccessoryRequest Request, StudioSession Session)> Accessories = [];
+    public int AccessoryRun;
+    /// <summary>What <see cref="AccessoryStatus"/> answers for the latest run: null result while "running".</summary>
+    public StudioAccessoryResult? AccessoryResult;
+
+    public StudioAccessoryStart StartAccessory(StudioAccessoryRequest request, StudioSession session)
+    {
+        fw(nameof(StartAccessory));
+        Accessories.Add((request, session));
+        if (AccessoryRefusal != null) return new StudioAccessoryStart(AccessoryRefusal, 0);
+        return new StudioAccessoryStart(null, ++AccessoryRun);
+    }
+
+    public StudioAccessoryStatus? AccessoryStatus(int run)
+    {
+        fw(nameof(AccessoryStatus));
+        if (run != AccessoryRun || run == 0) return null;
+        return new StudioAccessoryStatus(run, AccessoryResult == null, AccessoryResult);
+    }
 }
