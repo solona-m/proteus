@@ -2447,6 +2447,118 @@
     "message": "Proteus is disabled — enable it in Settings.",
     "description": "Appears in the Mods tab."
   },
+  "Parts.Accessory.Btn": {
+    "message": "Save the selected parts to an accessory mod",
+    "description": "Button under 'Make a switch from the ticked parts'. Copies the ticked parts into a NEW mod worn as a slotless accessory, instead of hiding them behind a switch."
+  },
+  "Parts.Accessory.Tip": {
+    "message": "Copy the ticked parts into a new mod of their own, worn as an accessory whatever you wear. This mod is left as it is. The Name box names the new mod.",
+    "description": "Tooltip of Parts.Accessory.Btn."
+  },
+  "Parts.Accessory.Saving": {
+    "message": "Saving the accessory…",
+    "description": "Shown under the button while the accessory mod is being written."
+  },
+  "Parts.Accessory.NeedParts": {
+    "message": "Tick the parts the accessory should keep.",
+    "description": "Tooltip of the disabled button: nothing is ticked."
+  },
+  "Parts.Accessory.ImportedPiece": {
+    "message": "This piece is already worn as an accessory.",
+    "description": "Tooltip of the disabled button: the open model is an imported piece, already drawn as a Proteus accessory."
+  },
+  "Parts.Accessory.NotGear": {
+    "message": "Only gear and accessories can be saved as an accessory, not hair, faces, tails or ears.",
+    "description": "Tooltip of the disabled button: the open model is hair, a face, a tail or ears."
+  },
+  "Parts.Accessory.OnlySkin": {
+    "message": "Only skin is ticked. Skin is never part of an accessory.",
+    "description": "Tooltip of the disabled button: every ticked part is body skin."
+  },
+  "Parts.Accessory.EditPending": {
+    "message": "Save your edit first: the accessory is copied from the saved file.",
+    "description": "Tooltip of the disabled button: a Studio edit (brush stroke, move) is not saved to the file yet."
+  },
+  "Parts.Accessory.Busy": {
+    "message": "Wait until the current save has finished.",
+    "description": "Tooltip of the disabled button: a save (or a copy of the game's gear) is still in progress."
+  },
+  "Parts.Accessory.DefaultName": {
+    "message": "Accessory",
+    "description": "The first half of the new mod's name when the Name box is empty: 'Accessory (Source mod)'."
+  },
+  "Parts.Accessory.Fail.NoModDir": {
+    "message": "Penumbra's mod directory isn't available.",
+    "description": "Error under the button."
+  },
+  "Parts.Accessory.Fail.Unreadable.Fmt": {
+    "message": "The model could not be read: {0}",
+    "description": "Error under the button. {0} is the reason or the file."
+  },
+  "Parts.Accessory.Fail.Changed": {
+    "message": "The model's file changed since it was opened. Open it again, then save.",
+    "description": "Error under the button: the model file on disk no longer matches the part list."
+  },
+  "Parts.Accessory.Fail.BadName": {
+    "message": "That name can't be used for a mod. Type another one in the Name box.",
+    "description": "Error under the button: the name has nothing usable for a folder, or is reserved."
+  },
+  "Parts.Accessory.Fail.NoFreeName.Fmt": {
+    "message": "Couldn't find a free mod name for \"{0}\".",
+    "description": "Error under the button. {0} is the mod name."
+  },
+  "Parts.Accessory.Fail.MaterialMissing.Fmt": {
+    "message": "The material {0} could not be found, in the mod or in the game.",
+    "description": "Error under the button. {0} is a material name such as /mt_c0201e6255_top_a.mtrl."
+  },
+  "Parts.Accessory.Fail.Retarget.Fmt": {
+    "message": "The material {0} could not be pointed at the accessory's own textures.",
+    "description": "Error under the button. {0} is a material name."
+  },
+  "Parts.Accessory.Fail.FolderExists.Fmt": {
+    "message": "A mod folder named \"{0}\" appeared while saving. Try again.",
+    "description": "Error under the button. {0} is a folder name."
+  },
+  "Parts.Accessory.Fail.Write.Fmt": {
+    "message": "Failed to write the accessory: {0}",
+    "description": "Error under the button. {0} is the system's reason."
+  },
+  "Parts.Accessory.Description.Fmt": {
+    "message": "Parts of {0} by {1}, saved as an accessory by Proteus.",
+    "description": "The new mod's description in Penumbra. {0} is the source mod's name, {1} its author."
+  },
+  "Parts.Accessory.DescriptionNoAuthor.Fmt": {
+    "message": "Parts of {0}, saved as an accessory by Proteus.",
+    "description": "The new mod's description in Penumbra when the source has no author. {0} is the source mod's or item's name."
+  },
+  "Parts.Accessory.Saved.Fmt": {
+    "message": "Saved as the accessory mod \"{0}\". It is drawn whatever you wear, once Penumbra has switched it on.",
+    "description": "Status line after a save. {0} is the new mod's name."
+  },
+  "Parts.Accessory.Races.Fmt": {
+    "message": "Fits: {0}.",
+    "description": "Status line after a save. {0} is a list of races such as 'Midlander ♀'."
+  },
+  "Parts.Accessory.SkinLeftOut.Fmt": {
+    "message": "Left out, being skin: {0}.",
+    "description": "Status line after a save. {0} is a list of part labels such as 1.2."
+  },
+  "Parts.Accessory.TextureMissing.Fmt": {
+    "message": "{0} texture(s) the material names were found nowhere and draw with a fallback.",
+    "description": "Status line after a save. {0} is a number."
+  },
+  "Parts.Accessory.NoExtraSkeleton": {
+    "message": "Some parts follow extra bones the accessory has no skeleton for; they may not move with you.",
+    "description": "Status line after a save."
+  },
+  "Parts.Accessory.NoDye": {
+    "message": "Dye is not carried over.",
+    "description": "Status line after a save."
+  },
+  "Parts.Accessory.OriginalStillShows": {
+    "message": "The original still shows these parts while it is worn; make a switch above to hide them there.",
+    "description": "Status line after a save."
+  },
   "Parts.Add.Btn": {
     "message": "Make a switch from the ticked parts",
     "description": "Button. Creates one on/off switch covering every part currently ticked in the part list."
@@ -4346,6 +4458,10 @@
   "Refit.Mod.Enabled.Fmt": {
     "message": "Made \u0022{0}\u0022 and switched it on.",
     "description": ""
+  },
+  "Refit.Mod.LeftOff.Fmt": {
+    "message": "Made \"{0}\" and left it switched off.",
+    "description": "Status line after a test-harness save made a mod it filed but did not switch on. {0} is the mod's name."
   },
   "Refit.Mod.NotEnabled.Fmt": {
     "message": "Made \u0022{0}\u0022, but couldn\u0027t switch it on \u2014 enable it in Penumbra.",

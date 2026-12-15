@@ -144,18 +144,10 @@ internal sealed class RefitModService(PenumbraBridge penumbra, CompositorService
 
         // The first name whose folder is free. A taken one belongs to another item that sanitised the same way —
         // Find has already ruled out its being ours.
-        string? dirName = null, modName = null;
-        for (int n = 1; n <= MaxNames && dirName == null; n++)
-        {
-            string candidate = Numbered(want, n);
-            if (DirFor(candidate) is not { } dir) break;
-            if (Directory.Exists(Path.Combine(modsRoot, dir))) continue;
-            dirName = dir;
-            modName = candidate;
-        }
-        if (dirName == null || modName == null)
+        if (FreeName(modsRoot, want) is not { } free)
             return new(false, "", "", string.Format(ProteusLoc.Localize("Refit.Error.NoName.Fmt",
                 "Couldn't find a free mod name for \"{0}\"."), want));
+        var (dirName, modName) = free;
 
         string root = Path.Combine(modsRoot, dirName);
         try
@@ -173,20 +165,54 @@ internal sealed class RefitModService(PenumbraBridge penumbra, CompositorService
                 "Failed to write the mod: {0}"), ex.Message));
         }
 
+        // Roll the folder back so the name is free to retry.
+        var made = Register(root, dirName, modName, folder,
+            () => { try { Directory.Delete(root, true); } catch { /* best effort */ } });
+        if (made.Ok) log.Information("[Proteus] made refit mod {0} for {1}", dirName, want);
+        return made;
+    }
+
+    /// <summary>
+    /// The first of <paramref name="want"/>, "<paramref name="want"/> (2)" … whose folder under
+    /// <paramref name="modsRoot"/> is free, with that folder's name; null when none of the first <see cref="MaxNames"/>
+    /// is, or the name has nothing usable in it. Pure filesystem.
+    /// </summary>
+    internal static (string Dir, string Name)? FreeName(string modsRoot, string want)
+    {
+        for (int n = 1; n <= MaxNames; n++)
+        {
+            string candidate = Numbered(want, n);
+            if (DirFor(candidate) is not { } dir) return null;
+            if (Directory.Exists(Path.Combine(modsRoot, dir))) continue;
+            return (dir, candidate);
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Tell Penumbra about a mod folder already written at <paramref name="root"/>, then queue it for
+    /// <see cref="Pump"/> to file under <paramref name="folder"/> and switch on. Framework thread only.
+    /// </summary>
+    /// <param name="rollback">Run when Penumbra refuses the mod, so its folder doesn't linger unregistered.</param>
+    /// <param name="enable">False to file the mod but leave it switched off (a test-harness save: the harness never
+    /// changes the player's collection for good).</param>
+    internal Result Register(string root, string dirName, string modName, string? folder, Action? rollback = null,
+                             bool enable = true)
+    {
         if (ownedByAutoRefit) compositor.ExpectOwnRefitWrite(dirName);
         var ec = penumbra.AddModDirectory(dirName);
         if (ec != PenumbraApiEc.Success)
         {
             log.Warning("[Proteus] AddMod({0}) -> {1}", dirName, ec);
-            // Roll the folder back so the name is free to retry.
-            try { Directory.Delete(root, true); } catch { /* best effort */ }
+            rollback?.Invoke();
             return new(false, "", "", string.Format(ProteusLoc.Localize("Service.RegisterFailed.Fmt",
                 "Wrote the mod, but Penumbra couldn't register it ({0}). Rescan mods in Penumbra."), ec));
         }
 
-        pending = new Pending(dirName, modName, Environment.TickCount64 + ActivateTimeoutMs, ListPath(folder, modName));
-        nextAttempt = 0;
-        log.Information("[Proteus] made refit mod {0} for {1}", dirName, want);
+        // Queued, not replacing: the Studio's one instance also registers accessories, and a refit made while one is
+        // still being switched on must not strand it.
+        queue.Enqueue(new Pending(dirName, modName, 0, ListPath(folder, modName), enable));
+        if (queue.Count > 1) log.Information("[Proteus] mod {0} queued behind {1} other(s) to be switched on", dirName, queue.Count - 1);
         return new(true, root, dirName, "", Made: true);
     }
 
@@ -206,9 +232,9 @@ internal sealed class RefitModService(PenumbraBridge penumbra, CompositorService
     /// </summary>
     internal string? Pump()
     {
-        if (pending is not { } p) return null;
-
         long now = Environment.TickCount64;
+        if (queue.Head(now, ActivateTimeoutMs, out bool reachedHead) is not { } p) return null;
+        if (reachedHead) nextAttempt = 0;
         if (now < nextAttempt) return null;
         nextAttempt = now + AttemptIntervalMs;
 
@@ -220,7 +246,17 @@ internal sealed class RefitModService(PenumbraBridge penumbra, CompositorService
             if (moved == PenumbraApiEc.ModMissing && now < p.Deadline) return null;
             if (moved != PenumbraApiEc.Success)
                 log.Warning("[Proteus] refit mod {0}: couldn't file it under {1} ({2})", p.DirName, path, moved);
-            pending = p = p with { ListPath = null };
+            queue.ReplaceHead(p = p with { ListPath = null });
+        }
+
+        if (!p.Enable)
+        {
+            LastFinished = p.DirName;
+            queue.Dequeue();
+            nextAttempt = 0;
+            log.Information("[Proteus] mod {0} filed and left switched off", p.DirName);
+            return string.Format(ProteusLoc.Localize("Refit.Mod.LeftOff.Fmt",
+                "Made \"{0}\" and left it switched off."), p.ModName);
         }
 
         var collId = penumbra.GetPlayerCollectionId();
@@ -245,7 +281,9 @@ internal sealed class RefitModService(PenumbraBridge penumbra, CompositorService
 
     private string Done(Pending p, bool enabled)
     {
-        pending = null;
+        LastFinished = p.DirName;
+        queue.Dequeue();
+        nextAttempt = 0;
         if (enabled) compositor.TriggerRecomposite("refit-mod-created", deferWhileHeld: ownedByAutoRefit);
         log.Information("[Proteus] refit mod {0} enabled={1}", p.DirName, enabled);
         return enabled
@@ -308,14 +346,50 @@ internal sealed class RefitModService(PenumbraBridge penumbra, CompositorService
     internal static string? ListPath(string? folder, string modName)
         => string.IsNullOrWhiteSpace(folder) ? null : $"{folder}/{modName.Replace('/', '-')}";
 
+    /// <param name="Deadline">When <see cref="Pump"/> gives up on it; 0 until it reaches the head of the queue.</param>
     /// <param name="ListPath">Where to file it in Penumbra's mod list; null once done, or never asked.</param>
-    private record struct Pending(string DirName, string ModName, long Deadline, string? ListPath);
+    /// <param name="Enable">Switch it on once filed; false leaves it off.</param>
+    internal record struct Pending(string DirName, string ModName, long Deadline, string? ListPath, bool Enable = true);
 
-    private Pending? pending;
+    /// <summary>
+    /// Mods registered and waiting to be switched on, oldest first; <see cref="Pump"/> works on the head. Each entry's
+    /// clock starts when it reaches the head, so one queued behind a slow mod still gets its whole window. Pure.
+    /// </summary>
+    internal sealed class PendingQueue
+    {
+        private readonly List<Pending> items = [];
+
+        public int Count => items.Count;
+        public void Enqueue(Pending p) => items.Add(p);
+        public void Dequeue() { if (items.Count > 0) items.RemoveAt(0); }
+        public void ReplaceHead(Pending p) { if (items.Count > 0) items[0] = p; }
+
+        /// <summary>The head, its deadline stamped <paramref name="now"/> + <paramref name="timeoutMs"/> the first time
+        /// it is asked for (<paramref name="reachedHead"/> true then); null when empty.</summary>
+        public Pending? Head(long now, long timeoutMs, out bool reachedHead)
+        {
+            reachedHead = false;
+            if (items.Count == 0) return null;
+            if (items[0].Deadline == 0)
+            {
+                items[0] = items[0] with { Deadline = now + timeoutMs };
+                reachedHead = true;
+            }
+            return items[0];
+        }
+
+        public bool Contains(string dirName)
+            => items.Exists(p => string.Equals(p.DirName, dirName, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private readonly PendingQueue queue = new();
     private long nextAttempt;
 
-    /// <summary>A mod made by <see cref="Ensure"/> is still being registered and switched on; see <see cref="Pump"/>.</summary>
-    internal bool IsPending => pending != null;
+    /// <summary>The folder of the mod <see cref="Pump"/> last finished (filed, switched on or given up on).</summary>
+    internal string? LastFinished { get; private set; }
+
+    /// <summary>The mod in folder <paramref name="dirName"/> is still being registered and switched on.</summary>
+    internal bool IsPendingFor(string dirName) => queue.Contains(dirName);
 
     /// <summary>How often to re-ask while waiting, so Penumbra IPC is not called every frame.</summary>
     private const long AttemptIntervalMs = 250;

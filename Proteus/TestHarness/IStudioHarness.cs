@@ -62,6 +62,34 @@ internal sealed record StudioPickProbeRequest(Vector2? Screen, string? Model, st
 /// <summary>What the pick probe found: refused, or its answer body (see <c>adversarial-qa.md</c>).</summary>
 internal sealed record StudioPickProbeOutcome(StudioRefusal? Refused, object? Body);
 
+/// <summary><c>studio-accessory</c>, already validated: the parts to save as a new accessory mod, and its name (the
+/// Name box's text; null or empty for the default).</summary>
+internal sealed record StudioAccessoryRequest(IReadOnlyList<string> Parts, string? Name);
+
+/// <summary>What starting <c>studio-accessory</c> did: refused, or started save number <see cref="Run"/>.</summary>
+internal sealed record StudioAccessoryStart(StudioRefusal? Refused, int Run);
+
+/// <summary>Save <see cref="Run"/>'s state: still writing, or done with <see cref="Result"/>.</summary>
+/// <param name="Result">Null while running. The new mod is named by folder only; every path is mod-relative.</param>
+internal sealed record StudioAccessoryStatus(int Run, bool Running, StudioAccessoryResult? Result);
+
+/// <summary>One material the accessory copied: the name the model draws it by, its file in the new mod, and whether it
+/// came from the source mod or the game.</summary>
+internal sealed record StudioAccessoryMaterial(string Name, string File, string From);
+
+/// <summary>A finished accessory save. <see cref="Code"/> is empty on success, else a writer or registration code.</summary>
+/// <param name="Registered">Penumbra accepted the folder (AddMod); filing it follows across frames, and it is never
+/// switched on by the harness.</param>
+/// <param name="OwnedTextures">The textures copied under paths only the accessory owns, mod-relative.</param>
+/// <param name="ResultLine">The Studio's status line for the save (mod names only).</param>
+internal sealed record StudioAccessoryResult(string Code, string Message, string ModDir, string ModName,
+                                             IReadOnlyList<StudioFile> Files, IReadOnlyList<string> Races,
+                                             IReadOnlyList<string> SkinLeftOut, int TexturesFromGame, int TexturesMissing,
+                                             int Skeletons, bool ExtraBoneWithoutSkeleton, bool Registered,
+                                             IReadOnlyList<string>? Parts = null,
+                                             IReadOnlyList<StudioAccessoryMaterial>? Materials = null,
+                                             IReadOnlyList<string>? OwnedTextures = null, string? ResultLine = null);
+
 /// <summary>The harness's Studio session: what it opened, what it saved, and the panel to put back.</summary>
 internal sealed class StudioSession(string modDir, string file, object snapshot, bool windowOpened)
 {
@@ -156,4 +184,13 @@ internal interface IStudioHarness
     /// target hit tests compute it, from the state the last drawn frame left. Framework thread. Reads only: no session,
     /// nothing to put back.</summary>
     StudioPickProbeOutcome PickProbe(StudioPickProbeRequest request);
+
+    /// <summary>"Save the selected parts to an accessory mod" on the session's model: tick the parts, fill the Name box and
+    /// press the button, refused as the button is disabled. The new mod is kept, never put back (as install-mod's).
+    /// Framework thread.</summary>
+    StudioAccessoryStart StartAccessory(StudioAccessoryRequest request, StudioSession session);
+
+    /// <summary>The state of accessory save <paramref name="run"/>; null when that save is not this panel's latest.
+    /// Framework thread.</summary>
+    StudioAccessoryStatus? AccessoryStatus(int run);
 }

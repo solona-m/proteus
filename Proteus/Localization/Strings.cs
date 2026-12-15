@@ -4228,6 +4228,24 @@ public sealed class PartsStrings
 
     public readonly string AddBtn = ProteusLoc.Localize("Parts.Add.Btn", "Make a switch from the ticked parts");
 
+    public readonly string AccessoryBtn = ProteusLoc.Localize("Parts.Accessory.Btn", "Save the selected parts to an accessory mod");
+    public readonly string AccessoryTip = ProteusLoc.Localize("Parts.Accessory.Tip",
+        "Copy the ticked parts into a new mod of their own, worn as an accessory whatever you wear. " +
+        "This mod is left as it is. The Name box names the new mod.");
+    public readonly string AccessorySaving = ProteusLoc.Localize("Parts.Accessory.Saving", "Saving the accessory…");
+    public readonly string AccessoryNeedParts = ProteusLoc.Localize("Parts.Accessory.NeedParts",
+        "Tick the parts the accessory should keep.");
+    public readonly string AccessoryImportedPiece = ProteusLoc.Localize("Parts.Accessory.ImportedPiece",
+        "This piece is already worn as an accessory.");
+    public readonly string AccessoryNotGear = ProteusLoc.Localize("Parts.Accessory.NotGear",
+        "Only gear and accessories can be saved as an accessory, not hair, faces, tails or ears.");
+    public readonly string AccessoryOnlySkin = ProteusLoc.Localize("Parts.Accessory.OnlySkin",
+        "Only skin is ticked. Skin is never part of an accessory.");
+    public readonly string AccessoryEditPending = ProteusLoc.Localize("Parts.Accessory.EditPending",
+        "Save your edit first: the accessory is copied from the saved file.");
+    public readonly string AccessoryBusy = ProteusLoc.Localize("Parts.Accessory.Busy",
+        "Wait until the current save has finished.");
+
     public readonly string NeedName  = ProteusLoc.Localize("Parts.NeedName", "Give the switch a name first.");
     public readonly string NeedParts = ProteusLoc.Localize("Parts.NeedParts", "Tick the parts this switch should hide.");
     public readonly string NameTaken = ProteusLoc.Localize("Parts.NameTaken",

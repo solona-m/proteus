@@ -86,6 +86,42 @@ internal sealed partial class HarnessRouter
     }
 
     /// <summary>
+    /// <c>POST /actions/studio-accessory</c> <c>{parts, name?}</c>: "Save the selected parts to an accessory mod" on the
+    /// session's model, as a job. The source mod is never written; the new mod is kept, never put back (as install-mod's).
+    /// </summary>
+    private async Task<HarnessResponse> StudioAccessoryAction(HarnessRequest request)
+    {
+        var (body, bad) = JsonBody(request, "parts", "name");
+        if (bad != null) return bad;
+        var (accessory, error) = HarnessStudio.ParseAccessory(body);
+        if (accessory == null) return HarnessResponse.Error(400, "invalid-field", error!);
+        if (changes.Stopping) return HarnessResponse.Error(503, "harness-stopping", "the test harness is stopping");
+
+        if (!jobs.TryReserve()) return HarnessResponse.Error(409, "busy", "a job is already running");
+        bool started = false;
+        try
+        {
+            var (refused, run, dir) = await OnFramework(() =>
+            {
+                if (Game.AutoRefit().Busy)
+                    return (ChangeResult.Fail(409, "auto-refit-busy", "auto refit is working; wait for /state autoRefit.busy == false"), 0, (string?)null);
+                var (r, n) = changes.StudioAccessory(accessory);
+                return (r, n, changes.StudioSessionNow?.ModDir);
+            });
+            if (refused != null) return StudioAnswer(refused);
+            var job = new HarnessJob(HarnessJobs.NewJobId(), "studio-accessory", dir ?? "");
+            var args = new StudioAccessoryJob.Args(run);
+            _ = jobs.Start(job, j => StudioAccessoryJob.Run(jobs, j, args));
+            started = true;
+            return HarnessResponse.Json(202, new { job = job.Id, state = "queued" });
+        }
+        finally
+        {
+            if (!started) jobs.Release();
+        }
+    }
+
+    /// <summary>
     /// A Studio answer, scrubbed as <c>/state</c> is: the session's names (the Studio's status line is free text the
     /// plugin wrote) and every path's Windows user name.
     /// </summary>

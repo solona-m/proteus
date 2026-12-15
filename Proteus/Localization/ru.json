@@ -2447,6 +2447,118 @@
     "message": "Proteus отключён — включите его в настройках.",
     "description": ""
   },
+  "Parts.Accessory.Btn": {
+    "message": "Сохранить выбранные части как мод-аксессуар",
+    "description": ""
+  },
+  "Parts.Accessory.Tip": {
+    "message": "Копирует отмеченные части в отдельный новый мод, который носится как аксессуар при любой одежде. Этот мод остаётся как есть. Поле «Имя» задаёт имя нового мода.",
+    "description": ""
+  },
+  "Parts.Accessory.Saving": {
+    "message": "Сохранение аксессуара…",
+    "description": ""
+  },
+  "Parts.Accessory.NeedParts": {
+    "message": "Отметьте части, которые должен сохранить аксессуар.",
+    "description": ""
+  },
+  "Parts.Accessory.ImportedPiece": {
+    "message": "Эта деталь уже носится как аксессуар.",
+    "description": ""
+  },
+  "Parts.Accessory.NotGear": {
+    "message": "Как аксессуар можно сохранить только снаряжение и аксессуары, но не волосы, лица, хвосты или уши.",
+    "description": ""
+  },
+  "Parts.Accessory.OnlySkin": {
+    "message": "Отмечена только кожа. Кожа никогда не входит в аксессуар.",
+    "description": ""
+  },
+  "Parts.Accessory.EditPending": {
+    "message": "Сначала сохраните правку: аксессуар копируется из сохранённого файла.",
+    "description": ""
+  },
+  "Parts.Accessory.Busy": {
+    "message": "Дождитесь окончания текущего сохранения.",
+    "description": ""
+  },
+  "Parts.Accessory.DefaultName": {
+    "message": "Аксессуар",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.NoModDir": {
+    "message": "Папка модов Penumbra недоступна.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.Unreadable.Fmt": {
+    "message": "Не удалось прочитать модель: {0}",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.Changed": {
+    "message": "Файл модели изменился после открытия. Откройте его снова, затем сохраните.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.BadName": {
+    "message": "Это имя нельзя использовать для мода. Введите другое в поле «Имя».",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.NoFreeName.Fmt": {
+    "message": "Не удалось найти свободное имя мода для «{0}».",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.MaterialMissing.Fmt": {
+    "message": "Материал {0} не найден ни в моде, ни в игре.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.Retarget.Fmt": {
+    "message": "Не удалось направить материал {0} на собственные текстуры аксессуара.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.FolderExists.Fmt": {
+    "message": "Во время сохранения появилась папка мода «{0}». Попробуйте ещё раз.",
+    "description": ""
+  },
+  "Parts.Accessory.Fail.Write.Fmt": {
+    "message": "Не удалось записать аксессуар: {0}",
+    "description": ""
+  },
+  "Parts.Accessory.Description.Fmt": {
+    "message": "Части {0} от {1}, сохранённые Proteus как аксессуар.",
+    "description": ""
+  },
+  "Parts.Accessory.DescriptionNoAuthor.Fmt": {
+    "message": "Части {0}, сохранённые Proteus как аксессуар.",
+    "description": ""
+  },
+  "Parts.Accessory.Saved.Fmt": {
+    "message": "Сохранено как мод-аксессуар «{0}». Он отображается при любой одежде, как только Penumbra его включит.",
+    "description": ""
+  },
+  "Parts.Accessory.Races.Fmt": {
+    "message": "Подходит: {0}.",
+    "description": ""
+  },
+  "Parts.Accessory.SkinLeftOut.Fmt": {
+    "message": "Пропущено, так как это кожа: {0}.",
+    "description": ""
+  },
+  "Parts.Accessory.TextureMissing.Fmt": {
+    "message": "Текстур, указанных в материале, не найдено: {0}; вместо них используется замена.",
+    "description": ""
+  },
+  "Parts.Accessory.NoExtraSkeleton": {
+    "message": "Некоторые части следуют дополнительным костям, для которых у аксессуара нет скелета; они могут не двигаться вместе с вами.",
+    "description": ""
+  },
+  "Parts.Accessory.NoDye": {
+    "message": "Краска не переносится.",
+    "description": ""
+  },
+  "Parts.Accessory.OriginalStillShows": {
+    "message": "Оригинал по-прежнему показывает эти части, пока надет; создайте выше переключатель, чтобы скрыть их там.",
+    "description": ""
+  },
   "Parts.Add.Btn": {
     "message": "Создать переключатель из отмеченных частей",
     "description": ""
@@ -4345,6 +4457,10 @@
   },
   "Refit.Mod.Enabled.Fmt": {
     "message": "«{0}» создан и включён.",
+    "description": ""
+  },
+  "Refit.Mod.LeftOff.Fmt": {
+    "message": "Создан «{0}», оставлен выключенным.",
     "description": ""
   },
   "Refit.Mod.NotEnabled.Fmt": {
