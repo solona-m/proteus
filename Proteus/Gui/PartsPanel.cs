@@ -4214,14 +4214,17 @@ public sealed partial class PartsPanel
             root, models[modelIndex], parts, plans, siblings,
             gamePath => textureLoader.LoadRawFile(null, gamePath),
             WornVariant(models[modelIndex].GamePath));
+#if PROTEUS_TEST_HARNESS
+        lastWriteOutcome = result;
+#endif
 
         if (!result.Ok)
         {
             // Shown under the Write button only; the pending list stays, so the user can fix it and press again.
             // The cleanup Write ran first may have changed the mod even so: Penumbra and the model catch up.
-            if (result.Reconciled is { Changed: true } tidied)
+            if (result.Reconciled is { Worth: true } tidied)
             {
-                ReopenKeepingStaged(root, result.Files, reload: true);
+                if (tidied.Changed) ReopenKeepingStaged(root, result.Files, reload: true);
                 ShowReconciled(tidied);
             }
             writeError = result.Message;
@@ -4236,7 +4239,7 @@ public sealed partial class PartsPanel
         if (result.Reconciled is { } tidy && ReconciledStatus(tidy) is { Length: > 0 } tidyLine)
         {
             status += "\n" + tidyLine;
-            statusIsError = tidy.Blocked.Count > 0;
+            statusIsError = ReconciledIsError(tidy);
         }
 
         pending.Clear();

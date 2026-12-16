@@ -713,12 +713,60 @@ internal sealed partial class HarnessChanges(IHarnessGame game, SessionNames nam
         return (null, o.Run);
     }
 
+    /// <summary>
+    /// <c>studio-reconcile</c>'s panel call, on the session's mod: the session checked, the pass run, and every free-text
+    /// field (the status line, switch names) scrubbed as the other Studio answers are.
+    /// </summary>
+    public (ChangeResult? Refused, StudioReconcileResult? Result) StudioReconcile(StudioReconcileRequest request)
+    {
+        if (SessionRefusal() is { } refused) return (refused, null);
+        var o = game.Studio!.Reconcile(request, studio!);
+        if (o.Refused is { } r) return (ChangeResult.Fail(r.Status, r.Code, r.Message), null);
+        var x = o.Result!;
+        log?.Information("[Proteus] test harness: ran the part-switch cleanup on {0}: {1}", studio!.ModDir, x.Summary);
+        return (null, x with
+        {
+            Done = ScrubDone(x.Done), Status = x.Status is { } st ? Scrub(st) : null, Switches = ScrubSwitches(x.Switches),
+        });
+    }
+
+    /// <summary><c>studio-switch</c>'s panel call: one switch staged and written, answered scrubbed.</summary>
+    public (ChangeResult? Refused, StudioSwitchResult? Result) StudioSwitch(StudioSwitchRequest request)
+    {
+        if (SessionRefusal() is { } refused) return (refused, null);
+        var o = game.Studio!.WriteSwitch(request, studio!);
+        if (o.Refused is { } r) return (ChangeResult.Fail(r.Status, r.Code, r.Message), null);
+        var x = o.Result!;
+        log?.Information("[Proteus] test harness: wrote a part switch into {0}: {1}", studio!.ModDir, x.Ok ? "ok" : "refused");
+        return (null, x with
+        {
+            Message = x.Message is { } m ? Scrub(m) : null, Status = x.Status is { } st ? Scrub(st) : null,
+            GroupName = x.GroupName is { } g ? Scrub(g) : null, Reconciled = ScrubDone(x.Reconciled),
+            Switches = ScrubSwitches(x.Switches),
+        });
+    }
+
+    private StudioReconciled? ScrubDone(StudioReconciled? d)
+        => d is null ? null : d with { Dropped = d.Dropped.Select(Scrub).ToList() };
+
+    private StudioSwitchesView? ScrubSwitches(StudioSwitchesView? v)
+        => v is null ? null : v with
+        {
+            Items = v.Items.Select(i => i with
+            {
+                Group = Scrub(i.Group), Switches = i.Switches.Select(s => s with { Name = Scrub(s.Name) }).ToList(),
+            }).ToList(),
+        };
+
     /// <summary>The state body with the session added.</summary>
     internal Dictionary<string, object?> WithSession(IReadOnlyDictionary<string, object?>? state)
     {
         var body = state != null ? new Dictionary<string, object?>(state) : new Dictionary<string, object?>();
         if (body.TryGetValue("status", out var line) && line is StudioStatusLine s0)
             body["status"] = new { text = Scrub(s0.text), isError = s0.isError };
+        // Switch names and group names are the user's own text: scrubbed as the status line is.
+        if (body.TryGetValue("switches", out var sw) && sw is StudioSwitchesView switches)
+            body["switches"] = ScrubSwitches(switches);
         body["harnessOpened"] = studio is { } s && game.Studio is { } port && port.IsOpen(s.ModDir, s.File);
         body["session"] = StudioSessionView();
         return body;

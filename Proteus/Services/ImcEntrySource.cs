@@ -217,12 +217,13 @@ internal static class ImcEntrySource
     /// <summary>
     /// What a v4 manifest says about IMC entries, read in one parse: the <c>Imc</c> groups (positions in the WHOLE
     /// <c>Groups</c> array), <c>DefaultData</c>'s <c>Imc</c> manipulations, the other groups' manipulations per
-    /// alternative.
+    /// alternative, and every group's name whatever its type (a record's group name may be taken by another group).
     /// </summary>
     internal sealed record ManifestImc(
         IReadOnlyList<PenumbraModMeta.GroupRef> ImcGroups,
         IReadOnlyList<PenumbraPackage.PackImc> DefaultManipulations,
-        IReadOnlyList<ChoiceGroup> ChoiceGroups);
+        IReadOnlyList<ChoiceGroup> ChoiceGroups,
+        IReadOnlyList<string> AllGroupNames);
 
     /// <summary>
     /// The manifest's IMC picture, or null when it is missing, held open, unreadable or not a JSON object — never an
@@ -244,6 +245,7 @@ internal static class ImcEntrySource
 
         var imc = new List<PenumbraModMeta.GroupRef>();
         var choices = new List<ChoiceGroup>();
+        var names = new List<string>();
         var defaults = root["DefaultData"] is System.Text.Json.Nodes.JsonObject dd
             ? PenumbraPackage.ReadImc(dd) : [];
 
@@ -256,6 +258,7 @@ internal static class ImcEntrySource
                 if (node is not System.Text.Json.Nodes.JsonObject g) continue;
                 var name = g["Name"] is System.Text.Json.Nodes.JsonValue nv && nv.TryGetValue(out string? s) ? s : null;
                 var type = g["Type"] is System.Text.Json.Nodes.JsonValue tv && tv.TryGetValue(out string? ts) ? ts : "";
+                if (name is { Length: > 0 }) names.Add(name);
 
                 if (string.Equals(type, "Imc", StringComparison.OrdinalIgnoreCase))
                 {
@@ -273,47 +276,67 @@ internal static class ImcEntrySource
                 choices.Add(new ChoiceGroup(type, alternatives));
             }
         }
-        return new ManifestImc(imc, defaults, choices);
+        return new ManifestImc(imc, defaults, choices, names);
+    }
+
+    /// <summary>Why the mod can switch a bit for one item, by rule (see <see cref="DrivenDetailFor"/>).</summary>
+    /// <param name="Imc">Set by an option of an <c>Imc</c> group that edits the item.</param>
+    /// <param name="Varies">Set in one known mask of a choice group and clear in another.</param>
+    /// <param name="ClearBesideUnknown">Clear in a known mask of a choice group that also offers an alternative whose
+    /// value is the game's own (unknown) entry.</param>
+    internal readonly record struct DrivenDetail(ushort Imc, ushort Varies, ushort ClearBesideUnknown)
+    {
+        public ushort All => (ushort)((Imc | Varies | ClearBesideUnknown) & 0x3FF);
     }
 
     /// <summary>
-    /// Every attribute bit (a..j) the mod can switch for one item, the OR of:
+    /// Which attribute bits (a..j) the mod can switch for one item, and by which rule:
     /// <list type="bullet">
-    /// <item>the <c>AttributeMask</c> of every option of every <c>Imc</c> group that edits the item
-    /// (<see cref="Matches"/>) or is named <paramref name="ownGroupName"/>;</item>
-    /// <item>for each Single/Multi/Combining group, the bits that differ between the alternatives the group offers, read
-    /// off the item's <c>Imc</c> manipulations. One alternative's manipulations for several variants are ORed into one
-    /// mask; an alternative with none takes the base, the ORed <c>DefaultData</c> mask for the item (0 without one); a
-    /// Multi group also offers "none ticked", the base. A bit counts when it is set in one alternative and clear in
-    /// another.</item>
+    /// <item><b>Imc</b>: the <c>AttributeMask</c> of every option of every <c>Imc</c> group that edits the item
+    /// (<see cref="Matches"/>) — a same-named group for another item never counts.</item>
+    /// <item>For each Single/Multi/Combining group, its KNOWN masks for the item: each alternative's own manipulations
+    /// (several variants ORed into one), plus the ORed <c>DefaultData</c> mask — only next to an alternative's
+    /// manipulation. An alternative with no manipulation for the item adds no mask: its value is the game's entry,
+    /// which is unknown here; so is a Multi group's "none ticked" when <c>DefaultData</c> has no mask for the item
+    /// (Combining containers already list every combination). A bit is <b>Varies</b> when it is set in one known mask
+    /// and clear in another, and <b>ClearBesideUnknown</b> when it is clear in a known mask and the group has an
+    /// unknown alternative.</item>
     /// </list>
-    /// <c>DefaultData</c> alone never drives a bit — nothing can switch it — and a uniform full-entry manipulation
-    /// (1023 on every option) drives none. Option names are never used.
+    /// A group whose known masks all agree (a uniform 1023, or one copied mask) drives nothing it holds the same;
+    /// <c>DefaultData</c> alone never drives a bit. Option names are never used.
     /// </summary>
-    internal static ushort BitsDrivenFor(ManifestImc manifest, int setId, string equipSlot, string? ownGroupName)
+    internal static DrivenDetail DrivenDetailFor(ManifestImc manifest, int setId, string equipSlot)
     {
-        ushort driven = 0;
+        ushort imc = 0;
         foreach (var g in manifest.ImcGroups)
-        {
-            bool own = ownGroupName is { Length: > 0 }
-                    && string.Equals(g.Name, ownGroupName, StringComparison.OrdinalIgnoreCase);
-            if (own || Matches(g.Group, setId, equipSlot)) driven |= BitsUsedByOptions(g.Group);
-        }
+            if (Matches(g.Group, setId, equipSlot)) imc |= BitsUsedByOptions(g.Group);
 
-        ushort? baseMask = Combined(manifest.DefaultManipulations, setId, equipSlot);
-        ushort b = baseMask ?? 0;
+        ushort? d = Combined(manifest.DefaultManipulations, setId, equipSlot);
+        ushort varies = 0, besideUnknown = 0;
         foreach (var choice in manifest.ChoiceGroups)
         {
-            var masks = new List<ushort>(choice.Alternatives.Count + 1);
-            foreach (var alt in choice.Alternatives) masks.Add(Combined(alt, setId, equipSlot) ?? b);
-            if (string.Equals(choice.Kind, "Multi", StringComparison.OrdinalIgnoreCase)) masks.Add(b);
-            if (masks.Count < 2) continue;
+            var known = new List<ushort>(choice.Alternatives.Count + 1);
+            bool unknown = false;
+            foreach (var alt in choice.Alternatives)
+            {
+                if (Combined(alt, setId, equipSlot) is { } m) known.Add(m);
+                else unknown = true;
+            }
+            if (known.Count == 0) continue;   // the group never touches the item
+            if (string.Equals(choice.Kind, "Multi", StringComparison.OrdinalIgnoreCase) && d is null) unknown = true;
+            if (d is { } dm) known.Add(dm);
+
             ushort any = 0, all = 0x3FF;
-            foreach (var m in masks) { any |= m; all &= m; }
-            driven |= (ushort)(any & ~all & 0x3FF);
+            foreach (var m in known) { any |= m; all &= m; }
+            varies |= (ushort)(any & ~all);
+            if (unknown) besideUnknown |= (ushort)(~all & 0x3FF);
         }
-        return (ushort)(driven & 0x3FF);
+        return new DrivenDetail((ushort)(imc & 0x3FF), (ushort)(varies & 0x3FF), (ushort)(besideUnknown & 0x3FF));
     }
+
+    /// <summary>Every attribute bit the mod can switch for one item: the OR of <see cref="DrivenDetailFor"/>.</summary>
+    internal static ushort BitsDrivenFor(ManifestImc manifest, int setId, string equipSlot)
+        => DrivenDetailFor(manifest, setId, equipSlot).All;
 
     /// <summary>The OR of one owner's <c>Imc</c> manipulation masks for the item (any variant), or null when it has
     /// none for it.</summary>

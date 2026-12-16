@@ -4252,6 +4252,10 @@ public sealed class PartsStrings
         "{0} changed {1} after these switches were added, so the deleted switch stays tagged on that model and the part "
       + "may stay hidden until {0} is undone and Refresh is pressed.");
 
+    /// <summary>A deleted switch's model was in use, so its tag is still there. {0} = the model file.</summary>
+    public readonly string ReconcileRetryFmt = ProteusLoc.Localize("Parts.Reconcile.Retry.Fmt",
+        "{0} is in use and was not cleaned up yet. Press Refresh to try again.");
+
     /// <summary>Write refused while another Studio job writes into the same mod.</summary>
     public readonly string WriteBusy = ProteusLoc.Localize("Parts.Write.Busy",
         "Wait until the current size set, matcap or accessory save has finished, then press Write again.");

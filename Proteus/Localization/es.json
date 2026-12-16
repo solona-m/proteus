@@ -3251,6 +3251,10 @@
     "message": "{0} cambió {1} después de añadir estos interruptores, así que el interruptor borrado sigue marcado en ese modelo y la pieza puede seguir oculta hasta deshacer {0} y pulsar Actualizar.",
     "description": ""
   },
+  "Parts.Reconcile.Retry.Fmt": {
+    "message": "{0} está en uso y aún no se ha limpiado. Pulsa Actualizar para volver a intentarlo.",
+    "description": ""
+  },
   "Parts.Write.Reconciled": {
     "message": "Se acaban de limpiar de este modelo interruptores borrados en Penumbra, así que no se escribió nada nuevo. Revisa las piezas y vuelve a pulsar Escribir.",
     "description": ""

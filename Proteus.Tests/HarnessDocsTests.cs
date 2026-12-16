@@ -51,6 +51,27 @@ public class HarnessDocsTests
     }
 
     [Fact]
+    [Trait("Plan", "AC-ghost-part-switches-17")]
+    [Trait("Plan", "EDGE-ghost-part-switches-66")]
+    public void AdversarialQaDoc_CoversStudioPartSwitchRoutes()
+    {
+        string doc = File.ReadAllText(Path.Combine(RepoRoot, "docs", "agent-rules", "adversarial-qa.md"));
+        foreach (var route in new[] { "studio-reconcile", "studio-switch" })
+        {
+            string row = doc.Split('\n').Single(l => l.StartsWith($"| `POST /actions/{route}`", StringComparison.Ordinal));
+            foreach (var required in new[] { "restore", "\"job\"", "not by put-back" })
+                Assert.Contains(required, row);
+        }
+        foreach (var required in new[] { "reloadFirst", "studio-has-drags", "heldBy", "authorSwitched", "liveBy", "clear-beside-unknown" })
+            Assert.True(doc.Contains(required, StringComparison.Ordinal), $"adversarial-qa.md must mention '{required}'");
+        string adr = File.ReadAllText(Path.Combine(RepoRoot, "docs", "adr", "0002-qa-harness-compile-out-and-threat-model.md"));
+        Assert.Contains("part switch", adr);
+        Assert.Contains("not by put-back", adr);
+        string agents = File.ReadAllText(Path.Combine(RepoRoot, "AGENTS.md"));
+        Assert.Contains("another item", agents);
+    }
+
+    [Fact]
     [Trait("Plan", "EDGE-binding-reapply-37")]
     public void AdversarialQaDoc_CoversRequiredTopics()
     {

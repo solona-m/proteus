@@ -3251,6 +3251,10 @@
     "message": "{0} changed {1} after these switches were added, so the deleted switch stays tagged on that model and the part may stay hidden until {0} is undone and Refresh is pressed.",
     "description": "Status line, shown as a warning. {0} = another Proteus feature, e.g. \"the brush\"; {1} = a model file inside the mod."
   },
+  "Parts.Reconcile.Retry.Fmt": {
+    "message": "{0} is in use and was not cleaned up yet. Press Refresh to try again.",
+    "description": "Status line, shown as a warning, when a model file a deleted switch tagged was held open by another program. {0} = a model file inside the mod."
+  },
   "Parts.Write.Reconciled": {
     "message": "Switches deleted in Penumbra were just cleared from this model, so nothing new was written. Check the parts and press Write again.",
     "description": "Shown under the Write button when Proteus first had to clean up switches deleted in Penumbra on this very model."

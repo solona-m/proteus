@@ -56,7 +56,24 @@ public sealed partial class PartsPanel
     /// <summary>Whether an automatic pass may write into the open mod now.</summary>
     internal static bool ReconcileMayRun(bool modOpen, bool legacy, bool vanillaOpen, bool copyRegistering, bool jobs,
                                          bool harnessHeld)
-        => modOpen && !legacy && !vanillaOpen && !copyRegistering && !jobs && !harnessHeld;
+        => ReconcileHeldBy(modOpen, legacy, vanillaOpen, copyRegistering, jobs, harnessHeld) == null;
+
+    /// <summary>What holds a pass back now, the first reason in this order; null when it may run.</summary>
+    internal static string? ReconcileHeldBy(bool modOpen, bool legacy, bool vanillaOpen, bool copyRegistering,
+                                            bool jobs, bool harnessHeld)
+        => !modOpen ? "no-mod"
+         : legacy ? "legacy"
+         : vanillaOpen ? "vanilla"
+         : copyRegistering ? "copy-registering"
+         : jobs ? "jobs"
+         : harnessHeld ? "harness"
+         : null;
+
+    /// <summary>What one pass did.</summary>
+    /// <param name="Kind"><c>changed</c> (it wrote, or has a file to retry), <c>nothing</c>, <c>held-back</c>
+    /// (<paramref name="HeldBy"/> says why) or <c>waiting-for-brush</c>.</param>
+    internal readonly record struct ReconcilePass(string Kind, string? HeldBy, MeshToggleService.ReconcileOutcome? Outcome,
+                                                  bool Reopened, bool Reloaded);
 
     /// <summary>
     /// Whether the open model must be read again after a pass: always when the pass wrote its file; never on an
@@ -80,7 +97,7 @@ public sealed partial class PartsPanel
     internal static bool ShowsUndo(MeshToggleRecord? record)
         => record is { } r && r.Items.Any(i => i.Toggles.Count > 0 || i.Files.Count > 0);
 
-    /// <summary>The status line after a pass that changed something.</summary>
+    /// <summary>The status line after a pass that changed something, or has a file still to clean.</summary>
     internal static string ReconciledStatus(MeshToggleService.ReconcileOutcome outcome)
     {
         var ps = Strings.Parts;
@@ -89,8 +106,14 @@ public sealed partial class PartsPanel
             lines.Add(string.Format(ps.ReconciledFmt, outcome.Dropped.Count, string.Join(", ", outcome.Dropped)));
         foreach (var b in outcome.Blocked)
             lines.Add(string.Format(b.Shown ? ps.ReconcileBlockedShownFmt : ps.ReconcileBlockedHiddenFmt, b.Feature, b.Rel));
+        foreach (var rel in outcome.Retry)
+            lines.Add(string.Format(ps.ReconcileRetryFmt, rel));
         return string.Join("\n", lines);
     }
+
+    /// <summary>Whether that status line is a warning: a file left tagged, held by a later edit or in use.</summary>
+    internal static bool ReconciledIsError(MeshToggleService.ReconcileOutcome outcome)
+        => outcome.Blocked.Count > 0 || outcome.Retry.Count > 0;
 
     /// <summary>
     /// One pass for the open mod, in a fixed order so a pass held back reads nothing and a pass with nothing to do
@@ -98,46 +121,66 @@ public sealed partial class PartsPanel
     /// do (no model read); only when it would write the open model's own file is a brush edit saved first — and not
     /// mid-stroke.
     /// </summary>
-    private void ReconcileOpenMod()
+    private void ReconcileOpenMod() => RunReconcilePass(ignoreHarnessHold: false);
+
+    /// <param name="ignoreHarnessHold">Run even though a test-harness session holds the mod. Only the harness's own
+    /// explicit cleanup call passes true (harness builds); every automatic trigger and Write pass false.</param>
+    private ReconcilePass RunReconcilePass(bool ignoreHarnessHold)
     {
         reconcilePending = false;
-        if (vanilla != null || ModRoot() is not { } root) { userRefresh = false; return; }
+        if (vanilla != null || ModRoot() is not { } root)
+        {
+            userRefresh = false;
+            return new ReconcilePass("held-back", vanilla != null ? "vanilla" : "no-mod", null, false, false);
+        }
         string? openFile = modelIndex >= 0 && modelIndex < models.Count ? models[modelIndex].File : null;
-        bool mayRun = ReconcileMayRun(modDir != null, modIsLegacy, vanilla != null,
-                                      copyAwaitingEnable != null
-                                      && string.Equals(copyAwaitingEnable, modDir, StringComparison.OrdinalIgnoreCase),
-                                      JobsRunning, harnessHeldMod != null
-                                      && string.Equals(harnessHeldMod, modDir, StringComparison.OrdinalIgnoreCase));
+        string? heldBy = ReconcileHeldBy(modDir != null, modIsLegacy, vanilla != null,
+                                         copyAwaitingEnable != null
+                                         && string.Equals(copyAwaitingEnable, modDir, StringComparison.OrdinalIgnoreCase),
+                                         JobsRunning, !ignoreHarnessHold && harnessHeldMod != null
+                                         && string.Equals(harnessHeldMod, modDir, StringComparison.OrdinalIgnoreCase));
+        bool mayRun = heldBy == null;
 
         // Held back: owed again next frame, from memory alone — nothing is read from disk until it may run.
-        if (!mayRun) { reconcilePending = true; return; }
+        if (!mayRun) { reconcilePending = true; return new ReconcilePass("held-back", heldBy, null, false, false); }
 
-        if (!MeshToggleService.HasWork(root)) { NothingToClean(root, openFile); return; }
+        if (!MeshToggleService.HasWork(root)) return NothingToClean(root, openFile);
 
         var plan = MeshToggleService.PlanReconcile(root, waitIfHeld: false);
-        if (plan.IsEmpty) { NothingToClean(root, openFile); return; }
+        if (plan.IsEmpty) return NothingToClean(root, openFile);
 
         if (openFile != null && plan.CandidateFiles.Any(f => MeshToggleService.SameRel(f, openFile)))
         {
             // The pass will rewrite the model on screen: an unsaved brush edit goes first, or it would put the tag back.
             // Mid-stroke, or when that save fails, it waits for the brush's own save (RearmAfterBrush), not every frame.
-            if (Editing || !FlushPending()) { reconcileAfterBrush = true; return; }
+            if (Editing || !FlushPending())
+            {
+                reconcileAfterBrush = true;
+                return new ReconcilePass("waiting-for-brush", null, null, false, false);
+            }
         }
 
         var outcome = MeshToggleService.Reconcile(root, waitIfHeld: false);
         existing = MeshToggleService.ReadRecord(root);
+        bool reopened = false, reloaded = false;
         if (outcome.Changed)
         {
             bool wrote = openFile != null && outcome.Files.Any(f => MeshToggleService.SameRel(f, openFile));
             if (openFile != null
                 && ShouldReopen(wrote, TargetIsContent, userRefresh, lastSave, RecordSave(root, openFile)))
+            {
                 ReopenKeepingStaged(root, outcome.Files, reload: true);
+                reopened = true;
+            }
             else
                 // Only the record or the manifest changed: Penumbra and the character catch up, the brush keeps its undo.
                 ReloadMod(root, outcome.Files);
-            ShowReconciled(outcome);
+            reloaded = true;
         }
+        // A file still in use is said every pass until it is cleaned; nothing is reloaded for it alone.
+        if (outcome.Worth) ShowReconciled(outcome);
         userRefresh = false;
+        return new ReconcilePass(outcome.Worth ? "changed" : "nothing", null, outcome, reopened, reloaded);
     }
 
     /// <summary>A pass that waited for the brush is owed again once nothing is being edited or left unsaved.</summary>
@@ -155,23 +198,30 @@ public sealed partial class PartsPanel
     {
         if (ReconciledStatus(outcome) is not { Length: > 0 } line) return;
         status = line;
-        statusIsError = outcome.Blocked.Count > 0;
+        statusIsError = ReconciledIsError(outcome);
     }
 
     /// <summary>
     /// A pass with nothing to clean still re-reads the record, and reopens the open model if its file changed on disk
     /// (a reinstall, Penumbra's own editor) — not mid-stroke, and not while a job or the harness holds the mod.
     /// </summary>
-    private void NothingToClean(string root, string? openFile)
+    private ReconcilePass NothingToClean(string root, string? openFile)
     {
         existing = MeshToggleService.ReadRecord(root);
+        bool reopened = false;
         if (openFile != null
             && ShouldReopen(false, TargetIsContent, userRefresh, lastSave, RecordSave(root, openFile)))
         {
-            if (Editing) { reconcileAfterBrush = true; return; }
+            if (Editing)
+            {
+                reconcileAfterBrush = true;
+                return new ReconcilePass("waiting-for-brush", null, null, false, false);
+            }
             ReopenKeepingStaged(root, null, reload: false);
+            reopened = true;
         }
         userRefresh = false;
+        return new ReconcilePass("nothing", null, null, reopened, false);
     }
 
     /// <summary>

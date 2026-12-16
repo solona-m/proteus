@@ -166,7 +166,7 @@ internal sealed partial class MeshToggleService
         // nor writes them back into the group. Every outcome below carries what that cleanup changed, so the caller
         // reloads the mod even when this write then refuses.
         var tidy = Reconcile(modRoot);
-        Outcome Done(Outcome o) => !tidy.Changed ? o : o with
+        Outcome Done(Outcome o) => !tidy.Worth ? o : o with
         {
             Reconciled = tidy,
             Files = [.. (o.Files ?? []).Concat(tidy.Files).Distinct(StringComparer.OrdinalIgnoreCase)],
@@ -600,6 +600,13 @@ internal sealed partial class MeshToggleService
         {
             foreach (var i in record.Items)
             {
+                // An item whose identity is known only ever touches a group of that name that edits it: a same-named
+                // group for another item (or one that is not Imc at all) is someone else's and is left alone. An item
+                // from an old record, whose identity is unknown, keeps the by-name behaviour.
+                if (i.SetId >= 0 && i.Slot.Length > 0
+                    && !(ImcEntrySource.GroupNamed(modRoot, i.GroupName) is { } named
+                         && ImcEntrySource.Matches(named.Group, i.SetId, i.Slot)))
+                    continue;
                 if (i.AdoptedGroup is true && ImcEntrySource.GroupNamed(modRoot, i.GroupName) is { } theirs)
                 {
                     // Merging with nothing to add is the removal. False means the group is left empty: delete it.

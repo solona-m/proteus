@@ -1,3 +1,4 @@
+using System.IO;
 using System.Linq;
 using Proteus.Services;
 using System.Text.Json;
@@ -114,6 +115,59 @@ internal sealed partial class HarnessRouter
             _ = jobs.Start(job, j => StudioAccessoryJob.Run(jobs, j, args));
             started = true;
             return HarnessResponse.Json(202, new { job = job.Id, state = "queued" });
+        }
+        finally
+        {
+            if (!started) jobs.Release();
+        }
+    }
+
+    /// <summary>
+    /// <c>POST /actions/studio-reconcile</c> <c>{reloadFirst?}</c> and <c>POST /actions/studio-switch</c>
+    /// <c>{name, parts}</c>: the Studio's cleanup of switches deleted in Penumbra, or one switch written, on the
+    /// SESSION's mod (never one named in the body), as a job that backs the mod up whole first. Undone by
+    /// <c>POST /actions/restore {"job":"&lt;id&gt;"}</c>, not by put-back.
+    /// </summary>
+    private async Task<HarnessResponse> StudioPartsAction(HarnessRequest request, StudioPartsJob.Kind kind)
+    {
+        StudioReconcileRequest? reconcile = null;
+        StudioSwitchRequest? @switch = null;
+        if (kind == StudioPartsJob.Kind.Reconcile)
+        {
+            var (body, bad) = JsonBody(request, "reloadFirst");
+            if (bad != null) return bad;
+            var (r, error) = HarnessStudio.ParseReconcile(body);
+            if (r == null) return HarnessResponse.Error(400, "invalid-field", error!);
+            reconcile = r;
+        }
+        else
+        {
+            var (body, bad) = JsonBody(request, "name", "parts");
+            if (bad != null) return bad;
+            var (s, error) = HarnessStudio.ParseSwitch(body);
+            if (s == null) return HarnessResponse.Error(400, "invalid-field", error!);
+            @switch = s;
+        }
+        if (changes.Stopping) return HarnessResponse.Error(503, "harness-stopping", "the test harness is stopping");
+
+        if (!jobs.TryReserve()) return HarnessResponse.Error(409, "busy", "a job is already running");
+        bool started = false;
+        try
+        {
+            var (dir, mods, error) = await OnFramework<(string?, ModList?, HarnessResponse?)>(() =>
+            {
+                if (changes.StudioSessionNow is not { } session)
+                    return (null, null, HarnessResponse.Error(409, "no-studio-session", "open a model with /actions/studio-open first"));
+                return CheckOnFramework(session.ModDir);
+            });
+            if (error != null) return error;
+            string modRoot = Path.Combine(mods!.ModsRoot, dir!);
+            var job = new HarnessJob(HarnessJobs.NewJobId(),
+                                     kind == StudioPartsJob.Kind.Reconcile ? "studio-reconcile" : "studio-switch", dir!);
+            var args = new StudioPartsJob.Args(kind, dir!, modRoot, reconcile, @switch, changes);
+            _ = jobs.Start(job, j => StudioPartsJob.Run(jobs, j, args));
+            started = true;
+            return HarnessResponse.Json(202, new { job = job.Id, modDir = dir, state = "queued" });
         }
         finally
         {

@@ -38,11 +38,16 @@ internal sealed partial class MeshToggleService
     /// <param name="Dropped">Switch names taken out of the record.</param>
     /// <param name="Files">Model files rewritten, mod-relative.</param>
     /// <param name="ManifestChanged">A group's default entry was rewritten.</param>
+    /// <param name="Retry">Files that could not be read or written now (in use): kept in
+    /// <see cref="MeshToggleItem.Unhealed"/> and tried again by the next pass.</param>
     internal sealed record ReconcileOutcome(
         bool Changed, IReadOnlyList<string> Dropped, IReadOnlyList<string> Files, IReadOnlyList<Blocked> Blocked,
-        bool ManifestChanged)
+        bool ManifestChanged, IReadOnlyList<string> Retry)
     {
-        public static readonly ReconcileOutcome None = new(false, [], [], [], false);
+        public static readonly ReconcileOutcome None = new(false, [], [], [], false, []);
+
+        /// <summary>Whether there is anything to tell the user: a change, or a file still to clean.</summary>
+        public bool Worth => Changed || Retry.Count > 0;
     }
 
     /// <summary>One item's share of the cleanup.</summary>
@@ -58,6 +63,9 @@ internal sealed partial class MeshToggleService
         /// <summary>A group default mask to write, by group name.</summary>
         public List<(string Group, ushort Mask)> Masks { get; } = [];
         public bool MergedGroupGone { get; set; }
+        /// <summary>The record's group name is taken by a group that is not this item's (another item's, or not
+        /// <c>Imc</c>): the item must move to a name of its own before anything writes by that name.</summary>
+        public bool ForeignName { get; set; }
     }
 
     /// <summary>
@@ -86,7 +94,8 @@ internal sealed partial class MeshToggleService
     {
         var candidates = new HashSet<string>(work.SelectMany(w => w.Candidates), StringComparer.OrdinalIgnoreCase);
         var blocked = work.SelectMany(w => w.Blocked).ToList();
-        bool empty = candidates.Count == 0 && work.All(w => w.Dead.Count == 0 && w.Masks.Count == 0);
+        bool empty = candidates.Count == 0
+                     && work.All(w => w.Dead.Count == 0 && w.Masks.Count == 0 && !w.ForeignName);
         return empty ? ReconcilePlan.Empty with { Blocked = blocked } : new ReconcilePlan(false, candidates, blocked);
     }
 
@@ -107,6 +116,7 @@ internal sealed partial class MeshToggleService
         var files = new List<string>();
         var dropped = new List<string>();
         var blocked = new List<Blocked>();
+        var retry = new List<string>();
         bool manifestChanged = false, recordChanged = false;
 
         foreach (var w in work)
@@ -120,7 +130,7 @@ internal sealed partial class MeshToggleService
 
             foreach (var rel in w.Candidates)
             {
-                switch (ClearFile(modRoot, rel, w.SlotLetter, w.HealLetters))
+                switch (ClearFile(modRoot, rel, w.SlotLetter, w.HealLetters, waitIfHeld))
                 {
                     case ClearResult.Written:
                         files.Add(rel);
@@ -131,6 +141,7 @@ internal sealed partial class MeshToggleService
                         break;
                     case ClearResult.Unreadable:
                         recordChanged |= AddUnhealed(item, rel);
+                        retry.Add(rel);
                         break;
                     case ClearResult.NoBackup:
                         // Without the pre-switch copy there is no telling Proteus's name from the author's: left alone.
@@ -141,7 +152,7 @@ internal sealed partial class MeshToggleService
 
             foreach (var (group, mask) in w.Masks)
             {
-                try { manifestChanged |= PenumbraModMeta.SetImcDefaultMask(modRoot, group, mask); }
+                try { manifestChanged |= PenumbraModMeta.SetImcDefaultMask(modRoot, group, item.SetId, item.Slot, mask); }
                 catch (Exception ex)
                 {
                     Plugin.Log?.Warning("[Proteus] part switches: default entry of {0} not updated ({1})", group, ex.Message);
@@ -159,7 +170,9 @@ internal sealed partial class MeshToggleService
 
             // The author's group this item was merged into is gone and nothing of ours is left: the next write must
             // make a group of Proteus's own, under a name nothing else in the mod uses.
-            if (w.MergedGroupGone && item.Toggles.Count == 0)
+            // So is an item whose name another item's group (or a non-Imc group) now holds, live switches or not: a
+            // write by that name would replace that group (WriteImcGroup replaces by name).
+            if (w.ForeignName || (w.MergedGroupGone && item.Toggles.Count == 0))
             {
                 item.AdoptedGroup = null;
                 item.AdoptedEntryMask = null;
@@ -186,9 +199,12 @@ internal sealed partial class MeshToggleService
 
         bool changed = recordChanged || files.Count > 0 || manifestChanged;
         if (changed)
-            Plugin.Log?.Information("[Proteus] part switches deleted in Penumbra cleared: {0} switch(es), {1} file(s){2}",
-                dropped.Count, files.Count, blocked.Count > 0 ? $", {blocked.Count} held by a later edit" : "");
-        return changed ? new ReconcileOutcome(true, dropped, files, blocked, manifestChanged) : ReconcileOutcome.None;
+            Plugin.Log?.Information("[Proteus] part switches deleted in Penumbra cleared: {0} switch(es), {1} file(s){2}{3}",
+                dropped.Count, files.Count, blocked.Count > 0 ? $", {blocked.Count} held by a later edit" : "",
+                retry.Count > 0 ? $", {retry.Count} in use (retried later)" : "");
+        return changed || retry.Count > 0
+            ? new ReconcileOutcome(changed, dropped, files, blocked, manifestChanged, retry)
+            : ReconcileOutcome.None;
     }
 
     /// <summary>
@@ -206,7 +222,7 @@ internal sealed partial class MeshToggleService
             // An item whose identity is unknown can't be matched to a group: left alone.
             if (item.SetId < 0 || item.Slot.Length == 0 || SlotLetterOf(item.Slot) is not { } slotLetter) continue;
 
-            ushort driven = ImcEntrySource.BitsDrivenFor(manifest, item.SetId, item.Slot, item.GroupName);
+            ushort driven = ImcEntrySource.BitsDrivenFor(manifest, item.SetId, item.Slot);
             var w = new ItemWork(item, slotLetter);
             ushort deadBits = 0, healBits = 0;
 
@@ -227,10 +243,15 @@ internal sealed partial class MeshToggleService
             if (deadBits != 0) raw.AddRange(item.Files);
             if (healBits != 0) raw.AddRange(item.Unhealed ?? []);
 
-            PenumbraModMeta.GroupRef? found = manifest.ImcGroups.FirstOrDefault(g =>
-                string.Equals(g.Name, item.GroupName, StringComparison.OrdinalIgnoreCase));
-            if (found is { Name: null }) found = null;
+            // The item's own group: the recorded name AND this item's set and slot. A same-named group for another item
+            // (or a non-Imc group of that name) is never read, written or counted as ours.
+            var named = manifest.ImcGroups
+                .Where(g => string.Equals(g.Name, item.GroupName, StringComparison.OrdinalIgnoreCase)).ToList();
+            var mine = named.Where(g => ImcEntrySource.Matches(g.Group, item.SetId, item.Slot)).ToList();
+            PenumbraModMeta.GroupRef? found = mine.Count == 1 ? mine[0] : null;
             bool groupThere = found != null;
+            w.ForeignName = !groupThere
+                && manifest.AllGroupNames.Any(n => string.Equals(n, item.GroupName, StringComparison.OrdinalIgnoreCase));
             bool merged = item.AdoptedGroup is true;
             bool shown = groupThere && !merged;
 
@@ -271,7 +292,10 @@ internal sealed partial class MeshToggleService
     /// <summary>
     /// Clear <paramref name="letters"/>' names from one file, except names its pre-switch backup already declared.
     /// </summary>
-    private static ClearResult ClearFile(string modRoot, string rel, char slotLetter, IReadOnlyList<string> letters)
+    /// <param name="waitIfHeld">Retry a file in use for a moment; false on the draw thread, where one attempt is made
+    /// and a file in use is left for the next pass.</param>
+    private static ClearResult ClearFile(string modRoot, string rel, char slotLetter, IReadOnlyList<string> letters,
+                                         bool waitIfHeld)
     {
         if (!ModPath.TryResolve(modRoot, rel, out var file)
             || !ModPath.TryBackup(modRoot, BackupSubdir, rel, out var backup)
@@ -312,7 +336,7 @@ internal sealed partial class MeshToggleService
         if (edited.AsSpan().SequenceEqual(bytes)) return ClearResult.Clean;
         try
         {
-            PenumbraModMeta.AtomicWrite(file, edited);
+            PenumbraModMeta.AtomicWrite(file, edited, maxRetries: waitIfHeld ? 5 : 0);
         }
         catch (Exception ex)
         {

@@ -1,0 +1,251 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text.Json.Nodes;
+using System.Threading;
+using Proteus.Services;
+using Xunit;
+
+namespace Proteus.Tests;
+
+/// <summary>
+/// The cleanup of switches deleted in Penumbra, as in-game QA found it on real mods: choice groups that carry the
+/// item's full mask (ModPacker's "Items"), a group of Proteus's name moved to another item, and a model the game holds.
+/// </summary>
+public partial class MeshToggleServiceTests
+{
+    /// <summary>An <c>Imc</c> manipulation for the top (e0043 body) on one variant.</summary>
+    private static string TopManip(int mask, int variant = 1)
+        => "{\"Type\":\"Imc\",\"Manipulation\":{\"ObjectType\":\"Equipment\",\"PrimaryId\":43,\"Variant\":" + variant
+         + ",\"EquipSlot\":\"Body\",\"Entry\":{\"MaterialId\":1,\"AttributeMask\":" + mask + "}}}";
+
+    private static void AddGroup(Mod mod, string json)
+        => EditManifest(mod, r => r["Groups"]!.AsArray().Add(JsonNode.Parse(json)));
+
+    private static string GroupJson(Mod mod, string name) => mod.Group(name).GetRawText();
+
+    // ── D1: the variation rule ──────────────────────────────────────────────
+
+    [Fact]
+    [Trait("Plan", "AC-ghost-part-switches-12")]
+    [Trait("Plan", "EDGE-ghost-part-switches-46")]
+    public void Reconcile_cleans_a_deleted_switch_beside_a_ModPacker_items_group()
+    {
+        using var mod = OneSwitch();
+        DeleteOption(mod, OwnGroup, "Bow");
+        // The shape QA found: Multi, some options at 1023 on several variants, others with nothing, no DefaultData IMC.
+        AddGroup(mod, "{\"Type\":\"Multi\",\"Name\":\"Items\",\"Options\":["
+                    + $"{{\"Name\":\"Coat\",\"Manipulations\":[{TopManip(1023, 1)},{TopManip(1023, 2)}]}},"
+                    + "{\"Name\":\"Ring\"},{\"Name\":\"Hat\",\"Manipulations\":[]}]}");
+
+        var outcome = MeshToggleService.Reconcile(mod.Root);
+
+        Assert.Equal(["Bow"], outcome.Dropped);
+        Assert.Equal(0u, PartsOf(mod).Parts[0].AttributeMask);
+        Assert.Equal(["a"], OnlyItem(mod).Retired!);
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-ghost-part-switches-12")]
+    [Trait("Plan", "EDGE-ghost-part-switches-67")]
+    public void Reconcile_cleans_a_deleted_switch_on_i_beside_a_uniform_0x0FF_group()
+    {
+        // Nine switches, a..i, one per part; the user deletes the ninth (letter i) in Penumbra.
+        var subs = Enumerable.Range(0, 9).Select(_ => new SyntheticModel.Sub(0)).ToArray();
+        using var mod = new Mod(SyntheticModel.Build([], Mesh(subs)));
+        var parts = PartsOf(mod);
+        var plans = Enumerable.Range(0, 9).Select(i => new MeshToggleService.Plan($"S{i + 1}", [parts.Parts[i]])).ToArray();
+        var written = Write(mod, parts, plans);
+        Assert.True(written.Ok, written.Message);
+        Assert.Equal("i", OnlyItem(mod).Toggles["S9"]);
+
+        DeleteOption(mod, OwnGroup, "S9");
+        // Every alternative carries the same 0x0FF (a..h set, i and j clear), and DefaultData agrees: nothing varies.
+        EditManifest(mod, r => r["DefaultData"]!["Manipulations"] = JsonNode.Parse($"[{TopManip(0x0FF)}]"));
+        AddGroup(mod, "{\"Type\":\"Single\",\"Name\":\"Fit\",\"Options\":["
+                    + $"{{\"Name\":\"Loose\",\"Manipulations\":[{TopManip(0x0FF)}]}},{{\"Name\":\"Tight\",\"Manipulations\":[{TopManip(0x0FF)}]}}]}}");
+
+        var outcome = MeshToggleService.Reconcile(mod.Root);
+
+        Assert.Equal(["S9"], outcome.Dropped);
+        Assert.Equal(0u, PartsOf(mod).Parts[8].AttributeMask);
+        Assert.Equal(1u << 7, PartsOf(mod).Parts[7].AttributeMask);   // S8 (h) is untouched
+        var item = OnlyItem(mod);
+        Assert.Contains("i", item.Retired!);
+        Assert.DoesNotContain("S9", item.Toggles.Keys);
+        Assert.DoesNotContain("\"S9\"", File.ReadAllText(RecordPath(mod)));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-ghost-part-switches-4")]
+    [Trait("Plan", "EDGE-ghost-part-switches-68")]
+    public void Reconcile_keeps_a_switch_driven_by_a_users_multi_group()
+    {
+        using var mod = OneSwitch();
+        DeleteOption(mod, OwnGroup, "Bow");
+        // The user's own one-option Multi group hides Bow (bit a clear) over the game's entry ("none ticked", unknown).
+        AddGroup(mod, "{\"Type\":\"Multi\",\"Name\":\"No bow\",\"Options\":["
+                    + $"{{\"Name\":\"Hide\",\"Manipulations\":[{TopManip(1023 & ~1)}]}}]}}");
+        var before = Snapshot(mod);
+
+        Assert.False(MeshToggleService.Reconcile(mod.Root).Worth);
+        var after = Snapshot(mod);
+        Assert.Equal(before.Model, after.Model);
+        Assert.Equal(before.Meta, after.Meta);
+        Assert.Equal(before.Record, after.Record);
+    }
+
+    // ── D2: the own group is the recorded name AND the item ─────────────────
+
+    [Theory]
+    [InlineData("PrimaryId")]
+    [InlineData("EquipSlot")]
+    [Trait("Plan", "AC-ghost-part-switches-13")]
+    [Trait("Plan", "EDGE-ghost-part-switches-50")]
+    [Trait("Plan", "EDGE-ghost-part-switches-51")]
+    public void Reconcile_ignores_an_own_named_group_moved_to_another_item(string field)
+    {
+        using var mod = OneSwitch();
+        EditManifest(mod, r => GroupNode(r, OwnGroup)["Identifier"]![field] = field == "PrimaryId" ? 999 : "Legs");
+        var moved = GroupJson(mod, OwnGroup);
+
+        var outcome = MeshToggleService.Reconcile(mod.Root);
+
+        // Its options keep nothing alive, and it is never written.
+        Assert.Equal(["Bow"], outcome.Dropped);
+        Assert.Equal(moved, GroupJson(mod, OwnGroup));
+        Assert.Equal(0u, PartsOf(mod).Parts[0].AttributeMask);
+        var item = OnlyItem(mod);
+        Assert.Equal(OwnGroup + " 2", item.GroupName);
+        Assert.Null(item.AdoptedGroup);
+
+        // The next Write appends a new group and leaves the moved one as it is.
+        var fresh = PartsOf(mod);
+        var again = Write(mod, fresh, new MeshToggleService.Plan("Lace", [fresh.Parts[1]]));
+        Assert.True(again.Ok, again.Message);
+        Assert.Single(mod.Group(OwnGroup + " 2").GetProperty("Options").EnumerateArray());
+        // Write saves the manifest re-indented: the moved group is compared as JSON.
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(moved), JsonNode.Parse(GroupJson(mod, OwnGroup))));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-ghost-part-switches-13")]
+    [Trait("Plan", "EDGE-ghost-part-switches-53")]
+    public void Reconcile_treats_an_adopted_group_moved_to_another_item_as_gone()
+    {
+        using var mod = new Mod(SyntheticModel.Build([], Mesh(new SyntheticModel.Sub(0), new SyntheticModel.Sub(0))));
+        WriteAuthorImcGroup(mod);
+        var parts = PartsOf(mod);
+        Assert.True(Write(mod, parts, new MeshToggleService.Plan("Bow", [parts.Parts[0]])).Ok);
+        Assert.True(OnlyItem(mod).AdoptedGroup);
+
+        EditManifest(mod, r => GroupNode(r, "Straps")["Identifier"]!["PrimaryId"] = 999);
+        var moved = GroupJson(mod, "Straps");
+
+        Assert.True(MeshToggleService.Reconcile(mod.Root).Changed);
+        var item = OnlyItem(mod);
+        Assert.Null(item.AdoptedGroup);
+        Assert.Null(item.AdoptedEntryMask);
+        Assert.NotEqual("Straps", item.GroupName);
+        Assert.Equal(moved, GroupJson(mod, "Straps"));   // no adopted-mask restore into someone else's group
+        Assert.Equal(0u, PartsOf(mod).Parts[0].AttributeMask);
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-ghost-part-switches-13")]
+    [Trait("Plan", "EDGE-ghost-part-switches-54")]
+    public void Revert_leaves_a_same_named_group_for_another_item()
+    {
+        using var mod = OneSwitch();
+        EditManifest(mod, r => GroupNode(r, OwnGroup)["Identifier"]!["PrimaryId"] = 999);
+        var moved = GroupJson(mod, OwnGroup);
+
+        var undo = MeshToggleService.Revert(mod.Root);
+
+        Assert.True(undo.Ok, undo.Message);
+        Assert.Equal(moved, GroupJson(mod, OwnGroup));
+        Assert.Equal(0u, PartsOf(mod).Parts[0].AttributeMask);   // the model is restored as before
+        Assert.False(File.Exists(RecordPath(mod)));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-ghost-part-switches-13")]
+    [Trait("Plan", "EDGE-ghost-part-switches-54")]
+    public void Revert_keeps_by_name_behaviour_for_an_unidentified_item()
+    {
+        using var mod = OneSwitch();
+        // A record from before items carried their set and slot.
+        var record = JsonNode.Parse(File.ReadAllText(RecordPath(mod)))!;
+        foreach (var it in record["Items"]!.AsArray()) { it!["SetId"] = -1; it["Slot"] = ""; }
+        File.WriteAllText(RecordPath(mod), record.ToJsonString());
+
+        Assert.True(MeshToggleService.Revert(mod.Root).Ok);
+        Assert.DoesNotContain(OwnGroup, File.ReadAllText(MetaPath(mod)));
+    }
+
+    // ── D3: a model the game holds ──────────────────────────────────────────
+
+    [Fact]
+    [Trait("Plan", "AC-ghost-part-switches-14")]
+    [Trait("Plan", "EDGE-ghost-part-switches-55")]
+    [Trait("Plan", "EDGE-ghost-part-switches-56")]
+    public void Reconcile_without_wait_tries_a_held_model_once_and_lists_it_for_retry()
+    {
+        using var mod = OneSwitch();
+        DeleteOption(mod, OwnGroup, "Bow");
+        var modelFile = Path.Combine(mod.Root, ModelRel.Replace('/', Path.DirectorySeparatorChar));
+
+        MeshToggleService.ReconcileOutcome first, second;
+        using (new FileStream(modelFile, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var clock = Stopwatch.StartNew();
+            first = MeshToggleService.Reconcile(mod.Root, waitIfHeld: false);
+            Assert.True(clock.ElapsedMilliseconds < 400, $"took {clock.ElapsedMilliseconds} ms");
+
+            // Still held: said again, nothing changed.
+            second = MeshToggleService.Reconcile(mod.Root, waitIfHeld: false);
+        }
+
+        Assert.Equal(["Bow"], first.Dropped);
+        Assert.Equal([ModelRel], first.Retry);
+        Assert.DoesNotContain(ModelRel, first.Files);
+        var item = OnlyItem(mod);
+        Assert.Contains(ModelRel, item.Unhealed!);
+        Assert.Equal(["a"], item.Retired!);
+        Assert.Empty(item.Toggles);
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(modelFile)!, "*.tmp"));
+
+        Assert.False(second.Changed);
+        Assert.Equal([ModelRel], second.Retry);
+        Assert.True(second.Worth);
+
+        // Released: the next pass clears it.
+        var third = MeshToggleService.Reconcile(mod.Root, waitIfHeld: false);
+        Assert.Empty(third.Retry);
+        Assert.Equal([ModelRel], third.Files);
+        Assert.Equal(0u, PartsOf(mod).Parts[0].AttributeMask);
+        Assert.Null(OnlyItem(mod).Unhealed);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-ghost-part-switches-57")]
+    public void Write_cleanup_retries_a_briefly_held_model()
+    {
+        using var mod = OneSwitch();
+        DeleteOption(mod, OwnGroup, "Bow");
+        var modelFile = Path.Combine(mod.Root, ModelRel.Replace('/', Path.DirectorySeparatorChar));
+
+        var hold = new FileStream(modelFile, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var release = new Timer(_ => hold.Dispose(), null, 150, Timeout.Infinite);
+        try
+        {
+            // Write's own cleanup waits (waitIfHeld: true, the default).
+            var outcome = MeshToggleService.Reconcile(mod.Root);
+            Assert.Empty(outcome.Retry);
+            Assert.Equal([ModelRel], outcome.Files);
+        }
+        finally { hold.Dispose(); }
+        Assert.Equal(0u, PartsOf(mod).Parts[0].AttributeMask);
+    }
+}

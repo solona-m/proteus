@@ -3251,6 +3251,10 @@
     "message": "添加这些开关后{0}修改了{1}，因此已删除开关的标记会留在该模型上，在撤销{0}并点击“刷新”之前，该部件可能一直隐藏。",
     "description": ""
   },
+  "Parts.Reconcile.Retry.Fmt": {
+    "message": "{0} 正在使用中，尚未清理。请点击“刷新”重试。",
+    "description": ""
+  },
   "Parts.Write.Reconciled": {
     "message": "刚刚从此模型清理了在 Penumbra 中删除的开关，因此没有写入新内容。请检查部件后再次点击“写入”。",
     "description": ""

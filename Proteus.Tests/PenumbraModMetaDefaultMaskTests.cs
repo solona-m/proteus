@@ -40,7 +40,7 @@ public class PenumbraModMetaDefaultMaskTests : IDisposable
         File.WriteAllText(Meta, Manifest);
         var before = Group(1);
 
-        Assert.True(PenumbraModMeta.SetImcDefaultMask(root, "straps", 1023));
+        Assert.True(PenumbraModMeta.SetImcDefaultMask(root, "straps", 43, "Body", 1023));
 
         var after = Group(1);
         Assert.Equal(1023, (int)after["DefaultEntry"]!["AttributeMask"]!);
@@ -62,7 +62,7 @@ public class PenumbraModMetaDefaultMaskTests : IDisposable
         File.WriteAllText(Meta, Manifest);
         var time = File.GetLastWriteTimeUtc(Meta);
 
-        Assert.False(PenumbraModMeta.SetImcDefaultMask(root, name, 1023));
+        Assert.False(PenumbraModMeta.SetImcDefaultMask(root, name, 43, "Body", 1023));
         Assert.Equal(Manifest, File.ReadAllText(Meta));
         Assert.Equal(time, File.GetLastWriteTimeUtc(Meta));
     }
@@ -81,7 +81,7 @@ public class PenumbraModMetaDefaultMaskTests : IDisposable
         File.WriteAllText(Meta, now.ToJsonString());
         var written = File.ReadAllText(Meta);
 
-        Assert.False(PenumbraModMeta.SetImcDefaultMask(root, "Straps", 1023));
+        Assert.False(PenumbraModMeta.SetImcDefaultMask(root, "Straps", 43, "Body", 1023));
         Assert.Equal(written, File.ReadAllText(Meta));
         Assert.Equal(2, JsonNode.Parse(File.ReadAllText(Meta))!["Groups"]!.AsArray().Count);
     }
@@ -91,14 +91,29 @@ public class PenumbraModMetaDefaultMaskTests : IDisposable
     public void SetImcDefaultMask_writes_nothing_when_unchanged_or_without_DefaultEntry()
     {
         File.WriteAllText(Meta, Manifest);
-        Assert.False(PenumbraModMeta.SetImcDefaultMask(root, "Straps", 1022));
+        Assert.False(PenumbraModMeta.SetImcDefaultMask(root, "Straps", 43, "Body", 1022));
         Assert.Equal(Manifest, File.ReadAllText(Meta));
 
         var noEntry = JsonNode.Parse(Manifest)!;
         noEntry["Groups"]![1]!.AsObject().Remove("DefaultEntry");
         var text = noEntry.ToJsonString();
         File.WriteAllText(Meta, text);
-        Assert.False(PenumbraModMeta.SetImcDefaultMask(root, "Straps", 1023));
+        Assert.False(PenumbraModMeta.SetImcDefaultMask(root, "Straps", 43, "Body", 1023));
         Assert.Equal(text, File.ReadAllText(Meta));
+    }
+
+    [Theory]
+    [InlineData(44, "Body")]
+    [InlineData(43, "Legs")]
+    [Trait("Plan", "EDGE-ghost-part-switches-52")]
+    [Trait("Plan", "AC-ghost-part-switches-13")]
+    public void SetImcDefaultMask_writes_nothing_when_the_named_group_edits_another_item(int set, string slot)
+    {
+        File.WriteAllText(Meta, Manifest);
+        var time = File.GetLastWriteTimeUtc(Meta);
+
+        Assert.False(PenumbraModMeta.SetImcDefaultMask(root, "Straps", set, slot, 1023));
+        Assert.Equal(Manifest, File.ReadAllText(Meta));
+        Assert.Equal(time, File.GetLastWriteTimeUtc(Meta));
     }
 }

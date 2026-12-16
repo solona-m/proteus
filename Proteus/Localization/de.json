@@ -3251,6 +3251,10 @@
     "message": "{0} hat {1} nach diesen Schaltern geändert, daher bleibt der gelöschte Schalter an diesem Modell markiert und das Teil bleibt möglicherweise ausgeblendet, bis {0} rückgängig gemacht und Aktualisieren gedrückt wird.",
     "description": ""
   },
+  "Parts.Reconcile.Retry.Fmt": {
+    "message": "{0} wird gerade verwendet und wurde noch nicht bereinigt. Drücke auf Aktualisieren, um es erneut zu versuchen.",
+    "description": ""
+  },
   "Parts.Write.Reconciled": {
     "message": "In Penumbra gelöschte Schalter wurden gerade von diesem Modell entfernt, daher wurde nichts Neues geschrieben. Prüfe die Teile und drücke erneut auf Schreiben.",
     "description": ""
