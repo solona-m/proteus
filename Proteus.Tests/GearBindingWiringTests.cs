@@ -69,7 +69,7 @@ public class GearBindingWiringTests
         // The yield runs first and always; the absorb latch only while on and not held.
         Assert.True(take.IndexOf("engine.YieldToDesign();", StringComparison.Ordinal)
                     < take.IndexOf("if (host.FeatureOn && Mode != GearTickMode.Held)", StringComparison.Ordinal));
-        Assert.Contains("absorbArmed = true;", take);
+        Assert.Contains("ArmAbsorb(\"absorbed-design\");", take);
     }
 
     [Fact]
@@ -78,10 +78,13 @@ public class GearBindingWiringTests
     public void Settle_waits_for_boot_restore()
     {
         Assert.Contains("bool IGearTickHost.BootRestoreArmed => designs.BootRestoreArmed;", Service());
+        // Tick returns on boot restore before it calls Settle, the only place that reads Glamourer.
         var tick = Method(Tick(), "public void Tick(long now)");
         int boot = tick.IndexOf("if (host.BootRestoreArmed || !host.PlayerPresent) return;", StringComparison.Ordinal);
         Assert.True(boot > 0);
-        Assert.True(boot < tick.IndexOf("host.ReadState()", StringComparison.Ordinal));
+        Assert.True(boot < tick.IndexOf("Settle(now);", StringComparison.Ordinal));
+        Assert.DoesNotContain("host.ReadState()", tick);
+        Assert.Contains("host.ReadState()", Method(Tick(), "private void Settle(long now)"));
     }
 
     [Fact]
@@ -120,7 +123,7 @@ public class GearBindingWiringTests
     [Trait("Plan", "EDGE-gear-bindings-15")]
     public void Null_state_abstains()
     {
-        var tick = Method(Tick(), "public void Tick(long now)");
+        var tick = Method(Tick(), "private void Settle(long now)");
         int read = tick.IndexOf("var state = host.ReadState();", StringComparison.Ordinal);
         int abstain = tick.IndexOf("if (state == null)", read, StringComparison.Ordinal);
         int worn = tick.IndexOf("GearBindingPlanner.ReadWorn(", StringComparison.Ordinal);
@@ -246,7 +249,8 @@ public class GearBindingWiringTests
         Assert.True(gear > 0 && design > gear);
         Assert.Contains("Strings.ColorPanel.EditingGearBindingFmt", editor);
         var mods = Source("Gui/ModsTab.cs");
-        Assert.Contains("bool gearDriven = gearBindings.IsOverrideActiveFor(entry.ModDirectory);", mods);
+        Assert.Contains("GearBindingsView.ModsTabColourTip(presets.Overrides.Governs(entry.ModDirectory),", mods);
+        Assert.Contains("gearBindings.IsOverrideActiveFor(entry.ModDirectory), designBindings.IsOverrideActiveFor(entry.ModDirectory));", mods);
         Assert.Contains("gearDriven ? ms.ColorsGearBindingDrivenTip : ms.ColorsBindingDrivenTip", mods);
     }
 

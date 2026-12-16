@@ -150,6 +150,30 @@ public sealed class GearBindingEngine
     public IReadOnlyList<GearApplication> Active => active;
     public IReadOnlyDictionary<string, LedgerEntry> Ledger => ledger;
     public GearDecision? LastDecision { get; set; }
+
+    /// <summary>Record a settle that wrote nothing (the harness view's <c>lastDecision</c>).</summary>
+    public void Note(string outcome, IEnumerable<string>? slots = null, IEnumerable<GearReleased>? released = null)
+    {
+        var d = new GearDecision { Outcome = outcome };
+        if (slots != null) d.Slots.AddRange(slots);
+        if (released != null) d.Released.AddRange(released);
+        LastDecision = d;
+    }
+
+    /// <summary>
+    /// The release work gave up (Penumbra not answering): every piece it would have put back or re-published is named
+    /// <c>gave-up</c>, then the harness state is cleared.
+    /// </summary>
+    public void ReleaseGaveUp(IReadOnlyDictionary<string, ulong> worn)
+    {
+        bool IsWorn(GearKey k) => worn.TryGetValue(k.Slot, out var id) && id == k.ItemId;
+        var released = active.Where(a => !IsWorn(a.Key)).Select(a => new GearReleased(a.Key, "active", "gave-up"))
+            .Concat(QuiescedKeys.Where(k => IsWorn(k) && ActiveFor(k) == null).Select(k => new GearReleased(k, "quiesced", "gave-up")))
+            .ToList();
+        Note("absorbed-put-back", released: released);
+        ClearHarnessState("gave-up");
+    }
+
     public bool HasSnapshot => snapshot != null;
     public int SnapshotLedgerCount => snapshot?.Ledger.Count ?? 0;
 
@@ -214,6 +238,8 @@ public sealed class GearBindingEngine
         bool bagChanged = SyncBag(actor, force);
         VerifyPriorities(mu);
         LastDecision = mu.Decision;
+        System.Diagnostics.Debug.Assert(InvariantViolations().Count == 0,
+            "gear-binding ledger invariant (L) broken: " + string.Join("; ", InvariantViolations()));
         if (mu.Wrote || bagChanged) port.Recomposite($"gear-binding:{reason}");
     }
 
@@ -560,7 +586,13 @@ public sealed class GearBindingEngine
 
         foreach (var group in mu.Priorities.GroupBy(p => p.Piece))
         {
-            var (notes, stuck) = PriorityWriteCheck.Verify(map, group.Select(g => g.Write).ToList());
+            // A mod the collection never configured answers NothingChanged to a default (0) priority and stays absent from
+            // the read-back: it IS at that value, not stuck (EDGE-58's group-default case). Gear only: the design log keeps
+            // PriorityWriteCheck's text as it is.
+            bool Unconfigured(PriorityWrite w) => w.Already && map != null && !map.ContainsKey(w.ModDirectory);
+            var writes = group.Select(g => g.Write).ToList();
+            var (notes, stuck) = PriorityWriteCheck.Verify(map, writes.Where(w => !Unconfigured(w)).ToList());
+            notes.InsertRange(0, writes.Where(Unconfigured).Select(w => $"{w.ModDirectory}={w.Priority} (already)"));
             log.Information("[Proteus] gear-binding: applied {0}{1}", Describe(group.Key),
                 notes.Count > 0 ? $" — priorities set: {string.Join(", ", notes)}" : "");
             if (stuck.Count > 0)
@@ -963,6 +995,8 @@ public sealed class GearBindingEngine
             bool bagChanged = SyncBag(null, null);
             if (mu != null) VerifyPriorities(mu);
             LastDecision = decision;
+            System.Diagnostics.Debug.Assert(InvariantViolations().Count == 0,
+                "gear-binding ledger invariant (L) broken: " + string.Join("; ", InvariantViolations()));
             if ((mu?.Wrote ?? false) || bagChanged) port.Recomposite("gear-binding:release");
         }
 

@@ -299,6 +299,9 @@ public partial class SidecarDiscoveryService
     /// </summary>
     public List<OverlayEntry> DiscoverAll() => Discover(enabledOnly: false, out _);
 
+    /// <summary><see cref="DiscoverAll()"/>, also saying whether Penumbra answered every question it was asked.</summary>
+    public List<OverlayEntry> DiscoverAll(out bool complete) => Discover(enabledOnly: false, out complete);
+
     /// <summary>
     /// Like <see cref="DiscoverAll"/> but only mods currently enabled in Penumbra — the set the
     /// compositor actually composites.

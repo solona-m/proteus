@@ -44,6 +44,24 @@ public static class GearBindingActions
         else engine.ReplaceStored(binding);
     }
 
+    /// <summary>
+    /// Capture every ticked mod for the popup's Bind. All or nothing: when any can't be captured (Penumbra not answering,
+    /// the mod gone), the mods are null and <paramref name="failed"/> names them, so a binding is never saved short of
+    /// what was ticked.
+    /// </summary>
+    public static List<ProteusModBinding>? CaptureAll(IEnumerable<string> ticked, Func<string, ProteusModBinding?> capture,
+        out List<string> failed)
+    {
+        var mods = new List<ProteusModBinding>();
+        failed = new List<string>();
+        foreach (var dir in ticked)
+        {
+            if (capture(dir) is { } m) mods.Add(m);
+            else failed.Add(dir);
+        }
+        return failed.Count == 0 ? mods : null;
+    }
+
     /// <summary>A new binding for the popup's ticks.</summary>
     public static GearBinding NewBinding(GearKey key, string? itemName, int? modelSet, bool switchOffOthers,
         IEnumerable<ProteusModBinding> mods, DateTime nowUtc) => new()

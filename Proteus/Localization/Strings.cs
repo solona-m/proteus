@@ -1454,6 +1454,9 @@ public sealed class GearBindingsStrings
     public readonly string PopupOff          = ProteusLoc.Localize("Bindings.Gear.Popup.Off", "off");
     public readonly string PopupDrawsOnPiece = ProteusLoc.Localize("Bindings.Gear.Popup.DrawsOnPiece", "draws on this piece");
 
+    public readonly string PopupCaptureFailedFmt = ProteusLoc.Localize("Bindings.Gear.Popup.CaptureFailed.Fmt",
+        "Penumbra didn't answer for {0}, so nothing was bound. Try again in a moment.");
+
     public readonly string PopupSwitchOffOthers = ProteusLoc.Localize("Bindings.Gear.Popup.SwitchOffOthers",
         "Also switch off the unticked Proteus mods while it's worn");
 

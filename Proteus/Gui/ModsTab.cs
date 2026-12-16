@@ -208,8 +208,11 @@ internal sealed class ModsTab
                 // Opens a window, not a popup, so it survives clicks into the game; tinted when a binding drives the colours.
                 ImGui.TableNextColumn();
                 // A worn piece's gear binding outranks the design's colours (D11), so its tooltip wins too.
-                bool gearDriven = gearBindings.IsOverrideActiveFor(entry.ModDirectory);
-                bool bindingDriven = gearDriven || designBindings.IsOverrideActiveFor(entry.ModDirectory);
+                // A pinned preset is over the gear layer: then the gear tooltip doesn't show (ColourNotice).
+                var notice = GearBindingsView.ModsTabColourTip(presets.Overrides.Governs(entry.ModDirectory),
+                    gearBindings.IsOverrideActiveFor(entry.ModDirectory), designBindings.IsOverrideActiveFor(entry.ModDirectory));
+                bool gearDriven = notice == ColourNoticeKind.GearBinding;
+                bool bindingDriven = gearDriven || notice == ColourNoticeKind.DesignBinding;
                 // IconButtonWithText derives its id from the label, so scope each row's id or only the first button responds.
                 using (ImRaii.PushId($"colors_{entry.ModDirectory}"))
                 using (ImRaii.PushColor(ImGuiCol.Button, ImGui.GetColorU32(ProteusStyle.Binding with { W = 0.45f }), bindingDriven))

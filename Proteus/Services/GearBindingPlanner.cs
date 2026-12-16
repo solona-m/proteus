@@ -120,6 +120,8 @@ public static class GearBindingPlanner
     /// <summary>
     /// Slot → item id from a Glamourer state. An empty slot (0 or Glamourer's "Nothing") reads 0; a slot holding a
     /// Proteus carrier keeps what <paramref name="previous"/> had (0 when it had nothing), so it never reads as a change.
+    /// A slot the state doesn't hold, or holds in a shape that can't be read, is unknown, not empty: it too keeps what
+    /// <paramref name="previous"/> had, so it never reads as the piece coming off.
     /// </summary>
     public static Dictionary<string, ulong> ReadWorn(
         JObject state, IReadOnlyCollection<string> carrierSlots, IReadOnlyCollection<ulong> carrierItemIds,
@@ -128,12 +130,14 @@ public static class GearBindingPlanner
         var worn = new Dictionary<string, ulong>(StringComparer.Ordinal);
         foreach (var slot in SlotOrder)
         {
-            ulong id = 0;
-            try { id = state["Equipment"]?[slot]?["ItemId"]?.ToObject<ulong?>() ?? 0; }
-            catch (Exception) { id = 0; }
+            ulong? read;
+            try { read = state["Equipment"]?[slot]?["ItemId"]?.ToObject<ulong?>(); }
+            catch (Exception) { read = null; }
+            ulong id = read ?? 0;
             if (GlamourerItemIds.IsEmpty(id)) id = 0;
 
-            bool carrier = carrierSlots.Contains(slot) || (id != 0 && carrierItemIds.Contains(id));
+            bool unknown = read == null;
+            bool carrier = unknown || carrierSlots.Contains(slot) || (id != 0 && carrierItemIds.Contains(id));
             if (carrier) id = previous != null && previous.TryGetValue(slot, out var had) ? had : 0;
             worn[slot] = id;
         }

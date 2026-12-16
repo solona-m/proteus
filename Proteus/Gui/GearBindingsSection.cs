@@ -29,6 +29,25 @@ internal sealed class GearBindingsSection
     private string _filter = "";
     private float _tableWidth;
 
+    // Penumbra's mod list for the rows' names and "missing" marks, asked at most every few seconds (never each frame:
+    // a failing IPC logs on every call).
+    private const long InstalledRefreshMs = 5000;
+    private IReadOnlyDictionary<string, string>? _installed;
+    private long _installedAt;
+    private bool _installedAsked;
+
+    private IReadOnlyDictionary<string, string>? InstalledMods()
+    {
+        long now = Environment.TickCount64;
+        if (!_installedAsked || now - _installedAt >= InstalledRefreshMs)
+        {
+            _installed = penumbra.GetAllMods();
+            _installedAt = now;
+            _installedAsked = true;
+        }
+        return _installed;
+    }
+
     // The popup's state, read once when it opens (D9).
     private bool _openPopup;
     private PopupModel? _popup;
@@ -36,6 +55,7 @@ internal sealed class GearBindingsSection
     private HashSet<string> _ticked = new(StringComparer.OrdinalIgnoreCase);
     private bool _switchOffOthers;
     private bool _confirmReplace;
+    private string? _captureFailed;
 
     private const int ModsTooltipRows = 30;
 
@@ -73,7 +93,7 @@ internal sealed class GearBindingsSection
 
         bool featureOn = gear.FeatureOn;
         var rows = GearBindingsView.Rows(bindings, featureOn, gear.IsWorn, gear.IsOverridesOnly,
-            penumbra.GetAllMods(), gear.Names, _filter, c, s);
+            InstalledMods(), gear.Names, _filter, c, s);
         if (rows.Count == 0)
         {
             ProteusStyle.DisabledWrapped(string.Format(Strings.Export.NoMatchFmt, _filter));
@@ -164,6 +184,7 @@ internal sealed class GearBindingsSection
         _pieceIndex = 0;
         _switchOffOthers = false;
         _confirmReplace = false;
+        _captureFailed = null;
         PreTick();
         _openPopup = true;
     }
@@ -220,6 +241,7 @@ internal sealed class GearBindingsSection
                 {
                     _pieceIndex = i;
                     _confirmReplace = false;
+                    _captureFailed = null;
                     PreTick();
                 }
             ImGui.EndCombo();
@@ -253,27 +275,33 @@ internal sealed class GearBindingsSection
         ImGui.Spacing();
         if (_confirmReplace && GearBindingsView.ReplaceQuestion(piece, s) is { } question)
             ImGui.TextColored(ProteusStyle.Warn, question);
+        if (_captureFailed != null)
+            ImGui.TextColored(ProteusStyle.Warn, string.Format(s.PopupCaptureFailedFmt, _captureFailed));
 
         using (ImRaii.Disabled(!GearBindingsView.CanBind(_ticked.Count, _switchOffOthers)))
         {
             if (ImGui.Button(s.PopupBind + "###gearPopupBind"))
             {
                 if (piece.AlreadyBound && !_confirmReplace) _confirmReplace = true;
-                else
-                {
-                    Bind(piece);
+                else if (Bind(piece))
                     ImGui.CloseCurrentPopup();
-                }
             }
         }
         ImGui.SameLine();
         if (ImGui.Button(Strings.HairPort.Cancel)) ImGui.CloseCurrentPopup();
     }
 
-    private void Bind(PopupPiece piece)
+    /// <summary>False, with a note under the button, when a ticked mod couldn't be captured: nothing is bound then.</summary>
+    private bool Bind(PopupPiece piece)
     {
-        var mods = _ticked.Select(gear.CaptureMod).Where(m => m != null).Select(m => m!).ToList();
+        if (GearBindingActions.CaptureAll(_ticked, gear.CaptureMod, out var failed) is not { } mods)
+        {
+            _captureFailed = string.Join(", ", failed);
+            return false;
+        }
+        _captureFailed = null;
         gear.Bind(GearBindingActions.NewBinding(piece.Key, piece.ItemName, piece.ModelSet, _switchOffOthers, mods, DateTime.UtcNow));
+        return true;
     }
 
     // EndPopup is only legal after BeginPopupModal returned true; every exit above passes through here.

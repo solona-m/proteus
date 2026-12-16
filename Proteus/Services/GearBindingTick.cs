@@ -85,7 +85,23 @@ public sealed class GearBindingTick
         => baseline != null && baseline.TryGetValue(key.Slot, out var id) && id == key.ItemId && id != 0;
 
     /// <summary>An equip, redraw or finalization: settle once things are quiet. Any thread.</summary>
-    public void Trigger(long now) => System.Threading.Interlocked.Exchange(ref dueAt, now + SettleMs);
+    public void Trigger(long now)
+    {
+        gaveUpWaiting = false;
+        System.Threading.Interlocked.Exchange(ref dueAt, now + SettleMs);
+    }
+
+    // What the absorb latch's settle is reported as: a design's takeover, a put-back's release, or the toggle coming on.
+    private string absorbOutcome = "baseline";
+
+    // The first baseline gave up on Penumbra: no self-trigger until a real event (EDGE-16: one log line, not one per 10 s).
+    private volatile bool gaveUpWaiting;
+
+    private void ArmAbsorb(string outcome)
+    {
+        absorbArmed = true;
+        absorbOutcome = outcome;
+    }
 
     /// <summary>A bound design took over (D6). Framework thread.</summary>
     public void OnTakeover(long now)
@@ -93,7 +109,7 @@ public sealed class GearBindingTick
         engine.YieldToDesign();
         if (host.FeatureOn && Mode != GearTickMode.Held)
         {
-            absorbArmed = true;
+            ArmAbsorb("absorbed-design");
             Trigger(now);
         }
     }
@@ -102,6 +118,7 @@ public sealed class GearBindingTick
     public void OnLogout(long now)
     {
         engine.ForgetAll("logout");
+        engine.Note("forgotten-logout");
         baseline = null;
         absorbArmed = false;
         releasePending = false;
@@ -130,7 +147,7 @@ public sealed class GearBindingTick
         Mode = heldFrom;
         if (host.FeatureOn)
         {
-            absorbArmed = true;
+            ArmAbsorb("absorbed-put-back");
             if (putBackCompleted) { releasePending = true; releaseTries = 0; }
             Trigger(now);
         }
@@ -177,6 +194,7 @@ public sealed class GearBindingTick
             if (lastFeatureOn == true)
             {
                 engine.ForgetAll("off");
+                engine.Note("skipped-off");
                 baseline = null;
             }
             lastFeatureOn = false;
@@ -191,7 +209,7 @@ public sealed class GearBindingTick
             else
             {
                 if (Mode == GearTickMode.FirstBaseline) Mode = GearTickMode.Running;
-                absorbArmed = true;
+                ArmAbsorb("baseline");
                 Trigger(now);
             }
         }
@@ -211,13 +229,14 @@ public sealed class GearBindingTick
 
         // 4. Boot restore or no player.
         if (host.BootRestoreArmed || !host.PlayerPresent) return;
-        if (Mode == GearTickMode.FirstBaseline && DueAt == 0) Trigger(now);
+        if (Mode == GearTickMode.FirstBaseline && DueAt == 0 && !gaveUpWaiting) Trigger(now);
 
         // 5. Due, and not inside Glamourer automation's pairing window.
         var due = GearBindingPlanner.SettleDue(now, DueAt, host.MsSinceForeignReapply, heldSince, automationWindowMs);
         if (!due.Run)
         {
             if (DueAt != 0 && now >= DueAt) System.Threading.Interlocked.Exchange(ref dueAt, due.NewDueAt);
+            if (heldSince == 0 && due.HeldSince != 0) engine.Note("held-automation");
             heldSince = due.HeldSince;
             if (due.HeldSince == 0) cappedLogged = false;
             return;
@@ -230,6 +249,15 @@ public sealed class GearBindingTick
         }
         else if (!due.Capped) cappedLogged = false;
 
+        var before = engine.LastDecision;
+        Settle(now);
+        if (due.Capped && engine.LastDecision is { } decided && !ReferenceEquals(decided, before))
+            decided.AutomationHoldCapped = true;
+    }
+
+    /// <summary>Steps 6–11: a due settle, outside the automation hold.</summary>
+    private void Settle(long now)
+    {
         // 6. Glamourer.
         var state = host.ReadState();
         if (state == null)
@@ -247,6 +275,7 @@ public sealed class GearBindingTick
         {
             baseline = worn;
             absorbArmed = false;
+            engine.Note(absorbOutcome);
             System.Threading.Interlocked.Exchange(ref dueAt, Mode == GearTickMode.FirstBaseline ? now + SettleMs : 0);
             if (!releasePending) return;
         }
@@ -263,7 +292,7 @@ public sealed class GearBindingTick
                     return;
                 }
                 log.Warning("[Proteus] gear-binding: release work gave up, Penumbra isn't answering");
-                engine.ClearHarnessState("gave-up");
+                engine.ReleaseGaveUp(worn);
             }
             releasePending = false;
             releaseTries = 0;
@@ -292,7 +321,9 @@ public sealed class GearBindingTick
                 if (keys.Count > 0)
                     log.Information("[Proteus] gear-binding: {0} worn at load; their colours are shown, but taking them off won't put their mods back until Apply",
                         string.Join(", ", keys.Select(engine.Describe)));
+                engine.Note(keys.Count > 0 ? "republished" : "baseline", keys.Select(k => k.Slot));
             }
+            else engine.Note("baseline");
             baseline = worn;
             Mode = GearTickMode.Running;
             System.Threading.Interlocked.Exchange(ref dueAt, 0);
@@ -305,7 +336,7 @@ public sealed class GearBindingTick
         {
             // 10. Penumbra and discovery are read only now.
             if (!PenumbraReadable(now)) return;
-            if (!engine.ApplyPlan(plan)) { RetryPenumbra(now); return; }
+            if (!engine.ApplyPlan(plan, plan.Apply.Count == 0 ? "put-back" : "applied")) { RetryPenumbra(now); return; }
         }
         penumbraTries = 0;
         baseline = worn;
@@ -327,7 +358,9 @@ public sealed class GearBindingTick
             return;
         }
         log.Warning("[Proteus] gear-binding: Penumbra isn't answering; this change is skipped");
+        engine.Note("skipped-unreadable");
         penumbraTries = 0;
+        if (Mode == GearTickMode.FirstBaseline) gaveUpWaiting = true;
         System.Threading.Interlocked.Exchange(ref dueAt, 0);
     }
 

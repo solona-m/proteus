@@ -166,18 +166,24 @@ public class GearBindingStore
     /// Load <paramref name="path"/>. A missing file is an empty store; a newer version or an unreadable file loads empty
     /// with a warning, so a downgrade cannot silently rewrite it.
     /// </summary>
-    public static GearBindingStore Load(string path, IPluginLog? log)
+    public static GearBindingStore Load(string path, IPluginLog? log) => Load(path, log, out _);
+
+    /// <inheritdoc cref="Load(string, IPluginLog?)"/>
+    /// <param name="refused">The file exists but was not loaded (newer or unreadable): it must not be overwritten unkept.</param>
+    public static GearBindingStore Load(string path, IPluginLog? log, out bool refused)
     {
+        refused = false;
         try
         {
             if (!File.Exists(path)) return new GearBindingStore();
             var loaded = JsonSerializer.Deserialize<GearBindingStore>(File.ReadAllText(path), JsonOpts);
-            if (loaded == null) return new GearBindingStore();
+            if (loaded == null) { refused = true; return new GearBindingStore(); }
 
             if (loaded.Version > CurrentVersion)
             {
                 log?.Warning("[Proteus] gear_bindings.json is version {0}, newer than this build understands ({1}); " +
                              "starting empty so a downgrade cannot silently rewrite it.", loaded.Version, CurrentVersion);
+                refused = true;
                 return new GearBindingStore();
             }
 
@@ -188,6 +194,7 @@ public class GearBindingStore
         catch (Exception ex)
         {
             log?.Warning(ex, "[Proteus] Failed to load gear bindings; starting empty.");
+            refused = File.Exists(path);
             return new GearBindingStore();
         }
     }
@@ -200,6 +207,7 @@ public sealed class GearBindingFile
     private readonly IPluginLog? log;
     private readonly object writeGate = new();
     private string? pendingJson;
+    private bool keepRefused;   // the loaded file was refused: copy it aside before the first write
 
     public GearBindingFile(string path, IPluginLog? log)
     {
@@ -209,7 +217,15 @@ public sealed class GearBindingFile
 
     public string Path => path;
 
-    public GearBindingStore Load() => GearBindingStore.Load(path, log);
+    public GearBindingStore Load()
+    {
+        var store = GearBindingStore.Load(path, log, out var refused);
+        lock (writeGate) keepRefused = refused;
+        return store;
+    }
+
+    /// <summary>Write a save still waiting for its background task; nothing when none is (the last step on dispose).</summary>
+    public void FlushPending() => Flush();
 
     /// <summary>Serialize now, write on a background task.</summary>
     public void SaveDeferred(GearBindingStore store)
@@ -233,6 +249,25 @@ public sealed class GearBindingFile
         {
             var json = Interlocked.Exchange(ref pendingJson, null);
             if (json == null) return;
+            if (keepRefused)
+            {
+                // A newer or unreadable file this build refused: kept beside it, never silently replaced.
+                try
+                {
+                    if (File.Exists(path))
+                    {
+                        string kept = path + $".refused-{DateTime.UtcNow:yyyyMMdd-HHmmss}.bak";
+                        File.Copy(path, kept, overwrite: false);
+                        log?.Warning("[Proteus] gear bindings: kept the file this build could not read as {0}", System.IO.Path.GetFileName(kept));
+                    }
+                    keepRefused = false;
+                }
+                catch (Exception ex)
+                {
+                    log?.Warning(ex, "[Proteus] gear bindings: could not keep the unreadable file; not saving over it.");
+                    return;
+                }
+            }
             try { PenumbraModMeta.AtomicWrite(path, json); }
             catch (Exception ex) { log?.Warning(ex, "[Proteus] Failed to save gear bindings."); }
         }

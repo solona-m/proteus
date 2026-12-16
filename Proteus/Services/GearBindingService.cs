@@ -81,7 +81,8 @@ public sealed partial class GearBindingService : IDisposable, IGearTickHost
         glamourer.LocalPlayerStateFinalized   -= OnFinalized;
         glamourer.LocalPlayerStateChanged     -= OnTrigger;
         glamourer.LocalPlayerEquipmentChanged -= OnTrigger;
-        file.SaveNow(store);
+        // Only a save still owed: a refused (newer or unreadable) file is never rewritten just because Proteus unloaded.
+        file.FlushPending();
     }
 
     private static long Now => Environment.TickCount64;
@@ -254,8 +255,11 @@ public sealed partial class GearBindingService : IDisposable, IGearTickHost
 
         public IReadOnlyList<string>? ProteusMods()
         {
-            var all = s.discovery.DiscoverAll();
-            return all.Select(e => e.ModDirectory).ToList();
+            var all = s.discovery.DiscoverAll(out bool complete);
+            // Nothing found AND Penumbra didn't answer (its mod list failed): "not yet", never "no Proteus mods installed",
+            // or every bound mod would be logged missing and the piece applied with no claims. One unreadable sidecar
+            // among others doesn't hold gear bindings up.
+            return ProteusModsAnswer(all.Select(e => e.ModDirectory).ToList(), complete);
         }
 
         public IReadOnlyCollection<string> ContentPublishing(IReadOnlyCollection<string> bound)
@@ -283,6 +287,10 @@ public sealed partial class GearBindingService : IDisposable, IGearTickHost
 
         public IGearWriteObserver? Observer => s.observer;
     }
+
+    /// <summary>Discovery's answer for the engine: null (unreadable, retry) when it found nothing and wasn't complete.</summary>
+    internal static IReadOnlyList<string>? ProteusModsAnswer(IReadOnlyList<string> dirs, bool complete)
+        => dirs.Count == 0 && !complete ? null : dirs;
 
     // Installed by the harness (GearBindingService.Harness.cs); always null in builds without it.
     private IGearWriteObserver? observer = null;

@@ -173,6 +173,16 @@ public static class GearBindingsView
          : designDriven ? ColourNoticeKind.DesignBinding
          :                ColourNoticeKind.None;
 
+    /// <summary>
+    /// The Mods tab's Colours button tint and tooltip: <see cref="ColourNotice"/>, except that a pinned preset (shown in
+    /// its own cell) leaves the design binding's tooltip as it was before gear bindings; the gear tooltip only shows when
+    /// no preset is over the gear layer.
+    /// </summary>
+    public static ColourNoticeKind ModsTabColourTip(bool presetDriven, bool gearDriven, bool designDriven)
+        => ColourNotice(presetDriven, gearDriven, designDriven) is ColourNoticeKind.Preset && designDriven
+            ? ColourNoticeKind.DesignBinding
+            : ColourNotice(presetDriven, gearDriven, designDriven);
+
     /// <summary>Every material path an overlay mod names, for the "draws on this piece" tag.</summary>
     public static List<string> MaterialPaths(ProteusMetadata m)
     {

@@ -431,6 +431,10 @@
     "message": "draws on this piece",
     "description": "Tag next to a mod whose overlays sit on the chosen piece."
   },
+  "Bindings.Gear.Popup.CaptureFailed.Fmt": {
+    "message": "Penumbra didn't answer for {0}, so nothing was bound. Try again in a moment.",
+    "description": "Note in the bind popup when Penumbra could not be read for some ticked mods; {0} is their names. Nothing was saved."
+  },
   "Bindings.Gear.Popup.SwitchOffOthers": {
     "message": "Also switch off the unticked Proteus mods while it's worn",
     "description": "Checkbox in the popup."
