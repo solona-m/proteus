@@ -338,8 +338,8 @@ internal static class OldBiboSkinWriter
                 // taken for the author's update — refuse rather than let our backup go.
                 if (OtherFeatureStands(modRoot, rel))
                 {
-                    message = "the file changed since the rename while another Proteus edit of it still stands; "
-                            + "undo that edit first";
+                    message = ProteusLoc.Localize("OldBiboSkin.Undo.OtherEditStands",
+                        "the file changed since the rename while another Proteus edit of it still stands; undo that edit first");
                     return Undone.Refused;
                 }
                 // Replaced since — the author's update — and no other Proteus edit stands: keep it, let the backup go.
@@ -350,7 +350,12 @@ internal static class OldBiboSkinWriter
                 ModelBackupOrder.ForgetUndone(modRoot, BackupSubdir);
                 return Undone.Forgotten;
             }
-            if (!File.Exists(backup)) { message = "the backup is missing"; return Undone.Refused; }
+            if (!File.Exists(backup))
+            {
+                message = ProteusLoc.Localize("OldBiboSkin.Undo.BackupMissing",
+                                              "the backup of this file is missing, so it can't be put back");
+                return Undone.Refused;
+            }
             PenumbraModMeta.AtomicWrite(target, File.ReadAllBytes(backup));
             File.Delete(backup);
             record.Files.Remove(entry);

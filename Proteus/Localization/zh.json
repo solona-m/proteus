@@ -7310,5 +7310,13 @@
   "MeshVolume.Feature.OldBiboSkin": {
     "message": "旧版 Bibo 皮肤修复",
     "description": ""
+  },
+  "OldBiboSkin.Undo.BackupMissing": {
+    "message": "此文件的备份丢失，无法还原",
+    "description": ""
+  },
+  "OldBiboSkin.Undo.OtherEditStands": {
+    "message": "重命名后文件已被更改，且另一个 Proteus 编辑仍然存在；请先撤销该编辑",
+    "description": ""
   }
 }

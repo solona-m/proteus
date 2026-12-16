@@ -7310,5 +7310,13 @@
   "MeshVolume.Feature.OldBiboSkin": {
     "message": "옛 Bibo 스킨 수정",
     "description": ""
+  },
+  "OldBiboSkin.Undo.BackupMissing": {
+    "message": "이 파일의 백업이 없어 되돌릴 수 없습니다",
+    "description": ""
+  },
+  "OldBiboSkin.Undo.OtherEditStands": {
+    "message": "이름 변경 후 파일이 바뀌었고 다른 Proteus 편집이 아직 남아 있습니다. 먼저 그 편집을 되돌리세요",
+    "description": ""
   }
 }

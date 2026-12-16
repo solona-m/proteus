@@ -291,7 +291,7 @@ public partial class OldBiboSkinWriterTests : IDisposable
         Apply();
         File.Delete(BackupPath);
         Assert.Equal(OldBiboSkinWriter.Undone.Refused, OldBiboSkinWriter.RevertOrForget(root, ModelRel, true, out var why));
-        Assert.Contains("backup is missing", why);
+        Assert.Contains("missing", why);
         Assert.NotNull(OldBiboSkinWriter.ReadRecord(root)!.Find(ModelRel));
     }
 

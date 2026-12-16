@@ -7310,5 +7310,13 @@
   "MeshVolume.Feature.OldBiboSkin": {
     "message": "旧Biboスキンの修正",
     "description": ""
+  },
+  "OldBiboSkin.Undo.BackupMissing": {
+    "message": "このファイルのバックアップが見つからないため、元に戻せません",
+    "description": ""
+  },
+  "OldBiboSkin.Undo.OtherEditStands": {
+    "message": "名前の変更後にファイルが変わっており、別の Proteus の編集がまだ残っています。先にその編集を元に戻してください",
+    "description": ""
   }
 }

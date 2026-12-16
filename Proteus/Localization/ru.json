@@ -7310,5 +7310,13 @@
   "MeshVolume.Feature.OldBiboSkin": {
     "message": "исправление старой кожи Bibo",
     "description": ""
+  },
+  "OldBiboSkin.Undo.BackupMissing": {
+    "message": "резервная копия этого файла отсутствует, поэтому его нельзя вернуть",
+    "description": ""
+  },
+  "OldBiboSkin.Undo.OtherEditStands": {
+    "message": "файл изменился после переименования, а другая правка Proteus в нём всё ещё действует; сначала отмените ту правку",
+    "description": ""
   }
 }

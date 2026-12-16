@@ -7310,5 +7310,13 @@
   "MeshVolume.Feature.OldBiboSkin": {
     "message": "la correction de l'ancienne peau Bibo",
     "description": ""
+  },
+  "OldBiboSkin.Undo.BackupMissing": {
+    "message": "la sauvegarde de ce fichier est introuvable, il ne peut donc pas être rétabli",
+    "description": ""
+  },
+  "OldBiboSkin.Undo.OtherEditStands": {
+    "message": "le fichier a changé depuis le renommage alors qu'une autre modification Proteus de ce fichier subsiste ; annule d'abord cette modification",
+    "description": ""
   }
 }

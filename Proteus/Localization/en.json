@@ -7310,5 +7310,13 @@
   "MeshVolume.Feature.OldBiboSkin": {
     "message": "the old Bibo skin fix",
     "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "OldBiboSkin.Undo.BackupMissing": {
+    "message": "the backup of this file is missing, so it can't be put back",
+    "description": "Settings > Old Bibo skin > Undo for what I'm wearing: why one renamed file was not put back."
+  },
+  "OldBiboSkin.Undo.OtherEditStands": {
+    "message": "the file changed since the rename while another Proteus edit of it still stands; undo that edit first",
+    "description": "Settings > Old Bibo skin > Undo for what I'm wearing: why one renamed file was not put back."
   }
 }
