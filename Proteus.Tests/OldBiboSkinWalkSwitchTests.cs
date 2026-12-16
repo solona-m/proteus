@@ -15,6 +15,22 @@ public class OldBiboSkinWalkSwitchTests
     private static readonly string Watcher = File.ReadAllText(
         OldBiboSkinStageTests.SourcePath("Proteus/Services/VariantRepoint/VariantRepointWatcher.cs"));
 
+    [Theory] // [AC-old-bibo-skin-7] [EDGE-old-bibo-skin-26]
+    [InlineData(true, false, true, true, true)]    // old Bibo switched on while Gear variants was on: walks
+    [InlineData(false, true, true, true, true)]    // Gear variants switched back on while old Bibo was on: walks
+    [InlineData(false, false, true, false, true)]  // the walk as a whole switched on
+    [InlineData(true, true, true, true, false)]    // nothing changed
+    [InlineData(true, true, false, true, false)]   // a switch went off: nothing to look at
+    public void Either_switch_turned_on_walks(bool wasGear, bool wasBibo, bool gear, bool bibo, bool walks)
+        => Assert.Equal(walks, SwitchRose(wasGear, wasBibo, gear, bibo));
+
+    [Fact] // [EDGE-old-bibo-skin-26]
+    public void Rising_switch_requests_a_walk_and_reconcile_only_roots_wait_for_the_refresh()
+    {
+        Assert.Contains("if (SwitchRose(wasGear, wasBibo, gear, bibo)) Request(ShaderUpgradePlan.Signal.Enabled);", Watcher);
+        Assert.Contains("counts != null && (counts.ContainsKey(root) || biboCounts?.ContainsKey(root) != true)", Watcher);
+    }
+
     private static string RunBody()
     {
         var start = Watcher.IndexOf("private void Run(RunKind kind, bool decline)", StringComparison.Ordinal);

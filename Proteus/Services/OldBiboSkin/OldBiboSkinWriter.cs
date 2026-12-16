@@ -175,7 +175,11 @@ internal static class OldBiboSkinWriter
             foreach (var (from, to) in names) after = ModelAttributeWriter.RenameMaterial(after, from, to);
         }
         catch (Exception ex) { message = "the rename failed: " + ex.Message; return Applied.WriteFailed; }
-        if (Validate(before, after, names) is { } invalid) { message = invalid; return Applied.WriteFailed; }
+        string? invalid;
+        // A malformed but parseable file must not throw out of the walk after an earlier mod was already written.
+        try { invalid = Validate(before, after, names); }
+        catch (Exception ex) { invalid = "the renamed model could not be checked: " + ex.Message; }
+        if (invalid != null) { message = invalid; return Applied.WriteFailed; }
         if (!mayWrite()) return Applied.Stopped;
 
         bool createdBackup = false;

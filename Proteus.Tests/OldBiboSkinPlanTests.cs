@@ -441,6 +441,33 @@ public class OldBiboSkinPlanTests
     }
 
     [Fact] // [AC-old-bibo-skin-4] [EDGE-old-bibo-skin-23]
+    public void Every_drawn_pair_owner_is_judged_in_other_collections()
+    {
+        var (m, _, _) = Scene();
+        using (m)
+        {
+            // Two wearer races drawn: c0201's _bibo from "Bibo", c0801's from a second body mod, "Miqo Bibo".
+            m.Add("Miqo Bibo", new Dictionary<string, byte[]> { ["b.mtrl"] = [1], ["bibo.mtrl"] = [2] },
+                  new Dictionary<string, string> { [MiqoB] = "b.mtrl", [MiqoBibo] = "bibo.mtrl" });
+            var hop = HopFor(m);
+            hop.Answers[MiqoB] = m.File("Miqo Bibo", "b.mtrl");
+            hop.Answers[MiqoBibo] = m.File("Miqo Bibo", "bibo.mtrl");
+            string[] drawn = [BPath, MiqoB];
+            Assert.Equal(2, AskFor(SceneCandidate(m), drawn).Drawn[OldBiboSkinKit.SkinB].Count);
+            Assert.Null(GateOf(m, hop, SceneCandidate(m), drawn).Reason);
+
+            // Another collection enables the garment and the first owner, but not the second.
+            hop.CollectionList![Other] = "Other";
+            hop.Settings[(Other, "Old Top")] = FakeHop.On();
+            hop.Settings[(Other, "Bibo")] = FakeHop.On();
+            Assert.Equal(Left.OtherCollections, GateOf(m, hop, SceneCandidate(m), drawn).Reason);
+
+            hop.Settings[(Other, "Miqo Bibo")] = FakeHop.On();
+            Assert.Null(GateOf(m, hop, SceneCandidate(m), drawn).Reason);
+        }
+    }
+
+    [Fact] // [AC-old-bibo-skin-4] [EDGE-old-bibo-skin-23]
     public void Bibo_served_through_a_swap_refuses_when_another_collection_enables_the_garment()
     {
         var (m, _, _) = Scene();

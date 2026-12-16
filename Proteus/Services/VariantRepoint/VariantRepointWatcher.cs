@@ -46,6 +46,7 @@ public sealed class VariantRepointWatcher : IDisposable
     /// <summary>Something was written with no redraw after it (Auto redraw off): until the next redraw, the status says so.</summary>
     private volatile bool awaitingRedraw;
     private bool wasEnabled;
+    private bool wasGear, wasBibo;   // each stage's switch last frame: either one turned on walks (decision 14)
     private int busy, blanks;
     private long walkDueAt, firstRequestAt;
 
@@ -239,9 +240,16 @@ public sealed class VariantRepointWatcher : IDisposable
                 break;
             case ShaderUpgradePlan.TransitionKind.Stop:
                 wasEnabled = false;   // stops: nothing already written is touched
+                wasGear = wasBibo = false;
                 return;
         }
         if (!enabled) return;
+        // One stage switched on while the other was already on: no walk-wide transition, but that stage looks at
+        // what is worn now, as it would on its own.
+        bool gear = GearOn, bibo = BiboOn;
+        if (SwitchRose(wasGear, wasBibo, gear, bibo)) Request(ShaderUpgradePlan.Signal.Enabled);
+        wasGear = gear;
+        wasBibo = bibo;
 
         long due = Interlocked.Read(ref walkDueAt);
         if (due == 0 || Environment.TickCount64 < due) return;
@@ -662,7 +670,9 @@ public sealed class VariantRepointWatcher : IDisposable
             compositor.ExpectOwnModEdit(dir, bibo && counts?.ContainsKey(root) != true ? "old Bibo skin" : "gear variants");
             var ec = penumbra.ReloadModDirectory(dir);
             reloaded &= ec == PenumbraApiEc.Success;
-            if (counts != null && counts.ContainsKey(root))
+            // Every root a Gear variants step reloaded (a reconcile-only one too) waits for Penumbra's refresh; a root
+            // only the old Bibo skin stage changed has no manifest change to wait for.
+            if (counts != null && (counts.ContainsKey(root) || biboCounts?.ContainsKey(root) != true))
             {
                 lock (refreshPending) refreshPending.Add(ShaderUpgradePlan.NormalPath(root));
                 if (counts.TryGetValue(root, out var n) && ShaderUpgradePlan.ShouldAnnounce(announced, dir))

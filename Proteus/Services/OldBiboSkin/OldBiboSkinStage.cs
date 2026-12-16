@@ -117,10 +117,15 @@ internal sealed class OldBiboSkinStage
             asked.AddRange(chain);
         }
         if (asked.Count == 0) return files;
-        Hops++;
-        var hop = onFramework(() => new HopResult(hopIo.Resolve(asked.Distinct(StringComparer.OrdinalIgnoreCase).ToList()),
-                                                  null, new HashSet<string>(), [], null));
-        if (hop.Resolved is not { } resolved) return files;
+        var resolved = Memo.FallbackModels(asked);
+        if (resolved == null)
+        {
+            Hops++;
+            resolved = onFramework(() => new HopResult(hopIo.Resolve(asked.Distinct(StringComparer.OrdinalIgnoreCase).ToList()),
+                                                       null, new HashSet<string>(), [], null)).Resolved;
+            if (resolved == null) return files;   // unresolvable: not remembered, the next walk asks again
+            Memo.FallbackModels(asked, resolved);
+        }
         foreach (var (w, chain) in chains)
             foreach (var p in chain)
                 if (IsServed(p, resolved.GetValueOrDefault(p), io.Exists))

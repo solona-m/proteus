@@ -670,6 +670,11 @@ internal static class VariantRepointPlan
     internal static bool RunsOldBiboStep(RunKind kind, bool biboOn)
         => kind is RunKind.OldBiboFixNow or RunKind.OldBiboUndoWorn || (kind == RunKind.Repoint && biboOn);
 
+    /// <summary>Whether either stage's own switch went from off to on since the last frame: that stage then looks at what is
+    /// worn, even when the walk as a whole was already on for the other stage.</summary>
+    internal static bool SwitchRose(bool wasGear, bool wasBibo, bool gear, bool bibo)
+        => (!wasGear && gear) || (!wasBibo && bibo);
+
     /// <summary>An automatic repoint follows auto redraw; the user's buttons always redraw.</summary>
     public static bool RedrawAfter(RunKind kind, bool autoRedraw, bool changedAny)
         => changedAny && (kind != RunKind.Repoint || autoRedraw);

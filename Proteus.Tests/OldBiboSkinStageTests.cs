@@ -141,6 +141,50 @@ public class OldBiboSkinStageTests
         }
     }
 
+    [Fact] // [EDGE-old-bibo-skin-20]
+    public void Slot_without_a_mapped_model_is_resolved_once_per_unchanged_walk()
+    {
+        var (m, garment, _) = Scene(Gen3Garment());
+        using (m)
+        {
+            var hop = HopFor(m);
+            hop.Answers[ModelPath] = garment;
+            var stage = Stage(new FakeIo(), hop);
+            var inputs = InputsFor(m, garment) with { Worn = [new OldBiboSkinStage.WornSlot(null, null, "e6109", "top", false)] };
+            var first = stage.Run(inputs, () => true, false);
+            Assert.Equal("not-bibo-layout", Assert.Single(first.Left).Reason);   // found through the race fall-through
+
+            int resolves = hop.Resolves;
+            stage.Run(inputs, () => true, false);
+            Assert.Equal(resolves, hop.Resolves);
+
+            stage.Memo.ClearGates();
+            stage.Run(inputs, () => true, false);
+            Assert.True(hop.Resolves > resolves, "an equip or setting change asks again");
+        }
+    }
+
+    [Fact] // [EDGE-old-bibo-skin-19]
+    public void Unreadable_record_or_manifest_leaves_the_file_unwritten()
+    {
+        var (m, garment, _) = Scene();
+        using (m)
+        {
+            var record = Path.Combine(m.Mod("Old Top"), SidecarDiscoveryService.SidecarSubdir, "biboskin.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(record)!);
+            File.WriteAllText(record, "{ not json");
+            var outcome = Stage(new FakeIo(), HopFor(m)).Run(InputsFor(m, garment), () => true, false);
+            Assert.Equal("record-unreadable", Assert.Single(outcome.Left).Reason);
+            Assert.Equal(OldBiboGarment(), File.ReadAllBytes(garment));
+            File.Delete(record);
+
+            File.WriteAllText(Path.Combine(m.Mod("Old Top"), "meta.json"), "{ not json");
+            outcome = Stage(new FakeIo(), HopFor(m)).Run(InputsFor(m, garment), () => true, false);
+            Assert.Equal("unreadable", Assert.Single(outcome.Left).Reason);
+            Assert.Equal(OldBiboGarment(), File.ReadAllBytes(garment));
+        }
+    }
+
     [Fact] // [EDGE-old-bibo-skin-31]
     public void Failed_cheap_gate_reads_no_ipc_body_map_or_settings()
     {
@@ -257,6 +301,57 @@ public class OldBiboSkinStageTests
             Assert.True(hop.Resolves > resolves, "the hop ran afresh");
             Assert.True(io.ModelReads > models, "the vote ran afresh");
             Assert.Single(fixedNow.Changed);
+        }
+    }
+
+    [Fact] // [EDGE-old-bibo-skin-17]
+    public void Two_b_names_with_different_votes_rename_only_the_bibo_one()
+    {
+        const string gen3Name = "/mt_c0201b0101_b.mtrl";
+        var garment = SyntheticModel.BuildSurface([], Plane(SkinB, BiboUv, z: 0.001f), Plane(gen3Name, Gen3Uv, z: 0.001f),
+                                                  Plane(Cloth, (x, y) => new System.Numerics.Vector2(x, y), 4, 0.1f, 0.02f));
+        var (m, file, _) = Scene(garment);
+        using (m)
+        {
+            var outcome = Stage(new FakeIo(), HopFor(m)).Run(InputsFor(m, file), () => true, false);
+            var row = Assert.Single(outcome.Renamed);
+            var name = Assert.Single(row.Names);
+            Assert.Equal((SkinB, SkinBibo), (name.From, name.To));
+
+            var mats = SecondSkinWriter.Parse(File.ReadAllBytes(file)).MatNames;
+            Assert.Contains(SkinBibo, mats);
+            Assert.Contains(gen3Name, mats);          // the gen3 name is left as the author wrote it
+            Assert.DoesNotContain(SkinB, mats);
+
+            var entry = Assert.Single(OldBiboSkinWriter.ReadRecord(m.Mod("Old Top"))!.Files);
+            var recorded = Assert.Single(entry.Names);
+            Assert.Equal(SkinB, recorded.From);
+        }
+    }
+
+    [Fact] // [EDGE-old-bibo-skin-9]
+    public void One_file_under_two_game_paths_is_renamed_once_with_one_record_entry()
+    {
+        const string secondPath = "chara/equipment/e6110/model/c0201e6110_top.mdl";
+        var (m, file, _) = Scene();
+        using (m)
+        {
+            var inputs = InputsFor(m, file);
+            inputs.ResourceMap[file].Add(secondPath);
+            inputs = inputs with { Worn = [.. inputs.Worn, new OldBiboSkinStage.WornSlot(secondPath, file, "e6110", "top", false)] };
+            var writes = 0;
+            OldBiboSkinWriter.BeforeReplace = _ => writes++;
+            try
+            {
+                var outcome = Stage(new FakeIo(), HopFor(m)).Run(inputs, () => true, false);
+                Assert.Equal(1, Assert.Single(outcome.Changed).Value);
+                Assert.Single(outcome.Renamed);
+            }
+            finally { OldBiboSkinWriter.BeforeReplace = null; }
+            Assert.Equal(1, writes);
+            var entry = Assert.Single(OldBiboSkinWriter.ReadRecord(m.Mod("Old Top"))!.Files);
+            Assert.Equal(ModelRel, entry.Rel);
+            Assert.Single(entry.Names);
         }
     }
 

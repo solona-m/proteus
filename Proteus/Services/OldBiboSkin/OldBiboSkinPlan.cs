@@ -417,15 +417,17 @@ internal static class OldBiboSkinPlan
             return Refuse(Left.BiboNotServed, hop.CollectionsFailure ?? "the paths could not be resolved", memo: false);
 
         var served = new Dictionary<string, Served>(StringComparer.Ordinal);
+        var everyPair = new List<Served>();   // every drawn pair's server: the collection check judges each of them
         foreach (var (name, pairs) in a.Drawn)
             foreach (var (b, bibo) in pairs)
             {
                 if (BiboFile(bibo, resolved.GetValueOrDefault(bibo), hop.Swaps, exists) is not { } f)
                     return Refuse(Left.BiboNotServed, $"{bibo} is not served");
-                if (!served.ContainsKey(name))
-                    served[name] = new Served(f.GamePath,
-                        HatCompatService.InMods(f.File, modsRoot, out var root, out _) ? Path.GetFileName(root) : null, f.File,
-                        !string.Equals(Norm(f.GamePath), Norm(bibo), StringComparison.OrdinalIgnoreCase));
+                var one = new Served(f.GamePath,
+                    HatCompatService.InMods(f.File, modsRoot, out var root, out _) ? Path.GetFileName(root) : null, f.File,
+                    !string.Equals(Norm(f.GamePath), Norm(bibo), StringComparison.OrdinalIgnoreCase));
+                everyPair.Add(one);
+                served.TryAdd(name, one);
             }
 
         foreach (var (b, bibo) in a.Probes)
@@ -451,10 +453,10 @@ internal static class OldBiboSkinPlan
             if (read.Garment.Kind == PenumbraBridge.SettingsReadKind.None || read.Garment.Settings is not { Enabled: true })
                 continue;
             // A swap's own mod can't be named from the resolve, so whether that collection has it on can't be told.
-            if (served.Values.FirstOrDefault(s => s.Swapped) is { } swapped)
+            if (everyPair.FirstOrDefault(s => s.Swapped) is { } swapped)
                 return Refuse(Left.OtherCollections,
                     $"collection {read.Id} enables the garment, and its _bibo is served through a file swap to {swapped.GamePath}");
-            if (!served.Values.Any(s => string.Equals(s.ModDir, read.OwnerDir, StringComparison.OrdinalIgnoreCase)))
+            if (!everyPair.Any(s => string.Equals(s.ModDir, read.OwnerDir, StringComparison.OrdinalIgnoreCase)))
                 continue;   // another owner's pair: judged on its own read
             if (read.OwnerDir == null) return Refuse(Left.OtherCollections, "the _bibo file is not in a mod");
             if (read.Owner is not { } owner || owner.Kind == PenumbraBridge.SettingsReadKind.Failed)
@@ -462,7 +464,7 @@ internal static class OldBiboSkinPlan
             if (owner.Kind == PenumbraBridge.SettingsReadKind.None || owner.Settings is not { Enabled: true } os)
                 return Refuse(Left.OtherCollections, $"collection {read.Id} enables the garment without {read.OwnerDir}");
 
-            foreach (var s in served.Values.Where(s => string.Equals(s.ModDir, read.OwnerDir, StringComparison.OrdinalIgnoreCase)))
+            foreach (var s in everyPair.Where(s => string.Equals(s.ModDir, read.OwnerDir, StringComparison.OrdinalIgnoreCase)))
             {
                 var ownerRoot = Path.Combine(modsRoot, read.OwnerDir);
                 if (!HatCompatService.InMods(s.File, modsRoot, out _, out var rel))
@@ -509,6 +511,22 @@ internal static class OldBiboSkinPlan
             new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, string> fileOfVerdict = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, string> fileOfGate = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, IReadOnlyDictionary<string, string?>> fallbackModels = new(StringComparer.Ordinal);
+
+        /// <summary>The race fall-through resolve for slots the resource map shows no model of, keyed on the paths asked:
+        /// it changes only with what the gate answers change with, so it is cleared with them (EDGE-20).</summary>
+        internal IReadOnlyDictionary<string, string?>? FallbackModels(IEnumerable<string> asked)
+        {
+            lock (sync) return fallbackModels.GetValueOrDefault(FallbackKey(asked));
+        }
+
+        internal void FallbackModels(IEnumerable<string> asked, IReadOnlyDictionary<string, string?> resolved)
+        {
+            lock (sync) fallbackModels[FallbackKey(asked)] = resolved;
+        }
+
+        private static string FallbackKey(IEnumerable<string> asked)
+            => string.Join("|", asked.Select(p => p.ToLowerInvariant()).Distinct().Order(StringComparer.Ordinal));
 
         internal Parsed? Parse(string file, Stamp stamp)
         {
@@ -540,12 +558,15 @@ internal static class OldBiboSkinPlan
         }
 
         /// <summary>Equip, collection, setting and mod-move changes: the served and collection answers may differ now.</summary>
-        internal void ClearGates() { lock (sync) { gate.Clear(); fileOfGate.Clear(); } }
+        internal void ClearGates() { lock (sync) { gate.Clear(); fileOfGate.Clear(); fallbackModels.Clear(); } }
 
         /// <summary>A mod moved: every path may have.</summary>
         internal void ClearAll()
         {
-            lock (sync) { parse.Clear(); gate.Clear(); verdict.Clear(); fileOfGate.Clear(); fileOfVerdict.Clear(); }
+            lock (sync)
+            {
+                parse.Clear(); gate.Clear(); verdict.Clear(); fileOfGate.Clear(); fileOfVerdict.Clear(); fallbackModels.Clear();
+            }
         }
 
         /// <summary>"Fix what I'm wearing now": the gate and verdict entries of these files go (decision 18).</summary>
@@ -554,6 +575,7 @@ internal static class OldBiboSkinPlan
             var set = files.ToHashSet(StringComparer.OrdinalIgnoreCase);
             lock (sync)
             {
+                fallbackModels.Clear();   // the worn slots' fall-through is looked at again too
                 foreach (var k in fileOfGate.Where(kv => set.Contains(kv.Value)).Select(kv => kv.Key).ToList())
                 { gate.Remove(k); fileOfGate.Remove(k); }
                 foreach (var k in fileOfVerdict.Where(kv => set.Contains(kv.Value)).Select(kv => kv.Key).ToList())
