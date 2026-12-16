@@ -350,6 +350,21 @@ what the last composite did with each, read from memory (mod folder and image na
 as the rest of `/state`). The composite it sets off rewrites only Proteus's own output mod. No
 new IPC and no new threat class. Compiled out of every CI build like the rest of the harness.
 
+**Amendment (2026-12-16, part switch cleanup).** `studio-reconcile` runs the Studio's cleanup
+of part switches deleted in Penumbra on the harness session's mod (plan ghost-part-switches),
+and `studio-switch` stages one part switch and presses Write, both through the panel's own
+code on the framework thread. They write into that mod's models, `meta.json` and
+`Proteus/parts.json`, as the Studio's own Refresh and Write do. The threat: a local caller with
+the token can rewrite a mod's switches. Mitigations: the token; local builds only, compiled
+out of every CI build; only the mod the harness opened (`studio-open`), refused once the model
+or its files changed since; each job backs the whole mod up first (`PartSwitch`), so a part
+switch job is undone by `POST /actions/restore {"job":"<id>"}`, not by put-back (put-back
+neither lists nor restores them; `restore {mod}` alone still picks only refit and hair-port
+backups). The harness's hold on the session's mod is lifted for that one call only: every
+automatic cleanup pass stays held while the session lasts. `GET /studio` also shows the
+switch record and why each switch is live, read from memory and the manifest; names are
+scrubbed. No new IPC and no new threat class.
+
 ## Consequences
 
 Easier: QA can test the plugin in a running game unattended once the user turns

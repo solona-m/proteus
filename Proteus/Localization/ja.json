@@ -3239,6 +3239,30 @@
     "message": "このアイテムのモデルファイルはいずれも編集できませんでした。",
     "description": ""
   },
+  "Parts.Reconciled.Fmt": {
+    "message": "Penumbraで削除されたスイッチを{0}個片付けました：{1}。",
+    "description": ""
+  },
+  "Parts.Reconcile.BlockedShown.Fmt": {
+    "message": "これらのスイッチの追加後に{0}が{1}を変更したため、{0}を元に戻すまで削除したスイッチのタグはそのモデルに残ります。パーツは表示されたままです。その後で「更新」を押してください。",
+    "description": ""
+  },
+  "Parts.Reconcile.BlockedHidden.Fmt": {
+    "message": "これらのスイッチの追加後に{0}が{1}を変更したため、削除したスイッチのタグはそのモデルに残り、{0}を元に戻して「更新」を押すまでパーツが非表示のままになることがあります。",
+    "description": ""
+  },
+  "Parts.Reconcile.Retry.Fmt": {
+    "message": "{0}は使用中のため、まだ片付けられていません。「更新」を押してもう一度お試しください。",
+    "description": ""
+  },
+  "Parts.Write.Reconciled": {
+    "message": "Penumbraで削除されたスイッチをこのモデルから片付けたばかりなので、新しい変更は書き込まれていません。パーツを確認して、もう一度「書き込む」を押してください。",
+    "description": ""
+  },
+  "Parts.Write.Busy": {
+    "message": "実行中のサイズセット、マットキャップ、アクセサリーの保存が終わるまで待ってから、もう一度「書き込む」を押してください。",
+    "description": ""
+  },
   "Parts.Write.NoImc": {
     "message": "このアイテムのIMCエントリを読み取れませんでした。推測で補うとアイテムが読み込むマテリアルが変わってしまうため、何も書き込んでいません。",
     "description": ""

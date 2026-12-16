@@ -42,12 +42,13 @@ internal sealed class FakeStudio(Action<string> fw) : IStudioHarness
             ["tool"] = Tool, ["mode"] = "all", ["view"] = "character",
             ["settings"] = new { mirror = false, adjacent = true, falloffMm = 50f, moveSkin = false },
             ["effective"] = new { mirrorNow = false, adjacentNow = false, falloffMm = 0f, skinMovesNow = false, followReady = false },
-            ["parts"] = new[] { new { label = "1.1", material = "mt_top.mtrl", island = -1, skin = false, locked = false, moves = true } },
+            ["parts"] = new[] { new { label = "1.1", material = "mt_top.mtrl", island = -1, skin = false, locked = false, moves = true, authorSwitched = AuthorSwitched } },
             ["chosen"] = new { part = (string?)null, polygons = 0 },
             ["all"] = new { seeds = 4, movingRows = 1, rows = 1, includesSkin = false, pivot = new[] { 0f, 1f, 0f } },
             ["help"] = "MoveAllLiveHint",
             ["edit"] = new { dirty = false, canUndo = false, worstMm = 0f, saveOwed = false, editVersion = EditVersion },
             ["status"] = new StudioStatusLine(Status, StatusIsError),
+            ["switches"] = SwitchesView,
         };
     }
 
@@ -158,5 +159,36 @@ internal sealed class FakeStudio(Action<string> fw) : IStudioHarness
         fw(nameof(AccessoryStatus));
         if (run != AccessoryRun || run == 0) return null;
         return new StudioAccessoryStatus(run, AccessoryResult == null, AccessoryResult);
+    }
+
+    public StudioRefusal? PartsRefusal;
+    /// <summary>The <c>switches</c> block <see cref="View"/> shows.</summary>
+    public StudioSwitchesView? SwitchesView;
+    public bool AuthorSwitched;
+    public List<(StudioReconcileRequest Request, StudioSession Session)> Reconciles = [];
+    public List<(StudioSwitchRequest Request, StudioSession Session)> Switches = [];
+    /// <summary>What <see cref="Reconcile"/> answers when not refused.</summary>
+    public StudioReconcileResult ReconcileResult = new("nothing", null, null, false, false, null, false, null);
+    /// <summary>What <see cref="WriteSwitch"/> answers when not refused.</summary>
+    public StudioSwitchResult SwitchResult = new(true, null, null, false, "Toggles", 1, ["m.mdl"], [], null, null);
+    /// <summary>Run inside the panel call (on the "framework thread"), e.g. to write into the mod as the panel would.</summary>
+    public Action? OnPartsCall;
+
+    public StudioReconcileOutcome Reconcile(StudioReconcileRequest request, StudioSession session)
+    {
+        fw(nameof(Reconcile));
+        Reconciles.Add((request, session));
+        if (PartsRefusal != null) return new StudioReconcileOutcome(PartsRefusal, null);
+        OnPartsCall?.Invoke();
+        return new StudioReconcileOutcome(null, ReconcileResult);
+    }
+
+    public StudioSwitchOutcome WriteSwitch(StudioSwitchRequest request, StudioSession session)
+    {
+        fw(nameof(WriteSwitch));
+        Switches.Add((request, session));
+        if (PartsRefusal != null) return new StudioSwitchOutcome(PartsRefusal, null);
+        OnPartsCall?.Invoke();
+        return new StudioSwitchOutcome(null, SwitchResult);
     }
 }

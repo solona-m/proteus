@@ -849,6 +849,68 @@ internal static class PenumbraModMeta
     }
 
     /// <summary>
+    /// Set one <c>Imc</c> group's <c>DefaultEntry.AttributeMask</c> and change nothing else: every other property,
+    /// option and <c>DefaultSettings</c> is carried over raw, and the group stays where it is. The group is looked up
+    /// by name in a manifest read NOW, never from an earlier read, so a group Penumbra deleted or changed meanwhile is
+    /// neither brought back nor written over with a stale copy. Nothing is written — false — when no group, or more
+    /// than one, has the name, when it is not <c>Imc</c>, when it edits another item than set
+    /// <paramref name="setId"/>'s <paramref name="equipSlot"/> (<see cref="ImcEntrySource.Matches"/>), when it has no
+    /// <c>DefaultEntry</c> object, or when the mask is already <paramref name="mask"/>. Never inserts a group.
+    /// </summary>
+    internal static bool SetImcDefaultMask(string modRoot, string groupName, int setId, string equipSlot, ushort mask)
+    {
+        var manifest = ReadManifestForWrite(modRoot);
+        if (!manifest.TryGetValue("Groups", out var groups) || groups.ValueKind != JsonValueKind.Array) return false;
+
+        JsonElement? found = null;
+        int at = -1, index = 0, matches = 0;
+        foreach (var g in groups.EnumerateArray())
+        {
+            int i = index++;
+            if (g.ValueKind != JsonValueKind.Object
+                || !g.TryGetProperty("Name", out var n) || n.ValueKind != JsonValueKind.String
+                || !string.Equals(n.GetString(), groupName, StringComparison.OrdinalIgnoreCase)) continue;
+            matches++;
+            found = g;
+            at = i;
+        }
+        // A duplicate name would be dropped by the rewrite (WriteGroupIntoManifest replaces by name): never.
+        if (matches != 1 || found is not { } group) return false;
+        if (!group.TryGetProperty("Type", out var t) || !string.Equals(t.GetString(), "Imc", StringComparison.OrdinalIgnoreCase))
+            return false;
+        // A same-named group for another item is never ours to write.
+        if (!ImcEntrySource.Matches(group, setId, equipSlot)) return false;
+        if (!group.TryGetProperty("DefaultEntry", out var e) || e.ValueKind != JsonValueKind.Object) return false;
+        int current = e.TryGetProperty("AttributeMask", out var a) && a.TryGetInt32(out var c) ? c & 0x3FF : 0;
+        if (current == (mask & 0x3FF)) return false;
+
+        var rewritten = new Dictionary<string, object>(StringComparer.Ordinal);
+        foreach (var p in group.EnumerateObject())
+            rewritten[p.Name] = p.Value;
+        rewritten["DefaultEntry"] = MergedEntry(group, mask, default)!;
+
+        var name = group.GetProperty("Name").GetString()!;
+        WriteGroupIntoManifest(modRoot, manifest, at, name, _ => rewritten);
+        return true;
+    }
+
+    /// <summary>
+    /// The manifest's text, or null when it is missing or could not be read (held open past
+    /// <paramref name="waitIfHeld"/>'s retries, or any IO error). Read-only; for callers that must tell "unreadable"
+    /// from "no groups" (<see cref="ImcEntrySource.TryReadManifestImc"/>).
+    /// </summary>
+    internal static string? TryReadManifestText(string modRoot, bool waitIfHeld)
+    {
+        try
+        {
+            var path = Path.Combine(modRoot, MetaFile);
+            if (!File.Exists(path)) return null;
+            return ReadSharedText(path, waitIfHeld ? ReadRetries : 0);
+        }
+        catch { return null; }
+    }
+
+    /// <summary>
     /// How many option groups the mod has: the ordinal that appends one at the end. Zero when there is no readable
     /// <c>Groups</c> array.
     /// </summary>
