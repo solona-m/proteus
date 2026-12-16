@@ -7082,5 +7082,97 @@
   "Matcap.Refused.RowMapSwap.Fmt": {
     "message": "{0} がこのパーツのノーマルマップかインデックスマップを別のファイルに差し替えているため、行マットキャップは追従できません。",
     "description": ""
+  },
+  "Colors.Matcap": {
+    "message": "マットキャップ",
+    "description": ""
+  },
+  "Colors.MatcapTip": {
+    "message": "このオーバーレイの行に、オーバーレイ自身の絵の下へシェーディング画像（マットキャップ）を描きます。\nオーバーレイごとに1行のみ。画像はModにコピーされ、一緒に持ち運ばれます。\nClothとして描画されるオーバーレイのみ。",
+    "description": ""
+  },
+  "Colors.Matcap.Moved.Fmt": {
+    "message": "行 {0} からここへ移動しました：オーバーレイに付けられるマットキャップは1つです。",
+    "description": ""
+  },
+  "Colors.Matcap.Drawn.Fmt": {
+    "message": "この行の {0}% の下に描画されています。",
+    "description": ""
+  },
+  "Colors.Matcap.CopyFailed.Fmt": {
+    "message": "{0} をこのModにコピーできませんでした。ライブラリにある間はそこから読み込みます。",
+    "description": ""
+  },
+  "Colors.Matcap.FromPack.Fmt": {
+    "message": "{0}  (Proteus)",
+    "description": ""
+  },
+  "Colors.Matcap.Status.pending": {
+    "message": "次に見た目が更新されたときに描画されます。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-room": {
+    "message": "描画されません：このオーバーレイを載せている装備に空きがありません。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-missing": {
+    "message": "描画されません：画像がこのMod、ライブラリ、Proteusのマットキャップのどこにもありません。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-name-invalid": {
+    "message": "描画されません：画像名が単純なファイル名ではありません。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-unreadable": {
+    "message": "描画されません：画像を読み込めません（PNG、DDS、TEX）。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-not-square": {
+    "message": "描画されません：マットキャップ画像は正方形である必要があります。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-too-large": {
+    "message": "描画されません：画像が4096ピクセルまたは32 MBを超えています。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-template": {
+    "message": "描画されません：ゲームの反射マテリアルを読み込めませんでした。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.row-empty": {
+    "message": "描画されません：このオーバーレイの絵はこの行を使っていません。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.nothing-drawable": {
+    "message": "描画されません：この行には、透けずにマットキャップを載せられる部分がありません。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.uv-unsafe": {
+    "message": "描画されません：この装備のメッシュはここにマットキャップを載せられません。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.not-cloth": {
+    "message": "描画されません：この種類のオーバーレイにはマットキャップを使えません。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.print-row": {
+    "message": "描画されません：このサブ行はプリントです。描画のサブ行を使ってください。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.failed": {
+    "message": "描画されません：問題が発生しました。/xllog を確認してください。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.needs-cloth": {
+    "message": "描画されません：このオーバーレイは肌に描画されています。マットキャップを描くにはClothに設定してください。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.print-only": {
+    "message": "描画されません：このオーバーレイはすべてプリントで、肌に描画されます。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-shell-surface": {
+    "message": "描画されません：このオーバーレイをシェルとして載せられる装備がありません。",
+    "description": ""
   }
 }

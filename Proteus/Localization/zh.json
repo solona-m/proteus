@@ -7082,5 +7082,97 @@
   "Matcap.Refused.RowMapSwap.Fmt": {
     "message": "{0} 将此部件的法线或索引贴图换成了另一个文件，因此单行 matcap 无法跟随。",
     "description": ""
+  },
+  "Colors.Matcap": {
+    "message": "材质捕捉",
+    "description": ""
+  },
+  "Colors.MatcapTip": {
+    "message": "在此叠加层的这一行、叠加层自身图案之下绘制一张着色图（材质捕捉）。\n每个叠加层仅限一行；图像会复制进模组，随模组一起分发。\n仅适用于以 Cloth 渲染的叠加层。",
+    "description": ""
+  },
+  "Colors.Matcap.Moved.Fmt": {
+    "message": "已从第 {0} 行移到这里：每个叠加层只带一个材质捕捉。",
+    "description": ""
+  },
+  "Colors.Matcap.Drawn.Fmt": {
+    "message": "已绘制在此行 {0}% 的区域之下。",
+    "description": ""
+  },
+  "Colors.Matcap.CopyFailed.Fmt": {
+    "message": "无法将 {0} 复制到此模组；在它仍位于你的图库期间，会从图库读取。",
+    "description": ""
+  },
+  "Colors.Matcap.FromPack.Fmt": {
+    "message": "{0}  (Proteus)",
+    "description": ""
+  },
+  "Colors.Matcap.Status.pending": {
+    "message": "将在下次外观更新后绘制。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-room": {
+    "message": "未绘制：承载此叠加层的装备上已没有空位。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-missing": {
+    "message": "未绘制：此模组、你的图库和 Proteus 的材质捕捉中都没有该图像。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-name-invalid": {
+    "message": "未绘制：图像名称不是单纯的文件名。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-unreadable": {
+    "message": "未绘制：无法读取图像（PNG、DDS 或 TEX）。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-not-square": {
+    "message": "未绘制：材质捕捉图像必须是正方形。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-too-large": {
+    "message": "未绘制：图像超过 4096 像素或 32 MB。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-template": {
+    "message": "未绘制：无法读取游戏的反射材质。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.row-empty": {
+    "message": "未绘制：此叠加层的图案没有使用这一行。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.nothing-drawable": {
+    "message": "未绘制：这一行没有任何部分能承载材质捕捉而不透出来。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.uv-unsafe": {
+    "message": "未绘制：此装备的网格无法在此处承载材质捕捉。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.not-cloth": {
+    "message": "未绘制：材质捕捉不适用于此类叠加层。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.print-row": {
+    "message": "未绘制：此子行是印花；请使用绘制子行。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.failed": {
+    "message": "未绘制：出现了问题；请查看 /xllog。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.needs-cloth": {
+    "message": "未绘制：此叠加层渲染在皮肤上。请将其设为 Cloth，材质捕捉才会绘制。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.print-only": {
+    "message": "未绘制：此叠加层全是印花，渲染在皮肤上。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-shell-surface": {
+    "message": "未绘制：没有装备能以外壳形式承载此叠加层。",
+    "description": ""
   }
 }

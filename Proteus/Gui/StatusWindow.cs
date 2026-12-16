@@ -1679,6 +1679,16 @@ public class StatusWindow : Window
         DrawOptionGroupEditor(entry, overrideActive, bodyType, effects);
     }
 
+    /// <summary>
+    /// The row matcap picker's view of one overlay (plan overlay-row-matcap): skin-rendered when it draws on the skin or
+    /// on a skin.shpk shell; under a binding the name is stored without a copy.
+    /// </summary>
+    private ShellMatcapContext MatcapContext(OverlayEntry entry, string? group, string? option, bool overrideActive,
+                                             bool gear, string? shader, bool canShell)
+        => new(entry.ModDirectory, group, option, entry.SidecarRoot, overrideActive,
+               SkinRendered: !gear || string.Equals(shader, OverlayDescriptor.SkinShader, StringComparison.OrdinalIgnoreCase),
+               CanShell: canShell, compositor.MatcapLibraryFolder, compositor.MatcapPackImages, compositor.LastShellMatcaps);
+
     private void DrawSimpleModEditor(OverlayEntry entry, bool overrideActive, string? bodyType, List<(string Name, string Path, bool FromMod)> effects)
     {
         var metaRows = entry.Metadata.ColorTableRows ?? [];
@@ -1709,7 +1719,9 @@ public class StatusWindow : Window
             compositor.GetShellMaterials(entry.ModDirectory, null, null),
             compositor.GetSkinGlowTargets(entry.ModDirectory, null, null),
             out var rowEditSimple, ref selSimple, ref changedSimple,
-            usedSubRow: columnSimple);
+            usedSubRow: columnSimple,
+            matcap: MatcapContext(entry, null, null, overrideActive, gearSimple, shaderSimple,
+                                  simpleOverlays.Count == 0 || simpleOverlays.Any(CompositorService.CanRenderAsShell)));
         _rowSelection[entry.ModDirectory] = selSimple;
 
         // Glow effect + Advanced live at the very bottom, below the rows.
@@ -2231,7 +2243,8 @@ public class StatusWindow : Window
             shellMaterials,
             skinGlowTargets,
             out var rowEdit, ref sel, ref changed,
-            usedSubRow: usedColumn);
+            usedSubRow: usedColumn,
+            matcap: MatcapContext(entry, groupName, activeOpt.Name, overrideActive, gear, shader, canShell));
         _rowSelection[scope] = sel;
 
         // Glow effect + Advanced live at the very bottom, below the rows.

@@ -7082,5 +7082,97 @@
   "Matcap.Refused.RowMapSwap.Fmt": {
     "message": "{0} cambia el mapa de normales o de índices de esta pieza por otro archivo, así que un matcap de fila no puede seguirlo.",
     "description": ""
+  },
+  "Colors.Matcap": {
+    "message": "Matcap",
+    "description": ""
+  },
+  "Colors.MatcapTip": {
+    "message": "Dibuja una imagen de sombreado (una matcap) en esta fila del overlay, debajo de su propio arte.\nUna fila por overlay; la imagen se copia en el mod para que viaje con él.\nSolo para overlays que se renderizan como Cloth.",
+    "description": ""
+  },
+  "Colors.Matcap.Moved.Fmt": {
+    "message": "Movida aquí desde la fila {0}: un overlay lleva una sola matcap.",
+    "description": ""
+  },
+  "Colors.Matcap.Drawn.Fmt": {
+    "message": "Dibujada bajo el {0} % de esta fila.",
+    "description": ""
+  },
+  "Colors.Matcap.CopyFailed.Fmt": {
+    "message": "No se pudo copiar {0} en este mod; se lee de tu biblioteca mientras siga allí.",
+    "description": ""
+  },
+  "Colors.Matcap.FromPack.Fmt": {
+    "message": "{0}  (Proteus)",
+    "description": ""
+  },
+  "Colors.Matcap.Status.pending": {
+    "message": "Se dibujará en la próxima actualización de tu aspecto.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-room": {
+    "message": "No dibujada: no queda espacio en el equipo que lleva este overlay.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-missing": {
+    "message": "No dibujada: la imagen no está en este mod, ni en tu biblioteca, ni en las matcaps de Proteus.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-name-invalid": {
+    "message": "No dibujada: el nombre de la imagen no es un nombre de archivo simple.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-unreadable": {
+    "message": "No dibujada: no se puede leer la imagen (PNG, DDS o TEX).",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-not-square": {
+    "message": "No dibujada: las imágenes matcap deben ser cuadradas.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-too-large": {
+    "message": "No dibujada: la imagen supera los 4096 píxeles o los 32 MB.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-template": {
+    "message": "No dibujada: no se pudo leer el material de reflejo del juego.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.row-empty": {
+    "message": "No dibujada: el arte de este overlay no usa esta fila.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.nothing-drawable": {
+    "message": "No dibujada: ninguna parte de esta fila puede llevar la matcap sin que se transparente.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.uv-unsafe": {
+    "message": "No dibujada: la malla de este equipo no puede llevar una matcap aquí.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.not-cloth": {
+    "message": "No dibujada: las matcaps no se aplican a este tipo de overlay.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.print-row": {
+    "message": "No dibujada: esta subfila es una impresión; usa una subfila de Pintar.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.failed": {
+    "message": "No dibujada: algo salió mal; consulta /xllog.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.needs-cloth": {
+    "message": "No dibujada: este overlay se renderiza sobre la piel. Ponlo en Cloth para que se dibuje la matcap.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.print-only": {
+    "message": "No dibujada: este overlay es solo impresión, que se renderiza sobre la piel.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-shell-surface": {
+    "message": "No dibujada: ningún equipo puede llevar este overlay como capa.",
+    "description": ""
   }
 }

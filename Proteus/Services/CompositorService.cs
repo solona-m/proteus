@@ -62,6 +62,13 @@ public partial class CompositorService : IDisposable
     /// </summary>
     internal IReadOnlyList<Matcap.ShellMatcapOutcome> LastShellMatcaps { get; set; } = [];
 
+    /// <summary>The user's matcap library, <c>&lt;mods&gt;\Proteus\Matcaps</c>; null before the mods folder is known.</summary>
+    internal string? MatcapLibraryFolder
+        => string.IsNullOrEmpty(managedModDir) ? null : Path.Combine(managedModDir, SidecarDiscoveryService.MatcapsSubdir);
+
+    /// <summary>Proteus's own matcaps as far as downloaded; null before the plugin handed the pack over.</summary>
+    internal IReadOnlyList<Matcap.MatcapImage>? MatcapPackImages => secondSkin.MatcapPack?.Available();
+
     /// <summary>Proteus's own matcaps, for the images an overlay's row may name.</summary>
     internal void UseMatcapPack(Matcap.IMatcapPack pack) => secondSkin.MatcapPack = pack;
 

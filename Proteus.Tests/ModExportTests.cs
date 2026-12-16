@@ -88,6 +88,20 @@ public class ModExportTests
     }
 
     [Fact]
+    public void Export_IncludesProteusMatcapsFolder() // [AC-overlay-row-matcap-5]
+    {
+        // A row matcap's image is copied into the mod's own Proteus/Matcaps, so the pack carries it to whoever installs it.
+        using var src = new TempDir();
+        using var dst = new TempDir();
+        WriteModFolder(src);
+        src.Write("Proteus/Matcaps/gold.png", "matcap");
+
+        var pmp = dst.File("Ven.pmp");
+        ModExportService.WritePmp(src.Path, pmp);
+        Assert.Contains("Proteus/Matcaps/gold.png", EntriesOf(pmp));
+    }
+
+    [Fact]
     public void WritePmp_excludes_temp_files_and_os_noise()
     {
         using var src = new TempDir();

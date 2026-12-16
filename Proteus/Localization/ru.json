@@ -7082,5 +7082,97 @@
   "Matcap.Refused.RowMapSwap.Fmt": {
     "message": "{0} подменяет карту нормалей или индексов этой части другим файлом, поэтому мэткап по строке не может за ней следовать.",
     "description": ""
+  },
+  "Colors.Matcap": {
+    "message": "Matcap",
+    "description": ""
+  },
+  "Colors.MatcapTip": {
+    "message": "Рисует изображение затенения (matcap) на этой строке оверлея, под его собственным рисунком.\nОдна строка на оверлей; изображение копируется в мод и переносится вместе с ним.\nТолько для оверлеев, отображаемых как Cloth.",
+    "description": ""
+  },
+  "Colors.Matcap.Moved.Fmt": {
+    "message": "Перенесено сюда из строки {0}: у оверлея может быть только один matcap.",
+    "description": ""
+  },
+  "Colors.Matcap.Drawn.Fmt": {
+    "message": "Нарисовано под {0}% этой строки.",
+    "description": ""
+  },
+  "Colors.Matcap.CopyFailed.Fmt": {
+    "message": "Не удалось скопировать {0} в этот мод; пока файл есть в вашей библиотеке, он читается оттуда.",
+    "description": ""
+  },
+  "Colors.Matcap.FromPack.Fmt": {
+    "message": "{0}  (Proteus)",
+    "description": ""
+  },
+  "Colors.Matcap.Status.pending": {
+    "message": "Появится при следующем обновлении образа.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-room": {
+    "message": "Не нарисовано: на снаряжении с этим оверлеем не осталось места.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-missing": {
+    "message": "Не нарисовано: изображения нет ни в этом моде, ни в вашей библиотеке, ни среди matcap Proteus.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-name-invalid": {
+    "message": "Не нарисовано: имя изображения — не простое имя файла.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-unreadable": {
+    "message": "Не нарисовано: изображение не читается (PNG, DDS или TEX).",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-not-square": {
+    "message": "Не нарисовано: изображение matcap должно быть квадратным.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-too-large": {
+    "message": "Не нарисовано: изображение больше 4096 пикселей или 32 МБ.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-template": {
+    "message": "Не нарисовано: не удалось прочитать материал отражения из игры.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.row-empty": {
+    "message": "Не нарисовано: рисунок этого оверлея не использует эту строку.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.nothing-drawable": {
+    "message": "Не нарисовано: ни одна часть строки не может нести matcap так, чтобы он не просвечивал.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.uv-unsafe": {
+    "message": "Не нарисовано: сетка этого снаряжения не может нести здесь matcap.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.not-cloth": {
+    "message": "Не нарисовано: matcap не применяется к оверлеям этого типа.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.print-row": {
+    "message": "Не нарисовано: эта подстрока — печать; используйте подстроку «Рисование».",
+    "description": ""
+  },
+  "Colors.Matcap.Status.failed": {
+    "message": "Не нарисовано: что-то пошло не так; см. /xllog.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.needs-cloth": {
+    "message": "Не нарисовано: оверлей отображается на коже. Переключите его на Cloth, чтобы matcap появился.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.print-only": {
+    "message": "Не нарисовано: оверлей состоит только из печати, которая отображается на коже.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-shell-surface": {
+    "message": "Не нарисовано: ни одно снаряжение не может нести этот оверлей как оболочку.",
+    "description": ""
   }
 }

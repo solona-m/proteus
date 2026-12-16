@@ -210,17 +210,26 @@ public static class ShellMatcap
         && ContentGlowRow.IsBlank(cell, ignoreMatcap: true);
 
     /// <summary>
-    /// The rows every colour consumer reads (D18): matcap-only cells removed, and a row left with no cell removed. The
-    /// same list (not a copy) when nothing had to go, so a mod without a matcap is untouched.
+    /// The rows every colour consumer reads (D18): no cell names a matcap — a cell holding only one is removed, any other
+    /// loses its matcap on a copy — and a row left with no cell is removed. The same list (not a copy) when no cell names
+    /// a matcap, so a mod without one is untouched; the caller's rows are never changed.
     /// </summary>
     public static List<ColorTableRowPreset>? ColourRows(List<ColorTableRowPreset>? rows)
     {
-        if (rows == null || !rows.Any(r => IsMatcapOnly(r.SubRowA) || IsMatcapOnly(r.SubRowB))) return rows;
+        if (rows == null || !rows.Any(r => r.SubRowA?.Matcap != null || r.SubRowB?.Matcap != null)) return rows;
+        static ColorTableSubRowPreset? Colour(ColorTableSubRowPreset? cell)
+        {
+            if (cell?.Matcap == null) return cell;
+            if (IsMatcapOnly(cell)) return null;
+            var copy = cell.Clone();
+            copy.Matcap = null;
+            return copy;
+        }
         var result = new List<ColorTableRowPreset>(rows.Count);
         foreach (var r in rows)
         {
-            var a = IsMatcapOnly(r.SubRowA) ? null : r.SubRowA;
-            var b = IsMatcapOnly(r.SubRowB) ? null : r.SubRowB;
+            var a = Colour(r.SubRowA);
+            var b = Colour(r.SubRowB);
             if (a == null && b == null && (r.SubRowA != null || r.SubRowB != null)) continue;
             result.Add(new ColorTableRowPreset { Row = r.Row, SubRowA = a, SubRowB = b });
         }

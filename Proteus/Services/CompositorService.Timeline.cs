@@ -178,6 +178,17 @@ public partial class CompositorService
     }
 
     /// <summary>
+    /// One overlay's part of the composite fingerprint. A row matcap's pick is appended only when there is one (plan
+    /// overlay-row-matcap D18, EDGE-22), so a look without one fingerprints byte for byte as before.
+    /// </summary>
+    internal static void FingerprintPair(System.Text.StringBuilder b, OverlayEntry e, ResolvedOverlay o)
+        => b.Append(e.ModDirectory).Append('#').Append(e.Priority).Append('#')
+           .Append(o.OptionGroup).Append('/').Append(o.Option).Append('#').Append(o.GroupOrder).Append('#')
+           .Append(JsonSerializer.Serialize(o.Descriptor)).Append('#')
+           .Append(o.ColorTableRows == null ? "-" : JsonSerializer.Serialize(o.ColorTableRows))
+           .Append(o.MatcapPick is { } mp ? $"#mcap:{mp.Row}{mp.Sub}:{mp.Image}:{mp.Print}" : "").Append(';');
+
+    /// <summary>
     /// Everything that decides what this composite will produce, as one comparable string, built once inputs are
     /// settled and before expensive work so an ambient trigger with an unchanged world can return.
     /// Excludes the raw material snapshot (weapon paths churn) and all Configuration values.
@@ -202,13 +213,7 @@ public partial class CompositorService
     {
         var sb = new System.Text.StringBuilder();
 
-        static void Pair(System.Text.StringBuilder b, OverlayEntry e, ResolvedOverlay o)
-            => b.Append(e.ModDirectory).Append('#').Append(e.Priority).Append('#')
-               .Append(o.OptionGroup).Append('/').Append(o.Option).Append('#').Append(o.GroupOrder).Append('#')
-               .Append(JsonSerializer.Serialize(o.Descriptor)).Append('#')
-               .Append(o.ColorTableRows == null ? "-" : JsonSerializer.Serialize(o.ColorTableRows))
-               // Only when there is one, so a look without a row matcap fingerprints byte for byte as before.
-               .Append(o.MatcapPick is { } mp ? $"#mcap:{mp.Row}{mp.Sub}:{mp.Image}:{mp.Print}" : "").Append(';');
+        static void Pair(System.Text.StringBuilder b, OverlayEntry e, ResolvedOverlay o) => FingerprintPair(b, e, o);
 
         // Iterate materials sorted by key but not within a list: the list order is the stack.
         foreach (var mtrl in byMaterial.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase))

@@ -7082,5 +7082,97 @@
   "Matcap.Refused.RowMapSwap.Fmt": {
     "message": "{0} swaps this part's normal or index map for another file, so a row matcap can't follow it.",
     "description": "Studio Matcaps tool, matcap on one colour row (a pattern such as lace drawn by one colour-table row)."
+  },
+  "Colors.Matcap": {
+    "message": "Matcap",
+    "description": "Sub-header in the colour-table editor's sub-row panel, above the row matcap picker. A matcap is a shading image; keep the word if your language has no term."
+  },
+  "Colors.MatcapTip": {
+    "message": "Draws a shading image (a matcap) on this row of the overlay, under the overlay's own art.\nOne row per overlay; the image is copied into the mod so it travels with it.\nOnly for overlays that render as Cloth.",
+    "description": "Tooltip on the row matcap picker in the colour-table editor."
+  },
+  "Colors.Matcap.Moved.Fmt": {
+    "message": "Moved here from row {0}: an overlay carries one matcap.",
+    "description": "Note under the row matcap picker after a pick took the matcap off another sub-row. {0} is a row and sub-row, e.g. 3A."
+  },
+  "Colors.Matcap.Drawn.Fmt": {
+    "message": "Drawn under {0}% of this row.",
+    "description": "Note under the row matcap picker after the last update of the look. {0} is a whole percentage."
+  },
+  "Colors.Matcap.CopyFailed.Fmt": {
+    "message": "{0} couldn't be copied into this mod; it is read from your library while it is there.",
+    "description": "Warning under the row matcap picker when the picked image could not be copied into the mod's Proteus/Matcaps folder. {0} is the image's file name."
+  },
+  "Colors.Matcap.FromPack.Fmt": {
+    "message": "{0}  (Proteus)",
+    "description": "{0} is a matcap's file name; the suffix marks it as one of Proteus's own matcaps. Keep 'Proteus' untranslated."
+  },
+  "Colors.Matcap.Status.pending": {
+    "message": "Draws after the next update of your look.",
+    "description": "Note under the row matcap picker in the colour-table editor: why the matcap is not drawn (status 'pending')."
+  },
+  "Colors.Matcap.Status.no-room": {
+    "message": "Not drawn: no room left on the gear carrying this overlay.",
+    "description": "Note under the row matcap picker in the colour-table editor: why the matcap is not drawn (status 'no-room')."
+  },
+  "Colors.Matcap.Status.image-missing": {
+    "message": "Not drawn: the image isn't in this mod, your library or Proteus's matcaps.",
+    "description": "Note under the row matcap picker in the colour-table editor: why the matcap is not drawn (status 'image-missing')."
+  },
+  "Colors.Matcap.Status.image-name-invalid": {
+    "message": "Not drawn: the image name isn't a plain file name.",
+    "description": "Note under the row matcap picker in the colour-table editor: why the matcap is not drawn (status 'image-name-invalid')."
+  },
+  "Colors.Matcap.Status.image-unreadable": {
+    "message": "Not drawn: the image can't be read (PNG, DDS or TEX).",
+    "description": "Note under the row matcap picker in the colour-table editor: why the matcap is not drawn (status 'image-unreadable')."
+  },
+  "Colors.Matcap.Status.image-not-square": {
+    "message": "Not drawn: matcap images must be square.",
+    "description": "Note under the row matcap picker in the colour-table editor: why the matcap is not drawn (status 'image-not-square')."
+  },
+  "Colors.Matcap.Status.image-too-large": {
+    "message": "Not drawn: the image is over 4096 pixels or 32 MB.",
+    "description": "Note under the row matcap picker in the colour-table editor: why the matcap is not drawn (status 'image-too-large')."
+  },
+  "Colors.Matcap.Status.no-template": {
+    "message": "Not drawn: the game's reflection material couldn't be read.",
+    "description": "Note under the row matcap picker in the colour-table editor: why the matcap is not drawn (status 'no-template')."
+  },
+  "Colors.Matcap.Status.row-empty": {
+    "message": "Not drawn: this overlay's art doesn't use this row.",
+    "description": "Note under the row matcap picker in the colour-table editor: why the matcap is not drawn (status 'row-empty')."
+  },
+  "Colors.Matcap.Status.nothing-drawable": {
+    "message": "Not drawn: none of this row can take the matcap without it showing through.",
+    "description": "Note under the row matcap picker in the colour-table editor: why the matcap is not drawn (status 'nothing-drawable')."
+  },
+  "Colors.Matcap.Status.uv-unsafe": {
+    "message": "Not drawn: this gear's mesh can't carry a matcap here.",
+    "description": "Note under the row matcap picker in the colour-table editor: why the matcap is not drawn (status 'uv-unsafe')."
+  },
+  "Colors.Matcap.Status.not-cloth": {
+    "message": "Not drawn: matcaps don't apply to this kind of overlay.",
+    "description": "Note under the row matcap picker in the colour-table editor: why the matcap is not drawn (status 'not-cloth')."
+  },
+  "Colors.Matcap.Status.print-row": {
+    "message": "Not drawn: this sub-row is a print; use a Paint sub-row.",
+    "description": "Note under the row matcap picker in the colour-table editor: why the matcap is not drawn (status 'print-row')."
+  },
+  "Colors.Matcap.Status.failed": {
+    "message": "Not drawn: something went wrong; see /xllog.",
+    "description": "Note under the row matcap picker in the colour-table editor: why the matcap is not drawn (status 'failed')."
+  },
+  "Colors.Matcap.Status.needs-cloth": {
+    "message": "Not drawn: this overlay renders on the skin. Set it to Cloth for the matcap to draw.",
+    "description": "Note under the row matcap picker in the colour-table editor: why the matcap is not drawn (status 'needs-cloth')."
+  },
+  "Colors.Matcap.Status.print-only": {
+    "message": "Not drawn: this overlay is all print, which renders on the skin.",
+    "description": "Note under the row matcap picker in the colour-table editor: why the matcap is not drawn (status 'print-only')."
+  },
+  "Colors.Matcap.Status.no-shell-surface": {
+    "message": "Not drawn: no gear can carry this overlay as a shell.",
+    "description": "Note under the row matcap picker in the colour-table editor: why the matcap is not drawn (status 'no-shell-surface')."
   }
 }
