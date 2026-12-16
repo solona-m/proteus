@@ -157,9 +157,16 @@ internal sealed class FakeGearPort : IGearBindingPort
 
     public bool HeldTemporarily(Guid collection, string mod) => Temporary.Contains(mod);
 
-    public IReadOnlyList<string>? ProteusMods()
+    /// <summary>Discovery fails outright (null at any strictness).</summary>
+    public bool ProteusUnreadable;
+
+    /// <summary>Discovery answers, but Penumbra didn't answer everything (null only for a strict caller).</summary>
+    public bool ProteusIncomplete;
+
+    public IReadOnlyList<string>? ProteusMods(bool strict = false)
     {
         DiscoveryReads++;
+        if (ProteusUnreadable || (strict && ProteusIncomplete)) return null;
         return Proteus ?? Mods.Keys.ToList();
     }
 

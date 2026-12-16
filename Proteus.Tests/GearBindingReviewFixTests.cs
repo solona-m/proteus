@@ -44,6 +44,31 @@ public class GearBindingReviewFixTests
     }
 
     [Fact]
+    [Trait("Plan", "EDGE-gear-bindings-26")]
+    public void Failed_copy_of_refused_file_keeps_the_save_owed_for_the_next_flush()
+    {
+        using var dir = TempDir.New();
+        var path = Path.Combine(dir.Path, "gear_bindings.json");
+        const string text = "{ \"Version\": 2, \"Bindings\": [] }";
+        File.WriteAllText(path, text);
+
+        var at = new DateTime(2026, 12, 16, 12, 0, 0, DateTimeKind.Utc);
+        var file = new GearBindingFile(path, null) { Clock = () => at };
+        var store = file.Load();
+        var blocker = path + ".refused-20261216-120000.bak";
+        Directory.CreateDirectory(blocker);   // the copy can't be made
+
+        store.Set(new GearBinding { Slot = "Feet", ItemId = 9 });
+        file.SaveNow(store);
+        Assert.Equal(text, File.ReadAllText(path));   // not saved over
+
+        Directory.Delete(blocker);
+        file.FlushPending();                          // what unload does: the save was still owed
+        Assert.Equal(text, File.ReadAllText(blocker));
+        Assert.Single(GearBindingStore.Load(path, null).All);
+    }
+
+    [Fact]
     [Trait("Plan", "AC-gear-bindings-9")]
     public void Readable_file_saves_without_a_copy_and_unload_writes_only_an_owed_save()
     {
@@ -191,6 +216,107 @@ public class GearBindingReviewFixTests
         var r = Assert.Single(d.Released);
         Assert.Equal((Shorts, "active", "gave-up"), (r.Key, r.From, r.Result));
         Assert.False(c.R.Engine.ReleaseOwed);
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-gear-bindings-10")]
+    [Trait("Plan", "EDGE-gear-bindings-13")]
+    public void Toggle_coming_on_reports_baseline()
+    {
+        var t = new TickRig();
+        t.Host.Wear(Shorts);
+        t.Trigger();
+        t.Settle();
+        Assert.Equal("applied", t.R.Engine.LastDecision?.Outcome);
+        t.Host.FeatureOn = false;
+        t.Step();
+        Assert.Equal("skipped-off", t.R.Engine.LastDecision?.Outcome);
+        t.Host.FeatureOn = true;
+        t.Settle();
+        Assert.Equal("baseline", t.R.Engine.LastDecision?.Outcome);
+        Assert.Null(t.R.Engine.ActiveFor(Shorts));   // the toggle's edge absorbs, never applies
+    }
+
+    // ── Discovery unreadable in the engine's own operations (re-review F1, N4) ──
+
+    [Fact]
+    [Trait("Plan", "EDGE-gear-bindings-16")]
+    public void Unreadable_discovery_makes_apply_and_update_write_nothing()
+    {
+        var r = new GearRig().WithM();
+        r.Bind(Shorts, Mod("M", true, 5, ("G1", ["b"])));
+        r.On(Shorts);
+        var ledger = r.Engine.Ledger.ToDictionary(kv => kv.Key, kv => kv.Value);
+        int writes = r.Port.Writes.Count;
+
+        r.Port.ProteusUnreadable = true;
+        Assert.False(r.Engine.ApplyNow(Shorts));
+        Assert.False(r.Engine.Recapture(Shorts, r.Engine.Store.Find(Shorts)!));
+        Assert.False(r.Engine.ApplyPlan(new GearPlan([], [Boots], false)));
+        Assert.Equal(writes, r.Port.Writes.Count);
+        Assert.Equal(ledger, r.Engine.Ledger.ToDictionary(kv => kv.Key, kv => kv.Value));
+        Assert.DoesNotContain(r.Lines(), l => l.Contains("isn't installed"));
+        Assert.Contains(r.Lines("Warning"), l => l.Contains("binding is saved and takes effect at its next equip"));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-gear-bindings-16")]
+    public void Incomplete_discovery_blocks_apply_only_for_a_piece_that_owns_mods()
+    {
+        // Owns M: an incomplete answer could leave M out and put it back while worn.
+        var r = new GearRig().WithM();
+        r.Bind(Shorts, Mod("M", true, 5, ("G1", ["b"])));
+        r.On(Shorts);
+        int writes = r.Port.Writes.Count;
+        r.Port.ProteusIncomplete = true;
+        Assert.False(r.Engine.ApplyNow(Shorts));
+        Assert.Equal(writes, r.Port.Writes.Count);
+        Assert.True(r.Engine.Ledger.ContainsKey("M"));
+
+        // Owns nothing yet: an incomplete answer is good enough (one bad sidecar doesn't block gear bindings).
+        var u = new GearRig().WithM();
+        u.Bind(Shorts, Mod("M", true, 5, ("G1", ["b"])));
+        u.Port.ProteusIncomplete = true;
+        Assert.True(u.Engine.ApplyNow(Shorts));
+        Assert.True(u.Engine.Ledger.ContainsKey("M"));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-gear-bindings-52")]
+    public void Release_work_with_unreadable_discovery_keeps_all_its_work()
+    {
+        var c = new TickRig();
+        c.Host.Wear(Shorts);
+        c.Trigger();
+        c.Settle();
+        // The shorts came off (their mods are owed a put-back) and a session piece waits to be re-published.
+        c.R.Engine.QuiescedKeys.Add(Boots);
+        c.R.Port.ProteusUnreadable = true;
+        int writes = c.R.Port.Writes.Count;
+        var report = c.R.Engine.SettleRelease(new Dictionary<string, ulong> { ["Legs"] = 0, ["Feet"] = Boots.ItemId },
+            designActive: false);
+        Assert.True(report.NeedsPenumbra);
+        Assert.Equal(writes, c.R.Port.Writes.Count);
+        Assert.NotNull(c.R.Engine.ActiveFor(Shorts));
+        Assert.Contains(Boots, c.R.Engine.QuiescedKeys);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-gear-bindings-26")]
+    [Trait("Plan", "EDGE-gear-bindings-16")]
+    public void Service_wiring_unload_flushes_only_and_discovery_answer_is_used()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root != null && !File.Exists(Path.Combine(root.FullName, "proteus.slnx"))) root = root.Parent;
+        var svc = File.ReadAllText(Path.Combine(root!.FullName, "Proteus", "Services", "GearBindingService.cs")).Replace("\r\n", "\n");
+        int d = svc.IndexOf("public void Dispose()", StringComparison.Ordinal);
+        var dispose = svc[d..svc.IndexOf("\n    }\n", d, StringComparison.Ordinal)];
+        Assert.Contains("file.FlushPending();", dispose);
+        Assert.DoesNotContain("SaveNow", dispose);
+
+        Assert.Contains("var all = s.discovery.DiscoverAll(out bool complete);", svc);
+        Assert.Contains("return ProteusModsAnswer(all.Select(e => e.ModDirectory).ToList(), complete, strict);", svc);
+        Assert.Null(GearBindingService.ProteusModsAnswer(["M"], complete: false, strict: true));
     }
 
     // ── The first baseline's give-up (NEEDS_DECISION 11) ────────────────────────

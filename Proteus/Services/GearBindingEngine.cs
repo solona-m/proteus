@@ -42,8 +42,12 @@ public interface IGearBindingPort
     /// <summary>Whether a temporary setting (another plugin's) hides the permanent one. Never cleared by gear bindings.</summary>
     bool HeldTemporarily(Guid collection, string mod);
 
-    /// <summary>The discovered Proteus mods' directories, or null when discovery has nothing yet.</summary>
-    IReadOnlyList<string>? ProteusMods();
+    /// <summary>
+    /// The discovered Proteus mods' directories, or null when discovery has nothing yet. With <paramref name="strict"/>, also
+    /// null when Penumbra didn't answer every question: an operation on a piece that already owns mods must not read a mod
+    /// left out of an incomplete answer as uninstalled, or it would put that mod back while the piece is worn.
+    /// </summary>
+    IReadOnlyList<string>? ProteusMods(bool strict = false);
 
     /// <summary>The Proteus mods outside <paramref name="bound"/> that ship their own Penumbra content (never switched off).</summary>
     IReadOnlyCollection<string> ContentPublishing(IReadOnlyCollection<string> bound);
@@ -174,6 +178,21 @@ public sealed class GearBindingEngine
         ClearHarnessState("gave-up");
     }
 
+    /// <summary>The piece owns at least one ledger entry (a put-back is riding on it).</summary>
+    private bool Owns(GearKey key) => ledger.Values.Any(e => e.Owner == key);
+
+    /// <summary>
+    /// Debug builds check invariant (L) after each operation and log a break (never <c>Debug.Assert</c>: with no debugger
+    /// attached that ends the game process). Compiled out of Release builds.
+    /// </summary>
+    [System.Diagnostics.Conditional("DEBUG")]
+    private void CheckInvariant(string after)
+    {
+        var bad = InvariantViolations();
+        if (bad.Count > 0)
+            log.Error("[Proteus] gear-binding: ledger invariant broken after {0}: {1}", after, string.Join("; ", bad));
+    }
+
     public bool HasSnapshot => snapshot != null;
     public int SnapshotLedgerCount => snapshot?.Ledger.Count ?? 0;
 
@@ -238,8 +257,7 @@ public sealed class GearBindingEngine
         bool bagChanged = SyncBag(actor, force);
         VerifyPriorities(mu);
         LastDecision = mu.Decision;
-        System.Diagnostics.Debug.Assert(InvariantViolations().Count == 0,
-            "gear-binding ledger invariant (L) broken: " + string.Join("; ", InvariantViolations()));
+        CheckInvariant(reason);
         if (mu.Wrote || bagChanged) port.Recomposite($"gear-binding:{reason}");
     }
 
@@ -640,7 +658,8 @@ public sealed class GearBindingEngine
         using var suppress = port.SuppressModSettingEvents();
         var mu = Begin();
         if (!Load(mu)) return false;
-        var proteus = port.ProteusMods() ?? [];
+        // Unreadable discovery is "not yet", never "nothing installed" (that would apply with no claims).
+        if (port.ProteusMods() is not { } proteus) return false;
         mu.Decision.Outcome = outcome;
 
         foreach (var key in plan.PutBack)
@@ -690,7 +709,8 @@ public sealed class GearBindingEngine
         using var suppress = port.SuppressModSettingEvents();
         var mu = Begin();
         if (!Load(mu)) return false;
-        var proteus = port.ProteusMods() ?? [];
+        // A piece that owns mods would put back any mod missing from the answer: it needs a complete one.
+        if (port.ProteusMods(strict: Owns(key)) is not { } proteus) return false;
         mu.Decision.Outcome = "applied";
         mu.Decision.Slots.Add(key.Slot);
 
@@ -734,7 +754,8 @@ public sealed class GearBindingEngine
 
         using var suppress = port.SuppressModSettingEvents();
         var mu = Begin();
-        if (!Load(mu))
+        var proteus = Load(mu) ? port.ProteusMods(strict: Owns(key)) : null;
+        if (proteus == null)
         {
             // The binding is still saved; the worn piece keeps its old application until its next equip or Apply.
             ReplaceStored(newBinding);
@@ -742,7 +763,6 @@ public sealed class GearBindingEngine
                 Describe(key));
             return false;
         }
-        var proteus = port.ProteusMods() ?? [];
         mu.Decision.Outcome = "applied";
         mu.Decision.Slots.Add(key.Slot);
 
@@ -792,6 +812,7 @@ public sealed class GearBindingEngine
         storeChanged?.Invoke();
         DropApplication(key);
         if (SyncBag(null, null)) port.Recomposite("gear-binding:unbind");
+        CheckInvariant("unbind");
     }
 
     private void DropApplication(GearKey key)
@@ -821,6 +842,7 @@ public sealed class GearBindingEngine
             RekeyApps(snapshot.Active);
             ModMoveMigration.RekeyKey(snapshot.Ledger, oldDir, newDir);
         }
+        CheckInvariant("mod move");
     }
 
     /// <summary>
@@ -843,6 +865,7 @@ public sealed class GearBindingEngine
                 active.Count, ledger.Count);
         Clear();
         ClearHarnessState("design took over");
+        CheckInvariant("design takeover");
     }
 
     /// <summary>
@@ -857,6 +880,7 @@ public sealed class GearBindingEngine
                 string.Join(", ", ledger.Values.Select(e => e.Owner).Distinct().Select(Describe)));
         if (Clear()) port.Recomposite($"gear-binding:{reason}");
         if (reason != "off") ClearHarnessState(reason);
+        CheckInvariant(reason);
     }
 
     /// <summary>Forget the applications, records and overrides; true when overrides were published.</summary>
@@ -888,6 +912,7 @@ public sealed class GearBindingEngine
             });
         }
         if (SyncBag(null, null)) port.Recomposite("gear-binding:republish");
+        CheckInvariant("republish");
         return keys;
     }
 
@@ -943,6 +968,7 @@ public sealed class GearBindingEngine
         ReleaseOwed = true;
         log.Information("[Proteus] gear-binding: harness put-back rolled gear bindings back ({0} kept, {1} forgotten)",
             active.Count, forgotten.Count);
+        CheckInvariant("harness quiesce");
         return new QuiesceResult(forgotten.Count, active.Count, true);
     }
 
@@ -956,6 +982,9 @@ public sealed class GearBindingEngine
 
         var released = new List<GearReleased>();
         var gone = active.Where(a => !IsWorn(a.Key)).ToList();
+        // Read before any write, so an unreadable discovery keeps all the work for the retry.
+        IReadOnlyList<string>? proteus = QuiescedKeys.Count > 0 ? port.ProteusMods() : [];
+        if (proteus == null) return new ReleaseReport(true, []);
         Mutation? mu = null;
         if (gone.Count > 0)
         {
@@ -972,7 +1001,6 @@ public sealed class GearBindingEngine
                 foreach (var a in gone) released.Add(new GearReleased(a.Key, "active", "put-back"));
             }
 
-            var proteus = QuiescedKeys.Count > 0 ? port.ProteusMods() ?? [] : [];
             foreach (var key in QuiescedKeys.OrderBy(k => GearBindingPlanner.SlotRank(k.Slot)))
             {
                 if (!IsWorn(key) || ActiveFor(key) != null) continue;
@@ -995,8 +1023,7 @@ public sealed class GearBindingEngine
             bool bagChanged = SyncBag(null, null);
             if (mu != null) VerifyPriorities(mu);
             LastDecision = decision;
-            System.Diagnostics.Debug.Assert(InvariantViolations().Count == 0,
-                "gear-binding ledger invariant (L) broken: " + string.Join("; ", InvariantViolations()));
+            CheckInvariant("release");
             if ((mu?.Wrote ?? false) || bagChanged) port.Recomposite("gear-binding:release");
         }
 

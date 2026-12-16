@@ -253,13 +253,13 @@ public sealed partial class GearBindingService : IDisposable, IGearTickHost
             => s.penumbra.GetCollectionModSettings(collection, ignoreTemporary: false) is { } all
                && all.TryGetValue(mod, out var m) && m.Temporary;
 
-        public IReadOnlyList<string>? ProteusMods()
+        public IReadOnlyList<string>? ProteusMods(bool strict = false)
         {
             var all = s.discovery.DiscoverAll(out bool complete);
             // Nothing found AND Penumbra didn't answer (its mod list failed): "not yet", never "no Proteus mods installed",
             // or every bound mod would be logged missing and the piece applied with no claims. One unreadable sidecar
-            // among others doesn't hold gear bindings up.
-            return ProteusModsAnswer(all.Select(e => e.ModDirectory).ToList(), complete);
+            // among others doesn't hold gear bindings up, unless the caller is strict.
+            return ProteusModsAnswer(all.Select(e => e.ModDirectory).ToList(), complete, strict);
         }
 
         public IReadOnlyCollection<string> ContentPublishing(IReadOnlyCollection<string> bound)
@@ -289,8 +289,8 @@ public sealed partial class GearBindingService : IDisposable, IGearTickHost
     }
 
     /// <summary>Discovery's answer for the engine: null (unreadable, retry) when it found nothing and wasn't complete.</summary>
-    internal static IReadOnlyList<string>? ProteusModsAnswer(IReadOnlyList<string> dirs, bool complete)
-        => dirs.Count == 0 && !complete ? null : dirs;
+    internal static IReadOnlyList<string>? ProteusModsAnswer(IReadOnlyList<string> dirs, bool complete, bool strict = false)
+        => !complete && (strict || dirs.Count == 0) ? null : dirs;
 
     // Installed by the harness (GearBindingService.Harness.cs); always null in builds without it.
     private IGearWriteObserver? observer = null;

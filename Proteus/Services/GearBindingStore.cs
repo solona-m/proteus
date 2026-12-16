@@ -209,6 +209,9 @@ public sealed class GearBindingFile
     private string? pendingJson;
     private bool keepRefused;   // the loaded file was refused: copy it aside before the first write
 
+    /// <summary>Names the kept copy of a refused file (tests pin it).</summary>
+    internal Func<DateTime> Clock { get; set; } = () => DateTime.UtcNow;
+
     public GearBindingFile(string path, IPluginLog? log)
     {
         this.path = path;
@@ -236,7 +239,7 @@ public sealed class GearBindingFile
         Task.Run(Flush);
     }
 
-    /// <summary>Serialize and write now (tests, and the last save on dispose).</summary>
+    /// <summary>Serialize and write now (tests; dispose only flushes a save still owed).</summary>
     public void SaveNow(GearBindingStore store)
     {
         Interlocked.Exchange(ref pendingJson, store.Serialize());
@@ -256,7 +259,7 @@ public sealed class GearBindingFile
                 {
                     if (File.Exists(path))
                     {
-                        string kept = path + $".refused-{DateTime.UtcNow:yyyyMMdd-HHmmss}.bak";
+                        string kept = path + $".refused-{Clock():yyyyMMdd-HHmmss}.bak";
                         File.Copy(path, kept, overwrite: false);
                         log?.Warning("[Proteus] gear bindings: kept the file this build could not read as {0}", System.IO.Path.GetFileName(kept));
                     }
@@ -264,7 +267,9 @@ public sealed class GearBindingFile
                 }
                 catch (Exception ex)
                 {
-                    log?.Warning(ex, "[Proteus] gear bindings: could not keep the unreadable file; not saving over it.");
+                    // Not lost: the save stays owed (unless a newer one took its place), so the next flush or unload retries.
+                    Interlocked.CompareExchange(ref pendingJson, json, null);
+                    log?.Warning(ex, "[Proteus] gear bindings: could not keep the unreadable file; not saving over it yet.");
                     return;
                 }
             }
