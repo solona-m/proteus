@@ -190,6 +190,34 @@ public class SecondSkinWriterMatcapTests
     }
 
     [Fact]
+    public void Tie_RowEqualsSeeThrough_Kept_OneMoreSeeThrough_Dropped() // [AC-overlay-row-matcap-4]
+    {
+        const int s = 16;
+        var grid = Grid(1, 0.25f, 0.75f, 0.25f, 0.75f);
+        // The triangle's own judged texels (grown by one) that lie in the island: half row, half see-through.
+        var first = Build(grid, Where(s, (_, _) => true), new BitMask(s));
+        var tri = Triangles(first.Model, Main)[0];
+        var island = Island(first.Model, s);
+        var judged = new List<int>();
+        SecondSkinWriter.ForEachTouched((tri.A.X, tri.A.Y), (tri.B.X, tri.B.Y), (tri.C.X, tri.C.Y), s, 1.0,
+                                        i => { if (island[i]) judged.Add(i); });
+        judged = judged.Distinct().OrderBy(i => i).ToList();
+        int k = judged.Count / 2;
+        Assert.True(k > 0);
+        BitMask Masks(int nSee, out BitMask see)
+        {
+            var row = new BitMask(s); see = new BitMask(s);
+            for (int j = 0; j < 2 * k; j++) { if (j < nSee) see[judged[j]] = true; else row[judged[j]] = true; }
+            return row;
+        }
+        var rowTie = Masks(k, out var seeTie);
+        Assert.Equal(Count(tri, rowTie), Count(tri, seeTie));
+        Assert.Contains(Key(tri), Triangles(Build(grid, rowTie, seeTie).Model, Comp).Select(Key));
+        var rowLess = Masks(k + 1, out var seeMore);
+        Assert.DoesNotContain(Key(tri), Triangles(Build(grid, rowLess, seeMore).Model, Comp).Select(Key));
+    }
+
+    [Fact]
     public void Footprint_DeniesRejectedRowTriangles() // [AC-overlay-row-matcap-4]
     {
         const int s = 64;
@@ -209,7 +237,7 @@ public class SecondSkinWriterMatcapTests
     [Theory]
     [InlineData(64)]
     [InlineData(256)]
-    public void Invariant_NoInIslandSeeThroughNearKeptTriangle_AtSheetResolution(int s) // [AC-overlay-row-matcap-4]
+    public void Invariant_KeptTrianglesHaveARowMajority_AtSheetResolution(int s) // [AC-overlay-row-matcap-4]
     {
         var rng = new Random(7);
         var see = Where(s, (_, _) => rng.NextDouble() < 0.01);

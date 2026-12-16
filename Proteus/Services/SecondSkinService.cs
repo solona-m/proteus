@@ -1588,6 +1588,14 @@ public sealed partial class SecondSkinService
     internal static byte[] ToeGateRegion(byte[] mask, bool sourceUniform, byte[]? toeRegion)
         => sourceUniform && toeRegion != null ? toeRegion : mask;
 
+    /// <summary>
+    /// Where a row matcap must keep off for a placed cap: the gate's region, except a uniform map whose UV has no toe region
+    /// (the gate fell back to the map itself), which says nothing about where the toes are — null then, rather than the whole
+    /// sheet. The cap's own geometry is denied to the cut either way (CapDrawn, cap plans, CapReached).
+    /// </summary>
+    internal static byte[]? MatcapToeWhere(byte[] mask, bool uniform, byte[] region)
+        => uniform && ReferenceEquals(region, mask) ? null : region;
+
     /// <summary>How much of <paramref name="region"/> (texels ≥ 128, at ToeCapSize²) the shell's coverage paints.</summary>
     internal static float ToeShare(byte[] region, byte[] alpha, int texSize)
     {
@@ -1656,7 +1664,7 @@ public sealed partial class SecondSkinService
         if (OutcomeChanged(toeGateByLayer, capLogGate, key, $"placed:{share:P0}"))
             log.Information("[Proteus] second skin: toe cap at strength {0:0.##}, shell covers {1:P0} of {2}",
                 d.ToeCapStrength ?? 1f, share, overToes ? "the toes" : "the toe cap map");
-        where = region;
+        where = MatcapToeWhere(mask, uniform, region);
         return mask;
     }
 

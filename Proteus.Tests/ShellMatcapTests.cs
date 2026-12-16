@@ -250,7 +250,23 @@ public class ShellMatcapTests
         var svc = System.IO.File.ReadAllText(Src("Services/SecondSkinService.cs"));
         int at = svc.IndexOf("private byte[]? ToeCapFor(", StringComparison.Ordinal);
         var body = svc[at..svc.IndexOf("/// A REINFORCED TOE", at, StringComparison.Ordinal)];
-        Assert.Contains("where = region;", body);
+        Assert.Contains("where = MatcapToeWhere(mask, uniform, region);", body);
+    }
+
+    [Fact]
+    public void MatcapToeWhere_UniformWithoutToeRegion_NoRegion_RowKept() // [EDGE-overlay-row-matcap-42]
+    {
+        var uniform = Enumerable.Repeat((byte)187, 16).ToArray();
+        var toes = new byte[16]; toes[12] = 255;
+        var authored = new byte[16]; authored[3] = 200;
+        // No toe region in this UV: the gate fell back to the map itself; the matcap gets no region, not the whole sheet.
+        var gateNone = SecondSkinService.ToeGateRegion(uniform, sourceUniform: true, null);
+        Assert.Null(SecondSkinService.MatcapToeWhere(uniform, true, gateNone));
+        var alpha = Enumerable.Repeat((byte)255, 64).ToArray();
+        Assert.Equal(64, ShellMatcap.Masks(alpha, null, 8, 16, true, null, 0).RowTexels);
+        // With one: the toes. An authored map: the map itself.
+        Assert.Same(toes, SecondSkinService.MatcapToeWhere(uniform, true, SecondSkinService.ToeGateRegion(uniform, true, toes)));
+        Assert.Same(authored, SecondSkinService.MatcapToeWhere(authored, false, SecondSkinService.ToeGateRegion(authored, false, toes)));
     }
 
     private static string Src(string relative, [System.Runtime.CompilerServices.CallerFilePath] string here = "")

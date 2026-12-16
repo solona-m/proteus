@@ -9,9 +9,10 @@ namespace Proteus.Services;
 /// Row-matcap companions (plan overlay-row-matcap D4, D16, D20). A companion layer (<see cref="SecondSkinLayer.MatcapFor"/>)
 /// lies one layer beneath an overlay shell on the game's matcap shader. It is emitted AFTER that shell, from the shell's own
 /// kept triangles, so it shares every decision the shell made (coverage, the toe cap's cut and drop, join flaps, hidden
-/// submeshes) — the toe cap's plan is the very one the shell used. Of those triangles it keeps only the ones the no-bleed
-/// rule allows: touching a row texel and no see-through texel inside the shell's UV islands, judged at the sheet's own
-/// resolution on the triangle grown by one texel. The footprint it reports says where the shell may be cut open.
+/// submeshes) — the toe cap's plan is the very one the shell used. Of those triangles it keeps only the ones the majority
+/// rule allows: touching at least as many row texels as see-through texels inside the shell's UV islands, and no toe texel,
+/// judged at the sheet's own resolution on the triangle grown by one texel. Where a kept triangle's art is see-through the
+/// matcap shows there; the cut never opens such a texel. The footprint it reports says where the shell may be cut open.
 /// </summary>
 public static partial class SecondSkinWriter
 {
@@ -123,7 +124,7 @@ public static partial class SecondSkinWriter
         }
 
         /// <summary>
-        /// The no-bleed rule (D4) over one shell's record: which plain triangles the companion keeps, per mesh, as
+        /// The majority rule (D4, loosened by the owner) over one shell's record: which plain triangles the companion keeps, per mesh, as
         /// (submesh &lt;&lt; 32 | ordinal); and the footprint (D4 d).
         /// </summary>
         private static MatcapFootprint JudgeCompanion(MatcapMainRecord rec, BitMask row, BitMask see, BitMask? toe,
