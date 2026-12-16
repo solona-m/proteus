@@ -216,6 +216,46 @@ public class ShellMatcapTests
         Assert.Equal(0, ShellMatcap.Masks(alpha, null, 4, 3, true).RowTexels);
     }
 
+    /// <summary>
+    /// A uniform toe-cap map (the Stockings' flat "Toe Cap.png") only says a cap is wanted: non-zero everywhere, so handed to
+    /// the masks raw it ruled out every texel and the row came out empty in game. The masks get where the cap lies instead
+    /// (<see cref="SecondSkinService.ToeGateRegion"/>): the toes, for a uniform map.
+    /// </summary>
+    [Fact]
+    public void Masks_UniformToeCap_OnlyTheToesLeaveTheRow() // [EDGE-overlay-row-matcap-42]
+    {
+        const int s = 8, cap = 4;
+        var alpha = Enumerable.Repeat((byte)255, s * s).ToArray();
+        var uniform = Enumerable.Repeat((byte)187, cap * cap).ToArray();
+        Assert.True(SecondSkinService.IsUniformCap(uniform));
+        // The raw map is what broke: every texel counted as toe.
+        Assert.Equal(0, ShellMatcap.Masks(alpha, null, s, 16, true, uniform, cap).RowTexels);
+
+        var toes = new byte[cap * cap];
+        toes[cap * (cap - 1)] = 255;                     // one cap texel: the sheet's bottom-left 2×2
+        var where = SecondSkinService.ToeGateRegion(uniform, sourceUniform: true, toes);
+        var (row, _, toe, n) = ShellMatcap.Masks(alpha, null, s, 16, true, where, cap);
+        Assert.Equal(s * s - 4, n);
+        Assert.False(row[(s - 1) * s]);
+        Assert.True(toe![(s - 1) * s]);
+        Assert.True(row[0]);
+    }
+
+    [Fact]
+    public void Masks_ToeCapWiring_GetsWhereTheCapLies() // [EDGE-overlay-row-matcap-42]
+    {
+        var bake = System.IO.File.ReadAllText(Src("Services/SecondSkinService.ShellTextureBake.cs"));
+        Assert.Contains("deferredNormal.MatcapToeCap = capWhere;", bake);
+        Assert.DoesNotContain("deferredNormal.MatcapToeCap = toeCap;", bake);
+        var svc = System.IO.File.ReadAllText(Src("Services/SecondSkinService.cs"));
+        int at = svc.IndexOf("private byte[]? ToeCapFor(", StringComparison.Ordinal);
+        var body = svc[at..svc.IndexOf("/// A REINFORCED TOE", at, StringComparison.Ordinal)];
+        Assert.Contains("where = region;", body);
+    }
+
+    private static string Src(string relative, [System.Runtime.CompilerServices.CallerFilePath] string here = "")
+        => System.IO.Path.Combine(System.IO.Path.GetDirectoryName(here)!, "..", "Proteus", relative);
+
     [Fact]
     public void Masks_RowAbsent_ZeroRowTexels() // [EDGE-overlay-row-matcap-2]
     {

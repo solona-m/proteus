@@ -1616,9 +1616,14 @@ public sealed partial class SecondSkinService
     /// <param name="sharedUniform">The shared map is uniform in its own file (the built-in cap, a flat map).</param>
     /// <param name="toeRegion">Where the toes are in this UV (<see cref="SecondSkinWriter.ToeRegionMask"/>), or null;
     /// asked only for a uniform map.</param>
+    /// <param name="where">Where the cap lies in this UV: <see cref="ToeGateRegion"/> (the toes for a uniform map, which says
+    /// only that a cap is wanted; the map itself when authored). Null when no cap is returned. A row matcap keeps its
+    /// companion off this region; the raw uniform map would rule out the whole sheet.</param>
     private byte[]? ToeCapFor(OverlayDescriptor d, OverlayEntry entry, string? srcType, string? dstType,
-                              byte[]? shared, byte[]? alpha, int texSize, bool sharedUniform, Func<byte[]?> toeRegion)
+                              byte[]? shared, byte[]? alpha, int texSize, bool sharedUniform, Func<byte[]?> toeRegion,
+                              out byte[]? where)
     {
+        where = null;
         if ((d.ToeCapStrength ?? 1f) <= 0f) return null;
 
         bool uniform = sharedUniform;
@@ -1651,6 +1656,7 @@ public sealed partial class SecondSkinService
         if (OutcomeChanged(toeGateByLayer, capLogGate, key, $"placed:{share:P0}"))
             log.Information("[Proteus] second skin: toe cap at strength {0:0.##}, shell covers {1:P0} of {2}",
                 d.ToeCapStrength ?? 1f, share, overToes ? "the toes" : "the toe cap map");
+        where = region;
         return mask;
     }
 
