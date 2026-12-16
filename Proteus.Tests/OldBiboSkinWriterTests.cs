@@ -188,6 +188,7 @@ public partial class OldBiboSkinWriterTests : IDisposable
         Assert.Equal(OldBiboSkinWriter.Undone.Forgotten, OldBiboSkinWriter.RevertOrForget(root, ModelRel, true, out _));
         Assert.Equal(update, File.ReadAllBytes(file));
         Assert.False(File.Exists(BackupPath));
+        Assert.False(Directory.Exists(Path.Combine(root, "Proteus", OldBiboSkinWriter.BackupSubdir)), "no empty backup folders left");
     }
 
     [Fact] // [EDGE-old-bibo-skin-7]
@@ -198,6 +199,7 @@ public partial class OldBiboSkinWriterTests : IDisposable
         Assert.Equal(OldBiboSkinWriter.Standing.AuthorUpdate, OldBiboSkinWriter.Reconcile(root, ModelRel, Hash));
         Assert.Null(OldBiboSkinWriter.ReadRecord(root)?.Find(ModelRel));
         Assert.False(File.Exists(BackupPath));
+        Assert.False(Directory.Exists(Path.Combine(root, "Proteus", OldBiboSkinWriter.BackupSubdir)), "no empty backup folders left");
         // Planned afresh: the writer takes the new file as its original.
         Assert.Equal(OldBiboSkinWriter.Applied.Written, Apply());
         Assert.Equal(OldBiboSkinWriter.Sha256(Gen3Garment()), OldBiboSkinWriter.ReadRecord(root)!.Find(ModelRel)!.Original);

@@ -250,13 +250,14 @@ internal static class OldBiboSkinWriter
     /// leaves the mod's folders as it found them.</summary>
     private static void PruneBackupFolders(string backup)
     {
+        if (string.IsNullOrEmpty(backup)) return;   // TryBackup refused: there is no backup folder to tidy
         var top = Path.DirectorySeparatorChar + SidecarDiscoveryService.SidecarSubdir + Path.DirectorySeparatorChar + BackupSubdir;
-        var full = Path.GetFullPath(backup);
-        int at = full.IndexOf(top + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
-        if (at < 0) return;
-        var stop = full[..(at + 1 + SidecarDiscoveryService.SidecarSubdir.Length)];   // <mod>/Proteus
         try
         {
+            var full = Path.GetFullPath(backup);
+            int at = full.IndexOf(top + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+            if (at < 0) return;
+            var stop = full[..(at + 1 + SidecarDiscoveryService.SidecarSubdir.Length)];   // <mod>/Proteus
             for (var dir = Path.GetDirectoryName(full); dir != null && dir.Length >= stop.Length; dir = Path.GetDirectoryName(dir))
             {
                 var info = new DirectoryInfo(dir);
@@ -265,7 +266,7 @@ internal static class OldBiboSkinWriter
                 if (dir.Length == stop.Length) return;
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
     }
 
     /// <summary>
@@ -430,7 +431,7 @@ internal static class OldBiboSkinWriter
             record.Files.Remove(entry);
             WriteRecord(modRoot, record);
             ModelBackupOrder.ForgetUndone(modRoot, BackupSubdir);
-            if (backup != null) PruneBackupFolders(backup);
+            PruneBackupFolders(backup);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return Standing.LaterEdit; }
         return Standing.AuthorUpdate;
