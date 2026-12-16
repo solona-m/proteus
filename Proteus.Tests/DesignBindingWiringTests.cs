@@ -119,7 +119,7 @@ public class DesignBindingWiringTests
         Assert.Contains("UnboundContentMods(b, allMods, stripImported)", proteusOnly);
         Assert.Contains("if (boundDirs.Contains(e.ModDirectory) || held.Contains(e.ModDirectory)) continue;", proteusOnly);
         Assert.Contains("if (stripImported && e.Metadata.HasContent) continue;",
-            Method(src, "private static HashSet<string> UnboundContentMods(HashSet<string> bound"));
+            Method(src, "internal static HashSet<string> UnboundContentMods(HashSet<string> bound"));
     }
 
     [Fact]
