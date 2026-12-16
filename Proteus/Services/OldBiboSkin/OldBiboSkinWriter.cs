@@ -242,6 +242,30 @@ internal static class OldBiboSkinWriter
     private static void TryDelete(string path)
     {
         try { if (File.Exists(path)) File.Delete(path); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        PruneBackupFolders(path);
+    }
+
+    /// <summary>Remove the folders a deleted backup leaves empty, from its own folder up to <c>biboskin-backup</c> and
+    /// the mod's <c>Proteus</c> folder (only when nothing else is in it), never above it and never through a link: Undo
+    /// leaves the mod's folders as it found them.</summary>
+    private static void PruneBackupFolders(string backup)
+    {
+        var top = Path.DirectorySeparatorChar + SidecarDiscoveryService.SidecarSubdir + Path.DirectorySeparatorChar + BackupSubdir;
+        var full = Path.GetFullPath(backup);
+        int at = full.IndexOf(top + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        if (at < 0) return;
+        var stop = full[..(at + 1 + SidecarDiscoveryService.SidecarSubdir.Length)];   // <mod>/Proteus
+        try
+        {
+            for (var dir = Path.GetDirectoryName(full); dir != null && dir.Length >= stop.Length; dir = Path.GetDirectoryName(dir))
+            {
+                var info = new DirectoryInfo(dir);
+                if (!info.Exists || info.LinkTarget != null || info.EnumerateFileSystemInfos().Any()) return;
+                info.Delete();
+                if (dir.Length == stop.Length) return;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>
@@ -352,6 +376,7 @@ internal static class OldBiboSkinWriter
                 if (decline) AddDecline(record, rel);
                 WriteRecord(modRoot, record);
                 ModelBackupOrder.ForgetUndone(modRoot, BackupSubdir);
+                PruneBackupFolders(backup);
                 return Undone.Forgotten;
             }
             if (!File.Exists(backup))
@@ -366,6 +391,7 @@ internal static class OldBiboSkinWriter
             if (decline) AddDecline(record, rel);
             WriteRecord(modRoot, record);
             ModelBackupOrder.ForgetUndone(modRoot, BackupSubdir);
+            PruneBackupFolders(backup);   // last: the record and stamps may have left the Proteus folder empty too
             return Undone.Restored;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -404,6 +430,7 @@ internal static class OldBiboSkinWriter
             record.Files.Remove(entry);
             WriteRecord(modRoot, record);
             ModelBackupOrder.ForgetUndone(modRoot, BackupSubdir);
+            if (backup != null) PruneBackupFolders(backup);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return Standing.LaterEdit; }
         return Standing.AuthorUpdate;

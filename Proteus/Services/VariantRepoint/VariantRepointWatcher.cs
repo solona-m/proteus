@@ -683,8 +683,10 @@ public sealed class VariantRepointWatcher : IDisposable
                 Announce(files, names.TryGetValue(dir, out var name) ? name : dir, Strings.Settings.OldBiboSkinChatFmt);
         }
         bool redraw = RedrawAfter(kind, config.AutoRedraw, true);
-        if (redraw) compositor.RedrawForChangedModel(kind is RunKind.OldBiboFixNow or RunKind.OldBiboUndoWorn
-                                                         ? "old Bibo skin" : "gear variants");
+        // Named after what changed the models: an automatic walk where only the old Bibo stage wrote is its redraw.
+        bool biboOnly = kind is RunKind.OldBiboFixNow or RunKind.OldBiboUndoWorn
+                        || (biboCounts is { Count: > 0 } && (counts == null || counts.Count == 0));
+        if (redraw) compositor.RedrawForChangedModel(biboOnly ? "old Bibo skin" : "gear variants");
         return (reloaded, redraw);
     }
 

@@ -105,9 +105,20 @@ public partial class OldBiboSkinWriterTests : IDisposable
         Assert.Equal(OldBiboSkinWriter.Undone.Restored, OldBiboSkinWriter.RevertOrForget(root, ModelRel, decline: false, out _));
         Assert.Equal(original, File.ReadAllBytes(file));
         Assert.False(File.Exists(Path.Combine(root, "Proteus", OldBiboSkinWriter.RecordFile)), "no record left");
-        Assert.False(Directory.Exists(Path.Combine(root, "Proteus", OldBiboSkinWriter.BackupSubdir))
-                     && Directory.EnumerateFiles(Path.Combine(root, "Proteus", OldBiboSkinWriter.BackupSubdir), "*",
-                                                 SearchOption.AllDirectories).Any(), "no backup left");
+        Assert.False(Directory.Exists(Path.Combine(root, "Proteus", OldBiboSkinWriter.BackupSubdir)), "no empty backup folders left");
+        Assert.False(Directory.Exists(Path.Combine(root, "Proteus")), "the Proteus folder this fix made is gone with it");
+    }
+
+    [Fact] // [AC-old-bibo-skin-5]
+    public void Undo_keeps_the_Proteus_folder_when_something_else_is_in_it()
+    {
+        var other = Path.Combine(root, "Proteus", "metadata.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(other)!);
+        File.WriteAllText(other, "{}");
+        Apply();
+        Assert.Equal(OldBiboSkinWriter.Undone.Restored, OldBiboSkinWriter.RevertOrForget(root, ModelRel, decline: false, out _));
+        Assert.False(Directory.Exists(Path.Combine(root, "Proteus", OldBiboSkinWriter.BackupSubdir)));
+        Assert.True(File.Exists(other));
     }
 
     /// <summary>A later Proteus edit of the renamed file: a brush save, with its own backup and stamp.</summary>
