@@ -23,10 +23,6 @@ internal static class HarnessStudio
     /// <summary>The longest accessory name the route takes (the mod name and its folder are built from it).</summary>
     internal const int MaxAccessoryName = 128;
 
-    /// <summary>
-    /// A <c>studio-accessory</c> body: <c>parts</c> a non-empty array of distinct part labels, <c>name</c> an optional
-    /// string up to <see cref="MaxAccessoryName"/> characters. Fields outside those are refused by the router before this.
-    /// </summary>
     /// <summary>The longest switch name: the Studio's own Name box takes 64 characters.</summary>
     internal const int MaxSwitchName = 64;
 
@@ -73,6 +69,10 @@ internal static class HarnessStudio
          : unknownLabel != null ? new StudioRefusal(404, "unknown-part", $"no part {unknownLabel} in the open model")
          : null;
 
+    /// <summary>
+    /// A <c>studio-accessory</c> body: <c>parts</c> a non-empty array of distinct part labels, <c>name</c> an optional
+    /// string up to <see cref="MaxAccessoryName"/> characters. Fields outside those are refused by the router before this.
+    /// </summary>
     internal static (StudioAccessoryRequest? Request, string? Error) ParseAccessory(JsonElement body)
     {
         var labels = new List<string>();

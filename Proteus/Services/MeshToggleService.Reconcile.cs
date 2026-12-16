@@ -143,6 +143,10 @@ internal sealed partial class MeshToggleService
                         recordChanged |= AddUnhealed(item, rel);
                         retry.Add(rel);
                         break;
+                    case ClearResult.Malformed:
+                        // Refresh would not help: kept for a later pass (a reinstall may fix it), never said "in use".
+                        recordChanged |= AddUnhealed(item, rel);
+                        break;
                     case ClearResult.NoBackup:
                         // Without the pre-switch copy there is no telling Proteus's name from the author's: left alone.
                         recordChanged |= RemoveUnhealed(item, rel);
@@ -287,7 +291,9 @@ internal sealed partial class MeshToggleService
         return work;
     }
 
-    private enum ClearResult { Clean, Written, Unreadable, NoBackup }
+    /// <summary>What clearing one file did. <see cref="Unreadable"/>: in use now (read or write failed), retried by the
+    /// next pass. <see cref="Malformed"/>: not readable as a model; kept unhealed but never offered for a retry.</summary>
+    private enum ClearResult { Clean, Written, Unreadable, Malformed, NoBackup }
 
     /// <summary>
     /// Clear <paramref name="letters"/>' names from one file, except names its pre-switch backup already declared.
@@ -330,7 +336,7 @@ internal sealed partial class MeshToggleService
         catch (Exception ex)
         {
             Plugin.Log?.Warning("[Proteus] part switches: {0} could not be read as a model ({1})", rel, ex.Message);
-            return ClearResult.Unreadable;
+            return ClearResult.Malformed;
         }
 
         if (edited.AsSpan().SequenceEqual(bytes)) return ClearResult.Clean;

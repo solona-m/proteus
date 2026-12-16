@@ -603,9 +603,13 @@ internal sealed partial class MeshToggleService
                 // An item whose identity is known only ever touches a group of that name that edits it: a same-named
                 // group for another item (or one that is not Imc at all) is someone else's and is left alone. An item
                 // from an old record, whose identity is unknown, keeps the by-name behaviour.
+                // DeleteGroup removes every group of the name, so a second group of that name (any type, any case) means
+                // the group step is skipped rather than risk deleting someone else's.
                 if (i.SetId >= 0 && i.Slot.Length > 0
                     && !(ImcEntrySource.GroupNamed(modRoot, i.GroupName) is { } named
-                         && ImcEntrySource.Matches(named.Group, i.SetId, i.Slot)))
+                         && ImcEntrySource.Matches(named.Group, i.SetId, i.Slot)
+                         && ImcEntrySource.TryReadManifestImc(modRoot) is { } manifest
+                         && manifest.AllGroupNames.Count(n => string.Equals(n, i.GroupName, StringComparison.OrdinalIgnoreCase)) == 1))
                     continue;
                 if (i.AdoptedGroup is true && ImcEntrySource.GroupNamed(modRoot, i.GroupName) is { } theirs)
                 {

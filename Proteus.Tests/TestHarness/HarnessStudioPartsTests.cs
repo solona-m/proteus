@@ -341,6 +341,12 @@ public class HarnessStudioPartsTests : IDisposable
 
         var write = Body(src, "StudioSwitchOutcome IStudioHarness.WriteSwitch(");
         Assert.True(write.IndexOf("Commit();", StringComparison.Ordinal) < write.IndexOf("session.Record(", StringComparison.Ordinal));
+        // The user's own staged switches are put back after the harness's Write, refused or not.
+        int snap = write.IndexOf("var userStaged = pending.Select(", StringComparison.Ordinal);
+        int commit = write.IndexOf("Commit();", StringComparison.Ordinal);
+        int restore = write.IndexOf("pending.AddRange(userStaged);", StringComparison.Ordinal);
+        Assert.True(snap >= 0 && snap < commit && commit < restore);
+        Assert.Equal(1, write.Split("pending.AddRange(userStaged);").Length - 1);
 
         // After a reopen, the recorded edit counter is the one put-back compares: the panel is restored.
         var facts = new HarnessStudio.StudioFacts(new System.Collections.Generic.Dictionary<string, string?>(),

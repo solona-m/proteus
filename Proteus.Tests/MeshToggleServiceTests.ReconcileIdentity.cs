@@ -248,4 +248,70 @@ public partial class MeshToggleServiceTests
         finally { hold.Dispose(); }
         Assert.Equal(0u, PartsOf(mod).Parts[0].AttributeMask);
     }
+
+    [Fact]
+    [Trait("Plan", "AC-ghost-part-switches-13")]
+    [Trait("Plan", "EDGE-ghost-part-switches-50")]
+    public void Reconcile_renames_an_item_whose_name_a_users_non_imc_group_now_holds()
+    {
+        using var mod = OneSwitch();
+        DeleteGroupNamed(mod, OwnGroup);
+        AddGroup(mod, "{\"Type\":\"Single\",\"Name\":\"" + OwnGroup + "\",\"Options\":[{\"Name\":\"Mine\"}]}");
+        var theirs = GroupJson(mod, OwnGroup);
+
+        Assert.True(MeshToggleService.Reconcile(mod.Root).Changed);
+        Assert.Equal(OwnGroup + " 2", OnlyItem(mod).GroupName);
+
+        var fresh = PartsOf(mod);
+        var again = Write(mod, fresh, new MeshToggleService.Plan("Lace", [fresh.Parts[1]]));
+        Assert.True(again.Ok, again.Message);
+        Assert.Equal("Single", mod.Group(OwnGroup).GetProperty("Type").GetString());
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(theirs), JsonNode.Parse(GroupJson(mod, OwnGroup))));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-ghost-part-switches-13")]
+    public void A_name_taken_after_the_letter_retired_alone_makes_the_plan_rename()
+    {
+        using var mod = OneSwitch();
+        DeleteGroupNamed(mod, OwnGroup);
+        Assert.True(MeshToggleService.Reconcile(mod.Root).Changed);   // letter retired, nothing left to do
+        var item = OnlyItem(mod);
+        Assert.Empty(item.Toggles);
+        Assert.True(MeshToggleService.PlanReconcile(mod.Root).IsEmpty);
+
+        // Now a user group takes the item's name: the only reason left to run is that name.
+        AddGroup(mod, "{\"Type\":\"Multi\",\"Name\":\"" + item.GroupName + "\",\"Options\":[]}");
+        Assert.False(MeshToggleService.PlanReconcile(mod.Root).IsEmpty);
+        Assert.True(MeshToggleService.Reconcile(mod.Root).Changed);
+        Assert.NotEqual(item.GroupName, OnlyItem(mod).GroupName);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-ghost-part-switches-17")]
+    public void A_file_that_is_not_a_model_is_kept_unhealed_but_never_offered_for_a_retry()
+    {
+        using var mod = OneSwitch();
+        DeleteOption(mod, OwnGroup, "Bow");
+        File.WriteAllBytes(Path.Combine(mod.Root, ModelRel.Replace('/', Path.DirectorySeparatorChar)), [1, 2, 3, 4]);
+
+        var outcome = MeshToggleService.Reconcile(mod.Root, waitIfHeld: false);
+
+        Assert.Empty(outcome.Retry);
+        Assert.Equal(["Bow"], outcome.Dropped);
+        Assert.Contains(ModelRel, OnlyItem(mod).Unhealed!);
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-ghost-part-switches-13")]
+    [Trait("Plan", "EDGE-ghost-part-switches-54")]
+    public void Revert_leaves_the_groups_alone_when_another_group_shares_the_name()
+    {
+        using var mod = OneSwitch();
+        AddGroup(mod, "{\"Type\":\"Single\",\"Name\":\"" + OwnGroup.ToUpperInvariant() + "\",\"Options\":[{\"Name\":\"Mine\"}]}");
+
+        Assert.True(MeshToggleService.Revert(mod.Root).Ok);
+        Assert.Equal(0u, PartsOf(mod).Parts[0].AttributeMask);   // the model is restored as before
+        Assert.Equal("Single", mod.Group(OwnGroup.ToUpperInvariant()).GetProperty("Type").GetString());
+    }
 }
