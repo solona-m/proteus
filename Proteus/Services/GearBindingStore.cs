@@ -1,0 +1,240 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Threading;
+using System.Threading.Tasks;
+using Dalamud.Plugin.Services;
+
+namespace Proteus.Services;
+
+// ── Persisted model (gear_bindings.json) ────────────────────────────────────
+
+/// <summary>One worn piece: the Glamourer slot name and the item id in it. A dye change is not a different key.</summary>
+public readonly record struct GearKey(string Slot, ulong ItemId)
+{
+    public override string ToString() => $"{Slot}:{ItemId}";
+}
+
+/// <summary>The Proteus mods one gear piece brings along, captured when it was bound.</summary>
+public class GearBinding
+{
+    /// <summary>Glamourer's slot name (<c>Head</c>, <c>Body</c>, … <c>RFinger</c>, <c>LFinger</c>).</summary>
+    public string Slot { get; set; } = string.Empty;
+    public ulong ItemId { get; set; }
+
+    /// <summary>The item's name at capture, for the table when the game's sheet can't name it.</summary>
+    public string? ItemName { get; set; }
+
+    /// <summary>The item's model set at capture (<c>e####</c> / <c>a####</c>).</summary>
+    public int? ModelSet { get; set; }
+
+    public DateTime CapturedUtc { get; set; }
+
+    /// <summary>While the piece is worn, every other discovered Proteus mod is switched off as well.</summary>
+    public bool SwitchOffOthers { get; set; }
+
+    public List<ProteusModBinding> Mods { get; set; } = new();
+
+    /// <summary>A test-harness binding for this session only: never saved.</summary>
+    [JsonIgnore] public bool Session { get; set; }
+
+    [JsonIgnore] public GearKey Key => new(Slot, ItemId);
+}
+
+/// <summary>What <see cref="GearBindingStore.TryAddSession"/> did.</summary>
+public enum SessionAdd { Added, Replaced, StoredExists }
+
+/// <summary>
+/// The gear bindings, account-wide (like <c>design_bindings.json</c>). Session bindings live beside the saved ones and
+/// are filtered out before every save.
+/// </summary>
+public class GearBindingStore
+{
+    public const int CurrentVersion = 1;
+
+    /// <summary>Checked at load: a newer version loads empty rather than half-understood.</summary>
+    public int Version { get; set; } = CurrentVersion;
+
+    public List<GearBinding> Bindings { get; set; } = new();
+
+    // Unescaped encoder: item and option names are often non-ASCII (see ProteusJson).
+    internal static readonly JsonSerializerOptions JsonOpts =
+        new() { WriteIndented = true, PropertyNameCaseInsensitive = true, Encoder = ProteusJson.Encoder };
+
+    private readonly object gate = new();
+
+    // ── Reading ─────────────────────────────────────────────────────────────────
+
+    public IReadOnlyList<GearBinding> All { get { lock (gate) return Bindings.ToList(); } }
+
+    public GearBinding? Find(GearKey key)
+    {
+        lock (gate) return Bindings.FirstOrDefault(b => b.Key == key);
+    }
+
+    public bool Has(GearKey key) => Find(key) != null;
+
+    // ── Changing ────────────────────────────────────────────────────────────────
+
+    /// <summary>Add or replace the binding for its key. Returns the binding it replaced, if any.</summary>
+    public GearBinding? Set(GearBinding binding)
+    {
+        lock (gate)
+        {
+            var at = Bindings.FindIndex(b => b.Key == binding.Key);
+            if (at < 0) { Bindings.Add(binding); return null; }
+            var old = Bindings[at];
+            Bindings[at] = binding;
+            return old;
+        }
+    }
+
+    public GearBinding? Remove(GearKey key)
+    {
+        lock (gate)
+        {
+            var at = Bindings.FindIndex(b => b.Key == key);
+            if (at < 0) return null;
+            var old = Bindings[at];
+            Bindings.RemoveAt(at);
+            return old;
+        }
+    }
+
+    /// <summary>
+    /// A session-only binding (the test harness). Refused when a saved binding has the key, so the harness can never
+    /// replace, and then lose at put-back, something the user saved.
+    /// </summary>
+    public SessionAdd TryAddSession(GearBinding binding)
+    {
+        binding.Session = true;
+        lock (gate)
+        {
+            var at = Bindings.FindIndex(b => b.Key == binding.Key);
+            if (at < 0) { Bindings.Add(binding); return SessionAdd.Added; }
+            if (!Bindings[at].Session) return SessionAdd.StoredExists;
+            Bindings[at] = binding;
+            return SessionAdd.Replaced;
+        }
+    }
+
+    /// <summary>Drop every session binding. Returns how many there were.</summary>
+    public int RemoveSessionBindings()
+    {
+        lock (gate) return Bindings.RemoveAll(b => b.Session);
+    }
+
+    /// <summary>
+    /// The mod was renamed in Penumbra: every binding's record of it names the new folder. A stale record already naming
+    /// the new folder in the same binding is dropped first. Returns how many records were rewritten.
+    /// </summary>
+    public int MoveMod(string oldDir, string newDir)
+    {
+        int n = 0;
+        lock (gate)
+        {
+            foreach (var b in Bindings)
+            {
+                if (!b.Mods.Any(m => Same(m.ModDirectory, oldDir))) continue;
+                b.Mods.RemoveAll(m => Same(m.ModDirectory, newDir) && !Same(m.ModDirectory, oldDir));
+                foreach (var m in b.Mods.Where(m => Same(m.ModDirectory, oldDir)))
+                {
+                    m.ModDirectory = newDir;
+                    n++;
+                }
+            }
+        }
+        return n;
+    }
+
+    private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    // ── Persistence ─────────────────────────────────────────────────────────────
+
+    /// <summary>The saved bindings as JSON: session bindings are left out.</summary>
+    public string Serialize()
+    {
+        GearBindingStore saved;
+        lock (gate) saved = new GearBindingStore { Version = CurrentVersion, Bindings = Bindings.Where(b => !b.Session).ToList() };
+        return JsonSerializer.Serialize(saved, JsonOpts);
+    }
+
+    /// <summary>
+    /// Load <paramref name="path"/>. A missing file is an empty store; a newer version or an unreadable file loads empty
+    /// with a warning, so a downgrade cannot silently rewrite it.
+    /// </summary>
+    public static GearBindingStore Load(string path, IPluginLog? log)
+    {
+        try
+        {
+            if (!File.Exists(path)) return new GearBindingStore();
+            var loaded = JsonSerializer.Deserialize<GearBindingStore>(File.ReadAllText(path), JsonOpts);
+            if (loaded == null) return new GearBindingStore();
+
+            if (loaded.Version > CurrentVersion)
+            {
+                log?.Warning("[Proteus] gear_bindings.json is version {0}, newer than this build understands ({1}); " +
+                             "starting empty so a downgrade cannot silently rewrite it.", loaded.Version, CurrentVersion);
+                return new GearBindingStore();
+            }
+
+            loaded.Bindings.RemoveAll(b => string.IsNullOrEmpty(b.Slot) || b.ItemId == 0);
+            foreach (var b in loaded.Bindings) b.Mods ??= new();
+            return loaded;
+        }
+        catch (Exception ex)
+        {
+            log?.Warning(ex, "[Proteus] Failed to load gear bindings; starting empty.");
+            return new GearBindingStore();
+        }
+    }
+}
+
+/// <summary>Writes a <see cref="GearBindingStore"/> off the calling thread; the newest snapshot wins.</summary>
+public sealed class GearBindingFile
+{
+    private readonly string path;
+    private readonly IPluginLog? log;
+    private readonly object writeGate = new();
+    private string? pendingJson;
+
+    public GearBindingFile(string path, IPluginLog? log)
+    {
+        this.path = path;
+        this.log  = log;
+    }
+
+    public string Path => path;
+
+    public GearBindingStore Load() => GearBindingStore.Load(path, log);
+
+    /// <summary>Serialize now, write on a background task.</summary>
+    public void SaveDeferred(GearBindingStore store)
+    {
+        try { Interlocked.Exchange(ref pendingJson, store.Serialize()); }
+        catch (Exception ex) { log?.Warning(ex, "[Proteus] Failed to serialize gear bindings."); return; }
+
+        Task.Run(Flush);
+    }
+
+    /// <summary>Serialize and write now (tests, and the last save on dispose).</summary>
+    public void SaveNow(GearBindingStore store)
+    {
+        Interlocked.Exchange(ref pendingJson, store.Serialize());
+        Flush();
+    }
+
+    private void Flush()
+    {
+        lock (writeGate)
+        {
+            var json = Interlocked.Exchange(ref pendingJson, null);
+            if (json == null) return;
+            try { PenumbraModMeta.AtomicWrite(path, json); }
+            catch (Exception ex) { log?.Warning(ex, "[Proteus] Failed to save gear bindings."); }
+        }
+    }
+}
