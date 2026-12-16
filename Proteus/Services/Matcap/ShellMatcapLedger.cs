@@ -291,6 +291,9 @@ internal sealed class ShellMatcapLedger
         foreach (var c in staged.Where(c => c.Published && c.Status != ShellMatcapStatus.Drawn && c.Replaced != null))
         {
             if (c.MainMtrlCut == null || !c.Replaced!.TryGetValue(c.MainMatGamePath, out var was)) continue;
+            // Only while the shell is still redirected: a host whose model could not be written has had its materials'
+            // redirects taken out, and none comes back for a model the game doesn't have.
+            if (!redirects.ContainsKey(c.MainMatGamePath)) continue;
             if (was == null) redirects.Remove(c.MainMatGamePath);
             else redirects[c.MainMatGamePath] = was;
             c.Replaced.Remove(c.MainMatGamePath);
@@ -308,13 +311,13 @@ internal sealed class ShellMatcapLedger
             var fps = FootprintsOf(c.MainMaterial);
             bool hostBuilt = builtHosts.Contains(c.Host);
             var cut = CutFor(c, hostBuilt, fps);
-            int cutTexels = 0;
+            // The texels the cut opens, counted the way ApplyCut counts them: one that opens none leaves the shell whole.
+            int cutTexels = cut != null ? ShellMatcap.ApplyCut(null, c.Size, c.Row, cut) : 0;
+            if (cutTexels == 0) cut = null;
             if (cut != null && c.MainNormal != null)
             {
                 c.MainNormal.MatcapCut = cut;
                 c.MainNormal.MatcapRowForCut = c.Row;
-                // The texels the cut opens, counted the way ApplyCut counts them.
-                cutTexels = ShellMatcap.ApplyCut(null, c.Size, c.Row, cut);
             }
             // Published, but its host's model never made it out (a write or rebuild threw): failed, not "nothing drawable".
             else if (!hostBuilt && c.Status == ShellMatcapStatus.Drawn) c.Status = ShellMatcapStatus.Failed;

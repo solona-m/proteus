@@ -181,8 +181,13 @@ public sealed partial class SecondSkinService
         /// <summary>Before host <paramref name="h"/> is built: companions a remembered verdict rules out are left out (D19).</summary>
         internal void ApplyCachedVerdicts(int h, IReadOnlyList<SecondSkinWriter.SourceSpec> srcs)
         {
-            if (matcaps.ApplyCachedVerdicts(h, perHostLayers[h], service.companionVerdicts, VerdictKeys(h, srcs)) > 0)
-                service.log.Debug("[Proteus] second skin: a row matcap on host {0} came out empty before — not built", h);
+            // Until none applies: a verdict is keyed on the layers left when it was taken, so one taken after another
+            // companion was dropped only matches once that one is out again.
+            int n = 0, pass;
+            while ((pass = matcaps.ApplyCachedVerdicts(h, perHostLayers[h], service.companionVerdicts, VerdictKeys(h, srcs))) > 0)
+                n += pass;
+            if (n > 0)
+                service.log.Debug("[Proteus] second skin: {0} row matcap(s) on host {1} came out empty before — not built", n, h);
         }
 
         /// <summary>After host <paramref name="h"/>'s build: companions it came out empty or unsafe for are taken out.</summary>

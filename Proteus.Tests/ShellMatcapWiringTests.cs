@@ -42,11 +42,11 @@ public class ShellMatcapWiringTests
     private static readonly ShellMatcapPick Gold = new(3, true, "gold.png");
 
     private static ShellMatcapLedger.Staged Staged(int host, string main = "/mt_main_b.mtrl", string comp = "/mt_main_a.mtrl",
-                                                   SecondSkinService.DeferredShellNormal? normal = null)
+                                                   SecondSkinService.DeferredShellNormal? normal = null, BitMask? row = null)
         => new()
         {
             MainLayerIdx = 0, Host = host, Pick = Gold, Owner = ("Mod", "G", "O"), Material = comp, Size = S,
-            Row = Range(S, 0, S * S), SeeThrough = new BitMask(S), MainMaterial = main, RowTexels = S * S,
+            Row = row ?? Range(S, 0, S * S), SeeThrough = new BitMask(S), MainMaterial = main, RowTexels = S * S,
             MainNormal = normal ?? new SecondSkinService.DeferredShellNormal { Size = S },
         };
 
@@ -164,6 +164,33 @@ public class ShellMatcapWiringTests
         Assert.DoesNotContain(layers, l => l.MaterialName == kept.Material);
         Assert.Equal(ShellMatcapStatus.NothingDrawable, kept.Status);
 
+        // ...its verdict remembered with the rebuilt Denied, for the next composite.
+        var gone2 = Staged(0, main: "/mt_m3_f.mtrl", comp: "/mt_m3_e.mtrl");
+        var cache = new CompanionVerdictCache();
+        var l2 = Layers(gone2.Material, gone2.MainMaterial);
+        var ledger2 = new ShellMatcapLedger();
+        ledger2.Add(gone2);
+        ledger2.DropEmpty(0, l2, Report(gone2.MainMaterial, new MatcapFootprint(Range(S, 0, 8), null, S, 5, 0, false)),
+                          cache, _ => "k");
+        Assert.True(ledger2.Refresh(0, l2, Report(gone2.MainMaterial, new MatcapFootprint(null, Mask(S, 6), S, 0, 2, false)),
+                                    cache, _ => "k"));
+        Assert.True(cache.TryGet("k", out var v));
+        Assert.Equal(ShellMatcapStatus.NothingDrawable, v.Status);
+        Assert.True(v.Denied![6]);
+
+        // ...and one whose shell drew nothing on the rebuild is taken out, with nothing remembered and no footprint.
+        var gone3 = Staged(0, main: "/mt_m4_h.mtrl", comp: "/mt_m4_g.mtrl");
+        var cache3 = new CompanionVerdictCache();
+        var l3 = Layers(gone3.Material, gone3.MainMaterial);
+        var ledger3 = new ShellMatcapLedger();
+        ledger3.Add(gone3);
+        ledger3.DropEmpty(0, l3, Report(gone3.MainMaterial, new MatcapFootprint(Range(S, 0, 8), null, S, 5, 0, false)),
+                          cache3, _ => "k");
+        Assert.True(ledger3.Refresh(0, l3, new SecondSkinWriter.MatcapReport(), cache3, _ => "k"));
+        Assert.Equal(ShellMatcapStatus.NothingDrawable, gone3.Status);
+        Assert.False(cache3.TryGet("k", out _));
+        Assert.Empty(ledger3.FootprintsOf(gone3.MainMaterial));
+
         // The host build reads every rebuild's own report.
         var src = Source(Path.Combine("Services", "SecondSkinService.HostModelBuild.cs"));
         Assert.Contains("rebuild = again != null && build.RefreshCompanions(h, again, srcs);", src);
@@ -214,6 +241,110 @@ public class ShellMatcapWiringTests
         Assert.Equal("cut2", redirects[drawn.MainMatGamePath]);      // a cut shell keeps its cut material
         Assert.Contains("matcaps.RestoreUncutMains(redirects);",
                         Source(Path.Combine("Services", "SecondSkinService.ShellMatcap.cs")));
+    }
+
+    [Theory]
+    [InlineData("empty")]
+    [InlineData("unsafe")]
+    [InlineData("missing")]
+    public void Refresh_PublishedSurvivorLeftWithNothing_StaysInModel_ShellUncut(string kind) // [AC-overlay-row-matcap-7]
+    {
+        // The publish rebuild: a published survivor keeps its place (its files are out, its mesh is in the model), and with
+        // nothing usable its shell is left whole on its uncut material.
+        var ledger = new ShellMatcapLedger();
+        var c = Staged(0);
+        ledger.Add(c);
+        var layers = Layers(c.Material, c.MainMaterial);
+        ledger.DropEmpty(0, layers, Report(c.MainMaterial, new MatcapFootprint(Range(S, 0, 8), null, S, 5, 0, false)),
+                         new CompanionVerdictCache(), _ => null);
+        c.MainMatGamePath = "main.game";
+        c.MainMtrlCut = [1];
+        Assert.False(ledger.Publish(0, layers, x =>
+        {
+            x.Replaced = new Dictionary<string, string?> { [x.MainMatGamePath] = "uncut" };
+            return true;
+        }));
+        var rebuilt = kind switch
+        {
+            "empty" => Report(c.MainMaterial, new MatcapFootprint(null, null, S, 0, 0, false)),
+            "unsafe" => Report(c.MainMaterial, new MatcapFootprint(null, null, S, 0, 0, true)),
+            _ => new SecondSkinWriter.MatcapReport(),
+        };
+        var cache = new CompanionVerdictCache();
+        Assert.False(ledger.Refresh(0, layers, rebuilt, cache, _ => "k"));
+        Assert.Contains(layers, l => l.MaterialName == c.Material);
+        Assert.Equal(0, c.Kept);
+        Assert.False(cache.TryGet("k", out _));
+
+        var redirects = new Dictionary<string, string> { [c.MainMatGamePath] = "cut" };
+        ledger.Finish(new HashSet<int> { 0 });
+        ledger.RestoreUncutMains(redirects);
+        Assert.Null(c.MainNormal!.MatcapCut);
+        Assert.Equal(kind == "unsafe" ? ShellMatcapStatus.UvUnsafe : ShellMatcapStatus.NothingDrawable, c.Status);
+        Assert.Equal("uncut", redirects[c.MainMatGamePath]);
+    }
+
+    [Fact]
+    public void RestoreUncutMains_OnlyWhileRedirected_OnlyForACutMaterial() // [AC-overlay-row-matcap-7]
+    {
+        ShellMatcapLedger Published(ShellMatcapLedger.Staged c, byte[]? cutMtrl)
+        {
+            var ledger = new ShellMatcapLedger();
+            ledger.Add(c);
+            var layers = Layers(c.Material, c.MainMaterial);
+            ledger.DropEmpty(0, layers, Report(c.MainMaterial, new MatcapFootprint(Range(S, 0, 8), null, S, 5, 0, false)),
+                             new CompanionVerdictCache(), _ => null);
+            c.MainMatGamePath = "main.game";
+            c.MainMtrlCut = cutMtrl;
+            ledger.Publish(0, layers, x =>
+            {
+                x.Replaced = new Dictionary<string, string?> { [x.MainMatGamePath] = "uncut" };
+                return true;
+            });
+            return ledger;
+        }
+
+        // The host's model could not be written: its material redirects were taken out, and none comes back.
+        var a = Staged(0);
+        var la = Published(a, [1]);
+        la.Finish(new HashSet<int>());
+        var none = new Dictionary<string, string>();
+        la.RestoreUncutMains(none);
+        Assert.Equal(ShellMatcapStatus.Failed, a.Status);
+        Assert.Empty(none);
+
+        // Cutout alpha off: no cut material was published, so the shell's redirect is never touched.
+        var b = Staged(0);
+        var lb = Published(b, null);
+        lb.Finish(new HashSet<int>());
+        var kept = new Dictionary<string, string> { ["main.game"] = "authored" };
+        lb.RestoreUncutMains(kept);
+        Assert.Equal("authored", kept["main.game"]);
+    }
+
+    [Fact]
+    public void CutOpeningNoTexel_ReportedNothingDrawable_ShellUncut() // [AC-overlay-row-matcap-7]
+    {
+        // A footprint that lies wholly outside the row opens nothing: the shell is left whole and the matcap says so.
+        var ledger = new ShellMatcapLedger();
+        var c = Staged(0, row: Range(S, 0, 4));
+        ledger.Add(c);
+        var layers = Layers(c.Material, c.MainMaterial);
+        ledger.DropEmpty(0, layers, Report(c.MainMaterial, new MatcapFootprint(Range(S, S * S - 8, S * S), null, S, 5, 0, false)),
+                         new CompanionVerdictCache(), _ => null);
+        ledger.Publish(0, layers, _ => true);
+        ledger.Finish(new HashSet<int> { 0 });
+        Assert.Null(c.MainNormal!.MatcapCut);
+        Assert.Equal(ShellMatcapStatus.NothingDrawable, c.Status);
+    }
+
+    [Fact]
+    public void HostBuildCatch_NeverBlamesAnEmptyShellOnTheMatcaps() // [AC-overlay-row-matcap-7]
+    {
+        var src = Source(Path.Combine("Services", "SecondSkinService.HostModelBuild.cs"));
+        Assert.Contains("catch (Exception ex) when (ex is not EmptyShellException)", src);
+        var verdicts = Source(Path.Combine("Services", "SecondSkinService.ShellMatcap.cs"));
+        Assert.Contains("while ((pass = matcaps.ApplyCachedVerdicts(", verdicts);
     }
 
     [Fact]
@@ -379,13 +510,18 @@ public class ShellMatcapWiringTests
         var l1 = Layers(remembered.Material, remembered.MainMaterial);
         ledger.ApplyCachedVerdicts(1, l1, cache, c => c.Host == 1 ? "h1" : null);
         var l0 = Layers(built.Material, built.MainMaterial);
-        ledger.DropEmpty(0, l0, Report(built.MainMaterial, new MatcapFootprint(Range(S, 0, 16), null, S, 6, 0, false)),
+        ledger.DropEmpty(0, l0, Report(built.MainMaterial, new MatcapFootprint(Range(S, 0, S * S), null, S, 6, 0, false)),
                          cache, _ => null);
         ledger.Publish(0, l0, _ => true);
         ledger.Finish(new HashSet<int> { 0, 1 });
 
         var cut = normal.MatcapCut;
         Assert.NotNull(cut);
+        // The real cut opens texels, and none within its window of a Denied one.
+        var norm = Enumerable.Repeat((byte)255, S * S * 4).ToArray();
+        Assert.True(ShellMatcap.ApplyCut(norm, S, built.Row, cut) > 0);
+        for (int i = 0; i < S * S; i++)
+            if (denied[i]) Assert.Equal(255, norm[i * 4 + 2]);
         for (int i = 0; i < S * S; i++)
             if (denied[i]) Assert.False(cut![i]);
         Assert.True(cut![0]);

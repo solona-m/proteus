@@ -142,6 +142,29 @@ public class ShellMatcapLocalTests
     }
 
     [Fact]
+    public void CoveredBridgedShell_CompanionHasNoSayInTheBridgeUnion() // [EDGE-overlay-row-matcap-16]
+    {
+        // CI's side of CoveredBridgedShell_UnchangedByItsCompanion: the bridge solves stay gated on the shell's own coverage
+        // union with a companion (no coverage of its own) in the host.
+        const int size = 64;
+        var half = new byte[size * size];
+        for (int i = 0; i < size * size / 2; i++) half[i] = 255;
+        var main = new SecondSkinLayer
+        {
+            MaterialName = Main, Coverage = half, CoverageWidth = size, CoverageHeight = size,
+            BustBridgeStrength = 1f, CleftBridgeStrength = 1f, FoldSmoothStrength = 1f, NavelBridgeStrength = 1f,
+        };
+        var comp = ShellMatcap.CompanionLayerFor(main, Comp, All(size), new BitMask(size), null);
+        var log = new List<string>();
+        SecondSkinWriter.Build([new SecondSkinWriter.SourceSpec(Curved(20))], [comp, main], null, out _, log.Add,
+                               matcapReport: new SecondSkinWriter.MatcapReport());
+        var unions = log.Where(l => l.StartsWith("bust bridge: one", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(unions);
+        Assert.DoesNotContain(unions, l => l.Contains("union unavailable", StringComparison.Ordinal));
+        Assert.All(unions, l => Assert.Contains("for 1 layer(s)", l));
+    }
+
+    [Fact]
     public void CurvedSurface_CompanionSubsetInwardUnfolded() // [EDGE-overlay-row-matcap-26]
     {
         var main = new SecondSkinLayer
