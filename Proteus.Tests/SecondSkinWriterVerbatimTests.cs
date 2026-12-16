@@ -1691,7 +1691,7 @@ public class SecondSkinWriterVerbatimTests(Xunit.Abstractions.ITestOutputHelper 
 
     /// <summary>Nail beds the build moved onto the fingertip, summed over its "nail beds: N of M under painted
     /// fingertips" lines.</summary>
-    private static int Rescued(IEnumerable<string> log)
+    internal static int Rescued(IEnumerable<string> log)
         => log.Select(l => System.Text.RegularExpressions.Regex.Match(l, @"^nail beds: (\d+) of \d+ under painted"))
               .Where(m => m.Success).Sum(m => int.Parse(m.Groups[1].Value));
 

@@ -198,17 +198,14 @@ public class ShellMatcapLocalTests
                      SecondSkinWriterVerbatimTests.RueNeed)]
     [InlineData("plain")]
     [InlineData("bridges")]
-    [InlineData("covered")]   // coverage on: the nail beds are rescued onto the fingertips, the companion's too
     [Trait("Speed", "Slow")]
     public void GoldenBodies_CompanionIsTheShellOneLayerIn(string kind) // [EDGE-overlay-row-matcap-26]
     {
-        var full = Enumerable.Repeat((byte)255, 256 * 256).ToArray();
         foreach (var (body, parts) in SecondSkinWriterVerbatimTests.Bodies)
         {
             SecondSkinLayer Shell() => kind switch
             {
                 "bridges" => Bridged(),
-                "covered" => new SecondSkinLayer { MaterialName = Main, Coverage = full, CoverageWidth = 256, CoverageHeight = 256 },
                 _ => new SecondSkinLayer { MaterialName = Main },
             };
             var (model, _) = BuildWith(Specs(parts).Select(x => x.Model).ToList(), Shell(), null, 1024);
@@ -217,6 +214,35 @@ public class ShellMatcapLocalTests
             try { AssertIsShellOneLayerIn(model, reference); }
             catch (Exception ex) { throw new Exception($"{body}: {ex.Message}"); }
         }
+    }
+
+    [LocalDataTheory(SecondSkinWriterVerbatimTests.NeolitheNeed, SecondSkinWriterVerbatimTests.RueNeed,
+                     SecondSkinWriterVerbatimTests.BiboNeed)]
+    [InlineData("Neolithe")]
+    [InlineData("Rue+")]
+    [InlineData("Bibo+")]
+    [Trait("Speed", "Slow")]
+    public void Glove_NailBedsRescued_CompanionFollowsTheShell(string body) // [EDGE-overlay-row-matcap-26]
+    {
+        // A glove: the fingers painted, the nail-bed islands not, nails covered. The shell moves each nail bed onto its
+        // fingertip's UV; the companion beneath must take the same UVs, or it samples its relief somewhere else.
+        var hand = SecondSkinWriterVerbatimTests.Hands(body);
+        const int size = 1024;
+        SecondSkinLayer Glove() => new()
+        {
+            MaterialName = Main, Coverage = SecondSkinWriterVerbatimTests.PaintFingersNotNailBeds(hand, size),
+            CoverageWidth = size, CoverageHeight = size,
+        };
+        var log = new List<string>();
+        var comp = ShellMatcap.CompanionLayerFor(Glove(), Comp, All(size), new BitMask(size), null);
+        var model = SecondSkinWriter.Build([new SecondSkinWriter.SourceSpec(hand, CoverNails: true)], [comp, Glove()], null,
+                                           out _, log.Add, matcapReport: new SecondSkinWriter.MatcapReport());
+        SecondSkinWriterVerbatimTests.Validate(model);
+        Assert.True(SecondSkinWriterVerbatimTests.Rescued(log) > 0, "no nail bed moved onto the fingertip: this tests nothing");
+        var reference = SecondSkinWriter.Build([new SecondSkinWriter.SourceSpec(hand, CoverNails: true)], [Glove()], null, out _);
+        // Every triangle the shell draws is under the matcap (the whole sheet is the row), nail beds included.
+        Assert.Equal(Read(reference, Main).Count, Read(model, Comp).Count);
+        AssertIsShellOneLayerIn(model, reference);
     }
 
     [LocalDataTheory(SecondSkinWriterVerbatimTests.NeolitheNeed, SecondSkinWriterVerbatimTests.BiboNeed,

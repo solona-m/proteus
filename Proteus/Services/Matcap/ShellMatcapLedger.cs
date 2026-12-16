@@ -175,11 +175,6 @@ internal sealed class ShellMatcapLedger
         => PublishCore(h, layers, write);
 
     /// <summary>
-    /// Building host <paramref name="h"/> with its companions threw: every companion still in <paramref name="layers"/> is
-    /// taken out and reported failed (a published one too: its shell is then not cut), so the caller can build the host as
-    /// it would be with no matcap at all (AC-7). Returns whether any was taken out; false means the failure is not theirs.
-    /// </summary>
-    /// <summary>
     /// Put back every redirect host <paramref name="h"/>'s published companions set (theirs removed, the shell's own
     /// material back on its uncut file), before <see cref="FailAll"/> builds the host as if it had no matcap (AC-7).
     /// </summary>
@@ -196,6 +191,11 @@ internal sealed class ShellMatcapLedger
         }
     }
 
+    /// <summary>
+    /// Building host <paramref name="h"/> with its companions threw: every companion still in <paramref name="layers"/> is
+    /// taken out and reported failed (a published one too: its shell is then not cut), so the caller can build the host as
+    /// it would be with no matcap at all (AC-7). Returns whether any was taken out; false means the failure is not theirs.
+    /// </summary>
     public bool FailAll(int h, List<SecondSkinLayer> layers)
     {
         bool dropped = false;

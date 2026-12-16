@@ -357,12 +357,26 @@ public class ShellMatcapWiringTests
         // A published companion's redirects are put back first: its own gone, the shell's material on its uncut file.
         var pub = new ShellMatcapLedger();
         var p = Staged(3);
+        var elsewhere = Staged(4);
         pub.Add(p);
-        p.Published = true;
+        pub.Add(elsewhere);
+        p.Published = elsewhere.Published = true;
         p.Replaced = new Dictionary<string, string?> { ["main.mtrl"] = "uncut", ["comp.mtrl"] = null };
-        var redirects = new Dictionary<string, string> { ["main.mtrl"] = "cut", ["comp.mtrl"] = "comp", ["other"] = "x" };
+        elsewhere.Replaced = new Dictionary<string, string?> { ["main4.mtrl"] = "uncut4" };
+        var redirects = new Dictionary<string, string>
+            { ["main.mtrl"] = "cut", ["comp.mtrl"] = "comp", ["main4.mtrl"] = "cut4", ["other"] = "x" };
         pub.RestoreRedirects(3, redirects);
-        Assert.Equal(new Dictionary<string, string> { ["main.mtrl"] = "uncut", ["other"] = "x" }, redirects);
+        // Host 4's published companion is left as it is.
+        Assert.Equal(new Dictionary<string, string> { ["main.mtrl"] = "uncut", ["main4.mtrl"] = "cut4", ["other"] = "x" }, redirects);
+
+        // The wiring: what a publish replaces is read before it is overwritten, and put back before FailAll clears Published.
+        var write = Source(Path.Combine("Services", "SecondSkinService.ShellMatcap.cs"));
+        int replaced = write.IndexOf("c.Replaced = local.Keys", StringComparison.Ordinal);
+        int set = write.IndexOf("foreach (var (gp, rel) in local) redirects[gp] = rel;", StringComparison.Ordinal);
+        Assert.True(replaced > 0 && set > replaced, "Replaced must be captured before the redirects are set");
+        int restore = write.IndexOf("matcaps.RestoreRedirects(h, redirects);", StringComparison.Ordinal);
+        int fail = write.IndexOf("return matcaps.FailAll(h, perHostLayers[h]);", StringComparison.Ordinal);
+        Assert.True(restore > 0 && fail > restore, "FailCompanions must restore before FailAll");
         // And the service rethrows in that case, so the host fails as before.
         var src = Source(Path.Combine("Services", "SecondSkinService.HostModelBuild.cs"));
         Assert.Contains("if (!build.FailCompanions(h)) throw;", src);
