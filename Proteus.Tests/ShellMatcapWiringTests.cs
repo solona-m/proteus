@@ -1,0 +1,505 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Dalamud.Plugin.Services;
+using NSubstitute;
+using Proteus.Interop;
+using Proteus.Services;
+using Proteus.Services.Matcap;
+using Xunit;
+
+namespace Proteus.Tests;
+
+/// <summary>
+/// How the shell build carries a row matcap (plan overlay-row-matcap): which shells ask, staging, the verdicts, the
+/// rebuild without an empty companion, publish, the combine across hosts and the cut on the held normal — through the
+/// build's <see cref="ShellMatcapLedger"/> and the service's real normal writer.
+/// </summary>
+public class ShellMatcapWiringTests
+{
+    private const int S = 16;
+
+    private static BitMask Mask(int size, params int[] set)
+    {
+        var m = new BitMask(size);
+        foreach (var i in set) m[i] = true;
+        return m;
+    }
+
+    private static BitMask Range(int size, int from, int to)
+    {
+        var m = new BitMask(size);
+        for (int i = from; i < to; i++) m[i] = true;
+        return m;
+    }
+
+    private static ResolvedOverlay Overlay(OverlayDescriptor d, ShellMatcapPick? pick)
+        => new(d, null, null, null) { MatcapPick = pick };
+
+    private static OverlayDescriptor Cloth() => new() { Layer = OverlayLayer.Gear, Shader = OverlayDescriptor.DefaultGearShader };
+
+    private static readonly ShellMatcapPick Gold = new(3, true, "gold.png");
+
+    private static ShellMatcapLedger.Staged Staged(int host, string main = "/mt_main_b.mtrl", string comp = "/mt_main_a.mtrl",
+                                                   SecondSkinService.DeferredShellNormal? normal = null)
+        => new()
+        {
+            MainLayerIdx = 0, Host = host, Pick = Gold, Owner = ("Mod", "G", "O"), Material = comp, Size = S,
+            Row = Range(S, 0, S * S), SeeThrough = new BitMask(S), MainMaterial = main, RowTexels = S * S,
+            MainNormal = normal ?? new SecondSkinService.DeferredShellNormal { Size = S },
+        };
+
+    private static List<SecondSkinLayer> Layers(params string[] names)
+        => names.Select(n => new SecondSkinLayer { MaterialName = n }).ToList();
+
+    private static SecondSkinWriter.MatcapReport Report(string main, MatcapFootprint fp)
+        => new() { Footprints = { [main] = fp } };
+
+    // ── Which shells ask ─────────────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void NoPick_NoCompanion_NoExtraDeferral() // [EDGE-overlay-row-matcap-22]
+    {
+        var (groups, refused) = ShellMatcapLedger.PlanGroups([Overlay(Cloth(), null), Overlay(Cloth(), null)], new HashSet<int> { 0, 1 });
+        Assert.Empty(groups);
+        Assert.Empty(refused);
+
+        // The split leaves an overlay without a matcap the very same object, so nothing downstream sees a difference.
+        var plain = new ResolvedOverlay(Cloth(), [new ColorTableRowPreset { Row = 2, SubRowA = new() { Diffuse = "#FF0000" } }], null, null);
+        Assert.Same(plain, CompositorService.SplitRowMatcap(plain));
+    }
+
+    [Fact]
+    public void Partition_IgnoresMatcapForPromotion() // [AC-overlay-row-matcap-8]
+    {
+        var skin = new OverlayDescriptor { Layer = OverlayLayer.Skin };
+        var (groups, refused) = ShellMatcapLedger.PlanGroups([Overlay(skin, Gold), Overlay(Cloth(), Gold)], new HashSet<int> { 0, 1 });
+        // The skin-rendered overlay is not made a shell for its matcap; it is reported as needing cloth.
+        Assert.Equal([(0, ShellMatcapStatus.NeedsCloth)], refused);
+        Assert.Single(groups);
+        Assert.Equal([1], groups[0]);
+    }
+
+    [Fact]
+    public void ContentAndMaskPaths_NeverReadMatcap() // [EDGE-overlay-row-matcap-11]
+    {
+        var mask = Cloth();
+        mask.IsMaskShell = true;
+        // A mask shell with a pick, and a pick on a shell that was not placed: neither asks nor is reported.
+        var (groups, refused) = ShellMatcapLedger.PlanGroups([Overlay(mask, Gold), Overlay(Cloth(), Gold)], new HashSet<int> { 0 });
+        Assert.Empty(groups);
+        Assert.Empty(refused);
+    }
+
+    [Fact]
+    public void RowEmpty_StagesNoCompanion() // [EDGE-overlay-row-matcap-2]
+    {
+        var none = new SecondSkinService.DeferredShellNormal { Size = S, MatcapRow = new BitMask(S), MatcapSee = new BitMask(S) };
+        Assert.Equal(ShellMatcapStatus.RowEmpty, ShellMatcapLedger.StageRefusal(none));
+
+        var missing = new SecondSkinService.DeferredShellNormal { Size = S };
+        Assert.Equal(ShellMatcapStatus.Failed, ShellMatcapLedger.StageRefusal(missing));
+
+        var ok = new SecondSkinService.DeferredShellNormal
+        {
+            Size = S, MatcapRow = Mask(S, 1), MatcapSee = new BitMask(S), MatcapRowTexels = 1, CompanionNorm = new byte[S * S * 4],
+        };
+        Assert.Null(ShellMatcapLedger.StageRefusal(ok));
+    }
+
+    // ── Verdicts, rebuild, publish ───────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void EmptyCompanion_TriggersHostRebuild() // [EDGE-overlay-row-matcap-20]
+    {
+        var ledger = new ShellMatcapLedger();
+        var c = Staged(0);
+        ledger.Add(c);
+        var layers = Layers(c.Material, c.MainMaterial);
+        var cache = new CompanionVerdictCache();
+
+        bool rebuild = ledger.DropEmpty(0, layers, Report(c.MainMaterial, new MatcapFootprint(null, Mask(S, 4), S, 0, 3, false)),
+                                        cache, _ => "k");
+        Assert.True(rebuild);
+        Assert.DoesNotContain(layers, l => l.MaterialName == c.Material);
+        Assert.Contains(layers, l => l.MaterialName == c.MainMaterial);
+        Assert.Equal(ShellMatcapStatus.NothingDrawable, c.Status);
+        // Remembered with its Denied, for the next composite.
+        Assert.True(cache.TryGet("k", out var v));
+        Assert.True(v.Denied![4]);
+    }
+
+    [Fact]
+    public void AssignSlots_ConsultsVerdictBeforeStaging() // [EDGE-overlay-row-matcap-38]
+    {
+        // Deviation (recorded): the verdict is consulted before the host's writer runs — the host key is known only once
+        // all of its layers are assigned — so a remembered verdict means the companion is never built.
+        var cache = new CompanionVerdictCache();
+        cache.Put("k", new CompanionVerdictCache.Verdict(ShellMatcapStatus.NothingDrawable, Mask(S, 7), S, 2));
+        var ledger = new ShellMatcapLedger();
+        var c = Staged(0);
+        ledger.Add(c);
+        var layers = Layers(c.Material, c.MainMaterial);
+
+        Assert.Equal(1, ledger.ApplyCachedVerdicts(0, layers, cache, _ => "k"));
+        Assert.Equal([c.MainMaterial], layers.Select(l => l.MaterialName));
+        Assert.Equal(ShellMatcapStatus.NothingDrawable, c.Status);
+        // Its Denied still reaches the combine.
+        Assert.True(ledger.FootprintsOf(c.MainMaterial).Single().Denied![7]);
+        // A key the cache doesn't hold leaves the companion in.
+        var other = new ShellMatcapLedger();
+        var d = Staged(0);
+        other.Add(d);
+        var keep = Layers(d.Material, d.MainMaterial);
+        Assert.Equal(0, other.ApplyCachedVerdicts(0, keep, cache, _ => "elsewhere"));
+        Assert.Equal(2, keep.Count);
+    }
+
+    [Fact]
+    public void VerdictHit_HostKeyEqualsNoCompanionKey() // [EDGE-overlay-row-matcap-38]
+    {
+        // With the companion taken out by a verdict, the host's geometry key is the one it had with no matcap at all, so
+        // the memo serves the no-companion shell and the writer does not run.
+        var model = new byte[4096];
+        new Random(5).NextBytes(model);
+        var srcs = new List<SecondSkinWriter.SourceSpec> { new(model, DelegateKey: "keep:-|uv:-") };
+        var main = new SecondSkinLayer { MaterialName = "/mt_main_b.mtrl" };
+        var comp = ShellMatcap.CompanionLayerFor(main, "/mt_main_a.mtrl", Mask(S, 1), new BitMask(S), null);
+        var without = SecondSkinService.ShellGeometryKey(srcs, [main], null);
+        var with = SecondSkinService.ShellGeometryKey(srcs, [comp, main], null);
+        Assert.NotNull(without);
+        Assert.NotEqual(without, with);
+
+        var cache = new CompanionVerdictCache();
+        cache.Put("k", new CompanionVerdictCache.Verdict(ShellMatcapStatus.NothingDrawable, null, S, 0));
+        var ledger = new ShellMatcapLedger();
+        ledger.Add(Staged(0, main.MaterialName, comp.MaterialName));
+        var layers = new List<SecondSkinLayer> { comp, main };
+        ledger.ApplyCachedVerdicts(0, layers, cache, _ => "k");
+        Assert.Equal(without, SecondSkinService.ShellGeometryKey(srcs, layers, null));
+    }
+
+    [Fact]
+    public void MainFailsAfterCompanion_CompanionUnstaged_LetterReturned() // [EDGE-overlay-row-matcap-32]
+    {
+        // A companion whose files can't be written leaves the host's layers (the caller rebuilds), and its shell is not cut.
+        var ledger = new ShellMatcapLedger();
+        var c = Staged(0);
+        ledger.Add(c);
+        var layers = Layers(c.Material, c.MainMaterial);
+        ledger.DropEmpty(0, layers, Report(c.MainMaterial, new MatcapFootprint(Range(S, 0, 8), null, S, 5, 0, false)),
+                         new CompanionVerdictCache(), _ => null);
+        Assert.Equal(ShellMatcapStatus.Drawn, c.Status);
+
+        Assert.True(ledger.Publish(0, layers, _ => false));
+        Assert.DoesNotContain(layers, l => l.MaterialName == c.Material);
+        ledger.Finish(new HashSet<int> { 0 });
+        Assert.Null(c.MainNormal!.MatcapCut);
+        Assert.Equal(ShellMatcapStatus.Failed, ledger.Outcomes.Single().Status);
+    }
+
+    [Fact]
+    public void CompanionFailure_NotStaged_MainUncut() // [EDGE-overlay-row-matcap-19]
+    {
+        // A write that throws is a failure like any other: no redirect, out of the model, shell whole.
+        var ledger = new ShellMatcapLedger();
+        var c = Staged(0);
+        ledger.Add(c);
+        var layers = Layers(c.Material, c.MainMaterial);
+        ledger.DropEmpty(0, layers, Report(c.MainMaterial, new MatcapFootprint(Range(S, 0, 8), null, S, 5, 0, false)),
+                         new CompanionVerdictCache(), _ => null);
+        Assert.True(ledger.Publish(0, layers, _ => throw new IOException("disk full")));
+        ledger.Finish(new HashSet<int> { 0 });
+        Assert.False(c.Published);
+        Assert.Null(c.MainNormal!.MatcapCut);
+    }
+
+    [Fact]
+    public void DroppedCompanion_NoRedirect_EveryModelMaterialResolves() // [EDGE-overlay-row-matcap-39]
+    {
+        // Publish is called only for companions that drew; one dropped before it is never written.
+        var ledger = new ShellMatcapLedger();
+        var empty = Staged(0);
+        ledger.Add(empty);
+        var layers = Layers(empty.Material, empty.MainMaterial);
+        ledger.DropEmpty(0, layers, Report(empty.MainMaterial, new MatcapFootprint(null, null, S, 0, 0, false)),
+                         new CompanionVerdictCache(), _ => null);
+        int writes = 0;
+        Assert.False(ledger.Publish(0, layers, _ => { writes++; return true; }));
+        Assert.Equal(0, writes);
+        Assert.Equal([empty.MainMaterial], layers.Select(l => l.MaterialName));
+    }
+
+    // ── The combine and the cut ──────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void NoCut_UnlessCompanionInFinalModelAndFootprintUsable() // [AC-overlay-row-matcap-7]
+    {
+        var fp = new MatcapFootprint(Range(S, 0, 8), null, S, 3, 0, false);
+        var c = Staged(0);
+        Assert.Null(ShellMatcapLedger.CutFor(c, hostBuilt: true, [fp]));          // not published
+        c.Published = true;
+        Assert.Null(ShellMatcapLedger.CutFor(c, hostBuilt: false, [fp]));         // host never published
+        Assert.Null(ShellMatcapLedger.CutFor(c, hostBuilt: true, []));            // no footprint
+        Assert.Null(ShellMatcapLedger.CutFor(c, true, [fp with { Unsafe = true }]));                         // unsafe member
+        Assert.Null(ShellMatcapLedger.CutFor(c, true, [new MatcapFootprint(Range(8, 0, 4), null, 8, 1, 0, false)])); // other size
+        Assert.Null(ShellMatcapLedger.CutFor(c, true, [fp with { Denied = Range(S, 0, 8) }]));              // all denied
+        Assert.NotNull(ShellMatcapLedger.CutFor(c, true, [fp]));
+    }
+
+    [Fact]
+    public void HostModelBuild_CollectsFootprintsPerHost_NotUnioned() // [EDGE-overlay-row-matcap-40]
+    {
+        var ledger = new ShellMatcapLedger();
+        var a = Staged(0);
+        var b = Staged(1);
+        ledger.Add(a);
+        ledger.Add(b);
+        ledger.DropEmpty(0, Layers(a.Material, a.MainMaterial), Report(a.MainMaterial, new MatcapFootprint(Range(S, 0, 8), null, S, 2, 0, false)),
+                         new CompanionVerdictCache(), _ => null);
+        ledger.DropEmpty(1, Layers(b.Material, b.MainMaterial), Report(b.MainMaterial, new MatcapFootprint(Range(S, 8, 16), null, S, 2, 0, false)),
+                         new CompanionVerdictCache(), _ => null);
+        Assert.Equal(2, ledger.FootprintsOf(a.MainMaterial).Count);
+    }
+
+    [Fact]
+    public void CachedVerdictHost_DeniedFedToCombine_NoCutTexelItDraws() // [EDGE-overlay-row-matcap-43]
+    {
+        // Two hosts share the shell's sheet. Host 0 builds its companion; host 1's companion is remembered empty, its
+        // rejected row triangles' texels Denied. No texel under them may be cut, though host 0 allows it.
+        var normal = new SecondSkinService.DeferredShellNormal { Size = S };
+        var ledger = new ShellMatcapLedger();
+        var built = Staged(0, normal: normal);
+        var remembered = Staged(1, normal: normal);
+        ledger.Add(built);
+        ledger.Add(remembered);
+        var cache = new CompanionVerdictCache();
+        var denied = Range(S, 4, 12);
+        cache.Put("h1", new CompanionVerdictCache.Verdict(ShellMatcapStatus.NothingDrawable, denied, S, 3));
+
+        var l1 = Layers(remembered.Material, remembered.MainMaterial);
+        ledger.ApplyCachedVerdicts(1, l1, cache, c => c.Host == 1 ? "h1" : null);
+        var l0 = Layers(built.Material, built.MainMaterial);
+        ledger.DropEmpty(0, l0, Report(built.MainMaterial, new MatcapFootprint(Range(S, 0, 16), null, S, 6, 0, false)),
+                         cache, _ => null);
+        ledger.Publish(0, l0, _ => true);
+        ledger.Finish(new HashSet<int> { 0, 1 });
+
+        var cut = normal.MatcapCut;
+        Assert.NotNull(cut);
+        for (int i = 0; i < S * S; i++)
+            if (denied[i]) Assert.False(cut![i]);
+        Assert.True(cut![0]);
+    }
+
+    [Fact]
+    public void Finish_PendingHostNeverBuilt_ReportsFailed() // [AC-overlay-row-matcap-7]
+    {
+        var ledger = new ShellMatcapLedger();
+        ledger.Add(Staged(2));
+        ledger.Finish(new HashSet<int>());
+        Assert.Equal(ShellMatcapStatus.Failed, ledger.Outcomes.Single().Status);
+    }
+
+    // ── The shell's material under cutout alpha ──────────────────────────────────────────────────────
+
+    [Fact]
+    public void CutoutAlpha_RaisesThresholdOnlyWithBuiltCompanion() // [EDGE-overlay-row-matcap-17]
+    {
+        var mtrl = TextureLoader.PatchConstantValues(SyntheticMatcapMod.Reflection(), MatcapMaterial.ConstAlphaThreshold, 0f).data;
+        Assert.Null(SecondSkinService.MainMaterialForCut(mtrl, cutoutAlpha: false));
+        var cut = SecondSkinService.MainMaterialForCut(mtrl, cutoutAlpha: true)!;
+        Assert.Equal(MatcapRowCut.CutThreshold, TextureLoader.ConstantValue(cut, MatcapMaterial.ConstAlphaThreshold));
+
+        // The raised material is published only with a companion that drew and was written.
+        var ledger = new ShellMatcapLedger();
+        var c = Staged(0);
+        c.MainMtrlCut = cut;
+        ledger.Add(c);
+        var layers = Layers(c.Material, c.MainMaterial);
+        ledger.DropEmpty(0, layers, Report(c.MainMaterial, new MatcapFootprint(null, null, S, 0, 0, false)),
+                         new CompanionVerdictCache(), _ => null);
+        var written = new List<ShellMatcapLedger.Staged>();
+        ledger.Publish(0, layers, s => { written.Add(s); return true; });
+        Assert.Empty(written);
+    }
+
+    // ── The held normal: cut, and its write failures (the service's real writer) ─────────────────────
+
+    private sealed class Service : IDisposable
+    {
+        public readonly string Dir = Path.Combine(Path.GetTempPath(), "proteus-mcap-wiring-" + Guid.NewGuid().ToString("N"));
+        public readonly SecondSkinService Skin;
+
+        public Service()
+        {
+            Directory.CreateDirectory(Dir);
+            var log = Substitute.For<IPluginLog>();
+            var (pi, _) = ContribSpecTests.PluginInterfaceProxy.Create(throwing: true);
+            var bridge = new PenumbraBridge(pi, log);
+            Skin = new SecondSkinService(bridge, new TextureLoader(Substitute.For<IDataManager>(), log),
+                                         new SidecarDiscoveryService(bridge, log), new UVRemapService(log, Dir),
+                                         new Configuration { EnableCompression = false }, log);
+        }
+
+        public void Dispose()
+        {
+            try { Directory.Delete(Dir, true); } catch { /* best effort */ }
+        }
+    }
+
+    private static (SecondSkinService.DeferredShellNormal N, List<(string, int, SecondSkinService.DeferredShellNormal)> Pending)
+        Held(string dir, bool withCut)
+    {
+        var norm = new byte[S * S * 4];
+        for (int i = 0; i < S * S; i++) { norm[i * 4] = 128; norm[i * 4 + 1] = 128; norm[i * 4 + 2] = 255; norm[i * 4 + 3] = 255; }
+        var n = new SecondSkinService.DeferredShellNormal
+        {
+            Norm = norm, Size = S, Letter = 'c', TexturesDir = dir, OutputRoot = dir, GamePath = "chara/x/ss_c_norm.tex",
+            MatcapWant = (3, true),
+        };
+        if (withCut)
+        {
+            n.MatcapRowForCut = Range(S, 0, S * S);
+            n.MatcapCut = Range(S, 0, S * S);
+        }
+        return (n, [("/mt_main_b.mtrl", 0, n)]);
+    }
+
+    [Fact]
+    public void CutNormal_Written_OpensTheRow() // [AC-overlay-row-matcap-1]
+    {
+        using var svc = new Service();
+        var (n, pending) = Held(svc.Dir, withCut: true);
+        var redirects = new Dictionary<string, string>();
+        bool changed = false;
+        svc.Skin.WriteDeferredNormals(pending, new(), redirects, ref changed);
+        Assert.True(redirects.ContainsKey(n.GamePath));
+
+        // The uncut normal, written the same way, lands under another name: the redirect serves the cut one.
+        var (u, uncut) = Held(Path.Combine(svc.Dir, "u"), withCut: false);
+        Directory.CreateDirectory(u.TexturesDir);
+        var r2 = new Dictionary<string, string>();
+        svc.Skin.WriteDeferredNormals(uncut, new(), r2, ref changed);
+        Assert.NotEqual(Path.GetFileName(redirects[n.GamePath]), Path.GetFileName(r2[u.GamePath]));
+        // The held bytes themselves are never cut in place.
+        Assert.All(Enumerable.Range(0, S * S), i => Assert.Equal(255, n.Norm![i * 4 + 2]));
+    }
+
+    [Fact]
+    public void CutNormalWriteFails_ServesUncut_NeverLastNormalFor() // [EDGE-overlay-row-matcap-33]
+    {
+        using var svc = new Service();
+        bool changed = false;
+
+        // Learn the cut and uncut names, then block the cut one with a directory of that name.
+        var (n, pending) = Held(svc.Dir, withCut: true);
+        var first = new Dictionary<string, string>();
+        svc.Skin.WriteDeferredNormals(pending, new(), first, ref changed);
+        var cutFile = Path.Combine(svc.Dir, Path.GetFileName(first[n.GamePath]));
+        File.Delete(cutFile);
+        Directory.CreateDirectory(cutFile);
+
+        int failures = 0;
+        var second = new Dictionary<string, string>();
+        svc.Skin.WriteDeferredNormals(pending, new(), second, ref changed, () => failures++);
+        Assert.True(second.ContainsKey(n.GamePath));
+        Assert.NotEqual(Path.GetFileName(cutFile), Path.GetFileName(second[n.GamePath]));   // served uncut
+        Assert.True(failures >= 1);
+
+        // Both blocked: no redirect at all — an older normal of the same letter (cut for an older footprint) is never served.
+        var uncutFile = Path.Combine(svc.Dir, Path.GetFileName(second[n.GamePath]));
+        File.Delete(uncutFile);
+        Directory.CreateDirectory(uncutFile);
+        var old = Path.Combine(svc.Dir, "ss_c_norm_0123456789abcdef.tex");
+        File.WriteAllBytes(old, new byte[64]);
+        var third = new Dictionary<string, string>();
+        svc.Skin.WriteDeferredNormals(pending, new(), third, ref changed);
+        Assert.False(third.ContainsKey(n.GamePath));
+    }
+
+    // ── Wiring order, read off the source (the build itself needs the game) ─────────────────────────
+
+    private static string Source(string relative)
+    {
+        var dir = AppContext.BaseDirectory;
+        while (dir != null && !File.Exists(Path.Combine(dir, "Proteus", "Proteus.csproj"))) dir = Path.GetDirectoryName(dir);
+        Assert.NotNull(dir);
+        return File.ReadAllText(Path.Combine(dir!, "Proteus", relative));
+    }
+
+    [Fact]
+    public void ShellMemoClear_AlwaysPairedWithVerdictClear() // [EDGE-overlay-row-matcap-43]
+    {
+        var services = Directory.GetFiles(Path.Combine(FindRoot(), "Proteus"), "*.cs", SearchOption.AllDirectories);
+        foreach (var f in services)
+        {
+            var text = File.ReadAllText(f);
+            int at = 0;
+            while ((at = text.IndexOf("_shellMemo.Clear()", at, StringComparison.Ordinal)) >= 0)
+            {
+                // The only clear is ClearShellMemo, which empties the verdicts on its next line.
+                Assert.EndsWith("SecondSkinService.ShellMatcap.cs", f);
+                Assert.Contains("companionVerdicts.Clear()", text.Substring(at, 120));
+                at++;
+            }
+        }
+    }
+
+    private static string FindRoot()
+    {
+        var dir = AppContext.BaseDirectory;
+        while (dir != null && !File.Exists(Path.Combine(dir, "Proteus", "Proteus.csproj"))) dir = Path.GetDirectoryName(dir);
+        return dir!;
+    }
+
+    [Fact]
+    public void MemoReuse_CarriesMatcapFootprints() // [EDGE-overlay-row-matcap-27]
+    {
+        // The memo keeps the build's footprints, and a hit hands them back: a reused shell still says where to cut.
+        var field = typeof(SecondSkinService).GetField("_shellMemo", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        Assert.Contains(typeof(SecondSkinWriter.MatcapReport), field.FieldType.GetGenericArguments()[1].GetGenericArguments());
+        var host = Source(Path.Combine("Services", "SecondSkinService.HostModelBuild.cs"));
+        Assert.Contains("return companions ? memo.Matcap ?? new SecondSkinWriter.MatcapReport() : null;", host);
+    }
+
+    [Fact]
+    public void Masks_AfterApplyRowOpacity_FromUnrepairedIndex() // [EDGE-overlay-row-matcap-14]
+    {
+        var src = Source(Path.Combine("Services", "SecondSkinService.ShellTextureWrite.cs"));
+        int opacity = src.IndexOf("ApplyRowOpacity();", StringComparison.Ordinal);
+        int masks = src.IndexOf("MatcapMasks();", StringComparison.Ordinal);
+        Assert.True(opacity > 0 && masks > opacity);
+        Assert.Contains("ShellMatcap.Masks(a, index, texSize", src);
+    }
+
+    [Fact]
+    public void AssignSlots_StagesCompanionBeforeMain_AndDefersMainNormal() // [AC-overlay-row-matcap-1]
+    {
+        var src = Source(Path.Combine("Services", "SecondSkinService.ShellTextureBake.cs"));
+        // The normal is held for a matcap shell, the companion is staged after the shell's textures, and goes into the
+        // host's layers before the shell (one layer beneath it).
+        Assert.Contains("DeferredShellNormal? deferredNormal = reinforce || wantsMatcap", src);
+        int stage = src.IndexOf("build.StageCompanion(", StringComparison.Ordinal);
+        int compLayer = src.IndexOf("CompanionLayerFor(shellLayer", StringComparison.Ordinal);
+        int mainLayer = src.IndexOf("build.perHostLayers[hIdx].Add(shellLayer);", StringComparison.Ordinal);
+        Assert.True(stage > 0 && compLayer > stage && mainLayer > compLayer);
+    }
+
+    [Fact]
+    public void SpanningMain_CompanionShowsBackfaces() // [EDGE-overlay-row-matcap-25]
+    {
+        var src = Source(Path.Combine("Services", "SecondSkinService.ShellMatcap.cs"));
+        Assert.Contains("showBackfaces: spanning", src);
+    }
+
+    [Fact]
+    public void NoLetterArithmeticAssumesGapFree() // [EDGE-overlay-row-matcap-39]
+    {
+        // Material names come from the layers, never from a count: a dropped companion leaves a gap, not a renaming.
+        var writer = string.Join("\n", Directory.GetFiles(Path.Combine(FindRoot(), "Proteus", "Services"), "SecondSkinWriter*.cs")
+                                                .Select(File.ReadAllText));
+        Assert.DoesNotContain("(char)('a' + ", writer);
+    }
+}

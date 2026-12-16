@@ -142,4 +142,30 @@ public class MatcapMaterialLocalTests(ITestOutputHelper output)
                 output.WriteLine($"differs {k:X8}: library {string.Join("/", lib.Constants[k])} game {string.Join("/", game.Constants[k])}");
         output.WriteLine($"colour table: library {lib.ColorTableBytes} B, game {game.ColorTableBytes} B");
     }
+
+    // ── overlay row matcaps (plan overlay-row-matcap) ─────────────────────────────────────────────
+
+    [Fact]
+    public void Build_ForCompanion_ReflectionShaderAndThreeTextures() // [AC-overlay-row-matcap-1]
+    {
+        var built = MatcapMaterial.Build(SyntheticMatcapMod.Reflection(), "chara/a/ss_3_norm.tex", "chara/a/ss_3_mask.tex",
+                                         "chara/a/ss_3_mcap.tex", alphaThreshold: null, showBackfaces: false);
+        var h = MatcapMaterial.ReadHeader(built)!;
+        Assert.True(h.IsReflection);
+        Assert.Equal("chara/a/ss_3_norm.tex", h.TextureOf(MatcapMaterial.SamplerNormal));
+        Assert.Equal("chara/a/ss_3_mask.tex", h.TextureOf(MatcapMaterial.SamplerMask));
+        Assert.Equal("chara/a/ss_3_mcap.tex", h.TextureOf(MatcapMaterial.SamplerMatcap));
+    }
+
+    [Fact]
+    public void Build_ShowBackfaces_ClearsHideBackfacesFlag() // [EDGE-overlay-row-matcap-25]
+    {
+        var shown = MatcapMaterial.Build(SyntheticMatcapMod.Reflection(), "n.tex", "m.tex", "c.tex", showBackfaces: true);
+        var hidden = MatcapMaterial.Build(SyntheticMatcapMod.Reflection(), "n.tex", "m.tex", "c.tex", showBackfaces: false);
+        var asIs = MatcapMaterial.Build(SyntheticMatcapMod.Reflection(), "n.tex", "m.tex", "c.tex");
+        Assert.Equal(0u, Proteus.Services.GearMaterialWriter.ShaderFlags(shown)!.Value & Proteus.Services.GearMaterialWriter.FlagHideBackfaces);
+        Assert.Equal(Proteus.Services.GearMaterialWriter.FlagHideBackfaces, Proteus.Services.GearMaterialWriter.ShaderFlags(hidden)!.Value & Proteus.Services.GearMaterialWriter.FlagHideBackfaces);
+        Assert.Equal(Proteus.Services.GearMaterialWriter.ShaderFlags(SyntheticMatcapMod.Reflection()), Proteus.Services.GearMaterialWriter.ShaderFlags(asIs));
+        Assert.Equal(MatcapMaterial.ReadHeader(shown)!.Textures, MatcapMaterial.ReadHeader(hidden)!.Textures);
+    }
 }

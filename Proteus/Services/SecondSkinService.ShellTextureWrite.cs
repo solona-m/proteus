@@ -74,6 +74,7 @@ public sealed partial class SecondSkinService
             RepairRowSelector();
             ApplyRowOpacity();
             BuildNormal();
+            MatcapMasks();
             return WriteSlots(ref texturesChanged);
         }
 
@@ -278,6 +279,27 @@ public sealed partial class SecondSkinService
                         nrm[i * 4 + 2] = al?[i] ?? 255;   // blue is the gate; alpha is not used
                 });
             }
+        }
+
+        /// <summary>
+        /// For a shell with a row matcap (plan overlay-row-matcap D4, D18): the row and see-through masks at the sheet's size,
+        /// from the final alpha (after row opacity) and the UNREPAIRED row selector, and the companion's normal. The held
+        /// normal itself is cut later, once every host's footprint is known.
+        /// </summary>
+        private void MatcapMasks()
+        {
+            if (deferNormal?.MatcapWant is not { } want || skinShell) return;
+            var t = PhaseCounter.Begin();
+            var a = alpha;
+            if (a == null) { a = new byte[texSize * texSize]; Array.Fill(a, (byte)255); }
+            var (row, see, toe, n) = Matcap.ShellMatcap.Masks(a, index, texSize, want.Row, want.IsA,
+                                                             deferNormal.MatcapToeCap, deferNormal.MatcapToeCapSize);
+            deferNormal.MatcapRow = row;
+            deferNormal.MatcapSee = see;
+            deferNormal.MatcapToe = toe;
+            deferNormal.MatcapRowTexels = n;
+            deferNormal.CompanionNorm = n > 0 ? Matcap.ShellMatcap.CompanionNormal(norm) : null;
+            service.statsMatcapMasks.Stop(t);
         }
 
         private List<string>? WriteSlots(ref bool texturesChanged)

@@ -277,6 +277,7 @@ public sealed class Plugin : IDalamudPlugin
         // The matcap libraries among the installed mods, cached under the config folder across sessions.
         partsPanel.UseMatcapIndex(new Services.Matcap.MatcapIndex(dataDir));
         partsPanel.UseMatcapPack(matcapPackDl);
+        compositor.UseMatcapPack(matcapPackDl);
 
         // The same: old gear is moved to Dawntrail's shader in its own mod as it is put on, window shut or open.
         // Both see only the setting changes that can reach what the player wears, not sync plugins' collections.

@@ -61,41 +61,30 @@ public sealed partial class SecondSkinService
                     var srcs = build.perHostLayers[h].All(l => l.Geometry.Count > 0)
                         ? []
                         : surface.Sources;
+                    // A companion a remembered verdict says comes out empty is left out before the build (D19), so the host
+                    // builds — or reuses — the model it had without it.
+                    build.ApplyCachedVerdicts(h, srcs);
                     var tDump = PhaseCounter.Begin();
                     build.service.DumpShellInputs(h, srcs, build.perHostLayers[h], host.BaseModel);
                     build.service.statsDump.Stop(tDump);
-                    var tWriter = PhaseCounter.Begin();
-                    try
+                    var report = WriteOrReuse(srcs);
+                    // A companion that came out empty or unsafe is remembered and taken out, and the host built again
+                    // without it, so no material is left that no mesh draws (D16); one that can't be written likewise.
+                    if (report != null)
                     {
-                        var geometryKey = pushSweep == null ? ShellGeometryKey(srcs, build.perHostLayers[h], host.BaseModel) : null;
-                        (string Key, byte[] Shell, SecondSkinWriter.Stats Stats) memo = default;
-                        bool hit;
-                        // Locked: a superseded composite can still be inside Build while its replacement starts one.
-                        lock (build.service._shellMemo)
-                            hit = geometryKey != null && build.service._shellMemo.TryGetValue(h, out memo)
-                               && string.Equals(memo.Key, geometryKey, StringComparison.Ordinal);
-                        if (hit)
+                        if (build.DropEmptyCompanions(h, report, srcs))
                         {
-                            shell = memo.Shell!;   // hit implies the entry was found
-                            stats = memo.Stats;
-                            build.service.statsWriterReused.Count();
-                            build.service.log.Debug("[Proteus] second skin: host {0}{1:D4}/{2} geometry unchanged — reusing the built shell",
-                                host.Prefix, host.SetId, host.Slot);
+                            var tRe = PhaseCounter.Begin();
+                            WriteOrReuse(srcs);
+                            build.service.statsMatcapRebuild.Stop(tRe);
                         }
-                        else
+                        if (build.PublishCompanions(h))
                         {
-                            // Say which input moved when there is a previous build to compare against.
-                            if (geometryKey != null && memo.Key != null)
-                                build.service.log.Debug("[Proteus] second skin: host {0}{1:D4}/{2} shell rebuilt — {3}",
-                                    host.Prefix, host.SetId, host.Slot, FirstKeyDifference(memo.Key, geometryKey));
-                            lock (build.service._shellMemo) build.service._shellMemo.Remove(h);
-                            shell = SecondSkinWriter.Build(srcs, build.perHostLayers[h], host.BaseModel,
-                                out stats, msg => build.service.log.Debug("[Proteus] second skin: {0}", msg), build.service.AuthoredCaps(), pushSweep,
-                                build.service.writerTimings);
-                            if (geometryKey != null) lock (build.service._shellMemo) build.service._shellMemo[h] = (geometryKey, shell, stats);
+                            var tRe = PhaseCounter.Begin();
+                            WriteOrReuse(srcs);
+                            build.service.statsMatcapRebuild.Stop(tRe);
                         }
                     }
-                    finally { build.service.statsWriter.Stop(tWriter); }
                     tDump = PhaseCounter.Begin();
                     build.service.DumpShellOutput(h, shell);
                     build.service.statsDump.Stop(tDump);
@@ -130,6 +119,47 @@ public sealed partial class SecondSkinService
                     return false;   // this host fails; the others still build
                 }
                 return true;
+            }
+
+            /// <summary>
+            /// The writer's build of this host, or the memoised one when nothing it reads has changed. Returns the row-matcap
+            /// report when a layer is a companion, else null.
+            /// </summary>
+            private SecondSkinWriter.MatcapReport? WriteOrReuse(System.Collections.Generic.IReadOnlyList<SecondSkinWriter.SourceSpec> srcs)
+            {
+                bool companions = build.perHostLayers[h].Any(l => l.MatcapFor != null);
+                var tWriter = PhaseCounter.Begin();
+                try
+                {
+                    var geometryKey = pushSweep == null ? ShellGeometryKey(srcs, build.perHostLayers[h], host.BaseModel) : null;
+                    (string Key, byte[] Shell, SecondSkinWriter.Stats Stats, SecondSkinWriter.MatcapReport? Matcap) memo = default;
+                    bool hit;
+                    // Locked: a superseded composite can still be inside Build while its replacement starts one.
+                    lock (build.service._shellMemo)
+                        hit = geometryKey != null && build.service._shellMemo.TryGetValue(h, out memo)
+                           && string.Equals(memo.Key, geometryKey, StringComparison.Ordinal);
+                    if (hit)
+                    {
+                        shell = memo.Shell!;   // hit implies the entry was found
+                        stats = memo.Stats;
+                        build.service.statsWriterReused.Count();
+                        build.service.log.Debug("[Proteus] second skin: host {0}{1:D4}/{2} geometry unchanged — reusing the built shell",
+                            host.Prefix, host.SetId, host.Slot);
+                        return companions ? memo.Matcap ?? new SecondSkinWriter.MatcapReport() : null;
+                    }
+                    // Say which input moved when there is a previous build to compare against.
+                    if (geometryKey != null && memo.Key != null)
+                        build.service.log.Debug("[Proteus] second skin: host {0}{1:D4}/{2} shell rebuilt — {3}",
+                            host.Prefix, host.SetId, host.Slot, FirstKeyDifference(memo.Key, geometryKey));
+                    lock (build.service._shellMemo) build.service._shellMemo.Remove(h);
+                    var report = companions ? new SecondSkinWriter.MatcapReport() : null;
+                    shell = SecondSkinWriter.Build(srcs, build.perHostLayers[h], host.BaseModel,
+                        out stats, msg => build.service.log.Debug("[Proteus] second skin: {0}", msg), build.service.AuthoredCaps(), pushSweep,
+                        build.service.writerTimings, matcapReport: report);
+                    if (geometryKey != null) lock (build.service._shellMemo) build.service._shellMemo[h] = (geometryKey, shell, stats, report);
+                    return report;
+                }
+                finally { build.service.statsWriter.Stop(tWriter); }
             }
 
             private void ReportStats()

@@ -206,7 +206,9 @@ public partial class CompositorService
             => b.Append(e.ModDirectory).Append('#').Append(e.Priority).Append('#')
                .Append(o.OptionGroup).Append('/').Append(o.Option).Append('#').Append(o.GroupOrder).Append('#')
                .Append(JsonSerializer.Serialize(o.Descriptor)).Append('#')
-               .Append(o.ColorTableRows == null ? "-" : JsonSerializer.Serialize(o.ColorTableRows)).Append(';');
+               .Append(o.ColorTableRows == null ? "-" : JsonSerializer.Serialize(o.ColorTableRows))
+               // Only when there is one, so a look without a row matcap fingerprints byte for byte as before.
+               .Append(o.MatcapPick is { } mp ? $"#mcap:{mp.Row}{mp.Sub}:{mp.Image}:{mp.Print}" : "").Append(';');
 
         // Iterate materials sorted by key but not within a list: the list order is the stack.
         foreach (var mtrl in byMaterial.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase))
@@ -351,6 +353,18 @@ public partial class CompositorService
     }
 
     /// <summary>Deep copy, so a binding's gear override never mutates the mod's own metadata objects.</summary>
+    /// <summary>
+    /// One overlay with its row matcap split off its colour rows (plan overlay-row-matcap D18): the rows lose the cells that
+    /// hold nothing but a matcap, and <see cref="ResolvedOverlay.MatcapPick"/> carries the pick. The same object when the
+    /// rows name no matcap at all.
+    /// </summary>
+    internal static ResolvedOverlay SplitRowMatcap(ResolvedOverlay o)
+    {
+        var pick = Matcap.ShellMatcap.Pick(o.ColorTableRows);
+        if (pick == null) return o;
+        return o with { ColorTableRows = Matcap.ShellMatcap.ColourRows(o.ColorTableRows), MatcapPick = pick };
+    }
+
     private static OverlayDescriptor CloneDescriptor(OverlayDescriptor d)
         => JsonSerializer.Deserialize<OverlayDescriptor>(JsonSerializer.Serialize(d))!;
 

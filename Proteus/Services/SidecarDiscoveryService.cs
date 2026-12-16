@@ -61,7 +61,12 @@ public record ResolvedOverlay(
     /// outranks higher: the compositor hides an outranked group's overlays beneath wherever an outranking group draws.
     /// Overlays that belong to no group carry <see cref="int.MaxValue"/>.
     /// </summary>
-    int GroupOrder = int.MaxValue
+    int GroupOrder = int.MaxValue,
+    /// <summary>
+    /// The row matcap these rows carried (plan overlay-row-matcap D18), split off by the composite after binding resolution:
+    /// <see cref="ColorTableRows"/> then holds only the colour cells. Null when there is none, or before the split.
+    /// </summary>
+    Proteus.Services.Matcap.ShellMatcapPick? MatcapPick = null
 );
 
 /// <summary>
