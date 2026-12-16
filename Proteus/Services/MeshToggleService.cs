@@ -203,6 +203,20 @@ internal sealed partial class MeshToggleService
 
         var record = ReadRecord(modRoot) ?? new MeshToggleRecord();
         var item = record.Find(setId, equipSlot);
+        var manifest = ImcEntrySource.TryReadManifestImc(modRoot);
+
+        // An item whose recorded name another group now holds (one that is not an Imc group editing this item) takes a
+        // fresh name, as the cleanup does: the group is written by name and would replace that one. The cleanup only
+        // runs on an item with something recorded, so Write checks it too.
+        if (item != null && manifest != null && item.GroupName.Length > 0
+            && manifest.AllGroupNames.Any(n => string.Equals(n, item.GroupName, StringComparison.OrdinalIgnoreCase))
+            && !manifest.ImcGroups.Any(g => string.Equals(g.Name, item.GroupName, StringComparison.OrdinalIgnoreCase)
+                                            && ImcEntrySource.Matches(g.Group, setId, equipSlot)))
+        {
+            item.AdoptedGroup = null;
+            item.AdoptedEntryMask = null;
+            item.GroupName = UniqueGroupName(GroupNameFor(slot.Label), record, item, modRoot);
+        }
 
         int variant = ImcEntrySource.MaterialVariantOf(siblings, slot.SetTag) ?? wornVariant ?? 1;
 
@@ -238,24 +252,20 @@ internal sealed partial class MeshToggleService
         // deleted in Penumbra) is never handed out again either: an older backup may still carry its tag.
         var claimed = item?.Toggles.Values.Concat(item.Retired ?? [])
                           .Where(v => v.Length > 0).Select(v => v[0]).ToHashSet() ?? [];
-        // A letter one of the mod's own choice groups switches for this item is taken too: the cleanup counts it
-        // driven, so a switch put there could never be found deleted, and a new one would stack on top of it.
-        if (ImcEntrySource.TryReadManifestImc(modRoot) is { } manifest)
-        {
-            var d = ImcEntrySource.DrivenDetailFor(manifest, setId, equipSlot);
-            ushort choice = (ushort)(d.Varies | d.ClearBesideUnknown);
-            for (int i = 0; i < 10; i++)
-                if ((choice & (1 << i)) != 0) claimed.Add((char)('a' + i));
-        }
         var free = ModelPartReader.FreeLetters(parts.AttributeNames).Where(c => !claimed.Contains(c)).ToList();
 
-        // Letters the author's own options already set are taken LAST (their masks would force our geometry on).
-        // A stable sort: this reorders the budget, never shrinks it.
-        if (adopt is { } pref)
+        // Letters the author's own options already set are taken late (their masks would force our geometry on), and a
+        // letter one of the mod's own choice groups switches for this item is taken LAST: the cleanup counts it driven,
+        // so a switch put there could not be found deleted later, and a new one would stack on top of it. Stable sorts:
+        // they reorder the budget, never shrink it.
+        ushort used = adopt is { } pref ? ImcEntrySource.BitsUsedByOptions(pref.Group) : (ushort)0;
+        ushort choice = 0;
+        if (manifest != null)
         {
-            ushort used = ImcEntrySource.BitsUsedByOptions(pref.Group);
-            free = free.OrderBy(c => (used >> (c - 'a')) & 1).ToList();
+            var d = ImcEntrySource.DrivenDetailFor(manifest, setId, equipSlot);
+            choice = (ushort)(d.Varies | d.ClearBesideUnknown);
         }
+        free = free.OrderBy(c => ((choice >> (c - 'a')) & 1) * 2 + ((used >> (c - 'a')) & 1)).ToList();
 
         if (free.Count < toggles.Count)
             return Done(new Outcome(false, string.Format(ProteusLoc.Localize("Parts.Write.NoRoom.Fmt",

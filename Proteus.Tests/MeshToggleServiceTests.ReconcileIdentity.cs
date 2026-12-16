@@ -407,4 +407,38 @@ public partial class MeshToggleServiceTests
         Assert.Null(OnlyItem(mod).Unhealed);
         Assert.False(MeshToggleService.Reconcile(mod.Root, waitIfHeld: false).Worth);
     }
+
+    [Fact]
+    [Trait("Plan", "AC-ghost-part-switches-3")]
+    public void Letters_a_choice_group_switches_are_handed_out_last_never_refused()
+    {
+        // A "hide all" option (0) beside one with no manipulation: every letter is choice-driven. Write still has room.
+        using var mod = new Mod(SyntheticModel.Build([], Mesh(new SyntheticModel.Sub(0), new SyntheticModel.Sub(0))));
+        AddGroup(mod, "{\"Type\":\"Single\",\"Name\":\"Look\",\"Options\":["
+                    + $"{{\"Name\":\"Hidden\",\"Manipulations\":[{TopManip(0)}]}},{{\"Name\":\"Plain\"}}]}}");
+        var parts = PartsOf(mod);
+        var r = Write(mod, parts, new MeshToggleService.Plan("Bow", [parts.Parts[0]]));
+        Assert.True(r.Ok, r.Message);
+        Assert.Equal("a", OnlyItem(mod).Toggles["Bow"]);
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-ghost-part-switches-13")]
+    public void Write_renames_a_recorded_item_whose_name_a_non_imc_group_holds_even_with_nothing_to_clean()
+    {
+        using var mod = new Mod(SyntheticModel.Build([], Mesh(new SyntheticModel.Sub(0), new SyntheticModel.Sub(0))));
+        // A record item with nothing in it (no switch, letter or file), under a name the author's Single group holds.
+        AddGroup(mod, "{\"Type\":\"Single\",\"Name\":\"" + OwnGroup + "\",\"Options\":[{\"Name\":\"Mine\"}]}");
+        var theirs = GroupJson(mod, OwnGroup);
+        Directory.CreateDirectory(Path.GetDirectoryName(RecordPath(mod))!);
+        File.WriteAllText(RecordPath(mod),
+            "{\"Items\":[{\"GroupName\":\"" + OwnGroup + "\",\"SetId\":43,\"Slot\":\"Body\",\"Files\":[],\"Toggles\":{}}]}");
+
+        var parts = PartsOf(mod);
+        var r = Write(mod, parts, new MeshToggleService.Plan("Bow", [parts.Parts[0]]));
+
+        Assert.True(r.Ok, r.Message);
+        Assert.Equal(OwnGroup + " 2", OnlyItem(mod).GroupName);
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(theirs), JsonNode.Parse(GroupJson(mod, OwnGroup))));
+    }
 }
