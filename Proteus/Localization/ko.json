@@ -3239,6 +3239,26 @@
     "message": "이 아이템의 모델 파일을 하나도 편집할 수 없었습니다.",
     "description": ""
   },
+  "Parts.Reconciled.Fmt": {
+    "message": "Penumbra에서 삭제된 스위치 {0}개를 정리했습니다: {1}.",
+    "description": ""
+  },
+  "Parts.Reconcile.BlockedShown.Fmt": {
+    "message": "이 스위치를 추가한 뒤 {0}이(가) {1}을(를) 변경했기 때문에, {0}을(를) 되돌릴 때까지 삭제된 스위치의 태그가 그 모델에 남습니다. 부위는 계속 표시됩니다. 그런 다음 새로 고침을 누르세요.",
+    "description": ""
+  },
+  "Parts.Reconcile.BlockedHidden.Fmt": {
+    "message": "이 스위치를 추가한 뒤 {0}이(가) {1}을(를) 변경했기 때문에, 삭제된 스위치의 태그가 그 모델에 남고 {0}을(를) 되돌리고 새로 고침을 누를 때까지 부위가 숨겨진 채로 있을 수 있습니다.",
+    "description": ""
+  },
+  "Parts.Write.Reconciled": {
+    "message": "Penumbra에서 삭제된 스위치를 방금 이 모델에서 정리했기 때문에 새로 기록된 것은 없습니다. 부위를 확인하고 다시 쓰기를 누르세요.",
+    "description": ""
+  },
+  "Parts.Write.Busy": {
+    "message": "진행 중인 사이즈 세트, 매트캡 또는 액세서리 저장이 끝날 때까지 기다린 뒤 다시 쓰기를 누르세요.",
+    "description": ""
+  },
   "Parts.Write.NoImc": {
     "message": "이 아이템의 IMC 항목을 읽을 수 없었고, 추측해서 채우면 아이템이 불러오는 머티리얼이 바뀝니다. 아무것도 기록하지 않았습니다.",
     "description": ""

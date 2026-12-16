@@ -1,0 +1,162 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Penumbra.Api.Enums;
+using Proteus.Localization;
+using Proteus.Services;
+
+namespace Proteus.Gui;
+
+/// <summary>
+/// The Studio's side of the cleanup of switches deleted in Penumbra (<see cref="MeshToggleService.Reconcile"/>): when
+/// the open mod is opened, on Refresh, once Penumbra's "mod edited" events have been quiet for
+/// <see cref="ModEditSettle.SettleMs"/>, and before a Write. One pass per trigger, at the top of a frame.
+/// </summary>
+public sealed partial class PartsPanel
+{
+    /// <summary>A pass is owed for the open mod; kept set while something it must not run under is going on.</summary>
+    private bool reconcilePending;
+
+    /// <summary>The pass owed was asked for by the Refresh button, which may also reopen an imported piece.</summary>
+    private bool userRefresh;
+
+    /// <summary>Penumbra "mod edited" events, waited out before a pass (Penumbra saves after it tells).</summary>
+    private readonly ModEditSettle edits = new();
+
+    /// <summary>The mod a test-harness Studio session holds; no automatic pass writes into it meanwhile. Assigned only in
+    /// harness builds (ADR 0002).</summary>
+    private string? harnessHeldMod = null;
+
+    /// <summary>
+    /// A mod setting change that passed the player's-collection filter. Only <c>Edited</c> — Penumbra's editor
+    /// changed the mod — can delete a switch; it is noted and waited out. Any thread: only records the folder.
+    /// </summary>
+    internal void NoteModSettingPassed(ModSettingChange change, string dir)
+    {
+        if (IsReconcileEvent(change)) edits.Note(dir, Environment.TickCount64);
+    }
+
+    internal static bool IsReconcileEvent(ModSettingChange change) => change == ModSettingChange.Edited;
+
+    /// <summary>A Studio job writing into the open mod in the background: a size set, a matcap, an accessory save, or
+    /// a refit Penumbra is still registering.</summary>
+    internal static bool JobsBlock(bool sizes, bool matcap, bool accessory, bool refitPending)
+        => sizes || matcap || accessory || refitPending;
+
+    private bool JobsRunning
+        => JobsBlock(applySizesTask != null, matcapJob != null, accessoryJob != null,
+                     modDir != null && refitMods.IsPendingFor(modDir));
+
+    /// <summary>Whether an automatic pass may write into the open mod now.</summary>
+    internal static bool ReconcileMayRun(bool modOpen, bool legacy, bool vanillaOpen, bool copyRegistering, bool jobs,
+                                         bool harnessHeld)
+        => modOpen && !legacy && !vanillaOpen && !copyRegistering && !jobs && !harnessHeld;
+
+    /// <summary>
+    /// Whether the open model must be read again after a pass: always when the pass wrote its file; never on an
+    /// automatic pass for an imported piece (only the Refresh button reopens one); otherwise when the file on disk is
+    /// no longer the one opened (<paramref name="lastSave"/> against <paramref name="now"/>).
+    /// </summary>
+    internal static bool ShouldReopen(bool wroteOpenFile, bool isContent, bool userRefresh, SavedEdit? lastSave,
+                                      SavedEdit? now)
+    {
+        if (wroteOpenFile) return true;
+        if (isContent && !userRefresh) return false;
+        if (lastSave is not { } was || now is not { } is_) return false;
+        return was.Length != is_.Length || was.WriteUtc != is_.WriteUtc;
+    }
+
+    /// <summary>The record's lines for the "already in this mod" list: items that still have switches.</summary>
+    internal static IEnumerable<string> ExistingLines(MeshToggleRecord record)
+        => record.Items.Where(i => i.Toggles.Count > 0).Select(i => $"{i.GroupName}: {string.Join(", ", i.Toggles.Keys)}");
+
+    /// <summary>Whether Undo is offered: anything Proteus wrote is still recorded, even with no switch left.</summary>
+    internal static bool ShowsUndo(MeshToggleRecord? record)
+        => record is { } r && r.Items.Any(i => i.Toggles.Count > 0 || i.Files.Count > 0);
+
+    /// <summary>The status line after a pass that changed something.</summary>
+    internal static string ReconciledStatus(MeshToggleService.ReconcileOutcome outcome)
+    {
+        var ps = Strings.Parts;
+        var lines = new List<string>();
+        if (outcome.Dropped.Count > 0)
+            lines.Add(string.Format(ps.ReconciledFmt, outcome.Dropped.Count, string.Join(", ", outcome.Dropped)));
+        foreach (var b in outcome.Blocked)
+            lines.Add(string.Format(b.Shown ? ps.ReconcileBlockedShownFmt : ps.ReconcileBlockedHiddenFmt, b.Feature, b.Rel));
+        return string.Join("\n", lines);
+    }
+
+    /// <summary>
+    /// One pass for the open mod, in a fixed order so a pass with nothing to do costs a file probe and never touches
+    /// the brush: anything recorded at all; may it run; what would it do (no model read); only when it would write the
+    /// open model's own file is a brush edit saved first — and not mid-stroke.
+    /// </summary>
+    private void ReconcileOpenMod()
+    {
+        reconcilePending = false;
+        if (vanilla != null || ModRoot() is not { } root) { userRefresh = false; return; }
+        string? openFile = modelIndex >= 0 && modelIndex < models.Count ? models[modelIndex].File : null;
+        bool mayRun = ReconcileMayRun(modDir != null, modIsLegacy, vanilla != null,
+                                      copyAwaitingEnable != null
+                                      && string.Equals(copyAwaitingEnable, modDir, StringComparison.OrdinalIgnoreCase),
+                                      JobsRunning, harnessHeldMod != null
+                                      && string.Equals(harnessHeldMod, modDir, StringComparison.OrdinalIgnoreCase));
+
+        if (!MeshToggleService.HasWork(root)) { NothingToClean(root, openFile, mayRun); return; }
+        if (!mayRun) { reconcilePending = true; return; }
+
+        var plan = MeshToggleService.PlanReconcile(root, waitIfHeld: false);
+        if (plan.IsEmpty) { NothingToClean(root, openFile, mayRun); return; }
+
+        if (openFile != null && plan.CandidateFiles.Any(f => MeshToggleService.SameRel(f, openFile)))
+        {
+            // The pass will rewrite the model on screen: an unsaved brush edit goes first, or it would put the tag back.
+            if (Editing || !FlushPending()) { reconcilePending = true; return; }
+        }
+
+        var outcome = MeshToggleService.Reconcile(root, waitIfHeld: false);
+        existing = MeshToggleService.ReadRecord(root);
+        if (outcome.Changed)
+        {
+            bool wrote = openFile != null && outcome.Files.Any(f => MeshToggleService.SameRel(f, openFile));
+            if (openFile != null
+                && ShouldReopen(wrote, TargetIsContent, userRefresh, lastSave, RecordSave(root, openFile)))
+                ReopenKeepingStaged(root, outcome.Files);
+            else
+                // Only the record or the manifest changed: Penumbra and the character catch up, the brush keeps its undo.
+                ReloadMod(root, outcome.Files);
+            status = ReconciledStatus(outcome);
+            statusIsError = outcome.Blocked.Count > 0;
+        }
+        userRefresh = false;
+    }
+
+    /// <summary>
+    /// A pass with nothing to clean still re-reads the record, and reopens the open model if its file changed on disk
+    /// (a reinstall, Penumbra's own editor) — not mid-stroke, and not while a job or the harness holds the mod.
+    /// </summary>
+    private void NothingToClean(string root, string? openFile, bool mayRun)
+    {
+        existing = MeshToggleService.ReadRecord(root);
+        if (openFile != null && mayRun
+            && ShouldReopen(false, TargetIsContent, userRefresh, lastSave, RecordSave(root, openFile)))
+        {
+            if (Editing) { reconcilePending = true; return; }
+            ReopenKeepingStaged(root, null);
+        }
+        userRefresh = false;
+    }
+
+    /// <summary>
+    /// Read the open model again — and, when files were written, make Penumbra and the character catch up — keeping
+    /// the switches the user staged: a part's label never depends on its attribute mask.
+    /// </summary>
+    private void ReopenKeepingStaged(string root, IReadOnlyCollection<string>? changedFiles)
+    {
+        var staged = pending.Select(p => (p.Name, new List<string>(p.Parts))).ToList();
+        if (changedFiles is { Count: > 0 }) AfterModChange(root, changedFiles);
+        else if (modelIndex >= 0) SelectModel(modelIndex);
+        pending.Clear();
+        pending.AddRange(staged);
+    }
+}

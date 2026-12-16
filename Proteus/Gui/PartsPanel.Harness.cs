@@ -178,6 +178,9 @@ public sealed partial class PartsPanel : IStudioHarness
         SelectMod(modDir);
         int at = models.FindIndex(m => string.Equals(m.File, listed[index].File, StringComparison.OrdinalIgnoreCase));
         if (at < 0) return Refuse(404, "model-not-in-mod", "the model was not listed when the mod was opened");
+        // No automatic cleanup of deleted switches writes into the mod while the session holds it (its put-back
+        // would read that as a change it did not make).
+        harnessHeldMod = modDir;
         // Always a fresh solve, so the undo stack holds the harness's actions alone.
         SelectModel(at);
         HarnessSync();
@@ -378,6 +381,7 @@ public sealed partial class PartsPanel : IStudioHarness
     {
         HarnessSync();
         freeze.SessionOverride = null;   // backup to PutBackOutput's clear, before any early return
+        harnessHeldMod = null;           // the cleanup of deleted switches may run in the mod again
         // The click preview is the harness's for the session: taken off the character first.
         if (matcapPreview.Active) EndLivePreview(refreshGame);
         if (HarnessRoot(session.ModDir) is not { } root)

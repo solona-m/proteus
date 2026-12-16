@@ -433,8 +433,16 @@ public sealed partial class PartsPanel
     }
 
 
-    /// <summary>Drop the mod list so the next frame re-reads it — wired to the window's Refresh.</summary>
-    public void Refresh() => mods = null;
+    /// <summary>
+    /// Drop the mod list so the next frame re-reads it — wired to the window's Refresh — and re-read the open mod: its
+    /// switch record, switches deleted in Penumbra cleared (<see cref="ReconcileOpenMod"/>), its model if it changed.
+    /// </summary>
+    public void Refresh()
+    {
+        mods = null;
+        reconcilePending = true;
+        userRefresh = true;
+    }
 
     /// <summary>
     /// A mod renamed in Penumbra: the list is read again, and the open mod stays open under its new folder. Its files
@@ -494,6 +502,14 @@ public sealed partial class PartsPanel
             refreshModelsPending = false;
             RefreshModels();
             frame.Mark("refresh models");
+        }
+
+        // Switches deleted in Penumbra: the open mod is checked when opened, on Refresh, and once Penumbra's edits settle.
+        if (edits.TakeDue(modDir, Environment.TickCount64)) reconcilePending = true;
+        if (reconcilePending)
+        {
+            ReconcileOpenMod();
+            frame.Mark("reconcile");
         }
 
         // Asked for by Body size's "Open the … model"; opened here for the same reason as the refresh above.
@@ -1447,6 +1463,9 @@ public sealed partial class PartsPanel
         // A pre-v4 folder is read-only to Proteus, so nothing is listed. No wait on the draw thread; a write still checks.
         modIsLegacy = PenumbraModMeta.IsLegacyFolder(root, waitIfHeld: false);
         if (modIsLegacy) return;
+
+        // Switches the user deleted in Penumbra since this mod was last open are cleared at the top of the next frame.
+        reconcilePending = true;
 
         // Models the mod PUBLISHES: a published model carries the game path its item's IMC identity is read from.
         redirects = PenumbraModMeta.ReadAllRedirects(root);
@@ -4108,12 +4127,13 @@ public sealed partial class PartsPanel
     private void DrawExisting()
     {
         var ps = Strings.Parts;
-        if (existing is not { Items.Count: > 0 } record) return;
+        if (!ShowsUndo(existing)) return;
 
         ProteusStyle.SectionHeader(ps.ExistingHeader);
-        // Listed per item, because that is how they are grouped in Penumbra.
-        foreach (var item in record.Items)
-            ImGui.TextDisabled($"{item.GroupName}: {string.Join(", ", item.Toggles.Keys)}");
+        // Listed per item, because that is how they are grouped in Penumbra; an item whose switches were all deleted in
+        // Penumbra has no line, but Undo still puts its files back.
+        foreach (var line in ExistingLines(existing!))
+            ImGui.TextDisabled(line);
         if (ProteusStyle.ArmedButton(ps.RevertBtn)) Revert();
         ImGui.Separator();
     }
@@ -4146,10 +4166,20 @@ public sealed partial class PartsPanel
 
     private void Commit()
     {
+        var ps = Strings.Parts;
+        // A size set, matcap or accessory save is writing into the mod: the switches wait for it. The staged list stays.
+        if (JobsRunning)
+        {
+            writeError = ps.WriteBusy;
+            return;
+        }
+
         // A brush save rewrites the whole model from its opening bytes and would erase the switch, so save first;
         // if that fails the switch is not written.
         if (!FlushPending()) return;
-        var ps = Strings.Parts;
+
+        // Switches deleted in Penumbra are cleared before the plans are built, so they are built on the model as it is.
+        if (vanilla == null) ReconcileOpenMod();
         if (parts == null || modelIndex < 0) return;
 
         // The flush has just copied the game's piece into a mod Penumbra is still registering, and compacting: the
@@ -4186,6 +4216,8 @@ public sealed partial class PartsPanel
         if (!result.Ok)
         {
             // Shown under the Write button only; the pending list stays, so the user can fix it and press again.
+            // The cleanup Write ran first may have changed the mod even so: Penumbra and the model catch up.
+            if (result.Reconciled is { Changed: true }) ReopenKeepingStaged(root, result.Files);
             writeError = result.Message;
             log.Warning("[Proteus] parts: {0}", result.Message);
             return;
@@ -4240,14 +4272,25 @@ public sealed partial class PartsPanel
         EndLivePreview(refreshGame: false);
         if (modelIndex >= 0) SelectModel(modelIndex, copied?.Model);
         if (copied != null) return;
+        ReloadMod(root, changedFiles, onlyContent);
+    }
 
+    /// <summary>
+    /// The tail of <see cref="AfterModChange"/>: Penumbra reloads the mod, the composite is rebuilt and the character
+    /// redrawn — without reopening the model, so the brush keeps its undo (a cleanup that changed only the record or
+    /// the manifest).
+    /// </summary>
+    /// <param name="onlyContent">Worked out by the caller when it reopened the model first; otherwise here.</param>
+    private void ReloadMod(string root, IReadOnlyCollection<string>? changedFiles, bool? onlyContent = null)
+    {
+        onlyContent ??= changedFiles is { Count: > 0 } && changedFiles.All(IsContentOnly);
         if (modDir != null) penumbra.ReloadModDirectory(modDir);
         compositor.TriggerRecomposite("parts-written");
 
         // A recomposite does not redraw gear: without this the character keeps the cached model, and a new switch hides
         // nothing until something else redraws it. Not for imported pieces alone: the recomposite rebuilds their shell and
         // a changed shell model fully redraws, so a second redraw here would only flicker.
-        if (!onlyContent) compositor.RedrawForChangedModel("Studio parts");
+        if (onlyContent != true) compositor.RedrawForChangedModel("Studio parts");
     }
 
     /// <summary>An imported piece's file that the mod does not also publish: only the composite ever draws it.</summary>

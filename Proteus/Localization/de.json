@@ -3239,6 +3239,26 @@
     "message": "Keine der Modelldateien dieses Gegenstands ließ sich bearbeiten.",
     "description": ""
   },
+  "Parts.Reconciled.Fmt": {
+    "message": "{0} in Penumbra gelöschte(n) Schalter entfernt: {1}.",
+    "description": ""
+  },
+  "Parts.Reconcile.BlockedShown.Fmt": {
+    "message": "{0} hat {1} nach diesen Schaltern geändert, daher bleibt der gelöschte Schalter an diesem Modell markiert, bis {0} rückgängig gemacht wird; das Teil wird weiterhin angezeigt. Danach auf Aktualisieren drücken.",
+    "description": ""
+  },
+  "Parts.Reconcile.BlockedHidden.Fmt": {
+    "message": "{0} hat {1} nach diesen Schaltern geändert, daher bleibt der gelöschte Schalter an diesem Modell markiert und das Teil bleibt möglicherweise ausgeblendet, bis {0} rückgängig gemacht und Aktualisieren gedrückt wird.",
+    "description": ""
+  },
+  "Parts.Write.Reconciled": {
+    "message": "In Penumbra gelöschte Schalter wurden gerade von diesem Modell entfernt, daher wurde nichts Neues geschrieben. Prüfe die Teile und drücke erneut auf Schreiben.",
+    "description": ""
+  },
+  "Parts.Write.Busy": {
+    "message": "Warte, bis der laufende Größensatz, Matcap oder das Speichern des Accessoires fertig ist, und drücke dann erneut auf Schreiben.",
+    "description": ""
+  },
   "Parts.Write.NoImc": {
     "message": "Der IMC-Eintrag dieses Gegenstands konnte nicht gelesen werden, und ihn zu raten würde ändern, welches Material der Gegenstand lädt. Es wurde nichts geschrieben.",
     "description": ""

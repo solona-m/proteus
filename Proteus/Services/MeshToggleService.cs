@@ -76,13 +76,25 @@ internal sealed class MeshToggleItem
     /// the bits it cleared. Written once only: a later write would record our bits already cleared.
     /// </summary>
     [JsonPropertyName("AdoptedEntryMask")] public int? AdoptedEntryMask { get; set; }
+
+    /// <summary>
+    /// Letters of switches deleted in Penumbra (see <see cref="MeshToggleService.Reconcile"/>). Never handed out again:
+    /// an older backup another feature restores may still carry the tag. Absent means none.
+    /// </summary>
+    [JsonPropertyName("Retired")] public List<string>? Retired { get; set; }
+
+    /// <summary>
+    /// Mod-relative model files a cleanup could not clear yet — another feature's later edit held them, or they could
+    /// not be read — healed on a later pass. Absent means none.
+    /// </summary>
+    [JsonPropertyName("Unhealed")] public List<string>? Unhealed { get; set; }
 }
 
 /// <summary>
 /// Writes the switches: edits the model, adds the IMC group over it, and remembers enough to undo both. Every
 /// model is patched in memory first and only written once all have succeeded, so a mod is never half-tagged.
 /// </summary>
-internal sealed class MeshToggleService
+internal sealed partial class MeshToggleService
 {
     public const string RecordFile = "parts.json";
     public const string BackupSubdir = "parts-backup";
@@ -102,9 +114,11 @@ internal sealed class MeshToggleService
     /// <param name="GroupName">The Penumbra group the switches actually landed in (the record's own name).
     /// Empty when nothing was written.</param>
     /// <param name="Files">The model files written or restored, mod-relative; null when none were.</param>
+    /// <param name="Reconciled">What the cleanup of switches deleted in Penumbra, run first, changed; null when it
+    /// changed nothing. Its files are in <paramref name="Files"/> too, whether or not this write went ahead.</param>
     public sealed record Outcome(
         bool Ok, string Message, int FilesPatched, IReadOnlyList<string> Skipped, string GroupName = "",
-        IReadOnlyList<string>? Files = null);
+        IReadOnlyList<string>? Files = null, ReconcileOutcome? Reconciled = null);
 
     /// <summary>
     /// The switches already written to <paramref name="gamePath"/>'s item, found the way <see cref="Write"/> finds
@@ -148,19 +162,44 @@ internal sealed class MeshToggleService
         if (PenumbraModMeta.IsLegacyFolder(modRoot))
             return new Outcome(false, Strings.Parts.LegacyMod, 0, []);
 
+        // Switches deleted in Penumbra are cleared first, so this write neither stacks a second letter on their parts
+        // nor writes them back into the group. Every outcome below carries what that cleanup changed, so the caller
+        // reloads the mod even when this write then refuses.
+        var tidy = Reconcile(modRoot);
+        Outcome Done(Outcome o) => !tidy.Changed ? o : o with
+        {
+            Reconciled = tidy,
+            Files = [.. (o.Files ?? []).Concat(tidy.Files).Distinct(StringComparer.OrdinalIgnoreCase)],
+        };
+
         if (ContentSlot.Parse(model.GamePath) is not { } slot
             || ContentSlot.SetIdOf(slot.SetTag) is not { } setId)
-            return new Outcome(false, string.Format(ProteusLoc.Localize("Parts.Write.NotAnItem.Fmt",
+            return Done(new Outcome(false, string.Format(ProteusLoc.Localize("Parts.Write.NotAnItem.Fmt",
                 "{0} is not a character model path, so there is no item to attach a switch to."),
-                model.GamePath), 0, []);
+                model.GamePath), 0, []));
 
         var equipSlot = PenumbraEquipSlot(slot.Label);
         if (equipSlot == null
             || AttributeSlotLetter(slot.Label) is not { } slotLetter
             || ImcEntrySource.ImcPathFor(model.GamePath) == null)
-            return new Outcome(false, string.Format(ProteusLoc.Localize("Parts.Write.NotGear.Fmt",
+            return Done(new Outcome(false, string.Format(ProteusLoc.Localize("Parts.Write.NotGear.Fmt",
                 "Switches can only be added to equipment and accessories, and this is {0}."),
-                slot.Label), 0, []);
+                slot.Label), 0, []));
+
+        // Which files to patch: this one, plus anything else serving the same game path whose parts line up.
+        var targets = siblings
+            .Where(r => string.Equals(r.GamePath, model.GamePath, StringComparison.OrdinalIgnoreCase))
+            .Select(r => r.File)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (!targets.Contains(model.File, StringComparer.OrdinalIgnoreCase)) targets.Add(model.File);
+
+        // The cleanup just changed a model this write would edit: the caller's parts were read before it, and plans
+        // address submeshes whose masks no longer match. Refused, so the caller re-reads the model first.
+        if (tidy.Files.Any(f => targets.Any(t => SameRel(f, t))))
+            return Done(new Outcome(false, ProteusLoc.Localize("Parts.Write.Reconciled",
+                "Switches deleted in Penumbra were just cleared from this model, so nothing new was written. Check "
+              + "the parts and press Write again."), 0, []));
 
         var record = ReadRecord(modRoot) ?? new MeshToggleRecord();
         var item = record.Find(setId, equipSlot);
@@ -174,29 +213,31 @@ internal sealed class MeshToggleService
         // A repeated name would overwrite the letter the first switch is remembered by, orphaning its attribute.
         if (toggles.Select(t => t.Name).Concat(item?.Toggles.Keys ?? Enumerable.Empty<string>())
                 .GroupBy(n => n, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1) is { } dup)
-            return new Outcome(false, string.Format(ProteusLoc.Localize("Parts.Write.DuplicateName.Fmt",
+            return Done(new Outcome(false, string.Format(ProteusLoc.Localize("Parts.Write.DuplicateName.Fmt",
                 "This item already has a switch called \"{0}\". Give the new one a different name."),
-                dup.Key), 0, []);
+                dup.Key), 0, []));
 
         // Merging drops every option whose name Proteus owns, so a switch named after an author option would
         // delete it.
         if (adopt is { } target
             && AuthorOptionNames(target.Group, item) is var authorNames
             && toggles.Select(t => t.Name).FirstOrDefault(authorNames.Contains) is { } taken)
-            return new Outcome(false, string.Format(ProteusLoc.Localize("Parts.Write.AuthorOptionName.Fmt",
+            return Done(new Outcome(false, string.Format(ProteusLoc.Localize("Parts.Write.AuthorOptionName.Fmt",
                 "This mod's own \"{0}\" group already has an option called \"{1}\". Give the new switch a "
-              + "different name."), target.Name, taken), 0, []);
+              + "different name."), target.Name, taken), 0, []));
 
         // Two switches cannot both claim one submesh when one takes it whole.
         if (OverlappingClaim(toggles) is { } clash)
-            return new Outcome(false, string.Format(ProteusLoc.Localize("Parts.Write.Overlap.Fmt",
+            return Done(new Outcome(false, string.Format(ProteusLoc.Localize("Parts.Write.Overlap.Fmt",
                 "\"{0}\" and \"{1}\" both claim part {2}. One of them takes the whole part, so they cannot "
-              + "be separate switches."), clash.A, clash.B, clash.Part), 0, []);
+              + "be separate switches."), clash.A, clash.B, clash.Part), 0, []));
 
         // Letters, not table positions: an IMC bit is named by the attribute's trailing letter (see
         // ContentPieceResolver.PartAttributeBit). The record's letters are excluded as well as the model's table,
-        // because a skipped sibling file's table may not carry letters the item already uses.
-        var claimed = item?.Toggles.Values.Where(v => v.Length > 0).Select(v => v[0]).ToHashSet() ?? [];
+        // because a skipped sibling file's table may not carry letters the item already uses. A retired letter (a switch
+        // deleted in Penumbra) is never handed out again either: an older backup may still carry its tag.
+        var claimed = item?.Toggles.Values.Concat(item.Retired ?? [])
+                          .Where(v => v.Length > 0).Select(v => v[0]).ToHashSet() ?? [];
         var free = ModelPartReader.FreeLetters(parts.AttributeNames).Where(c => !claimed.Contains(c)).ToList();
 
         // Letters the author's own options already set are taken LAST (their masks would force our geometry on).
@@ -208,9 +249,9 @@ internal sealed class MeshToggleService
         }
 
         if (free.Count < toggles.Count)
-            return new Outcome(false, string.Format(ProteusLoc.Localize("Parts.Write.NoRoom.Fmt",
+            return Done(new Outcome(false, string.Format(ProteusLoc.Localize("Parts.Write.NoRoom.Fmt",
                 "This model has {0} switch slot(s) left and {1} were asked for."),
-                free.Count, toggles.Count), 0, []);
+                free.Count, toggles.Count), 0, []));
 
         var assigned = toggles.Select((t, i) => (Toggle: t, Letter: free[i])).ToList();
 
@@ -220,17 +261,9 @@ internal sealed class MeshToggleService
                  ?? ImcEntrySource.FromMod(modRoot, setId, equipSlot)
                  ?? ImcEntrySource.FromGame(readGameFile, model.GamePath, variant);
         if (entry is not { } baseEntry)
-            return new Outcome(false, ProteusLoc.Localize("Parts.Write.NoImc",
+            return Done(new Outcome(false, ProteusLoc.Localize("Parts.Write.NoImc",
                 "Could not read this item's IMC entry, and guessing it would change which material the item "
-              + "loads. Nothing has been written."), 0, []);
-
-        // Which files to patch: this one, plus anything else serving the same game path whose parts line up.
-        var targets = siblings
-            .Where(r => string.Equals(r.GamePath, model.GamePath, StringComparison.OrdinalIgnoreCase))
-            .Select(r => r.File)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
-        if (!targets.Contains(model.File, StringComparer.OrdinalIgnoreCase)) targets.Add(model.File);
+              + "loads. Nothing has been written."), 0, []));
 
         var patched = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
         var skipped = new List<string>();
@@ -261,15 +294,15 @@ internal sealed class MeshToggleService
             try { patched[rel] = Apply(bytes, assigned, slotLetter); }
             catch (ModelAttributeWriter.ModelEditException ex)
             {
-                // Nothing is on disk yet, so a refusal leaves the mod untouched.
-                return new Outcome(false, string.Format(ProteusLoc.Localize("Parts.Write.EditFailed.Fmt",
-                    "{0} could not be edited: {1}. Nothing has been written."), rel, ex.Message), 0, []);
+                // Nothing of this write is on disk yet; only the cleanup before it may have changed the mod.
+                return Done(new Outcome(false, string.Format(ProteusLoc.Localize("Parts.Write.EditFailed.Fmt",
+                    "{0} could not be edited: {1}. Nothing has been written."), rel, ex.Message), 0, []));
             }
         }
 
         if (patched.Count == 0)
-            return new Outcome(false, ProteusLoc.Localize("Parts.Write.NoFiles",
-                "None of this item's model files could be edited."), 0, skipped);
+            return Done(new Outcome(false, ProteusLoc.Localize("Parts.Write.NoFiles",
+                "None of this item's model files could be edited."), 0, skipped));
 
         // ── from here on the mod is being changed ───────────────────────────
         try
@@ -301,11 +334,11 @@ internal sealed class MeshToggleService
         }
         catch (Exception ex)
         {
-            return new Outcome(false, string.Format(
-                ProteusLoc.Localize("Parts.Write.Failed.Fmt", "Writing failed: {0}"), ex.Message), 0, skipped);
+            return Done(new Outcome(false, string.Format(
+                ProteusLoc.Localize("Parts.Write.Failed.Fmt", "Writing failed: {0}"), ex.Message), 0, skipped));
         }
 
-        return new Outcome(true, "", patched.Count, skipped, item.GroupName, [.. patched.Keys]);
+        return Done(new Outcome(true, "", patched.Count, skipped, item.GroupName, [.. patched.Keys]));
     }
 
     /// <summary>

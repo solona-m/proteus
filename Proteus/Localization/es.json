@@ -3239,6 +3239,26 @@
     "message": "No se ha podido editar ninguno de los archivos de modelo de este objeto.",
     "description": ""
   },
+  "Parts.Reconciled.Fmt": {
+    "message": "Se limpiaron {0} interruptor(es) borrados en Penumbra: {1}.",
+    "description": ""
+  },
+  "Parts.Reconcile.BlockedShown.Fmt": {
+    "message": "{0} cambió {1} después de añadir estos interruptores, así que el interruptor borrado sigue marcado en ese modelo hasta deshacer {0}; la pieza se sigue mostrando. Pulsa Actualizar después.",
+    "description": ""
+  },
+  "Parts.Reconcile.BlockedHidden.Fmt": {
+    "message": "{0} cambió {1} después de añadir estos interruptores, así que el interruptor borrado sigue marcado en ese modelo y la pieza puede seguir oculta hasta deshacer {0} y pulsar Actualizar.",
+    "description": ""
+  },
+  "Parts.Write.Reconciled": {
+    "message": "Se acaban de limpiar de este modelo interruptores borrados en Penumbra, así que no se escribió nada nuevo. Revisa las piezas y vuelve a pulsar Escribir.",
+    "description": ""
+  },
+  "Parts.Write.Busy": {
+    "message": "Espera a que termine el juego de tallas, el matcap o el guardado del accesorio en curso y vuelve a pulsar Escribir.",
+    "description": ""
+  },
   "Parts.Write.NoImc": {
     "message": "No se ha podido leer la entrada IMC de este objeto, y adivinarla cambiaría el material que carga. No se ha escrito nada.",
     "description": ""

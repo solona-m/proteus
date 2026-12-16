@@ -43,7 +43,7 @@ internal static class ImcEntrySource
     /// Whether this group edits this item: set AND slot. <c>Variant</c> is not compared, since Proteus's groups are
     /// <c>AllVariants</c>.
     /// </summary>
-    private static bool Matches(JsonElement group, int setId, string equipSlot)
+    internal static bool Matches(JsonElement group, int setId, string equipSlot)
     {
         if (!group.TryGetProperty("Identifier", out var id) || id.ValueKind != JsonValueKind.Object)
             return false;
@@ -204,6 +204,135 @@ internal static class ImcEntrySource
     private static int? Int(JsonElement o, string key)
         => o.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n)
             ? n : null;
+
+    // ── which attribute bits the mod can actually switch ────────────────────
+
+    /// <summary>
+    /// One non-<c>Imc</c> option group (Single, Multi or Combining): its <c>Imc</c> manipulations per ALTERNATIVE — one
+    /// way the group can be set: a Single option, a Multi option, a Combining container.
+    /// </summary>
+    /// <param name="Kind">The group's <c>Type</c> as written.</param>
+    internal sealed record ChoiceGroup(string Kind, IReadOnlyList<IReadOnlyList<PenumbraPackage.PackImc>> Alternatives);
+
+    /// <summary>
+    /// What a v4 manifest says about IMC entries, read in one parse: the <c>Imc</c> groups (positions in the WHOLE
+    /// <c>Groups</c> array), <c>DefaultData</c>'s <c>Imc</c> manipulations, the other groups' manipulations per
+    /// alternative, and every group name.
+    /// </summary>
+    internal sealed record ManifestImc(
+        IReadOnlyList<PenumbraModMeta.GroupRef> ImcGroups,
+        IReadOnlyList<PenumbraPackage.PackImc> DefaultManipulations,
+        IReadOnlyList<ChoiceGroup> ChoiceGroups,
+        IReadOnlyList<string> GroupNames);
+
+    /// <summary>
+    /// The manifest's IMC picture, or null when it is missing, held open, unreadable or not a JSON object — never an
+    /// empty picture for a manifest that could not be read, since an empty one would make every switch look deleted. A
+    /// parsed manifest without <c>Groups</c> has no groups (Penumbra leaves the key out then); a group without
+    /// <c>Options</c> has no options.
+    /// </summary>
+    /// <param name="waitIfHeld">Retry a held manifest for a moment; false on the draw thread.</param>
+    internal static ManifestImc? TryReadManifestImc(string modRoot, bool waitIfHeld = true)
+    {
+        if (PenumbraModMeta.TryReadManifestText(modRoot, waitIfHeld) is not { } text) return null;
+        System.Text.Json.Nodes.JsonObject root;
+        try
+        {
+            if (System.Text.Json.Nodes.JsonNode.Parse(text) is not System.Text.Json.Nodes.JsonObject o) return null;
+            root = o;
+        }
+        catch { return null; }
+
+        var imc = new List<PenumbraModMeta.GroupRef>();
+        var choices = new List<ChoiceGroup>();
+        var names = new List<string>();
+        var defaults = root["DefaultData"] is System.Text.Json.Nodes.JsonObject dd
+            ? PenumbraPackage.ReadImc(dd) : [];
+
+        if (root["Groups"] is System.Text.Json.Nodes.JsonArray groups)
+        {
+            int index = 0;
+            foreach (var node in groups)
+            {
+                int at = index++;
+                if (node is not System.Text.Json.Nodes.JsonObject g) continue;
+                var name = g["Name"] is System.Text.Json.Nodes.JsonValue nv && nv.TryGetValue(out string? s) ? s : null;
+                if (name is { Length: > 0 }) names.Add(name);
+                var type = g["Type"] is System.Text.Json.Nodes.JsonValue tv && tv.TryGetValue(out string? ts) ? ts : "";
+
+                if (string.Equals(type, "Imc", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (name is { Length: > 0 })
+                        imc.Add(new PenumbraModMeta.GroupRef(name, at, JsonSerializer.SerializeToElement(g)));
+                    continue;
+                }
+
+                // Combining groups carry their manipulations on containers, the others on options.
+                var list = g[string.Equals(type, "Combining", StringComparison.OrdinalIgnoreCase) ? "Containers" : "Options"];
+                var alternatives = new List<IReadOnlyList<PenumbraPackage.PackImc>>();
+                if (list is System.Text.Json.Nodes.JsonArray items)
+                    foreach (var item in items)
+                        alternatives.Add(item is System.Text.Json.Nodes.JsonObject io ? PenumbraPackage.ReadImc(io) : []);
+                choices.Add(new ChoiceGroup(type, alternatives));
+            }
+        }
+        return new ManifestImc(imc, defaults, choices, names);
+    }
+
+    /// <summary>
+    /// Every attribute bit (a..j) the mod can switch for one item, the OR of:
+    /// <list type="bullet">
+    /// <item>the <c>AttributeMask</c> of every option of every <c>Imc</c> group that edits the item
+    /// (<see cref="Matches"/>) or is named <paramref name="ownGroupName"/>;</item>
+    /// <item>for each Single/Multi/Combining group, the bits that differ between the alternatives the group offers, read
+    /// off the item's <c>Imc</c> manipulations. One alternative's manipulations for several variants are ORed into one
+    /// mask; an alternative with none takes the base, the ORed <c>DefaultData</c> mask for the item (0 without one); a
+    /// Multi group also offers "none ticked", the base. A bit counts when it is set in one alternative and clear in
+    /// another.</item>
+    /// </list>
+    /// <c>DefaultData</c> alone never drives a bit — nothing can switch it — and a uniform full-entry manipulation
+    /// (1023 on every option) drives none. Option names are never used.
+    /// </summary>
+    internal static ushort BitsDrivenFor(ManifestImc manifest, int setId, string equipSlot, string? ownGroupName)
+    {
+        ushort driven = 0;
+        foreach (var g in manifest.ImcGroups)
+        {
+            bool own = ownGroupName is { Length: > 0 }
+                    && string.Equals(g.Name, ownGroupName, StringComparison.OrdinalIgnoreCase);
+            if (own || Matches(g.Group, setId, equipSlot)) driven |= BitsUsedByOptions(g.Group);
+        }
+
+        ushort? baseMask = Combined(manifest.DefaultManipulations, setId, equipSlot);
+        ushort b = baseMask ?? 0;
+        foreach (var choice in manifest.ChoiceGroups)
+        {
+            var masks = new List<ushort>(choice.Alternatives.Count + 1);
+            foreach (var alt in choice.Alternatives) masks.Add(Combined(alt, setId, equipSlot) ?? b);
+            if (string.Equals(choice.Kind, "Multi", StringComparison.OrdinalIgnoreCase)) masks.Add(b);
+            if (masks.Count < 2) continue;
+            ushort any = 0, all = 0x3FF;
+            foreach (var m in masks) { any |= m; all &= m; }
+            driven |= (ushort)(any & ~all & 0x3FF);
+        }
+        return (ushort)(driven & 0x3FF);
+    }
+
+    /// <summary>The OR of one owner's <c>Imc</c> manipulation masks for the item (any variant), or null when it has
+    /// none for it.</summary>
+    private static ushort? Combined(IEnumerable<PenumbraPackage.PackImc> manips, int setId, string equipSlot)
+    {
+        ushort? mask = null;
+        foreach (var m in manips)
+        {
+            if (m.PrimaryId != setId
+                || !(string.Equals(m.ObjectType, "Equipment", StringComparison.OrdinalIgnoreCase)
+                     || string.Equals(m.ObjectType, "Accessory", StringComparison.OrdinalIgnoreCase))
+                || !string.Equals(m.EquipSlot, equipSlot, StringComparison.OrdinalIgnoreCase)) continue;
+            mask = (ushort)((mask ?? 0) | (m.AttributeMask & 0x3FF));
+        }
+        return mask;
+    }
 
     // ── the game's own file ─────────────────────────────────────────────────
 

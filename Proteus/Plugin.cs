@@ -35,7 +35,7 @@ public sealed class Plugin : IDalamudPlugin
 #endif
 
     /// <summary>Hand-maintained; bump it for in-game testing. <see cref="BuildStamp"/> is the one that can't go stale.</summary>
-    public const int BuildNumber = 1543;
+    public const int BuildNumber = 1544;
 
     /// <summary>
     /// Which set of release notes is current. Raise it when a release has something new to say: the window
@@ -282,6 +282,8 @@ public sealed class Plugin : IDalamudPlugin
         // The same: old gear is moved to Dawntrail's shader in its own mod as it is put on, window shut or open.
         // Both see only the setting changes that can reach what the player wears, not sync plugins' collections.
         settingsFilter = PlayerSettingsFilter.Attach(penumbra);
+        // The Studio clears switches deleted in Penumbra once the open mod's edits settle.
+        settingsFilter.Passed += partsPanel.NoteModSettingPassed;
         shaderUpgrade = new ShaderUpgradeWatcher(compositor, penumbra, glamourer, autoRefit, textureLoader, config, log,
                                                  settingsFilter)
         {
@@ -690,6 +692,7 @@ public sealed class Plugin : IDalamudPlugin
         matcapPackDl.Dispose();
         variantRepoint.Dispose();  // before the shader upgrade and auto refit, which it asks
         shaderUpgrade.Dispose();   // before auto refit, which it asks, and the bridges it unsubscribes from
+        settingsFilter.Passed -= partsPanel.NoteModSettingPassed;
         settingsFilter.Dispose();  // after both watchers that listen to it
         autoRefit.Dispose();   // before the compositor and the bridges, whose events it unsubscribes from
         hatCompat.Dispose();   // before the compositor: it unsubscribes from that object's event
