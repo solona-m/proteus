@@ -517,7 +517,7 @@ public class ShellMatcapWiringTests
 
         var cut = normal.MatcapCut;
         Assert.NotNull(cut);
-        // The real cut opens texels, and none within its window of a Denied one.
+        // The real cut opens texels, and no Denied texel is opened.
         var norm = Enumerable.Repeat((byte)255, S * S * 4).ToArray();
         Assert.True(ShellMatcap.ApplyCut(norm, S, built.Row, cut) > 0);
         for (int i = 0; i < S * S; i++)
