@@ -130,7 +130,8 @@ public class GearBindingStore
 
     /// <summary>
     /// The mod was renamed in Penumbra: every binding's record of it names the new folder. A stale record already naming
-    /// the new folder in the same binding is dropped first. Returns how many records were rewritten.
+    /// the new folder in the same binding is dropped first. Returns how many records of SAVED bindings were rewritten
+    /// (session bindings follow too, but never make the file be written).
     /// </summary>
     public int MoveMod(string oldDir, string newDir)
     {
@@ -144,7 +145,7 @@ public class GearBindingStore
                 foreach (var m in b.Mods.Where(m => Same(m.ModDirectory, oldDir)))
                 {
                     m.ModDirectory = newDir;
-                    n++;
+                    if (!b.Session) n++;
                 }
             }
         }

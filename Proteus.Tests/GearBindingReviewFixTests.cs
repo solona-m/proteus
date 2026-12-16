@@ -333,6 +333,8 @@ public class GearBindingReviewFixTests
         r.Engine.ReplaceStored(session);              // the harness bind while off
         r.On(Shorts);
         r.Engine.Recapture(Shorts, session);          // the harness bind while on and worn
+        r.Engine.MoveMod("M", "M2");                  // a rename only the session binding names
+        Assert.Equal("M2", Assert.Single(r.Store.Find(Shorts)!.Mods).ModDirectory);
         r.Engine.Unbind(Shorts);
         Assert.Equal(0, r.StoreSaves);
 
