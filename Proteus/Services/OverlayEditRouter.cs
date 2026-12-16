@@ -2,10 +2,14 @@ using System.Collections.Generic;
 
 namespace Proteus.Services;
 
+/// <summary>Where an edit to a mod's look lands.</summary>
+public enum EditTarget { Preset, GearBinding, DesignOrMetadata }
+
 /// <summary>
 /// Decides where a colour-editor edit lands, per mod; every editor path goes through here.
 /// <list type="number">
 ///   <item>A preset is pinned on the mod → the preset's live override.</item>
+///   <item>Else a worn piece's gear binding drives the mod → the gear binding's live override.</item>
 ///   <item>Else a design binding is active for the mod → the binding's live override.</item>
 ///   <item>Else → the caller writes <c>metadata.json</c> (<see cref="HasOverride"/> is false).</item>
 /// </list>
@@ -14,28 +18,40 @@ public class OverlayEditRouter
 {
     private readonly PresetService presets;
     private readonly DesignBindingService bindings;
+    private readonly GearBindingService gear;
 
-    public OverlayEditRouter(PresetService presets, DesignBindingService bindings)
+    public OverlayEditRouter(PresetService presets, DesignBindingService bindings, GearBindingService gear)
     {
         this.presets  = presets;
         this.bindings = bindings;
+        this.gear     = gear;
     }
 
-    /// <summary>The bag that owns this mod's look, or null when the mod's own metadata does.</summary>
+    /// <summary>The same order the composite layers the overrides in (D11).</summary>
+    internal static EditTarget Route(bool presetGoverns, bool gearGoverns)
+        => presetGoverns ? EditTarget.Preset : gearGoverns ? EditTarget.GearBinding : EditTarget.DesignOrMetadata;
+
+    /// <summary>The bag that owns this mod's look, or null when the design binding or the mod's own metadata does.</summary>
     private OverlayOverrideBag? BagFor(string modDir)
-    {
-        if (presets.Overrides.Governs(modDir)) return presets.Overrides;
-        return null;
-    }
+        => Route(presets.Overrides.Governs(modDir), gear.Overrides.Governs(modDir)) switch
+        {
+            EditTarget.Preset      => presets.Overrides,
+            EditTarget.GearBinding => gear.Overrides,
+            _                      => null,
+        };
 
     /// <summary>True when something other than the mod's own metadata supplies its colours, so the caller
     /// previews instead of persisting.</summary>
     public bool HasOverride(string modDir)
-        => presets.Overrides.Governs(modDir) || bindings.IsOverrideActiveFor(modDir);
+        => presets.Overrides.Governs(modDir) || gear.Overrides.Governs(modDir) || bindings.IsOverrideActiveFor(modDir);
 
     /// <summary>True when the mod's look comes from a pinned preset rather than a design binding.
     /// Only for wording and badges — every edit path routes on its own.</summary>
     public bool IsPresetDriven(string modDir) => presets.Overrides.Governs(modDir);
+
+    /// <summary>True when a worn piece's gear binding drives the mod's look (and no pinned preset is over it).
+    /// Only for wording and badges.</summary>
+    public bool IsGearBindingDriven(string modDir) => gear.IsGearBindingDriven(modDir);
 
     // ── Colour rows ─────────────────────────────────────────────────────────────
 

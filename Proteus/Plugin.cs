@@ -71,6 +71,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly DesignBindingService designBindings;
     private readonly GlamourerDesignWatcher designWatcher;
     private readonly PresetService presets;
+    private readonly GearBindingService gearBindings;
     private readonly OverlayEditRouter editRouter;
     private readonly WindowSystem windowSystem;
     private readonly StatusWindow statusWindow;
@@ -184,7 +185,10 @@ public sealed class Plugin : IDalamudPlugin
         // After the bindings, which presets capture through (CaptureMod); the reverse link is an event to avoid a construction cycle.
         presets = new PresetService(penumbra, discovery, compositor, designBindings, pluginInterface, log);
         designBindings.PresetsSuperseded += presets.ClearAllApplied;
-        editRouter = new OverlayEditRouter(presets, designBindings);
+        // After the presets, which a gear binding's write unpins; a bound design's takeover stands it down (an event).
+        gearBindings = new GearBindingService(penumbra, glamourer, discovery, compositor, designBindings, presets, config,
+                                              pluginInterface, framework, log);
+        editRouter = new OverlayEditRouter(presets, designBindings, gearBindings);
 
         // Proteus's public IPC (docs/contrib-clean-room-spec.md §2, §3).
         ipcProvider = new IpcProvider(pluginInterface, compositor, discovery, config, log);
@@ -683,6 +687,7 @@ public sealed class Plugin : IDalamudPlugin
         ipcProvider.Dispose();
         designWatcher.Dispose();
         modMoves.Dispose();   // before every service it calls
+        gearBindings.Dispose();   // before the services it subscribes to
         designBindings.PresetsSuperseded -= presets.ClearAllApplied;
         presets.Dispose();
         designBindings.Dispose();

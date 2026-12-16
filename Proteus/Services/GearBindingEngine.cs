@@ -861,6 +861,14 @@ public sealed class GearBindingEngine
 
     // ── Harness ─────────────────────────────────────────────────────────────────
 
+    /// <summary>The harness stopped (D28): drop the snapshot; the release work's sets stay only while it is still to run.</summary>
+    public void EndHarness(bool releasePending)
+    {
+        if (!releasePending) { ClearHarnessState("harness stopped"); return; }
+        if (snapshot != null) log.Debug("[Proteus] gear-binding: harness stopped; snapshot dropped, release work kept");
+        snapshot = null;
+    }
+
     public void ClearHarnessState(string reason)
     {
         if (snapshot != null || QuiescedKeys.Count > 0 || ReleaseOwed)
@@ -977,7 +985,10 @@ public sealed class GearBindingEngine
         return bad;
     }
 
-    private string Describe(GearKey key)
+    /// <summary>The collection and the discovered mods can be read (the settle's step 10).</summary>
+    public bool PenumbraReadable() => port.Collection() != null && port.ProteusMods() != null;
+
+    public string Describe(GearKey key)
     {
         var name = store.Find(key)?.ItemName;
         return string.IsNullOrEmpty(name) ? $"{key.Slot} #{key.ItemId}" : $"{key.Slot} {name}";

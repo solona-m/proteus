@@ -556,7 +556,7 @@ public class PresetService : IDisposable
     }
 
     /// <summary>Group name → the options it offers, from the mod's Penumbra manifest; null when it cannot be read.</summary>
-    private Dictionary<string, HashSet<string>>? ReadCatalogue(OverlayEntry entry)
+    internal Dictionary<string, HashSet<string>>? ReadCatalogue(OverlayEntry entry)
     {
         if (entry.ModRoot is not { } modRoot) return null;
 
