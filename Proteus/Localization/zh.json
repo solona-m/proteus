@@ -7198,5 +7198,149 @@
   "Colors.Matcap.Status.no-shell-surface": {
     "message": "未绘制：没有装备能以外壳形式承载此叠加层。",
     "description": ""
+  },
+  "Settings.Section.OldBiboSkin": {
+    "message": "旧版 Bibo 皮肤",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Auto.Label": {
+    "message": "用你的 Bibo 皮肤绘制旧版 Bibo 装备",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Auto.Tip": {
+    "message": "非常旧的 Bibo 模组把皮肤材质命名为 _b,Bibo+ 会用 gen3 纹理提供它,其他 Bibo 身体可能根本不提供。\n当你穿上皮肤按 Bibo 布局绘制的女性装备时(Proteus 会把它与你自己的 Bibo 身体逐点比较),Proteus\n会在该装备的模型文件中把这个皮肤材质改名为 _bibo,让它显示你的 Bibo 皮肤和纹身。只有当使用该模组的\n每个种族和合集都提供你的 _bibo 皮肤时才会这样做。文件会先备份;此更改在模组被使用的任何地方都生效,\n包括导出。关闭只会停止之后的更改,不会撤销。\"撤销我身上穿的\"可以把文件放回去。它与装备变体\n共享忙碌状态。",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Status.Fmt": {
+    "message": "{0} 件用你的 Bibo 皮肤绘制 · {1} 件保持原样",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Renamed.Tip.Fmt": {
+    "message": "已改名:\n{0}",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Left.Tip.Fmt": {
+    "message": "保持原样:\n{0}",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Waiting": {
+    "message": "正在等待 Penumbra。",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.NextRedraw": {
+    "message": "将在下次重绘时生效(自动重绘已关闭)。",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NotWomens": {
+    "message": "不是女性装备",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.SharedPath": {
+    "message": "该文件也用在不提供 _bibo 的地方",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.BiboNotServed": {
+    "message": "没有为它提供 _bibo 皮肤",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.OtherCollections": {
+    "message": "另一个合集在没有你的 _bibo 皮肤的情况下使用该模组",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.SettingsUnreadable": {
+    "message": "无法读取 Penumbra 的合集设置",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.MixedNames": {
+    "message": "它已同时指定了 _bibo 皮肤",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.ModShipsSkin": {
+    "message": "该模组自带 _b 皮肤",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Declined": {
+    "message": "已由你撤销",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.LaterEdit": {
+    "message": "之后被 Proteus 的其他功能编辑过",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NoBiboBody": {
+    "message": "没有可比较的 Bibo 布局身体",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.OffBody": {
+    "message": "它的皮肤不在你的身体上",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.TooLittleSkin": {
+    "message": "皮肤太少,无法判断",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NotBiboLayout": {
+    "message": "它的皮肤不是按 Bibo 布局绘制的",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.MapsMissing": {
+    "message": "缺少布局映射图",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Unreadable": {
+    "message": "无法读取文件",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Changed": {
+    "message": "检查期间文件发生了变化",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.WriteFailed": {
+    "message": "无法写入文件",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.RecordUnreadable": {
+    "message": "无法读取模组中 Proteus 的记录",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.FixNow": {
+    "message": "立即修复我身上穿的",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.FixNow.Tip": {
+    "message": "重新检查你现在穿着的装备,在合适的地方为旧版 Bibo 皮肤改名,\n包括你之前撤销过的装备。",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.UndoWorn": {
+    "message": "撤销我身上穿的",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.UndoWorn.Tip": {
+    "message": "把 Proteus 在你所穿装备中改名的模型文件放回去,并在你使用\"立即修复我身上穿的\"之前不再处理它们。\n之后被模组作者替换的文件会保留。",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Result.Fmt": {
+    "message": "撤销:放回 {0} 个,{1} 个因之后被更改而保留,{2} 个被拒绝。",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.NothingRecorded": {
+    "message": "你所穿的装备没有任何记录。",
+    "description": ""
+  },
+  "Chat.OldBiboSkin.Fmt": {
+    "message": "[Proteus] \"{1}\" 现在用你的 Bibo 皮肤绘制皮肤({0} 个模型,均已备份)。此更改在模组被使用的任何地方都生效,包括导出。撤销:/proteus > 设置 > 旧版 Bibo 皮肤。",
+    "description": ""
+  },
+  "MeshVolume.Feature.OldBiboSkin": {
+    "message": "旧版 Bibo 皮肤修复",
+    "description": ""
+  },
+  "OldBiboSkin.Undo.BackupMissing": {
+    "message": "此文件的备份丢失，无法还原",
+    "description": ""
+  },
+  "OldBiboSkin.Undo.OtherEditStands": {
+    "message": "重命名后文件已被更改，且另一个 Proteus 编辑仍然存在；请先撤销该编辑",
+    "description": ""
   }
 }

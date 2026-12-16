@@ -7198,5 +7198,149 @@
   "Colors.Matcap.Status.no-shell-surface": {
     "message": "No dibujada: ningún equipo puede llevar este overlay como capa.",
     "description": ""
+  },
+  "Settings.Section.OldBiboSkin": {
+    "message": "Piel Bibo antigua",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Auto.Label": {
+    "message": "Dibujar la ropa Bibo antigua con tu piel Bibo",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Auto.Tip": {
+    "message": "Los mods Bibo muy antiguos llaman _b a su material de piel, que Bibo+ sirve con texturas gen3 y que otros\ncuerpos Bibo quizá no sirvan en absoluto. Al ponerte una pieza de mujer cuya piel está dibujada con el\ndiseño Bibo (Proteus la compara punto por punto con tu propio cuerpo Bibo), Proteus cambia el nombre de ese\nmaterial de piel a _bibo en el archivo de modelo de la pieza, para que dibuje tu piel Bibo y tus tatuajes.\nSolo lo hace cuando tu piel _bibo se sirve para cada raza y colección que usa el mod. Antes se hace una\ncopia de seguridad del archivo; el cambio se aplica allí donde se use el mod, exportaciones incluidas.\nDesactivarlo detiene más cambios; no los deshace. «Deshacer lo que llevo puesto» restaura los archivos.\nComparte el estado ocupado de Variantes de equipo.",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Status.Fmt": {
+    "message": "{0} pieza(s) dibujada(s) con tu piel Bibo · {1} sin cambios",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Renamed.Tip.Fmt": {
+    "message": "Renombrado:\n{0}",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Left.Tip.Fmt": {
+    "message": "Sin cambios:\n{0}",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Waiting": {
+    "message": "Esperando a Penumbra.",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.NextRedraw": {
+    "message": "Tendrá efecto en el próximo redibujado (el redibujado automático está desactivado).",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NotWomens": {
+    "message": "no es una pieza de mujer",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.SharedPath": {
+    "message": "el archivo también se usa donde no se sirve _bibo",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.BiboNotServed": {
+    "message": "no se sirve ninguna piel _bibo para ella",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.OtherCollections": {
+    "message": "otra colección usa el mod sin tu piel _bibo",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.SettingsUnreadable": {
+    "message": "no se pudieron leer los ajustes de colección de Penumbra",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.MixedNames": {
+    "message": "ya nombra también una piel _bibo",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.ModShipsSkin": {
+    "message": "el mod incluye su propia piel _b",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Declined": {
+    "message": "deshecho por ti",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.LaterEdit": {
+    "message": "editado después por otra función de Proteus",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NoBiboBody": {
+    "message": "no hay cuerpo con diseño Bibo con el que compararla",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.OffBody": {
+    "message": "su piel no está sobre tu cuerpo",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.TooLittleSkin": {
+    "message": "muy poca piel para juzgar",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NotBiboLayout": {
+    "message": "su piel no está dibujada con el diseño Bibo",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.MapsMissing": {
+    "message": "faltan los mapas de diseño",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Unreadable": {
+    "message": "no se pudo leer el archivo",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Changed": {
+    "message": "el archivo cambió mientras se comprobaba",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.WriteFailed": {
+    "message": "no se pudo escribir el archivo",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.RecordUnreadable": {
+    "message": "no se pudo leer el registro de Proteus en el mod",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.FixNow": {
+    "message": "Arreglar lo que llevo puesto ahora",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.FixNow.Tip": {
+    "message": "Vuelve a comprobar lo que llevas puesto y cambia el nombre de la piel Bibo antigua donde encaje,\nincluidas las piezas que deshiciste antes.",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.UndoWorn": {
+    "message": "Deshacer lo que llevo puesto",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.UndoWorn.Tip": {
+    "message": "Restaura los archivos de modelo que Proteus renombró en las piezas que llevas puestas y los deja\ntal cual hasta que uses «Arreglar lo que llevo puesto ahora». Un archivo que el autor del mod sustituyó después se conserva.",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Result.Fmt": {
+    "message": "Deshacer: {0} restaurado(s), {1} conservado(s) por haber cambiado, {2} rechazado(s).",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.NothingRecorded": {
+    "message": "No hay nada registrado para lo que llevas puesto.",
+    "description": ""
+  },
+  "Chat.OldBiboSkin.Fmt": {
+    "message": "[Proteus] «{1}» ahora dibuja su piel con tu piel Bibo ({0} modelo(s), cada uno con copia de seguridad). Esto se aplica allí donde se use el mod, exportaciones incluidas. Para deshacerlo: /proteus > Ajustes > Piel Bibo antigua.",
+    "description": ""
+  },
+  "MeshVolume.Feature.OldBiboSkin": {
+    "message": "el arreglo de la piel Bibo antigua",
+    "description": ""
+  },
+  "OldBiboSkin.Undo.BackupMissing": {
+    "message": "falta la copia de seguridad de este archivo, así que no se puede restaurar",
+    "description": ""
+  },
+  "OldBiboSkin.Undo.OtherEditStands": {
+    "message": "el archivo cambió desde el cambio de nombre mientras sigue en pie otra edición de Proteus sobre él; deshaz primero esa edición",
+    "description": ""
   }
 }

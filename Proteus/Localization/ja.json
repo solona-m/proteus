@@ -7198,5 +7198,149 @@
   "Colors.Matcap.Status.no-shell-surface": {
     "message": "描画されません：このオーバーレイをシェルとして載せられる装備がありません。",
     "description": ""
+  },
+  "Settings.Section.OldBiboSkin": {
+    "message": "旧Biboスキン",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Auto.Label": {
+    "message": "旧Bibo装備をあなたのBiboスキンで表示する",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Auto.Tip": {
+    "message": "とても古いBibo MODはスキン素材を_bと名付けています。Bibo+はこれをgen3テクスチャで提供し、\n他のBiboボディは提供しないこともあります。スキンがBiboレイアウトで描かれた女性用装備を着ると\n(Proteusがあなた自身のBiboボディと一点ずつ比較します)、Proteusはその装備のモデルファイル内の\nスキン素材名を_biboに変更し、あなたのBiboスキンとタトゥーで表示されるようにします。MODを使う\nすべての種族とコレクションであなたの_biboスキンが提供される場合にのみ行います。ファイルは先に\nバックアップされ、変更はMODが使われるすべての場所(エクスポートを含む)に適用されます。\nオフにすると以降の変更が止まりますが、元には戻りません。「着ている物を元に戻す」でファイルを\n戻せます。装備バリアントと処理中の状態を共有します。",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Status.Fmt": {
+    "message": "{0} 個をBiboスキンで表示 · {1} 個はそのまま",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Renamed.Tip.Fmt": {
+    "message": "名前を変更:\n{0}",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Left.Tip.Fmt": {
+    "message": "そのまま:\n{0}",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Waiting": {
+    "message": "Penumbraを待っています。",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.NextRedraw": {
+    "message": "次の再描画で反映されます(自動再描画はオフです)。",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NotWomens": {
+    "message": "女性用装備ではありません",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.SharedPath": {
+    "message": "_biboが提供されない場所でもこのファイルが使われています",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.BiboNotServed": {
+    "message": "_biboスキンが提供されていません",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.OtherCollections": {
+    "message": "別のコレクションがあなたの_biboスキンなしでMODを使っています",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.SettingsUnreadable": {
+    "message": "Penumbraのコレクション設定を読み取れませんでした",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.MixedNames": {
+    "message": "すでに_biboスキンも指定しています",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.ModShipsSkin": {
+    "message": "MODが独自の_bスキンを同梱しています",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Declined": {
+    "message": "あなたが元に戻しました",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.LaterEdit": {
+    "message": "その後、Proteusの別の機能で編集されました",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NoBiboBody": {
+    "message": "比較できるBiboレイアウトのボディがありません",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.OffBody": {
+    "message": "スキンがあなたのボディ上にありません",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.TooLittleSkin": {
+    "message": "判断するにはスキンが少なすぎます",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NotBiboLayout": {
+    "message": "スキンがBiboレイアウトで描かれていません",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.MapsMissing": {
+    "message": "レイアウトマップがありません",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Unreadable": {
+    "message": "ファイルを読み取れませんでした",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Changed": {
+    "message": "確認中にファイルが変更されました",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.WriteFailed": {
+    "message": "ファイルを書き込めませんでした",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.RecordUnreadable": {
+    "message": "MOD内のProteusの記録を読み取れませんでした",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.FixNow": {
+    "message": "着ている物を今すぐ修正",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.FixNow.Tip": {
+    "message": "今着ている物を改めて確認し、合う箇所の旧Biboスキンの名前を変更します。\n以前に元に戻した装備も含みます。",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.UndoWorn": {
+    "message": "着ている物を元に戻す",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.UndoWorn.Tip": {
+    "message": "着ている装備でProteusが名前を変更したモデルファイルを元に戻し、「着ている物を今すぐ修正」を\n使うまでそのままにします。その後MOD作者が置き換えたファイルは残します。",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Result.Fmt": {
+    "message": "元に戻す:{0} 個を復元、{1} 個はその後変更されたため保持、{2} 個は拒否。",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.NothingRecorded": {
+    "message": "着ている物について記録はありません。",
+    "description": ""
+  },
+  "Chat.OldBiboSkin.Fmt": {
+    "message": "[Proteus]「{1}」はスキンをあなたのBiboスキンで表示するようになりました({0} 個のモデル、それぞれバックアップ済み)。MODが使われるすべての場所(エクスポートを含む)に適用されます。元に戻すには /proteus > 設定 > 旧Biboスキン。",
+    "description": ""
+  },
+  "MeshVolume.Feature.OldBiboSkin": {
+    "message": "旧Biboスキンの修正",
+    "description": ""
+  },
+  "OldBiboSkin.Undo.BackupMissing": {
+    "message": "このファイルのバックアップが見つからないため、元に戻せません",
+    "description": ""
+  },
+  "OldBiboSkin.Undo.OtherEditStands": {
+    "message": "名前の変更後にファイルが変わっており、別の Proteus の編集がまだ残っています。先にその編集を元に戻してください",
+    "description": ""
   }
 }

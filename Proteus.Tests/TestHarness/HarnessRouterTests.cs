@@ -200,7 +200,8 @@ public class HarnessRouterTests : IDisposable
                       "/studio", "/studio/pick-probe", "/actions/studio-open", "/actions/studio-set", "/actions/studio-drag", "/actions/studio-accessory", "/actions/studio-reconcile", "/actions/studio-switch",
                       "/matcaps", "/actions/matcap-image", "/actions/matcap", "/actions/matcap-preview",
                       "/actions/boot-rearm", "/actions/sidecar-edit", "/sidecar", "/actions/auto-refit",
-                      "/actions/output-lock", "/actions/shell-fault", "/actions/auto-redraw", "/actions/emote", "/actions/camera", "/actions/posedump", "/actions/install-mod"],
+                      "/actions/output-lock", "/actions/shell-fault", "/actions/auto-redraw", "/actions/emote", "/actions/camera", "/actions/posedump", "/actions/install-mod",
+                      "/actions/old-bibo-skin"],
                      HarnessRouter.Routes.Select(r => r.Path));
     }
 

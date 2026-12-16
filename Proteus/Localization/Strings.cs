@@ -1642,6 +1642,82 @@ public sealed class SettingsStrings
         "[Proteus] Copied the material paths of \"{1}\" to {0} more variant folder(s), so those variants show the mod's "
       + "own material wherever it wins. Undo under /proteus > Settings > Gear variants.");
 
+    // ── old Bibo skin ───────────────────────────────────────────────────────────────────────────────
+    public readonly string SecOldBiboSkin = ProteusLoc.Localize("Settings.Section.OldBiboSkin", "Old Bibo skin");
+    public readonly string OldBiboSkinAuto = ProteusLoc.Localize("Settings.OldBiboSkin.Auto.Label",
+        "Draw old Bibo gear with your Bibo skin") + "###autoOldBiboSkin";
+    public readonly string OldBiboSkinAutoTip = ProteusLoc.Localize("Settings.OldBiboSkin.Auto.Tip",
+        "Very old Bibo mods name their skin material _b, which Bibo+ serves with gen3 textures and other\n"
+      + "Bibo bodies may not serve at all. As you put on a women's piece whose skin is drawn in the Bibo\n"
+      + "layout (Proteus compares it with your own Bibo body, point by point), Proteus renames that skin\n"
+      + "material to _bibo in the piece's model file, so it draws your Bibo skin and tattoos. It only does so\n"
+      + "when your _bibo skin is served for every race and collection that uses the mod. The file is backed up\n"
+      + "first; the change applies wherever the mod is used, exports included. Turning this off stops further\n"
+      + "changes; it does not undo them. \"Undo for what I'm wearing\" puts the files back. It shares Gear\n"
+      + "variants' busy state.");
+    public readonly string OldBiboSkinStatusFmt = ProteusLoc.Localize("Settings.OldBiboSkin.Status.Fmt",
+        "{0} piece(s) drawn with your Bibo skin · {1} left");
+    public readonly string OldBiboSkinRenamedTipFmt = ProteusLoc.Localize("Settings.OldBiboSkin.Renamed.Tip.Fmt",
+        "Renamed:\n{0}");
+    public readonly string OldBiboSkinLeftTipFmt = ProteusLoc.Localize("Settings.OldBiboSkin.Left.Tip.Fmt",
+        "Left as they are:\n{0}");
+    public readonly string OldBiboSkinWaiting = ProteusLoc.Localize("Settings.OldBiboSkin.Waiting", "Waiting for Penumbra.");
+    public readonly string OldBiboSkinNextRedraw = ProteusLoc.Localize("Settings.OldBiboSkin.NextRedraw",
+        "Takes effect at the next redraw (Auto redraw is off).");
+    public readonly string OldBiboSkinReasonNotWomens = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.NotWomens",
+        "not a women's piece");
+    public readonly string OldBiboSkinReasonSharedPath = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.SharedPath",
+        "the file is also used where _bibo is not served");
+    public readonly string OldBiboSkinReasonBiboNotServed = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.BiboNotServed",
+        "no _bibo skin is served for it");
+    public readonly string OldBiboSkinReasonOtherCollections = ProteusLoc.Localize(
+        "Settings.OldBiboSkin.Reason.OtherCollections", "another collection uses the mod without your _bibo skin");
+    public readonly string OldBiboSkinReasonSettingsUnreadable = ProteusLoc.Localize(
+        "Settings.OldBiboSkin.Reason.SettingsUnreadable", "Penumbra's collection settings could not be read");
+    public readonly string OldBiboSkinReasonMixedNames = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.MixedNames",
+        "it already names a _bibo skin too");
+    public readonly string OldBiboSkinReasonModShipsSkin = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.ModShipsSkin",
+        "the mod ships its own _b skin");
+    public readonly string OldBiboSkinReasonDeclined = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.Declined",
+        "undone by you");
+    public readonly string OldBiboSkinReasonLaterEdit = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.LaterEdit",
+        "edited since by another Proteus feature");
+    public readonly string OldBiboSkinReasonNoBiboBody = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.NoBiboBody",
+        "no Bibo-layout body to compare it with");
+    public readonly string OldBiboSkinReasonOffBody = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.OffBody",
+        "its skin does not sit on your body");
+    public readonly string OldBiboSkinReasonTooLittleSkin = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.TooLittleSkin",
+        "too little skin to judge");
+    public readonly string OldBiboSkinReasonNotBiboLayout = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.NotBiboLayout",
+        "its skin is not drawn in the Bibo layout");
+    public readonly string OldBiboSkinReasonMapsMissing = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.MapsMissing",
+        "the layout maps are missing");
+    public readonly string OldBiboSkinReasonUnreadable = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.Unreadable",
+        "the file could not be read");
+    public readonly string OldBiboSkinReasonChanged = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.Changed",
+        "the file changed while it was checked");
+    public readonly string OldBiboSkinReasonWriteFailed = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.WriteFailed",
+        "the file could not be written");
+    public readonly string OldBiboSkinReasonRecordUnreadable = ProteusLoc.Localize(
+        "Settings.OldBiboSkin.Reason.RecordUnreadable", "Proteus's record in the mod could not be read");
+    public readonly string OldBiboSkinFixNow = ProteusLoc.Localize("Settings.OldBiboSkin.FixNow",
+        "Fix what I'm wearing now") + "###oldBiboFixNow";
+    public readonly string OldBiboSkinFixNowTip = ProteusLoc.Localize("Settings.OldBiboSkin.FixNow.Tip",
+        "Check what you are wearing now afresh and rename old Bibo skin where it fits,\n"
+      + "including pieces you undid before.");
+    public readonly string OldBiboSkinUndoWorn = ProteusLoc.Localize("Settings.OldBiboSkin.UndoWorn",
+        "Undo for what I'm wearing") + "###oldBiboUndoWorn";
+    public readonly string OldBiboSkinUndoWornTip = ProteusLoc.Localize("Settings.OldBiboSkin.UndoWorn.Tip",
+        "Put back the model files Proteus renamed in the pieces you are wearing, and leave them alone\n"
+      + "until you use \"Fix what I'm wearing now\". A file the mod's author replaced since is kept.");
+    public readonly string OldBiboSkinResultFmt = ProteusLoc.Localize("Settings.OldBiboSkin.Result.Fmt",
+        "Undo: {0} put back, {1} kept as changed since, {2} refused.");
+    public readonly string OldBiboSkinNothingRecorded = ProteusLoc.Localize("Settings.OldBiboSkin.NothingRecorded",
+        "Nothing recorded for what you are wearing.");
+    public readonly string OldBiboSkinChatFmt = ProteusLoc.Localize("Chat.OldBiboSkin.Fmt",
+        "[Proteus] \"{1}\" now draws its skin with your Bibo skin ({0} model(s), each backed up). This applies wherever "
+      + "the mod is used, exports included. Undo under /proteus > Settings > Old Bibo skin.");
+
     public readonly string SecHosting     = ProteusLoc.Localize("Settings.Section.Hosting", "Hosting");
 
     public readonly string SecLightResponse = ProteusLoc.Localize("Settings.Section.LightResponse", "Light-sensitive glow");

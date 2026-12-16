@@ -44,6 +44,22 @@ public partial class ModelBackupOrderTests : IDisposable
         kit.AssertVictimUntouched();
     }
 
+    [Fact] // [AC-old-bibo-skin-6]
+    public void Old_bibo_skin_backups_join_the_order_last()
+    {
+        var subdirs = System.Linq.Enumerable.ToList(ModelBackupOrder.FeatureSubdirs());
+        Assert.Equal(Proteus.Services.OldBiboSkin.OldBiboSkinWriter.BackupSubdir, subdirs[^1]);
+        Assert.Equal("biboskin-backup", subdirs[^1]);
+        Assert.Equal(subdirs.Count, System.Linq.Enumerable.Count(System.Linq.Enumerable.Distinct(subdirs, StringComparer.OrdinalIgnoreCase)));
+
+        // A brush save after the rename blocks its undo; the rename after a brush save blocks the brush's.
+        var t0 = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        Backup(Proteus.Services.OldBiboSkin.OldBiboSkinWriter.BackupSubdir, t0);
+        Backup(MeshVolumeService.BackupSubdir, t0.AddMinutes(5));
+        Assert.NotNull(ModelBackupOrder.LaterFeature(root, Proteus.Services.OldBiboSkin.OldBiboSkinWriter.BackupSubdir, Rel));
+        Assert.Null(ModelBackupOrder.LaterFeature(root, MeshVolumeService.BackupSubdir, Rel));
+    }
+
     /// <summary>Switches first, brush second: undoing the switches must wait for the brush.</summary>
     [Fact]
     public void AnEarlierEditIsBlockedByALaterOne()

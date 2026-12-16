@@ -365,6 +365,21 @@ automatic cleanup pass stays held while the session lasts. `GET /studio` also sh
 switch record and why each switch is live, read from memory and the manifest; names are
 scrubbed. No new IPC and no new threat class.
 
+**Amendment (2026-12-16, old Bibo skin).** `POST /actions/old-bibo-skin` switches the old
+Bibo skin fix (`enabled`) or runs its two Settings buttons: `fixWornNow`, and `undoWorn`
+(optionally `"decline":false`, so QA leaves no decline behind) (plan old-bibo-skin). The fix
+renames a worn mod's women's `_b` skin material to `_bibo` in the mod's own .mdl, in place,
+behind a backup, a record and the backup-order stamps; the harness adds no write path of its
+own: it starts the same runs the buttons do, on the Gear variants walk (409 `busy` while that
+walk, the shader upgrade or auto refit is working), and every field is validated before
+anything changes. `/state.oldBiboSkin` lists what was renamed and left, with the served
+`_bibo` file given inside its mod folder (never a full path) and the vote's numbers, scrubbed
+as the rest of `/state`. `undoWorn` is another narrow exception to "never deletes a backup": a
+file's `biboskin-backup` copy is removed only once the original is back in place, or when the
+author's update has already replaced the renamed file (and never while another feature's backup
+of it stands). No new IPC and no new threat class. Compiled out of every CI build
+like the rest of the harness.
+
 ## Consequences
 
 Easier: QA can test the plugin in a running game unattended once the user turns

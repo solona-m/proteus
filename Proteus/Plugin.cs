@@ -35,7 +35,7 @@ public sealed class Plugin : IDalamudPlugin
 #endif
 
     /// <summary>Hand-maintained; bump it for in-game testing. <see cref="BuildStamp"/> is the one that can't go stale.</summary>
-    public const int BuildNumber = 1549;
+    public const int BuildNumber = 1550;
 
     /// <summary>
     /// Which set of release notes is current. Raise it when a release has something new to say: the window
@@ -293,7 +293,7 @@ public sealed class Plugin : IDalamudPlugin
         // The same: a piece worn in a variant its mod does not dress has its variants pointed at the mod's material.
         variantRepoint = new VariantRepointWatcher(compositor, penumbra, glamourer, autoRefit, shaderUpgrade,
                                                    path => textureLoader.LoadRawFile(null, path), config, log,
-                                                   settingsFilter)
+                                                   settingsFilter, uvRemap)
         {
             Io = ioCounters,
         };

@@ -7198,5 +7198,149 @@
   "Colors.Matcap.Status.no-shell-surface": {
     "message": "Not drawn: no gear can carry this overlay as a shell.",
     "description": "Note under the row matcap picker in the colour-table editor: why the matcap is not drawn (status 'no-shell-surface')."
+  },
+  "Settings.Section.OldBiboSkin": {
+    "message": "Old Bibo skin",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.Auto.Label": {
+    "message": "Draw old Bibo gear with your Bibo skin",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.Auto.Tip": {
+    "message": "Very old Bibo mods name their skin material _b, which Bibo+ serves with gen3 textures and other\nBibo bodies may not serve at all. As you put on a women's piece whose skin is drawn in the Bibo\nlayout (Proteus compares it with your own Bibo body, point by point), Proteus renames that skin\nmaterial to _bibo in the piece's model file, so it draws your Bibo skin and tattoos. It only does so\nwhen your _bibo skin is served for every race and collection that uses the mod. The file is backed up\nfirst; the change applies wherever the mod is used, exports included. Turning this off stops further\nchanges; it does not undo them. \"Undo for what I'm wearing\" puts the files back. It shares Gear\nvariants' busy state.",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.Status.Fmt": {
+    "message": "{0} piece(s) drawn with your Bibo skin · {1} left",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.Renamed.Tip.Fmt": {
+    "message": "Renamed:\n{0}",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.Left.Tip.Fmt": {
+    "message": "Left as they are:\n{0}",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.Waiting": {
+    "message": "Waiting for Penumbra.",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.NextRedraw": {
+    "message": "Takes effect at the next redraw (Auto redraw is off).",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.Reason.NotWomens": {
+    "message": "not a women's piece",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.Reason.SharedPath": {
+    "message": "the file is also used where _bibo is not served",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.Reason.BiboNotServed": {
+    "message": "no _bibo skin is served for it",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.Reason.OtherCollections": {
+    "message": "another collection uses the mod without your _bibo skin",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.Reason.SettingsUnreadable": {
+    "message": "Penumbra's collection settings could not be read",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.Reason.MixedNames": {
+    "message": "it already names a _bibo skin too",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.Reason.ModShipsSkin": {
+    "message": "the mod ships its own _b skin",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.Reason.Declined": {
+    "message": "undone by you",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.Reason.LaterEdit": {
+    "message": "edited since by another Proteus feature",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.Reason.NoBiboBody": {
+    "message": "no Bibo-layout body to compare it with",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.Reason.OffBody": {
+    "message": "its skin does not sit on your body",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.Reason.TooLittleSkin": {
+    "message": "too little skin to judge",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.Reason.NotBiboLayout": {
+    "message": "its skin is not drawn in the Bibo layout",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.Reason.MapsMissing": {
+    "message": "the layout maps are missing",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.Reason.Unreadable": {
+    "message": "the file could not be read",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.Reason.Changed": {
+    "message": "the file changed while it was checked",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.Reason.WriteFailed": {
+    "message": "the file could not be written",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.Reason.RecordUnreadable": {
+    "message": "Proteus's record in the mod could not be read",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.FixNow": {
+    "message": "Fix what I'm wearing now",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.FixNow.Tip": {
+    "message": "Check what you are wearing now afresh and rename old Bibo skin where it fits,\nincluding pieces you undid before.",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.UndoWorn": {
+    "message": "Undo for what I'm wearing",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.UndoWorn.Tip": {
+    "message": "Put back the model files Proteus renamed in the pieces you are wearing, and leave them alone\nuntil you use \"Fix what I'm wearing now\". A file the mod's author replaced since is kept.",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.Result.Fmt": {
+    "message": "Undo: {0} put back, {1} kept as changed since, {2} refused.",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Settings.OldBiboSkin.NothingRecorded": {
+    "message": "Nothing recorded for what you are wearing.",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "Chat.OldBiboSkin.Fmt": {
+    "message": "[Proteus] \"{1}\" now draws its skin with your Bibo skin ({0} model(s), each backed up). This applies wherever the mod is used, exports included. Undo under /proteus > Settings > Old Bibo skin.",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "MeshVolume.Feature.OldBiboSkin": {
+    "message": "the old Bibo skin fix",
+    "description": "Settings > Old Bibo skin: renaming an old Bibo garment's _b skin material to _bibo."
+  },
+  "OldBiboSkin.Undo.BackupMissing": {
+    "message": "the backup of this file is missing, so it can't be put back",
+    "description": "Settings > Old Bibo skin > Undo for what I'm wearing: why one renamed file was not put back."
+  },
+  "OldBiboSkin.Undo.OtherEditStands": {
+    "message": "the file changed since the rename while another Proteus edit of it still stands; undo that edit first",
+    "description": "Settings > Old Bibo skin > Undo for what I'm wearing: why one renamed file was not put back."
   }
 }

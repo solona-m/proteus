@@ -122,6 +122,17 @@ public class IoCountersTests
         Assert.Equal(["[Proteus] idle I/O, last 61 s: discovery calls=3, gear variants runs=1"], lines);
     }
 
+    [Fact] // [AC-old-bibo-skin-8]
+    public void Old_bibo_skin_runs_counted_on_their_own()
+    {
+        var c = Make();
+        c.Count(IoCounters.OldBiboSkinRuns, 2);
+        now += 61_000;
+        c.MaybeSummarise();
+        Assert.Equal(["[Proteus] idle I/O, last 61 s: old Bibo skin runs=2"], lines);
+
+    }
+
     [Fact]
     [Trait("Plan", "AC-idle-disk-io-8")]
     public void ManyCallsWithin60s_EmitNothing()
