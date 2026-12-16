@@ -497,4 +497,40 @@ public partial class MeshToggleServiceTests
         Assert.Empty(MeshToggleService.Reconcile(mod.Root).Dropped);
         Assert.True(OnlyItem(mod).Toggles.ContainsKey("Bow"));
     }
+
+    [Fact]
+    [Trait("Plan", "AC-ghost-part-switches-7")]
+    [Trait("Plan", "EDGE-ghost-part-switches-54")]
+    public void Undo_finishes_after_the_group_was_deleted_in_penumbra_and_cleaned_up()
+    {
+        using var mod = OneSwitch();
+        EditManifest(mod, r => r["Groups"]!.AsArray().Clear());   // deleted in Penumbra
+        MeshToggleService.Reconcile(mod.Root);
+
+        var undo = MeshToggleService.Revert(mod.Root);
+
+        Assert.True(undo.Ok, undo.Message);
+        Assert.False(File.Exists(RecordPath(mod)));
+        Assert.Equal(0u, PartsOf(mod).Parts[0].AttributeMask);
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-ghost-part-switches-7")]
+    [Trait("Plan", "EDGE-ghost-part-switches-54")]
+    public void Undo_finishes_after_an_adopted_authors_group_was_deleted()
+    {
+        using var mod = new Mod(SyntheticModel.Build([], Mesh(new SyntheticModel.Sub(0), new SyntheticModel.Sub(0))));
+        WriteAuthorImcGroup(mod);
+        var parts = PartsOf(mod);
+        Assert.True(Write(mod, parts, new MeshToggleService.Plan("Bow", [parts.Parts[0]])).Ok);
+        Assert.True(OnlyItem(mod).AdoptedGroup);
+        EditManifest(mod, r => r["Groups"]!.AsArray().Clear());
+        MeshToggleService.Reconcile(mod.Root);
+
+        var undo = MeshToggleService.Revert(mod.Root);
+
+        Assert.True(undo.Ok, undo.Message);
+        Assert.False(File.Exists(RecordPath(mod)));
+        Assert.Equal(0u, PartsOf(mod).Parts[0].AttributeMask);
+    }
 }
