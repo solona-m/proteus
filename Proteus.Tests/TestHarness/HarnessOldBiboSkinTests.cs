@@ -10,6 +10,7 @@ using Xunit;
 namespace Proteus.Tests.TestHarness;
 
 /// <summary>The harness's old Bibo skin route and <c>/state.oldBiboSkin</c> (plan old-bibo-skin, AC-8).</summary>
+[Collection(HarnessTimingCollection.Name)]
 public class HarnessOldBiboSkinTests : IDisposable
 {
     private readonly HarnessFixture f = new();

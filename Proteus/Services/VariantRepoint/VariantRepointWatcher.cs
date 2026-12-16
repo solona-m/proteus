@@ -667,7 +667,8 @@ public sealed class VariantRepointWatcher : IDisposable
         {
             var dir = Path.GetFileName(root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
             bool bibo = biboCounts?.ContainsKey(root) == true || kind is RunKind.OldBiboFixNow or RunKind.OldBiboUndoWorn;
-            compositor.ExpectOwnModEdit(dir, bibo && counts?.ContainsKey(root) != true ? "old Bibo skin" : "gear variants");
+            if (bibo && counts?.ContainsKey(root) != true) compositor.ExpectOwnModEdit(dir, "old Bibo skin");
+            else compositor.ExpectOwnModEdit(dir, "gear variants");
             var ec = penumbra.ReloadModDirectory(dir);
             reloaded &= ec == PenumbraApiEc.Success;
             // Every root a Gear variants step reloaded (a reconcile-only one too) waits for Penumbra's refresh; a root
