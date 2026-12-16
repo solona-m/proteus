@@ -78,6 +78,10 @@ internal static class ShellHostAllocation
         /// <summary>The bottom layers that ran out of capacity (over budget), bottom first.</summary>
         public List<int> Dropped { get; } = new();
         public List<int> ContentUnhosted { get; } = new();
+        /// <summary>Row-matcap companions placed (plan overlay-row-matcap D6): the main layer each lies beneath, and its host.</summary>
+        public List<(int MainLayerIdx, int HostIdx)> CompanionWork { get; } = new();
+        /// <summary>Main layers whose companion found no room (all of a group's, together).</summary>
+        public List<int> CompanionDropped { get; } = new();
 
         /// <summary>The facewear carrier held for a face surface; null when none applies.</summary>
         public FacewearHold? Reservation { get; set; }
@@ -257,6 +261,51 @@ internal static class ShellHostAllocation
             }
             for (int k = 0; k < dropCount; k++)            // the dropped bottom layers = over budget
                 s.Dropped.Add(layerIdxs[k]);
+        }
+    }
+
+    /// <summary>
+    /// Row-matcap companions take what the shells AND the pieces left (plan overlay-row-matcap D6): lowest priority, so a
+    /// matcap never costs another layer or piece. Each group is the main layers sharing one material, placed all-or-none:
+    /// a companion on each of their hosts, only into room left there and within the disk budget (and the facewear hold).
+    /// A group with a main that was not placed is dropped whole. Groups are tried in the order given (top layer first).
+    /// </summary>
+    public static void PlaceCompanions(State s, IReadOnlyList<int> layerSurface, IReadOnlyList<IReadOnlyList<int>> groups)
+    {
+        foreach (var group in groups)
+        {
+            if (group.Count == 0) continue;
+            var placements = new List<(int Main, int Host)>();
+            bool ok = true;
+            foreach (var main in group)
+            {
+                int idx = s.Work.FindIndex(w => w.LayerIdx == main);
+                if (idx < 0) { ok = false; break; }
+                placements.Add((main, s.Work[idx].HostIdx));
+            }
+            if (ok)
+            {
+                // Room per host, and the disk ids every companion of the group spends.
+                foreach (var byHost in placements.GroupBy(p => p.Host))
+                    if (s.Remaining[byHost.Key] < byHost.Count()) { ok = false; break; }
+                if (ok)
+                {
+                    int surf = layerSurface[group[0]];
+                    if (Budget(s, surf) < placements.Count) ok = false;
+                }
+            }
+            if (!ok)
+            {
+                s.CompanionDropped.AddRange(group);
+                continue;
+            }
+            foreach (var (main, host) in placements)
+            {
+                s.Remaining[host]--;
+                s.DiskBudget--;
+                Spend(s, layerSurface[main], host, 1);
+                s.CompanionWork.Add((main, host));
+            }
         }
     }
 

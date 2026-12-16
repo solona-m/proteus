@@ -178,8 +178,9 @@ public static partial class SecondSkinWriter
 
         public ShellBuild(IReadOnlyList<SourceSpec> sources, IReadOnlyList<SecondSkinLayer> layers, byte[]? baseModel, Action<string>? diag, IReadOnlyList<AuthoredCapSet>? authoredCaps, PushSweep? pushSweep, BuildTimings? timings, Func<int, bool>? dropHostMesh = null, Func<int, (string Bone, float W)[]?[]?>? hostReskin = null,
                           IReadOnlyList<byte[]>? boneDonors = null, ReskinReport? reskinReport = null,
-                          Func<string, bool>? dropHostMaterial = null)
+                          Func<string, bool>? dropHostMaterial = null, MatcapReport? matcapReport = null)
         {
+            this.matcapReport = matcapReport;
             this.reskinReport = reskinReport;
             this.dropHostMesh = dropHostMesh;
             this.dropHostMaterial = dropHostMaterial;
@@ -814,9 +815,12 @@ public static partial class SecondSkinWriter
             toeReinforceMaps = new Dictionary<string, (byte[] Mask, int Size)>(StringComparer.Ordinal);
             List<ToeLineTri>? toeLineBody = null;
 
-            for (ushort layer = 0; layer < layers.Count; layer++)
+            // A row-matcap companion is emitted straight after the shell it lies beneath, from that shell's record (see
+            // SecondSkinWriter.MatcapFootprint); every other layer in index order, as before.
+            foreach (var layer in MatcapEmissionOrder())
             {
-                EmitLayer(ref toeLineBody, layer);
+                if (layers[layer].MatcapFor != null) EmitCompanion(layer);
+                else EmitLayer(ref toeLineBody, layer);
             }
 
             timings?.Layers.Stop(tLayers);
@@ -1070,10 +1074,10 @@ public static partial class SecondSkinWriter
                       bool mirrorUv1 = false, IReadOnlySet<string>? hiddenAttrs = null,
                       bool clearAttrs = false, CapUvPlan? capUv = null, bool dropVariantAttrs = false,
                       (string Bone, float W)[]?[]? reskin = null, IReadOnlySet<string>? dropAttrs = null,
-                      IReadOnlyList<SubmeshSwitch>? switches = null)
+                      IReadOnlyList<SubmeshSwitch>? switches = null, HashSet<long>? matcapKeep = null)
         {
             new MeshEmitter(this, src, m, materialIndex, push, preserve, cov, mirrorUv1, hiddenAttrs, clearAttrs, capUv,
-                            dropVariantAttrs, reskin, dropAttrs, switches).Run();
+                            dropVariantAttrs, reskin, dropAttrs, switches, matcapKeep).Run();
         }
 
         /// <summary>Submeshes written as copies under a switch set (see <see cref="ContentGeometry.Switches"/>), and their

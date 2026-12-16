@@ -92,10 +92,11 @@ public static partial class SecondSkinWriter
         IReadOnlyList<AuthoredCapSet>? authoredCaps = null, PushSweep? pushSweep = null,
         BuildTimings? timings = null, Func<int, bool>? dropHostMesh = null,
         Func<int, (string Bone, float W)[]?[]?>? hostReskin = null, IReadOnlyList<byte[]>? boneDonors = null,
-        ReskinReport? reskinReport = null, Func<string, bool>? dropHostMaterial = null)
+        ReskinReport? reskinReport = null, Func<string, bool>? dropHostMaterial = null,
+        MatcapReport? matcapReport = null)
     {
         return new ShellBuild(sources, layers, baseModel, diag, authoredCaps, pushSweep, timings, dropHostMesh,
-                              hostReskin, boneDonors, reskinReport, dropHostMaterial)
+                              hostReskin, boneDonors, reskinReport, dropHostMaterial, matcapReport)
             .Run(out stats);
     }
 

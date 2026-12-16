@@ -66,13 +66,23 @@ public static partial class SecondSkinWriter
             /// <summary>This mesh's switches by submesh (see <see cref="ContentGeometry.Switches"/>); null for none.</summary>
             private readonly Dictionary<int, SubmeshSwitch>? switches;
 
+            /// <summary>
+            /// A row-matcap companion's triangles, as (submesh &lt;&lt; 32 | ordinal): exactly these are kept, every other gate
+            /// already having been applied by the shell they were judged from. Null for every other mesh.
+            /// </summary>
+            private readonly HashSet<long>? matcapKeep;
+
+            /// <summary>This mesh's record for a row-matcap companion beneath its shell; null when nothing lies beneath.</summary>
+            private MatcapMeshRecord? matcapRecord;
+
             /// <summary>Per submesh, the source ordinal of each triangle in <see cref="keptPerSub"/>, in step with it.</summary>
             private List<int[]> keptOrdinals = null!;
 
             public MeshEmitter(ShellBuild build, Source src, int m, ushort materialIndex, float push, bool preserve, SecondSkinLayer? cov, bool mirrorUv1, IReadOnlySet<string>? hiddenAttrs, bool clearAttrs, CapUvPlan? capUv, bool dropVariantAttrs = false,
                                (string Bone, float W)[]?[]? reskin = null, IReadOnlySet<string>? dropAttrs = null,
-                               IReadOnlyList<SubmeshSwitch>? switches = null)
+                               IReadOnlyList<SubmeshSwitch>? switches = null, HashSet<long>? matcapKeep = null)
             {
+                this.matcapKeep = matcapKeep;
                 var mine = switches?.Where(w => w.Mesh == m).ToList();
                 if (mine is { Count: > 0 })
                 {
@@ -101,11 +111,17 @@ public static partial class SecondSkinWriter
             public void Run()
             {
                 if (!ReadMesh()) return;
+                if (build.matcapRecording != null && !preserve && matcapKeep == null)
+                    build.matcapRecording.Meshes.Add(matcapRecord = new MatcapMeshRecord { Src = src, M = m, Cov = cov });
                 CopyStreams();
                 ReskinHost();
                 KeepTriangles();
-                if (!FinishTriangles()) return;
-                WeldToCapRim();
+                bool any = FinishTriangles();
+                RecordForMatcap();
+                if (!any) return;
+                // A companion is never welded to the cap's rim: it keeps no triangle there (D4), and its vertices follow the
+                // shell's surface one layer in, not the cap's.
+                if (matcapKeep == null) WeldToCapRim();
                 CompactStreams();
                 RebuildBoneMap();
                 WriteMesh();
@@ -384,6 +400,16 @@ public static partial class SecondSkinWriter
                         }
                         build.triIn++;
 
+                        if (matcapKeep != null)
+                        {
+                            if (!matcapKeep.Contains(((long)su << 32) | (uint)(t / 3))) continue;
+                            keep.Add(a); keep.Add(b); keep.Add(c);
+                            ordinals.Add((int)(t / 3));
+                            used[a] = used[b] = used[c] = true;
+                            build.triOut++;
+                            continue;
+                        }
+
                         // Past the join, the neighbouring part draws this stretch of body. ANY corner in the flap drops the
                         // triangle (the flap set excludes the ring, so both parts end on the same vertices). RAW indices: a
                         // shape key redirects a corner to a morph vertex that is never in the flap set.
@@ -398,6 +424,7 @@ public static partial class SecondSkinWriter
                         { build.trimmedOut++; continue; }
 
                         if (cov != null && !AnyVisible(cov, uv[a], uv[b], uv[c])) continue;
+                        matcapRecord?.PreCap.Add((su, (int)(t / 3), a, b, c));
                         // The toe box was replaced wholesale, so its triangles go; the cap's own are added
                         // below. Anything the cap merely nudged is dropped only if it collapsed outright.
                         if (capPlan != null && capPlan.IsCut(a, b, c))
@@ -408,6 +435,7 @@ public static partial class SecondSkinWriter
                         ordinals.Add((int)(t / 3));
                         used[a] = used[b] = used[c] = true;
                         build.triOut++;
+                        matcapRecord?.Final.Add((su, (int)(t / 3), a, b, c));
                     }
                     keptPerSub.Add(keep.ToArray());
                     keptOrdinals.Add(ordinals.ToArray());
@@ -426,7 +454,8 @@ public static partial class SecondSkinWriter
 
                 // The rebuilt cap joins the submesh that lost the most to the cut: its vertices already skin through
                 // that bone window.
-                if (capPlan is { NewTriangles.Count: > 0 })
+                // A companion adds nothing of its own: no rebuilt cap, no closed sockets (D4 b2).
+                if (matcapKeep == null && capPlan is { NewTriangles.Count: > 0 })
                 {
                     int host = 0;
                     for (int su = 1; su < keptPerSub.Count; su++)
@@ -445,7 +474,7 @@ public static partial class SecondSkinWriter
 
                 // Close the body's sockets in the garment: small holes on hip-owned skin are filled, only for a layer
                 // smoothing the fold and only for holes the BODY has (see CloseHipSockets). Toenail sockets stay open.
-                if (!preserve && cov is { FoldSmoothStrength: > 0f })
+                if (!preserve && matcapKeep == null && cov is { FoldSmoothStrength: > 0f })
                 {
                     var hipW = MeshRegionWeights(src, m, vc, decl, vbo, bs, [HipBone]);
                     if (hipW != null)
@@ -481,6 +510,25 @@ public static partial class SecondSkinWriter
                     && RetangentMesh(outStreams, outStrides, decl, vc, uvPre, uv, keptPerSub))
                     build.uvRetangented++;
                 return true;
+            }
+
+            /// <summary>
+            /// For a shell a companion lies beneath: its UVs, and every triangle it kept that is not a plain one (the rebuilt
+            /// cap, closed sockets) — those sample the sheet with nothing beneath them.
+            /// </summary>
+            private void RecordForMatcap()
+            {
+                if (matcapRecord == null) return;
+                matcapRecord.Uv = uv;
+                var plain = new HashSet<(ushort, ushort, ushort)>(matcapRecord.Final.Select(t => (t.A, t.B, t.C)));
+                foreach (var tris in keptPerSub)
+                    for (int i = 0; i + 2 < tris.Length; i += 3)
+                    {
+                        var t = (tris[i], tris[i + 1], tris[i + 2]);
+                        if (plain.Contains(t)) continue;
+                        if (t.Item1 >= uv.Length || t.Item2 >= uv.Length || t.Item3 >= uv.Length) continue;
+                        matcapRecord.Extra.Add(t);
+                    }
             }
 
             private void WeldToCapRim()

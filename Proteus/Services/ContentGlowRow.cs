@@ -73,9 +73,14 @@ public static class ContentGlowRow
         return true;
     }
 
-    /// <summary>Whether a sub-row now says nothing at all, so it can be dropped instead of persisted.</summary>
-    private static bool IsBlank(ColorTableSubRowPreset s)
-        => s.Diffuse == null && s.EmissiveColor == null && s.Specular == null
+    /// <summary>
+    /// Whether a sub-row now says nothing at all, so it can be dropped instead of persisted. The one blank test: the
+    /// matcap counts, unless <paramref name="ignoreMatcap"/> (asking whether a cell holds nothing BUT a matcap).
+    /// Blend and print target are not looked at, as before.
+    /// </summary>
+    internal static bool IsBlank(ColorTableSubRowPreset s, bool ignoreMatcap = false)
+        => (ignoreMatcap || s.Matcap == null)
+        && s.Diffuse == null && s.EmissiveColor == null && s.Specular == null
         && s.Emissive == 0f && s.Opacity == 0
         && s.SphereMap == null && s.SphereIntensity == null
         && s.Roughness == null && s.Metalness == null
