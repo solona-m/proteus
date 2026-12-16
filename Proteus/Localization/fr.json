@@ -3239,6 +3239,30 @@
     "message": "Aucun des fichiers de modèle de cet objet n'a pu être modifié.",
     "description": ""
   },
+  "Parts.Reconciled.Fmt": {
+    "message": "{0} interrupteur(s) supprimé(s) dans Penumbra nettoyé(s) : {1}.",
+    "description": ""
+  },
+  "Parts.Reconcile.BlockedShown.Fmt": {
+    "message": "{0} a modifié {1} après l'ajout de ces interrupteurs : l'interrupteur supprimé reste marqué sur ce modèle jusqu'à l'annulation de {0} ; la pièce reste visible. Appuyez ensuite sur Actualiser.",
+    "description": ""
+  },
+  "Parts.Reconcile.BlockedHidden.Fmt": {
+    "message": "{0} a modifié {1} après l'ajout de ces interrupteurs : l'interrupteur supprimé reste marqué sur ce modèle et la pièce peut rester masquée jusqu'à l'annulation de {0} et un appui sur Actualiser.",
+    "description": ""
+  },
+  "Parts.Reconcile.Retry.Fmt": {
+    "message": "{0} est en cours d'utilisation et n'a pas encore été nettoyé. Appuyez sur Actualiser pour réessayer.",
+    "description": ""
+  },
+  "Parts.Write.Reconciled": {
+    "message": "Des interrupteurs supprimés dans Penumbra viennent d'être retirés de ce modèle, donc rien de nouveau n'a été écrit. Vérifiez les pièces et appuyez de nouveau sur Écrire.",
+    "description": ""
+  },
+  "Parts.Write.Busy": {
+    "message": "Attendez la fin du jeu de tailles, du matcap ou de l'enregistrement d'accessoire en cours, puis appuyez de nouveau sur Écrire.",
+    "description": ""
+  },
   "Parts.Write.NoImc": {
     "message": "Impossible de lire l'entrée IMC de cet objet, et la deviner changerait le matériau qu'il charge. Rien n'a été écrit.",
     "description": ""

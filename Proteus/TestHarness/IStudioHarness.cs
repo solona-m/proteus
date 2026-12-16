@@ -90,6 +90,53 @@ internal sealed record StudioAccessoryResult(string Code, string Message, string
                                              IReadOnlyList<StudioAccessoryMaterial>? Materials = null,
                                              IReadOnlyList<string>? OwnedTextures = null, string? ResultLine = null);
 
+/// <summary>One recorded part switch in <c>/studio</c>'s <c>switches</c> block.</summary>
+/// <param name="LiveBy">Why the mod still drives its letter: <c>imc</c>, <c>varies</c>, <c>clear-beside-unknown</c>;
+/// empty when the next cleanup finds it dead; null when the manifest could not be read.</param>
+internal sealed record StudioSwitchLine(string Name, string Letter, IReadOnlyList<string>? LiveBy);
+
+/// <summary>One item of the open mod's part-switch record.</summary>
+internal sealed record StudioSwitchItem(string Group, int SetId, string Slot, bool Adopted, IReadOnlyList<StudioSwitchLine> Switches,
+                                        IReadOnlyList<string> Retired, IReadOnlyList<string> Unhealed, IReadOnlyList<string> Files);
+
+/// <summary>The open mod's part switches and the cleanup's state, for <c>/studio</c>.</summary>
+/// <param name="Pending">A cleanup pass is owed.</param>
+/// <param name="AfterBrush">A pass waits for the brush's own save.</param>
+/// <param name="HarnessHeld">The harness session holds the mod: no automatic pass writes into it.</param>
+internal sealed record StudioSwitchesView(IReadOnlyList<StudioSwitchItem> Items, bool Pending, bool AfterBrush, bool HarnessHeld);
+
+/// <summary>A file the cleanup left because a later edit of <see cref="Feature"/> holds it.</summary>
+internal sealed record StudioBlockedFile(string File, string Feature, bool Shown);
+
+/// <summary>What a cleanup changed (switch names and the status line scrubbed by the harness).</summary>
+internal sealed record StudioReconciled(IReadOnlyList<string> Dropped, IReadOnlyList<string> Files,
+                                        IReadOnlyList<StudioBlockedFile> Blocked, IReadOnlyList<string> Retry,
+                                        bool ManifestChanged);
+
+/// <summary><c>studio-reconcile</c>, already validated: reload the mod in Penumbra first, as its "Reload mod" does.</summary>
+internal sealed record StudioReconcileRequest(bool ReloadFirst);
+
+/// <summary>One cleanup pass the harness ran on the session's mod.</summary>
+/// <param name="Summary"><c>changed</c>, <c>nothing</c>, <c>held-back</c> (see <paramref name="HeldBy"/>) or
+/// <c>waiting-for-brush</c>.</param>
+internal sealed record StudioReconcileResult(string Summary, string? HeldBy, StudioReconciled? Done, bool Reopened, bool Reloaded,
+                                             string? Status, bool StatusIsError, StudioSwitchesView? Switches);
+
+/// <summary>What <c>studio-reconcile</c>'s panel call did: refused, or the pass.</summary>
+internal sealed record StudioReconcileOutcome(StudioRefusal? Refused, StudioReconcileResult? Result);
+
+/// <summary><c>studio-switch</c>, already validated: one switch to stage and write.</summary>
+internal sealed record StudioSwitchRequest(string Name, IReadOnlyList<string> Parts);
+
+/// <summary>What the Studio's Write did with the one staged switch.</summary>
+/// <param name="Message">The text under the Write button when it refused (null on success).</param>
+internal sealed record StudioSwitchResult(bool Ok, string? Message, string? Status, bool StatusIsError, string? GroupName,
+                                          int FilesPatched, IReadOnlyList<string> Files, IReadOnlyList<string> Skipped,
+                                          StudioReconciled? Reconciled, StudioSwitchesView? Switches);
+
+/// <summary>What <c>studio-switch</c>'s panel call did: refused, or Write's result.</summary>
+internal sealed record StudioSwitchOutcome(StudioRefusal? Refused, StudioSwitchResult? Result);
+
 /// <summary>The harness's Studio session: what it opened, what it saved, and the panel to put back.</summary>
 internal sealed class StudioSession(string modDir, string file, object snapshot, bool windowOpened)
 {
@@ -193,4 +240,14 @@ internal interface IStudioHarness
     /// <summary>The state of accessory save <paramref name="run"/>; null when that save is not this panel's latest.
     /// Framework thread.</summary>
     StudioAccessoryStatus? AccessoryStatus(int run);
+
+    /// <summary>Run the Studio's cleanup of part switches deleted in Penumbra on the session's mod, as Refresh does,
+    /// lifting the harness's own hold for this one call. Refused (studio-changed) unless the session's model and files
+    /// are as the harness left them. The route has backed the mod up first. Framework thread.</summary>
+    StudioReconcileOutcome Reconcile(StudioReconcileRequest request, StudioSession session);
+
+    /// <summary>Stage one switch and press Write (the panel's own Commit, so Write and its own cleanup run). Refused
+    /// (studio-changed, studio-has-drags, unknown-part) before anything is staged. The route has backed the mod up
+    /// first. Framework thread.</summary>
+    StudioSwitchOutcome WriteSwitch(StudioSwitchRequest request, StudioSession session);
 }

@@ -4314,6 +4314,28 @@ public sealed class PartsStrings
     /// <summary>Dimmed marker on a row, so the stacking is visible without hovering.</summary>
     public readonly string AuthorSwitchedTag = ProteusLoc.Localize("Parts.AuthorSwitched.Tag", "author switch");
 
+    /// <summary>Status line after switches the user deleted in Penumbra were cleared. {0} = how many, {1} = names.</summary>
+    public readonly string ReconciledFmt = ProteusLoc.Localize("Parts.Reconciled.Fmt",
+        "Cleared {0} switch(es) that were deleted in Penumbra: {1}.");
+
+    /// <summary>A deleted switch's model is held by a later edit, and Proteus's own group keeps the part showing.</summary>
+    public readonly string ReconcileBlockedShownFmt = ProteusLoc.Localize("Parts.Reconcile.BlockedShown.Fmt",
+        "{0} changed {1} after these switches were added, so the deleted switch stays tagged on that model until {0} is "
+      + "undone; the part still shows. Press Refresh afterwards.");
+
+    /// <summary>The same, where nothing keeps the part showing meanwhile.</summary>
+    public readonly string ReconcileBlockedHiddenFmt = ProteusLoc.Localize("Parts.Reconcile.BlockedHidden.Fmt",
+        "{0} changed {1} after these switches were added, so the deleted switch stays tagged on that model and the part "
+      + "may stay hidden until {0} is undone and Refresh is pressed.");
+
+    /// <summary>A deleted switch's model was in use, so its tag is still there. {0} = the model file.</summary>
+    public readonly string ReconcileRetryFmt = ProteusLoc.Localize("Parts.Reconcile.Retry.Fmt",
+        "{0} is in use and was not cleaned up yet. Press Refresh to try again.");
+
+    /// <summary>Write refused while another Studio job writes into the same mod.</summary>
+    public readonly string WriteBusy = ProteusLoc.Localize("Parts.Write.Busy",
+        "Wait until the current size set, matcap or accessory save has finished, then press Write again.");
+
     public readonly string LegacyMod = ProteusLoc.Localize("Parts.LegacyMod",
         "This mod is still in Penumbra's old layout, which Proteus will not write to. Enable it in " +
         "Penumbra once so it updates itself, then come back.");

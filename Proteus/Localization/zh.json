@@ -3239,6 +3239,30 @@
     "message": "此物品的模型文件均无法编辑。",
     "description": ""
   },
+  "Parts.Reconciled.Fmt": {
+    "message": "已清理在 Penumbra 中删除的 {0} 个开关：{1}。",
+    "description": ""
+  },
+  "Parts.Reconcile.BlockedShown.Fmt": {
+    "message": "添加这些开关后{0}修改了{1}，因此在撤销{0}之前，已删除开关的标记会留在该模型上；该部件仍会显示。之后请点击“刷新”。",
+    "description": ""
+  },
+  "Parts.Reconcile.BlockedHidden.Fmt": {
+    "message": "添加这些开关后{0}修改了{1}，因此已删除开关的标记会留在该模型上，在撤销{0}并点击“刷新”之前，该部件可能一直隐藏。",
+    "description": ""
+  },
+  "Parts.Reconcile.Retry.Fmt": {
+    "message": "{0} 正在使用中，尚未清理。请点击“刷新”重试。",
+    "description": ""
+  },
+  "Parts.Write.Reconciled": {
+    "message": "刚刚从此模型清理了在 Penumbra 中删除的开关，因此没有写入新内容。请检查部件后再次点击“写入”。",
+    "description": ""
+  },
+  "Parts.Write.Busy": {
+    "message": "请等待当前的尺寸套装、材质捕捉或饰品保存完成，然后再次点击“写入”。",
+    "description": ""
+  },
   "Parts.Write.NoImc": {
     "message": "无法读取此物品的 IMC 条目，而凭猜测填写会改变物品加载的材质。未写入任何内容。",
     "description": ""
