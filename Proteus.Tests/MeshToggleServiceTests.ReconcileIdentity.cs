@@ -441,4 +441,60 @@ public partial class MeshToggleServiceTests
         Assert.Equal(OwnGroup + " 2", OnlyItem(mod).GroupName);
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(theirs), JsonNode.Parse(GroupJson(mod, OwnGroup))));
     }
+
+    // ── second look before merge ────────────────────────────────────────────
+
+    [Fact]
+    [Trait("Plan", "EDGE-ghost-part-switches-54")]
+    public void Revert_fails_and_keeps_the_record_while_the_manifest_cannot_be_read()
+    {
+        using var mod = OneSwitch();
+
+        MeshToggleService.Outcome held;
+        using (new FileStream(MetaPath(mod), FileMode.Open, FileAccess.Read, FileShare.None))
+            held = MeshToggleService.Revert(mod.Root);
+
+        Assert.False(held.Ok);
+        Assert.True(File.Exists(RecordPath(mod)));
+        Assert.Contains(OwnGroup, File.ReadAllText(MetaPath(mod)));
+
+        // Released, Undo finishes the job.
+        Assert.True(MeshToggleService.Revert(mod.Root).Ok);
+        Assert.DoesNotContain(OwnGroup, File.ReadAllText(MetaPath(mod)));
+        Assert.False(File.Exists(RecordPath(mod)));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-ghost-part-switches-6")]
+    [Trait("Plan", "EDGE-ghost-part-switches-7")]
+    public void An_authors_default_bits_are_restored_by_a_later_pass_when_the_first_write_failed()
+    {
+        using var mod = new Mod(SyntheticModel.Build([], Mesh(new SyntheticModel.Sub(0), new SyntheticModel.Sub(0))));
+        WriteAuthorImcGroup(mod);
+        var parts = PartsOf(mod);
+        Assert.True(Write(mod, parts, new MeshToggleService.Plan("Bow", [parts.Parts[0]])).Ok);
+        Assert.True(OnlyItem(mod).AdoptedGroup);
+        DeleteOption(mod, "Straps", "Bow");
+
+        // Readable but not writable: the mask write fails, the dead switch stays recorded.
+        using (new FileStream(MetaPath(mod), FileMode.Open, FileAccess.Read, FileShare.Read))
+            MeshToggleService.Reconcile(mod.Root, waitIfHeld: false);
+        Assert.True(OnlyItem(mod).Toggles.ContainsKey("Bow"));
+
+        Assert.Equal(["Bow"], MeshToggleService.Reconcile(mod.Root).Dropped);
+        var mask = JsonNode.Parse(GroupJson(mod, "Straps"))!["DefaultEntry"]!["AttributeMask"]!.GetValue<int>();
+        Assert.Equal(1023, mask);
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-ghost-part-switches-13")]
+    public void A_group_whose_slot_is_not_a_string_never_throws()
+    {
+        using var mod = OneSwitch();
+        AddGroup(mod, "{\"Type\":\"Imc\",\"Name\":\"Odd\",\"Identifier\":{\"ObjectType\":\"Equipment\",\"PrimaryId\":43,"
+                    + "\"Variant\":1,\"EquipSlot\":4},\"DefaultEntry\":{\"AttributeMask\":1023},\"Options\":[]}");
+        // Read as an unknown slot, as a missing one is; the live switch is kept.
+        Assert.Empty(MeshToggleService.Reconcile(mod.Root).Dropped);
+        Assert.True(OnlyItem(mod).Toggles.ContainsKey("Bow"));
+    }
 }

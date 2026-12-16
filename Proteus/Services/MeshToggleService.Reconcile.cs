@@ -155,14 +155,21 @@ internal sealed partial class MeshToggleService
                 }
             }
 
+            bool maskFailed = false;
             foreach (var (group, mask) in w.Masks)
             {
                 try { manifestChanged |= PenumbraModMeta.SetImcDefaultMask(modRoot, group, item.SetId, item.Slot, mask); }
                 catch (Exception ex)
                 {
+                    maskFailed = true;
                     Plugin.Log?.Warning("[Proteus] part switches: default entry of {0} not updated ({1})", group, ex.Message);
                 }
             }
+
+            // The author's group gets their bits back only while a switch is dead (a retired letter is not restored
+            // again, so a later edit of theirs is never overwritten): a failed write keeps the dead switches recorded,
+            // and the next pass tries again.
+            if (maskFailed && item.AdoptedGroup is true) continue;
 
             foreach (var (name, letter) in w.Dead)
             {

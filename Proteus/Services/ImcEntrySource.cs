@@ -48,7 +48,9 @@ internal static class ImcEntrySource
         if (!group.TryGetProperty("Identifier", out var id) || id.ValueKind != JsonValueKind.Object)
             return false;
         if (Int(id, "PrimaryId") != setId) return false;
-        return !id.TryGetProperty("EquipSlot", out var es) || es.GetString() is not { } slot
+        // A slot that is not a string (a third-party manifest) is read as unknown, as a missing one is: never thrown.
+        return !id.TryGetProperty("EquipSlot", out var es) || es.ValueKind != JsonValueKind.String
+            || es.GetString() is not { } slot
             || string.Equals(slot, equipSlot, StringComparison.OrdinalIgnoreCase);
     }
 

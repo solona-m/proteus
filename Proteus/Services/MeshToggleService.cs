@@ -616,6 +616,12 @@ internal sealed partial class MeshToggleService
 
         try
         {
+            // Read once, and a manifest that is there but can't be read (held, garbled) fails the Undo: it must never read
+            // as "the group is someone else's", or the record would go and Proteus's group stay in the mod for good.
+            var manifest = ImcEntrySource.TryReadManifestImc(modRoot);
+            if (manifest == null && File.Exists(Path.Combine(modRoot, "meta.json")))
+                throw new IOException("meta.json could not be read");
+
             foreach (var i in record.Items)
             {
                 // An item whose identity is known only ever touches a group of that name that edits it: a same-named
@@ -624,9 +630,10 @@ internal sealed partial class MeshToggleService
                 // DeleteGroup removes every group of the name, so a second group of that name (any type, any case) means
                 // the group step is skipped rather than risk deleting someone else's.
                 if (i.SetId >= 0 && i.Slot.Length > 0
-                    && !(ImcEntrySource.GroupNamed(modRoot, i.GroupName) is { } named
+                    && !(manifest != null
+                         && manifest.ImcGroups.FirstOrDefault(g => string.Equals(g.Name, i.GroupName,
+                                StringComparison.OrdinalIgnoreCase)) is { } named
                          && ImcEntrySource.Matches(named.Group, i.SetId, i.Slot)
-                         && ImcEntrySource.TryReadManifestImc(modRoot) is { } manifest
                          && manifest.AllGroupNames.Count(n => string.Equals(n, i.GroupName, StringComparison.OrdinalIgnoreCase)) == 1))
                     continue;
                 if (i.AdoptedGroup is true && ImcEntrySource.GroupNamed(modRoot, i.GroupName) is { } theirs)

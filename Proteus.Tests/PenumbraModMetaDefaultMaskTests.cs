@@ -116,4 +116,19 @@ public class PenumbraModMetaDefaultMaskTests : IDisposable
         Assert.Equal(Manifest, File.ReadAllText(Meta));
         Assert.Equal(time, File.GetLastWriteTimeUtc(Meta));
     }
+
+    [Fact]
+    [Trait("Plan", "EDGE-ghost-part-switches-52")]
+    public void SetImcDefaultMask_writes_nothing_when_another_group_shares_the_name()
+    {
+        // A user's Single of the same name (another case): the rewrite would drop every group of the name.
+        var manifest = Manifest.Replace("{\"Type\":\"Multi\",\"Name\":\"Last\"",
+            "{\"Type\":\"Single\",\"Name\":\"STRAPS\",\"Options\":[{\"Name\":\"Mine\"}]},{\"Type\":\"Multi\",\"Name\":\"Last\"");
+        File.WriteAllText(Meta, manifest);
+        var time = File.GetLastWriteTimeUtc(Meta);
+
+        Assert.False(PenumbraModMeta.SetImcDefaultMask(root, "Straps", 43, "Body", 1023));
+        Assert.Equal(manifest, File.ReadAllText(Meta));
+        Assert.Equal(time, File.GetLastWriteTimeUtc(Meta));
+    }
 }
