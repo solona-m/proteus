@@ -327,6 +327,7 @@ public sealed class Plugin : IDalamudPlugin
                                                path => textureLoader.LoadRawFile(null, path),
                                                dir => partsPanel.NoteModelsChanged(dir), log,
                                                pluginInterface, designBindings, editRouter, presets, discovery,
+                                               gearBindings,
                                                partsPanel.AsHarnessStudio(statusWindow.OpenToStudio,
                                                                         () => statusWindow.IsOpen,
                                                                         () => statusWindow.IsOpen = false),

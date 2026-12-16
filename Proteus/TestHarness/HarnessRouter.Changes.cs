@@ -273,6 +273,13 @@ internal sealed partial class HarnessRouter
                 }
                 : null,
             pose = new { emote = pose.Emote, camera = pose.Camera, confirm },
+            gearBinding = new
+            {
+                @override = report.GearBinding.Override, sessionBindings = report.GearBinding.SessionBindings,
+                forgotten = report.GearBinding.Forgotten, kept = report.GearBinding.Kept,
+                rolledBack = report.GearBinding.RolledBack, quiesced = report.GearBinding.Quiesced,
+                release = report.GearBinding.Release,
+            },
         });
     }
 

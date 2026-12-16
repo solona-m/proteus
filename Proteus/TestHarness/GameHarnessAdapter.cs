@@ -58,6 +58,7 @@ internal sealed class GameHarnessAdapter : IHarnessGame, IDisposable
     private readonly IPluginLog log;
     private readonly LiveModelDump models;
     private readonly DesignBindingService designBindings;
+    private readonly GearBindingService gearBindings;
     private readonly OverlayEditRouter editRouter;
     private readonly PresetService presets;
     private readonly SidecarDiscoveryService discovery;
@@ -83,6 +84,7 @@ internal sealed class GameHarnessAdapter : IHarnessGame, IDisposable
                               UVRemapService uvRemap, Func<string, byte[]?> readGameFile, Action<string> onModChanged,
                               IPluginLog log, IDalamudPluginInterface pluginInterface, DesignBindingService designBindings,
                               OverlayEditRouter editRouter, PresetService presets, SidecarDiscoveryService discovery,
+                              GearBindingService gearBindings,
                               IStudioHarness? studio = null, ICondition? condition = null, IDataManager? data = null,
                               CharacterFreeze? freeze = null)
     {
@@ -110,6 +112,7 @@ internal sealed class GameHarnessAdapter : IHarnessGame, IDisposable
         this.log = log;
         models = new LiveModelDump(objects);
         this.designBindings = designBindings;
+        this.gearBindings = gearBindings;
         this.editRouter = editRouter;
         this.presets = presets;
         // Created here, not in GlamourerBridge: apply and state-write IPC never ship outside a harness build.
@@ -391,7 +394,31 @@ internal sealed class GameHarnessAdapter : IHarnessGame, IDisposable
 
     public BindingEditState EditState(string modDir)
         => new(config.PluginEnabled && config.DesignBindingEnabled, designBindings.ActiveDesignId != null,
-               designBindings.IsOverrideActiveFor(modDir), editRouter.IsPresetDriven(modDir));
+               designBindings.IsOverrideActiveFor(modDir), editRouter.IsPresetDriven(modDir),
+               editRouter.IsGearBindingDriven(modDir));
+
+    // ── gear bindings (D16) ─────────────────────────────────────────────────
+
+    public object GearBindingView(bool names, Func<string, string> scrub)
+        => gearBindings.Harness.View(names, scrub, gearBindings.HarnessItemName);
+
+    public bool GearBindingSet(bool enabled) => gearBindings.Harness.SetOverride(enabled);
+    public bool? GearBindingOverride => gearBindings.Harness.Override;
+    public int GearBindingSessionCount => gearBindings.Harness.SessionBindings;
+    public bool GearBindingRecordsEquips => gearBindings.Harness.RecordsEquips;
+
+    public GearHarnessResult GearBindingBind(string slot, ulong item, IReadOnlyList<string> mods, bool switchOffOthers)
+        => gearBindings.HarnessBind(new GearKey(slot, item), mods, switchOffOthers);
+
+    public GearHarnessResult GearBindingUnbind(string slot, ulong? wornItem) => gearBindings.Harness.UnbindSlot(slot, wornItem);
+
+    public bool GearBindingPending => gearBindings.Harness.Pending;
+    public bool GearBindingHarnessState => gearBindings.Harness.State;
+    public bool GearBindingHeld => gearBindings.Harness.Held;
+    public GearQuiesceReport GearBindingQuiesce() => gearBindings.Harness.Quiesce();
+    public void GearBindingRelease(bool putBackCompleted) => gearBindings.HarnessRelease(putBackCompleted);
+    public void GearBindingEndHarness() => gearBindings.HarnessEnd();
+    public IGearWriteObserver? GearWriteObserver { set => gearBindings.HarnessObserver = value; }
 
     public List<ColorTableRowPreset>? LiveRows(string modDir, string? group, string? option)
         => editRouter.PeekOverrideRows(modDir, group, option);

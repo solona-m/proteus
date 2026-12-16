@@ -62,7 +62,10 @@ internal sealed class FakeGearPort : IGearBindingPort
     private int suppressDepth;
 
     public FakeGearObserver? FakeObserver;
-    public IGearWriteObserver? Observer => FakeObserver;
+
+    /// <summary>A real observer (the harness's), installed over the fake one.</summary>
+    public IGearWriteObserver? RealObserver;
+    public IGearWriteObserver? Observer => RealObserver ?? FakeObserver;
 
     // ── Mod definitions ────────────────────────────────────────────────────────
 

@@ -112,6 +112,8 @@ internal sealed class HarnessHost : IDisposable
             Log = log,
         };
         changes = new HarnessChanges(game, Names, log, BackupsRoot, session, build);
+        // Gear-binding writes are recorded while the session has anything recorded (D23).
+        game.GearWriteObserver = new HarnessGearWriteObserver(changes);
         // Sidecar backups an earlier session never put back (a crash, or a changed file): reported, never restored here.
         var leftovers = HarnessSidecar.ScanLeftovers(BackupsRoot, session, log);
         changes.LeftoverSidecars = leftovers;
@@ -146,6 +148,12 @@ internal sealed class HarnessHost : IDisposable
     {
         if (server == null) return;
         PutBackOnStop();
+        // After the put-back (EDGE-64): a held settle is released, the harness snapshot dropped; release work a completed
+        // put-back armed still runs at the next tick.
+        try { game.GearBindingEndHarness(); }
+        catch (Exception e) { log.Warning(e, "[Proteus] test harness: ending the gear-binding harness state failed"); }
+        try { game.GearWriteObserver = null; }
+        catch (Exception e) { log.Warning(e, "[Proteus] test harness: removing the gear-binding observer failed"); }
         jobs?.CancelRunning();
         setLineObserver(null);
         game.NameSink = null;

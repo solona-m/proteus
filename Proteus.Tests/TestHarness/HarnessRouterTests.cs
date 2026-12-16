@@ -191,6 +191,7 @@ public class HarnessRouterTests : IDisposable
     [Fact]
     [Trait("Plan", "AC-dt-shader-upgrade-10")]
     [Trait("Plan", "AC-hair-port-qa-8")]
+    [Trait("Plan", "AC-gear-bindings-10")]
     public void Routes_AreTheContract()
     {
         Assert.Equal(["/health", "/state", "/log", "/screenshot", "/hair-port", "/actions/refit", "/actions/restore",
@@ -201,7 +202,7 @@ public class HarnessRouterTests : IDisposable
                       "/matcaps", "/actions/matcap-image", "/actions/matcap", "/actions/matcap-preview",
                       "/actions/boot-rearm", "/actions/sidecar-edit", "/sidecar", "/actions/auto-refit",
                       "/actions/output-lock", "/actions/shell-fault", "/actions/auto-redraw", "/actions/emote", "/actions/camera", "/actions/posedump", "/actions/install-mod",
-                      "/actions/old-bibo-skin"],
+                      "/actions/old-bibo-skin", "/bindings/gear", "/actions/gear-binding"],
                      HarnessRouter.Routes.Select(r => r.Path));
     }
 

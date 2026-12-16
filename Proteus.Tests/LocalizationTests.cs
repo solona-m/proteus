@@ -1836,6 +1836,34 @@ public sealed partial class LocalizationTests
         Assert.Contains("TBSE", tr["Colors.Bodies.Men.Tip"].Message);
     }
 
+    /// <summary>
+    /// Every README has a Gear bindings section under its own heading, naming the toggle (as a table row), the bind
+    /// button and the switch-off tick as that language's UI does, and saying a bound design wins.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(AllLocales))]
+    [Trait("Plan", "AC-gear-bindings-6")]
+    [Trait("Plan", "AC-gear-bindings-9")]
+    public void Readme_describes_gear_bindings(string lang)
+    {
+        var dir = new System.IO.DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "proteus.slnx"))) dir = dir.Parent;
+        Assert.True(dir != null, $"Could not find proteus.slnx above {AppContext.BaseDirectory}.");
+        string readme = System.IO.File.ReadAllText(System.IO.Path.Combine(
+            dir!.FullName, lang == Source ? "README.md" : System.IO.Path.Combine("docs", $"README.{lang}.md"))).Replace("\r\n", "\n");
+        var t = Load(lang);
+        string heading = "#### " + t["Bindings.Gear.Header"].Message + "\n";
+        int at = readme.IndexOf(heading, StringComparison.Ordinal);
+        Assert.True(at >= 0, $"[{lang}] README has no \"{heading.Trim()}\" section");
+        int end = readme.IndexOf("\n#### ", at + heading.Length, StringComparison.Ordinal);
+        string section = readme[at..(end < 0 ? readme.Length : end)];
+        Assert.Contains(section.Split('\n'), l => l.StartsWith("| " + t["Bindings.Gear.Enable.Label"].Message + " |", StringComparison.Ordinal));
+        foreach (var key in new[] { "Bindings.Gear.Bind.Btn", "Bindings.Gear.Popup.SwitchOffOthers" })
+            Assert.True(section.Contains("**" + t[key].Message + "**", StringComparison.Ordinal), $"[{lang}] Gear bindings section doesn't name **{t[key].Message}**");
+        Assert.True(section.Contains(t["Bindings.Gear.DesignWins"].Message.TrimEnd('.', '。'), StringComparison.Ordinal),
+                    $"[{lang}] Gear bindings section doesn't say a bound design wins");
+    }
+
     /// <summary>Every README's Advanced table has an "Overlay on men" row, named as the checkbox is in its language.</summary>
     [Theory]
     [MemberData(nameof(AllLocales))]
