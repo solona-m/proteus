@@ -327,6 +327,134 @@
     "message": "Забыть эту привязку. Сам дизайн Glamourer остаётся нетронутым.",
     "description": ""
   },
+  "Bindings.Design.Header": {
+    "message": "Привязки дизайнов",
+    "description": ""
+  },
+  "Bindings.Gear.Header": {
+    "message": "Привязки экипировки",
+    "description": ""
+  },
+  "Bindings.Gear.Enable.Label": {
+    "message": "Предметы экипировки приносят свои моды Proteus",
+    "description": ""
+  },
+  "Bindings.Gear.Enable.Tip": {
+    "message": "Когда вы надеваете привязанный предмет, его моды Proteus применяются так, как вы их сохранили; когда снимаете — возвращаются как было. Привязки общие для всех ваших персонажей.",
+    "description": ""
+  },
+  "Bindings.Gear.DesignWins": {
+    "message": "Привязанный дизайн всегда в приоритете.",
+    "description": ""
+  },
+  "Bindings.Gear.Bind.Btn": {
+    "message": "Привязать надетый предмет…",
+    "description": ""
+  },
+  "Bindings.Gear.None": {
+    "message": "Привязанных предметов пока нет.",
+    "description": ""
+  },
+  "Bindings.Gear.Col.Piece": {
+    "message": "Предмет",
+    "description": ""
+  },
+  "Bindings.Gear.Col.Mods": {
+    "message": "Моды",
+    "description": ""
+  },
+  "Bindings.Gear.Piece.Fmt": {
+    "message": "{0} · {1}",
+    "description": ""
+  },
+  "Bindings.Gear.Item.Fmt": {
+    "message": "Предмет №{0}",
+    "description": ""
+  },
+  "Bindings.Gear.Pill.Worn": {
+    "message": "надет",
+    "description": ""
+  },
+  "Bindings.Gear.Pill.ColoursOnly.Tip": {
+    "message": "Только цвета: Proteus был перезагружен или вы вошли в игру, пока это было надето, поэтому снятие не вернёт его моды как было. Нажмите «Применить», чтобы это снова стало возможно.",
+    "description": ""
+  },
+  "Bindings.Gear.OthersOff": {
+    "message": "+ остальные моды Proteus выкл.",
+    "description": ""
+  },
+  "Bindings.Gear.Apply.Tip": {
+    "message": "Применить привязку этого предмета сейчас; он забирает моды, общие с другими надетыми предметами.",
+    "description": ""
+  },
+  "Bindings.Gear.Apply.NotWorn.Tip": {
+    "message": "Наденьте предмет, чтобы применить его привязку.",
+    "description": ""
+  },
+  "Bindings.Gear.Update.Tip": {
+    "message": "Сохранить текущее состояние отмеченных модов в эту привязку.",
+    "description": ""
+  },
+  "Bindings.Gear.Update.NotWorn.Tip": {
+    "message": "Наденьте предмет, чтобы обновить его привязку.",
+    "description": ""
+  },
+  "Bindings.Gear.Off.Tip": {
+    "message": "Включите «Предметы экипировки приносят свои моды Proteus», чтобы этим пользоваться.",
+    "description": ""
+  },
+  "Bindings.Gear.Unbind.Tip": {
+    "message": "Забыть эту привязку. Настройки модов остаются как есть.",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Title": {
+    "message": "Привязать надетый предмет",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Piece": {
+    "message": "Предмет",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Mods": {
+    "message": "Моды Proteus, которые применять вместе с ним (сохраняются в текущем виде):",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.On": {
+    "message": "вкл.",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Off": {
+    "message": "выкл.",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.DrawsOnPiece": {
+    "message": "рисует на этом предмете",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.SwitchOffOthers": {
+    "message": "Также выключать неотмеченные моды Proteus, пока он надет",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Bind": {
+    "message": "Привязать",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Replace.Fmt": {
+    "message": "Заменить привязку для {0}?",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NoGlamourer": {
+    "message": "Чтобы видеть, что на вас надето, нужен Glamourer.",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NothingWorn": {
+    "message": "Сейчас на вас нет ничего, что можно привязать.",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NoMods": {
+    "message": "Моды Proteus не установлены.",
+    "description": ""
+  },
   "Bindings.UnequipUnset.Label": {
     "message": "Снимать слоты, не заданные дизайном",
     "description": ""
@@ -729,6 +857,10 @@
   },
   "Colors.EditingBinding.Fmt": {
     "message": "Редактирование «{0}» — предпросмотр в реальном времени; нажмите «Обновить» на вкладке привязок, чтобы сохранить.",
+    "description": ""
+  },
+  "Colors.EditingGearBinding.Fmt": {
+    "message": "Редактирование привязки экипировки для «{0}» — предпросмотр в реальном времени; нажмите «Обновить» на вкладке привязок, чтобы сохранить.",
     "description": ""
   },
   "Colors.Effect.FromMod.Fmt": {
@@ -2405,6 +2537,10 @@
   },
   "Mods.Colors.BindingDriven.Tip": {
     "message": "Цветами управляет активная привязка дизайна.\nПравки видны сразу; нажмите «Обновить» на вкладке привязок, чтобы сохранить их. Базовые цвета не меняются.",
+    "description": ""
+  },
+  "Mods.Colors.GearBindingDriven.Tip": {
+    "message": "Цветами управляет привязка экипировки надетого предмета.\nПравки видны сразу; нажмите «Обновить» на вкладке привязок, чтобы сохранить их. Базовые цвета не меняются.",
     "description": ""
   },
   "Mods.Colors.Btn": {

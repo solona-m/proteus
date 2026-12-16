@@ -16,12 +16,15 @@ internal sealed class BindingsTab
     private readonly Configuration config;
     private readonly DesignBindingService designBindings;
     private readonly PenumbraBridge penumbra;
+    private readonly GearBindingsSection gearSection;
 
-    public BindingsTab(Configuration config, DesignBindingService designBindings, PenumbraBridge penumbra)
+    public BindingsTab(Configuration config, DesignBindingService designBindings, PenumbraBridge penumbra,
+        GearBindingService gearBindings)
     {
         this.config = config;
         this.designBindings = designBindings;
         this.penumbra = penumbra;
+        gearSection = new GearBindingsSection(config, gearBindings, penumbra);
     }
 
     // Column sort (display only); defaults to newest-first, the order DesignBindingService.Bindings returns.
@@ -49,6 +52,16 @@ internal sealed class BindingsTab
             return;
         }
 
+        // Two sections, each with its own early returns: the design body draws inside its header, then the gear one.
+        if (ImGui.CollapsingHeader(bs.DesignHeader, ImGuiTreeNodeFlags.DefaultOpen))
+            DrawDesignSection(bs);
+        ImGui.Spacing();
+        if (ImGui.CollapsingHeader(Strings.GearBindings.Header, ImGuiTreeNodeFlags.DefaultOpen))
+            gearSection.Draw();
+    }
+
+    private void DrawDesignSection(BindingsStrings bs)
+    {
         DrawSettings(bs);
 
         var bindings = designBindings.Bindings;

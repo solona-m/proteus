@@ -306,7 +306,7 @@ public sealed class Plugin : IDalamudPlugin
         modMoves = new ModMoveService(penumbra, config, presets, designBindings, compositor, hatCompat, hairPort,
                                       autoRefit, log);
 
-        statusWindow = new StatusWindow(compositor, discovery, penumbra, config, designBindings,
+        statusWindow = new StatusWindow(compositor, discovery, penumbra, config, designBindings, gearBindings,
             presets, editRouter, uvMapDl, uvRemap,
             modCreation, onionImport, contentImport, luminisImport, emissiveImport, eyeImport, modExport,
             textureLoader, partsPanel, hatCompat, hairPort, autoRefit, shaderUpgrade, variantRepoint, modMoves,

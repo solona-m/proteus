@@ -327,6 +327,134 @@
     "message": "丢弃此绑定。Glamourer 设计本身不受影响。",
     "description": ""
   },
+  "Bindings.Design.Header": {
+    "message": "设计绑定",
+    "description": ""
+  },
+  "Bindings.Gear.Header": {
+    "message": "装备绑定",
+    "description": ""
+  },
+  "Bindings.Gear.Enable.Label": {
+    "message": "装备自带其 Proteus 模组",
+    "description": ""
+  },
+  "Bindings.Gear.Enable.Tip": {
+    "message": "穿上已绑定的装备时，会按你保存时的状态应用它的 Proteus 模组；脱下后恢复原样。绑定对你的所有角色通用。",
+    "description": ""
+  },
+  "Bindings.Gear.DesignWins": {
+    "message": "已绑定的设计始终优先。",
+    "description": ""
+  },
+  "Bindings.Gear.Bind.Btn": {
+    "message": "绑定一件穿着的装备…",
+    "description": ""
+  },
+  "Bindings.Gear.None": {
+    "message": "尚无已绑定的装备。",
+    "description": ""
+  },
+  "Bindings.Gear.Col.Piece": {
+    "message": "装备",
+    "description": ""
+  },
+  "Bindings.Gear.Col.Mods": {
+    "message": "模组",
+    "description": ""
+  },
+  "Bindings.Gear.Piece.Fmt": {
+    "message": "{0} · {1}",
+    "description": ""
+  },
+  "Bindings.Gear.Item.Fmt": {
+    "message": "物品 #{0}",
+    "description": ""
+  },
+  "Bindings.Gear.Pill.Worn": {
+    "message": "穿着中",
+    "description": ""
+  },
+  "Bindings.Gear.Pill.ColoursOnly.Tip": {
+    "message": "仅颜色：穿着期间 Proteus 被重新加载或你登录了游戏，因此脱下它不会恢复其模组。点击“应用”即可重新恢复这一功能。",
+    "description": ""
+  },
+  "Bindings.Gear.OthersOff": {
+    "message": "+ 其他 Proteus 模组关闭",
+    "description": ""
+  },
+  "Bindings.Gear.Apply.Tip": {
+    "message": "立即应用此装备的绑定；它与其他穿着装备共用的模组将归它所有。",
+    "description": ""
+  },
+  "Bindings.Gear.Apply.NotWorn.Tip": {
+    "message": "穿上这件装备才能应用其绑定。",
+    "description": ""
+  },
+  "Bindings.Gear.Update.Tip": {
+    "message": "将已勾选模组的当前状态保存到此绑定。",
+    "description": ""
+  },
+  "Bindings.Gear.Update.NotWorn.Tip": {
+    "message": "穿上这件装备才能更新其绑定。",
+    "description": ""
+  },
+  "Bindings.Gear.Off.Tip": {
+    "message": "开启“装备自带其 Proteus 模组”后才能使用。",
+    "description": ""
+  },
+  "Bindings.Gear.Unbind.Tip": {
+    "message": "丢弃此绑定。模组设置保持不变。",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Title": {
+    "message": "绑定一件穿着的装备",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Piece": {
+    "message": "装备",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Mods": {
+    "message": "随之应用的 Proteus 模组（按当前状态记录）：",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.On": {
+    "message": "开",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Off": {
+    "message": "关",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.DrawsOnPiece": {
+    "message": "绘制在此装备上",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.SwitchOffOthers": {
+    "message": "穿着期间同时关闭未勾选的 Proteus 模组",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Bind": {
+    "message": "绑定",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Replace.Fmt": {
+    "message": "替换 {0} 的绑定？",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NoGlamourer": {
+    "message": "需要 Glamourer 才能查看你穿着的装备。",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NothingWorn": {
+    "message": "当前没有穿着可绑定的装备。",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NoMods": {
+    "message": "未安装任何 Proteus 模组。",
+    "description": ""
+  },
   "Bindings.UnequipUnset.Label": {
     "message": "卸下设计未设置的栏位",
     "description": ""
@@ -729,6 +857,10 @@
   },
   "Colors.EditingBinding.Fmt": {
     "message": "正在编辑“{0}”——实时预览中；点击“绑定”页的“更新”即可保存。",
+    "description": ""
+  },
+  "Colors.EditingGearBinding.Fmt": {
+    "message": "正在编辑“{0}”的装备绑定——实时预览中；点击“绑定”页的“更新”即可保存。",
     "description": ""
   },
   "Colors.Effect.FromMod.Fmt": {
@@ -2405,6 +2537,10 @@
   },
   "Mods.Colors.BindingDriven.Tip": {
     "message": "颜色由当前生效的设计绑定控制。\n编辑会实时预览；点击“绑定”页的“更新”即可保存。基础颜色保持不变。",
+    "description": ""
+  },
+  "Mods.Colors.GearBindingDriven.Tip": {
+    "message": "颜色由一件穿着装备的装备绑定控制。\n编辑会实时预览；点击“绑定”页的“更新”即可保存。基础颜色保持不变。",
     "description": ""
   },
   "Mods.Colors.Btn": {

@@ -20,16 +20,18 @@ internal sealed class ModsTab
     private readonly StatusWindow window;
     private readonly PresetService presets;
     private readonly DesignBindingService designBindings;
+    private readonly GearBindingService gearBindings;
     private readonly Configuration config;
     private readonly ModPreviewService previews;
 
-    public ModsTab(PenumbraBridge penumbra, CompositorService compositor, StatusWindow window, PresetService presets, DesignBindingService designBindings, Configuration config, ModPreviewService previews)
+    public ModsTab(PenumbraBridge penumbra, CompositorService compositor, StatusWindow window, PresetService presets, DesignBindingService designBindings, GearBindingService gearBindings, Configuration config, ModPreviewService previews)
     {
         this.penumbra = penumbra;
         this.compositor = compositor;
         this.window = window;
         this.presets = presets;
         this.designBindings = designBindings;
+        this.gearBindings = gearBindings;
         this.config = config;
         this.previews = previews;
     }
@@ -205,7 +207,9 @@ internal sealed class ModsTab
 
                 // Opens a window, not a popup, so it survives clicks into the game; tinted when a binding drives the colours.
                 ImGui.TableNextColumn();
-                bool bindingDriven = designBindings.IsOverrideActiveFor(entry.ModDirectory);
+                // A worn piece's gear binding outranks the design's colours (D11), so its tooltip wins too.
+                bool gearDriven = gearBindings.IsOverrideActiveFor(entry.ModDirectory);
+                bool bindingDriven = gearDriven || designBindings.IsOverrideActiveFor(entry.ModDirectory);
                 // IconButtonWithText derives its id from the label, so scope each row's id or only the first button responds.
                 using (ImRaii.PushId($"colors_{entry.ModDirectory}"))
                 using (ImRaii.PushColor(ImGuiCol.Button, ImGui.GetColorU32(ProteusStyle.Binding with { W = 0.45f }), bindingDriven))
@@ -214,7 +218,7 @@ internal sealed class ModsTab
                         window.ToggleColorWindow(entry.ModDirectory);
                 }
                 if (bindingDriven && ImGui.IsItemHovered())
-                    ImGui.SetTooltip(ms.ColorsBindingDrivenTip);
+                    ImGui.SetTooltip(gearDriven ? ms.ColorsGearBindingDrivenTip : ms.ColorsBindingDrivenTip);
             }
 
             ImGui.EndTable();

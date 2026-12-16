@@ -37,6 +37,7 @@ public class StatusWindow : Window
     private readonly PenumbraBridge penumbra;
     private readonly Configuration config;
     private readonly DesignBindingService designBindings;
+    private readonly GearBindingService gearBindings;
     private readonly PresetService presets;
     private readonly OverlayEditRouter editRouter;
 
@@ -162,6 +163,7 @@ public class StatusWindow : Window
         PenumbraBridge penumbra,
         Configuration config,
         DesignBindingService designBindings,
+        GearBindingService gearBindings,
         PresetService presets,
         OverlayEditRouter editRouter,
         UVMapDownloadService uvMapDl,
@@ -190,6 +192,7 @@ public class StatusWindow : Window
         this.penumbra       = penumbra;
         this.config         = config;
         this.designBindings = designBindings;
+        this.gearBindings   = gearBindings;
         this.presets        = presets;
         this.editRouter     = editRouter;
         this.uvMapDl        = uvMapDl;
@@ -209,8 +212,8 @@ public class StatusWindow : Window
         importTab = new ImportTab(contentImport, luminisImport, this, emissiveImport, eyeImport, onionImport, _fileDialog, config, discovery, presets);
         createTab = new CreateTab(modCreation, _fileDialog);
         exportTab = new ExportTab(_fileDialog, config, compositor, modExport);
-        modsTab = new ModsTab(penumbra, compositor, this, presets, designBindings, config, new ModPreviewService());
-        bindingsTab = new BindingsTab(config, designBindings, penumbra);
+        modsTab = new ModsTab(penumbra, compositor, this, presets, designBindings, gearBindings, config, new ModPreviewService());
+        bindingsTab = new BindingsTab(config, designBindings, penumbra, gearBindings);
         hatCompat = new HatCompatPanel(hatCompatWatcher, config);
         settingsTab = new SettingsTab(config, compositor, discovery, designBindings, hatCompat,
                                       new HairPortSettingsPanel(hairPortWatcher, config),
@@ -1610,8 +1613,23 @@ public class StatusWindow : Window
         // When a pinned preset or design binding owns the look, edits preview into it instead of metadata.json.
         bool overrideActive = editRouter.HasOverride(entry.ModDirectory);
 
+        // A worn piece's gear binding outranks the design (D11); the router leaves out a mod a pinned preset governs.
+        if (editRouter.IsGearBindingDriven(entry.ModDirectory))
+        {
+            var piece = gearBindings.PieceLabelDriving(entry.ModDirectory) ?? "?";
+            using (ProteusStyle.Card(ProteusStyle.Binding))
+            {
+                ImGui.PushTextWrapPos(ImGui.GetWindowContentRegionMax().X - ProteusStyle.S(14f));
+                ProteusStyle.Pill(Strings.ColorPanel.PillBinding, ProteusStyle.Binding);
+                ImGui.SameLine();
+                ImGui.TextColored(ProteusStyle.Binding, string.Format(Strings.ColorPanel.EditingGearBindingFmt, piece));
+                ImGui.TextColored(ProteusStyle.Binding, Strings.ColorPanel.BaseUnchanged);
+                ImGui.PopTextWrapPos();
+            }
+            ImGui.Spacing();
+        }
         // Asks the binding service, not the router: a preset pinned on an unbound mod must not claim a design is editing it.
-        if (designBindings.IsOverrideActiveFor(entry.ModDirectory))
+        else if (designBindings.IsOverrideActiveFor(entry.ModDirectory))
         {
             var activeId = designBindings.ActiveDesignId;
             var name = designBindings.Bindings.FirstOrDefault(b => b.DesignId == activeId)?.DesignName

@@ -327,6 +327,134 @@
     "message": "この紐付けを破棄します。Glamourerのデザイン自体はそのままです。",
     "description": ""
   },
+  "Bindings.Design.Header": {
+    "message": "デザインの紐付け",
+    "description": ""
+  },
+  "Bindings.Gear.Header": {
+    "message": "装備の紐付け",
+    "description": ""
+  },
+  "Bindings.Gear.Enable.Label": {
+    "message": "装備品にProteus Modを連動させる",
+    "description": ""
+  },
+  "Bindings.Gear.Enable.Tip": {
+    "message": "紐付けた装備を身に着けると、そのProteus Modが保存したときの状態で適用され、外すと元に戻ります。紐付けはすべてのキャラクターで共通です。",
+    "description": ""
+  },
+  "Bindings.Gear.DesignWins": {
+    "message": "紐付けたデザインが常に優先されます。",
+    "description": ""
+  },
+  "Bindings.Gear.Bind.Btn": {
+    "message": "着用中の装備を紐付け…",
+    "description": ""
+  },
+  "Bindings.Gear.None": {
+    "message": "紐付けられた装備はまだありません。",
+    "description": ""
+  },
+  "Bindings.Gear.Col.Piece": {
+    "message": "装備",
+    "description": ""
+  },
+  "Bindings.Gear.Col.Mods": {
+    "message": "Mod",
+    "description": ""
+  },
+  "Bindings.Gear.Piece.Fmt": {
+    "message": "{0} · {1}",
+    "description": ""
+  },
+  "Bindings.Gear.Item.Fmt": {
+    "message": "アイテム #{0}",
+    "description": ""
+  },
+  "Bindings.Gear.Pill.Worn": {
+    "message": "着用中",
+    "description": ""
+  },
+  "Bindings.Gear.Pill.ColoursOnly.Tip": {
+    "message": "カラーのみ：着用中にProteusが再読み込みされたかログインしたため、外してもModは元に戻りません。もう一度元に戻せるようにするには「適用」をクリックしてください。",
+    "description": ""
+  },
+  "Bindings.Gear.OthersOff": {
+    "message": "+ ほかのProteus Modはオフ",
+    "description": ""
+  },
+  "Bindings.Gear.Apply.Tip": {
+    "message": "この装備の紐付けを今すぐ適用します。ほかの着用中の装備と共有しているModはこの装備のものになります。",
+    "description": ""
+  },
+  "Bindings.Gear.Apply.NotWorn.Tip": {
+    "message": "紐付けを適用するには装備を身に着けてください。",
+    "description": ""
+  },
+  "Bindings.Gear.Update.Tip": {
+    "message": "チェックしたModの現在の状態をこの紐付けに保存します。",
+    "description": ""
+  },
+  "Bindings.Gear.Update.NotWorn.Tip": {
+    "message": "紐付けを更新するには装備を身に着けてください。",
+    "description": ""
+  },
+  "Bindings.Gear.Off.Tip": {
+    "message": "これを使うには「装備品にProteus Modを連動させる」をオンにしてください。",
+    "description": ""
+  },
+  "Bindings.Gear.Unbind.Tip": {
+    "message": "この紐付けを破棄します。Modの設定はそのままです。",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Title": {
+    "message": "着用中の装備を紐付け",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Piece": {
+    "message": "装備",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Mods": {
+    "message": "一緒に適用するProteus Mod（今の状態で保存されます）：",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.On": {
+    "message": "オン",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Off": {
+    "message": "オフ",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.DrawsOnPiece": {
+    "message": "この装備に描画",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.SwitchOffOthers": {
+    "message": "着用中はチェックしていないProteus Modもオフにする",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Bind": {
+    "message": "紐付け",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Replace.Fmt": {
+    "message": "{0}の紐付けを置き換えますか？",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NoGlamourer": {
+    "message": "着ているものを確認するにはGlamourerが必要です。",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NothingWorn": {
+    "message": "今は紐付けできる装備を着けていません。",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NoMods": {
+    "message": "Proteus Modがインストールされていません。",
+    "description": ""
+  },
   "Bindings.UnequipUnset.Label": {
     "message": "デザインで未設定のスロットを外す",
     "description": ""
@@ -729,6 +857,10 @@
   },
   "Colors.EditingBinding.Fmt": {
     "message": "「{0}」を編集中 — リアルタイムでプレビューしています。保存するには「紐付け」タブの「更新」をクリックしてください。",
+    "description": ""
+  },
+  "Colors.EditingGearBinding.Fmt": {
+    "message": "「{0}」の装備の紐付けを編集中 — リアルタイムでプレビューしています。保存するには「紐付け」タブの「更新」をクリックしてください。",
     "description": ""
   },
   "Colors.Effect.FromMod.Fmt": {
@@ -2405,6 +2537,10 @@
   },
   "Mods.Colors.BindingDriven.Tip": {
     "message": "カラーは適用中のデザイン紐付けによって制御されています。\n編集はその場で反映されます。保存するには「紐付け」タブの「更新」をクリックしてください。基本カラーは変更されません。",
+    "description": ""
+  },
+  "Mods.Colors.GearBindingDriven.Tip": {
+    "message": "カラーは着用中の装備の紐付けによって制御されています。\n編集はその場で反映されます。保存するには「紐付け」タブの「更新」をクリックしてください。基本カラーは変更されません。",
     "description": ""
   },
   "Mods.Colors.Btn": {

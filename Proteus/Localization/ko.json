@@ -327,6 +327,134 @@
     "message": "이 연결을 버립니다. Glamourer 디자인 자체는 그대로 유지됩니다.",
     "description": ""
   },
+  "Bindings.Design.Header": {
+    "message": "디자인 연결",
+    "description": ""
+  },
+  "Bindings.Gear.Header": {
+    "message": "장비 연결",
+    "description": ""
+  },
+  "Bindings.Gear.Enable.Label": {
+    "message": "장비가 자신의 Proteus 모드를 함께 적용",
+    "description": ""
+  },
+  "Bindings.Gear.Enable.Tip": {
+    "message": "연결된 장비를 착용하면 그 Proteus 모드가 저장한 상태대로 적용되고, 벗으면 원래대로 돌아갑니다. 연결은 모든 캐릭터가 함께 씁니다.",
+    "description": ""
+  },
+  "Bindings.Gear.DesignWins": {
+    "message": "연결된 디자인이 항상 우선합니다.",
+    "description": ""
+  },
+  "Bindings.Gear.Bind.Btn": {
+    "message": "착용 중인 장비 연결…",
+    "description": ""
+  },
+  "Bindings.Gear.None": {
+    "message": "아직 연결된 장비가 없습니다.",
+    "description": ""
+  },
+  "Bindings.Gear.Col.Piece": {
+    "message": "장비",
+    "description": ""
+  },
+  "Bindings.Gear.Col.Mods": {
+    "message": "모드",
+    "description": ""
+  },
+  "Bindings.Gear.Piece.Fmt": {
+    "message": "{0} · {1}",
+    "description": ""
+  },
+  "Bindings.Gear.Item.Fmt": {
+    "message": "아이템 #{0}",
+    "description": ""
+  },
+  "Bindings.Gear.Pill.Worn": {
+    "message": "착용 중",
+    "description": ""
+  },
+  "Bindings.Gear.Pill.ColoursOnly.Tip": {
+    "message": "색상만: 착용 중에 Proteus가 다시 불러와졌거나 로그인했기 때문에, 벗어도 모드가 원래대로 돌아가지 않습니다. 다시 가능하게 하려면 \"적용\"을 클릭하세요.",
+    "description": ""
+  },
+  "Bindings.Gear.OthersOff": {
+    "message": "+ 다른 Proteus 모드 꺼짐",
+    "description": ""
+  },
+  "Bindings.Gear.Apply.Tip": {
+    "message": "이 장비의 연결을 지금 적용합니다. 다른 착용 장비와 함께 쓰는 모드는 이 장비의 것이 됩니다.",
+    "description": ""
+  },
+  "Bindings.Gear.Apply.NotWorn.Tip": {
+    "message": "연결을 적용하려면 장비를 착용하세요.",
+    "description": ""
+  },
+  "Bindings.Gear.Update.Tip": {
+    "message": "체크한 모드의 현재 상태를 이 연결에 저장합니다.",
+    "description": ""
+  },
+  "Bindings.Gear.Update.NotWorn.Tip": {
+    "message": "연결을 업데이트하려면 장비를 착용하세요.",
+    "description": ""
+  },
+  "Bindings.Gear.Off.Tip": {
+    "message": "이 기능을 쓰려면 \"장비가 자신의 Proteus 모드를 함께 적용\"을 켜세요.",
+    "description": ""
+  },
+  "Bindings.Gear.Unbind.Tip": {
+    "message": "이 연결을 버립니다. 모드 설정은 그대로 둡니다.",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Title": {
+    "message": "착용 중인 장비 연결",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Piece": {
+    "message": "장비",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Mods": {
+    "message": "함께 적용할 Proteus 모드 (지금 상태로 저장됨):",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.On": {
+    "message": "켜짐",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Off": {
+    "message": "꺼짐",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.DrawsOnPiece": {
+    "message": "이 장비에 그려짐",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.SwitchOffOthers": {
+    "message": "착용하는 동안 체크하지 않은 Proteus 모드도 끄기",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Bind": {
+    "message": "연결",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Replace.Fmt": {
+    "message": "{0}의 연결을 바꿀까요?",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NoGlamourer": {
+    "message": "착용 중인 것을 보려면 Glamourer가 필요합니다.",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NothingWorn": {
+    "message": "지금 연결할 수 있는 장비를 착용하고 있지 않습니다.",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NoMods": {
+    "message": "설치된 Proteus 모드가 없습니다.",
+    "description": ""
+  },
   "Bindings.UnequipUnset.Label": {
     "message": "디자인이 지정하지 않은 슬롯 해제",
     "description": ""
@@ -729,6 +857,10 @@
   },
   "Colors.EditingBinding.Fmt": {
     "message": "\"{0}\" 편집 중 — 실시간으로 미리 보는 중입니다. 저장하려면 연결 탭에서 \"업데이트\"를 클릭하세요.",
+    "description": ""
+  },
+  "Colors.EditingGearBinding.Fmt": {
+    "message": "\"{0}\"의 장비 연결 편집 중 — 실시간으로 미리 보는 중입니다. 저장하려면 연결 탭에서 \"업데이트\"를 클릭하세요.",
     "description": ""
   },
   "Colors.Effect.FromMod.Fmt": {
@@ -2405,6 +2537,10 @@
   },
   "Mods.Colors.BindingDriven.Tip": {
     "message": "색상은 적용 중인 디자인 연결이 제어합니다.\n편집은 즉시 미리 보이며, 저장하려면 연결 탭에서 \"업데이트\"를 클릭하세요. 기본 색상은 변경되지 않습니다.",
+    "description": ""
+  },
+  "Mods.Colors.GearBindingDriven.Tip": {
+    "message": "색상은 착용 중인 장비의 연결이 제어합니다.\n편집은 즉시 미리 보이며, 저장하려면 연결 탭에서 \"업데이트\"를 클릭하세요. 기본 색상은 변경되지 않습니다.",
     "description": ""
   },
   "Mods.Colors.Btn": {

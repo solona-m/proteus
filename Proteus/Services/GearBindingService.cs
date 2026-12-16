@@ -55,6 +55,7 @@ public sealed partial class GearBindingService : IDisposable, IGearTickHost
         overrides = new OverlayOverrideBag(
             compositor.SetGearBindingColorOverride, compositor.SetGearBindingGearOverride,
             compositor.SetGearBindingStackOverride);
+        Names  = ItemNames.ById(Plugin.DataManager, log);
         port   = new Port(this);
         engine = new GearBindingEngine(store, port, overrides, log, () => file.SaveDeferred(store));
         tick   = new GearBindingTick(engine, this, log, DesignBindingService.AutomationPairWindowMs);
@@ -144,6 +145,27 @@ public sealed partial class GearBindingService : IDisposable, IGearTickHost
 
     public GearDecision? LastDecision => engine.LastDecision;
 
+    /// <summary>Item names by id (D27), filled in the background.</summary>
+    public ItemNameIndex Names { get; }
+
+    /// <summary>What is worn right now, read from Glamourer for the popup; null when Glamourer can't be read.</summary>
+    public Dictionary<string, ulong>? ReadWornNow()
+    {
+        var host = (IGearTickHost)this;
+        return glamourer.GetObjectState(0) is { } state
+            ? GearBindingPlanner.ReadWorn(state, host.CarrierSlots, host.CarrierItemIds, null)
+            : null;
+    }
+
+    public IReadOnlyCollection<string> CarrierSlots => ((IGearTickHost)this).CarrierSlots;
+    public IReadOnlyCollection<ulong> CarrierItemIds => ((IGearTickHost)this).CarrierItemIds;
+
+    /// <summary>The installed Proteus mods as the popup lists them.</summary>
+    public List<PopupMod> PopupModsNow()
+        => discovery.DiscoverAll()
+            .Select(e => new PopupMod(e.ModDirectory, e.ModName, e.Enabled, e.Priority, GearBindingsView.MaterialPaths(e.Metadata)))
+            .ToList();
+
     /// <summary>Capture one mod as it is now (the popup's ticks and Update).</summary>
     public ProteusModBinding? CaptureMod(string modDir)
     {
@@ -186,6 +208,13 @@ public sealed partial class GearBindingService : IDisposable, IGearTickHost
 
     /// <summary>The piece whose binding drives the mod's look, or null.</summary>
     public GearKey? PieceDriving(string modDir) => engine.BagOwnerOf(modDir);
+
+    /// <summary>The piece whose binding drives this mod's colours, as the Bindings tab names it; null when none does.</summary>
+    public string? PieceLabelDriving(string modDir)
+        => PieceDriving(modDir) is { } key
+            ? GearBindingsView.PieceLabel(key, store.Find(key)?.ItemName, Names,
+                Localization.Strings.Common, Localization.Strings.GearBindings)
+            : null;
 
     public OverlayOverrideBag Overrides => overrides;
 

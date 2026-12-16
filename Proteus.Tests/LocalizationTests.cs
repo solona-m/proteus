@@ -133,6 +133,45 @@ public sealed partial class LocalizationTests
         }
     }
 
+    /// <summary>Gear bindings' format-only keys: the same in every language, so they may be copied.</summary>
+    private static readonly string[] GearBindingFormatOnly = ["Bindings.Gear.Piece.Fmt"];
+
+    /// <summary>
+    /// [AC-gear-bindings-6] Every gear-binding string (the off tooltip included) is translated, not copied, and keeps
+    /// English's placeholders; only a format-only key is exempt.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Translations))]
+    [Trait("Plan", "AC-gear-bindings-6")]
+    public void GearBinding_strings_are_translated_not_copied(string lang)
+    {
+        var en = Load(Source);
+        var tr = Load(lang);
+        var keys = en.Keys.Where(k => k.StartsWith("Bindings.Gear.", StringComparison.Ordinal))
+            .Concat(["Bindings.Design.Header", "Mods.Colors.GearBindingDriven.Tip", "Colors.EditingGearBinding.Fmt"])
+            .ToList();
+        Assert.Contains("Bindings.Gear.Off.Tip", keys);
+        Assert.True(keys.Count > 30, $"only {keys.Count} gear-binding keys");
+        foreach (string key in keys)
+        {
+            Assert.True(tr.ContainsKey(key), $"[{lang}] has no {key}");
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(en[key].Message, @"\{\d\}"))
+                Assert.Contains(m.Value, tr[key].Message);
+            if (GearBindingFormatOnly.Contains(key)) continue;
+            Assert.NotEqual(en[key].Message, tr[key].Message);
+        }
+    }
+
+    /// <summary>[EDGE-gear-bindings-50] The exemption holds only keys whose English is placeholders and punctuation.</summary>
+    [Fact]
+    [Trait("Plan", "EDGE-gear-bindings-50")]
+    public void GearBinding_exemptions_are_format_only()
+    {
+        var en = Load(Source);
+        foreach (string key in GearBindingFormatOnly)
+            Assert.DoesNotMatch(@"\p{L}", System.Text.RegularExpressions.Regex.Replace(en[key].Message, @"\{\d\}", ""));
+    }
+
     /// <summary>[AC-yas-version-bust-8] The Studio's YAS version notes and the size set's updated YAS tooltip are
     /// translated, not copied; the notes quote the YAS box by its own label in that language.</summary>
     [Theory]

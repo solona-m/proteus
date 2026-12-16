@@ -327,6 +327,134 @@
     "message": "Diese Bindung vergessen. Das Glamourer-Design selbst bleibt unangetastet.",
     "description": ""
   },
+  "Bindings.Design.Header": {
+    "message": "Design-Bindungen",
+    "description": ""
+  },
+  "Bindings.Gear.Header": {
+    "message": "Ausrüstungs-Bindungen",
+    "description": ""
+  },
+  "Bindings.Gear.Enable.Label": {
+    "message": "Ausrüstungsteile bringen ihre Proteus-Mods mit",
+    "description": ""
+  },
+  "Bindings.Gear.Enable.Tip": {
+    "message": "Ziehst du ein gebundenes Teil an, werden seine Proteus-Mods so angewendet, wie du sie gespeichert hast; ziehst du es aus, werden sie zurückgesetzt. Die Bindungen gelten für alle deine Charaktere.",
+    "description": ""
+  },
+  "Bindings.Gear.DesignWins": {
+    "message": "Ein gebundenes Design hat immer Vorrang.",
+    "description": ""
+  },
+  "Bindings.Gear.Bind.Btn": {
+    "message": "Getragenes Teil binden…",
+    "description": ""
+  },
+  "Bindings.Gear.None": {
+    "message": "Noch keine gebundenen Teile.",
+    "description": ""
+  },
+  "Bindings.Gear.Col.Piece": {
+    "message": "Teil",
+    "description": ""
+  },
+  "Bindings.Gear.Col.Mods": {
+    "message": "Proteus-Mods",
+    "description": ""
+  },
+  "Bindings.Gear.Piece.Fmt": {
+    "message": "{0} · {1}",
+    "description": ""
+  },
+  "Bindings.Gear.Item.Fmt": {
+    "message": "Gegenstand #{0}",
+    "description": ""
+  },
+  "Bindings.Gear.Pill.Worn": {
+    "message": "getragen",
+    "description": ""
+  },
+  "Bindings.Gear.Pill.ColoursOnly.Tip": {
+    "message": "Nur Farben: Proteus wurde neu geladen oder du hast dich eingeloggt, während du das getragen hast, daher setzt das Ausziehen seine Mods nicht zurück. Klicke auf „Anwenden“, um das wieder möglich zu machen.",
+    "description": ""
+  },
+  "Bindings.Gear.OthersOff": {
+    "message": "+ andere Proteus-Mods aus",
+    "description": ""
+  },
+  "Bindings.Gear.Apply.Tip": {
+    "message": "Die Bindung dieses Teils jetzt anwenden; es übernimmt die Mods, die es mit anderen getragenen Teilen teilt.",
+    "description": ""
+  },
+  "Bindings.Gear.Apply.NotWorn.Tip": {
+    "message": "Zieh das Teil an, um seine Bindung anzuwenden.",
+    "description": ""
+  },
+  "Bindings.Gear.Update.Tip": {
+    "message": "Den aktuellen Zustand der angehakten Mods in dieser Bindung speichern.",
+    "description": ""
+  },
+  "Bindings.Gear.Update.NotWorn.Tip": {
+    "message": "Zieh das Teil an, um seine Bindung zu aktualisieren.",
+    "description": ""
+  },
+  "Bindings.Gear.Off.Tip": {
+    "message": "Schalte „Ausrüstungsteile bringen ihre Proteus-Mods mit“ ein, um das zu nutzen.",
+    "description": ""
+  },
+  "Bindings.Gear.Unbind.Tip": {
+    "message": "Diese Bindung vergessen. Die Mod-Einstellungen bleiben, wie sie sind.",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Title": {
+    "message": "Getragenes Teil binden",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Piece": {
+    "message": "Teil",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Mods": {
+    "message": "Mitzubringende Proteus-Mods (so erfasst, wie sie jetzt sind):",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.On": {
+    "message": "an",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Off": {
+    "message": "aus",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.DrawsOnPiece": {
+    "message": "zeichnet auf dieses Teil",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.SwitchOffOthers": {
+    "message": "Die nicht angehakten Proteus-Mods ausschalten, solange es getragen wird",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Bind": {
+    "message": "Binden",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Replace.Fmt": {
+    "message": "Die Bindung für {0} ersetzen?",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NoGlamourer": {
+    "message": "Glamourer wird benötigt, um zu sehen, was du trägst.",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NothingWorn": {
+    "message": "Gerade wird nichts Bindbares getragen.",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NoMods": {
+    "message": "Es sind keine Proteus-Mods installiert.",
+    "description": ""
+  },
   "Bindings.UnequipUnset.Label": {
     "message": "Slots leeren, die das Design nicht festlegt",
     "description": ""
@@ -729,6 +857,10 @@
   },
   "Colors.EditingBinding.Fmt": {
     "message": "Bearbeite „{0}“ — Live-Vorschau; klicke auf „Aktualisieren“ im Reiter „Bindungen“, um zu speichern.",
+    "description": ""
+  },
+  "Colors.EditingGearBinding.Fmt": {
+    "message": "Bearbeite die Ausrüstungs-Bindung für „{0}“ — Live-Vorschau; klicke auf „Aktualisieren“ im Reiter „Bindungen“, um zu speichern.",
     "description": ""
   },
   "Colors.Effect.FromMod.Fmt": {
@@ -2405,6 +2537,10 @@
   },
   "Mods.Colors.BindingDriven.Tip": {
     "message": "Die Farben werden von der aktiven Design-Bindung gesteuert.\nÄnderungen sind sofort sichtbar; klicke auf „Aktualisieren“ im Reiter „Bindungen“, um sie zu speichern. Die Basisfarben bleiben unverändert.",
+    "description": ""
+  },
+  "Mods.Colors.GearBindingDriven.Tip": {
+    "message": "Die Farben werden von der Ausrüstungs-Bindung eines getragenen Teils gesteuert.\nÄnderungen sind sofort sichtbar; klicke auf „Aktualisieren“ im Reiter „Bindungen“, um sie zu speichern. Die Basisfarben bleiben unverändert.",
     "description": ""
   },
   "Mods.Colors.Btn": {
