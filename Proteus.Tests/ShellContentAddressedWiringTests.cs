@@ -83,7 +83,7 @@ public class ShellContentAddressedWiringTests
     public void WriteDeferredNormals_names_through_WriteShellSlot()
     {
         // [EDGE-shell-content-addressed-7]
-        var deferred = Method(SecondSkin, "private void WriteDeferredNormals(");
+        var deferred = Method(SecondSkin, "internal void WriteDeferredNormals(");
         Assert.Contains("WriteShellSlot(\"norm\", norm, pn.Size, pn.Size, pn.TexturesDir, pn.Letter, compress,", deferred);
         Assert.DoesNotContain("Hash(norm)", deferred);
     }
@@ -93,7 +93,7 @@ public class ShellContentAddressedWiringTests
     public void Deferred_normal_failure_still_falls_back_to_LastNormalFor()
     {
         // [EDGE-shell-content-addressed-8]
-        var deferred = Method(SecondSkin, "private void WriteDeferredNormals(");
+        var deferred = Method(SecondSkin, "internal void WriteDeferredNormals(");
         Assert.Contains("LastNormalFor(pn.TexturesDir, pn.Letter, except: disk)", deferred);
         Before(deferred, "if (outcome == WriteOutcome.OutputWriteFailed) onOutputWriteFailed?.Invoke();", "LastNormalFor(");
     }
