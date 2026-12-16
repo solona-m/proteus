@@ -319,6 +319,35 @@ public class GearBindingReviewFixTests
         Assert.Null(GearBindingService.ProteusModsAnswer(["M"], complete: false, strict: true));
     }
 
+    // ── QA finding 1: session bindings never write the saved file ───────────────
+
+    [Fact]
+    [Trait("Plan", "AC-gear-bindings-10")]
+    [Trait("Plan", "AC-gear-bindings-9")]
+    public void Session_binding_changes_never_save_and_the_file_has_no_All_key()
+    {
+        var r = new GearRig().WithM();
+        var session = new GearBinding { Slot = "Legs", ItemId = Shorts.ItemId, Session = true,
+            Mods = { new ProteusModBinding { ModDirectory = "M", Enabled = true, Priority = 5 } } };
+        Assert.Equal(SessionAdd.Added, r.Store.TryAddSession(session));
+        r.Engine.ReplaceStored(session);              // the harness bind while off
+        r.On(Shorts);
+        r.Engine.Recapture(Shorts, session);          // the harness bind while on and worn
+        r.Engine.Unbind(Shorts);
+        Assert.Equal(0, r.StoreSaves);
+
+        // A saved binding's changes do save.
+        r.Engine.ReplaceStored(new GearBinding { Slot = "Feet", ItemId = Boots.ItemId });
+        r.Engine.Unbind(Boots);
+        Assert.Equal(2, r.StoreSaves);
+
+        var store = new GearBindingStore();
+        store.Set(new GearBinding { Slot = "Feet", ItemId = 9 });
+        var json = store.Serialize();
+        Assert.DoesNotContain("\"All\"", json);
+        Assert.Single(System.Text.Json.JsonDocument.Parse(json).RootElement.GetProperty("Bindings").EnumerateArray());
+    }
+
     // ── The first baseline's give-up (NEEDS_DECISION 11) ────────────────────────
 
     [Fact]

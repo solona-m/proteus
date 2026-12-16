@@ -278,6 +278,7 @@ internal sealed class GearRig
     public readonly OverlayOverrideBag Bag;
     public readonly GearBindingEngine Engine;
     public int ColorPublishes;
+    public int StoreSaves;   // how often the engine asked for gear_bindings.json to be written
     public IReadOnlyDictionary<string, OverlayColorOverride>? PublishedColors;
 
     /// <summary>Each entry's Original as it was when the entry was created, to check it is never reassigned.</summary>
@@ -287,7 +288,7 @@ internal sealed class GearRig
     public GearRig()
     {
         Bag = new OverlayOverrideBag(c => { ColorPublishes++; PublishedColors = c; }, _ => { }, _ => { });
-        Engine = new GearBindingEngine(Store, Port, Bag, Log);
+        Engine = new GearBindingEngine(Store, Port, Bag, Log, () => StoreSaves++);
     }
 
     public static readonly GearKey Shorts = new("Legs", 100);

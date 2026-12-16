@@ -611,8 +611,11 @@ public sealed class GearBindingEngine
             var writes = group.Select(g => g.Write).ToList();
             var (notes, stuck) = PriorityWriteCheck.Verify(map, writes.Where(w => !Unconfigured(w)).ToList());
             notes.InsertRange(0, writes.Where(Unconfigured).Select(w => $"{w.ModDirectory}={w.Priority} (already)"));
-            log.Information("[Proteus] gear-binding: applied {0}{1}", Describe(group.Key),
-                notes.Count > 0 ? $" — priorities set: {string.Join(", ", notes)}" : "");
+            // Each argument is its own quoted value in the log: the suffix gets its own text, not an argument.
+            if (notes.Count > 0)
+                log.Information("[Proteus] gear-binding: applied {0} — priorities set: {1}", Describe(group.Key), string.Join(", ", notes));
+            else
+                log.Information("[Proteus] gear-binding: applied {0}", Describe(group.Key));
             if (stuck.Count > 0)
                 log.Warning("[Proteus] gear-binding: Penumbra accepted {0} priority change(s) but still reports the old value — " +
                             "the collection in use may be a temporary one that cannot be written to: {1}",
@@ -767,7 +770,7 @@ public sealed class GearBindingEngine
         mu.Decision.Slots.Add(key.Slot);
 
         store.Set(newBinding);
-        storeChanged?.Invoke();
+        Saved(newBinding.Session);
         app.Binding = newBinding;
         app.Claims  = ClaimsFor(newBinding, proteus);
 
@@ -801,15 +804,22 @@ public sealed class GearBindingEngine
     public void ReplaceStored(GearBinding binding)
     {
         store.Set(binding);
-        storeChanged?.Invoke();
+        Saved(binding.Session);
+    }
+
+    /// <summary>The saved store changed: write it. A session (harness) binding's change never touches the file.</summary>
+    private void Saved(bool session)
+    {
+        if (!session) storeChanged?.Invoke();
     }
 
     /// <summary>Forget a binding: its application and put-back records go, nothing is written (the mods stay as they are).</summary>
     public void Unbind(GearKey key)
     {
         EnsureSnapshot();
+        bool session = store.Find(key)?.Session == true;
         store.Remove(key);
-        storeChanged?.Invoke();
+        Saved(session);
         DropApplication(key);
         if (SyncBag(null, null)) port.Recomposite("gear-binding:unbind");
         CheckInvariant("unbind");

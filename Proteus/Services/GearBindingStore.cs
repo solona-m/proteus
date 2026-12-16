@@ -68,7 +68,8 @@ public class GearBindingStore
 
     // ── Reading ─────────────────────────────────────────────────────────────────
 
-    public IReadOnlyList<GearBinding> All { get { lock (gate) return Bindings.ToList(); } }
+    // A read view of Bindings, never written: without this each saved binding would be written twice.
+    [JsonIgnore] public IReadOnlyList<GearBinding> All { get { lock (gate) return Bindings.ToList(); } }
 
     public GearBinding? Find(GearKey key)
     {

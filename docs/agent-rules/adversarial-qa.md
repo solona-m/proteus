@@ -379,11 +379,13 @@ buttons stay UNVERIFIED for the user.
 - **Script** (AC-gear-bindings). Preconditions: legs L0 worn, another legs item L1, a
   Proteus mod M, bound designs D1 (Legs = L1) and D2 (Legs = L0). Note M's setting
   (`/bindings?mod=M`) and `storeSha256` first.
-  - **Part A:** (1) `{"enabled":true}`, then bind Legs (L0) with M. (2) Equip L1:
-    `lastDecision.outcome` `put-back`. (3) Equip L0: `applied`, `ledger[]` shows M owned
-    by Legs. (4) Equip L1: `put-back`, M restored, `ledger: []`. (5) `put-back`:
-    `gearBinding.quiesced`, `gearBinding.release: "armed"`, `absorbed-put-back`, `mode`
-    back to `running`, M as noted.
+  - **Part A:** (1) `{"enabled":true}`, then bind Legs (L0) with M. (2) Equip L1: L0
+    was bound while worn, so it was never applied and nothing is decided
+    (`lastDecision` unchanged; `active: []`). (3) Equip L0: `applied`, `ledger[]` shows M
+    owned by Legs. (4) Equip L1: `put-back`, M restored, `ledger: []`. (5) `put-back`:
+    `gearBinding.quiesced`, `gearBinding.release: "armed"`, `mode` back to `running`, M as
+    noted. The re-equips' outcome follows the saved toggle: `absorbed-put-back` when it is
+    on, `skipped-off` when it is off (put-back drops the session toggle first).
   - **Part A2** (only with a saved gear binding on a worn piece and the saved toggle on;
     otherwise skip it and say so): equip another item in that slot, then the bound item
     again; `binding.permanent[]` lists the binding's mods; `put-back` restores them;
