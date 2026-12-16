@@ -1868,8 +1868,7 @@ public sealed partial class SecondSkinService
             int n = pn.Size * pn.Size;
 
             // Held for a row matcap alone: no toe to reinforce (density 0), and nothing to say about one.
-            if (density <= 0) { }
-            else if (regions.TryGetValue(material, out var fp) && norm.Length >= n * 4)
+            if (density > 0 && regions.TryGetValue(material, out var fp) && norm.Length >= n * 4)
             {
                 var plane = new byte[n];
                 for (int i = 0; i < n; i++) plane[i] = norm[i * 4 + 2];

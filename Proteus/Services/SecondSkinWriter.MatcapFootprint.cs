@@ -37,6 +37,16 @@ public static partial class SecondSkinWriter
         public readonly List<(int Su, int Ord, ushort A, ushort B, ushort C)> Final = new();
         /// <summary>Triangles the shell added (the generated cap, closed sockets): never under a companion, never cut.</summary>
         public readonly List<(ushort A, ushort B, ushort C)> Extra = new();
+        /// <summary>
+        /// Plain triangles the toe cap reached — a corner on the cut's lip (welded to the cap's rim) or moved by the cap.
+        /// The companion never re-solves the cap, so it would not follow them: never under a companion, never cut.
+        /// </summary>
+        public readonly HashSet<(int Su, int Ord)> CapReached = new();
+        /// <summary>
+        /// The shell's triangles the authored cap's weld changed (a corner moved, re-UV'd or added), with the UVs they are
+        /// drawn with: they sample the sheet, nothing lies beneath them, so they are never cut.
+        /// </summary>
+        public readonly List<((float U, float V) A, (float U, float V) B, (float U, float V) C)> Welded = new();
     }
 
     /// <summary>Everything the shell beneath which a companion lies emitted.</summary>
@@ -45,6 +55,11 @@ public static partial class SecondSkinWriter
         public readonly List<MatcapMeshRecord> Meshes = new();
         /// <summary>The authored cap's UV plans as the shell grafted them, with the coverage that trimmed them.</summary>
         public readonly List<(CapUvPlan Plan, SecondSkinLayer? CapDef)> Caps = new();
+        /// <summary>
+        /// Every triangle the grafted cap's meshes draw, as written (its rim split included), with the UVs read back from
+        /// the written stream: they sample the sheet with nothing beneath them, so they are never cut.
+        /// </summary>
+        public readonly List<((float U, float V) A, (float U, float V) B, (float U, float V) C)> CapDrawn = new();
         public float Push;
     }
 
@@ -123,7 +138,11 @@ public static partial class SecondSkinWriter
                     if (!MatcapUvSafe(mesh.Uv, t.A, t.B, t.C, size)) return new MatcapFootprint(null, null, size, 0, 0, true);
                 foreach (var t in mesh.Extra)
                     if (!MatcapUvSafe(mesh.Uv, t.A, t.B, t.C, size)) return new MatcapFootprint(null, null, size, 0, 0, true);
+                foreach (var (a, b, c) in mesh.Welded)
+                    if (!SecondSkinWriter.MatcapUvSafe(a, b, c, size)) return new MatcapFootprint(null, null, size, 0, 0, true);
             }
+            foreach (var (a, b, c) in rec.CapDrawn)
+                if (!SecondSkinWriter.MatcapUvSafe(a, b, c, size)) return new MatcapFootprint(null, null, size, 0, 0, true);
             var capTris = new List<((float U, float V) A, (float U, float V) B, (float U, float V) C)>();
             foreach (var (plan, capDef) in rec.Caps)
             {
@@ -144,8 +163,10 @@ public static partial class SecondSkinWriter
             {
                 foreach (var t in mesh.PreCap) RasterCentres(island, mesh.Uv[t.A], mesh.Uv[t.B], mesh.Uv[t.C]);
                 foreach (var t in mesh.Extra) RasterCentres(island, mesh.Uv[t.A], mesh.Uv[t.B], mesh.Uv[t.C]);
+                foreach (var (a, b, c) in mesh.Welded) RasterCentres(island, a, b, c);
             }
             foreach (var (a, b, c) in capTris) RasterCentres(island, a, b, c);
+            foreach (var (a, b, c) in rec.CapDrawn) RasterCentres(island, a, b, c);
 
             // (c) per plain triangle the shell kept, (d) the footprint.
             var allowed = new BitMask(size);
@@ -157,6 +178,11 @@ public static partial class SecondSkinWriter
                 foreach (var t in mesh.Final)
                 {
                     var (a, b, c) = (mesh.Uv[t.A], mesh.Uv[t.B], mesh.Uv[t.C]);
+                    if (mesh.CapReached.Contains((t.Su, t.Ord)))
+                    {
+                        ForEachTouched(a, b, c, size, 1.0, i => denied[i] = true);
+                        continue;
+                    }
                     bool touchesRow = false, touchesBad = false;
                     ForEachTouched(a, b, c, size, 1.0, i =>
                     {
@@ -179,9 +205,11 @@ public static partial class SecondSkinWriter
                 if (set != null) keep[mesh] = set;
                 // What the shell added is never under a companion: the cut must not open there.
                 foreach (var t in mesh.Extra) ForEachTouched(mesh.Uv[t.A], mesh.Uv[t.B], mesh.Uv[t.C], size, 1.0, i => denied[i] = true);
+                foreach (var (a, b, c) in mesh.Welded) ForEachTouched(a, b, c, size, 1.0, i => denied[i] = true);
             }
             // The grafted cap samples the sheet too, and has nothing beneath it.
             foreach (var (a, b, c) in capTris) ForEachTouched(a, b, c, size, 1.0, i => denied[i] = true);
+            foreach (var (a, b, c) in rec.CapDrawn) ForEachTouched(a, b, c, size, 1.0, i => denied[i] = true);
 
             return new MatcapFootprint(allowed, denied, size, kept, rejected, false);
         }

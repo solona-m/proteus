@@ -104,6 +104,16 @@ public class ShellMatcapColourInertTests
     }
 
     [Fact]
+    public void MatcapOnARowPastSixteen_NeverColoursARow() // [EDGE-overlay-row-matcap-37]
+    {
+        // Hand-edited metadata naming a matcap on row 20: nothing is drawn, and the cell is not a colour row either.
+        var rows = new List<ColorTableRowPreset> { Row(2, a: new() { Diffuse = "#FF0000" }), Row(20, a: new() { Matcap = "gold.png" }) };
+        var split = CompositorService.SplitRowMatcap(new ResolvedOverlay(Cloth(), rows, null, null));
+        Assert.Null(split.MatcapPick);
+        Assert.Equal([2], split.ColorTableRows!.Select(r => r.Row));
+    }
+
+    [Fact]
     public void ColourCellWithMatcap_StaysColourCell() // [EDGE-overlay-row-matcap-37]
     {
         // A cell with a colour and a matcap keeps its colour; only the matcap goes.

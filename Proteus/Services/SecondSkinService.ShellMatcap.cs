@@ -192,6 +192,9 @@ public sealed partial class SecondSkinService
         /// <summary>Host <paramref name="h"/>'s model is final: write and redirect the companions it draws (D16).</summary>
         internal bool PublishCompanions(int h) => matcaps.Publish(h, perHostLayers[h], c => WriteCompanion(h, c));
 
+        /// <summary>Host <paramref name="h"/>'s build threw with companions in it: take them all out (failed), so it builds without.</summary>
+        internal bool FailCompanions(int h) => matcaps.FailAll(h, perHostLayers[h]);
+
         /// <summary>One companion's files and redirects, all or nothing: no redirect is added unless every file is in place.</summary>
         private bool WriteCompanion(int h, ShellMatcapLedger.Staged c)
         {

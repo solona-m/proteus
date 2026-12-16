@@ -170,6 +170,28 @@ internal sealed class ShellMatcapLedger
     /// rebuilds without it (D17). Returns whether any was taken out.
     /// </summary>
     public bool Publish(int h, List<SecondSkinLayer> layers, Func<Staged, bool> write)
+        => PublishCore(h, layers, write);
+
+    /// <summary>
+    /// Building host <paramref name="h"/> with its companions threw: every companion still in <paramref name="layers"/> is
+    /// taken out and reported failed (a published one too: its shell is then not cut), so the caller can build the host as
+    /// it would be with no matcap at all (AC-7). Returns whether any was taken out; false means the failure is not theirs.
+    /// </summary>
+    public bool FailAll(int h, List<SecondSkinLayer> layers)
+    {
+        bool dropped = false;
+        foreach (var c in staged.Where(c => c.Host == h))
+        {
+            if (!layers.Any(l => l.MaterialName == c.Material)) continue;
+            RemoveFrom(layers, c);
+            c.Published = false;
+            c.Status = ShellMatcapStatus.Failed;
+            dropped = true;
+        }
+        return dropped;
+    }
+
+    private bool PublishCore(int h, List<SecondSkinLayer> layers, Func<Staged, bool> write)
     {
         bool dropped = false;
         foreach (var c in staged.Where(c => c.Host == h && c.Status == ShellMatcapStatus.Drawn && !c.Published))
@@ -205,15 +227,18 @@ internal sealed class ShellMatcapLedger
         foreach (var c in staged)
         {
             var fps = FootprintsOf(c.MainMaterial);
-            var cut = CutFor(c, builtHosts.Contains(c.Host), fps);
+            bool hostBuilt = builtHosts.Contains(c.Host);
+            var cut = CutFor(c, hostBuilt, fps);
             int cutTexels = 0;
             if (cut != null && c.MainNormal != null)
             {
                 c.MainNormal.MatcapCut = cut;
                 c.MainNormal.MatcapRowForCut = c.Row;
                 // The texels the cut opens, counted the way ApplyCut counts them.
-                cutTexels = ShellMatcap.ApplyCut(new byte[c.Size * c.Size * 4], c.Size, c.Row, cut);
+                cutTexels = ShellMatcap.ApplyCut(null, c.Size, c.Row, cut);
             }
+            // Published, but its host's model never made it out (a write or rebuild threw): failed, not "nothing drawable".
+            else if (!hostBuilt && c.Status == ShellMatcapStatus.Drawn) c.Status = ShellMatcapStatus.Failed;
             else if (c.Status == ShellMatcapStatus.Drawn)
                 c.Status = fps.Any(f => f.Unsafe) ? ShellMatcapStatus.UvUnsafe : ShellMatcapStatus.NothingDrawable;
             if (c.Status == Pending) c.Status = ShellMatcapStatus.Failed;

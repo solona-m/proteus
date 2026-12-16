@@ -357,7 +357,6 @@ public partial class CompositorService
         return sb.ToString();
     }
 
-    /// <summary>Deep copy, so a binding's gear override never mutates the mod's own metadata objects.</summary>
     /// <summary>
     /// One overlay with its row matcap split off its colour rows (plan overlay-row-matcap D18): the rows lose the cells that
     /// hold nothing but a matcap, and <see cref="ResolvedOverlay.MatcapPick"/> carries the pick. The same object when the
@@ -366,10 +365,13 @@ public partial class CompositorService
     internal static ResolvedOverlay SplitRowMatcap(ResolvedOverlay o)
     {
         var pick = Matcap.ShellMatcap.Pick(o.ColorTableRows);
-        if (pick == null) return o;
-        return o with { ColorTableRows = Matcap.ShellMatcap.ColourRows(o.ColorTableRows), MatcapPick = pick };
+        var colour = Matcap.ShellMatcap.ColourRows(o.ColorTableRows);
+        // A matcap named on a row outside 1–16 (hand-edited metadata) draws nothing, but still never colours a row.
+        if (pick == null && ReferenceEquals(colour, o.ColorTableRows)) return o;
+        return o with { ColorTableRows = colour, MatcapPick = pick };
     }
 
+    /// <summary>Deep copy, so a binding's gear override never mutates the mod's own metadata objects.</summary>
     private static OverlayDescriptor CloneDescriptor(OverlayDescriptor d)
         => JsonSerializer.Deserialize<OverlayDescriptor>(JsonSerializer.Serialize(d))!;
 

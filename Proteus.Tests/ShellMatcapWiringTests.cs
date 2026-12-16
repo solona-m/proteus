@@ -181,7 +181,7 @@ public class ShellMatcapWiringTests
     }
 
     [Fact]
-    public void MainFailsAfterCompanion_CompanionUnstaged_LetterReturned() // [EDGE-overlay-row-matcap-32]
+    public void CompanionWriteFails_TakenOut_ShellNotCut() // [EDGE-overlay-row-matcap-19]
     {
         // A companion whose files can't be written leaves the host's layers (the caller rebuilds), and its shell is not cut.
         var ledger = new ShellMatcapLedger();
@@ -291,6 +291,69 @@ public class ShellMatcapWiringTests
         for (int i = 0; i < S * S; i++)
             if (denied[i]) Assert.False(cut![i]);
         Assert.True(cut![0]);
+    }
+
+    [Fact]
+    public void MainFailsAfterCompanion_CompanionUnstaged_LetterReturned() // [EDGE-overlay-row-matcap-32]
+    {
+        // The main shell's own material or files fail after its companion was staged: the companion is reported failed,
+        // never added to the ledger or the host's layers, and neither the host's material slot nor the disk letter moves
+        // for either. The bake's failure paths return before the success tail that adds and advances.
+        var src = Source(Path.Combine("Services", "SecondSkinService.ShellTextureBake.cs"));
+        int stage = src.IndexOf("staged = build.StageCompanion(", StringComparison.Ordinal);
+        int add = src.IndexOf("build.matcaps.Add(staged);", StringComparison.Ordinal);
+        int layer = src.IndexOf("Matcap.ShellMatcap.CompanionLayerFor(shellLayer", StringComparison.Ordinal);
+        Assert.True(stage > 0 && add > stage && layer > stage);
+        var between = src[stage..add];
+        // Every failure between staging and the add reports the companion failed and leaves (return or continue).
+        int failures = 0;
+        foreach (var marker in new[] { "catch (Exception ex)", "catch (OutputWriteException ex)" })
+        {
+            int at = between.IndexOf(marker, StringComparison.Ordinal);
+            Assert.True(at >= 0, marker);
+            var block = between[at..between.IndexOf('}', between.IndexOf("Failed", at, StringComparison.Ordinal))];
+            Assert.Contains("staged.Owner, staged.Pick, Matcap.ShellMatcapStatus.Failed", block);
+            failures++;
+        }
+        Assert.Equal(2, failures);
+        // Slots and letters advance only after the add.
+        Assert.DoesNotContain("build.inHost[hIdx]++", between);
+        Assert.DoesNotContain("build.diskLetter++", between);
+    }
+
+    [Fact]
+    public void Finish_PublishedButHostNotBuilt_ReportsFailed() // [AC-overlay-row-matcap-7]
+    {
+        // The host's model write threw after its companion was published: failed, not "nothing drawable", and no cut.
+        var ledger = new ShellMatcapLedger();
+        var c = Staged(0);
+        ledger.Add(c);
+        var layers = Layers(c.Material, c.MainMaterial);
+        ledger.DropEmpty(0, layers, Report(c.MainMaterial, new MatcapFootprint(Range(S, 0, 8), null, S, 5, 0, false)),
+                         new CompanionVerdictCache(), _ => null);
+        ledger.Publish(0, layers, _ => true);
+        ledger.Finish(new HashSet<int>());
+        Assert.Equal(ShellMatcapStatus.Failed, ledger.Outcomes.Single().Status);
+        Assert.Null(c.MainNormal!.MatcapCut);
+    }
+
+    [Fact]
+    public void BuildThrowsWithCompanions_AllTakenOut_HostBuildsWithout() // [AC-overlay-row-matcap-7]
+    {
+        var ledger = new ShellMatcapLedger();
+        var a = Staged(0);
+        var other = Staged(1);
+        ledger.Add(a);
+        ledger.Add(other);
+        var layers = Layers(a.Material, a.MainMaterial);
+        Assert.True(ledger.FailAll(0, layers));
+        Assert.Equal([a.MainMaterial], layers.Select(l => l.MaterialName));
+        Assert.Equal(ShellMatcapStatus.Failed, a.Status);
+        Assert.Equal(ShellMatcapLedger.Pending, other.Status);   // another host's: untouched
+        Assert.False(ledger.FailAll(0, layers));                 // nothing left of ours: the failure isn't the matcap's
+        // And the service rethrows in that case, so the host fails as before.
+        var src = Source(Path.Combine("Services", "SecondSkinService.HostModelBuild.cs"));
+        Assert.Contains("if (!build.FailCompanions(h)) throw;", src);
     }
 
     [Fact]

@@ -116,6 +116,9 @@ public class ShellMatcapPickerModelTests : IDisposable
         var built = Ctx(skin: true, outcomes: [Outcome(ShellMatcapStatus.Drawn, cut: 50)]);
         Assert.False(ShellMatcapPickerModel.OnlyNone(built));
         Assert.Equal(ShellMatcapStatus.Drawn, ShellMatcapPickerModel.NoteFor(built, rows, 3, true, "gold.png")!.Code);
+        // An outcome that itself says "no shell here" doesn't open it.
+        Assert.True(ShellMatcapPickerModel.OnlyNone(Ctx(skin: true, outcomes: [Outcome(ShellMatcapStatus.NeedsCloth)])));
+        Assert.True(ShellMatcapPickerModel.OnlyNone(Ctx(skin: true, outcomes: [Outcome(ShellMatcapStatus.NotCloth)])));
     }
 
     [Fact]
@@ -206,6 +209,48 @@ public class ShellMatcapPickerModelTests : IDisposable
     }
 
     [Fact]
+    public void Paste_KeepsOne_MovesFromTheOtherRow() // [AC-overlay-row-matcap-2]
+    {
+        var rows = new List<ColorTableRowPreset>
+        {
+            new() { Row = 2, SubRowA = new() { Matcap = "old.png" } },
+            new() { Row = 5, SubRowB = new() { Diffuse = "#FF0000", Matcap = "new.png" } },   // as pasted onto 5B
+        };
+        var moved = ShellMatcapPickerModel.AfterPaste(rows, 5, false, true, matcapAllowed: true);
+        Assert.Equal((2, true), moved);
+        Assert.Equal(new ShellMatcapPick(5, false, "new.png"), ShellMatcap.Pick(rows));
+        Assert.DoesNotContain(rows, r => r.Row == 2);   // the old cell held only the matcap: dropped
+    }
+
+    [Fact]
+    public void Paste_RowWithTwoMatcaps_KeepsA() // [AC-overlay-row-matcap-2]
+    {
+        var rows = new List<ColorTableRowPreset>
+        {
+            new() { Row = 4, SubRowA = new() { Matcap = "a.png" }, SubRowB = new() { Diffuse = "#00FF00", Matcap = "b.png" } },
+        };
+        ShellMatcapPickerModel.AfterPaste(rows, 4, true, true, matcapAllowed: true);
+        var r = rows.Single();
+        Assert.Equal("a.png", r.SubRowA!.Matcap);
+        Assert.Null(r.SubRowB!.Matcap);
+        Assert.Equal("#00FF00", r.SubRowB.Diffuse);
+    }
+
+    [Fact]
+    public void Paste_IntoAnEditorWithNoPicker_StripsTheMatcap() // [EDGE-overlay-row-matcap-7]
+    {
+        var rows = new List<ColorTableRowPreset>
+        {
+            new() { Row = 3, SubRowA = new() { Diffuse = "#123456", Matcap = "x.png" }, SubRowB = new() { Matcap = "y.png" } },
+        };
+        Assert.Null(ShellMatcapPickerModel.AfterPaste(rows, 3, true, true, matcapAllowed: false));
+        var r = rows.Single();
+        Assert.Null(r.SubRowA!.Matcap);
+        Assert.Equal("#123456", r.SubRowA.Diffuse);
+        Assert.Null(r.SubRowB);   // held only the matcap: dropped as blank
+    }
+
+    [Fact]
     public void Apply_RefusesAnInvalidName() // [EDGE-overlay-row-matcap-7]
     {
         var rows = new List<ColorTableRowPreset>();
@@ -241,6 +286,25 @@ public class ShellMatcapPickerModelTests : IDisposable
         var third = copies.Begin(slot);
         copies.Begin(slot);
         copies.Complete(new(slot, third, "c.png", new("c.png", null)));
+        Assert.Empty(copies.Drain());
+    }
+
+    [Fact]
+    public void CopyCompletion_AnotherOverlaysEditor_LeavesItHeld_ForItsOwn() // [EDGE-overlay-row-matcap-35]
+    {
+        var copies = new ShellMatcapCopies();
+        var x = new ShellMatcapPickerModel.Slot("ModX", "", "", 3, true);
+        var y = new ShellMatcapPickerModel.Slot("ModY", "", "", 3, true);
+        copies.Complete(new(x, copies.Begin(x), "gold.png", new("gold (2).png", null)));
+        copies.Complete(new(y, copies.Begin(y), "red.png", new("red.png", null)));
+
+        // Overlay Y's editor draws first in the frame: it takes only its own.
+        var forY = copies.Drain(s => s.Mod == "ModY");
+        Assert.Equal("red.png", forY.Single().Requested);
+        // X's clash rename is still there for X's editor, later in the frame or a later frame.
+        Assert.Empty(copies.Drain(s => s.Mod == "ModY"));
+        var forX = copies.Drain(s => s.Mod == "ModX");
+        Assert.Equal("gold (2).png", forX.Single().Result.StoredName);
         Assert.Empty(copies.Drain());
     }
 

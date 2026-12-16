@@ -340,9 +340,11 @@ public static class ShellMatcap
     /// ±<see cref="CutMargin"/> texels lies in <paramref name="footprint"/>. Off the sheet counts as outside, so the cut is
     /// conservative at the edges. Returns how many texels were cut; a footprint of another size cuts nothing.
     /// </summary>
-    public static int ApplyCut(byte[] norm, int size, BitMask row, BitMask? footprint)
+    public static int ApplyCut(byte[]? norm, int size, BitMask row, BitMask? footprint)
     {
-        if (footprint == null || footprint.Size != size || row.Size != size || norm.Length < size * size * 4) return 0;
+        // A null normal only counts the texels the cut would open.
+        if (footprint == null || footprint.Size != size || row.Size != size
+            || (norm != null && norm.Length < size * size * 4)) return 0;
         // Summed-area table of the footprint, (size+1)² ints.
         int s1 = size + 1;
         var sat = new int[(long)s1 * s1];
@@ -364,7 +366,7 @@ public static class ShellMatcap
                 int x0 = x - m, y0 = y - m, x1 = x + m + 1, y1 = y + m + 1;
                 int sum = sat[y1 * s1 + x1] - sat[y0 * s1 + x1] - sat[y1 * s1 + x0] + sat[y0 * s1 + x0];
                 if (sum != full) continue;
-                norm[i * 4 + 2] = 0;
+                if (norm != null) norm[i * 4 + 2] = 0;
                 cut++;
             }
         return cut;

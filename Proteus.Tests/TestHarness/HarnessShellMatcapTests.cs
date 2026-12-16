@@ -49,10 +49,14 @@ public class HarnessShellMatcapTests : IDisposable
         Assert.Equal(new ShellMatcapPick(5, false, "silver.png"), ShellMatcap.Pick(meta.ColorTableRows));
         Assert.Null(meta.ColorTableRows!.Single(r => r.Row == 16).SubRowA!.Matcap);
 
-        // Null clears it.
-        (status, body) = await fx.Post("/actions/sidecar-edit", $"{{\"mod\":\"{mod}\",\"row\":5,\"sub\":\"B\",\"matcap\":null}}");
+        // "" clears it (the contract's form), and so does null.
+        (status, body) = await fx.Post("/actions/sidecar-edit", $"{{\"mod\":\"{mod}\",\"row\":5,\"sub\":\"B\",\"matcap\":\"\"}}");
         Assert.Equal(200, status);
         Assert.Equal(System.Text.Json.JsonValueKind.Null, body.GetProperty("readBackMatcap").ValueKind);
+        Assert.Null(ShellMatcap.Pick(fx.Game.DiscoverEntry(mod)!.Metadata.ColorTableRows));
+        await fx.Post("/actions/sidecar-edit", $"{{\"mod\":\"{mod}\",\"row\":5,\"sub\":\"B\",\"matcap\":\"silver.png\"}}");
+        (status, _) = await fx.Post("/actions/sidecar-edit", $"{{\"mod\":\"{mod}\",\"row\":5,\"sub\":\"B\",\"matcap\":null}}");
+        Assert.Equal(200, status);
         Assert.Null(ShellMatcap.Pick(fx.Game.DiscoverEntry(mod)!.Metadata.ColorTableRows));
 
         // Put-back restores the file as it was before the first edit.

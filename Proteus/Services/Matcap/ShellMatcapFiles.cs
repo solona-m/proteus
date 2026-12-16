@@ -120,6 +120,7 @@ public static class ShellMatcapFiles
         {
             var name = Path.GetFileName(sourcePath);
             if (!ShellMatcap.ValidName(name)) return new(null, "name");
+            if (new FileInfo(sourcePath).Length > MaxFileBytes) return new(null, "size");   // before reading any of it
             var bytes = File.ReadAllBytes(sourcePath);
             if (bytes.LongLength > MaxFileBytes) return new(null, "size");
             var stem = Path.GetFileNameWithoutExtension(name);
@@ -133,14 +134,27 @@ public static class ShellMatcapFiles
                     return new(null, "path");
                 if (File.Exists(full))
                 {
-                    if (bytes.AsSpan().SequenceEqual(File.ReadAllBytes(full))) return new(candidate, null);
+                    // The same picture already there is reused; read only one of the same length.
+                    if (new FileInfo(full).Length == bytes.LongLength && bytes.AsSpan().SequenceEqual(File.ReadAllBytes(full)))
+                        return new(candidate, null);
                     continue;
                 }
                 Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-                var tmp = full + ".tmp";
-                File.WriteAllBytes(tmp, bytes);
-                File.Move(tmp, full, overwrite: false);
-                return new(candidate, null);
+                var tmp = full + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                try
+                {
+                    File.WriteAllBytes(tmp, bytes);
+                    File.Move(tmp, full, overwrite: false);
+                    return new(candidate, null);
+                }
+                catch (IOException) when (File.Exists(full))
+                {
+                    continue;   // another file took the name meanwhile: never overwritten, try the next
+                }
+                finally
+                {
+                    if (File.Exists(tmp)) File.Delete(tmp);
+                }
             }
             return new(null, "clash");
         }

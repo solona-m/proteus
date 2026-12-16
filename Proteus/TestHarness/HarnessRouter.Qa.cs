@@ -70,7 +70,8 @@ internal sealed partial class HarnessRouter
         string? matcap = null;
         if (hasMatcap)
         {
-            if (matcapEl.ValueKind == JsonValueKind.String) matcap = matcapEl.GetString();
+            // "" clears, as null does (the contract's form; null kept for convenience).
+            if (matcapEl.ValueKind == JsonValueKind.String) matcap = matcapEl.GetString() is { Length: > 0 } m0 ? m0 : null;
             else if (matcapEl.ValueKind != JsonValueKind.Null)
                 return HarnessResponse.Error(400, "invalid-field", "matcap must be an image name or null");
             if (matcap != null && !Services.Matcap.ShellMatcap.ValidName(matcap))

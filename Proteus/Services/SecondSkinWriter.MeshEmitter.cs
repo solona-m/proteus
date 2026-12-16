@@ -118,10 +118,16 @@ public static partial class SecondSkinWriter
                 KeepTriangles();
                 bool any = FinishTriangles();
                 RecordForMatcap();
+                if (any && preserve && build.matcapRecording != null) RecordCapDrawn(build.matcapRecording);
                 if (!any) return;
                 // A companion is never welded to the cap's rim: it keeps no triangle there (D4), and its vertices follow the
                 // shell's surface one layer in, not the cap's.
-                if (matcapKeep == null) WeldToCapRim();
+                if (matcapKeep == null)
+                {
+                    var before = matcapRecord != null ? WeldSnapshot() : null;
+                    WeldToCapRim();
+                    if (before != null) RecordWeldReach(before.Value);
+                }
                 CompactStreams();
                 RebuildBoneMap();
                 WriteMesh();
@@ -296,7 +302,8 @@ public static partial class SecondSkinWriter
 
                 build.uvUnmapped += BuildVerbatim(s, src.Vb, 0x44 + m * DeclSize, vc, decl, vbo, bs, push,
                     out outStreams, out outStrides, out declBlock, out uv, out uvPre, src.UvConv,
-                    out capSrcPos, out capOutPos, out capPlan, sides, cov, capTris, build.diag,
+                    // A companion never solves the toe cap again: it keeps none of the triangles the shell's cap reached.
+                    out capSrcPos, out capOutPos, out capPlan, sides, matcapKeep != null ? null : cov, capTris, build.diag,
                     buildCapGeometry: build.capSrc == null, bridge: bridge, pushSweep: build.pushSweep, spanTris: spanTris,
                     nailBeds: cov != null ? build.NailBedsOf(src, m) : null);
                 if (src.UvConv != null) build.uvMoved += vc;
@@ -520,6 +527,19 @@ public static partial class SecondSkinWriter
             {
                 if (matcapRecord == null) return;
                 matcapRecord.Uv = uv;
+                // What the cap reached: a corner on the cut's lip (the weld below moves it onto the cap's rim), or one the
+                // cap moved.
+                float eps2 = DegenerateMoveEpsilon * DegenerateMoveEpsilon;
+                bool Reached(ushort v)
+                {
+                    if (v < cutAway.Length && cutAway[v]) return true;
+                    if (capSrcPos == null || capOutPos == null || v >= capSrcPos.Length || v >= capOutPos.Length) return false;
+                    var (p, q) = (capSrcPos[v], capOutPos[v]);
+                    float dx = p.X - q.X, dy = p.Y - q.Y, dz = p.Z - q.Z;
+                    return dx * dx + dy * dy + dz * dz > eps2;
+                }
+                foreach (var t in matcapRecord.Final)
+                    if (Reached(t.A) || Reached(t.B) || Reached(t.C)) matcapRecord.CapReached.Add((t.Su, t.Ord));
                 var plain = new HashSet<(ushort, ushort, ushort)>(matcapRecord.Final.Select(t => (t.A, t.B, t.C)));
                 foreach (var tris in keptPerSub)
                     for (int i = 0; i + 2 < tris.Length; i += 3)
@@ -529,6 +549,79 @@ public static partial class SecondSkinWriter
                         if (t.Item1 >= uv.Length || t.Item2 >= uv.Length || t.Item3 >= uv.Length) continue;
                         matcapRecord.Extra.Add(t);
                     }
+            }
+
+            /// <summary>
+            /// The triangles of <see cref="keptPerSub"/> that <paramref name="want"/> accepts, with the UVs read back from the
+            /// written stream (a vertex a split or stitch added has no entry in <see cref="uv"/>).
+            /// </summary>
+            private IEnumerable<((float U, float V) A, (float U, float V) B, (float U, float V) C)> DrawnWithStreamUvs(
+                Func<ushort, ushort, ushort, bool> want)
+            {
+                VElem? uvEl = null;
+                foreach (var el in decl)
+                    if (el.Usage == UseUV && el.UsageIndex == 0) { uvEl ??= el; }
+                if (uvEl is not { } ue) yield break;
+                var st = outStreams[ue.Stream];
+                int stride = outStrides[ue.Stream];
+                var f = new float[4];
+                (float U, float V) Uv(ushort v)
+                {
+                    ReadTyped(st, v * stride + ue.Offset, ue.Type, f);
+                    return (f[0], f[1]);
+                }
+                foreach (var tris in keptPerSub)
+                    for (int i = 0; i + 2 < tris.Length; i += 3)
+                    {
+                        ushort a = tris[i], b = tris[i + 1], c = tris[i + 2];
+                        if ((Math.Max(a, Math.Max(b, c)) + 1) * stride > st.Length || !want(a, b, c)) continue;
+                        yield return (Uv(a), Uv(b), Uv(c));
+                    }
+            }
+
+            /// <summary>A grafted cap mesh under a shell a companion lies beneath: what it draws, as written.</summary>
+            private void RecordCapDrawn(MatcapMainRecord rec) => rec.CapDrawn.AddRange(DrawnWithStreamUvs((_, _, _) => true));
+
+            /// <summary>Every vertex stream before the cap's weld, for a shell a companion lies beneath.</summary>
+            private (int Vc, byte[][] Streams)? WeldSnapshot()
+            {
+                if (build.weldRim is not { Length: > 0 } || preserve) return null;   // the weld runs only then
+                return (vc, outStreams.Select(st => (byte[])st.Clone()).ToArray());
+            }
+
+            /// <summary>
+            /// What the cap's weld changed (a vertex moved, re-UV'd, or added by a split): the plain triangles on such a vertex
+            /// are kept out of the companion (it does not follow the weld), and every triangle the shell draws on one is
+            /// denied to the cut, with the UVs it is drawn with.
+            /// </summary>
+            private void RecordWeldReach((int Vc, byte[][] Streams) before)
+            {
+                if (matcapRecord == null) return;
+                // Any byte of a vertex the weld rewrote (position, UV, normal, weights): conservative, the companion simply
+                // keeps fewer triangles next to the cap.
+                var reached = new bool[Math.Max(vc, before.Vc)];
+                for (int i = 0; i < reached.Length; i++)
+                {
+                    if (i >= before.Vc) { reached[i] = true; continue; }
+                    for (int st = 0; st < outStreams.Length && st < before.Streams.Length && !reached[i]; st++)
+                    {
+                        int stride = outStrides[st], o = i * stride;
+                        var now = outStreams[st];
+                        var was = before.Streams[st];
+                        if (o + stride > now.Length || o + stride > was.Length
+                            || !now.AsSpan(o, stride).SequenceEqual(was.AsSpan(o, stride)))
+                            reached[i] = true;
+                    }
+                }
+                // A plain triangle the weld re-pointed at other vertices, or dropped, is gone from what the shell draws.
+                var drawn = new HashSet<(ushort, ushort, ushort)>();
+                foreach (var tris in keptPerSub)
+                    for (int i = 0; i + 2 < tris.Length; i += 3) drawn.Add((tris[i], tris[i + 1], tris[i + 2]));
+                foreach (var t in matcapRecord.Final)
+                    if (reached[t.A] || reached[t.B] || reached[t.C] || !drawn.Contains((t.A, t.B, t.C)))
+                        matcapRecord.CapReached.Add((t.Su, t.Ord));
+                bool Reached(ushort v) => v >= reached.Length || reached[v];   // past the array: added after it was sized
+                matcapRecord.Welded.AddRange(DrawnWithStreamUvs((a, b, c) => Reached(a) || Reached(b) || Reached(c)));
             }
 
             private void WeldToCapRim()

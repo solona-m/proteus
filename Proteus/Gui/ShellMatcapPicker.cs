@@ -48,9 +48,12 @@ internal static class ShellMatcapPickerModel
 
     /// <summary>
     /// Only None may be picked while the overlay renders on the skin (D10) — unless the last composite built it as a shell
-    /// after all (a promotion the editor doesn't model), which its outcomes say.
+    /// after all (a promotion the editor doesn't model), which an outcome that isn't itself a "no shell here" says.
     /// </summary>
-    public static bool OnlyNone(ShellMatcapContext ctx) => ctx.SkinRendered && OutcomesOf(ctx).Count == 0;
+    public static bool OnlyNone(ShellMatcapContext ctx)
+        => ctx.SkinRendered && !OutcomesOf(ctx).Any(o => o.Status is not (ShellMatcapStatus.NeedsCloth
+               or ShellMatcapStatus.NotCloth or ShellMatcapStatus.PrintRow or ShellMatcapStatus.PrintOnly
+               or ShellMatcapStatus.NoShellSurface));
 
     private static List<ShellMatcapOutcome> OutcomesOf(ShellMatcapContext ctx)
         => ctx.Outcomes.Where(x =>
@@ -95,6 +98,38 @@ internal static class ShellMatcapPickerModel
             if (preset.SubRowA == null && preset.SubRowB == null) rows.Remove(preset);
         }
         return name == null ? null : ShellMatcap.KeepOne(rows, row, isA);
+    }
+
+    /// <summary>
+    /// After a paste onto <paramref name="row"/>: the picker's own rule holds there too. Where no matcap can go (an editor
+    /// with no picker — a content pack's or the Masks rows — or a row outside 1–16) the pasted cells lose theirs, and a
+    /// cell left blank is dropped. Otherwise one matcap per overlay: a row paste carrying one on both sub-rows keeps A's,
+    /// and any other sub-row's is cleared. Returns the sub-row a matcap was taken from, or null.
+    /// </summary>
+    public static (int Row, bool IsA)? AfterPaste(List<ColorTableRowPreset> rows, int row, bool pastedA, bool pastedB,
+                                                  bool matcapAllowed)
+    {
+        var p = rows.FirstOrDefault(r => r.Row == row);
+        if (p == null) return null;
+        bool allowed = matcapAllowed && row is >= 1 and <= 16;
+        bool keptA = false;
+        foreach (bool isA in new[] { true, false })
+        {
+            if (isA ? !pastedA : !pastedB) continue;
+            var cell = isA ? p.SubRowA : p.SubRowB;
+            if (cell?.Matcap == null) continue;
+            if (allowed && (isA || !keptA)) { keptA |= isA; continue; }
+            cell.Matcap = null;
+            if (ContentGlowRow.IsBlank(cell) && cell.Blend == RowBlend.Paint && cell.PrintOnto == null)
+            {
+                if (isA) p.SubRowA = null; else p.SubRowB = null;
+            }
+        }
+        if (p.SubRowA == null && p.SubRowB == null) { rows.Remove(p); return null; }
+        if (!allowed) return null;
+        if (p.SubRowA?.Matcap != null && pastedA) return ShellMatcap.KeepOne(rows, row, true);
+        if (p.SubRowB?.Matcap != null && pastedB) return ShellMatcap.KeepOne(rows, row, false);
+        return null;
     }
 
     /// <summary>
@@ -164,16 +199,26 @@ internal sealed class ShellMatcapCopies
         });
     }
 
+    /// <summary>Finished copies taken off the queue but not yet claimed by their own overlay's editor (framework thread).</summary>
+    private readonly List<Done> held = new();
+
     /// <summary>
-    /// The finished copies that are still the latest pick on their sub-row, in order; stale ones are dropped. Called on the
+    /// The finished copies that are still the latest pick on their sub-row, in order; stale ones are dropped. Only those
+    /// <paramref name="mine"/> accepts are handed out: the others stay held for their own overlay's editor, which may
+    /// draw later in the frame or not until it is opened again (a clash rename must never be lost). Called on the
     /// framework thread.
     /// </summary>
-    public List<Done> Drain()
+    public List<Done> Drain(Func<ShellMatcapPickerModel.Slot, bool>? mine = null)
     {
+        while (done.TryDequeue(out var d)) held.Add(d);
         var result = new List<Done>();
-        while (done.TryDequeue(out var d))
-            if (latest.TryGetValue(d.Slot, out var seq) && seq == d.Sequence)
-                result.Add(d);
+        held.RemoveAll(d =>
+        {
+            if (!latest.TryGetValue(d.Slot, out var seq) || seq != d.Sequence) return true;   // stale: dropped
+            if (mine != null && !mine(d.Slot)) return false;                                    // another overlay's
+            result.Add(d);
+            return true;
+        });
         return result;
     }
 }
@@ -188,10 +233,20 @@ public static partial class ColorTableEditor
     /// Apply finished copies to <paramref name="rows"/> when they belong to this overlay: a copy stored under another
     /// name (a clash) renames the cell, if it still holds the picked name. Returns whether the rows changed.
     /// </summary>
+    /// <summary>Run <see cref="ShellMatcapPickerModel.AfterPaste"/> and leave the picker's moved note where it landed.</summary>
+    private static void AfterPaste(ShellMatcapContext? ctx, List<ColorTableRowPreset> rows, int row, bool pastedA, bool pastedB)
+    {
+        if (ShellMatcapPickerModel.AfterPaste(rows, row, pastedA, pastedB, ctx != null) is not { } m || ctx == null) return;
+        var at = rows.FirstOrDefault(r => r.Row == row);
+        bool isA = pastedA && at?.SubRowA?.Matcap != null;
+        matcapPickNotes[ShellMatcapPickerModel.Slot.Of(ctx, row, isA)]
+            = new ShellMatcapPickerModel.Note(ShellMatcapPickerModel.Moved, Arg: $"{m.Row}{(m.IsA ? "A" : "B")}");
+    }
+
     private static bool ApplyMatcapCopies(ShellMatcapContext ctx, List<ColorTableRowPreset> rows)
     {
         bool changed = false;
-        foreach (var d in matcapCopies.Drain())
+        foreach (var d in matcapCopies.Drain(s => s == ShellMatcapPickerModel.Slot.Of(ctx, s.Row, s.IsA)))
         {
             if (d.Result.Error != null)
             {

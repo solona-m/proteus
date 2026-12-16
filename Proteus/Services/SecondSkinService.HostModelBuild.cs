@@ -67,23 +67,37 @@ public sealed partial class SecondSkinService
                     var tDump = PhaseCounter.Begin();
                     build.service.DumpShellInputs(h, srcs, build.perHostLayers[h], host.BaseModel);
                     build.service.statsDump.Stop(tDump);
-                    var report = WriteOrReuse(srcs);
-                    // A companion that came out empty or unsafe is remembered and taken out, and the host built again
-                    // without it, so no material is left that no mesh draws (D16); one that can't be written likewise.
-                    if (report != null)
+                    try
                     {
-                        if (build.DropEmptyCompanions(h, report, srcs))
+                        var report = WriteOrReuse(srcs);
+                        // A companion that came out empty or unsafe is remembered and taken out, and the host built again
+                        // without it, so no material is left that no mesh draws (D16); one that can't be written likewise.
+                        if (report != null)
                         {
-                            var tRe = PhaseCounter.Begin();
-                            WriteOrReuse(srcs);
-                            build.service.statsMatcapRebuild.Stop(tRe);
+                            if (build.DropEmptyCompanions(h, report, srcs))
+                            {
+                                var tRe = PhaseCounter.Begin();
+                                WriteOrReuse(srcs);
+                                build.service.statsMatcapRebuild.Stop(tRe);
+                            }
+                            if (build.PublishCompanions(h))
+                            {
+                                var tRe = PhaseCounter.Begin();
+                                WriteOrReuse(srcs);
+                                build.service.statsMatcapRebuild.Stop(tRe);
+                            }
                         }
-                        if (build.PublishCompanions(h))
-                        {
-                            var tRe = PhaseCounter.Begin();
-                            WriteOrReuse(srcs);
-                            build.service.statsMatcapRebuild.Stop(tRe);
-                        }
+                    }
+                    catch (Exception ex) when (ex is not EmptyShellException { ByToggle: true })
+                    {
+                        // A matcap that can't be drawn leaves the overlay as it was (AC-7): with companions in this host,
+                        // they all come out (failed) and the host is built as it would be without them. Otherwise not ours.
+                        if (!build.FailCompanions(h)) throw;
+                        build.service.log.Warning(ex, "[Proteus] second skin: host {0}{1:D4}/{2} built without its row matcaps — the build with them failed",
+                            host.Prefix, host.SetId, host.Slot);
+                        var tRe = PhaseCounter.Begin();
+                        WriteOrReuse(srcs);
+                        build.service.statsMatcapRebuild.Stop(tRe);
                     }
                     tDump = PhaseCounter.Begin();
                     build.service.DumpShellOutput(h, shell);

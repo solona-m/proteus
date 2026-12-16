@@ -348,6 +348,7 @@ public static partial class ColorTableEditor
                 var p = EnsurePreset(rows, selectedRow);
                 p.SubRowA = _rowClip!.SubRowA is { } a ? Clone(a) : null;
                 p.SubRowB = _rowClip!.SubRowB is { } b ? Clone(b) : null;
+                AfterPaste(matcap, rows, selectedRow, true, true);
                 changed = true;
             }
         }
