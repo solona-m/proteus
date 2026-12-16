@@ -18,12 +18,13 @@ namespace Proteus.Services;
 public sealed class ModMoveService : IDisposable
 {
     /// <summary>The order the owners move in. Overrides before the compositor, whose composite reads them.</summary>
-    internal static readonly string[] Order = ["config", "presets", "bindings", "compositor", "autoRefit", "hatCompat", "hairPort", "ui"];
+    internal static readonly string[] Order = ["config", "presets", "bindings", "gearBindings", "compositor", "autoRefit", "hatCompat", "hairPort", "ui"];
 
     private readonly PenumbraBridge penumbra;
     private readonly Configuration config;
     private readonly PresetService presets;
     private readonly DesignBindingService designBindings;
+    private readonly GearBindingService gearBindings;
     private readonly CompositorService compositor;
     private readonly HatCompatWatcher hatCompat;
     private readonly HairPortWatcher hairPort;
@@ -35,13 +36,15 @@ public sealed class ModMoveService : IDisposable
     public event Action<string, string>? Moved;
 
     public ModMoveService(PenumbraBridge penumbra, Configuration config, PresetService presets,
-                          DesignBindingService designBindings, CompositorService compositor, HatCompatWatcher hatCompat,
+                          DesignBindingService designBindings, GearBindingService gearBindings, CompositorService compositor,
+                          HatCompatWatcher hatCompat,
                           HairPortWatcher hairPort, AutoRefitWatcher autoRefit, IPluginLog log)
     {
         this.penumbra       = penumbra;
         this.config         = config;
         this.presets        = presets;
         this.designBindings = designBindings;
+        this.gearBindings   = gearBindings;
         this.compositor     = compositor;
         this.hatCompat      = hatCompat;
         this.hairPort       = hairPort;
@@ -151,6 +154,7 @@ public sealed class ModMoveService : IDisposable
             },
             ["presets"]    = () => presets.MoveMod(oldDir, newDir, snapshotEntry?.Metadata.Presets, modsRoot),
             ["bindings"]   = () => designBindings.MoveMod(oldDir, newDir),
+            ["gearBindings"] = () => gearBindings.MoveMod(oldDir, newDir),
             ["compositor"] = () => compositor.OnModMoved(oldDir, newDir, newName, RecordLedger(oldDir, newDir, installed)),
             ["autoRefit"]  = () => autoRefit.OnModMoved(oldDir, newDir),
             ["hatCompat"]  = () => hatCompat.OnModMoved(oldDir, newDir, modsRoot),

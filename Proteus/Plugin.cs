@@ -303,7 +303,7 @@ public sealed class Plugin : IDalamudPlugin
         };
 
         // A mod renamed in Penumbra: every owner of per-mod state follows it, in one fixed order.
-        modMoves = new ModMoveService(penumbra, config, presets, designBindings, compositor, hatCompat, hairPort,
+        modMoves = new ModMoveService(penumbra, config, presets, designBindings, gearBindings, compositor, hatCompat, hairPort,
                                       autoRefit, log);
 
         statusWindow = new StatusWindow(compositor, discovery, penumbra, config, designBindings, gearBindings,
