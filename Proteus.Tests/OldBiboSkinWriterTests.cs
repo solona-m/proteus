@@ -251,4 +251,78 @@ public partial class OldBiboSkinWriterTests : IDisposable
         Assert.Equal(original, File.ReadAllBytes(file));
         Assert.Equal(OldBiboSkinWriter.Undone.Nothing, OldBiboSkinWriter.RevertOrForget(root, ModelRel, true, out _));
     }
+
+    [Fact] // [EDGE-old-bibo-skin-6]
+    public void Failed_record_write_puts_the_original_back_and_drops_the_new_backup()
+    {
+        OldBiboSkinWriter.BeforeRecord = _ => throw new IOException("record locked");
+        try { Assert.Equal(OldBiboSkinWriter.Applied.WriteFailed, Apply()); }
+        finally { OldBiboSkinWriter.BeforeRecord = null; }
+        Assert.Equal(original, File.ReadAllBytes(file));
+        Assert.False(File.Exists(BackupPath));
+        Assert.Null(OldBiboSkinWriter.ReadRecord(root));
+    }
+
+    [Fact] // [EDGE-old-bibo-skin-6]
+    public void Failed_rollback_keeps_the_only_backup_and_says_where()
+    {
+        OldBiboSkinWriter.BeforeRecord = _ => throw new IOException("record locked");
+        OldBiboSkinWriter.BeforeRestore = _ => throw new IOException("file locked");
+        string message;
+        try
+        {
+            Assert.Equal(OldBiboSkinWriter.Applied.WriteFailed,
+                         OldBiboSkinWriter.Apply(root, ModelRel, Rename, Hash, () => true, out message));
+        }
+        finally
+        {
+            OldBiboSkinWriter.BeforeRecord = null;
+            OldBiboSkinWriter.BeforeRestore = null;
+        }
+        Assert.NotEqual(original, File.ReadAllBytes(file));        // the rename still stands
+        Assert.Equal(original, File.ReadAllBytes(BackupPath));     // and the original is kept
+        Assert.Contains("could not be put back", message);
+        Assert.Contains(OldBiboSkinWriter.BackupSubdir + "/" + ModelRel, message);
+    }
+
+    [Fact] // [AC-old-bibo-skin-6]
+    public void Undo_refuses_when_the_backup_is_missing()
+    {
+        Apply();
+        File.Delete(BackupPath);
+        Assert.Equal(OldBiboSkinWriter.Undone.Refused, OldBiboSkinWriter.RevertOrForget(root, ModelRel, true, out var why));
+        Assert.Contains("backup is missing", why);
+        Assert.NotNull(OldBiboSkinWriter.ReadRecord(root)!.Find(ModelRel));
+    }
+
+    [Fact] // [AC-old-bibo-skin-6]
+    public void Undo_fails_without_changing_anything_when_the_file_cannot_be_read()
+    {
+        Apply();
+        var renamed = File.ReadAllBytes(file);
+        using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.Equal(OldBiboSkinWriter.Undone.Failed, OldBiboSkinWriter.RevertOrForget(root, ModelRel, true, out _));
+        Assert.Equal(renamed, File.ReadAllBytes(file));
+        Assert.True(File.Exists(BackupPath));
+        Assert.NotNull(OldBiboSkinWriter.ReadRecord(root)!.Find(ModelRel));
+    }
+
+    [Fact] // [EDGE-old-bibo-skin-7] [EDGE-old-bibo-skin-24]
+    public void Another_features_older_backup_is_not_taken_for_an_author_update()
+    {
+        // The brush edited first (its backup older), the rename after; then the file changed with no newer stamp.
+        var brushBackup = Path.Combine(root, "Proteus", MeshVolumeService.BackupSubdir, ModelRel.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(brushBackup)!);
+        File.Copy(file, brushBackup);
+        File.SetLastWriteTimeUtc(brushBackup, DateTime.UtcNow.AddHours(-1));
+        Apply();
+        File.WriteAllBytes(file, Gen3Garment());
+
+        Assert.Null(ModelBackupOrder.LaterEdit(root, OldBiboSkinWriter.BackupSubdir, ModelRel));
+        Assert.Equal(OldBiboSkinWriter.Standing.LaterEdit, OldBiboSkinWriter.Reconcile(root, ModelRel, Hash));
+        Assert.Equal(OldBiboSkinWriter.Undone.Refused, OldBiboSkinWriter.RevertOrForget(root, ModelRel, true, out var why));
+        Assert.Contains("another Proteus edit", why);
+        Assert.True(File.Exists(BackupPath));
+        Assert.NotNull(OldBiboSkinWriter.ReadRecord(root)!.Find(ModelRel));
+    }
 }

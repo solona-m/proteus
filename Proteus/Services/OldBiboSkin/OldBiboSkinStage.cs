@@ -233,8 +233,8 @@ internal sealed class OldBiboSkinStage
                 continue;
             }
             var race = ModelRaceOf(f.ModelGamePath)!;
-            var drawnB = drawnSkins.Where(p => p.EndsWith("_b.mtrl", StringComparison.OrdinalIgnoreCase)
-                                               && p.StartsWith($"chara/human/c{race}/", StringComparison.OrdinalIgnoreCase)).ToList();
+            // Every drawn body skin keys the gate memo: the wearer's race, body and folder decide what AskFor asks.
+            var drawnB = drawnSkins.ToList();
             candidates.Add(new Candidate(f.ModRoot, f.Rel, f.File, f.ModelGamePath, race, races, names, parsed.Hash, drawnB));
         }
         if (candidates.Count == 0) return new Outcome(changed, renamed, left);
@@ -348,7 +348,10 @@ internal sealed class OldBiboSkinStage
         stamps.AddRange(gate.BodyFiles.Select(b => $"{b}|{io.Stat(b)}"));
         stamps.Add($"map|{io.MapStamp()}");
         var key = string.Join("\n", stamps) + "\n" + string.Join(",", c.Names);
-        if (Memo.VerdictOf(key) is { } hit) return hit;
+        // A vote the size fallback decided is good only while the sizes it read are unchanged (their stamps, no reads).
+        if (Memo.VerdictOf(key) is { } hit
+            && (!sizeStamps.TryGetValue(key, out var used) || used == SizeStampsOf(sizeFilesOf.GetValueOrDefault(key) ?? [])))
+            return hit;
 
         var result = new Dictionary<string, (OldBiboSkinFit.Verdict, OldBiboSkinFit.Vote?)>(StringComparer.Ordinal);
         void All(OldBiboSkinFit.Verdict v) { foreach (var n in c.Names) result[n] = (v, null); }
@@ -365,6 +368,7 @@ internal sealed class OldBiboSkinStage
         var grid = new OldBiboSkinFit.Grid(body.Positions);
         OldBiboSkinFit.Geometry? sizes = null;
         OldBiboSkinFit.Grid? sizesGrid = null;
+        List<string>? sizeFiles = null;
         foreach (var name in c.Names)
         {
             var skin = OldBiboSkinFit.Read(garment, m => string.Equals(m, name, StringComparison.Ordinal));
@@ -375,7 +379,7 @@ internal sealed class OldBiboSkinStage
                 // R6: another size of the same body mod, chosen by shape alone.
                 if (sizes == null)
                 {
-                    sizes = SizesOf(gate.BodyFiles, c.Race, modsRoot);
+                    sizes = SizesOf(gate.BodyFiles, c.Race, modsRoot, out sizeFiles);
                     if (sizes != null) sizesGrid = new OldBiboSkinFit.Grid(sizes.Positions);
                 }
                 if (sizes != null)
@@ -384,12 +388,33 @@ internal sealed class OldBiboSkinStage
             result[name] = (OldBiboSkinFit.Decide(vote), vote);
         }
         Memo.VerdictOf(key, c.File, result);
+        lock (sizeStamps)
+        {
+            if (sizeFiles != null)
+            {
+                sizeFilesOf[key] = sizeFiles;
+                sizeStamps[key] = SizeStampsOf(sizeFiles);
+            }
+            else
+            {
+                sizeFilesOf.Remove(key);
+                sizeStamps.Remove(key);
+            }
+        }
         return result;
     }
 
+    /// <summary>Per verdict key whose vote the size fallback decided: the size files read, and their stamps then.</summary>
+    private readonly Dictionary<string, List<string>> sizeFilesOf = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> sizeStamps = new(StringComparer.Ordinal);
+
+    private string SizeStampsOf(IEnumerable<string> files) => string.Join("\n", files.Select(f => $"{f}|{io.Stat(f)}"));
+
     /// <summary>Every Bibo-layout size of the body mods the worn pieces come from, as one reference (size fallback).</summary>
-    private OldBiboSkinFit.Geometry? SizesOf(IReadOnlyList<string> bodyFiles, string race, string modsRoot)
+    private OldBiboSkinFit.Geometry? SizesOf(IReadOnlyList<string> bodyFiles, string race, string modsRoot,
+                                             out List<string> read)
     {
+        read = [];
         var pieces = new List<OldBiboSkinFit.Geometry>();
         var roots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var b in bodyFiles)
@@ -399,6 +424,7 @@ internal sealed class OldBiboSkinStage
             foreach (var file in io.SizeFiles(root, race))
             {
                 if (tried++ >= OldBiboSkinFit.MaxSizesTried * BodySlots.Length) break;
+                read.Add(file);
                 if (io.Read(file) is { } bytes && OldBiboSkinFit.ReadBody(bytes) is { } g) pieces.Add(g);
             }
         return pieces.Count > 0 ? OldBiboSkinFit.Concat(pieces) : null;

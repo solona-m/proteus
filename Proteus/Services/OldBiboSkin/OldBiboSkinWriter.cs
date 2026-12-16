@@ -129,6 +129,12 @@ internal static class OldBiboSkinWriter
     /// <summary>Test hook: runs after the backup is taken and before the file is replaced; a throw is a failed write.</summary>
     internal static Action<string>? BeforeReplace;
 
+    /// <summary>Test hook: runs before the record is written; a throw is a failed record write.</summary>
+    internal static Action<string>? BeforeRecord;
+
+    /// <summary>Test hook: runs before a failed record write's rollback puts the original back; a throw fails it.</summary>
+    internal static Action<string>? BeforeRestore;
+
     /// <summary>
     /// Rename <paramref name="names"/> in <paramref name="rel"/>, but only while the file still hashes to
     /// <paramref name="expectedHash"/> (the bytes the vote judged) and <paramref name="mayWrite"/> holds. The renamed bytes
@@ -205,14 +211,25 @@ internal static class OldBiboSkinWriter
                     entry.Names.Add(new NameEntry { From = from, To = to });
             entry.Written = Sha256(after);
             record.Declined.RemoveAll(d => string.Equals(d, rel, StringComparison.OrdinalIgnoreCase));
+            BeforeRecord?.Invoke(modRoot);
             WriteRecord(modRoot, record);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // The rename is on disk but not recorded: put the file back from the backup so nothing untracked is left.
-            try { PenumbraModMeta.AtomicWrite(target, before); } catch (Exception) { /* reported below */ }
-            if (createdBackup) TryDelete(backup);
+            // The rename is on disk but not recorded: put the original back so nothing untracked is left. The backup goes
+            // only once the original is back; while the renamed file stands, the backup is the only copy of the original.
             message = "the record could not be written: " + ex.Message;
+            try
+            {
+                BeforeRestore?.Invoke(target);
+                PenumbraModMeta.AtomicWrite(target, before);
+                if (createdBackup) TryDelete(backup);
+            }
+            catch (Exception rex) when (rex is IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                message += $"; the original could not be put back either ({rex.Message}) — it is kept at "
+                         + $"{SidecarDiscoveryService.SidecarSubdir}/{BackupSubdir}/{rel}";
+            }
             return Applied.WriteFailed;
         }
         return Applied.Written;
@@ -317,7 +334,15 @@ internal static class OldBiboSkinWriter
         {
             if (!string.Equals(now, entry.Written, StringComparison.OrdinalIgnoreCase))
             {
-                // Replaced since — the author's update — and no later Proteus edit stands: keep it, let the backup go.
+                // Changed since, while another Proteus feature's backup of it stands: as Reconcile does, that is not
+                // taken for the author's update — refuse rather than let our backup go.
+                if (OtherFeatureStands(modRoot, rel))
+                {
+                    message = "the file changed since the rename while another Proteus edit of it still stands; "
+                            + "undo that edit first";
+                    return Undone.Refused;
+                }
+                // Replaced since — the author's update — and no other Proteus edit stands: keep it, let the backup go.
                 TryDelete(backup);
                 record.Files.Remove(entry);
                 if (decline) AddDecline(record, rel);

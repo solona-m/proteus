@@ -159,7 +159,7 @@ internal static class OldBiboSkinPlan
     /// <summary>One worn model file of a mod with women's <c>_b</c> skin names, past the cheap gates.</summary>
     /// <param name="Races">Every model race the mod redirects the file at (the worn one included).</param>
     /// <param name="Names">The <c>_b</c> names to judge: women's race codes only.</param>
-    /// <param name="DrawnB">The <c>_b</c> body-material game paths the resource map shows drawn.</param>
+    /// <param name="DrawnB">Every body-skin material game path the resource map shows drawn (the gate memo's key).</param>
     internal sealed record Candidate(string ModRoot, string Rel, string File, string ModelGamePath, string Race,
                                      IReadOnlyList<string> Races, IReadOnlyList<string> Names, string Hash,
                                      IReadOnlyList<string> DrawnB)
@@ -213,36 +213,50 @@ internal static class OldBiboSkinPlan
 
     internal static readonly string[] BodySlots = ["top", "dwn", "glv", "sho"];
 
-    /// <summary>The paths one candidate asks (decision 5): the drawn race's exact paths, each race's probes, the bodies.</summary>
+    /// <summary>
+    /// The paths one candidate asks (decision 5). The game swaps the WEARER's race (and body) into a gear model's skin
+    /// material name, so the drawn pairs come from the races the resource map shows the wearer's skin drawn at, not from
+    /// the model's race: a Miqo'te woman on a mod that ships only c0201 draws c0801's <c>_b</c>. The race probes cover
+    /// every women's race, since any of them can fall through to this model. The bodies are the model race's.
+    /// </summary>
     /// <param name="drawnSkins">Every body-skin material game path the resource map shows drawn.</param>
     internal static Ask AskFor(Candidate c, IReadOnlyCollection<string> drawnSkins)
     {
+        var skins = drawnSkins.Select(p => (Path: Norm(p), M: BodySkinPath.Match(Norm(p))))
+                              .Where(x => x.M.Success && IsWomensRace(x.M.Groups["race"].Value)).ToList();
+        var wearerRaces = skins.Select(x => x.M.Groups["race"].Value).Distinct().ToList();
+        if (wearerRaces.Count == 0) wearerRaces.Add(c.Race);
+
         var drawn = new Dictionary<string, IReadOnlyList<(string, string)>>(StringComparer.Ordinal);
         foreach (var name in c.Names)
         {
-            var body = BodyIdOf(name);
+            var nameBody = BodyIdOf(name);
             var pairs = new List<(string, string)>();
-            foreach (var p in drawnSkins)
-                if (BodySkinPath.Match(Norm(p)) is { Success: true } m && m.Groups["race"].Value == c.Race
-                    && m.Groups["body"].Value == body && m.Groups["suffix"].Value.Equals("b", StringComparison.OrdinalIgnoreCase))
-                    pairs.Add((Norm(p), SkinPath(c.Race, body, int.Parse(m.Groups["v"].Value), "bibo")));
-            if (pairs.Count == 0)
-                // The _b loads nothing, so the map has none of it: the wearer's own skin of this race and body says which
-                // folder the game reads; failing that, the first.
-                foreach (var p in drawnSkins)
-                    if (BodySkinPath.Match(Norm(p)) is { Success: true } m && m.Groups["race"].Value == c.Race
-                        && m.Groups["body"].Value == body)
+            void Add((string, string) pair) { if (!pairs.Contains(pair)) pairs.Add(pair); }
+            foreach (var race in wearerRaces)
+            {
+                int before = pairs.Count;
+                // The _b the game draws for this wearer (its body id swapped in too, so any body of the race).
+                foreach (var (path, m) in skins)
+                    if (m.Groups["race"].Value == race && m.Groups["suffix"].Value.Equals("b", StringComparison.OrdinalIgnoreCase))
+                        Add((path, SkinPath(race, m.Groups["body"].Value, int.Parse(m.Groups["v"].Value), "bibo")));
+                if (pairs.Count > before) continue;
+                // The _b loads nothing, so the map has none of it: the wearer's own skin of this race says which body and
+                // folder the game reads.
+                foreach (var (_, m) in skins)
+                    if (m.Groups["race"].Value == race)
                     {
+                        string body = m.Groups["body"].Value;
                         int v = int.Parse(m.Groups["v"].Value);
-                        var pair = (SkinPath(c.Race, body, v, "b"), SkinPath(c.Race, body, v, "bibo"));
-                        if (!pairs.Contains(pair)) pairs.Add(pair);
+                        Add((SkinPath(race, body, v, "b"), SkinPath(race, body, v, "bibo")));
                     }
-            if (pairs.Count == 0) pairs.Add((SkinPath(c.Race, body, 1, "b"), SkinPath(c.Race, body, 1, "bibo")));
+                if (pairs.Count == before) Add((SkinPath(race, nameBody, 1, "b"), SkinPath(race, nameBody, 1, "bibo")));
+            }
             drawn[name] = pairs;
         }
 
         var probes = new List<(string, string)>();
-        foreach (var race in c.Races)
+        foreach (var race in WomensRaces.Order(StringComparer.Ordinal))
             foreach (var body in new[] { "0001", "0101" })
                 for (int v = 1; v <= 5; v++)
                     probes.Add((SkinPath(race, body, v, "b"), SkinPath(race, body, v, "bibo")));
@@ -345,7 +359,8 @@ internal static class OldBiboSkinPlan
     // ── after the hop ───────────────────────────────────────────────────────
 
     /// <summary>Who serves one name's <c>_bibo</c> for the wearer.</summary>
-    internal sealed record Served(string GamePath, string? ModDir, string File);
+    /// <param name="Swapped">Served through a FileSwap of the <c>_bibo</c> path to another game path.</param>
+    internal sealed record Served(string GamePath, string? ModDir, string File, bool Swapped = false);
 
     /// <summary>The gate's verdict on one candidate.</summary>
     /// <param name="Reason">Null: passed.</param>
@@ -409,7 +424,8 @@ internal static class OldBiboSkinPlan
                     return Refuse(Left.BiboNotServed, $"{bibo} is not served");
                 if (!served.ContainsKey(name))
                     served[name] = new Served(f.GamePath,
-                        HatCompatService.InMods(f.File, modsRoot, out var root, out _) ? Path.GetFileName(root) : null, f.File);
+                        HatCompatService.InMods(f.File, modsRoot, out var root, out _) ? Path.GetFileName(root) : null, f.File,
+                        !string.Equals(Norm(f.GamePath), Norm(bibo), StringComparison.OrdinalIgnoreCase));
             }
 
         foreach (var (b, bibo) in a.Probes)
@@ -434,6 +450,10 @@ internal static class OldBiboSkinPlan
                 return Refuse(Left.SettingsUnreadable, $"the garment's settings in collection {read.Id} could not be read", false);
             if (read.Garment.Kind == PenumbraBridge.SettingsReadKind.None || read.Garment.Settings is not { Enabled: true })
                 continue;
+            // A swap's own mod can't be named from the resolve, so whether that collection has it on can't be told.
+            if (served.Values.FirstOrDefault(s => s.Swapped) is { } swapped)
+                return Refuse(Left.OtherCollections,
+                    $"collection {read.Id} enables the garment, and its _bibo is served through a file swap to {swapped.GamePath}");
             if (!served.Values.Any(s => string.Equals(s.ModDir, read.OwnerDir, StringComparison.OrdinalIgnoreCase)))
                 continue;   // another owner's pair: judged on its own read
             if (read.OwnerDir == null) return Refuse(Left.OtherCollections, "the _bibo file is not in a mod");

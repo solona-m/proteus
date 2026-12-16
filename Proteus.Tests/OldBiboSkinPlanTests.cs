@@ -396,4 +396,68 @@ public class OldBiboSkinPlanTests
             Assert.False(OldBiboSkinWriter.IsDeclined(root, ModelRel));
         }
     }
+
+    // ── the wearer's race, not the model's (review 1, finding 1) ───────────
+
+    private const string MiqoB = "chara/human/c0801/obj/body/b0001/material/v0001/mt_c0801b0001_b.mtrl";
+    private const string MiqoBibo = "chara/human/c0801/obj/body/b0001/material/v0001/mt_c0801b0001_bibo.mtrl";
+
+    [Fact] // [AC-old-bibo-skin-4] [EDGE-old-bibo-skin-22]
+    public void Wearer_of_another_race_needs_her_own_races_bibo()
+    {
+        var (m, _, _) = Scene();
+        using (m)
+        {
+            // A Miqo'te woman on a mod that ships only c0201: the game draws c0801's _b, not c0201's.
+            var ask = AskFor(SceneCandidate(m), [MiqoB]);
+            var pair = Assert.Single(ask.Drawn[OldBiboSkinKit.SkinB]);
+            Assert.Equal((MiqoB, MiqoBibo), pair);
+
+            var hop = HopFor(m);                       // c0201's _b and _bibo served, as before
+            hop.Answers[MiqoB] = m.File("Bibo", "b.mtrl");
+            Assert.Equal(Left.BiboNotServed, GateOf(m, hop, SceneCandidate(m), [MiqoB]).Reason);
+
+            hop.Answers[MiqoBibo] = m.File("Bibo", "bibo.mtrl");
+            Assert.Null(GateOf(m, hop, SceneCandidate(m), [MiqoB]).Reason);
+        }
+    }
+
+    [Fact] // [EDGE-old-bibo-skin-22]
+    public void Race_probes_cover_every_womens_race()
+    {
+        var ask = AskFor(Candidate(), []);
+        foreach (var race in new[] { "0201", "0401", "0601", "0801", "1001", "1201", "1401", "1601", "1801" })
+            Assert.Contains(ask.Probes, p => p.B.Contains($"/c{race}/"));
+        Assert.DoesNotContain(ask.Probes, p => p.B.Contains("/c0101/"));
+
+        // A race the mod never redirects at but that loads a _b without a _bibo: shared-path.
+        var (m, _, _) = Scene();
+        using (m)
+        {
+            var hop = HopFor(m);
+            hop.Answers[SkinPath("1401", "0001", 1, "b")] = m.File("Bibo", "b.mtrl");
+            Assert.Equal(Left.SharedPath, GateOf(m, hop, SceneCandidate(m)).Reason);
+        }
+    }
+
+    [Fact] // [AC-old-bibo-skin-4] [EDGE-old-bibo-skin-23]
+    public void Bibo_served_through_a_swap_refuses_when_another_collection_enables_the_garment()
+    {
+        var (m, _, _) = Scene();
+        using (m)
+        {
+            const string target = "chara/human/c0201/obj/body/b0001/material/v0002/mt_c0201b0001_bibo.mtrl";
+            var hop = HopFor(m);
+            hop.Answers[BiboPath] = target;
+            hop.Answers[target] = m.File("Bibo", "bibo.mtrl");
+            var g = GateOf(m, hop, SceneCandidate(m));
+            Assert.Null(g.Reason);
+            Assert.True(g.ServedByName[OldBiboSkinKit.SkinB].Swapped);
+
+            hop.CollectionList![Other] = "Other";
+            hop.Settings[(Other, "Old Top")] = FakeHop.On();
+            hop.Settings[(Other, "Bibo")] = FakeHop.On();
+            Assert.Equal(Left.OtherCollections, GateOf(m, hop, SceneCandidate(m)).Reason);
+        }
+    }
 }

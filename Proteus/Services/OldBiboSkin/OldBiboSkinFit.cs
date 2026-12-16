@@ -14,14 +14,20 @@ namespace Proteus.Services.OldBiboSkin;
 /// </summary>
 internal static class OldBiboSkinFit
 {
-    /// <summary>A skin vertex counts as matched to the body within this distance (model units ≈ metres).</summary>
+    /// <summary>A skin vertex counts as matched to the body within this distance (model units ≈ metres). Chosen, not
+    /// measured: 2 cm is well inside the gap between a skin copy (on the body, ≈ 0) and a sleeve or a posed-off foot; the
+    /// measured Matched shares (<see cref="MinMatched"/>) show it separates them.</summary>
     internal const float MaxNearM = 0.02f;
 
     /// <summary>A worn size whose median nearest distance is over this (or whose Matched is under
-    /// <see cref="MinMatched"/>) sends the vote to the size fallback.</summary>
+    /// <see cref="MinMatched"/>) sends the vote to the size fallback. Chosen, not measured: 8 mm, beneath the 2 cm match
+    /// distance so that a size that only just matches is tried against the others; the fallback can only lower a vote's
+    /// reach, never write on its own.</summary>
     internal const float MaxMedianNearM = 0.008f;
 
-    /// <summary>A matched vertex agrees with a reading when its wrapped uv is within this circular distance.</summary>
+    /// <summary>A matched vertex agrees with a reading when its wrapped uv is within this circular distance. Chosen, not
+    /// measured: 0.02 of the sheet (about 20 texels of a 1024 map), far below the distance between the two readings of the
+    /// same point almost everywhere on the body.</summary>
     internal const float UvTol = 0.02f;
 
     /// <summary>Of the skin's area, at least this much must be matched to the body for a vote at all. Measured: old Bibo
@@ -35,13 +41,16 @@ internal static class OldBiboSkinFit
     internal const float MinBiboShare = 0.6f;
 
     /// <summary>The Bibo reading must lead the gen3 reading by at least this share of the matched area. Measured: old
-    /// Bibo leads 0.64–0.98, gen3 garments at most 0.36 (the same zori; every other gen3 one leads by ≤ 0.04).</summary>
-    internal const float MinLead = 0.4f;
+    /// Bibo leads 0.64–0.98, gen3 garments at most 0.36 (the same zori; every other gen3 one leads by ≤ 0.04): a margin
+    /// of 0.09 above gen3's highest and 0.19 below old Bibo's lowest.</summary>
+    internal const float MinLead = 0.45f;
 
-    /// <summary>Fewer skin vertices than this is too little skin to judge.</summary>
+    /// <summary>Fewer skin vertices than this is too little skin to judge. Chosen, not measured: the smallest real skin
+    /// pieces seen (a shoe's ankle) have hundreds; 30 only keeps a stray triangle fan from deciding.</summary>
     internal const int MinSkinVertices = 30;
 
-    /// <summary>At most this many sizes of the body mod are tried by the size fallback.</summary>
+    /// <summary>At most this many sizes per body slot of the body mod are read by the size fallback. Chosen, not measured:
+    /// bounds the reads; Neolithe ships up to eight sizes of a slot.</summary>
     internal const int MaxSizesTried = 8;
 
     /// <summary>LOD0 geometry of the meshes drawn with one set of materials.</summary>
