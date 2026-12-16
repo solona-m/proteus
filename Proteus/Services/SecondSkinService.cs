@@ -1893,7 +1893,7 @@ public sealed partial class SecondSkinService
                     density, fp.Mask.Length == 0 ? 0f : (float)lit / fp.Mask.Length,
                     painted == 0 ? 0f : (float)moved / painted, moved, painted);
             }
-            else
+            else if (density > 0)
             {
                 log.Information("[Proteus] second skin: reinforced toe at {0}% found no placed cap on {1} — the cap "
                               + "was not emitted for this shell, so its toe keeps the fabric's own density",

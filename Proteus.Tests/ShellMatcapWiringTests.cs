@@ -313,6 +313,8 @@ public class ShellMatcapWiringTests
             Assert.True(at >= 0, marker);
             var block = between[at..between.IndexOf('}', between.IndexOf("Failed", at, StringComparison.Ordinal))];
             Assert.Contains("staged.Owner, staged.Pick, Matcap.ShellMatcapStatus.Failed", block);
+            // ...and leaves the layer: no fall-through into the success tail.
+            Assert.Matches(@"Matcap\.ShellMatcapStatus\.Failed[^;]*;\s*continue;", block + "}");
             failures++;
         }
         Assert.Equal(2, failures);
@@ -351,6 +353,16 @@ public class ShellMatcapWiringTests
         Assert.Equal(ShellMatcapStatus.Failed, a.Status);
         Assert.Equal(ShellMatcapLedger.Pending, other.Status);   // another host's: untouched
         Assert.False(ledger.FailAll(0, layers));                 // nothing left of ours: the failure isn't the matcap's
+
+        // A published companion's redirects are put back first: its own gone, the shell's material on its uncut file.
+        var pub = new ShellMatcapLedger();
+        var p = Staged(3);
+        pub.Add(p);
+        p.Published = true;
+        p.Replaced = new Dictionary<string, string?> { ["main.mtrl"] = "uncut", ["comp.mtrl"] = null };
+        var redirects = new Dictionary<string, string> { ["main.mtrl"] = "cut", ["comp.mtrl"] = "comp", ["other"] = "x" };
+        pub.RestoreRedirects(3, redirects);
+        Assert.Equal(new Dictionary<string, string> { ["main.mtrl"] = "uncut", ["other"] = "x" }, redirects);
         // And the service rethrows in that case, so the host fails as before.
         var src = Source(Path.Combine("Services", "SecondSkinService.HostModelBuild.cs"));
         Assert.Contains("if (!build.FailCompanions(h)) throw;", src);

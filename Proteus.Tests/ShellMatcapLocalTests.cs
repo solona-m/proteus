@@ -196,14 +196,21 @@ public class ShellMatcapLocalTests
 
     [LocalDataTheory(SecondSkinWriterVerbatimTests.NeolitheNeed, SecondSkinWriterVerbatimTests.BiboNeed,
                      SecondSkinWriterVerbatimTests.RueNeed)]
-    [InlineData(false)]
-    [InlineData(true)]
+    [InlineData("plain")]
+    [InlineData("bridges")]
+    [InlineData("covered")]   // coverage on: the nail beds are rescued onto the fingertips, the companion's too
     [Trait("Speed", "Slow")]
-    public void GoldenBodies_CompanionIsTheShellOneLayerIn(bool bridges) // [EDGE-overlay-row-matcap-26]
+    public void GoldenBodies_CompanionIsTheShellOneLayerIn(string kind) // [EDGE-overlay-row-matcap-26]
     {
+        var full = Enumerable.Repeat((byte)255, 256 * 256).ToArray();
         foreach (var (body, parts) in SecondSkinWriterVerbatimTests.Bodies)
         {
-            SecondSkinLayer Shell() => bridges ? Bridged() : new SecondSkinLayer { MaterialName = Main };
+            SecondSkinLayer Shell() => kind switch
+            {
+                "bridges" => Bridged(),
+                "covered" => new SecondSkinLayer { MaterialName = Main, Coverage = full, CoverageWidth = 256, CoverageHeight = 256 },
+                _ => new SecondSkinLayer { MaterialName = Main },
+            };
             var (model, _) = BuildWith(Specs(parts).Select(x => x.Model).ToList(), Shell(), null, 1024);
             // The shell alone sits at layer 0: the companion's own layer.
             var reference = SecondSkinWriter.Build(Specs(parts), [Shell()], null, out _);

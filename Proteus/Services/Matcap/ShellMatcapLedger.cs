@@ -45,6 +45,8 @@ internal sealed class ShellMatcapLedger
         public byte[]? MainMtrlCut { get; set; }
         /// <summary>In the host's final model and written: the shell may be cut.</summary>
         public bool Published { get; set; }
+        /// <summary>What each redirect its publish set held before (null: none), so a later fallback can put it back.</summary>
+        public Dictionary<string, string?>? Replaced { get; set; }
         /// <summary><see cref="Pending"/> until its host is built; then a <see cref="ShellMatcapStatus"/>.</summary>
         public string Status { get; set; } = Pending;
         public int Kept { get; set; }
@@ -177,6 +179,23 @@ internal sealed class ShellMatcapLedger
     /// taken out and reported failed (a published one too: its shell is then not cut), so the caller can build the host as
     /// it would be with no matcap at all (AC-7). Returns whether any was taken out; false means the failure is not theirs.
     /// </summary>
+    /// <summary>
+    /// Put back every redirect host <paramref name="h"/>'s published companions set (theirs removed, the shell's own
+    /// material back on its uncut file), before <see cref="FailAll"/> builds the host as if it had no matcap (AC-7).
+    /// </summary>
+    public void RestoreRedirects(int h, IDictionary<string, string> redirects)
+    {
+        foreach (var c in staged.Where(c => c.Host == h && c.Published && c.Replaced != null))
+        {
+            foreach (var (key, was) in c.Replaced!)
+            {
+                if (was == null) redirects.Remove(key);
+                else redirects[key] = was;
+            }
+            c.Replaced = null;
+        }
+    }
+
     public bool FailAll(int h, List<SecondSkinLayer> layers)
     {
         bool dropped = false;

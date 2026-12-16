@@ -193,7 +193,11 @@ public sealed partial class SecondSkinService
         internal bool PublishCompanions(int h) => matcaps.Publish(h, perHostLayers[h], c => WriteCompanion(h, c));
 
         /// <summary>Host <paramref name="h"/>'s build threw with companions in it: take them all out (failed), so it builds without.</summary>
-        internal bool FailCompanions(int h) => matcaps.FailAll(h, perHostLayers[h]);
+        internal bool FailCompanions(int h)
+        {
+            matcaps.RestoreRedirects(h, redirects);
+            return matcaps.FailAll(h, perHostLayers[h]);
+        }
 
         /// <summary>One companion's files and redirects, all or nothing: no redirect is added unless every file is in place.</summary>
         private bool WriteCompanion(int h, ShellMatcapLedger.Staged c)
@@ -226,6 +230,8 @@ public sealed partial class SecondSkinService
                     shellChanged |= WriteIfChanged(mainDisk, cutMtrl);
                     local[c.MainMatGamePath] = Rel(outputRoot, mainDisk);
                 }
+                c.Replaced = local.Keys.ToDictionary(k => k, k => redirects.TryGetValue(k, out var was) ? was : null,
+                                                     StringComparer.OrdinalIgnoreCase);
                 foreach (var (gp, rel) in local) redirects[gp] = rel;
                 return true;
             }

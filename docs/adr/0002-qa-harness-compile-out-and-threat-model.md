@@ -339,7 +339,7 @@ scrubbed as every Studio answer is. No new IPC and no new threat class. Compiled
 CI build like the rest of the harness.
 
 **Amendment (2026-12-15, overlay row matcaps).** `sidecar-edit` also takes `matcap`, an
-image name or null, so QA can put a matcap on one colour row of a Proteus overlay (plan
+image name, or `""` or null to clear it, so QA can put a matcap on one colour row of a Proteus overlay (plan
 overlay-row-matcap). It edits the same sidecar field the Colors window's picker does, with
 the picker's own rule (one per overlay), through the same backed-up, ledgered, locked save
 as a colour and put back the same way. The name must be a bare `.png`/`.dds`/`.tex` file

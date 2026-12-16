@@ -116,7 +116,8 @@ public static partial class SecondSkinWriter
             foreach (var mesh in rec.Meshes)
             {
                 if (!keep.TryGetValue(mesh, out var set) || set.Count == 0) continue;
-                // The shell's own coverage definition: the same UVs, nail beds and toe-cap displacement as the shell.
+                // The shell's own coverage definition: the same UVs and nail beds as the shell; never its toe cap, whose
+                // triangles the companion does not keep.
                 EmitMesh(mesh.Src, mesh.M, matIndex, push, preserve: false, cov: mesh.Cov, matcapKeep: set);
             }
         }

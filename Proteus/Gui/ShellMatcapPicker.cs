@@ -229,10 +229,6 @@ public static partial class ColorTableEditor
     /// <summary>Per sub-row: the last note a pick left (moved, copy failed), shown until the next pick there.</summary>
     private static readonly Dictionary<ShellMatcapPickerModel.Slot, ShellMatcapPickerModel.Note> matcapPickNotes = new();
 
-    /// <summary>
-    /// Apply finished copies to <paramref name="rows"/> when they belong to this overlay: a copy stored under another
-    /// name (a clash) renames the cell, if it still holds the picked name. Returns whether the rows changed.
-    /// </summary>
     /// <summary>Run <see cref="ShellMatcapPickerModel.AfterPaste"/> and leave the picker's moved note where it landed.</summary>
     private static void AfterPaste(ShellMatcapContext? ctx, List<ColorTableRowPreset> rows, int row, bool pastedA, bool pastedB)
     {
@@ -243,6 +239,10 @@ public static partial class ColorTableEditor
             = new ShellMatcapPickerModel.Note(ShellMatcapPickerModel.Moved, Arg: $"{m.Row}{(m.IsA ? "A" : "B")}");
     }
 
+    /// <summary>
+    /// Apply finished copies to <paramref name="rows"/> when they belong to this overlay: a copy stored under another
+    /// name (a clash) renames the cell, if it still holds the picked name. Returns whether the rows changed.
+    /// </summary>
     private static bool ApplyMatcapCopies(ShellMatcapContext ctx, List<ColorTableRowPreset> rows)
     {
         bool changed = false;

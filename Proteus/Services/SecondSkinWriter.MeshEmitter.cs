@@ -302,8 +302,10 @@ public static partial class SecondSkinWriter
 
                 build.uvUnmapped += BuildVerbatim(s, src.Vb, 0x44 + m * DeclSize, vc, decl, vbo, bs, push,
                     out outStreams, out outStrides, out declBlock, out uv, out uvPre, src.UvConv,
-                    // A companion never solves the toe cap again: it keeps none of the triangles the shell's cap reached.
-                    out capSrcPos, out capOutPos, out capPlan, sides, matcapKeep != null ? null : cov, capTris, build.diag,
+                    // A companion never solves the toe cap again (it keeps none of the triangles the shell's cap reached),
+                    // but keeps the shell's coverage, so its nail beds are rescued onto the same fingertip UVs.
+                    out capSrcPos, out capOutPos, out capPlan, sides,
+                    matcapKeep != null && cov != null ? WithCoverageAndCap(cov, cov.Coverage, null, 0, 0) : cov, capTris, build.diag,
                     buildCapGeometry: build.capSrc == null, bridge: bridge, pushSweep: build.pushSweep, spanTris: spanTris,
                     nailBeds: cov != null ? build.NailBedsOf(src, m) : null);
                 if (src.UvConv != null) build.uvMoved += vc;
