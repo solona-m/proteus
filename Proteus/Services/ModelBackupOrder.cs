@@ -61,6 +61,8 @@ internal static class ModelBackupOrder
                       ProteusLoc.Localize("MeshVolume.Feature.ShaderUpgrade", "gear shader upgrade"), null);
         yield return (Matcap.MatcapWriter.BackupSubdir, ProteusLoc.Localize("MeshVolume.Feature.Matcaps", "matcaps"),
                       Matcap.MatcapWriter.StillApplies);
+        yield return (OldBiboSkin.OldBiboSkinWriter.BackupSubdir,
+                      ProteusLoc.Localize("MeshVolume.Feature.OldBiboSkin", "the old Bibo skin fix"), null);
     }
 
     /// <summary>The feature names in order, for tests.</summary>
