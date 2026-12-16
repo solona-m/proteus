@@ -71,11 +71,22 @@ public static class RenderModeInference
         bool any = false;
         foreach (var r in rows)
         {
-            if (r.SubRowA is { } a) { if (a.Blend == RowBlend.Paint) return false; any = true; }
-            if (r.SubRowB is { } b) { if (b.Blend == RowBlend.Paint) return false; any = true; }
+            // A cell holding only a row matcap is colour-inert (plan overlay-row-matcap D18): it neither makes a set of
+            // prints a paint nor counts as configured.
+            if (r.SubRowA is { } a && !Services.Matcap.ShellMatcap.IsMatcapOnly(a)) { if (a.Blend == RowBlend.Paint) return false; any = true; }
+            if (r.SubRowB is { } b && !Services.Matcap.ShellMatcap.IsMatcapOnly(b)) { if (b.Blend == RowBlend.Paint) return false; any = true; }
         }
         return any;
     }
+
+    /// <summary>
+    /// Whether any row is more than a row matcap (D18): what "the author set rows" means. A row whose every cell holds only
+    /// a matcap does not count; any other row does, an empty one included (as <c>rows.Any()</c> always counted it).
+    /// </summary>
+    internal static bool AnyColourCell(IEnumerable<ColorTableRowPreset>? rows)
+        => rows?.Any(r => !(Services.Matcap.ShellMatcap.IsMatcapOnly(r.SubRowA) || Services.Matcap.ShellMatcap.IsMatcapOnly(r.SubRowB))
+                          || (r.SubRowA != null && !Services.Matcap.ShellMatcap.IsMatcapOnly(r.SubRowA))
+                          || (r.SubRowB != null && !Services.Matcap.ShellMatcap.IsMatcapOnly(r.SubRowB))) == true;
 
     /// <summary>
     /// Whether this mod asks for any pass that reshapes GEOMETRY: the single definition feeding
@@ -127,7 +138,7 @@ public static class RenderModeInference
         => d.Shader == null
         && !d.IsMaskShell
         && d.Scroll == null
-        && rows?.Any() != true
+        && !AnyColourCell(rows)
         && !HasCloth(rows ?? [])
             ? OverlayDescriptor.SkinShader
             : d.Shader ?? OverlayDescriptor.DefaultGearShader;

@@ -7082,5 +7082,97 @@
   "Matcap.Refused.RowMapSwap.Fmt": {
     "message": "{0} remplace la carte normale ou d'index de cette pièce par un autre fichier ; un matcap de ligne ne peut donc pas la suivre.",
     "description": ""
+  },
+  "Colors.Matcap": {
+    "message": "Matcap",
+    "description": ""
+  },
+  "Colors.MatcapTip": {
+    "message": "Dessine une image d'ombrage (une matcap) sur cette ligne de l'overlay, sous son propre motif.\nUne ligne par overlay ; l'image est copiée dans le mod pour voyager avec lui.\nUniquement pour les overlays rendus en Cloth.",
+    "description": ""
+  },
+  "Colors.Matcap.Moved.Fmt": {
+    "message": "Déplacée ici depuis la ligne {0} : un overlay porte une seule matcap.",
+    "description": ""
+  },
+  "Colors.Matcap.Drawn.Fmt": {
+    "message": "Dessinée sous {0} % de cette ligne.",
+    "description": ""
+  },
+  "Colors.Matcap.CopyFailed.Fmt": {
+    "message": "{0} n'a pas pu être copiée dans ce mod ; elle est lue depuis votre bibliothèque tant qu'elle s'y trouve.",
+    "description": ""
+  },
+  "Colors.Matcap.FromPack.Fmt": {
+    "message": "{0}  (Proteus)",
+    "description": ""
+  },
+  "Colors.Matcap.Status.pending": {
+    "message": "S'affichera à la prochaine mise à jour de votre apparence.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-room": {
+    "message": "Non dessinée : plus de place sur l'équipement qui porte cet overlay.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-missing": {
+    "message": "Non dessinée : l'image n'est ni dans ce mod, ni dans votre bibliothèque, ni dans les matcaps de Proteus.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-name-invalid": {
+    "message": "Non dessinée : le nom de l'image n'est pas un simple nom de fichier.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-unreadable": {
+    "message": "Non dessinée : l'image est illisible (PNG, DDS ou TEX).",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-not-square": {
+    "message": "Non dessinée : les images de matcap doivent être carrées.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-too-large": {
+    "message": "Non dessinée : l'image dépasse 4096 pixels ou 32 Mo.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-template": {
+    "message": "Non dessinée : le matériau de reflet du jeu est illisible.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.row-empty": {
+    "message": "Non dessinée : le motif de cet overlay n'utilise pas cette ligne.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.nothing-drawable": {
+    "message": "Non dessinée : aucune partie de cette ligne ne peut porter la matcap sans qu'elle transparaisse.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.uv-unsafe": {
+    "message": "Non dessinée : le maillage de cet équipement ne peut pas porter de matcap ici.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.not-cloth": {
+    "message": "Non dessinée : les matcaps ne s'appliquent pas à ce type d'overlay.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.print-row": {
+    "message": "Non dessinée : cette sous-ligne est une impression ; utilisez une sous-ligne Peindre.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.failed": {
+    "message": "Non dessinée : une erreur s'est produite ; voir /xllog.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.needs-cloth": {
+    "message": "Non dessinée : cet overlay est rendu sur la peau. Passez-le en Cloth pour que la matcap s'affiche.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.print-only": {
+    "message": "Non dessinée : cet overlay n'est qu'impression, rendue sur la peau.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-shell-surface": {
+    "message": "Non dessinée : aucun équipement ne peut porter cet overlay comme coque.",
+    "description": ""
   }
 }

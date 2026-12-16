@@ -26,13 +26,15 @@ public static partial class ColorTableEditor
         private readonly IReadOnlyList<(float Roughness, float Metalness)>? physicalBaseline;
         private readonly bool mirrorUnsetSubRows;
         private readonly bool lightResponseApplies;
+        private readonly ShellMatcapContext? matcap;
         private bool gear;
         private bool material;
         private ColorTableSubRowPreset? sub;
         private ColorsStrings cs = null!;
 
-        public SubRowPanel(string id, List<ColorTableRowPreset> rows, int row, bool isA, RenderMode mode, IReadOnlyList<string>? shellMaterialLeaves, IReadOnlyList<Interop.SkinGlowTarget>? skinGlowTargets, bool authoredPhysical, IReadOnlyList<(float Roughness, float Metalness)>? physicalBaseline, bool mirrorUnsetSubRows, bool lightResponseApplies)
+        public SubRowPanel(string id, List<ColorTableRowPreset> rows, int row, bool isA, RenderMode mode, IReadOnlyList<string>? shellMaterialLeaves, IReadOnlyList<Interop.SkinGlowTarget>? skinGlowTargets, bool authoredPhysical, IReadOnlyList<(float Roughness, float Metalness)>? physicalBaseline, bool mirrorUnsetSubRows, bool lightResponseApplies, ShellMatcapContext? matcap = null)
         {
+            this.matcap = matcap;
             this.id = id;
             this.rows = rows;
             this.row = row;
@@ -90,6 +92,7 @@ public static partial class ColorTableEditor
                     var p = EnsurePreset(rows, row);
                     if (isA) p.SubRowA = Clone(_subClip!);
                     else p.SubRowB = Clone(_subClip!);
+                    AfterPaste(matcap, rows, row, isA, !isA);
                     changed = true;
                 }
             }
@@ -476,6 +479,11 @@ public static partial class ColorTableEditor
                     if (ImGui.IsItemHovered())
                         ImGui.SetTooltip(TileScaleTip);
                 }
+
+                // ── the row matcap (plan overlay-row-matcap) ─────────────────────
+                // Below the Glow early-return, so hidden on a scrolling material; only for an overlay's own rows.
+                if (ShellMatcapPickerModel.Visible(matcap, mode))
+                    DrawShellMatcapPicker(id, matcap!, rows, row, isA, ref changed);
             }
         }
 

@@ -178,6 +178,17 @@ public partial class CompositorService
     }
 
     /// <summary>
+    /// One overlay's part of the composite fingerprint. A row matcap's pick is appended only when there is one (plan
+    /// overlay-row-matcap D18, EDGE-22), so a look without one fingerprints byte for byte as before.
+    /// </summary>
+    internal static void FingerprintPair(System.Text.StringBuilder b, OverlayEntry e, ResolvedOverlay o)
+        => b.Append(e.ModDirectory).Append('#').Append(e.Priority).Append('#')
+           .Append(o.OptionGroup).Append('/').Append(o.Option).Append('#').Append(o.GroupOrder).Append('#')
+           .Append(JsonSerializer.Serialize(o.Descriptor)).Append('#')
+           .Append(o.ColorTableRows == null ? "-" : JsonSerializer.Serialize(o.ColorTableRows))
+           .Append(o.MatcapPick is { } mp ? $"#mcap:{mp.Row}{mp.Sub}:{mp.Image}:{mp.Print}" : "").Append(';');
+
+    /// <summary>
     /// Everything that decides what this composite will produce, as one comparable string, built once inputs are
     /// settled and before expensive work so an ambient trigger with an unchanged world can return.
     /// Excludes the raw material snapshot (weapon paths churn) and all Configuration values.
@@ -202,11 +213,7 @@ public partial class CompositorService
     {
         var sb = new System.Text.StringBuilder();
 
-        static void Pair(System.Text.StringBuilder b, OverlayEntry e, ResolvedOverlay o)
-            => b.Append(e.ModDirectory).Append('#').Append(e.Priority).Append('#')
-               .Append(o.OptionGroup).Append('/').Append(o.Option).Append('#').Append(o.GroupOrder).Append('#')
-               .Append(JsonSerializer.Serialize(o.Descriptor)).Append('#')
-               .Append(o.ColorTableRows == null ? "-" : JsonSerializer.Serialize(o.ColorTableRows)).Append(';');
+        static void Pair(System.Text.StringBuilder b, OverlayEntry e, ResolvedOverlay o) => FingerprintPair(b, e, o);
 
         // Iterate materials sorted by key but not within a list: the list order is the stack.
         foreach (var mtrl in byMaterial.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase))
@@ -348,6 +355,20 @@ public partial class CompositorService
         if (sourceId != null && (!skinOnly || IsBareBodyPartModel(gamePath)))
             sb.Append("|src=").Append(sourceId);
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// One overlay with its row matcap split off its colour rows (plan overlay-row-matcap D18): the rows lose the cells that
+    /// hold nothing but a matcap, and <see cref="ResolvedOverlay.MatcapPick"/> carries the pick. The same object when the
+    /// rows name no matcap at all.
+    /// </summary>
+    internal static ResolvedOverlay SplitRowMatcap(ResolvedOverlay o)
+    {
+        var pick = Matcap.ShellMatcap.Pick(o.ColorTableRows);
+        var colour = Matcap.ShellMatcap.ColourRows(o.ColorTableRows);
+        // A matcap named on a row outside 1–16 (hand-edited metadata) draws nothing, but still never colours a row.
+        if (pick == null && ReferenceEquals(colour, o.ColorTableRows)) return o;
+        return o with { ColorTableRows = colour, MatcapPick = pick };
     }
 
     /// <summary>Deep copy, so a binding's gear override never mutates the mod's own metadata objects.</summary>

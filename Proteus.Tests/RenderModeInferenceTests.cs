@@ -308,4 +308,47 @@ public class RenderModeInferenceTests
         Assert.Equal(RenderMode.Glow,
             RenderModeInference.Infer(Rows(), new[] { Desc() }, ovr, RenderMode.Skin, FeatureEdit.Glow));
     }
+
+    // ── Row matcaps (plan overlay-row-matcap D10, D18) ───────────────────────
+
+    [Fact]
+    public void Matcap_IsNotCloth_NeverPromotesNorFlipsMode() // [AC-overlay-row-matcap-6]
+    {
+        var rows = Rows(new ColorTableSubRowPreset { Matcap = "gold.png" });
+        Assert.False(RenderModeInference.IsClothSub(rows[0].SubRowA));
+        Assert.False(RenderModeInference.HasCloth(rows));
+        Assert.False(RenderModeInference.ShouldPromoteToGear(OverlayLayer.Skin, false, rows, aboveGear: false));
+        // The mode inferred is the one the same rows give without the matcap, from either starting mode.
+        foreach (var current in new[] { RenderMode.Skin, RenderMode.Cloth })
+            Assert.Equal(RenderModeInference.Infer(Rows(), new[] { Desc() }, null, current, FeatureEdit.Neutral),
+                         RenderModeInference.Infer(rows, new[] { Desc() }, null, current, FeatureEdit.Neutral));
+    }
+
+    [Fact]
+    public void Matcap_SkinOverlay_NotPromoted() // [EDGE-overlay-row-matcap-10]
+    {
+        // A colour cell plus a matcap on a skin overlay: promotion is decided by the colour alone, as without the matcap.
+        var with = Rows(new ColorTableSubRowPreset { Diffuse = "#FF0000" }, new ColorTableSubRowPreset { Matcap = "gold.png" });
+        var without = Rows(new ColorTableSubRowPreset { Diffuse = "#FF0000" });
+        Assert.Equal(RenderModeInference.ShouldPromoteToGear(OverlayLayer.Skin, false, without, aboveGear: false),
+                     RenderModeInference.ShouldPromoteToGear(OverlayLayer.Skin, false, with, aboveGear: false));
+        Assert.False(RenderModeInference.ShouldPromoteToGear(OverlayLayer.Skin, false, with, aboveGear: false));
+    }
+
+    [Fact]
+    public void IsPrint_PromotedShader_SkipMatcapOnlyCells() // [EDGE-overlay-row-matcap-37]
+    {
+        var printOnly = Rows(new ColorTableSubRowPreset { Blend = RowBlend.Multiply, Diffuse = "#101010" });
+        var printPlusMatcap = Rows(new ColorTableSubRowPreset { Blend = RowBlend.Multiply, Diffuse = "#101010" },
+                                   new ColorTableSubRowPreset { Matcap = "gold.png" });
+        Assert.True(RenderModeInference.IsPrint(printOnly));
+        Assert.True(RenderModeInference.IsPrint(printPlusMatcap));
+        Assert.False(RenderModeInference.IsPrint(Rows(new ColorTableSubRowPreset { Matcap = "gold.png" })));
+
+        // A matcap-only row is not a colour row: the promoted shell stays on skin.shpk.
+        Assert.Equal(OverlayDescriptor.SkinShader,
+            RenderModeInference.PromotedShader(new OverlayDescriptor(), Rows(new ColorTableSubRowPreset { Matcap = "gold.png" })));
+        Assert.Equal(OverlayDescriptor.DefaultGearShader,
+            RenderModeInference.PromotedShader(new OverlayDescriptor(), Rows(new ColorTableSubRowPreset { Diffuse = "#FF0000" })));
+    }
 }

@@ -417,6 +417,9 @@ internal interface IHarnessGame
     /// <summary>The write-retry latch, the drawn check's steps, the shell fault and the move fault, for /state. Any thread.</summary>
     object RecoveryState();
 
+    /// <summary>What became of each overlay row matcap in the last composite (plan overlay-row-matcap D13). Any thread.</summary>
+    IReadOnlyList<Services.Matcap.ShellMatcapOutcome> ShellMatcaps();
+
     // ── poses and the camera (knee standoff QA); framework thread, inside a hop only ──
 
     /// <summary>The local character's mode and the emote it plays; null with no character.</summary>

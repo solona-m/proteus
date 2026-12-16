@@ -479,6 +479,7 @@ Para cada subfila:
 - **Brillo** (deslizador 0–1) — con cuánta fuerza brilla la superposición, con su propio color. La piel no puede brillar, así que ajustar esto cambia la superposición a una capa de tela, igual que hace una sphere map.
 - **Opacidad** (deslizador de −100 a 100) — 0 es el valor por defecto del mod. −100 es transparente. 100 es totalmente opaco.
 - **Sphere map / Metalicidad / Rugosidad / Especular** — disponibles en Cloth. Ajustar cualquiera de ellos cambia la superposición a una segunda piel.
+- **Matcap** — disponible en Cloth: dibuja una matcap (la imagen de una esfera iluminada, ver [Matcaps](#matcaps)) bajo la parte de la superposición de esa subfila, para que una impresión pueda ir sobre metal brillante o cristal. Una subfila por superposición. Una imagen de tu biblioteca o del conjunto de Proteus se copia en `Proteus/Matcaps` del mod, así viaja con el mod. La nota de debajo indica, tras la siguiente actualización, cuánto de la fila cubre, o por qué no se dibuja. No cambia por sí sola la superposición a Cloth.
 
 Las filas y subfilas se pueden copiar y pegar entre sí.
 

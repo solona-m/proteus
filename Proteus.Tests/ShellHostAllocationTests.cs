@@ -305,4 +305,123 @@ public sealed class ShellHostAllocationTests
         Assert.False(ReservedButUnbuilt(0, new HashSet<int> { 0, 1 }));
         Assert.False(ReservedButUnbuilt(null, new HashSet<int>()));
     }
+
+    // ── Row-matcap companions (plan overlay-row-matcap D6) ────────────────────────────────────────
+
+    private static State Placed(Host[] hosts, Surface[] surfaces, int[] layerSurface, int disk = 36)
+        => Run(hosts, surfaces, layerSurface, [], disk);
+
+    [Fact]
+    public void NoMains_NoCompanionWork() // [AC-overlay-row-matcap-3]
+    {
+        var s = Placed(F1, [Body], Layers((0, 5)));
+        var before = s.Remaining.ToArray();
+        PlaceCompanions(s, Layers((0, 5)), []);
+        Assert.Empty(s.CompanionWork);
+        Assert.Empty(s.CompanionDropped);
+        Assert.Equal(before, s.Remaining);
+    }
+
+    [Fact]
+    public void PlaceCompanions_OnlyLeftoverRoom() // [AC-overlay-row-matcap-6]
+    {
+        var ls = Layers((0, 5));
+        var s = Placed(F3, [Body], ls);
+        int host = s.Work.Single(w => w.LayerIdx == 2).HostIdx;
+        int room = s.Remaining[host], disk = s.DiskBudget;
+        PlaceCompanions(s, ls, [[2]]);
+        Assert.Equal([(2, host)], s.CompanionWork);
+        Assert.Equal(room - 1, s.Remaining[host]);
+        Assert.Equal(disk - 1, s.DiskBudget);
+    }
+
+    [Fact]
+    public void PlaceCompanions_NeverDisplacesLayerOrContent() // [AC-overlay-row-matcap-6]
+    {
+        // Glasses hold 10; ten body layers fill it exactly. The companion is dropped and every layer stays where it was.
+        var ls = Layers((0, 10));
+        var s = Placed(F3, [Body], ls);
+        var work = s.Work.ToList();
+        PlaceCompanions(s, ls, [[9]]);
+        Assert.Empty(s.CompanionWork);
+        Assert.Equal([9], s.CompanionDropped);
+        Assert.Equal(work, s.Work);
+        Assert.Empty(s.Dropped);
+    }
+
+    [Fact]
+    public void PlaceCompanions_RespectsDiskBudgetAndFacewearHold() // [AC-overlay-row-matcap-6]
+    {
+        var ls = Layers((0, 3));
+        var s = Placed(F2, [Body], ls, disk: 3);
+        Assert.Equal(0, s.DiskBudget);
+        PlaceCompanions(s, ls, [[0]]);
+        Assert.Empty(s.CompanionWork);
+        Assert.Equal([0], s.CompanionDropped);
+
+        // A held face reservation still outstanding is not spent by a body companion.
+        var h = Begin(F2, 4);
+        h.Reservation = new FacewearHold(0, 1, 2);
+        h.ReservedOutstanding = 2;
+        h.Work.Add((0, 1));
+        h.Remaining[1]--;
+        h.DiskBudget--;
+        PlaceCompanions(h, [0, 1, 1], [[0]]);
+        Assert.Single(h.CompanionWork);            // budget 3 − held 2 = 1 left for the body
+        var h2 = Begin(F2, 3);
+        h2.Reservation = new FacewearHold(0, 1, 2);
+        h2.ReservedOutstanding = 2;
+        h2.Work.Add((0, 1));
+        h2.Remaining[1]--;
+        h2.DiskBudget--;
+        PlaceCompanions(h2, [0, 1, 1], [[0]]);
+        Assert.Empty(h2.CompanionWork);            // budget 2 − held 2 = nothing
+    }
+
+    [Fact]
+    public void PlaceCompanions_FullHost_DropsCompanionGroupOnly() // [EDGE-overlay-row-matcap-4]
+    {
+        // Two groups: the one on a full host drops; the other still places.
+        var ls = Layers((0, 12));
+        var s = Placed(F2, [Body], ls);
+        int full = s.Work.Single(w => w.LayerIdx == 11).HostIdx;
+        int roomy = s.Work.Single(w => w.LayerIdx == 0).HostIdx;
+        Assert.Equal(0, s.Remaining[full]);
+        Assert.True(s.Remaining[roomy] > 0);
+        PlaceCompanions(s, ls, [[11], [0]]);
+        Assert.Equal([11], s.CompanionDropped);
+        Assert.Equal([(0, roomy)], s.CompanionWork);
+    }
+
+    [Fact]
+    public void PlaceCompanions_OneGroupPerMainMaterial() // [EDGE-overlay-row-matcap-21]
+    {
+        var ls = Layers((0, 4));
+        var s = Placed(F2, [Body], ls);
+        PlaceCompanions(s, ls, [[1, 2]]);
+        Assert.Equal(2, s.CompanionWork.Count);
+        Assert.Equal([1, 2], s.CompanionWork.Select(w => w.MainLayerIdx).ToArray());
+    }
+
+    [Fact]
+    public void PlaceCompanions_AllOrNoneAcrossHostsSharingMaterial() // [EDGE-overlay-row-matcap-40]
+    {
+        // One material drawn on two hosts: one host full → neither companion is placed.
+        var ls = Layers((0, 12));
+        var s = Placed(F2, [Body], ls);
+        int full = s.Work.Single(w => w.LayerIdx == 11).HostIdx;
+        int roomy = s.Work.Single(w => w.LayerIdx == 0).HostIdx;
+        Assert.NotEqual(full, roomy);
+        var room = s.Remaining.ToArray();
+        PlaceCompanions(s, ls, [[0, 11]]);
+        Assert.Empty(s.CompanionWork);
+        Assert.Equal([0, 11], s.CompanionDropped);
+        Assert.Equal(room, s.Remaining);
+
+        // A main that was never placed drops its group too.
+        var t = Placed(F3, [Body], Layers((0, 12)));
+        Assert.NotEmpty(t.Dropped);
+        PlaceCompanions(t, Layers((0, 12)), [[t.Dropped[0], 11]]);
+        Assert.Empty(t.CompanionWork);
+    }
 }

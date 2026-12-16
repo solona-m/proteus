@@ -2829,6 +2829,37 @@ public sealed class ColorsStrings
     public readonly string ResetBlockedTip = ProteusLoc.Localize("Colors.Reset.Blocked.Tip",
         "No original settings recorded for this mod yet — Proteus captures them the first time\n"
       + "it saves a change here.");
+
+    // ── Row matcaps on overlays (plan overlay-row-matcap) ──
+    public readonly string Matcap = ProteusLoc.Localize("Colors.Matcap", "Matcap");
+    public readonly string MatcapTip = ProteusLoc.Localize("Colors.MatcapTip", "Draws a shading image (a matcap) on this row of the overlay, under the overlay's own art.\nOne row per overlay; the image is copied into the mod so it travels with it.\nOnly for overlays that render as Cloth.");
+    public readonly string MatcapMovedFmt = ProteusLoc.Localize("Colors.Matcap.Moved.Fmt", "Moved here from row {0}: an overlay carries one matcap.");
+    public readonly string MatcapDrawnFmt = ProteusLoc.Localize("Colors.Matcap.Drawn.Fmt", "Drawn under {0}% of this row.");
+    public readonly string MatcapCopyFailedFmt = ProteusLoc.Localize("Colors.Matcap.CopyFailed.Fmt", "{0} couldn't be copied into this mod; it is read from your library while it is there.");
+    public readonly string MatcapFromPackFmt = ProteusLoc.Localize("Colors.Matcap.FromPack.Fmt", "{0}  (Proteus)");
+
+    /// <summary>The note for each row matcap status but drawn, by status code.</summary>
+    public readonly System.Collections.Generic.IReadOnlyDictionary<string, string> MatcapStatus =
+        new System.Collections.Generic.Dictionary<string, string>(System.StringComparer.Ordinal)
+        {
+            ["pending"] = ProteusLoc.Localize("Colors.Matcap.Status.pending", "Draws after the next update of your look."),
+            ["no-room"] = ProteusLoc.Localize("Colors.Matcap.Status.no-room", "Not drawn: no room left on the gear carrying this overlay."),
+            ["image-missing"] = ProteusLoc.Localize("Colors.Matcap.Status.image-missing", "Not drawn: the image isn't in this mod, your library or Proteus's matcaps."),
+            ["image-name-invalid"] = ProteusLoc.Localize("Colors.Matcap.Status.image-name-invalid", "Not drawn: the image name isn't a plain file name."),
+            ["image-unreadable"] = ProteusLoc.Localize("Colors.Matcap.Status.image-unreadable", "Not drawn: the image can't be read (PNG, DDS or TEX)."),
+            ["image-not-square"] = ProteusLoc.Localize("Colors.Matcap.Status.image-not-square", "Not drawn: matcap images must be square."),
+            ["image-too-large"] = ProteusLoc.Localize("Colors.Matcap.Status.image-too-large", "Not drawn: the image is over 4096 pixels or 32 MB."),
+            ["no-template"] = ProteusLoc.Localize("Colors.Matcap.Status.no-template", "Not drawn: the game's reflection material couldn't be read."),
+            ["row-empty"] = ProteusLoc.Localize("Colors.Matcap.Status.row-empty", "Not drawn: this overlay's art doesn't use this row."),
+            ["nothing-drawable"] = ProteusLoc.Localize("Colors.Matcap.Status.nothing-drawable", "Not drawn: none of this row can take the matcap without it showing through."),
+            ["uv-unsafe"] = ProteusLoc.Localize("Colors.Matcap.Status.uv-unsafe", "Not drawn: this gear's mesh can't carry a matcap here."),
+            ["not-cloth"] = ProteusLoc.Localize("Colors.Matcap.Status.not-cloth", "Not drawn: matcaps don't apply to this kind of overlay."),
+            ["print-row"] = ProteusLoc.Localize("Colors.Matcap.Status.print-row", "Not drawn: this sub-row is a print; use a Paint sub-row."),
+            ["failed"] = ProteusLoc.Localize("Colors.Matcap.Status.failed", "Not drawn: something went wrong; see /xllog."),
+            ["needs-cloth"] = ProteusLoc.Localize("Colors.Matcap.Status.needs-cloth", "Not drawn: this overlay renders on the skin. Set it to Cloth for the matcap to draw."),
+            ["print-only"] = ProteusLoc.Localize("Colors.Matcap.Status.print-only", "Not drawn: this overlay is all print, which renders on the skin."),
+            ["no-shell-surface"] = ProteusLoc.Localize("Colors.Matcap.Status.no-shell-surface", "Not drawn: no gear can carry this overlay as a shell."),
+        };
 }
 
 /// <summary>The colour window's own chrome — the panel StatusWindow draws around ColorTableEditor.</summary>

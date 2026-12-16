@@ -479,6 +479,7 @@ Pour chaque sous-ligne :
 - **Lueur** (curseur 0–1) — l'intensité de la lueur du calque, avec sa propre couleur. La peau ne peut pas briller, donc régler ce paramètre bascule le calque en couche de tissu, exactement comme une sphere map.
 - **Opacité** (curseur −100 à 100) — 0 est la valeur par défaut du mod. −100 est transparent. 100 est totalement opaque.
 - **Sphere map / Métallicité / Rugosité / Spéculaire** — disponibles sur Cloth. En régler un seul bascule le calque en seconde peau.
+- **Matcap** — disponible sur Cloth : dessine une matcap (l'image d'une sphère éclairée, voir [Matcaps](#matcaps)) sous la partie du calque que colore cette sous-ligne, pour qu'un imprimé repose sur du métal brillant ou du verre. Une sous-ligne par calque. Une image de votre bibliothèque ou du jeu de Proteus est copiée dans `Proteus/Matcaps` du mod, et voyage donc avec lui. La note en dessous indique, après la prochaine mise à jour, quelle part de la ligne elle couvre, ou pourquoi elle n'est pas dessinée. Elle ne bascule pas d'elle-même le calque en Cloth.
 
 Les lignes et sous-lignes peuvent être copiées et collées entre elles.
 

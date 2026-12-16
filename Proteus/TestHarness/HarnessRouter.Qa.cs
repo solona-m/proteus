@@ -44,9 +44,15 @@ internal sealed partial class HarnessRouter
 
     private static string? DiffuseOf(ColorTableRowPreset row, bool subB) => (subB ? row.SubRowB : row.SubRowA)?.Diffuse;
 
+    private static string? MatcapOf(ColorTableRowPreset? row, bool subB) => (subB ? row?.SubRowB : row?.SubRowA)?.Matcap;
+
+    /// <summary>The (row, sub) holding a matcap in <paramref name="rows"/>, as "3A", or null.</summary>
+    private static string? MatcapAt(List<ColorTableRowPreset>? rows)
+        => Services.Matcap.ShellMatcap.Pick(rows) is { } p ? $"{p.Row}{p.Sub}" : null;
+
     private async Task<HarnessResponse> SidecarEdit(HarnessRequest request)
     {
-        var (body, bad) = JsonBody(request, "mod", "group", "option", "row", "sub", "diffuse", "restoreMtime");
+        var (body, bad) = JsonBody(request, "mod", "group", "option", "row", "sub", "diffuse", "matcap", "restoreMtime");
         if (bad != null) return bad;
         string? mod = OptionalString(body, "mod", out bad);
         if (bad != null) return bad;
@@ -58,14 +64,32 @@ internal sealed partial class HarnessRouter
         if (bad != null) return bad;
         string? diffuse = OptionalString(body, "diffuse", out bad);
         if (bad != null) return bad;
+        // A row matcap (plan overlay-row-matcap): a bare image name sets it (and clears any other sub-row's, D11), null
+        // clears it. Given or not is told apart from null by the property itself.
+        bool hasMatcap = body.TryGetProperty("matcap", out var matcapEl);
+        string? matcap = null;
+        if (hasMatcap)
+        {
+            // "" clears, as null does (the contract's form; null kept for convenience).
+            if (matcapEl.ValueKind == JsonValueKind.String) matcap = matcapEl.GetString() is { Length: > 0 } m0 ? m0 : null;
+            else if (matcapEl.ValueKind != JsonValueKind.Null)
+                return HarnessResponse.Error(400, "invalid-field", "matcap must be an image name, \"\" or null");
+            if (matcap != null && !Services.Matcap.ShellMatcap.ValidName(matcap))
+                return HarnessResponse.Error(400, "invalid-field", "matcap must be a plain .png, .dds or .tex file name");
+        }
         if (mod == null) return HarnessResponse.Error(400, "invalid-field", "mod is required");
         if (!ModBackup.SafeModDir(mod)) return HarnessResponse.Error(400, "invalid-field", "the mod folder name is not a plain folder name");
         if ((group == null) != (option == null)) return HarnessResponse.Error(400, "invalid-field", "group and option go together");
         if (!body.TryGetProperty("row", out var rowEl) || !WholeNumber(rowEl, 0, 1023, out var rowNo))
             return HarnessResponse.Error(400, "invalid-field", "row must be a whole number from 0 to 1023");
         if (sub is not (null or "A" or "B")) return HarnessResponse.Error(400, "invalid-field", "sub must be \"A\" or \"B\"");
+        // A colour table has sixteen row pairs; a matcap anywhere else would be saved and never drawn.
+        if (hasMatcap && rowNo is < 1 or > 16)
+            return HarnessResponse.Error(400, "invalid-field", "a matcap goes on a row from 1 to 16");
         bool subB = sub == "B";
-        if (diffuse == null || !HexColour.IsMatch(diffuse))
+        if (diffuse == null && !hasMatcap)
+            return HarnessResponse.Error(400, "invalid-field", "give diffuse, matcap or both");
+        if (diffuse != null && !HexColour.IsMatch(diffuse))
             return HarnessResponse.Error(400, "invalid-field", "diffuse must be a colour like \"#RRGGBB\"");
         bool restoreMtime = false;
         if (body.TryGetProperty("restoreMtime", out var rm))
@@ -83,15 +107,20 @@ internal sealed partial class HarnessRouter
             if (error != null) return (null, null, error);
             if (Game.DiscoverEntry(dir!) is not { } entry)
                 return ((string?)null, (OverlayEntry?)null, ChangeResult.Fail(404, "not-a-proteus-mod", $"{dir} has no Proteus sidecar"));
-            if (RowsOf(entry.Metadata, group, option)?.FirstOrDefault(r => r.Row == (int)rowNo) is null)
+            // A matcap may go on a row the author never coloured (the art's row exists without a preset); a colour needs one.
+            var rowsThere = RowsOf(entry.Metadata, group, option);
+            if (rowsThere == null || (diffuse != null && rowsThere.FirstOrDefault(r => r.Row == (int)rowNo) is null))
                 return (null, null, ChangeResult.Fail(404, "row-not-found", $"{dir} has no colour row {rowNo} there"));
             return (dir, entry, (ChangeResult?)null);
         });
         if (found.Item3 is { } failed) return Answer(failed);
         string dir = found.Item1!;
         var entry = found.Item2!;
-        var row = RowsOf(entry.Metadata, group, option)!.First(r => r.Row == (int)rowNo);
-        string? before = DiffuseOf(row, subB);
+        var allRows = RowsOf(entry.Metadata, group, option)!;
+        var row = allRows.FirstOrDefault(r => r.Row == (int)rowNo);
+        string? before = row is null ? null : DiffuseOf(row, subB);
+        string? matcapBefore = MatcapAt(allRows);
+        (int Row, bool IsA)? moved = null;
         string metaPath = Path.Combine(entry.SidecarRoot, SidecarDiscoveryService.MetadataFile);
 
         // Under the sidecar lock: back up, save through Proteus's own save, record. No framework hop in here.
@@ -100,8 +129,13 @@ internal sealed partial class HarnessRouter
         var edit = changes.Sidecar.Edit(dir, metaPath, () => Game.HasStaged(dir), () =>
         {
             stampBefore = SidecarCache.StatFile(metaPath);
-            var target = subB ? (row.SubRowB ??= new ColorTableSubRowPreset()) : (row.SubRowA ??= new ColorTableSubRowPreset());
-            target.Diffuse = diffuse;
+            if (diffuse != null)
+            {
+                var target = subB ? (row!.SubRowB ??= new ColorTableSubRowPreset()) : (row!.SubRowA ??= new ColorTableSubRowPreset());
+                target.Diffuse = diffuse;
+            }
+            // The editor's own rule: one matcap per overlay, a cell left blank dropped.
+            if (hasMatcap) moved = Gui.ShellMatcapPickerModel.Apply(allRows, (int)rowNo, !subB, matcap);
             // Narrows (cannot close) the window in which a user's edit staged since the check would be flushed first and
             // then saved over; see the QA guide.
             if (Game.HasStaged(dir)) { stagedSince = true; return false; }
@@ -120,16 +154,18 @@ internal sealed partial class HarnessRouter
 
         // After the lock: read it back through discovery (its cache), then recomposite. A mod the active design binding
         // governs composites from the binding's colours, so the saved colour cannot show there: say so.
-        var (readBack, governed) = await OnFramework(() =>
+        var (readBack, readBackMatcap, governed) = await OnFramework(() =>
         {
             var again = Game.DiscoverEntry(dir);
             var r = again is null ? null : RowsOf(again.Metadata, group, option)?.FirstOrDefault(x => x.Row == (int)rowNo);
             Game.Recomposite("test harness: sidecar edit");
-            return (r is null ? null : DiffuseOf(r, subB), Game.EditState(dir).Governed);
+            return (r is null ? null : DiffuseOf(r, subB), MatcapOf(r, subB), Game.EditState(dir).Governed);
         });
         return Scrubbed(200, new
         {
             mode = "save", mod = dir, before, after = diffuse, readBack,
+            matcapBefore, matcapAfter = hasMatcap ? matcap : null, readBackMatcap,
+            moved = moved is { } m ? $"{m.Row}{(m.IsA ? "A" : "B")}" : null,
             stampBefore = StampJson(stampBefore), stampAfter = StampJson(stampAfter),
             sameLength = stampBefore is { } b0 && stampAfter is { } a0 && b0.Length == a0.Length,
             mtimeRestored, backup = edit.Body, recomposite = true, governed,
@@ -166,7 +202,8 @@ internal sealed partial class HarnessRouter
             {
                 mod = dir, found = rows != null,
                 rows = (rows ?? []).Where(r => rowFilter == null || r.Row == rowFilter)
-                                   .Select(r => new { row = r.Row, diffuseA = r.SubRowA?.Diffuse, diffuseB = r.SubRowB?.Diffuse }),
+                                   .Select(r => new { row = r.Row, diffuseA = r.SubRowA?.Diffuse, diffuseB = r.SubRowB?.Diffuse,
+                                                      matcapA = r.SubRowA?.Matcap, matcapB = r.SubRowB?.Matcap }),
                 staged = Game.HasStaged(dir!),
             };
             return (view, (ChangeResult?)null);

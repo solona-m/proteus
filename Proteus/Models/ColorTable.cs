@@ -135,6 +135,16 @@ public class ColorTableSubRowPreset
     [JsonPropertyName("TileScaleV")]
     public float? TileScaleV { get; set; }
 
+    /// <summary>
+    /// Overlay shells only. A matcap image's bare file name (.png/.dds/.tex), looked up in the mod's
+    /// <c>Proteus/Matcaps</c>, then the global library, then Proteus's own matcaps. Wherever the art uses this sub-row it
+    /// draws with that matcap (plan overlay-row-matcap). One per colour set; null = none. Never written as null, so rows
+    /// without one serialise exactly as before.
+    /// </summary>
+    [JsonPropertyName("Matcap")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Matcap { get; set; }
+
     /// <summary>Copy; every member is a value type or string, so the shallow copy is a deep one.</summary>
     public ColorTableSubRowPreset Clone() => (ColorTableSubRowPreset)MemberwiseClone();
 }

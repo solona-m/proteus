@@ -165,6 +165,12 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
             job = jobs.Current?.View(),
             gear = GearBlock(s.Gear),
             harnessChanges,
+            // Each overlay row matcap's outcome in the last composite; mod folder and image names, scrubbed with the rest.
+            shellMatcaps = Game.ShellMatcaps().Select(m => new
+            {
+                mod = m.ModDirectory, group = m.Group, option = m.Option, row = m.Row, sub = m.Sub, image = m.Image,
+                status = m.Status, rowTexels = m.RowTexels, cutTexels = m.CutTexels, triangles = m.Triangles,
+            }).ToList(),
             pose = poseView.Pose,
             camera = poseView.Camera,
         });

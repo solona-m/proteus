@@ -478,6 +478,7 @@ Für jede Unterzeile:
 - **Leuchten** (Regler 0–1) — wie stark das Overlay leuchtet, mit eigener Farbe. Haut kann nicht leuchten, also schaltet dieser Wert das Overlay auf eine Stoffebene um, genau wie eine Sphere-Map es tut.
 - **Deckkraft** (Regler −100 bis 100) — 0 ist der Standard des Mods. −100 ist durchsichtig. 100 ist vollständig deckend.
 - **Sphere-Map / Metallanteil / Rauheit / Glanzlicht** — bei Cloth verfügbar. Sobald du eines davon setzt, schaltet das Overlay auf eine zweite Haut um.
+- **Matcap** — bei Cloth verfügbar: zeichnet eine Matcap (das Bild einer beleuchteten Kugel, siehe [Matcaps](#matcaps)) unter den Teil des Overlays, den diese Unterzeile färbt, sodass ein Druck auf glänzendem Metall oder Glas sitzen kann. Eine Unterzeile pro Overlay. Ein Bild aus deiner Bibliothek oder aus dem Set von Proteus wird in `Proteus/Matcaps` des Mods kopiert und wandert so mit dem Mod. Der Hinweis darunter sagt nach der nächsten Aktualisierung, wie viel der Zeile sie bedeckt, oder warum sie nicht gezeichnet wird. Sie schaltet das Overlay nicht von selbst auf Cloth um.
 
 Zeilen und Unterzeilen lassen sich untereinander kopieren und einfügen.
 

@@ -456,6 +456,7 @@ public partial class CompositorService
                     settingsOf: run.RunModSettings,
                     accessoryHeld: run.accessoryHeld);
                 run.shellAllHeld = run.compositor.secondSkin.LastBuildHeldAll;
+                run.shellMatcaps = run.compositor.secondSkin.LastShellMatcaps;
                 // Handed to the retry latch at publish (#91).
                 run.shellWriteFailures += writes.Count;
                 foreach (var host in writes.HostModelPaths)

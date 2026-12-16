@@ -98,8 +98,11 @@ internal static class MatcapMaterial
     /// its normal, mask and matcap textures repointed, every colour-table row set to row 0, and — when the part's own
     /// material had one — its alpha threshold carried over.
     /// </summary>
+    /// <param name="showBackfaces">Draw the inside too (a row matcap beneath a spanning overlay shell, whose inside is seen);
+    /// null leaves the template's own backface flag as it is, which every existing caller relies on.</param>
     /// <exception cref="InvalidDataException">The template isn't a usable reflection material.</exception>
-    public static byte[] Build(byte[] template, string normal, string mask, string matcap, float? alphaThreshold = null)
+    public static byte[] Build(byte[] template, string normal, string mask, string matcap, float? alphaThreshold = null,
+                               bool? showBackfaces = null)
     {
         var h = ReadHeader(template) ?? throw new InvalidDataException("the template material could not be read");
         if (!h.IsReflection) throw new InvalidDataException($"the template uses {h.Shader}, not {Shader}");
@@ -119,7 +122,22 @@ internal static class MatcapMaterial
         b = FillRowsWithRowZero(b);
         if (alphaThreshold is { } a)
             b = TextureLoader.PatchConstantValues(b, ConstAlphaThreshold, a).data;
+        if (showBackfaces is { } show) b = WithBackfaces(b, show);
         return b;
+    }
+
+    /// <summary>A copy with the shader section's hide-backfaces bit cleared (<paramref name="show"/>) or set.</summary>
+    /// <exception cref="InvalidDataException">The shader section can't be found.</exception>
+    internal static byte[] WithBackfaces(byte[] b, bool show)
+    {
+        if (b.Length < 16) throw new InvalidDataException("the material is too short");
+        int o = 16 + b[12] * 4 + b[13] * 4 + b[14] * 4 + U16(b, 8) + b[15] + U16(b, 6);
+        if (o + 12 > b.Length) throw new InvalidDataException("the material's shader section could not be found");
+        var r = (byte[])b.Clone();
+        uint flags = U32(r, o + 8);
+        flags = show ? flags & ~GearMaterialWriter.FlagHideBackfaces : flags | GearMaterialWriter.FlagHideBackfaces;
+        BitConverter.TryWriteBytes(r.AsSpan(o + 8), flags);
+        return r;
     }
 
     /// <summary>

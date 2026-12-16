@@ -7082,5 +7082,97 @@
   "Matcap.Refused.RowMapSwap.Fmt": {
     "message": "{0}이(가) 이 부위의 노멀 맵이나 인덱스 맵을 다른 파일로 바꾸므로 행 매트캡이 따라갈 수 없습니다.",
     "description": ""
+  },
+  "Colors.Matcap": {
+    "message": "매트캡",
+    "description": ""
+  },
+  "Colors.MatcapTip": {
+    "message": "오버레이 자체 아트 아래, 이 행에 셰이딩 이미지(매트캡)를 그립니다.\n오버레이당 한 행만 가능하며, 이미지는 모드에 복사되어 함께 이동합니다.\nCloth로 렌더링되는 오버레이에만 적용됩니다.",
+    "description": ""
+  },
+  "Colors.Matcap.Moved.Fmt": {
+    "message": "{0} 행에서 여기로 옮겼습니다: 오버레이 하나에 매트캡은 하나입니다.",
+    "description": ""
+  },
+  "Colors.Matcap.Drawn.Fmt": {
+    "message": "이 행의 {0}% 아래에 그려졌습니다.",
+    "description": ""
+  },
+  "Colors.Matcap.CopyFailed.Fmt": {
+    "message": "{0}을(를) 이 모드에 복사하지 못했습니다. 라이브러리에 있는 동안은 거기서 읽습니다.",
+    "description": ""
+  },
+  "Colors.Matcap.FromPack.Fmt": {
+    "message": "{0}  (Proteus)",
+    "description": ""
+  },
+  "Colors.Matcap.Status.pending": {
+    "message": "다음 외형 갱신 때 그려집니다.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-room": {
+    "message": "그려지지 않음: 이 오버레이를 실은 장비에 남은 자리가 없습니다.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-missing": {
+    "message": "그려지지 않음: 이미지가 이 모드, 라이브러리, Proteus 매트캡 어디에도 없습니다.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-name-invalid": {
+    "message": "그려지지 않음: 이미지 이름이 단순한 파일 이름이 아닙니다.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-unreadable": {
+    "message": "그려지지 않음: 이미지를 읽을 수 없습니다(PNG, DDS, TEX).",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-not-square": {
+    "message": "그려지지 않음: 매트캡 이미지는 정사각형이어야 합니다.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-too-large": {
+    "message": "그려지지 않음: 이미지가 4096픽셀 또는 32MB를 넘습니다.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-template": {
+    "message": "그려지지 않음: 게임의 반사 재질을 읽지 못했습니다.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.row-empty": {
+    "message": "그려지지 않음: 이 오버레이의 아트는 이 행을 쓰지 않습니다.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.nothing-drawable": {
+    "message": "그려지지 않음: 이 행에는 비쳐 보이지 않게 매트캡을 올릴 곳이 없습니다.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.uv-unsafe": {
+    "message": "그려지지 않음: 이 장비의 메시는 여기에 매트캡을 실을 수 없습니다.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.not-cloth": {
+    "message": "그려지지 않음: 이 종류의 오버레이에는 매트캡을 쓸 수 없습니다.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.print-row": {
+    "message": "그려지지 않음: 이 하위 행은 프린트입니다. 페인트 하위 행을 쓰세요.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.failed": {
+    "message": "그려지지 않음: 문제가 발생했습니다. /xllog를 확인하세요.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.needs-cloth": {
+    "message": "그려지지 않음: 이 오버레이는 피부에 렌더링됩니다. 매트캡을 그리려면 Cloth로 설정하세요.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.print-only": {
+    "message": "그려지지 않음: 이 오버레이는 모두 프린트라 피부에 렌더링됩니다.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-shell-surface": {
+    "message": "그려지지 않음: 이 오버레이를 셸로 실을 수 있는 장비가 없습니다.",
+    "description": ""
   }
 }

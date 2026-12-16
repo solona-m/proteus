@@ -114,6 +114,34 @@ public class PresetTests
     }
 
     [Fact]
+    public void Preset_RoundTripsAndClonesMatcap() // [AC-overlay-row-matcap-9]
+    {
+        var saved = Sample();
+        saved.Colors.Top![0].SubRowB = new ColorTableSubRowPreset { Matcap = "gold.png" };
+
+        // A preset (and a binding's override rows, which are the same model) carries the matcap through JSON ...
+        var back = JsonSerializer.Deserialize<ModPreset>(JsonSerializer.Serialize(saved, JsonOpts), JsonOpts)!;
+        Assert.Equal("gold.png", back.Colors.Top![0].SubRowB!.Matcap);
+
+        // ... and through its deep clone, which never shares the cell.
+        var live = saved.Clone();
+        live.Colors.Top![0].SubRowB!.Matcap = "silver.png";
+        Assert.Equal("gold.png", saved.Colors.Top![0].SubRowB!.Matcap);
+        Assert.Equal("gold.png", DesignBindingService.CopyRows(saved.Colors.Top)[0].SubRowB!.Matcap);
+    }
+
+    [Fact]
+    public void NullMatcap_NotSerialised_RowsJsonByteIdentical() // [EDGE-overlay-row-matcap-22]
+    {
+        var rows = new List<ColorTableRowPreset> { Row(1, "#FFFFFF") };
+        var json = JsonSerializer.Serialize(rows);
+        Assert.DoesNotContain("Matcap", json);
+        rows[0].SubRowA!.Matcap = "gold.png";
+        rows[0].SubRowA!.Matcap = null;
+        Assert.Equal(json, JsonSerializer.Serialize(rows));
+    }
+
+    [Fact]
     public void Store_LooksUpAMod_CaseInsensitively_LikeEveryOtherModDirectoryKey()
     {
         var store = new ModPresetStore
