@@ -93,9 +93,10 @@ public sealed partial class PartsPanel
     }
 
     /// <summary>
-    /// One pass for the open mod, in a fixed order so a pass with nothing to do costs a file probe and never touches
-    /// the brush: anything recorded at all; may it run; what would it do (no model read); only when it would write the
-    /// open model's own file is a brush edit saved first — and not mid-stroke.
+    /// One pass for the open mod, in a fixed order so a pass held back reads nothing and a pass with nothing to do
+    /// costs a file probe and never touches the brush: may it run (in memory); anything recorded at all; what would it
+    /// do (no model read); only when it would write the open model's own file is a brush edit saved first — and not
+    /// mid-stroke.
     /// </summary>
     private void ReconcileOpenMod()
     {
