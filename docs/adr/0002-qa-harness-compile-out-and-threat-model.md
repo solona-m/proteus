@@ -350,6 +350,18 @@ what the last composite did with each, read from memory (mod folder and image na
 as the rest of `/state`). The composite it sets off rewrites only Proteus's own output mod. No
 new IPC and no new threat class. Compiled out of every CI build like the rest of the harness.
 
+**Amendment (2026-12-16, old Bibo skin).** `POST /actions/old-bibo-skin` switches the old
+Bibo skin fix (`enabled`) or runs its two Settings buttons: `fixWornNow`, and `undoWorn`
+(optionally `"decline":false`, so QA leaves no decline behind) (plan old-bibo-skin). The fix
+renames a worn mod's women's `_b` skin material to `_bibo` in the mod's own .mdl, in place,
+behind a backup, a record and the backup-order stamps; the harness adds no write path of its
+own: it starts the same runs the buttons do, on the Gear variants walk (409 `busy` while that
+walk, the shader upgrade or auto refit is working), and every field is validated before
+anything changes. `/state.oldBiboSkin` lists what was renamed and left, with the served
+`_bibo` file given inside its mod folder (never a full path) and the vote's numbers, scrubbed
+as the rest of `/state`. No new IPC and no new threat class. Compiled out of every CI build
+like the rest of the harness.
+
 ## Consequences
 
 Easier: QA can test the plugin in a running game unattended once the user turns

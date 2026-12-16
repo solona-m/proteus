@@ -261,7 +261,7 @@ internal sealed class OldBiboSkinStage
                 continue;
             }
 
-            var votes = VerdictsOf(c, gate);
+            var votes = VerdictsOf(c, gate, inp.ModsRoot);
             var bibo = votes.Where(kv => kv.Value.Verdict == OldBiboSkinFit.Verdict.Bibo).Select(kv => kv.Key).ToList();
             foreach (var (name, (verdict, vote)) in votes)
                 if (ReasonOf(verdict) is { } r && bibo.Count == 0)
@@ -341,7 +341,8 @@ internal sealed class OldBiboSkinStage
     }
 
     /// <summary>The vote on each name (decision 2), memoised by the garment's, the bodies' and the map's stamps.</summary>
-    private Dictionary<string, (OldBiboSkinFit.Verdict Verdict, OldBiboSkinFit.Vote? Vote)> VerdictsOf(Candidate c, Gate gate)
+    private Dictionary<string, (OldBiboSkinFit.Verdict Verdict, OldBiboSkinFit.Vote? Vote)> VerdictsOf(Candidate c, Gate gate,
+                                                                                                     string modsRoot)
     {
         var stamps = new List<string> { $"{c.File}|{io.Stat(c.File)}" };
         stamps.AddRange(gate.BodyFiles.Select(b => $"{b}|{io.Stat(b)}"));
@@ -374,7 +375,7 @@ internal sealed class OldBiboSkinStage
                 // R6: another size of the same body mod, chosen by shape alone.
                 if (sizes == null)
                 {
-                    sizes = SizesOf(gate.BodyFiles, c.Race);
+                    sizes = SizesOf(gate.BodyFiles, c.Race, modsRoot);
                     if (sizes != null) sizesGrid = new OldBiboSkinFit.Grid(sizes.Positions);
                 }
                 if (sizes != null)
@@ -387,17 +388,12 @@ internal sealed class OldBiboSkinStage
     }
 
     /// <summary>Every Bibo-layout size of the body mods the worn pieces come from, as one reference (size fallback).</summary>
-    private OldBiboSkinFit.Geometry? SizesOf(IReadOnlyList<string> bodyFiles, string race)
+    private OldBiboSkinFit.Geometry? SizesOf(IReadOnlyList<string> bodyFiles, string race, string modsRoot)
     {
         var pieces = new List<OldBiboSkinFit.Geometry>();
         var roots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var b in bodyFiles)
-        {
-            var dir = Path.GetDirectoryName(b);
-            // The body mod's root: the folder above "chara" when the file sits in one, else its own folder.
-            var at = b.Replace('\\', '/').IndexOf("/chara/", StringComparison.OrdinalIgnoreCase);
-            roots.Add(at > 0 ? b[..at] : dir ?? b);
-        }
+            if (HatCompatService.InMods(b, modsRoot, out var root, out _)) roots.Add(root);
         int tried = 0;
         foreach (var root in roots)
             foreach (var file in io.SizeFiles(root, race))

@@ -34,11 +34,11 @@ public sealed class OldBiboSkinScanDiagnosticTests(ITestOutputHelper output)
         return OldBiboSkinFit.Concat(pieces);
     }
 
-    /// <summary>Every c0201 smallclothes model of a body mod with Bibo-layout skin, as one reference.</summary>
+    /// <summary>Every c0201 smallclothes size the body mod redirects to, with Bibo-layout skin, as one reference (the
+    /// stage's size fallback).</summary>
     internal static OldBiboSkinFit.Geometry BodyUnion(string root)
     {
-        var pieces = Directory.EnumerateFiles(root, "*0201e0000_*.mdl", SearchOption.AllDirectories)
-            .Where(p => !p.Contains(Path.DirectorySeparatorChar + "Proteus" + Path.DirectorySeparatorChar))
+        var pieces = OldBiboSkinFileIo.BodySizeFiles(root, "0201")
             .Select(p => OldBiboSkinFit.ReadBody(File.ReadAllBytes(p)))
             .Where(g => g != null).Select(g => g!).ToList();
         return OldBiboSkinFit.Concat(pieces);
@@ -109,5 +109,67 @@ public sealed class OldBiboSkinScanDiagnosticTests(ITestOutputHelper output)
             }
         }
         foreach (var (k, c) in counts) output.WriteLine($"{k}: {c}");
+    }
+
+    /// <summary>Every women's <c>_b</c> skin name of every author model under the mods root, with its Bibo+ verdict.</summary>
+    private List<(string Rel, OldBiboSkinFit.Verdict Verdict)> AllVotes()
+    {
+        var maps = new UVRemapService(Substitute.For<IPluginLog>(), LocalData.Path(LocalData.UvMaps));
+        var toGen3 = maps.UvConverter("bibo", "gen3")!;
+        var body = BodyUnion(LocalData.Path(LocalData.BiboPlusMod));
+        var grid = new OldBiboSkinFit.Grid(body.Positions);
+        string mods = LocalData.Path(LocalData.Mods);
+        var rows = new List<(string, OldBiboSkinFit.Verdict)>();
+        foreach (var file in Directory.EnumerateFiles(mods, "*.mdl", SearchOption.AllDirectories))
+        {
+            if (file.Contains("e0000", StringComparison.OrdinalIgnoreCase)) continue;
+            if (file.Contains(Path.DirectorySeparatorChar + "Proteus" + Path.DirectorySeparatorChar)) continue;
+            if (file.Contains("Body Retarget", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!Regex.IsMatch(Path.GetFileName(file), @"^c\d{4}e\d{4}_", RegexOptions.IgnoreCase)) continue;
+            byte[] bytes;
+            try { bytes = File.ReadAllBytes(file); } catch { continue; }
+            foreach (var name in SkinB.Matches(System.Text.Encoding.ASCII.GetString(bytes)).Select(m => "/" + m.Value)
+                                      .Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                var skin = OldBiboSkinFit.Read(bytes, n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase));
+                var verdict = OldBiboSkinFit.Decide(skin == null ? null : OldBiboSkinFit.Measure(skin, body, grid, toGen3));
+                var rel = Path.GetRelativePath(mods, file);
+                output.WriteLine($"{verdict,-13} {name} {rel}");
+                rows.Add((rel, verdict));
+            }
+        }
+        return rows;
+    }
+
+    /// <summary>Hand labels by the author's own option names: "legacy" Bibo options are old Bibo, "gen3"/"TF3"/Tight&amp;Firm
+    /// options are gen3.</summary>
+    private static bool LabelledOldBibo(string rel)
+        => rel.Contains("legacy", StringComparison.OrdinalIgnoreCase) && rel.Contains("bibo", StringComparison.OrdinalIgnoreCase)
+           || rel.StartsWith("Araneidae", StringComparison.OrdinalIgnoreCase);
+
+    private static bool LabelledGen3(string rel)
+        => Regex.IsMatch(rel, @"gen ?3|TF3|Tight&Firm|\[Cry\] AB Body", RegexOptions.IgnoreCase)
+           && !rel.Contains("bibo", StringComparison.OrdinalIgnoreCase);
+
+    [LocalDataFact(LocalData.Mods, LocalData.BiboPlusMod, LocalData.UvMaps)]
+    public void Recall() // [AC-old-bibo-skin-1]
+    {
+        var labelled = AllVotes().Where(r => LabelledOldBibo(r.Rel)).ToList();
+        if (labelled.Count < 5)
+        {
+            output.WriteLine($"recall unmeasured: {labelled.Count} old-Bibo labels");
+            return;
+        }
+        var fired = labelled.Count(r => r.Verdict == OldBiboSkinFit.Verdict.Bibo);
+        output.WriteLine($"recall: {fired}/{labelled.Count}");
+        Assert.True(fired * 2 > labelled.Count, $"recall {fired}/{labelled.Count}");
+    }
+
+    [LocalDataFact(LocalData.Mods, LocalData.BiboPlusMod, LocalData.UvMaps)]
+    public void Precision_no_gen3_garment_fires() // [AC-old-bibo-skin-2]
+    {
+        var gen3 = AllVotes().Where(r => LabelledGen3(r.Rel)).ToList();
+        output.WriteLine($"gen3 labelled: {gen3.Count}");
+        Assert.DoesNotContain(gen3, r => r.Verdict == OldBiboSkinFit.Verdict.Bibo);
     }
 }

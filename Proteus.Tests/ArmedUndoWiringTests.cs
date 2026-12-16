@@ -163,8 +163,20 @@ public class ArmedUndoWiringTests
     [InlineData("ShaderUpgradePanel.cs", "public void Draw()", "ArmedButton(s.GearShadersUndoWorn", "view.Busy")]
     [InlineData("VariantRepointPanel.cs", "public void Draw()", "ArmedButton(s.GearVariantsUndoWorn", "view.Busy")]
     [InlineData("BodyRetargetPanel.cs", "private void DrawSaved(", "ArmedButton(ps.RetargetUndo", "saveTask != null")]
+    [InlineData("OldBiboSkinPanel.cs", "public void Draw()", "ArmedButton(s.OldBiboSkinUndoWorn", "view.Busy")]
     public void No_armed_site_sits_inside_a_disabled_on_its_own_blocked_condition(string file, string method, string call, string cond)
         => ArmedCallOutsideItsDisabled(Method(Gui(file), method), call, cond);
+
+    [Fact] // [AC-old-bibo-skin-7]
+    public void Old_bibo_skin_undo_for_what_I_am_wearing_is_armed()
+    {
+        var draw = Method(Gui("OldBiboSkinPanel.cs"), "public void Draw()");
+        Assert.Matches(@"ProteusStyle\.ArmedButton\(s\.OldBiboSkinUndoWorn, s\.OldBiboSkinUndoWornTip, blocked: view\.Busy,\s*blockedTip: s\.GearVariantsBusy\)\)\s*watcher\.UndoOldBiboSkinWorn\(\);", draw);
+        var scopes = DisabledScopes(draw, "view.Busy");
+        Assert.Single(scopes);
+        Assert.Contains("FixOldBiboSkinWornNow()", draw[scopes[0].Start..scopes[0].End]);
+        Assert.DoesNotContain("ImGui.Button(s.OldBiboSkinUndoWorn", draw);
+    }
 
     [Fact]
     [Trait("Plan", "AC-ctrl-click-undo-8")]

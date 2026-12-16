@@ -66,19 +66,24 @@ internal sealed class OldBiboSkinFileIo(UVRemapService uvRemap) : OldBiboSkinSta
     /// <summary>The maps never change while the plugin runs; a missing map is never memoised.</summary>
     public Stamp? MapStamp() => new Stamp(0, 0);
 
-    public IEnumerable<string> SizeFiles(string bodyModRoot, string race)
+    /// <summary>Every file the body mod redirects one of the race's smallclothes body paths to, in any option — a body
+    /// mod's sizes, whatever it names the files (Neolithe ships "GEN A Medium.mdl"). Never Proteus's own output, never a
+    /// path that leaves the mod.</summary>
+    public IEnumerable<string> SizeFiles(string bodyModRoot, string race) => BodySizeFiles(bodyModRoot, race);
+
+    internal static IEnumerable<string> BodySizeFiles(string bodyModRoot, string race)
     {
-        IEnumerable<string> files;
-        try
+        var bodies = new HashSet<string>(BodySlots.Select(s => $"chara/equipment/e0000/model/c{race}e0000_{s}.mdl"),
+                                         StringComparer.OrdinalIgnoreCase);
+        var own = SidecarDiscoveryService.SidecarSubdir + "/";
+        var files = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var r in PenumbraModMeta.TryReadAllRedirects(bodyModRoot) ?? [])
         {
-            files = Directory.EnumerateFiles(bodyModRoot, $"*{race}e0000_*.mdl", SearchOption.AllDirectories).ToList();
+            var rel = OldBiboSkinWriter.Rel(r.File);
+            if (!bodies.Contains(r.GamePath.Replace('\\', '/')) || rel.StartsWith(own, StringComparison.OrdinalIgnoreCase)) continue;
+            if (ModPath.TryResolve(bodyModRoot, rel, out var full)) files.Add(full);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        {
-            return [];
-        }
-        var own = Path.Combine(bodyModRoot, SidecarDiscoveryService.SidecarSubdir) + Path.DirectorySeparatorChar;
-        return files.Where(f => !f.StartsWith(own, StringComparison.OrdinalIgnoreCase)).Order(StringComparer.OrdinalIgnoreCase);
+        return files;
     }
 }
 
