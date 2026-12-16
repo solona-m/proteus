@@ -1,0 +1,54 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Proteus.Services;
+
+/// <summary>
+/// The Bindings tab's row actions and the popup's Bind, checked against <see cref="GearBindingPlanner.Gate"/> before the
+/// engine is touched (D10, D30). Free of Dalamud so the rules can be tested.
+/// </summary>
+public static class GearBindingActions
+{
+    /// <summary>Apply: only while gear bindings are on and the piece is worn.</summary>
+    public static bool ApplyNow(GearBindingEngine engine, bool featureOn, bool worn, GearKey key)
+        => GearBindingPlanner.Gate(featureOn, worn) == RowGate.Allowed && engine.ApplyNow(key);
+
+    /// <summary>
+    /// Update: save the ticked mods' current state into the binding, only while on and worn. A ticked mod that can't be
+    /// captured now (not installed) keeps its old record.
+    /// </summary>
+    public static bool Update(GearBindingEngine engine, bool featureOn, bool worn, GearKey key,
+        Func<string, ProteusModBinding?> capture, DateTime nowUtc)
+    {
+        if (GearBindingPlanner.Gate(featureOn, worn) != RowGate.Allowed) return false;
+        if (engine.Store.Find(key) is not { } old) return false;
+        return engine.Recapture(key, Recaptured(old, capture, nowUtc));
+    }
+
+    /// <summary>The same binding with each ticked mod captured again.</summary>
+    public static GearBinding Recaptured(GearBinding old, Func<string, ProteusModBinding?> capture, DateTime nowUtc) => new()
+    {
+        Slot = old.Slot, ItemId = old.ItemId, ItemName = old.ItemName, ModelSet = old.ModelSet,
+        SwitchOffOthers = old.SwitchOffOthers, Session = old.Session, CapturedUtc = nowUtc,
+        Mods = old.Mods.Select(m => capture(m.ModDirectory) ?? m).ToList(),
+    };
+
+    /// <summary>
+    /// Bind or replace (the popup, the harness): while off only the store changes; while on a worn piece with an active
+    /// application is recaptured, and one without applies at its next equip or Apply.
+    /// </summary>
+    public static void Bind(GearBindingEngine engine, bool featureOn, GearBinding binding)
+    {
+        if (featureOn) engine.Recapture(binding.Key, binding);
+        else engine.ReplaceStored(binding);
+    }
+
+    /// <summary>A new binding for the popup's ticks.</summary>
+    public static GearBinding NewBinding(GearKey key, string? itemName, int? modelSet, bool switchOffOthers,
+        IEnumerable<ProteusModBinding> mods, DateTime nowUtc) => new()
+    {
+        Slot = key.Slot, ItemId = key.ItemId, ItemName = itemName, ModelSet = modelSet,
+        SwitchOffOthers = switchOffOthers, CapturedUtc = nowUtc, Mods = mods.ToList(),
+    };
+}

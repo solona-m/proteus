@@ -7,7 +7,7 @@ using Penumbra.Api.Enums;
 
 namespace Proteus.Services;
 
-// â”€â”€ The engine's view of the outside world â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── The engine's view of the outside world ─────────────────────────────────────
 
 /// <summary>
 /// The harness's hook around a gear write (D23): <see cref="Before"/> records the mod's Before value first and may refuse
@@ -18,7 +18,7 @@ public interface IGearWriteObserver
     /// <summary>The harness has something recorded, so gear writes are recorded too.</summary>
     bool Recording { get; }
 
-    /// <summary>Null to go ahead, or why the write must not be made (<c>record-failed</c>, â€¦).</summary>
+    /// <summary>Null to go ahead, or why the write must not be made (<c>record-failed</c>, …).</summary>
     string? Before(Guid collection, string mod);
 
     void After(Guid collection, string mod);
@@ -103,7 +103,7 @@ public sealed record ReleaseReport(bool NeedsPenumbra, IReadOnlyList<GearRelease
 
 /// <summary>
 /// Applies and puts back gear bindings (D29). One ledger entry per mod a binding wrote records the mod's original value,
-/// what was written and who owns it; only the owner leaving writes the mod back â€” to the next worn claimant's value, or to
+/// what was written and who owns it; only the owner leaving writes the mod back — to the next worn claimant's value, or to
 /// the original. A binding's captured colours, layer settings and stack order ride on the compositor's gear layer.
 /// Framework thread only.
 /// </summary>
@@ -120,7 +120,7 @@ public sealed class GearBindingEngine
     private Dictionary<string, GearKey> bagOwner = new(StringComparer.OrdinalIgnoreCase);
     private long counter;
 
-    // â”€â”€ Harness state (D24) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── Harness state (D24) ────────────────────────────────────────────────────
 
     // The bag owners are not part of it: they say what is published now, and SyncBag republishes only what differs.
     private sealed record EngineSnapshot(List<GearApplication> Active, Dictionary<string, LedgerEntry> Ledger);
@@ -143,7 +143,7 @@ public sealed class GearBindingEngine
         this.storeChanged = storeChanged;
     }
 
-    // â”€â”€ Reading â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── Reading ─────────────────────────────────────────────────────────────────
 
     public GearBindingStore Store => store;
     public OverlayOverrideBag Bag => bag;
@@ -163,7 +163,7 @@ public sealed class GearBindingEngine
 
     public bool Drives(string mod) => bagOwner.ContainsKey(mod) && bag.Governs(mod);
 
-    // â”€â”€ A mutation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── A mutation ──────────────────────────────────────────────────────────────
 
     private sealed class Mutation
     {
@@ -196,7 +196,7 @@ public sealed class GearBindingEngine
         return true;
     }
 
-    /// <summary>The live cache's value of a mod (absent â†’ Unset); a stale one is re-read, and null if that fails.</summary>
+    /// <summary>The live cache's value of a mod (absent → Unset); a stale one is re-read, and null if that fails.</summary>
     private ModSettingState? LiveOf(Mutation mu, string mod)
     {
         if (mu.Stale.Remove(mod))
@@ -226,7 +226,7 @@ public sealed class GearBindingEngine
         log.Debug("[Proteus] gear-binding: harness snapshot taken ({0} piece(s), {1} record(s))", active.Count, ledger.Count);
     }
 
-    // â”€â”€ Writing one mod â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── Writing one mod ─────────────────────────────────────────────────────────
 
     private GearWriteOutcome Write(Mutation mu, string mod, IReadOnlyList<Func<PenumbraApiEc>> writes)
     {
@@ -414,7 +414,7 @@ public sealed class GearBindingEngine
         return outcome;
     }
 
-    // â”€â”€ Departures â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── Departures ──────────────────────────────────────────────────────────────
 
     /// <summary>
     /// Every entry whose owner left or no longer claims its mod: skipped (other collection), left (the player changed
@@ -502,7 +502,7 @@ public sealed class GearBindingEngine
         }
     }
 
-    // â”€â”€ The bag â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── The bag ─────────────────────────────────────────────────────────────────
 
     /// <summary>
     /// Publish each mod's bag owner's captured overrides only when its owner changed, or when it is in
@@ -548,7 +548,7 @@ public sealed class GearBindingEngine
     private static T Clone<T>(T value) where T : new()
         => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value)) ?? new T();
 
-    // â”€â”€ Priorities â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── Priorities ──────────────────────────────────────────────────────────────
 
     /// <summary>Read the priorities back and log them per piece (D12); a stuck one is recorded at its real value.</summary>
     private void VerifyPriorities(Mutation mu)
@@ -562,9 +562,9 @@ public sealed class GearBindingEngine
         {
             var (notes, stuck) = PriorityWriteCheck.Verify(map, group.Select(g => g.Write).ToList());
             log.Information("[Proteus] gear-binding: applied {0}{1}", Describe(group.Key),
-                notes.Count > 0 ? $" â€” priorities set: {string.Join(", ", notes)}" : "");
+                notes.Count > 0 ? $" — priorities set: {string.Join(", ", notes)}" : "");
             if (stuck.Count > 0)
-                log.Warning("[Proteus] gear-binding: Penumbra accepted {0} priority change(s) but still reports the old value â€” " +
+                log.Warning("[Proteus] gear-binding: Penumbra accepted {0} priority change(s) but still reports the old value — " +
                             "the collection in use may be a temporary one that cannot be written to: {1}",
                     stuck.Count, string.Join(", ", stuck));
         }
@@ -578,7 +578,7 @@ public sealed class GearBindingEngine
         }
     }
 
-    // â”€â”€ Operations â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── Operations ──────────────────────────────────────────────────────────────
 
     private Dictionary<string, ClaimKind> ClaimsFor(GearBinding b, IReadOnlyList<string> proteusMods)
     {
@@ -702,7 +702,14 @@ public sealed class GearBindingEngine
 
         using var suppress = port.SuppressModSettingEvents();
         var mu = Begin();
-        if (!Load(mu)) return false;
+        if (!Load(mu))
+        {
+            // The binding is still saved; the worn piece keeps its old application until its next equip or Apply.
+            ReplaceStored(newBinding);
+            log.Warning("[Proteus] gear-binding: Penumbra isn't answering; {0}'s binding is saved and takes effect at its next equip",
+                Describe(key));
+            return false;
+        }
         var proteus = port.ProteusMods() ?? [];
         mu.Decision.Outcome = "applied";
         mu.Decision.Slots.Add(key.Slot);
@@ -852,7 +859,7 @@ public sealed class GearBindingEngine
         return keys;
     }
 
-    // â”€â”€ Harness â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── Harness ─────────────────────────────────────────────────────────────────
 
     public void ClearHarnessState(string reason)
     {
@@ -954,7 +961,7 @@ public sealed class GearBindingEngine
         return new ReleaseReport(false, released);
     }
 
-    // â”€â”€ Checks â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ── Checks ──────────────────────────────────────────────────────────────────
 
     /// <summary>Invariant (L) part 1, for tests and debug builds: every entry's owner is active and claims the mod.</summary>
     public List<string> InvariantViolations()
