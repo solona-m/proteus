@@ -32,7 +32,7 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
         ("POST", "/actions/boot-rearm"), ("POST", "/actions/sidecar-edit"), ("GET", "/sidecar"), ("POST", "/actions/auto-refit"),
         ("POST", "/actions/output-lock"), ("POST", "/actions/shell-fault"), ("POST", "/actions/auto-redraw"),
         ("POST", "/actions/emote"), ("POST", "/actions/camera"), ("POST", "/actions/posedump"), ("POST", "/actions/install-mod"),
-        ("POST", "/actions/old-bibo-skin"),
+        ("POST", "/actions/old-bibo-skin"), ("GET", "/bindings/gear"), ("POST", "/actions/gear-binding"),
     ];
 
     private IHarnessGame Game => jobs.Game;
@@ -77,6 +77,8 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
                 "/bindings" => await BindingsView(request),
                 "/actions/glamourer-apply" => await GlamourerApply(request),
                 "/actions/binding-edit" => await BindingEdit(request),
+                "/bindings/gear" => await GearBindingsView(request),
+                "/actions/gear-binding" => await GearBindingAction(request),
                 "/matcaps" => await MatcapsView(request),
                 "/actions/matcap-image" => await MatcapImageAction(request),
                 "/actions/matcap" => await MatcapAction(request),

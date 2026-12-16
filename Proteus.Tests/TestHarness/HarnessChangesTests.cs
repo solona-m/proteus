@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using NSubstitute;
 using Proteus.Interop;
 using Proteus.Services;
 using Proteus.TestHarness;
@@ -433,5 +434,168 @@ public class HarnessChangesTests : IDisposable
         int sets = Game.GearSets.Count;
         Assert.Equal(new UndoEntry("Body", "failed", "glamourer-unavailable"), Assert.Single(PutBack().Gear));
         Assert.Equal(sets, Game.GearSets.Count);
+    }
+
+    // ── gear bindings: the quiesce and the release (D16, D28, D31) ─────────
+
+    private int Warnings(string fragment)
+        => fx.Log.ReceivedCalls().Count(c => c.GetMethodInfo().Name == "Warning"
+                                             && c.GetArguments().OfType<string>().Any(s => s.Contains(fragment)));
+
+    /// <summary>A permanent write the gear-binding observer wrapped, with something else recorded first.</summary>
+    private void GearWrite(string mod, PermanentSetting now, bool mark = true)
+    {
+        var obs = new HarnessGearWriteObserver(C);
+        fx.Dispatcher.Run(() =>
+        {
+            Assert.Null(obs.Before(Coll, mod));
+            Game.Permanent[mod] = now;
+            if (mark) obs.After(Coll, mod);
+            else C.Bindings.NoteExternalPermanent(Coll, mod, PermanentSetting.Inherits);
+        });
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-gear-bindings-51")]
+    [Trait("Plan", "AC-gear-bindings-10")]
+    public void Put_back_releases_gear_in_finally_when_a_step_throws()
+    {
+        Equip("Body", 500);
+        GearWrite("M", new PermanentSetting(true, 5));
+        Game.SweepAnswer = (_, _) => "Success";
+        Game.RequestRedrawThrows = true;
+        Assert.Throws<InvalidOperationException>(PutBack);
+        Assert.Equal(1, Game.GearQuiesces);
+        Assert.Equal([false], Game.GearReleases);
+        Assert.False(Game.GearHeldValue);
+        Assert.True(C.Bindings.HasSession);
+        Assert.Equal(1, Warnings("stopped part-way"));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-gear-bindings-51")]
+    [Trait("Plan", "EDGE-gear-bindings-32")]
+    public void Put_back_with_throwing_quiesce_releases_and_answers_zero_counts()
+    {
+        Equip("Body", 500);
+        Game.QuiesceThrows = QuiesceThrow.BeforeHeld;
+        var r = PutBack();
+        Assert.Equal(1, Warnings("quiesce failed"));
+        Assert.Equal([true], Game.GearReleases);
+        Assert.Equal(new GearBindingPutBack("none", 0, 0, 0, false, true, "armed"), r.GearBinding);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Plan", "EDGE-gear-bindings-51")]
+    [Trait("Plan", "EDGE-gear-bindings-32")]
+    [Trait("Plan", "AC-gear-bindings-10")]
+    public void Put_back_with_quiesce_throwing_after_held_answers_unknown_counts(bool heldThrows)
+    {
+        Equip("Body", 500);
+        if (heldThrows) { Game.QuiesceThrows = QuiesceThrow.BeforeHeld; Game.HeldThrows = true; }
+        else Game.QuiesceThrows = QuiesceThrow.AfterHeld;
+        var r = PutBack();
+        Assert.Equal(1, Warnings("quiesce failed"));
+        Assert.Single(Game.GearReleases);
+        Assert.False(Game.GearHeldValue);
+        Assert.Equal(new GearBindingPutBack(null, null, null, null, null, true, "armed"), r.GearBinding);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-gear-bindings-51")]
+    public void Put_back_completed_releases_with_true()
+    {
+        Equip("Body", 500);
+        var r = PutBack();
+        Assert.Equal(1, Game.GearQuiesces);
+        Assert.Equal([true], Game.GearReleases);
+        Assert.Equal("armed", r.GearBinding.Release);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-gear-bindings-51")]
+    public void Put_back_with_only_harness_state_quiesces_and_releases()
+    {
+        Game.GearHarnessStateValue = true;
+        Assert.True(C.Empty);
+        var r = PutBack();
+        Assert.Equal(1, Game.GearQuiesces);
+        Assert.Equal([true], Game.GearReleases);
+        Assert.True(r.GearBinding.Quiesced);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-gear-bindings-51")]
+    [Trait("Plan", "EDGE-gear-bindings-32")]
+    public void Put_back_with_nothing_recorded_and_no_harness_state_neither_quiesces_nor_releases()
+    {
+        var r = PutBack();
+        Assert.Equal(0, Game.GearQuiesces);
+        Assert.Empty(Game.GearReleases);
+        Assert.Equal(GearBindingPutBack.None, r.GearBinding);
+        Assert.Equal(("none", false), (r.GearBinding.Release, r.GearBinding.Quiesced));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-gear-bindings-66")]
+    public void Put_back_with_gear_write_still_recorded_releases_with_false()
+    {
+        // A gear-marked entry whose restore fails.
+        Equip("Body", 500);
+        GearWrite("M", new PermanentSetting(true, 5));
+        Game.PermanentWriteAnswer = "failed-x";
+        var r = PutBack();
+        Assert.Equal("failed", Assert.Single(r.Binding!.Permanent).Result);
+        Assert.Equal([false], Game.GearReleases);
+        Assert.Equal("owed", r.GearBinding.Release);
+        Assert.Equal(1, Warnings("waits for the next put-back"));
+        Game.PermanentWriteAnswer = null;
+        Assert.Equal("armed", PutBack().GearBinding.Release);
+        Assert.Equal([false, true], Game.GearReleases);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-gear-bindings-66")]
+    public void Put_back_with_only_a_failing_non_gear_entry_releases_with_true()
+    {
+        Equip("Body", 500);
+        GearWrite("Other", new PermanentSetting(true, 5), mark: false);
+        Game.PermanentWriteAnswer = "failed-x";
+        var r = PutBack();
+        Assert.Equal("failed", Assert.Single(r.Binding!.Permanent).Result);
+        Assert.Equal([true], Game.GearReleases);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-gear-bindings-66")]
+    public void Put_back_skipping_a_half_recorded_session_with_a_gear_write_releases_with_false()
+    {
+        Equip("Body", 500);
+        GearWrite("M", new PermanentSetting(true, 5));
+        var r = fx.Dispatcher.Run(() => C.PutBack(skipHalfRecordedBinding: true));
+        Assert.Equal("skipped-settling", r.Binding!.Glamourer);
+        Assert.Equal([false], Game.GearReleases);
+        Assert.Equal("owed", r.GearBinding.Release);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-gear-bindings-66")]
+    public void Put_back_abandoning_a_changed_look_drops_gear_writes_and_releases_with_true()
+    {
+        var design = Guid.Parse("dddddddd-0000-0000-0000-000000000003");
+        Game.DesignNames[design] = "Look";
+        Game.ApplyEffects[design] = () => Game.GlamourerNow = FakeGame.GlamState(("Body", 100), ("Legs", 555));
+        var (error, pending) = fx.Dispatcher.Run(() => C.Bindings.BeginApply(design, false, C.EquipsRecorded));
+        Assert.Null(error);
+        fx.Dispatcher.Run(() => C.Bindings.FinishApply(pending!, settled: true));
+        GearWrite("M", new PermanentSetting(true, 5));
+        Game.GlamourerNow = FakeGame.GlamState(("Body", 100), ("Legs", 777));   // the look changed since
+        var r = PutBack();
+        Assert.Equal("changed", r.Binding!.Glamourer);
+        Assert.False(C.Bindings.GearWritesRecorded);
+        Assert.Equal([true], Game.GearReleases);
+        Assert.Equal("armed", r.GearBinding.Release);
     }
 }

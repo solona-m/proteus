@@ -314,7 +314,14 @@ internal sealed partial class FakeGame : IHarnessGame
         return mine.Count > 0 ? "Success" : "NothingChanged";
     }
 
-    public void RequestRedraw() { Fw(nameof(RequestRedraw)); Interlocked.Increment(ref RedrawRequests); }
+    /// <summary>The next redraw request throws (a put-back step failing part-way); one-shot.</summary>
+    public bool RequestRedrawThrows { get; set; }
+    public void RequestRedraw()
+    {
+        Fw(nameof(RequestRedraw));
+        if (RequestRedrawThrows) { RequestRedrawThrows = false; throw new InvalidOperationException("redraw failed"); }
+        Interlocked.Increment(ref RedrawRequests);
+    }
 
     /// <summary>The scripted Studio; set to null for a build with none.</summary>
     public FakeStudio? FakeStudio { get; set; }

@@ -17,6 +17,7 @@ public class HarnessTimingCollectionTests
     private static readonly Type[] Expected =
     [
         typeof(DispatchTicketTests), typeof(HarnessAutoRefitNowTests), typeof(HarnessAutoRefitUndoTests), typeof(HarnessBindingsHttpTests), typeof(HarnessBindingsTests), typeof(HarnessCarrierOffTests), typeof(HarnessChangesHttpTests), typeof(HarnessChangesTests), typeof(HarnessEquipNothingTests), typeof(HarnessFreezeOverrideTests),
+        typeof(HarnessGearBindingsHttpTests), typeof(HarnessGearBindingsTests),
         typeof(HarnessHairPortTests), typeof(HarnessHostTests), typeof(HarnessInstallModTests), typeof(HarnessJobsTests), typeof(HarnessMatcapTests), typeof(HarnessMoveFaultTests), typeof(HarnessOldBiboSkinTests), typeof(HarnessOptionHoldTests), typeof(HarnessOutputRoutesTests), typeof(HarnessPickProbeTests), typeof(HarnessPoseRoutesTests), typeof(HarnessQaRoutesTests), typeof(HarnessRouterTests),
         typeof(HarnessServerTests), typeof(HarnessShellMatcapTests), typeof(HarnessStudioAccessoryTests), typeof(HarnessStudioPartsTests), typeof(HarnessStudioRouteTests), typeof(OffThreadTests),
     ];
@@ -24,6 +25,7 @@ public class HarnessTimingCollectionTests
     [Fact]
     [Trait("Plan", "AC-issue-sweep-a-4")]
     [Trait("Plan", "EDGE-issue-sweep-a-13")]
+    [Trait("Plan", "AC-gear-bindings-10")]
     public void Every_class_with_live_harness_timing_runs_alone()
     {
         // By the attribute's constructor argument: CollectionAttribute keeps no Name property in xunit v2.

@@ -348,12 +348,13 @@ public partial class CompositorService
             byMaterial = new Dictionary<string, List<(OverlayEntry Entry, ResolvedOverlay Overlay)>>(
                 StringComparer.OrdinalIgnoreCase);
 
-            // Snapshot the volatile overrides for this run, with any pinned preset laid over the design binding per mod.
-            colorOverride = MergeByMod(compositor._presetColorOverride, compositor._colorOverride);
-            gearOverride = MergeByMod(compositor._presetGearOverride,  compositor._gearOverride);
+            // Snapshot the volatile overrides for this run, per mod: a pinned preset over a worn piece's gear binding
+            // over the design binding.
+            colorOverride = MergeLayers(compositor._presetColorOverride, compositor._gearBindingColorOverride, compositor._colorOverride);
+            gearOverride = MergeLayers(compositor._presetGearOverride, compositor._gearBindingGearOverride, compositor._gearOverride);
 
-            // Mod-wide stack position of an overlay (0 = top), from the design binding's stack override, else the global config order.
-            stackOverride = MergeByMod(compositor._presetStackOverride, compositor._stackOverride);
+            // Mod-wide stack position of an overlay (0 = top), from the layers' stack override, else the global config order.
+            stackOverride = MergeLayers(compositor._presetStackOverride, compositor._gearBindingStackOverride, compositor._stackOverride);
 
             // Gear overlays don't composite into a skin material — each becomes its own second-skin
             // shell with its own material and shader. Collect them separately.

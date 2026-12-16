@@ -137,7 +137,9 @@ internal sealed partial class FakeGame
     public IReadOnlyDictionary<string, PermanentSetting>? PermanentSettings(Guid collection)
     {
         Fw(nameof(PermanentSettings));
-        return PermanentReadable ? new Dictionary<string, PermanentSetting>(Permanent, StringComparer.OrdinalIgnoreCase) : null;
+        if (!PermanentReadable) return null;
+        if (PermanentSource != null) return PermanentSource();
+        return new Dictionary<string, PermanentSetting>(Permanent, StringComparer.OrdinalIgnoreCase);
     }
 
     public string? WritePermanent(Guid collection, string modDir, PermanentSetting setting)
@@ -145,6 +147,7 @@ internal sealed partial class FakeGame
         Fw(nameof(WritePermanent));
         if (PermanentWriteAnswer != null) return PermanentWriteAnswer;
         PermanentWrites.Add((modDir, setting));
+        if (PermanentSink != null) return PermanentSink(modDir, setting);
         Permanent[modDir] = setting;
         return null;
     }

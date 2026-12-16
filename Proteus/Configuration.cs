@@ -194,6 +194,13 @@ public class Configuration : IPluginConfiguration
     public bool DesignBindingEnabled { get; set; } = true;
 
     /// <summary>
+    /// When true, putting on a bound gear piece applies the Proteus mods saved with it, and taking it off puts them back
+    /// (<c>GearBindingService</c>). Off by default; a new field, so older configs load it off with no migration.
+    /// Independent of <see cref="DesignBindingEnabled"/>; a bound design always wins.
+    /// </summary>
+    public bool GearBindingEnabled { get; set; } = false;
+
+    /// <summary>
     /// Also treat Glamourer's automation applies (gearset / job change) as design applications, inferred as in
     /// <c>DesignBindingService.IsInferredAutomationApply</c>. Restore-only. Requires <see cref="DesignBindingEnabled"/>.
     /// </summary>

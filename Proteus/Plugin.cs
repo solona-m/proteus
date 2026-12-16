@@ -35,7 +35,7 @@ public sealed class Plugin : IDalamudPlugin
 #endif
 
     /// <summary>Hand-maintained; bump it for in-game testing. <see cref="BuildStamp"/> is the one that can't go stale.</summary>
-    public const int BuildNumber = 1550;
+    public const int BuildNumber = 1551;
 
     /// <summary>
     /// Which set of release notes is current. Raise it when a release has something new to say: the window
@@ -71,6 +71,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly DesignBindingService designBindings;
     private readonly GlamourerDesignWatcher designWatcher;
     private readonly PresetService presets;
+    private readonly GearBindingService gearBindings;
     private readonly OverlayEditRouter editRouter;
     private readonly WindowSystem windowSystem;
     private readonly StatusWindow statusWindow;
@@ -184,7 +185,10 @@ public sealed class Plugin : IDalamudPlugin
         // After the bindings, which presets capture through (CaptureMod); the reverse link is an event to avoid a construction cycle.
         presets = new PresetService(penumbra, discovery, compositor, designBindings, pluginInterface, log);
         designBindings.PresetsSuperseded += presets.ClearAllApplied;
-        editRouter = new OverlayEditRouter(presets, designBindings);
+        // After the presets, which a gear binding's write unpins; a bound design's takeover stands it down (an event).
+        gearBindings = new GearBindingService(penumbra, glamourer, discovery, compositor, designBindings, presets, config,
+                                              pluginInterface, framework, log);
+        editRouter = new OverlayEditRouter(presets, designBindings, gearBindings);
 
         // Proteus's public IPC (docs/contrib-clean-room-spec.md §2, §3).
         ipcProvider = new IpcProvider(pluginInterface, compositor, discovery, config, log);
@@ -299,10 +303,10 @@ public sealed class Plugin : IDalamudPlugin
         };
 
         // A mod renamed in Penumbra: every owner of per-mod state follows it, in one fixed order.
-        modMoves = new ModMoveService(penumbra, config, presets, designBindings, compositor, hatCompat, hairPort,
+        modMoves = new ModMoveService(penumbra, config, presets, designBindings, gearBindings, compositor, hatCompat, hairPort,
                                       autoRefit, log);
 
-        statusWindow = new StatusWindow(compositor, discovery, penumbra, config, designBindings,
+        statusWindow = new StatusWindow(compositor, discovery, penumbra, config, designBindings, gearBindings,
             presets, editRouter, uvMapDl, uvRemap,
             modCreation, onionImport, contentImport, luminisImport, emissiveImport, eyeImport, modExport,
             textureLoader, partsPanel, hatCompat, hairPort, autoRefit, shaderUpgrade, variantRepoint, modMoves,
@@ -323,6 +327,7 @@ public sealed class Plugin : IDalamudPlugin
                                                path => textureLoader.LoadRawFile(null, path),
                                                dir => partsPanel.NoteModelsChanged(dir), log,
                                                pluginInterface, designBindings, editRouter, presets, discovery,
+                                               gearBindings,
                                                partsPanel.AsHarnessStudio(statusWindow.OpenToStudio,
                                                                         () => statusWindow.IsOpen,
                                                                         () => statusWindow.IsOpen = false),
@@ -683,6 +688,7 @@ public sealed class Plugin : IDalamudPlugin
         ipcProvider.Dispose();
         designWatcher.Dispose();
         modMoves.Dispose();   // before every service it calls
+        gearBindings.Dispose();   // before the services it subscribes to
         designBindings.PresetsSuperseded -= presets.ClearAllApplied;
         presets.Dispose();
         designBindings.Dispose();

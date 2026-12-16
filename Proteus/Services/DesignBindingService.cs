@@ -88,7 +88,7 @@ public partial class DesignBindingService : IDisposable
 
     // Widest gap (ms) between the foreign Reapply and the Gearset finalization for the pair to read as one
     // automation apply. See IsInferredAutomationApply.
-    private const int AutomationPairWindowMs = 2000;
+    internal const int AutomationPairWindowMs = 2000;
 
     // How long (ms) we keep expecting the Gearset that our own redraw causes. A one-shot expectation, not a
     // blackout; see CompositorService.ConsumeOwnRedrawEcho.
@@ -114,7 +114,8 @@ public partial class DesignBindingService : IDisposable
     private readonly OverlayOverrideBag overrides;
 
     /// <summary>
-    /// Raised when a design takes over the look, so pinned per-mod presets drop (saved presets are untouched).
+    /// Raised when a design takes over the look, so pinned per-mod presets drop (saved presets are untouched) and gear
+    /// bindings stand down (<c>GearBindingService</c>: their overrides and put-back records are forgotten, nothing written).
     /// An event rather than a call because PresetService already depends on this service.
     /// </summary>
     public event Action? PresetsSuperseded;
@@ -611,7 +612,7 @@ public partial class DesignBindingService : IDisposable
     private static HashSet<string> UnboundContentMods(DesignBinding b, IReadOnlyList<OverlayEntry> discovered, bool stripImported)
         => UnboundContentMods(b.Mods.Select(m => m.ModDirectory).ToHashSet(StringComparer.OrdinalIgnoreCase), discovered, stripImported);
 
-    private static HashSet<string> UnboundContentMods(HashSet<string> bound, IReadOnlyList<OverlayEntry> discovered, bool stripImported)
+    internal static HashSet<string> UnboundContentMods(HashSet<string> bound, IReadOnlyList<OverlayEntry> discovered, bool stripImported)
     {
         var held  = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -717,8 +718,8 @@ public partial class DesignBindingService : IDisposable
                 held.Count, string.Join(", ", held));
 
         // Every priority Proteus writes is named in the log with its value: "what set this mod to N?" has to be
-        // answerable from dalamud.log alone, and a restore is one of only two paths that writes one to a mod
-        // that is not our own. Collected rather than logged per mod, so a big binding stays one line, and read
+        // answerable from dalamud.log alone, and a restore is one of the paths that writes one to a mod that is not
+        // our own (the character restore and gear bindings are the others). Collected rather than logged per mod, so a big binding stays one line, and read
         // back before it is printed — see VerifyPriorityWrites.
         var priorityWrites = new List<PriorityWrite>();
 
@@ -996,21 +997,13 @@ public partial class DesignBindingService : IDisposable
     // What each held mod is held as, with its recorded (un-raised) priority; a save reads this back. Framework thread only.
     private readonly Dictionary<string, PenumbraModSetting> heldTemporary = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>One priority write Penumbra accepted, pending the read-back in <see cref="VerifyPriorityWrites"/>.</summary>
-    private readonly record struct PriorityWrite(string ModDirectory, int Priority, bool Already);
-
     /// <summary>
-    /// Whether Penumbra accepted one priority write. A refusal (<c>ModMissing</c> for a mod uninstalled since
-    /// the plan was built, say) is logged here and reported as not accepted.
+    /// Whether Penumbra accepted one priority write (<see cref="PriorityWriteCheck.Accepted"/>). A refusal
+    /// (<c>ModMissing</c> for a mod uninstalled since the plan was built, say) is logged here and reported as not accepted.
     /// </summary>
-    /// <remarks>
-    /// Accepted is NOT set: Penumbra answers <c>Success</c> for a write into a collection it cannot persist and
-    /// keeps the old value. Only <see cref="VerifyPriorityWrites"/> can tell the difference.
-    /// </remarks>
     private bool PriorityAccepted(string modDir, int priority, PenumbraApiEc ec, out bool already)
     {
-        already = ec == PenumbraApiEc.NothingChanged;
-        if (ec is PenumbraApiEc.Success or PenumbraApiEc.NothingChanged) return true;
+        if (PriorityWriteCheck.Accepted(ec, out already)) return true;
 
         log.Warning("[Proteus] design-restore: Penumbra would not set {0} to priority {1} ({2}).",
             modDir, priority, ec);
@@ -1018,41 +1011,17 @@ public partial class DesignBindingService : IDisposable
     }
 
     /// <summary>
-    /// Read Penumbra back and report only the priorities that actually stuck, as the restore summary prints them.
+    /// Read Penumbra back and report only the priorities that actually stuck, as the restore summary prints them
+    /// (<see cref="PriorityWriteCheck.Verify"/>; <c>CompositorService.TryRaisePriorityAbove</c> reads back for the same
+    /// reason). One bulk read covers the whole restore.
     /// </summary>
-    /// <remarks>
-    /// The return code cannot answer this. Penumbra accepts a write into a temporary collection — one Mare made,
-    /// say — and goes on reporting the old value; <c>CompositorService.TryRaisePriorityAbove</c> reads back for
-    /// exactly this reason. Without the read-back a summary line naming a mod and a number is worse than the bare
-    /// count it replaced, because it carries authority it has not earned. One bulk read covers the whole restore.
-    /// </remarks>
     private List<string> VerifyPriorityWrites(Guid collId, List<PriorityWrite> accepted)
     {
         if (accepted.Count == 0) return [];
 
         var live = penumbra.GetCollectionModSettings(collId, ignoreTemporary: true);
-        var notes = new List<string>(accepted.Count);
-        var stuck = new List<string>();
-
-        foreach (var (dir, priority, already) in accepted)
-        {
-            // Settings unreadable as a whole: say the write is unverified rather than vouch for it or drop it.
-            if (live == null) { notes.Add($"{dir}={priority} (unverified)"); continue; }
-
-            // Absent from the read means the mod has no settings at all, so the write cannot have landed.
-            var found = live.TryGetValue(dir, out var s);
-            if (!found || s.Priority != priority)
-            {
-                stuck.Add(found ? $"{dir}={s.Priority}, wanted {priority}"
-                                : $"{dir}=(no settings), wanted {priority}");
-                continue;
-            }
-
-            // Marked, not hidden: the mod IS at that value and Proteus asserted it, so it belongs in the answer
-            // to "what set this to N?" — but Proteus did not move it, and conflating the two misdirects whoever
-            // is reading the log.
-            notes.Add(already ? $"{dir}={priority} (already)" : $"{dir}={priority}");
-        }
+        var (notes, stuck) = PriorityWriteCheck.Verify(
+            live?.ToDictionary(kv => kv.Key, kv => kv.Value.Priority, StringComparer.OrdinalIgnoreCase), accepted);
 
         if (stuck.Count > 0)
             log.Warning("[Proteus] design-restore: Penumbra accepted {0} priority change(s) but still reports the "
@@ -1300,9 +1269,9 @@ public partial class DesignBindingService : IDisposable
 
         RestorePlan? plan = null;
         var held = 0;
-        // Both feed the summary below. A character restore is the only path that writes a priority to a mod that
-        // is not Proteus's own, permanently via SetPriority or temporarily via a hold, so both are named with
-        // their values: the count alone cannot answer "what set this mod to N?". The permanent ones are read
+        // Both feed the summary below. A character restore writes priorities to mods that are not Proteus's own
+        // (as do gear bindings, PriorityWriteCheck), permanently via SetPriority or temporarily via a hold, so both
+        // are named with their values: the count alone cannot answer "what set this mod to N?". The permanent ones are read
         // back before they are printed (VerifyPriorityWrites), so the log never claims one that did not land.
         var priorityWrites = new List<PriorityWrite>();
         var heldPriorities = new List<string>();

@@ -314,6 +314,52 @@ internal interface IHarnessGame
     /// <see cref="PermanentSetting.Own"/> is false. Null on Success, else Penumbra's answer by name. Framework thread.</summary>
     string? WritePermanent(Guid collection, string modDir, PermanentSetting setting);
 
+    // ── gear bindings (HarnessBindings, HarnessChanges; D16) ────────────────
+
+    /// <summary><c>GET /bindings/gear</c>: names only with <paramref name="names"/>, through <paramref name="scrub"/>.
+    /// Framework thread.</summary>
+    object GearBindingView(bool names, Func<string, string> scrub);
+
+    /// <summary>Set the session toggle override; answers the effective value before. Framework thread.</summary>
+    bool GearBindingSet(bool enabled);
+
+    /// <summary>The session toggle override, or null. Framework thread.</summary>
+    bool? GearBindingOverride { get; }
+
+    /// <summary>How many session-only bindings the store holds. Framework thread.</summary>
+    int GearBindingSessionCount { get; }
+
+    /// <summary>Whether a harness equip records first: gear bindings on and any binding saved or bound. Framework thread.</summary>
+    bool GearBindingRecordsEquips { get; }
+
+    /// <summary>A session-only binding of <paramref name="item"/> in <paramref name="slot"/>, each mod captured from live.
+    /// Framework thread.</summary>
+    GearHarnessResult GearBindingBind(string slot, ulong item, IReadOnlyList<string> mods, bool switchOffOthers);
+
+    /// <summary>Drop the slot's session binding (the worn item's when it has one). Framework thread.</summary>
+    GearHarnessResult GearBindingUnbind(string slot, ulong? wornItem);
+
+    /// <summary>A gear-binding settle is due. Framework thread.</summary>
+    bool GearBindingPending { get; }
+
+    /// <summary>A gear-binding harness snapshot exists or release work is owed (D24). Framework thread.</summary>
+    bool GearBindingHarnessState { get; }
+
+    /// <summary>The gear-binding settle is held by a put-back (D28). Framework thread.</summary>
+    bool GearBindingHeld { get; }
+
+    /// <summary>Put-back's first step: hold, drop the session's gear state, roll back (D16). Framework thread.</summary>
+    GearQuiesceReport GearBindingQuiesce();
+
+    /// <summary>Put-back's last step: release the hold, with the release work only when <paramref name="putBackCompleted"/>.</summary>
+    void GearBindingRelease(bool putBackCompleted);
+
+    /// <summary>The harness is stopping: end the gear-binding harness state (EDGE-64).</summary>
+    void GearBindingEndHarness();
+
+    /// <summary>The observer gear-binding writes report to (D23); null to remove it.</summary>
+    IGearWriteObserver? GearWriteObserver { set; }
+
     /// <summary>Whether the compositor is idle. Framework thread.</summary>
     bool CompositorIdle();
 
@@ -484,4 +530,5 @@ internal sealed record PermanentSetting(bool Enabled, int Priority, IReadOnlyDic
 }
 
 /// <summary>Whether a binding edit may go ahead on a mod.</summary>
-internal sealed record BindingEditState(bool FeatureOn, bool HasActive, bool Governed, bool PresetDriven);
+/// <param name="GearDriven">A worn piece's gear binding drives the mod's look: a design edit would not show.</param>
+internal sealed record BindingEditState(bool FeatureOn, bool HasActive, bool Governed, bool PresetDriven, bool GearDriven = false);

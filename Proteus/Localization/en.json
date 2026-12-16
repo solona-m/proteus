@@ -327,6 +327,138 @@
     "message": "Forget this binding. The Glamourer design itself is untouched.",
     "description": "Tooltip. Appears in the Bindings tab."
   },
+  "Bindings.Design.Header": {
+    "message": "Design bindings",
+    "description": "Collapsing header. Appears in the Bindings tab."
+  },
+  "Bindings.Gear.Header": {
+    "message": "Gear bindings",
+    "description": "Collapsing header. Appears in the Bindings tab."
+  },
+  "Bindings.Gear.Enable.Label": {
+    "message": "Gear pieces bring their Proteus mods",
+    "description": "Checkbox label. Appears in the Bindings tab, gear section."
+  },
+  "Bindings.Gear.Enable.Tip": {
+    "message": "When you put on a bound piece, its Proteus mods are applied as you saved them; taking it off puts them back. Bindings are shared by all your characters.",
+    "description": "Tooltip. Appears in the Bindings tab, gear section."
+  },
+  "Bindings.Gear.DesignWins": {
+    "message": "A bound design always wins.",
+    "description": "Note under the checkbox. Appears in the Bindings tab, gear section."
+  },
+  "Bindings.Gear.Bind.Btn": {
+    "message": "Bind a worn piece…",
+    "description": "Button label. Opens the bind popup."
+  },
+  "Bindings.Gear.None": {
+    "message": "No bound pieces yet.",
+    "description": "Shown when there are no gear bindings."
+  },
+  "Bindings.Gear.Col.Piece": {
+    "message": "Piece",
+    "description": "Column header. Appears in the Bindings tab, gear section."
+  },
+  "Bindings.Gear.Col.Mods": {
+    "message": "Mods",
+    "description": "Column header. Appears in the Bindings tab, gear section."
+  },
+  "Bindings.Gear.Piece.Fmt": {
+    "message": "{0} · {1}",
+    "description": "{0} is the slot label, {1} the item name. Format only."
+  },
+  "Bindings.Gear.Item.Fmt": {
+    "message": "Item #{0}",
+    "description": "{0} is the item id, shown when the item has no known name."
+  },
+  "Bindings.Gear.Pill.Worn": {
+    "message": "worn",
+    "description": "Small badge on a row whose piece is worn now."
+  },
+  "Bindings.Gear.Pill.ColoursOnly.Tip": {
+    "message": "Colours only: Proteus was reloaded or you logged in while this was worn, so taking it off won't put its mods back. Click Apply to make that possible again.",
+    "description": "Tooltip on the worn badge."
+  },
+  "Bindings.Gear.OthersOff": {
+    "message": "+ other Proteus mods off",
+    "description": "Line in the mods tooltip when the binding switches off unticked mods."
+  },
+  "Bindings.Gear.Apply.Tip": {
+    "message": "Apply this piece's binding now; it takes the mods it shares with other worn pieces.",
+    "description": "Tooltip on Apply."
+  },
+  "Bindings.Gear.Apply.NotWorn.Tip": {
+    "message": "Put the piece on to apply its binding.",
+    "description": "Tooltip on a greyed-out Apply."
+  },
+  "Bindings.Gear.Update.Tip": {
+    "message": "Save the ticked mods' current state into this binding.",
+    "description": "Tooltip on Update."
+  },
+  "Bindings.Gear.Update.NotWorn.Tip": {
+    "message": "Put the piece on to update its binding.",
+    "description": "Tooltip on a greyed-out Update."
+  },
+  "Bindings.Gear.Off.Tip": {
+    "message": "Turn on \"Gear pieces bring their Proteus mods\" to use this.",
+    "description": "Tooltip on Apply/Update while gear bindings are off. Quotes Bindings.Gear.Enable.Label."
+  },
+  "Bindings.Gear.Unbind.Tip": {
+    "message": "Forget this binding. Mod settings are left as they are.",
+    "description": "Tooltip on Unbind."
+  },
+  "Bindings.Gear.Popup.Title": {
+    "message": "Bind a worn piece",
+    "description": "Popup title."
+  },
+  "Bindings.Gear.Popup.Piece": {
+    "message": "Piece",
+    "description": "Label of the piece picker in the popup."
+  },
+  "Bindings.Gear.Popup.Mods": {
+    "message": "Proteus mods to bring along (captured as they are now):",
+    "description": "Popup text above the mod list."
+  },
+  "Bindings.Gear.Popup.On": {
+    "message": "on",
+    "description": "A mod's state in the popup."
+  },
+  "Bindings.Gear.Popup.Off": {
+    "message": "off",
+    "description": "A mod's state in the popup."
+  },
+  "Bindings.Gear.Popup.DrawsOnPiece": {
+    "message": "draws on this piece",
+    "description": "Tag next to a mod whose overlays sit on the chosen piece."
+  },
+  "Bindings.Gear.Popup.CaptureFailed.Fmt": {
+    "message": "Penumbra didn't answer for {0}, so nothing was bound. Close this window, open it again and retry.",
+    "description": "Note in the bind popup when Penumbra could not be read for some ticked mods; {0} is their names. Nothing was saved."
+  },
+  "Bindings.Gear.Popup.SwitchOffOthers": {
+    "message": "Also switch off the unticked Proteus mods while it's worn",
+    "description": "Checkbox in the popup."
+  },
+  "Bindings.Gear.Popup.Bind": {
+    "message": "Bind",
+    "description": "Popup button."
+  },
+  "Bindings.Gear.Popup.Replace.Fmt": {
+    "message": "Replace the binding for {0}?",
+    "description": "{0} is the piece. Shown when the piece is already bound."
+  },
+  "Bindings.Gear.Popup.NoGlamourer": {
+    "message": "Glamourer is needed to see what you're wearing.",
+    "description": "Popup note."
+  },
+  "Bindings.Gear.Popup.NothingWorn": {
+    "message": "Nothing bindable is worn right now.",
+    "description": "Popup note."
+  },
+  "Bindings.Gear.Popup.NoMods": {
+    "message": "No Proteus mods are installed.",
+    "description": "Popup note."
+  },
   "Bindings.UnequipUnset.Label": {
     "message": "Unequip slots the design leaves unset",
     "description": "Checkbox label in the Bindings tab."
@@ -730,6 +862,10 @@
   "Colors.EditingBinding.Fmt": {
     "message": "Editing '{0}' — previewing live; click \"Update\" on the Bindings tab to save.",
     "description": "Appears in the colour-table editor window. Takes arguments - keep every {0}, {1} ... exactly once; you may reorder them."
+  },
+  "Colors.EditingGearBinding.Fmt": {
+    "message": "Editing the gear binding for '{0}' — previewing live; click \"Update\" on the Bindings tab to save.",
+    "description": "{0} is the worn piece. Appears in the colour editor."
   },
   "Colors.Effect.FromMod.Fmt": {
     "message": "{0}  (mod)",
@@ -2406,6 +2542,10 @@
   "Mods.Colors.BindingDriven.Tip": {
     "message": "Colors are driven by the active design binding.\nEdits preview live; click \"Update\" on the Bindings tab to save them. Base colors are unchanged.",
     "description": "Tooltip. Appears in the Mods tab. Contains deliberate line breaks - keep the same number, moving them where your language needs."
+  },
+  "Mods.Colors.GearBindingDriven.Tip": {
+    "message": "Colors are driven by a worn piece's gear binding.\nEdits preview live; click \"Update\" on the Bindings tab to save them. Base colors are unchanged.",
+    "description": "Tooltip on the Colors button. Appears in the Mods tab."
   },
   "Mods.Colors.Btn": {
     "message": "Colors",

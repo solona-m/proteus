@@ -36,6 +36,7 @@ public static class Strings
     public static TabStrings      Tab      { get; private set; } = new();
     public static ModsStrings     Mods     { get; private set; } = new();
     public static BindingsStrings Bindings { get; private set; } = new();
+    public static GearBindingsStrings GearBindings { get; private set; } = new();
     public static CreateStrings   Create   { get; private set; } = new();
     public static SettingsStrings Settings { get; private set; } = new();
     public static BandStrings     Band     { get; private set; } = new();
@@ -68,6 +69,7 @@ public static class Strings
         Tab      = new TabStrings();
         Mods     = new ModsStrings();
         Bindings = new BindingsStrings();
+        GearBindings = new GearBindingsStrings();
         Create   = new CreateStrings();
         Settings = new SettingsStrings();
         Band     = new BandStrings();
@@ -1233,6 +1235,10 @@ public sealed class ModsStrings
         "Colors are driven by the active design binding.\nEdits preview live; click \"Update\" on the " +
         "Bindings tab to save them. Base colors are unchanged.");
 
+    public readonly string ColorsGearBindingDrivenTip = ProteusLoc.Localize("Mods.Colors.GearBindingDriven.Tip",
+        "Colors are driven by a worn piece's gear binding.\nEdits preview live; click \"Update\" on the " +
+        "Bindings tab to save them. Base colors are unchanged.");
+
     public readonly string AoOn  = ProteusLoc.Localize("Mods.Ao.On", "On");
     public readonly string AoOff = ProteusLoc.Localize("Mods.Ao.Off", "Off");
 
@@ -1384,6 +1390,88 @@ public sealed class BindingsStrings
 
     public readonly string UnbindTip = ProteusLoc.Localize("Bindings.Unbind.Tip",
         "Forget this binding. The Glamourer design itself is untouched.");
+
+    public readonly string DesignHeader = ProteusLoc.Localize("Bindings.Design.Header", "Design bindings") + "###bindDesignHeader";
+}
+
+/// <summary>The Bindings tab's gear section and its "Bind a worn piece" popup.</summary>
+public sealed class GearBindingsStrings
+{
+    public readonly string Header = ProteusLoc.Localize("Bindings.Gear.Header", "Gear bindings") + "###bindGearHeader";
+
+    public readonly string Enable =
+        ProteusLoc.Localize("Bindings.Gear.Enable.Label", "Gear pieces bring their Proteus mods") + "###gearBindEnable";
+
+    public readonly string EnableTip = ProteusLoc.Localize("Bindings.Gear.Enable.Tip",
+        "When you put on a bound piece, its Proteus mods are applied as you saved them; taking it off puts them back. " +
+        "Bindings are shared by all your characters.");
+
+    public readonly string DesignWins = ProteusLoc.Localize("Bindings.Gear.DesignWins", "A bound design always wins.");
+    public readonly string BindBtn    = ProteusLoc.Localize("Bindings.Gear.Bind.Btn", "Bind a worn piece…");
+    public readonly string None       = ProteusLoc.Localize("Bindings.Gear.None", "No bound pieces yet.");
+    public readonly string ColPiece   = ProteusLoc.Localize("Bindings.Gear.Col.Piece", "Piece");
+    public readonly string ColMods    = ProteusLoc.Localize("Bindings.Gear.Col.Mods", "Mods");
+
+    /// <summary>{0} the slot label, {1} the item name.</summary>
+    public readonly string PieceFmt = ProteusLoc.Localize("Bindings.Gear.Piece.Fmt", "{0} · {1}");
+
+    /// <summary>{0} the item id, when no name is known.</summary>
+    public readonly string ItemFmt = ProteusLoc.Localize("Bindings.Gear.Item.Fmt", "Item #{0}");
+
+    public readonly string PillWorn = ProteusLoc.Localize("Bindings.Gear.Pill.Worn", "worn");
+
+    public readonly string ColoursOnlyTip = ProteusLoc.Localize("Bindings.Gear.Pill.ColoursOnly.Tip",
+        "Colours only: Proteus was reloaded or you logged in while this was worn, so taking it off won't put its mods " +
+        "back. Click Apply to make that possible again.");
+
+    public readonly string OthersOff = ProteusLoc.Localize("Bindings.Gear.OthersOff", "+ other Proteus mods off");
+
+    public readonly string ApplyTip = ProteusLoc.Localize("Bindings.Gear.Apply.Tip",
+        "Apply this piece's binding now; it takes the mods it shares with other worn pieces.");
+
+    public readonly string ApplyNotWornTip = ProteusLoc.Localize("Bindings.Gear.Apply.NotWorn.Tip",
+        "Put the piece on to apply its binding.");
+
+    public readonly string UpdateTip = ProteusLoc.Localize("Bindings.Gear.Update.Tip",
+        "Save the ticked mods' current state into this binding.");
+
+    public readonly string UpdateNotWornTip = ProteusLoc.Localize("Bindings.Gear.Update.NotWorn.Tip",
+        "Put the piece on to update its binding.");
+
+    public readonly string OffTip = ProteusLoc.Localize("Bindings.Gear.Off.Tip",
+        "Turn on \"Gear pieces bring their Proteus mods\" to use this.");
+
+    public readonly string UnbindTip = ProteusLoc.Localize("Bindings.Gear.Unbind.Tip",
+        "Forget this binding. Mod settings are left as they are.");
+
+    public readonly string PopupTitle = ProteusLoc.Localize("Bindings.Gear.Popup.Title", "Bind a worn piece") + "###bindWornPiece";
+    public readonly string PopupPiece = ProteusLoc.Localize("Bindings.Gear.Popup.Piece", "Piece");
+
+    public readonly string PopupMods = ProteusLoc.Localize("Bindings.Gear.Popup.Mods",
+        "Proteus mods to bring along (captured as they are now):");
+
+    public readonly string PopupOn           = ProteusLoc.Localize("Bindings.Gear.Popup.On", "on");
+    public readonly string PopupOff          = ProteusLoc.Localize("Bindings.Gear.Popup.Off", "off");
+    public readonly string PopupDrawsOnPiece = ProteusLoc.Localize("Bindings.Gear.Popup.DrawsOnPiece", "draws on this piece");
+
+    public readonly string PopupCaptureFailedFmt = ProteusLoc.Localize("Bindings.Gear.Popup.CaptureFailed.Fmt",
+        "Penumbra didn't answer for {0}, so nothing was bound. Close this window, open it again and retry.");
+
+    public readonly string PopupSwitchOffOthers = ProteusLoc.Localize("Bindings.Gear.Popup.SwitchOffOthers",
+        "Also switch off the unticked Proteus mods while it's worn");
+
+    public readonly string PopupBind = ProteusLoc.Localize("Bindings.Gear.Popup.Bind", "Bind");
+
+    /// <summary>{0} the piece, as <see cref="PieceFmt"/> shows it.</summary>
+    public readonly string PopupReplaceFmt = ProteusLoc.Localize("Bindings.Gear.Popup.Replace.Fmt", "Replace the binding for {0}?");
+
+    public readonly string PopupNoGlamourer = ProteusLoc.Localize("Bindings.Gear.Popup.NoGlamourer",
+        "Glamourer is needed to see what you're wearing.");
+
+    public readonly string PopupNothingWorn = ProteusLoc.Localize("Bindings.Gear.Popup.NothingWorn",
+        "Nothing bindable is worn right now.");
+
+    public readonly string PopupNoMods = ProteusLoc.Localize("Bindings.Gear.Popup.NoMods", "No Proteus mods are installed.");
 }
 
 public sealed class CreateStrings
@@ -2945,6 +3033,10 @@ public sealed class ColorPanelStrings
 
     public readonly string EditingBindingFmt = ProteusLoc.Localize("Colors.EditingBinding.Fmt",
         "Editing '{0}' — previewing live; click \"Update\" on the Bindings tab to save.");
+
+    /// <summary>{0} the worn piece whose gear binding drives the mod.</summary>
+    public readonly string EditingGearBindingFmt = ProteusLoc.Localize("Colors.EditingGearBinding.Fmt",
+        "Editing the gear binding for '{0}' — previewing live; click \"Update\" on the Bindings tab to save.");
 
     public readonly string BaseUnchanged = ProteusLoc.Localize("Colors.BaseUnchanged",
         "Base colors unchanged — except in Advanced, where \"Reset to defaults\" rewrites them and " +

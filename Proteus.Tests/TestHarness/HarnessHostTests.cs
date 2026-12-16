@@ -112,6 +112,57 @@ public class HarnessHostTests : IDisposable
     }
 
     [Fact]
+    [Trait("Plan", "EDGE-gear-bindings-64")]
+    [Trait("Plan", "EDGE-gear-bindings-51")]
+    public void Stop_ends_gear_binding_harness_state()
+    {
+        using var host = Host();
+        host.Command("on");
+        Assert.NotNull(game.GearObserver);            // installed at start (D23)
+        game.GearHeldValue = true;
+        game.GearHarnessStateValue = true;
+        host.Command("off");                          // off the framework thread: nothing is put back inline
+        Assert.Equal(1, game.GearEnds);
+        Assert.Equal([false], game.GearReleases);     // a held tick is released with false
+        Assert.False(game.GearHeldValue);
+        Assert.False(game.GearHarnessStateValue);
+        Assert.Null(game.GearObserver);
+
+        // Not held: only the state is ended.
+        host.Command("on");
+        game.GearHarnessStateValue = true;
+        host.Command("off");
+        Assert.Equal(2, game.GearEnds);
+        Assert.Equal([false], game.GearReleases);
+        Assert.False(game.GearHarnessStateValue);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-gear-bindings-64")]
+    public void Stop_after_inline_completed_put_back_keeps_release_work()
+    {
+        // The real engine and tick behind the fake game.
+        var r = new GearRig().WithM();
+        var tickHost = new FakeTickHost();
+        var tick = new Proteus.Services.GearBindingTick(r.Engine, tickHost, r.Log, Proteus.Services.DesignBindingService.AutomationPairWindowMs);
+        long now = 10_000;
+        var h = new Proteus.Services.GearBindingHarness(r.Engine, tick, () => true, () => true, () => null, _ => { }, () => now);
+        game.GearHarness = h;
+        game.InstallObserver = o => r.Port.RealObserver = o;
+        tick.Tick(now += 600);
+
+        using var host = Host();
+        host.Command("on");
+        dispatcher.Run(() => Assert.Equal(200, host.Changes!.Equip("Body", 500, null).Status));
+        dispatcher.Run(() => host.Command("off"));    // on the framework thread: put back inline, released with true
+        Assert.Equal([true], game.GearReleases);
+        Assert.Equal(1, game.GearEnds);
+        Assert.True(tick.ReleasePending);             // the release work still runs at the next tick
+        Assert.NotEqual(Proteus.Services.GearTickMode.Held, tick.Mode);
+        Assert.Equal(h.State, game.EndHarnessKeptReleaseWork);
+    }
+
+    [Fact]
     public void Autostart_WithMarker_Starts_WithoutMarker_DoesNot()
     {
         // [AC-qa-harness-2] Left on, it starts again at the next load and says so.

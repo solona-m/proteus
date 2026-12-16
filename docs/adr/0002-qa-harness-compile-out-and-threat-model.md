@@ -380,6 +380,26 @@ author's update has already replaced the renamed file (and never while another f
 of it stands). No new IPC and no new threat class. Compiled out of every CI build
 like the rest of the harness.
 
+**Amendment (2026-12-16, gear bindings).** `GET /bindings/gear` reads the gear-binding
+engine's state, and `POST /actions/gear-binding` takes exactly one of `enabled` (a session
+override of the saved toggle), `bind` (a **session-only** binding of a slot's worn item; a key
+with a saved binding is refused, the saved store is never written) and `unbind` (a session
+binding only) (plan gear-bindings). Each is recorded first in `binding.json` and put back from
+memory. While the harness has any change recorded, every permanent mod-setting write gear
+bindings make is recorded there too, and put back while still as left; with nothing recorded
+they are not. Put-back first holds gear bindings and rolls the gear engine back to its state
+before the session's first recorded change, then releases the hold in a `finally`, so a put-back
+that throws never leaves gear bindings held. Pre-session pieces no longer worn after put-back
+are put back at release, with unrecorded writes, and only once every gear-written setting has
+been restored; a put-back that threw, or that left a gear write recorded, releases without that
+work, and the next put-back always quiesces. A bound-design takeover during the session
+(harness-caused or not) ends the gear put-back records of pieces applied before it, and the
+takeover logs which: harness put-back does not restore them, so a mod such a piece changed is
+put back to that piece's value and keeps it even once the piece comes off, and its value from
+before the piece went on is not recovered. `HarnessHost.Stop` ends the gear-binding harness
+state. No new IPC and no new threat class: the writes are the same Penumbra settings writes
+the feature makes. Compiled out of every CI build like the rest of the harness.
+
 ## Consequences
 
 Easier: QA can test the plugin in a running game unattended once the user turns

@@ -41,7 +41,14 @@ internal sealed class HarnessBindings(IHarnessGame game, Func<string, string> sc
     private bool recordHasGlamourer;
     private DateTime? since;
 
-    public bool HasSession => glamourerBefore != null || liveBefore != null || permanent.Count > 0;
+    // Gear bindings (D16, D31): the session toggle override and session-only bindings the harness set, and the mods a gear
+    // write changed while recorded.
+    private bool? gearOverride;
+    private readonly HashSet<(string Slot, ulong Item)> gearSessionKeys = new();
+    private readonly HashSet<string> gearWritten = new(StringComparer.OrdinalIgnoreCase);
+
+    public bool HasSession => glamourerBefore != null || liveBefore != null || permanent.Count > 0
+                           || gearOverride != null || gearSessionKeys.Count > 0;
 
     // ── apply ───────────────────────────────────────────────────────────────
 
@@ -90,8 +97,7 @@ internal sealed class HarnessBindings(IHarnessGame game, Func<string, string> sc
         {
             // Nothing changed: a record written for this attempt alone must not stand for a later session's Before,
             // nor its Glamourer state for a later apply's (the next apply rewrites it).
-            if (!HasSession && recordPath != null) { recordPath = null; recordHasGlamourer = false; recordIndex--; }
-            else if (glamourerBefore == null) recordHasGlamourer = false;
+            if (!ResetUnusedRecord() && glamourerBefore == null) recordHasGlamourer = false;
             return (ChangeResult.Fail(409, "glamourer-refused", $"Glamourer refused the apply: {ec}"), null);
         }
 
@@ -103,10 +109,10 @@ internal sealed class HarnessBindings(IHarnessGame game, Func<string, string> sc
         return (null, new PendingApply(design, live.Active, countBefore, coll, permBefore));
     }
 
-    /// <summary>Whether the deferred work an apply sets off has gone quiet. Framework thread.</summary>
+    /// <summary>Whether the deferred work an apply sets off has gone quiet, a gear-binding settle included. Framework thread.</summary>
     public bool Quiet()
         => game.CompositorIdle() && !game.AutoRefit().Busy && !game.ShaderUpgrade().Busy && !game.VariantRepoint().Busy
-        && !game.HairPort().Busy;
+        && !game.HairPort().Busy && !game.GearBindingPending;
 
     /// <summary>The final hop: the After readings, the permanent settings the apply's restore wrote, and the answer.</summary>
     public ChangeResult FinishApply(PendingApply p, bool settled)
@@ -217,6 +223,129 @@ internal sealed class HarnessBindings(IHarnessGame game, Func<string, string> sc
     private void NotePermanent(string mod, PermanentSetting was, PermanentSetting now)
         => permanent[mod] = (permanent.TryGetValue(mod, out var old) ? old.Before : was, now);
 
+    // ── gear bindings (D16, D23, D31) ───────────────────────────────────────
+
+    /// <summary>
+    /// Write the session record before a change gear bindings may follow with permanent writes: the Before values must
+    /// predate them. Null when written (or already), else the refusal.
+    /// </summary>
+    private ChangeResult? RecordFirst()
+    {
+        var coll = game.PlayerCollection();
+        if (collection is { } recorded && coll != recorded)
+            return ChangeResult.Fail(409, "collection-changed", "the character's collection changed since this session began; put back first");
+        var perms = coll is { } c ? game.PermanentSettings(c) : null;
+        return EnsureRecord(glamourerBefore, carriersBefore, liveBefore ?? game.LiveSnapshot(), coll, perms);
+    }
+
+    /// <summary>Whether this binding session has written its record.</summary>
+    public bool HasRecord => recordPath != null;
+
+    /// <summary>
+    /// A record written for a change that was then refused, with nothing else recorded: it must not stand for a later
+    /// session's Before (the apply's rule, BeginApply). True when it was dropped. Callers pass only a record the refused
+    /// change itself wrote.
+    /// </summary>
+    public bool ResetUnusedRecord()
+    {
+        if (HasSession || recordPath == null) return false;
+        recordPath = null;
+        recordHasGlamourer = false;
+        recordIndex--;
+        return true;
+    }
+
+    /// <summary>An equip with gear bindings on and a binding to apply records first (D16): 503 record-failed if it can't.</summary>
+    public ChangeResult? RecordForEquip() => game.GearBindingRecordsEquips ? RecordFirst() : null;
+
+    /// <summary>The session toggle override (D16): recorded first, put back from memory at put-back.</summary>
+    public ChangeResult GearSet(bool enabled)
+    {
+        if (RecordFirst() is { } failed) return failed;
+        bool before = game.GearBindingSet(enabled);
+        gearOverride = enabled;
+        collection ??= game.PlayerCollection();
+        since ??= DateTime.UtcNow;
+        log?.Information("[Proteus] test harness: gear bindings {0} for this session (was {1})", enabled ? "on" : "off", before ? "on" : "off");
+        return ChangeResult.Ok(new Dictionary<string, object?> { ["enabled"] = enabled, ["before"] = before });
+    }
+
+    /// <summary>A session-only binding of the slot's worn item (D16): recorded first; never saved.</summary>
+    public ChangeResult GearBind(string slot, IReadOnlyList<string> mods, bool switchOffOthers)
+    {
+        if (!game.PlayerPresent()) return ChangeResult.Fail(409, "not-logged-in", "there is no character to bind gear on");
+        if (game.GearNow() is not { } worn || !worn.TryGetValue(slot, out var piece))
+            return ChangeResult.Fail(503, "glamourer-unavailable", $"Glamourer's state has no readable {slot} slot");
+        if (game.CarrierSlots().Contains(slot, StringComparer.OrdinalIgnoreCase))
+            return ChangeResult.Fail(409, "carrier-slot", $"Proteus has an invisible carrier in {slot}; it is never bound");
+        if (GlamourerItemIds.IsEmpty(piece.Item)) return ChangeResult.Fail(404, "slot-empty", $"nothing is worn in {slot}");
+        var proteus = game.ProteusDirs();
+        if (mods.FirstOrDefault(m => !proteus.Contains(m)) is { } missing)
+            return ChangeResult.Fail(404, "mod-not-found", $"{missing} is not an installed Proteus mod");
+        if (game.GearBindingPending) return ChangeResult.Fail(409, "busy", "a gear-binding settle is due; try again in a moment");
+        bool hadRecord = recordPath != null;
+        if (RecordFirst() is { } failed) return failed;
+
+        var r = game.GearBindingBind(slot, piece.Item, mods, switchOffOthers);
+        if (r.Code != null)
+        {
+            if (!hadRecord) ResetUnusedRecord();
+            return ChangeResult.Fail(r.Status, r.Code, r.Message ?? r.Code);
+        }
+        gearSessionKeys.Add((slot, piece.Item));
+        collection ??= game.PlayerCollection();
+        since ??= DateTime.UtcNow;
+        return ChangeResult.Ok(r.Body!);
+    }
+
+    /// <summary>Drop a session binding (D16); a saved one is refused (409 not-session).</summary>
+    public ChangeResult GearUnbind(string slot)
+    {
+        if (game.GearBindingPending) return ChangeResult.Fail(409, "busy", "a gear-binding settle is due; try again in a moment");
+        ulong? wornItem = game.GearNow() is { } worn && worn.TryGetValue(slot, out var piece) ? piece.Item : null;
+        bool hadRecord = recordPath != null;
+        if (RecordFirst() is { } failed) return failed;
+        var r = game.GearBindingUnbind(slot, wornItem);
+        if (r.Code != null)
+        {
+            if (!hadRecord) ResetUnusedRecord();
+            return ChangeResult.Fail(r.Status, r.Code, r.Message ?? r.Code);
+        }
+        if (r.Body is GearUnbound u) gearSessionKeys.Remove((u.Slot, u.Item));
+        since ??= DateTime.UtcNow;
+        return ChangeResult.Ok(r.Body!);
+    }
+
+    /// <summary>
+    /// Put-back's first step (D16): quiesce gear bindings. A throw is logged once and answered as zero counts when it came
+    /// before the hold, unknown counts after it (or when that can't be read); either way the release still runs.
+    /// </summary>
+    public GearQuiesceReport QuiesceGear()
+    {
+        GearQuiesceReport report;
+        try { report = game.GearBindingQuiesce(); }
+        catch (Exception e)
+        {
+            log?.Warning("[Proteus] test harness: gear-binding quiesce failed ({0}); releasing anyway", e.GetType().Name);
+            bool held;
+            try { held = game.GearBindingHeld; }
+            catch (Exception) { held = true; }
+            report = held ? GearQuiesceReport.Unknown : GearQuiesceReport.Zero;
+        }
+        gearOverride = null;
+        gearSessionKeys.Clear();
+        return report;
+    }
+
+    /// <summary>A gear write the observer wrapped (D31).</summary>
+    public void MarkGearWritten(string mod) => gearWritten.Add(mod);
+
+    /// <summary>A gear-written mod is still recorded: put-back didn't restore it, so the release work must wait (D31).</summary>
+    public bool GearWritesRecorded => gearWritten.Any(permanent.ContainsKey);
+
+    /// <summary>How many gear-written mods are still recorded, for the log line.</summary>
+    public int GearWrittenRecordedCount => gearWritten.Count(permanent.ContainsKey);
+
     // ── live edits ──────────────────────────────────────────────────────────
 
     private ChangeResult? EditRefusal(string modDir)
@@ -225,6 +354,7 @@ internal sealed class HarnessBindings(IHarnessGame game, Func<string, string> sc
         if (!s.FeatureOn) return ChangeResult.Fail(409, "binding-off", "design binding (or Proteus) is switched off");
         if (!s.HasActive) return ChangeResult.Fail(409, "no-active-binding", "no bound design is active");
         if (s.PresetDriven) return ChangeResult.Fail(409, "preset-driven", $"a pinned preset drives {modDir}");
+        if (s.GearDriven) return ChangeResult.Fail(409, "gear-binding-driven", $"a worn piece's gear binding drives {modDir}");
         if (!s.Governed) return ChangeResult.Fail(409, "not-bound", $"the active binding didn't capture {modDir}; its edits would go into the mod");
         return null;
     }
@@ -338,7 +468,12 @@ internal sealed class HarnessBindings(IHarnessGame game, Func<string, string> sc
     /// </summary>
     public BindingPutBack? PutBack(bool skipHalfRecorded)
     {
-        if (!HasSession) return null;
+        if (!HasSession)
+        {
+            // A record the quiesce emptied (the gear override and session bindings only) ends here too.
+            if (recordPath != null) EndSession();
+            return null;
+        }
         if (skipHalfRecorded)
         {
             log?.Warning("[Proteus] test harness: an apply was still settling; binding session left as recorded in {0}",
@@ -387,6 +522,7 @@ internal sealed class HarnessBindings(IHarnessGame game, Func<string, string> sc
         if (live == "restored") restoredAny = true;
 
         var record = recordPath is { } rp ? scrub(rp) : null;
+        gearWritten.RemoveWhere(m => !permanent.ContainsKey(m));
         if (!HasSession) EndSession();
         if (restoredAny) game.RequestRedraw();
         log?.Information("[Proteus] test harness: put back binding session: glamourer {0}, {1} permanent setting(s), live {2}",
@@ -402,6 +538,7 @@ internal sealed class HarnessBindings(IHarnessGame game, Func<string, string> sc
 
     private void EndSession()
     {
+        gearWritten.Clear();
         applied.Clear();
         edits = cleared = 0;
         recordPath = null;
@@ -467,6 +604,11 @@ internal sealed class HarnessBindings(IHarnessGame game, Func<string, string> sc
         since, record = recordPath is { } p ? scrub(p) : null, applied, edits, cleared,
         permanent = permanent.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList(),
         glamourer = glamourerBefore != null, live = liveBefore != null,
+        gear = gearOverride == null && gearSessionKeys.Count == 0 ? null : new
+        {
+            sessionOverride = gearOverride,
+            sessionBindings = gearSessionKeys.Select(k => new { slot = k.Slot, item = k.Item }).ToList(),
+        },
     };
 
     /// <summary>What is still recorded, for the warning when put-back cannot run.</summary>
@@ -475,6 +617,7 @@ internal sealed class HarnessBindings(IHarnessGame game, Func<string, string> sc
         if (glamourerBefore != null) yield return "glamourer state";
         if (liveBefore != null) yield return "live design binding";
         foreach (var m in permanent.Keys) yield return $"{m} (permanent)";
+        if (gearOverride != null || gearSessionKeys.Count > 0) yield return "gear-binding session state";
         if (HasSession && recordPath != null) yield return $"Before values in {scrub(recordPath)}";
     }
 }

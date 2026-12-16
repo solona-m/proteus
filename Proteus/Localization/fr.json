@@ -327,6 +327,138 @@
     "message": "Oublie cette liaison. Le design Glamourer lui-même n'est pas touché.",
     "description": ""
   },
+  "Bindings.Design.Header": {
+    "message": "Liaisons de design",
+    "description": ""
+  },
+  "Bindings.Gear.Header": {
+    "message": "Liaisons d'équipement",
+    "description": ""
+  },
+  "Bindings.Gear.Enable.Label": {
+    "message": "Les pièces d'équipement apportent leurs mods Proteus",
+    "description": ""
+  },
+  "Bindings.Gear.Enable.Tip": {
+    "message": "Quand vous enfilez une pièce liée, ses mods Proteus sont appliqués tels que vous les avez enregistrés ; l'enlever les remet comme avant. Les liaisons sont partagées par tous vos personnages.",
+    "description": ""
+  },
+  "Bindings.Gear.DesignWins": {
+    "message": "Un design lié l'emporte toujours.",
+    "description": ""
+  },
+  "Bindings.Gear.Bind.Btn": {
+    "message": "Lier une pièce portée…",
+    "description": ""
+  },
+  "Bindings.Gear.None": {
+    "message": "Aucune pièce liée pour l'instant.",
+    "description": ""
+  },
+  "Bindings.Gear.Col.Piece": {
+    "message": "Pièce",
+    "description": ""
+  },
+  "Bindings.Gear.Col.Mods": {
+    "message": "Mods Proteus",
+    "description": ""
+  },
+  "Bindings.Gear.Piece.Fmt": {
+    "message": "{0} · {1}",
+    "description": ""
+  },
+  "Bindings.Gear.Item.Fmt": {
+    "message": "Objet n°{0}",
+    "description": ""
+  },
+  "Bindings.Gear.Pill.Worn": {
+    "message": "portée",
+    "description": ""
+  },
+  "Bindings.Gear.Pill.ColoursOnly.Tip": {
+    "message": "Couleurs seulement : Proteus a été rechargé ou vous vous êtes connecté pendant que vous la portiez, donc l'enlever ne remettra pas ses mods comme avant. Cliquez sur « Appliquer » pour que ce soit de nouveau possible.",
+    "description": ""
+  },
+  "Bindings.Gear.OthersOff": {
+    "message": "+ autres mods Proteus désactivés",
+    "description": ""
+  },
+  "Bindings.Gear.Apply.Tip": {
+    "message": "Applique maintenant la liaison de cette pièce ; elle prend les mods qu'elle partage avec les autres pièces portées.",
+    "description": ""
+  },
+  "Bindings.Gear.Apply.NotWorn.Tip": {
+    "message": "Enfilez la pièce pour appliquer sa liaison.",
+    "description": ""
+  },
+  "Bindings.Gear.Update.Tip": {
+    "message": "Enregistre l'état actuel des mods cochés dans cette liaison.",
+    "description": ""
+  },
+  "Bindings.Gear.Update.NotWorn.Tip": {
+    "message": "Enfilez la pièce pour mettre à jour sa liaison.",
+    "description": ""
+  },
+  "Bindings.Gear.Off.Tip": {
+    "message": "Activez « Les pièces d'équipement apportent leurs mods Proteus » pour utiliser ceci.",
+    "description": ""
+  },
+  "Bindings.Gear.Unbind.Tip": {
+    "message": "Oublie cette liaison. Les réglages des mods restent tels quels.",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Title": {
+    "message": "Lier une pièce portée",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Piece": {
+    "message": "Pièce",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Mods": {
+    "message": "Mods Proteus à apporter (enregistrés tels qu'ils sont maintenant) :",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.On": {
+    "message": "activé",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Off": {
+    "message": "désactivé",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.DrawsOnPiece": {
+    "message": "dessine sur cette pièce",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.CaptureFailed.Fmt": {
+    "message": "Penumbra n'a pas répondu pour {0}, donc rien n'a été lié. Fermez cette fenêtre, rouvrez-la et réessayez.",
+    "description": "Note in the bind popup when Penumbra could not be read for some ticked mods; {0} is their names. Nothing was saved."
+  },
+  "Bindings.Gear.Popup.SwitchOffOthers": {
+    "message": "Désactiver aussi les mods Proteus non cochés tant qu'elle est portée",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Bind": {
+    "message": "Lier",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Replace.Fmt": {
+    "message": "Remplacer la liaison de {0} ?",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NoGlamourer": {
+    "message": "Glamourer est nécessaire pour voir ce que vous portez.",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NothingWorn": {
+    "message": "Rien de liable n'est porté pour l'instant.",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NoMods": {
+    "message": "Aucun mod Proteus n'est installé.",
+    "description": ""
+  },
   "Bindings.UnequipUnset.Label": {
     "message": "Vider les emplacements que le design ne définit pas",
     "description": ""
@@ -729,6 +861,10 @@
   },
   "Colors.EditingBinding.Fmt": {
     "message": "Modification de « {0} » — aperçu en direct ; cliquez sur « Mettre à jour » dans l'onglet Liaisons pour enregistrer.",
+    "description": ""
+  },
+  "Colors.EditingGearBinding.Fmt": {
+    "message": "Modification de la liaison d'équipement de « {0} » — aperçu en direct ; cliquez sur « Mettre à jour » dans l'onglet Liaisons pour enregistrer.",
     "description": ""
   },
   "Colors.Effect.FromMod.Fmt": {
@@ -2405,6 +2541,10 @@
   },
   "Mods.Colors.BindingDriven.Tip": {
     "message": "Les couleurs sont pilotées par la liaison de design active.\nLes modifications s'affichent en direct ; cliquez sur « Mettre à jour » dans l'onglet Liaisons pour les enregistrer. Les couleurs de base restent inchangées.",
+    "description": ""
+  },
+  "Mods.Colors.GearBindingDriven.Tip": {
+    "message": "Les couleurs sont pilotées par la liaison d'équipement d'une pièce portée.\nLes modifications s'affichent en direct ; cliquez sur « Mettre à jour » dans l'onglet Liaisons pour les enregistrer. Les couleurs de base restent inchangées.",
     "description": ""
   },
   "Mods.Colors.Btn": {
