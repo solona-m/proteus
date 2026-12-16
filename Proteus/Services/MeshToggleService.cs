@@ -679,7 +679,16 @@ internal sealed partial class MeshToggleService
             // The record ships inside the mod, so its author controls it: a file outside the mod is dropped (ModPath).
             int dropped = 0;
             foreach (var item in record.Items)
+            {
                 dropped += (item.Files ??= []).RemoveAll(f => !ModPath.TryResolve(modRoot, f, out _));
+                // Files still owed a cleanup (Reconcile): the same check, and only ever one of the item's own files.
+                if (item.Unhealed is { } unhealed)
+                {
+                    dropped += unhealed.RemoveAll(u => !ModPath.TryResolve(modRoot, u, out _));
+                    unhealed.RemoveAll(u => !item.Files.Any(f => SameRel(f, u)));
+                    if (unhealed.Count == 0) item.Unhealed = null;
+                }
+            }
             ModPath.NoteDropped("part switches", modRoot, dropped);
             BackfillIdentity(modRoot, record);
             return record;
@@ -733,7 +742,7 @@ internal sealed partial class MeshToggleService
     /// on legs. The game matches an IMC bit to an attribute BY NAME, so a wrong letter is never looked at. It is
     /// the first letter of the slot's path suffix (Penumbra's <c>ShapeAttributeManager.AccessoryByte</c>).
     /// </summary>
-    private static char? AttributeSlotLetter(string label) => label switch
+    internal static char? AttributeSlotLetter(string label) => label switch
     {
         "Head" => 'm',
         "Body" => 't',
@@ -748,7 +757,7 @@ internal sealed partial class MeshToggleService
     };
 
     /// <summary>Penumbra's own <c>EquipSlot</c> spelling for one of <see cref="ContentSlot"/>'s labels.</summary>
-    private static string? PenumbraEquipSlot(string label) => label switch
+    internal static string? PenumbraEquipSlot(string label) => label switch
     {
         "Head" => "Head",
         "Body" => "Body",

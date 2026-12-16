@@ -857,4 +857,40 @@ public partial class MeshToggleServiceTests
         Assert.True(SidecarAttributes(mod) is null or { Count: 0 });
         Assert.All(ModelPartReader.Read(mod.Model(ContentRel))!.Parts, p => Assert.Equal(0u, p.AttributeMask));
     }
+
+    [Fact]
+    [Trait("Plan", "AC-ghost-part-switches-1")]
+    public void Every_equip_slot_maps_back_to_its_attribute_letter()
+    {
+        // Compute skips an item whose slot it cannot read, so a wrong spelling would leave that slot's ghosts in place.
+        var expected = new (string Label, char Letter)[]
+        {
+            ("Head", 'm'), ("Body", 't'), ("Hands", 'g'), ("Legs", 'd'), ("Feet", 's'),
+            ("Earrings", 'e'), ("Necklace", 'n'), ("Bracelets", 'w'), ("Right ring", 'r'), ("Left ring", 'r'),
+        };
+        foreach (var (label, letter) in expected)
+        {
+            var slot = MeshToggleService.PenumbraEquipSlot(label);
+            Assert.NotNull(slot);
+            Assert.Equal(label, MeshToggleService.SlotLabelOf(slot!));
+            Assert.Equal(letter, MeshToggleService.SlotLetterOf(slot!));
+            Assert.Equal(letter, MeshToggleService.AttributeSlotLetter(label));
+        }
+        Assert.Null(MeshToggleService.SlotLetterOf("Weapon"));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-ghost-part-switches-17")]
+    public void Unhealed_entries_outside_the_mod_or_the_items_files_are_dropped_as_read()
+    {
+        using var mod = OneSwitch();
+        var json = File.ReadAllText(RecordPath(mod));
+        var node = System.Text.Json.Nodes.JsonNode.Parse(json)!;
+        node["Items"]![0]!["Unhealed"] = new System.Text.Json.Nodes.JsonArray(
+            "../../outside.mdl", "items/not-ours.mdl", ModelRel);
+        File.WriteAllText(RecordPath(mod), node.ToJsonString());
+
+        var item = Assert.Single(MeshToggleService.ReadRecord(mod.Root)!.Items);
+        Assert.Equal([ModelRel], item.Unhealed!);
+    }
 }

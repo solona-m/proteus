@@ -217,13 +217,12 @@ internal static class ImcEntrySource
     /// <summary>
     /// What a v4 manifest says about IMC entries, read in one parse: the <c>Imc</c> groups (positions in the WHOLE
     /// <c>Groups</c> array), <c>DefaultData</c>'s <c>Imc</c> manipulations, the other groups' manipulations per
-    /// alternative, and every group name.
+    /// alternative.
     /// </summary>
     internal sealed record ManifestImc(
         IReadOnlyList<PenumbraModMeta.GroupRef> ImcGroups,
         IReadOnlyList<PenumbraPackage.PackImc> DefaultManipulations,
-        IReadOnlyList<ChoiceGroup> ChoiceGroups,
-        IReadOnlyList<string> GroupNames);
+        IReadOnlyList<ChoiceGroup> ChoiceGroups);
 
     /// <summary>
     /// The manifest's IMC picture, or null when it is missing, held open, unreadable or not a JSON object — never an
@@ -245,7 +244,6 @@ internal static class ImcEntrySource
 
         var imc = new List<PenumbraModMeta.GroupRef>();
         var choices = new List<ChoiceGroup>();
-        var names = new List<string>();
         var defaults = root["DefaultData"] is System.Text.Json.Nodes.JsonObject dd
             ? PenumbraPackage.ReadImc(dd) : [];
 
@@ -257,7 +255,6 @@ internal static class ImcEntrySource
                 int at = index++;
                 if (node is not System.Text.Json.Nodes.JsonObject g) continue;
                 var name = g["Name"] is System.Text.Json.Nodes.JsonValue nv && nv.TryGetValue(out string? s) ? s : null;
-                if (name is { Length: > 0 }) names.Add(name);
                 var type = g["Type"] is System.Text.Json.Nodes.JsonValue tv && tv.TryGetValue(out string? ts) ? ts : "";
 
                 if (string.Equals(type, "Imc", StringComparison.OrdinalIgnoreCase))
@@ -276,7 +273,7 @@ internal static class ImcEntrySource
                 choices.Add(new ChoiceGroup(type, alternatives));
             }
         }
-        return new ManifestImc(imc, defaults, choices, names);
+        return new ManifestImc(imc, defaults, choices);
     }
 
     /// <summary>

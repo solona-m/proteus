@@ -17,6 +17,12 @@ public sealed partial class PartsPanel
     /// <summary>A pass is owed for the open mod; kept set while something it must not run under is going on.</summary>
     private bool reconcilePending;
 
+    /// <summary>
+    /// The pass owed waits for the brush: a stroke or move under way, or an edit whose save failed. Re-armed by
+    /// <see cref="RearmAfterBrush"/> once the edit is saved, so a save that keeps failing is not retried every frame.
+    /// </summary>
+    private bool reconcileAfterBrush;
+
     /// <summary>The pass owed was asked for by the Refresh button, which may also reopen an imported piece.</summary>
     private bool userRefresh;
 
@@ -102,16 +108,19 @@ public sealed partial class PartsPanel
                                       JobsRunning, harnessHeldMod != null
                                       && string.Equals(harnessHeldMod, modDir, StringComparison.OrdinalIgnoreCase));
 
-        if (!MeshToggleService.HasWork(root)) { NothingToClean(root, openFile, mayRun); return; }
+        // Held back: owed again next frame, from memory alone — nothing is read from disk until it may run.
         if (!mayRun) { reconcilePending = true; return; }
 
+        if (!MeshToggleService.HasWork(root)) { NothingToClean(root, openFile); return; }
+
         var plan = MeshToggleService.PlanReconcile(root, waitIfHeld: false);
-        if (plan.IsEmpty) { NothingToClean(root, openFile, mayRun); return; }
+        if (plan.IsEmpty) { NothingToClean(root, openFile); return; }
 
         if (openFile != null && plan.CandidateFiles.Any(f => MeshToggleService.SameRel(f, openFile)))
         {
             // The pass will rewrite the model on screen: an unsaved brush edit goes first, or it would put the tag back.
-            if (Editing || !FlushPending()) { reconcilePending = true; return; }
+            // Mid-stroke, or when that save fails, it waits for the brush's own save (RearmAfterBrush), not every frame.
+            if (Editing || !FlushPending()) { reconcileAfterBrush = true; return; }
         }
 
         var outcome = MeshToggleService.Reconcile(root, waitIfHeld: false);
@@ -121,28 +130,45 @@ public sealed partial class PartsPanel
             bool wrote = openFile != null && outcome.Files.Any(f => MeshToggleService.SameRel(f, openFile));
             if (openFile != null
                 && ShouldReopen(wrote, TargetIsContent, userRefresh, lastSave, RecordSave(root, openFile)))
-                ReopenKeepingStaged(root, outcome.Files);
+                ReopenKeepingStaged(root, outcome.Files, reload: true);
             else
                 // Only the record or the manifest changed: Penumbra and the character catch up, the brush keeps its undo.
                 ReloadMod(root, outcome.Files);
-            status = ReconciledStatus(outcome);
-            statusIsError = outcome.Blocked.Count > 0;
+            ShowReconciled(outcome);
         }
         userRefresh = false;
+    }
+
+    /// <summary>A pass that waited for the brush is owed again once nothing is being edited or left unsaved.</summary>
+    private void RearmAfterBrush()
+    {
+        if (reconcileAfterBrush && !Editing && brushChangedAt < 0)
+        {
+            reconcileAfterBrush = false;
+            reconcilePending = true;
+        }
+    }
+
+    /// <summary>Say what a cleanup did; a cleanup that only healed silently leaves the last status line alone.</summary>
+    private void ShowReconciled(MeshToggleService.ReconcileOutcome outcome)
+    {
+        if (ReconciledStatus(outcome) is not { Length: > 0 } line) return;
+        status = line;
+        statusIsError = outcome.Blocked.Count > 0;
     }
 
     /// <summary>
     /// A pass with nothing to clean still re-reads the record, and reopens the open model if its file changed on disk
     /// (a reinstall, Penumbra's own editor) — not mid-stroke, and not while a job or the harness holds the mod.
     /// </summary>
-    private void NothingToClean(string root, string? openFile, bool mayRun)
+    private void NothingToClean(string root, string? openFile)
     {
         existing = MeshToggleService.ReadRecord(root);
-        if (openFile != null && mayRun
+        if (openFile != null
             && ShouldReopen(false, TargetIsContent, userRefresh, lastSave, RecordSave(root, openFile)))
         {
-            if (Editing) { reconcilePending = true; return; }
-            ReopenKeepingStaged(root, null);
+            if (Editing) { reconcileAfterBrush = true; return; }
+            ReopenKeepingStaged(root, null, reload: false);
         }
         userRefresh = false;
     }
@@ -151,10 +177,12 @@ public sealed partial class PartsPanel
     /// Read the open model again — and, when files were written, make Penumbra and the character catch up — keeping
     /// the switches the user staged: a part's label never depends on its attribute mask.
     /// </summary>
-    private void ReopenKeepingStaged(string root, IReadOnlyCollection<string>? changedFiles)
+    /// <param name="reload">The cleanup changed the mod (its files, record or manifest): Penumbra reloads it and the
+    /// character is redrawn, as after any write. False when the file changed from outside and Proteus wrote nothing.</param>
+    private void ReopenKeepingStaged(string root, IReadOnlyCollection<string>? changedFiles, bool reload)
     {
         var staged = pending.Select(p => (p.Name, new List<string>(p.Parts))).ToList();
-        if (changedFiles is { Count: > 0 }) AfterModChange(root, changedFiles);
+        if (reload) AfterModChange(root, changedFiles is { Count: > 0 } ? changedFiles : null);
         else if (modelIndex >= 0) SelectModel(modelIndex);
         pending.Clear();
         pending.AddRange(staged);

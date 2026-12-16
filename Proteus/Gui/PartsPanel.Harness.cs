@@ -381,7 +381,6 @@ public sealed partial class PartsPanel : IStudioHarness
     {
         HarnessSync();
         freeze.SessionOverride = null;   // backup to PutBackOutput's clear, before any early return
-        harnessHeldMod = null;           // the cleanup of deleted switches may run in the mod again
         // The click preview is the harness's for the session: taken off the character first.
         if (matcapPreview.Active) EndLivePreview(refreshGame);
         if (HarnessRoot(session.ModDir) is not { } root)
@@ -430,6 +429,9 @@ public sealed partial class PartsPanel : IStudioHarness
             panel = "restored";
         }
         if (session.WindowOpened && plan.Panel == "restore") harnessCloseWindow?.Invoke();
+        // The cleanup of deleted switches may write into the mod again once the harness lets it go; a session kept
+        // after a failed put-back still holds it (the early returns above keep theirs too).
+        if (!keep) harnessHeldMod = null;
         return new StudioPutBack(session.ModDir, files, panel, code, keep);
     }
 

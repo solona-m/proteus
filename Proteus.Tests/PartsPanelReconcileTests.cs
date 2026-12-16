@@ -175,7 +175,9 @@ public class PartsPanelReconcileTests
         var open = Method(harness, "StudioOpenOutcome IStudioHarness.Open(");
         Assert.True(At(open, "harnessHeldMod = modDir;") > At(open, "SelectMod(modDir);"));
         var end = Method(harness, "StudioPutBack IStudioHarness.EndSession(");
-        Assert.True(At(end, "harnessHeldMod = null;") < At(end, "HarnessFacts("));
+        // Let go only when the session is not kept after a failed put-back.
+        Assert.Contains("if (!keep) harnessHeldMod = null;", end);
+        Assert.Equal(1, end.Split("harnessHeldMod = null").Length - 1);
     }
 
     [Fact]
@@ -198,12 +200,13 @@ public class PartsPanelReconcileTests
     public void The_pass_checks_cheaply_first_and_saves_the_brush_only_for_its_own_file()
     {
         var pass = Method(Reconcile(), "private void ReconcileOpenMod()");
+        // The gate is in memory and comes first: a pass held back reads nothing from disk.
+        int may = At(pass, "if (!mayRun) { reconcilePending = true; return; }");
         int has = At(pass, "MeshToggleService.HasWork(root)");
-        int may = At(pass, "if (!mayRun)");
         int plan = At(pass, "MeshToggleService.PlanReconcile(root, waitIfHeld: false)");
         int empty = At(pass, "if (plan.IsEmpty)");
         int run = At(pass, "MeshToggleService.Reconcile(root, waitIfHeld: false)");
-        Assert.True(has < may && may < plan && plan < empty && empty < run);
+        Assert.True(may < has && has < plan && plan < empty && empty < run);
 
         // Nothing before the plan's verdict flushes, reopens or reloads.
         var head = pass[..run];
@@ -251,7 +254,11 @@ public class PartsPanelReconcileTests
 
         int refused = At(commit, "if (!result.Ok)");
         var failure = commit[refused..At(commit, "statusIsError = false;")];
-        Assert.Contains("if (result.Reconciled is { Changed: true }) ReopenKeepingStaged(root, result.Files);", failure);
+        Assert.Contains("if (result.Reconciled is { Changed: true } tidied)", failure);
+        Assert.Contains("ReopenKeepingStaged(root, result.Files, reload: true);", failure);
+        Assert.Contains("ShowReconciled(tidied);", failure);
+        // A successful Write also names what its own cleanup cleared (AC-9).
+        Assert.Contains("ReconciledStatus(tidy)", commit[refused..]);
         // On success the written files (the cleanup's included) are reloaded as before.
         Assert.Contains("AfterModChange(root, result.Files);", commit[refused..]);
     }
@@ -263,7 +270,7 @@ public class PartsPanelReconcileTests
     {
         var pass = Method(Reconcile(), "private void ReconcileOpenMod()");
         int els = At(pass, "else");
-        var reloadOnly = pass[els..At(pass, "status = ReconciledStatus(outcome);")];
+        var reloadOnly = pass[els..At(pass, "ShowReconciled(outcome);")];
         Assert.Contains("ReloadMod(root, outcome.Files);", reloadOnly);
         foreach (var call in new[] { "SelectModel", "AfterModChange", "ResetForNewModel", "EndLivePreview",
                                      "viewport.Clear", "FlushPending" })
@@ -275,5 +282,46 @@ public class PartsPanelReconcileTests
         var reload = Method(panel, "private void ReloadMod(");
         foreach (var call in new[] { "ReloadModDirectory", "TriggerRecomposite", "RedrawForChangedModel" })
             Assert.Contains(call, reload);
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-ghost-part-switches-5")]
+    public void A_cleanup_that_reopens_still_reloads_the_mod_even_with_no_file_written()
+    {
+        var src = Reconcile();
+        var pass = Method(src, "private void ReconcileOpenMod()");
+        Assert.Contains("ReopenKeepingStaged(root, outcome.Files, reload: true);", pass);
+        var reopen = Method(src, "private void ReopenKeepingStaged(");
+        // The reload does not depend on the list being non-empty; AfterModChange with no list redraws.
+        Assert.Contains("if (reload) AfterModChange(root,", reopen);
+        // Only a reopen for a change from outside (nothing written) skips the reload.
+        Assert.Contains("ReopenKeepingStaged(root, null, reload: false);", Method(src, "private void NothingToClean("));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-ghost-part-switches-41")]
+    public void A_brush_edit_that_will_not_save_is_waited_for_not_retried_every_frame()
+    {
+        var src = Reconcile();
+        var pass = Method(src, "private void ReconcileOpenMod()");
+        Assert.Contains("if (Editing || !FlushPending()) { reconcileAfterBrush = true; return; }", pass);
+        Assert.DoesNotContain("FlushPending()) { reconcilePending = true", pass);
+
+        var rearm = Method(src, "private void RearmAfterBrush()");
+        Assert.Contains("reconcileAfterBrush && !Editing && brushChangedAt < 0", rearm);
+
+        var draw = Method(Panel(), "private void DrawCore(");
+        Assert.True(At(draw, "RearmAfterBrush();") < At(draw, "if (reconcilePending)"));
+        Assert.Contains("reconcileAfterBrush = false;", Method(Panel(), "private void SelectMod(string dir)"));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-ghost-part-switches-9")]
+    public void A_heal_only_cleanup_leaves_the_status_line_alone()
+    {
+        var healed = new MeshToggleService.ReconcileOutcome(true, [], ["items/top.mdl"], [], false);
+        Assert.Equal("", PartsPanel.ReconciledStatus(healed));
+        var show = Method(Reconcile(), "private void ShowReconciled(");
+        Assert.Contains("if (ReconciledStatus(outcome) is not { Length: > 0 } line) return;", show);
     }
 }

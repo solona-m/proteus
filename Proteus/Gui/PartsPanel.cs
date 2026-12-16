@@ -506,6 +506,7 @@ public sealed partial class PartsPanel
 
         // Switches deleted in Penumbra: the open mod is checked when opened, on Refresh, and once Penumbra's edits settle.
         if (edits.TakeDue(modDir, Environment.TickCount64)) reconcilePending = true;
+        RearmAfterBrush();
         if (reconcilePending)
         {
             ReconcileOpenMod();
@@ -1466,6 +1467,7 @@ public sealed partial class PartsPanel
 
         // Switches the user deleted in Penumbra since this mod was last open are cleared at the top of the next frame.
         reconcilePending = true;
+        reconcileAfterBrush = false;
 
         // Models the mod PUBLISHES: a published model carries the game path its item's IMC identity is read from.
         redirects = PenumbraModMeta.ReadAllRedirects(root);
@@ -4217,7 +4219,11 @@ public sealed partial class PartsPanel
         {
             // Shown under the Write button only; the pending list stays, so the user can fix it and press again.
             // The cleanup Write ran first may have changed the mod even so: Penumbra and the model catch up.
-            if (result.Reconciled is { Changed: true }) ReopenKeepingStaged(root, result.Files);
+            if (result.Reconciled is { Changed: true } tidied)
+            {
+                ReopenKeepingStaged(root, result.Files, reload: true);
+                ShowReconciled(tidied);
+            }
             writeError = result.Message;
             log.Warning("[Proteus] parts: {0}", result.Message);
             return;
@@ -4226,6 +4232,12 @@ public sealed partial class PartsPanel
         statusIsError = false;
         status = string.Format(ps.WrittenFmt, plans.Count, result.GroupName);
         if (result.Skipped.Count > 0) status += "\n" + string.Format(ps.SkippedFmt, result.Skipped.Count);
+        // Switches deleted in Penumbra that this Write's own cleanup cleared, and any file it had to leave.
+        if (result.Reconciled is { } tidy && ReconciledStatus(tidy) is { Length: > 0 } tidyLine)
+        {
+            status += "\n" + tidyLine;
+            statusIsError = tidy.Blocked.Count > 0;
+        }
 
         pending.Clear();
         writeError = null;
