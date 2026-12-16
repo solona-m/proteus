@@ -84,7 +84,7 @@ public sealed class SecondSkinLayer
 
     /// <summary>
     /// Set on a row-matcap COMPANION (plan overlay-row-matcap): the material name of the overlay shell it lies beneath, one
-    /// layer in. The writer emits it after that shell, from the shell's own kept triangles, keeping only those the no-bleed
+    /// layer in. The writer emits it after that shell, from the shell's own kept triangles, keeping only those the majority
     /// rule allows (see <see cref="SecondSkinWriter.MatcapReport"/>). Null on every other layer.
     /// </summary>
     public string? MatcapFor { get; init; }

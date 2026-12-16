@@ -192,9 +192,11 @@ public sealed partial class SecondSkinService
                     // a cap decides whether the normal is held back for the reinforced toe.
                     // The Colors window predicts this in ToeCapToggle.Reach; keep the two in step.
                     // No authored cap loaded: no cap at all, rather than the writer generating one from the mask.
+                    byte[]? toeWhere = null;
                     var toeCap = LayerToeCap(layerSurf.Key.IsBody, build.capsAvailable,
                         () => build.service.ToeCapFor(ov.Descriptor, entry, srcType, dstType, build.sharedToeCap, alpha, build.texSize,
-                                                                build.sharedToeCapUniform, () => build.ToeRegionFor(dstType)));
+                                                                build.sharedToeCapUniform, () => build.ToeRegionFor(dstType),
+                                                                out toeWhere));
 
                     // A reinforced toe needs a cap, and not a mask shell (that would apply it twice). A row matcap holds the
                     // normal back too: it is cut where the companion lies beneath, known only after every host is built.
@@ -203,8 +205,11 @@ public sealed partial class SecondSkinService
                     if (wantsMatcap)
                     {
                         deferredNormal!.MatcapWant = (matcapPick!.Row, matcapPick.IsA);
-                        deferredNormal.MatcapToeCap = toeCap;
-                        deferredNormal.MatcapToeCapSize = toeCap == null ? 0 : ToeCapSize;
+                        // Where the cap lies, not the raw map: a uniform map (the Stockings' flat one) is non-zero everywhere
+                        // and would leave the row no texel at all.
+                        var capWhere = toeCap != null ? toeWhere : null;
+                        deferredNormal.MatcapToeCap = capWhere;
+                        deferredNormal.MatcapToeCapSize = capWhere == null ? 0 : ToeCapSize;
                     }
 
                     List<string>? texPaths;

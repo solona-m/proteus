@@ -9,9 +9,10 @@ namespace Proteus.Services;
 /// Row-matcap companions (plan overlay-row-matcap D4, D16, D20). A companion layer (<see cref="SecondSkinLayer.MatcapFor"/>)
 /// lies one layer beneath an overlay shell on the game's matcap shader. It is emitted AFTER that shell, from the shell's own
 /// kept triangles, so it shares every decision the shell made (coverage, the toe cap's cut and drop, join flaps, hidden
-/// submeshes) — the toe cap's plan is the very one the shell used. Of those triangles it keeps only the ones the no-bleed
-/// rule allows: touching a row texel and no see-through texel inside the shell's UV islands, judged at the sheet's own
-/// resolution on the triangle grown by one texel. The footprint it reports says where the shell may be cut open.
+/// submeshes) — the toe cap's plan is the very one the shell used. Of those triangles it keeps only the ones the majority
+/// rule allows: touching at least as many row texels as see-through texels inside the shell's UV islands, and no toe texel,
+/// judged at the sheet's own resolution on the triangle grown by one texel. Where a kept triangle's art is see-through the
+/// matcap shows there; the cut never opens such a texel. The footprint it reports says where the shell may be cut open.
 /// </summary>
 public static partial class SecondSkinWriter
 {
@@ -105,7 +106,7 @@ public static partial class SecondSkinWriter
                 matcapReport?.Footprints.TryAdd(mainName, new MatcapFootprint(null, null, def.MatcapRow?.Size ?? 0, 0, 0, false));
                 return;
             }
-            var fp = JudgeCompanion(rec, row, see, def.MatcapToeRegion, out var keep);
+            var fp = JudgeCompanion(rec, row, see, def.MatcapToeRegion, out var keep, diag);
             matcapReport?.Footprints[mainName] = fp;
             diag?.Invoke($"row matcap beneath {mainName}: kept {fp.Kept}, rejected {fp.Rejected} row triangle(s)"
                        + (fp.Unsafe ? " — UVs unsafe, nothing drawn" : ""));
@@ -123,27 +124,37 @@ public static partial class SecondSkinWriter
         }
 
         /// <summary>
-        /// The no-bleed rule (D4) over one shell's record: which plain triangles the companion keeps, per mesh, as
+        /// The majority rule (D4, loosened by the owner) over one shell's record: which plain triangles the companion keeps, per mesh, as
         /// (submesh &lt;&lt; 32 | ordinal); and the footprint (D4 d).
         /// </summary>
         private static MatcapFootprint JudgeCompanion(MatcapMainRecord rec, BitMask row, BitMask see, BitMask? toe,
-                                                      out Dictionary<MatcapMeshRecord, HashSet<long>> keep)
+                                                      out Dictionary<MatcapMeshRecord, HashSet<long>> keep,
+                                                      Action<string>? diag = null)
         {
             keep = new Dictionary<MatcapMeshRecord, HashSet<long>>();
             int size = row.Size;
+            MatcapFootprint Unsafe(string kind, int mesh, (float U, float V) a, (float U, float V) b, (float U, float V) c)
+            {
+                diag?.Invoke($"row matcap: {kind} triangle of mesh {mesh} has UVs no companion can be judged on "
+                           + $"(({a.U:0.####},{a.V:0.####}) ({b.U:0.####},{b.V:0.####}) ({c.U:0.####},{c.V:0.####}), sheet {size})");
+                return new MatcapFootprint(null, null, size, 0, 0, true);
+            }
+            (float U, float V) At((float U, float V)[] uv, ushort i) => i < uv.Length ? uv[i] : (float.NaN, float.NaN);
 
             // (a) the guard: every triangle the shell drew from the sheet must be judgeable.
+            int mi = 0;
             foreach (var mesh in rec.Meshes)
             {
                 foreach (var t in mesh.PreCap)
-                    if (!MatcapUvSafe(mesh.Uv, t.A, t.B, t.C, size)) return new MatcapFootprint(null, null, size, 0, 0, true);
+                    if (!MatcapUvSafe(mesh.Uv, t.A, t.B, t.C, size)) return Unsafe("plain", mi, At(mesh.Uv, t.A), At(mesh.Uv, t.B), At(mesh.Uv, t.C));
                 foreach (var t in mesh.Extra)
-                    if (!MatcapUvSafe(mesh.Uv, t.A, t.B, t.C, size)) return new MatcapFootprint(null, null, size, 0, 0, true);
+                    if (!MatcapUvSafe(mesh.Uv, t.A, t.B, t.C, size)) return Unsafe("added", mi, At(mesh.Uv, t.A), At(mesh.Uv, t.B), At(mesh.Uv, t.C));
                 foreach (var (a, b, c) in mesh.Welded)
-                    if (!SecondSkinWriter.MatcapUvSafe(a, b, c, size)) return new MatcapFootprint(null, null, size, 0, 0, true);
+                    if (!SecondSkinWriter.MatcapUvSafe(a, b, c, size)) return Unsafe("welded", mi, a, b, c);
+                mi++;
             }
             foreach (var (a, b, c) in rec.CapDrawn)
-                if (!SecondSkinWriter.MatcapUvSafe(a, b, c, size)) return new MatcapFootprint(null, null, size, 0, 0, true);
+                if (!SecondSkinWriter.MatcapUvSafe(a, b, c, size)) return Unsafe("toe-cap", -1, a, b, c);
             var capTris = new List<((float U, float V) A, (float U, float V) B, (float U, float V) C)>();
             foreach (var (plan, capDef) in rec.Caps)
             {
@@ -153,7 +164,7 @@ public static partial class SecondSkinWriter
                     int a = plan.Corner[f * 3], b = plan.Corner[f * 3 + 1], c = plan.Corner[f * 3 + 2];
                     if (a >= uv.Length || b >= uv.Length || c >= uv.Length) continue;
                     if (capDef?.Coverage != null && !AnyVisible(capDef, uv[a], uv[b], uv[c])) continue;
-                    if (!SecondSkinWriter.MatcapUvSafe(uv[a], uv[b], uv[c], size)) return new MatcapFootprint(null, null, size, 0, 0, true);
+                    if (!SecondSkinWriter.MatcapUvSafe(uv[a], uv[b], uv[c], size)) return Unsafe("cap-plan", -1, uv[a], uv[b], uv[c]);
                     capTris.Add((uv[a], uv[b], uv[c]));
                 }
             }
@@ -184,14 +195,18 @@ public static partial class SecondSkinWriter
                         ForEachTouched(a, b, c, size, 1.0, i => denied[i] = true);
                         continue;
                     }
-                    bool touchesRow = false, touchesBad = false;
+                    // The majority rule: a triangle is kept when at least as many of its texels are on the row as see through,
+                    // and none is on the toes. A lace or a soft-edged print has no wholly solid triangle, so the strict rule
+                    // (none see-through) drew nothing on it; the price is a faint edge of matcap where the art is sheer.
+                    int nRow = 0, nBad = 0, nToe = 0;
                     ForEachTouched(a, b, c, size, 1.0, i =>
                     {
-                        if (row[i]) touchesRow = true;
-                        if (see[i] && (island[i] || (toe != null && toe[i]))) touchesBad = true;
+                        if (row[i]) nRow++;
+                        if (see[i] && (island[i] || (toe != null && toe[i]))) nBad++;
+                        if (toe != null && toe[i]) nToe++;
                     });
-                    if (!touchesRow) continue;
-                    if (!touchesBad)
+                    if (nRow == 0) continue;
+                    if (nToe == 0 && nRow >= nBad)
                     {
                         (set ??= new HashSet<long>()).Add(((long)t.Su << 32) | (uint)t.Ord);
                         RasterCentres(allowed, a, b, c);

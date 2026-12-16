@@ -97,6 +97,30 @@ public class SecondSkinWriterMatcapTests
         return hit;
     }
 
+    private static int Count((Vector2 A, Vector2 B, Vector2 C) t, BitMask m)
+    {
+        int n = 0;
+        SecondSkinWriter.ForEachTouched((t.A.X, t.A.Y), (t.B.X, t.B.Y), (t.C.X, t.C.Y), m.Size, 1.0, i => { if (m[i]) n++; });
+        return n;
+    }
+
+    /// <summary>The majority rule (D4 as loosened): a triangle the main draws that touches the row is in the companion exactly
+    /// when it touches at least as many row texels as in-island see-through ones.</summary>
+    private static (int Kept, int Rejected) AssertMajority(Built b, BitMask row, BitMask bad)
+    {
+        var comp = Triangles(b.Model, Comp).Select(Key).ToHashSet();
+        int kept = 0, rejected = 0;
+        foreach (var t in Triangles(b.Model, Main))
+        {
+            int nRow = Count(t, row);
+            if (nRow == 0) { Assert.DoesNotContain(Key(t), comp); continue; }
+            bool want = nRow >= Count(t, bad);
+            Assert.True(want == comp.Contains(Key(t)), $"{Key(t)}: row {nRow}, see-through {Count(t, bad)}, kept {!want}");
+            if (want) kept++; else rejected++;
+        }
+        return (kept, rejected);
+    }
+
     /// <summary>The island at <paramref name="size"/>: texel centres inside a triangle the main draws.</summary>
     private static BitMask Island(byte[] model, int size)
     {
@@ -149,28 +173,59 @@ public class SecondSkinWriterMatcapTests
     }
 
     [Fact]
-    public void Companion_DropsTrianglesTouchedByInIslandSeeThrough_DilatedOneTexel() // [AC-overlay-row-matcap-4]
+    public void Companion_KeepsMostlyRowTriangles_DropsMostlySeeThrough_DilatedOneTexel() // [AC-overlay-row-matcap-4]
     {
         const int s = 64;
-        // The row is the whole sheet but one column, which is see-through (bare skin through the art).
-        var see = Where(s, (x, _) => x == 20);
-        var row = Where(s, (x, _) => x != 20);
+        // A thin see-through column (a lace thread's gap) is outvoted by the row around it; a wide band is not.
+        var see = Where(s, (x, _) => x == 20 || (x >= 36 && x < 52));
+        var row = Where(s, (x, _) => !see[x]);
         var b = Build(Grid(16), row, see);
+        var (kept, rejected) = AssertMajority(b, row, see);
+        Assert.True(kept > 0 && rejected > 0);
+        // Triangles over the thin column are kept (a faint edge of matcap), those inside the band are not.
         var comp = Triangles(b.Model, Comp);
-        Assert.NotEmpty(comp);
-        // A triangle one texel off the column is still out: the dilation reaches it.
-        Assert.All(comp, t => Assert.False(Touches(t, see)));
-        Assert.DoesNotContain(comp, t => new[] { t.A.X, t.B.X, t.C.X }.Max() * s > 19 && new[] { t.A.X, t.B.X, t.C.X }.Min() * s < 22);
-        Assert.True(b.Report.Footprints[Main].Rejected > 0);
+        Assert.Contains(comp, t => Touches(t, Where(s, (x, _) => x == 20)));
+        Assert.DoesNotContain(comp, t => new[] { t.A.X, t.B.X, t.C.X }.Min() * s >= 37 && new[] { t.A.X, t.B.X, t.C.X }.Max() * s <= 51);
+        Assert.Equal(rejected, b.Report.Footprints[Main].Rejected);
+    }
+
+    [Fact]
+    public void Tie_RowEqualsSeeThrough_Kept_OneMoreSeeThrough_Dropped() // [AC-overlay-row-matcap-4]
+    {
+        const int s = 16;
+        var grid = Grid(1, 0.25f, 0.75f, 0.25f, 0.75f);
+        // The triangle's own judged texels (grown by one) that lie in the island: half row, half see-through.
+        var first = Build(grid, Where(s, (_, _) => true), new BitMask(s));
+        var tri = Triangles(first.Model, Main)[0];
+        var island = Island(first.Model, s);
+        var judged = new List<int>();
+        SecondSkinWriter.ForEachTouched((tri.A.X, tri.A.Y), (tri.B.X, tri.B.Y), (tri.C.X, tri.C.Y), s, 1.0,
+                                        i => { if (island[i]) judged.Add(i); });
+        judged = judged.Distinct().OrderBy(i => i).ToList();
+        int k = judged.Count / 2;
+        Assert.True(k > 0);
+        BitMask Masks(int nSee, out BitMask see)
+        {
+            var row = new BitMask(s); see = new BitMask(s);
+            for (int j = 0; j < 2 * k; j++) { if (j < nSee) see[judged[j]] = true; else row[judged[j]] = true; }
+            return row;
+        }
+        var rowTie = Masks(k, out var seeTie);
+        Assert.Equal(Count(tri, rowTie), Count(tri, seeTie));
+        Assert.Contains(Key(tri), Triangles(Build(grid, rowTie, seeTie).Model, Comp).Select(Key));
+        var rowLess = Masks(k + 1, out var seeMore);
+        Assert.DoesNotContain(Key(tri), Triangles(Build(grid, rowLess, seeMore).Model, Comp).Select(Key));
     }
 
     [Fact]
     public void Footprint_DeniesRejectedRowTriangles() // [AC-overlay-row-matcap-4]
     {
         const int s = 64;
-        var see = Where(s, (x, y) => x == 40 && y == 40);
-        var b = Build(Grid(8), Where(s, (_, _) => true), see);
+        // A see-through patch wide enough to outvote the row in the triangles over it.
+        var see = Where(s, (x, y) => x >= 32 && x < 48 && y >= 32 && y < 48);
+        var b = Build(Grid(8), Where(s, (x, y) => !see[y * s + x]), see);
         var fp = b.Report.Footprints[Main];
+        Assert.True(fp.Rejected > 0);
         Assert.NotNull(fp.Denied);
         Assert.True(fp.Denied![40 * s + 40]);
         // Combined alone, the denied texel never survives into the cut.
@@ -182,7 +237,7 @@ public class SecondSkinWriterMatcapTests
     [Theory]
     [InlineData(64)]
     [InlineData(256)]
-    public void Invariant_NoInIslandSeeThroughNearKeptTriangle_AtSheetResolution(int s) // [AC-overlay-row-matcap-4]
+    public void Invariant_KeptTrianglesHaveARowMajority_AtSheetResolution(int s) // [AC-overlay-row-matcap-4]
     {
         var rng = new Random(7);
         var see = Where(s, (_, _) => rng.NextDouble() < 0.01);
@@ -190,9 +245,8 @@ public class SecondSkinWriterMatcapTests
         var b = Build(Grid(24, 0.05f, 0.95f, 0.05f, 0.95f), row, see);
         var comp = Triangles(b.Model, Comp);
         Assert.NotEmpty(comp);
-        // See-through outside the island (beyond the grid's border) never rejects; inside it, nothing is near a kept one.
-        var bad = And(see, Island(b.Model, s));
-        Assert.All(comp, t => Assert.False(Touches(t, bad)));
+        // See-through outside the island (beyond the grid's border) never counts; inside it, the majority decides.
+        AssertMajority(b, row, And(see, Island(b.Model, s)));
         Assert.All(comp, t => Assert.True(Touches(t, row)));
     }
 
@@ -207,8 +261,7 @@ public class SecondSkinWriterMatcapTests
         var b = Build(grid, row, see);
         var comp = Triangles(b.Model, Comp);
         Assert.NotEmpty(comp);
-        var bad = And(see, Island(b.Model, s));
-        Assert.All(comp, t => Assert.False(Touches(t, bad)));
+        AssertMajority(b, row, And(see, Island(b.Model, s)));
     }
 
     [Fact]
@@ -227,8 +280,9 @@ public class SecondSkinWriterMatcapTests
     public void AllRowTrianglesRejected_KeptZero_NoThrow() // [EDGE-overlay-row-matcap-3]
     {
         const int s = 32;
-        var everyOther = Where(s, (x, y) => (x + y) % 3 == 0);
-        var b = Build(Grid(4), Where(s, (x, y) => !everyOther[y * s + x]), everyOther);
+        // Two texels in three see-through: no triangle has a row majority.
+        var mostly = Where(s, (x, y) => (x + y) % 3 != 0);
+        var b = Build(Grid(4), Where(s, (x, y) => !mostly[y * s + x]), mostly);
         var fp = b.Report.Footprints[Main];
         Assert.Equal(0, fp.Kept);
         Assert.True(fp.Rejected > 0);
@@ -295,7 +349,8 @@ public class SecondSkinWriterMatcapTests
         var grid = SyntheticModel.BuildSurface([],
             new SyntheticModel.SurfaceMesh(Skin, [.. pos], normals, [.. uv], weights, [(0u, [.. tris])]));
 
-        var see = Where(s, (x, y) => x == 52 && y == 20);
+        // See-through over all of the right twin's extra triangle: it has no row majority.
+        var see = Where(s, (x, y) => x >= 40);
         var row = Where(s, (x, y) => !see[y * s + x]);
         var b = Build(grid, row, see);
         var fp = b.Report.Footprints[Main];
@@ -357,8 +412,9 @@ public class SecondSkinWriterMatcapTests
         var comp = Triangles(b.Model, Comp);
         var drawn = Triangles(b.Model, Main);
         Assert.True(drawn.Count < 128);
-        // Every triangle the main draws and the companion could hold is kept but those whose dilation reaches x ≥ 48.
-        Assert.Equal(drawn.Count(t => Touches(t, row) && !Touches(t, see)), comp.Count);
+        // The see-through the main never samples has no vote: judged against the island only.
+        var (kept, _) = AssertMajority(b, row, And(see, Island(b.Model, s)));
+        Assert.Equal(kept, comp.Count);
     }
 
     [Fact]
