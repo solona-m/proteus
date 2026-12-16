@@ -147,6 +147,7 @@ internal sealed partial class MeshToggleService
                         // Refresh would not help: kept for a later pass (a reinstall may fix it), never said "in use".
                         recordChanged |= AddUnhealed(item, rel);
                         break;
+                    case ClearResult.Gone:
                     case ClearResult.NoBackup:
                         // Without the pre-switch copy there is no telling Proteus's name from the author's: left alone.
                         recordChanged |= RemoveUnhealed(item, rel);
@@ -293,7 +294,7 @@ internal sealed partial class MeshToggleService
 
     /// <summary>What clearing one file did. <see cref="Unreadable"/>: in use now (read or write failed), retried by the
     /// next pass. <see cref="Malformed"/>: not readable as a model; kept unhealed but never offered for a retry.</summary>
-    private enum ClearResult { Clean, Written, Unreadable, Malformed, NoBackup }
+    private enum ClearResult { Clean, Written, Unreadable, Malformed, NoBackup, Gone }
 
     /// <summary>
     /// Clear <paramref name="letters"/>' names from one file, except names its pre-switch backup already declared.
@@ -319,8 +320,13 @@ internal sealed partial class MeshToggleService
             return ClearResult.NoBackup;
         }
 
+        // Removed from the mod (Penumbra's "remove unused files", a reinstall): nothing left to heal.
+        if (!File.Exists(file)) return ClearResult.Gone;
+
         byte[] bytes;
         try { bytes = File.ReadAllBytes(file); }
+        catch (FileNotFoundException) { return ClearResult.Gone; }
+        catch (DirectoryNotFoundException) { return ClearResult.Gone; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return ClearResult.Unreadable; }
 
         byte[] edited = bytes;

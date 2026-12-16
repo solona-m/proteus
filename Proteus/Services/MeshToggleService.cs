@@ -238,6 +238,15 @@ internal sealed partial class MeshToggleService
         // deleted in Penumbra) is never handed out again either: an older backup may still carry its tag.
         var claimed = item?.Toggles.Values.Concat(item.Retired ?? [])
                           .Where(v => v.Length > 0).Select(v => v[0]).ToHashSet() ?? [];
+        // A letter one of the mod's own choice groups switches for this item is taken too: the cleanup counts it
+        // driven, so a switch put there could never be found deleted, and a new one would stack on top of it.
+        if (ImcEntrySource.TryReadManifestImc(modRoot) is { } manifest)
+        {
+            var d = ImcEntrySource.DrivenDetailFor(manifest, setId, equipSlot);
+            ushort choice = (ushort)(d.Varies | d.ClearBesideUnknown);
+            for (int i = 0; i < 10; i++)
+                if ((choice & (1 << i)) != 0) claimed.Add((char)('a' + i));
+        }
         var free = ModelPartReader.FreeLetters(parts.AttributeNames).Where(c => !claimed.Contains(c)).ToList();
 
         // Letters the author's own options already set are taken LAST (their masks would force our geometry on).
@@ -309,12 +318,11 @@ internal sealed partial class MeshToggleService
         {
             if (item == null)
             {
-                item = new MeshToggleItem
-                {
-                    GroupName = GroupNameFor(slot.Label),
-                    SetId = setId,
-                    Slot = equipSlot,
-                };
+                // A name no other item and no group in the mod uses: the group is written by name (WriteImcGroup
+                // replaces a same-named group), so a second item in the same slot, or the author's own "Toggles (…)"
+                // group, would otherwise be overwritten.
+                item = new MeshToggleItem { SetId = setId, Slot = equipSlot };
+                item.GroupName = UniqueGroupName(GroupNameFor(slot.Label), record, item, modRoot);
                 record.Items.Add(item);
             }
 

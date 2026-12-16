@@ -196,10 +196,25 @@ public sealed partial class PartsPanel
     /// <summary>Say what a cleanup did; a cleanup that only healed silently leaves the last status line alone.</summary>
     private void ShowReconciled(MeshToggleService.ReconcileOutcome outcome)
     {
-        if (ReconciledStatus(outcome) is not { Length: > 0 } line) return;
+        if (ReconciledStatus(outcome) is not { Length: > 0 } line)
+        {
+            // A heal-only pass: the line a cleanup itself left (a file in use, now cleaned) is taken down; any other
+            // status line stays.
+            if (StaleReconcileLine(status, lastReconcileLine)) { status = null; statusIsError = false; }
+            lastReconcileLine = null;
+            return;
+        }
         status = line;
         statusIsError = ReconciledIsError(outcome);
+        lastReconcileLine = line;
     }
+
+    /// <summary>The status line a cleanup last showed; null once something else replaced it or a heal took it down.</summary>
+    private string? lastReconcileLine;
+
+    /// <summary>Whether the status on screen is still the one a cleanup left, so a later heal may take it down.</summary>
+    internal static bool StaleReconcileLine(string? onScreen, string? lastReconcile)
+        => onScreen != null && lastReconcile != null && string.Equals(onScreen, lastReconcile, StringComparison.Ordinal);
 
     /// <summary>
     /// A pass with nothing to clean still re-reads the record, and reopens the open model if its file changed on disk

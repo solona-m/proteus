@@ -323,7 +323,13 @@ public class PartsPanelReconcileTests
         var healed = new MeshToggleService.ReconcileOutcome(true, [], ["items/top.mdl"], [], false, []);
         Assert.Equal("", PartsPanel.ReconciledStatus(healed));
         var show = Method(Reconcile(), "private void ShowReconciled(");
-        Assert.Contains("if (ReconciledStatus(outcome) is not { Length: > 0 } line) return;", show);
+        Assert.Contains("if (ReconciledStatus(outcome) is not { Length: > 0 } line)", show);
+        // Only the line a cleanup itself left is taken down by a heal; anything else stays.
+        Assert.Contains("if (StaleReconcileLine(status, lastReconcileLine)) { status = null; statusIsError = false; }", show);
+        Assert.True(PartsPanel.StaleReconcileLine("held", "held"));
+        Assert.False(PartsPanel.StaleReconcileLine("Wrote 1 switch", "held"));
+        Assert.False(PartsPanel.StaleReconcileLine(null, "held"));
+        Assert.False(PartsPanel.StaleReconcileLine("held", null));
     }
 
     [Fact]
