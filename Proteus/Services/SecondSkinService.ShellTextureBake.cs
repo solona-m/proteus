@@ -239,10 +239,6 @@ public sealed partial class SecondSkinService
                     string matName = $"mt_c{hostCode}{host.Prefix}{host.SetId:D4}_{host.Slot}_{matLetter}.mtrl";
                     string matGamePath = $"chara/{host.Tree}/{host.Prefix}{host.SetId:D4}/material/{matVariant}/{matName}";
 
-                    // Registered even if the textures then failed: the normal's redirect is already published. The "/" is how the model
-                    // stores material names. Only a reinforced toe carries a density; a matcap-only hold carries 0.
-                    if (deferredNormal?.Norm != null)
-                        build.pendingNormals.Add(("/" + matName, reinforce ? ov.Descriptor.ToeCapDensity : 0, deferredNormal));
                     if (texPaths == null)
                     {
                         // Counted at the drop (#91): a texture that could not be put in place, not art that failed.
@@ -287,6 +283,11 @@ public sealed partial class SecondSkinService
                     }
                     build.service.statsLayerMaterial.Stop(tMat);
                     build.redirects[matGamePath] = Rel(build.outputRoot, matDisk);
+                    // Registered only once the layer is in: a layer dropped above gives its disk letter to the next, whose normal shares
+                    // the same game path, and the deferred write in Finish would put the dropped layer's normal over it. The "/" is
+                    // how the model stores material names. Only a reinforced toe carries a density; a matcap-only hold carries 0.
+                    if (deferredNormal?.Norm != null)
+                        build.pendingNormals.Add(("/" + matName, reinforce ? ov.Descriptor.ToeCapDensity : 0, deferredNormal));
                     var shellKey = (entry.ModDirectory, ov.OptionGroup, ov.Option);
                     if (!build.shellMaterials.TryGetValue(shellKey, out var shellList))
                         build.shellMaterials[shellKey] = shellList = new List<string>();

@@ -74,21 +74,26 @@ public sealed partial class SecondSkinService
                         // without it, so no material is left that no mesh draws (D16); one that can't be written likewise.
                         if (report != null)
                         {
-                            if (build.DropEmptyCompanions(h, report, srcs))
+                            // Each rebuild's own report is the one the survivors' footprints come from (the model served).
+                            // Every pass takes a companion out, so this ends.
+                            bool rebuild = build.DropEmptyCompanions(h, report, srcs);
+                            while (rebuild)
                             {
                                 var tRe = PhaseCounter.Begin();
-                                WriteOrReuse(srcs);
+                                var again = WriteOrReuse(srcs);
                                 build.service.statsMatcapRebuild.Stop(tRe);
+                                rebuild = again != null && build.RefreshCompanions(h, again, srcs);
                             }
                             if (build.PublishCompanions(h))
                             {
                                 var tRe = PhaseCounter.Begin();
-                                WriteOrReuse(srcs);
+                                var again = WriteOrReuse(srcs);
                                 build.service.statsMatcapRebuild.Stop(tRe);
+                                if (again != null) build.RefreshCompanions(h, again, srcs);
                             }
                         }
                     }
-                    catch (Exception ex) when (ex is not EmptyShellException { ByToggle: true })
+                    catch (Exception ex) when (ex is not EmptyShellException)
                     {
                         // A matcap that can't be drawn leaves the overlay as it was (AC-7): with companions in this host,
                         // they all come out (failed) and the host is built as it would be without them. Otherwise not ours.

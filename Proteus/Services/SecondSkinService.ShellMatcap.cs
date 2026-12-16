@@ -189,6 +189,10 @@ public sealed partial class SecondSkinService
         internal bool DropEmptyCompanions(int h, SecondSkinWriter.MatcapReport report, IReadOnlyList<SecondSkinWriter.SourceSpec> srcs)
             => matcaps.DropEmpty(h, perHostLayers[h], report, service.companionVerdicts, VerdictKeys(h, srcs));
 
+        /// <summary>Host <paramref name="h"/> was rebuilt: its surviving companions take the rebuilt model's footprints.</summary>
+        internal bool RefreshCompanions(int h, SecondSkinWriter.MatcapReport report, IReadOnlyList<SecondSkinWriter.SourceSpec> srcs)
+            => matcaps.Refresh(h, perHostLayers[h], report, service.companionVerdicts, VerdictKeys(h, srcs));
+
         /// <summary>Host <paramref name="h"/>'s model is final: write and redirect the companions it draws (D16).</summary>
         internal bool PublishCompanions(int h) => matcaps.Publish(h, perHostLayers[h], c => WriteCompanion(h, c));
 
@@ -248,6 +252,7 @@ public sealed partial class SecondSkinService
         private void FinishMatcaps(IReadOnlySet<int> builtHosts)
         {
             matcaps.Finish(builtHosts);
+            matcaps.RestoreUncutMains(redirects);
             if (matcaps.Outcomes.Count > 0)
                 service.log.Debug("[Proteus] second skin: {0} row matcap(s) — {1}", matcaps.Outcomes.Count,
                     string.Join(", ", matcaps.Outcomes.Select(o => $"{o.ModDirectory}:{o.Row}{o.Sub}={o.Status}")));

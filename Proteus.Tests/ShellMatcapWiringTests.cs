@@ -131,6 +131,104 @@ public class ShellMatcapWiringTests
     }
 
     [Fact]
+    public void Rebuild_SurvivorsTakeTheRebuiltModelsFootprints() // [EDGE-overlay-row-matcap-42]
+    {
+        // Two companions on one host; one comes out empty and is taken out, which moves the layers above it (push, toe-cap
+        // rim). The survivor's footprint is the rebuilt model's, not the discarded build's, so the cut never opens where the
+        // rebuilt companion no longer lies.
+        var ledger = new ShellMatcapLedger();
+        var gone = Staged(0, main: "/mt_m1_b.mtrl", comp: "/mt_m1_a.mtrl");
+        var kept = Staged(0, main: "/mt_m2_d.mtrl", comp: "/mt_m2_c.mtrl");
+        ledger.Add(gone);
+        ledger.Add(kept);
+        var layers = Layers(gone.Material, gone.MainMaterial, kept.Material, kept.MainMaterial);
+        var first = new SecondSkinWriter.MatcapReport
+        {
+            Footprints =
+            {
+                [gone.MainMaterial] = new MatcapFootprint(null, null, S, 0, 0, false),
+                [kept.MainMaterial] = new MatcapFootprint(Range(S, 0, S * S), null, S, 9, 0, false),
+            },
+        };
+        Assert.True(ledger.DropEmpty(0, layers, first, new CompanionVerdictCache(), _ => null));
+
+        var rebuilt = Report(kept.MainMaterial, new MatcapFootprint(Range(S, 0, 8), Mask(S, 9), S, 4, 1, false));
+        Assert.False(ledger.Refresh(0, layers, rebuilt, new CompanionVerdictCache(), _ => null));
+        Assert.Same(rebuilt.Footprints[kept.MainMaterial], Assert.Single(ledger.FootprintsOf(kept.MainMaterial)));
+        Assert.Equal(4, kept.Kept);
+        Assert.Equal(ShellMatcapStatus.Drawn, kept.Status);
+
+        // A survivor the rebuild leaves with nothing is taken out like any other, and the caller builds again.
+        var empty = Report(kept.MainMaterial, new MatcapFootprint(null, null, S, 0, 0, false));
+        Assert.True(ledger.Refresh(0, layers, empty, new CompanionVerdictCache(), _ => null));
+        Assert.DoesNotContain(layers, l => l.MaterialName == kept.Material);
+        Assert.Equal(ShellMatcapStatus.NothingDrawable, kept.Status);
+
+        // The host build reads every rebuild's own report.
+        var src = Source(Path.Combine("Services", "SecondSkinService.HostModelBuild.cs"));
+        Assert.Contains("rebuild = again != null && build.RefreshCompanions(h, again, srcs);", src);
+        Assert.Contains("if (again != null) build.RefreshCompanions(h, again, srcs);", src);
+    }
+
+    [Fact]
+    public void PublishedButNothingCut_ShellMaterialBackOnItsUncutFile() // [AC-overlay-row-matcap-7]
+    {
+        // Published (its mesh and files are out) but the combined footprint opens nothing: the shell's normal stays whole,
+        // so its material goes back to the uncut one — the cut material's cutout threshold belongs only over an opened normal.
+        var ledger = new ShellMatcapLedger();
+        var c = Staged(0);
+        var drawn = Staged(1, main: "/mt_m2_d.mtrl", comp: "/mt_m2_c.mtrl");
+        ledger.Add(c);
+        ledger.Add(drawn);
+        var layers = Layers(c.Material, c.MainMaterial);
+        var layers1 = Layers(drawn.Material, drawn.MainMaterial);
+        // Kept triangles, but everything Denied: nothing the cut may open.
+        ledger.DropEmpty(0, layers, Report(c.MainMaterial, new MatcapFootprint(Range(S, 0, 8), Range(S, 0, S * S), S, 5, 0, false)),
+                         new CompanionVerdictCache(), _ => null);
+        ledger.DropEmpty(1, layers1, Report(drawn.MainMaterial, new MatcapFootprint(Range(S, 0, S * S), null, S, 5, 0, false)),
+                         new CompanionVerdictCache(), _ => null);
+        foreach (var x in new[] { c, drawn })
+        {
+            x.MainMatGamePath = x.MainMaterial + ".game";
+            x.MainMtrlCut = [1];
+        }
+        var redirects = new Dictionary<string, string>
+            { [c.MainMatGamePath] = "cut", [c.Material] = "comp", [drawn.MainMatGamePath] = "cut2" };
+        Assert.False(ledger.Publish(0, layers, x =>
+        {
+            x.Replaced = new Dictionary<string, string?> { [x.MainMatGamePath] = "uncut", [x.Material] = null };
+            return true;
+        }));
+        Assert.False(ledger.Publish(1, layers1, x =>
+        {
+            x.Replaced = new Dictionary<string, string?> { [x.MainMatGamePath] = "uncut2" };
+            return true;
+        }));
+        ledger.Finish(new HashSet<int> { 0, 1 });
+        ledger.RestoreUncutMains(redirects);
+
+        Assert.Equal(ShellMatcapStatus.NothingDrawable, c.Status);
+        Assert.Equal("uncut", redirects[c.MainMatGamePath]);
+        Assert.Equal("comp", redirects[c.Material]);                 // its mesh is in the model: its material stays
+        Assert.Equal(ShellMatcapStatus.Drawn, drawn.Status);
+        Assert.Equal("cut2", redirects[drawn.MainMatGamePath]);      // a cut shell keeps its cut material
+        Assert.Contains("matcaps.RestoreUncutMains(redirects);",
+                        Source(Path.Combine("Services", "SecondSkinService.ShellMatcap.cs")));
+    }
+
+    [Fact]
+    public void DroppedLayer_HeldNormal_NeverRegistered() // [EDGE-overlay-row-matcap-32]
+    {
+        // A layer dropped after its normal was held gives its disk letter to the next; registering its held normal would
+        // let the deferred write put it over the next layer's normal. It is registered only once the material is in.
+        var src = Source(Path.Combine("Services", "SecondSkinService.ShellTextureBake.cs"));
+        int material = src.IndexOf("build.redirects[matGamePath] = Rel(build.outputRoot, matDisk);", StringComparison.Ordinal);
+        int register = src.IndexOf("build.pendingNormals.Add(", StringComparison.Ordinal);
+        Assert.True(material > 0 && register > material, "the held normal is registered before the layer is in");
+        Assert.Equal(register, src.LastIndexOf("build.pendingNormals.Add(", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void AssignSlots_ConsultsVerdictBeforeStaging() // [EDGE-overlay-row-matcap-38]
     {
         // Deviation (recorded): the verdict is consulted before the host's writer runs — the host key is known only once

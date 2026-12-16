@@ -50,6 +50,8 @@ internal sealed class ShellMatcapLedger
         /// <summary><see cref="Pending"/> until its host is built; then a <see cref="ShellMatcapStatus"/>.</summary>
         public string Status { get; set; } = Pending;
         public int Kept { get; set; }
+        /// <summary>The footprint this companion's host build reported, as kept for the combine (replaced on a rebuild).</summary>
+        public MatcapFootprint? Footprint { get; set; }
     }
 
     private readonly List<Staged> staged = new();
@@ -148,6 +150,7 @@ internal sealed class ShellMatcapLedger
                 continue;
             }
             AddFootprint(c.MainMaterial, fp);
+            c.Footprint = fp;
             if (fp.Unsafe || fp.Kept == 0)
             {
                 var status = fp.Unsafe ? ShellMatcapStatus.UvUnsafe : ShellMatcapStatus.NothingDrawable;
@@ -162,6 +165,46 @@ internal sealed class ShellMatcapLedger
                 c.Kept = fp.Kept;
                 c.Status = ShellMatcapStatus.Drawn;
             }
+        }
+        return dropped;
+    }
+
+    /// <summary>
+    /// Host <paramref name="h"/> was built again (a companion taken out moves the layers above it, and with them the shell's
+    /// push and toe-cap rim): each surviving companion's footprint is replaced by the one the rebuilt model — the model that
+    /// is served — reports, so the cut never opens where the rebuilt companion no longer lies. A survivor not yet published
+    /// that now comes out empty or unsafe is taken out like any other (returns true: the caller rebuilds again); a
+    /// published one keeps its place and its new footprint decides the cut.
+    /// </summary>
+    public bool Refresh(int h, List<SecondSkinLayer> layers, SecondSkinWriter.MatcapReport report,
+                        CompanionVerdictCache cache, Func<Staged, string?> key)
+    {
+        bool dropped = false;
+        foreach (var c in staged.Where(c => c.Host == h && c.Status == ShellMatcapStatus.Drawn))
+        {
+            if (!layers.Any(l => string.Equals(l.MaterialName, c.Material, StringComparison.Ordinal))) continue;
+            if (footprints.TryGetValue(c.MainMaterial, out var list) && c.Footprint != null)
+                list.RemoveAll(f => ReferenceEquals(f, c.Footprint));
+            c.Footprint = null;
+            report.Footprints.TryGetValue(c.MainMaterial, out var fp);
+            if (fp != null)
+            {
+                AddFootprint(c.MainMaterial, fp);
+                c.Footprint = fp;
+            }
+            if (fp != null && !fp.Unsafe && fp.Kept > 0)
+            {
+                c.Kept = fp.Kept;
+                continue;
+            }
+            c.Kept = 0;
+            if (c.Published) continue;   // its cut comes out empty (Finish reports it) — its files are already out
+            var status = fp?.Unsafe == true ? ShellMatcapStatus.UvUnsafe : ShellMatcapStatus.NothingDrawable;
+            if (fp != null && key(c) is { } k)
+                cache.Put(k, new CompanionVerdictCache.Verdict(status, fp.Unsafe ? null : fp.Denied, fp.Size, fp.Rejected));
+            RemoveFrom(layers, c);
+            c.Status = status;
+            dropped = true;
         }
         return dropped;
     }
@@ -235,6 +278,23 @@ internal sealed class ShellMatcapLedger
         if (!c.Published || !hostBuilt || fps.Count == 0) return null;
         var cut = ShellMatcap.CombineFootprints(fps);
         return cut != null && cut.Size == c.Size && !cut.IsEmpty() ? cut : null;
+    }
+
+    /// <summary>
+    /// After <see cref="Finish"/>: a published companion whose shell ends up uncut (nothing left to open, or its host never
+    /// built) puts the shell's own material back on its uncut file, so the overlay is as it was (AC-7) — the cutout-alpha
+    /// threshold the cut material carries only belongs over an opened normal. The companion's own redirects stay: its mesh is
+    /// in the served model.
+    /// </summary>
+    public void RestoreUncutMains(IDictionary<string, string> redirects)
+    {
+        foreach (var c in staged.Where(c => c.Published && c.Status != ShellMatcapStatus.Drawn && c.Replaced != null))
+        {
+            if (c.MainMtrlCut == null || !c.Replaced!.TryGetValue(c.MainMatGamePath, out var was)) continue;
+            if (was == null) redirects.Remove(c.MainMatGamePath);
+            else redirects[c.MainMatGamePath] = was;
+            c.Replaced.Remove(c.MainMatGamePath);
+        }
     }
 
     /// <summary>

@@ -216,6 +216,42 @@ public class ShellMatcapLocalTests
         }
     }
 
+    /// <summary>
+    /// A bridged shell that paints only part of the sheet: its bridge solves are gated on its coverage. A companion beneath
+    /// it must leave that solve, and so the shell, exactly as it is (AC-7's "exactly as it was"): the shell drawn over a
+    /// companion equals the shell drawn over a plain layer at the same index.
+    /// </summary>
+    [LocalDataFact(SecondSkinWriterVerbatimTests.NeolitheNeed, SecondSkinWriterVerbatimTests.BiboNeed,
+                   SecondSkinWriterVerbatimTests.RueNeed)]
+    [Trait("Speed", "Slow")]
+    public void CoveredBridgedShell_UnchangedByItsCompanion() // [EDGE-overlay-row-matcap-16]
+    {
+        const int size = 256;
+        var half = new byte[size * size];
+        for (int i = 0; i < size * size / 2; i++) half[i] = 255;   // the top half of the sheet painted
+        SecondSkinLayer Shell() => new()
+        {
+            MaterialName = Main, Coverage = half, CoverageWidth = size, CoverageHeight = size,
+            BustBridgeStrength = 1f, CleftBridgeStrength = 1f, NippleSmoothStrength = 1f, FoldSmoothStrength = 1f,
+            NavelBridgeStrength = 1f,
+        };
+        foreach (var (body, parts) in SecondSkinWriterVerbatimTests.Bodies)
+        {
+            var (model, _) = BuildWith(Specs(parts).Select(x => x.Model).ToList(), Shell(), null, size);
+            // The same stack with a plain, unbridged layer where the companion was.
+            var plain = new SecondSkinLayer { MaterialName = Comp, Coverage = half, CoverageWidth = size, CoverageHeight = size };
+            var reference = SecondSkinWriter.Build(Specs(parts), [plain, Shell()], null, out _);
+            var got = Read(model, Main);
+            var want = Read(reference, Main);
+            Assert.True(want.Count > 0, body);
+            Assert.True(want.Count == got.Count, $"{body}: {got.Count} shell triangles over a companion, {want.Count} over a plain layer");
+            int moved = 0;
+            for (int i = 0; i < got.Count; i++)
+                if (got[i].PA != want[i].PA || got[i].PB != want[i].PB || got[i].PC != want[i].PC) moved++;
+            Assert.True(moved == 0, $"{body}: {moved} of {got.Count} shell triangles moved because a companion lies beneath");
+        }
+    }
+
     [LocalDataTheory(SecondSkinWriterVerbatimTests.NeolitheNeed, SecondSkinWriterVerbatimTests.RueNeed,
                      SecondSkinWriterVerbatimTests.BiboNeed)]
     [InlineData("Neolithe")]

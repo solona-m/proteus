@@ -380,8 +380,12 @@ public static partial class SecondSkinWriter
             // NippleSmoothStrength survives on the layer as the declaration the body pass reads.
             // ONE DEFINITION PER FEATURE: each pass's coverage gate is the union of the layers that asked for THAT pass.
             
-            var bustLayers  = layers.Where(l => l.BustBridgeStrength > 0f).ToList();
-            var cleftLayers = layers.Where(l => l.CleftBridgeStrength > 0f).ToList();
+            // A row matcap's companion is emitted on its shell's own definition (MeshEmitter's cov), and copies its
+            // strengths: it has no say in the union, whose missing coverage would otherwise span every seeded vertex
+            // and reshape the shell it lies under.
+            var shaping = layers.Where(l => l.MatcapFor == null).ToList();
+            var bustLayers  = shaping.Where(l => l.BustBridgeStrength > 0f).ToList();
+            var cleftLayers = shaping.Where(l => l.CleftBridgeStrength > 0f).ToList();
             bridgeStrength = bustLayers.Count  == 0 ? 0f : bustLayers.Max(l => l.BustBridgeStrength);
             cleftStrength = cleftLayers.Count == 0 ? 0f : cleftLayers.Max(l => l.CleftBridgeStrength);
 
@@ -430,13 +434,13 @@ public static partial class SecondSkinWriter
             bridgeDef = MakeDef(bustLayers, bridgeStrength, 0f, "chest");
             cleftDef = MakeDef(cleftLayers, 0f, cleftStrength, "cleft");
             // The fold's own span on the SHELL, flat across the crotch — see the call below.
-            var foldLayers = layers.Where(l => l.FoldSmoothStrength > 0f).ToList();
+            var foldLayers = shaping.Where(l => l.FoldSmoothStrength > 0f).ToList();
             foldStrength = foldLayers.Count == 0 ? 0f : foldLayers.Max(l => l.FoldSmoothStrength);
             foldDef = MakeDef(foldLayers, 0f, 0f, "fold span");
             // The navel, like the others: one fill for every layer that asked, over the union of their coverage. Per mod,
             // so a mod that spans the navel under one that does not lifts its cloth into the pit the outer one still
             // dips into, and can show through it there — accepted, as for the other spans.
-            var navelLayers = layers.Where(l => l.NavelBridgeStrength > 0f).ToList();
+            var navelLayers = shaping.Where(l => l.NavelBridgeStrength > 0f).ToList();
             navelStrength = navelLayers.Count == 0 ? 0f : navelLayers.Max(l => l.NavelBridgeStrength);
             navelDef = MakeDef(navelLayers, 0f, 0f, "navel", navelStrength);
             navelOutcomes = [];
