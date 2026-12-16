@@ -158,6 +158,19 @@ internal interface IHarnessGame
     /// </summary>
     bool StartVariantRepointRun(bool undoWorn, bool decline);
 
+    /// <summary>"Old Bibo skin" right now (it shares the Gear variants walk and its busy flag). Any thread.</summary>
+    VariantRepointWatcher.OldBiboView OldBiboSkin();
+
+    /// <summary>Switch "Old Bibo skin" as its checkbox does. Returns the state after. Framework thread.</summary>
+    bool SetOldBiboSkin(bool enabled);
+
+    /// <summary>
+    /// Start the old Bibo skin's "Undo for what I'm wearing" (<paramref name="undoWorn"/>, declining unless
+    /// <paramref name="decline"/> is false) or "Fix what I'm wearing now". False when the shared walk is already going.
+    /// Framework thread.
+    /// </summary>
+    bool StartOldBiboSkinRun(bool undoWorn, bool decline);
+
     /// <summary>The automatic hair path and the Hair settings. Any thread.</summary>
     HairPortInfo HairPort();
 

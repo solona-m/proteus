@@ -7174,5 +7174,141 @@
   "Colors.Matcap.Status.no-shell-surface": {
     "message": "Non dessinée : aucun équipement ne peut porter cet overlay comme coque.",
     "description": ""
+  },
+  "Settings.Section.OldBiboSkin": {
+    "message": "Ancienne peau Bibo",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Auto.Label": {
+    "message": "Dessiner les anciennes tenues Bibo avec ta peau Bibo",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Auto.Tip": {
+    "message": "Les très anciens mods Bibo nomment leur matériau de peau _b, que Bibo+ sert avec des textures gen3 et que\nd'autres corps Bibo ne servent peut-être pas du tout. Quand tu enfiles une pièce pour femme dont la peau est\ndessinée selon la disposition Bibo (Proteus la compare point par point à ton propre corps Bibo), Proteus\nrenomme ce matériau de peau en _bibo dans le fichier de modèle de la pièce, pour qu'elle affiche ta peau Bibo\net tes tatouages. Il ne le fait que si ta peau _bibo est servie pour chaque race et collection qui utilise\nle mod. Le fichier est d'abord sauvegardé ; le changement s'applique partout où le mod est utilisé, exports\ncompris. Désactiver arrête les changements suivants sans les annuler. « Annuler pour ce que je porte »\nremet les fichiers. Partage l'état occupé des Variantes d'équipement.",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Status.Fmt": {
+    "message": "{0} pièce(s) dessinée(s) avec ta peau Bibo · {1} laissée(s)",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Renamed.Tip.Fmt": {
+    "message": "Renommé :\n{0}",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Left.Tip.Fmt": {
+    "message": "Laissés tels quels :\n{0}",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Waiting": {
+    "message": "En attente de Penumbra.",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.NextRedraw": {
+    "message": "Prend effet au prochain redessin (le redessin automatique est désactivé).",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NotWomens": {
+    "message": "pas une pièce pour femme",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.SharedPath": {
+    "message": "le fichier sert aussi là où _bibo n'est pas servi",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.BiboNotServed": {
+    "message": "aucune peau _bibo n'est servie pour elle",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.OtherCollections": {
+    "message": "une autre collection utilise le mod sans ta peau _bibo",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.SettingsUnreadable": {
+    "message": "les réglages de collection de Penumbra n'ont pas pu être lus",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.MixedNames": {
+    "message": "elle nomme déjà aussi une peau _bibo",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.ModShipsSkin": {
+    "message": "le mod fournit sa propre peau _b",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Declined": {
+    "message": "annulé par toi",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.LaterEdit": {
+    "message": "modifié depuis par une autre fonction de Proteus",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NoBiboBody": {
+    "message": "aucun corps à disposition Bibo pour comparer",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.OffBody": {
+    "message": "sa peau ne repose pas sur ton corps",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.TooLittleSkin": {
+    "message": "trop peu de peau pour juger",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NotBiboLayout": {
+    "message": "sa peau n'est pas dessinée selon la disposition Bibo",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.MapsMissing": {
+    "message": "les cartes de disposition manquent",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Unreadable": {
+    "message": "le fichier n'a pas pu être lu",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Changed": {
+    "message": "le fichier a changé pendant la vérification",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.WriteFailed": {
+    "message": "le fichier n'a pas pu être écrit",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.RecordUnreadable": {
+    "message": "l'enregistrement de Proteus dans le mod n'a pas pu être lu",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.FixNow": {
+    "message": "Corriger ce que je porte maintenant",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.FixNow.Tip": {
+    "message": "Revérifie ce que tu portes maintenant et renomme l'ancienne peau Bibo là où elle correspond,\ny compris les pièces que tu as annulées avant.",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.UndoWorn": {
+    "message": "Annuler pour ce que je porte",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.UndoWorn.Tip": {
+    "message": "Remet les fichiers de modèle que Proteus a renommés dans les pièces que tu portes, et les laisse\ntranquilles jusqu'à « Corriger ce que je porte maintenant ». Un fichier remplacé depuis par l'auteur du mod est conservé.",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Result.Fmt": {
+    "message": "Annulation : {0} remis, {1} conservés car modifiés depuis, {2} refusés.",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.NothingRecorded": {
+    "message": "Rien n'est enregistré pour ce que tu portes.",
+    "description": ""
+  },
+  "Chat.OldBiboSkin.Fmt": {
+    "message": "[Proteus] « {1} » dessine désormais sa peau avec ta peau Bibo ({0} modèle(s), chacun sauvegardé). Cela s'applique partout où le mod est utilisé, exports compris. Annuler : /proteus > Réglages > Ancienne peau Bibo.",
+    "description": ""
+  },
+  "MeshVolume.Feature.OldBiboSkin": {
+    "message": "la correction de l'ancienne peau Bibo",
+    "description": ""
   }
 }

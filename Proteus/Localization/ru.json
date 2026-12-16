@@ -7174,5 +7174,141 @@
   "Colors.Matcap.Status.no-shell-surface": {
     "message": "Не нарисовано: ни одно снаряжение не может нести этот оверлей как оболочку.",
     "description": ""
+  },
+  "Settings.Section.OldBiboSkin": {
+    "message": "Старая кожа Bibo",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Auto.Label": {
+    "message": "Рисовать старую одежду Bibo вашей кожей Bibo",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Auto.Tip": {
+    "message": "Очень старые моды Bibo называют материал кожи _b, который Bibo+ отдаёт с текстурами gen3, а другие\nтела Bibo могут не отдавать вовсе. Когда вы надеваете женскую вещь, кожа которой нарисована в раскладке\nBibo (Proteus сравнивает её точка за точкой с вашим собственным телом Bibo), Proteus переименовывает этот\nматериал кожи в _bibo в файле модели вещи, чтобы она рисовала вашу кожу Bibo и татуировки. Это делается,\nтолько если ваша кожа _bibo отдаётся для каждой расы и коллекции, где используется мод. Сначала файл\nкопируется в резерв; изменение действует везде, где используется мод, включая экспорт. Выключение\nостанавливает дальнейшие изменения, но не отменяет их. «Отменить для надетого» возвращает файлы.\nДелит состояние занятости с вариантами снаряжения.",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Status.Fmt": {
+    "message": "{0} вещ(ей) рисуется вашей кожей Bibo · {1} оставлено",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Renamed.Tip.Fmt": {
+    "message": "Переименовано:\n{0}",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Left.Tip.Fmt": {
+    "message": "Оставлено как есть:\n{0}",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Waiting": {
+    "message": "Ожидание Penumbra.",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.NextRedraw": {
+    "message": "Вступит в силу при следующей перерисовке (автоперерисовка выключена).",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NotWomens": {
+    "message": "не женская вещь",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.SharedPath": {
+    "message": "файл используется и там, где _bibo не отдаётся",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.BiboNotServed": {
+    "message": "для неё не отдаётся кожа _bibo",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.OtherCollections": {
+    "message": "другая коллекция использует мод без вашей кожи _bibo",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.SettingsUnreadable": {
+    "message": "не удалось прочитать настройки коллекций Penumbra",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.MixedNames": {
+    "message": "она уже называет и кожу _bibo",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.ModShipsSkin": {
+    "message": "мод поставляет свою кожу _b",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Declined": {
+    "message": "отменено вами",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.LaterEdit": {
+    "message": "с тех пор изменено другой функцией Proteus",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NoBiboBody": {
+    "message": "нет тела в раскладке Bibo для сравнения",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.OffBody": {
+    "message": "её кожа не лежит на вашем теле",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.TooLittleSkin": {
+    "message": "слишком мало кожи для оценки",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NotBiboLayout": {
+    "message": "её кожа нарисована не в раскладке Bibo",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.MapsMissing": {
+    "message": "нет карт раскладок",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Unreadable": {
+    "message": "не удалось прочитать файл",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Changed": {
+    "message": "файл изменился во время проверки",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.WriteFailed": {
+    "message": "не удалось записать файл",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.RecordUnreadable": {
+    "message": "не удалось прочитать запись Proteus в моде",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.FixNow": {
+    "message": "Исправить надетое сейчас",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.FixNow.Tip": {
+    "message": "Заново проверить то, что надето, и переименовать старую кожу Bibo там, где она подходит,\nвключая вещи, которые вы раньше отменили.",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.UndoWorn": {
+    "message": "Отменить для надетого",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.UndoWorn.Tip": {
+    "message": "Вернуть файлы моделей, которые Proteus переименовал в надетых вещах, и не трогать их, пока вы\nне нажмёте «Исправить надетое сейчас». Файл, заменённый с тех пор автором мода, сохраняется.",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Result.Fmt": {
+    "message": "Отмена: {0} возвращено, {1} сохранено как изменённые с тех пор, {2} отказано.",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.NothingRecorded": {
+    "message": "Для надетого ничего не записано.",
+    "description": ""
+  },
+  "Chat.OldBiboSkin.Fmt": {
+    "message": "[Proteus] «{1}» теперь рисует кожу вашей кожей Bibo ({0} модел(ей), у каждой есть резервная копия). Это действует везде, где используется мод, включая экспорт. Отменить: /proteus > Настройки > Старая кожа Bibo.",
+    "description": ""
+  },
+  "MeshVolume.Feature.OldBiboSkin": {
+    "message": "исправление старой кожи Bibo",
+    "description": ""
   }
 }

@@ -243,6 +243,14 @@ public class Configuration : IPluginConfiguration
     public bool AutoRepointVariants { get; set; } = true;
 
     /// <summary>
+    /// "Old Bibo skin": a worn women's piece whose skin is named <c>_b</c> but drawn in the Bibo layout (original Bibo's
+    /// name, which Bibo+ serves with gen3 textures) has that name changed to <c>_bibo</c> in its model file, once the
+    /// geometry and the served checks pass (<c>OldBiboSkinStage</c>; backed up, "Undo for what I'm wearing" puts it back).
+    /// Turning this off only stops further renames. On by default: a missing property reads on, with no migration.
+    /// </summary>
+    public bool AutoOldBiboSkin { get; set; } = true;
+
+    /// <summary>
     /// When the worn hairstyle is drawn as the game's own because its mod was made for another race only, port that
     /// race's model to the wearer's and publish it from the same option of the same mod (<c>HairPortWatcher</c>) — and
     /// do the same before it is worn for the player's hair mods (<c>HairPortScan</c>). On by default; a missing property

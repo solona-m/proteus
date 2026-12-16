@@ -291,7 +291,7 @@ public sealed class Plugin : IDalamudPlugin
         // The same: a piece worn in a variant its mod does not dress has its variants pointed at the mod's material.
         variantRepoint = new VariantRepointWatcher(compositor, penumbra, glamourer, autoRefit, shaderUpgrade,
                                                    path => textureLoader.LoadRawFile(null, path), config, log,
-                                                   settingsFilter)
+                                                   settingsFilter, uvRemap)
         {
             Io = ioCounters,
         };

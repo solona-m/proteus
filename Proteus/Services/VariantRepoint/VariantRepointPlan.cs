@@ -659,7 +659,16 @@ internal static class VariantRepointPlan
     public static bool MayWalk(bool refitRunning, int refitQueued, bool refitWalkDue, bool refitUndoing, bool shaderBusy)
         => ShaderUpgradePlan.MayWalk(refitRunning, refitQueued, refitWalkDue, refitUndoing) && !shaderBusy;
 
-    internal enum RunKind { Repoint, RepointNow, UndoWorn }
+    /// <summary>A walk: the automatic one runs every stage whose switch is on; the buttons run one stage each.</summary>
+    internal enum RunKind { Repoint, RepointNow, UndoWorn, OldBiboFixNow, OldBiboUndoWorn }
+
+    /// <summary>Whether a walk of <paramref name="kind"/> runs Gear variants' step (with its reconcile and counter).</summary>
+    internal static bool RunsGearStep(RunKind kind, bool gearOn)
+        => kind is RunKind.RepointNow or RunKind.UndoWorn || (kind == RunKind.Repoint && gearOn);
+
+    /// <summary>Whether a walk of <paramref name="kind"/> runs the old Bibo skin stage.</summary>
+    internal static bool RunsOldBiboStep(RunKind kind, bool biboOn)
+        => kind is RunKind.OldBiboFixNow or RunKind.OldBiboUndoWorn || (kind == RunKind.Repoint && biboOn);
 
     /// <summary>An automatic repoint follows auto redraw; the user's buttons always redraw.</summary>
     public static bool RedrawAfter(RunKind kind, bool autoRedraw, bool changedAny)
@@ -683,6 +692,8 @@ internal static class VariantRepointPlan
     {
         RunKind.UndoWorn => "undo-worn",
         RunKind.RepointNow => "repoint-now",
+        RunKind.OldBiboFixNow => "fix-worn-now",
+        RunKind.OldBiboUndoWorn => "undo-worn",
         _ => "repoint",
     };
 }

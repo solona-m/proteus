@@ -7174,5 +7174,141 @@
   "Colors.Matcap.Status.no-shell-surface": {
     "message": "Nicht gezeichnet: Keine Ausrüstung kann dieses Overlay als Hülle tragen.",
     "description": ""
+  },
+  "Settings.Section.OldBiboSkin": {
+    "message": "Alte Bibo-Haut",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Auto.Label": {
+    "message": "Alte Bibo-Kleidung mit deiner Bibo-Haut zeichnen",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Auto.Tip": {
+    "message": "Sehr alte Bibo-Mods nennen ihr Hautmaterial _b, das Bibo+ mit Gen3-Texturen liefert und andere\nBibo-Körper womöglich gar nicht liefern. Ziehst du ein Frauenteil an, dessen Haut im Bibo-Layout\ngezeichnet ist (Proteus vergleicht sie Punkt für Punkt mit deinem eigenen Bibo-Körper), benennt Proteus\ndieses Hautmaterial in der Modelldatei des Teils in _bibo um, sodass es deine Bibo-Haut und Tattoos zeigt.\nDas geschieht nur, wenn deine _bibo-Haut für jede Rasse und Sammlung geliefert wird, die die Mod nutzt.\nDie Datei wird vorher gesichert; die Änderung gilt überall, wo die Mod benutzt wird, auch in Exporten.\nAusschalten stoppt weitere Änderungen, macht sie aber nicht rückgängig. „Rückgängig für das, was ich\ntrage“ stellt die Dateien wieder her. Es teilt den Beschäftigt-Zustand mit Ausrüstungsvarianten.",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Status.Fmt": {
+    "message": "{0} Teil(e) mit deiner Bibo-Haut gezeichnet · {1} belassen",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Renamed.Tip.Fmt": {
+    "message": "Umbenannt:\n{0}",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Left.Tip.Fmt": {
+    "message": "So belassen:\n{0}",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Waiting": {
+    "message": "Warte auf Penumbra.",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.NextRedraw": {
+    "message": "Wirkt beim nächsten Neuzeichnen (Automatisch neu zeichnen ist aus).",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NotWomens": {
+    "message": "kein Frauenteil",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.SharedPath": {
+    "message": "die Datei wird auch dort benutzt, wo _bibo nicht geliefert wird",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.BiboNotServed": {
+    "message": "keine _bibo-Haut wird dafür geliefert",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.OtherCollections": {
+    "message": "eine andere Sammlung nutzt die Mod ohne deine _bibo-Haut",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.SettingsUnreadable": {
+    "message": "Penumbras Sammlungseinstellungen konnten nicht gelesen werden",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.MixedNames": {
+    "message": "es nennt schon zusätzlich eine _bibo-Haut",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.ModShipsSkin": {
+    "message": "die Mod liefert ihre eigene _b-Haut",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Declined": {
+    "message": "von dir rückgängig gemacht",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.LaterEdit": {
+    "message": "seitdem von einer anderen Proteus-Funktion bearbeitet",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NoBiboBody": {
+    "message": "kein Körper im Bibo-Layout zum Vergleichen",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.OffBody": {
+    "message": "seine Haut liegt nicht auf deinem Körper",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.TooLittleSkin": {
+    "message": "zu wenig Haut zum Beurteilen",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NotBiboLayout": {
+    "message": "seine Haut ist nicht im Bibo-Layout gezeichnet",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.MapsMissing": {
+    "message": "die Layout-Karten fehlen",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Unreadable": {
+    "message": "die Datei konnte nicht gelesen werden",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Changed": {
+    "message": "die Datei hat sich während der Prüfung geändert",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.WriteFailed": {
+    "message": "die Datei konnte nicht geschrieben werden",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.RecordUnreadable": {
+    "message": "Proteus' Aufzeichnung in der Mod konnte nicht gelesen werden",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.FixNow": {
+    "message": "Jetzt reparieren, was ich trage",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.FixNow.Tip": {
+    "message": "Prüft, was du gerade trägst, neu und benennt alte Bibo-Haut um, wo sie passt,\nauch bei Teilen, die du vorher rückgängig gemacht hast.",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.UndoWorn": {
+    "message": "Rückgängig für das, was ich trage",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.UndoWorn.Tip": {
+    "message": "Stellt die Modelldateien wieder her, die Proteus in deinen getragenen Teilen umbenannt hat, und lässt\nsie in Ruhe, bis du „Jetzt reparieren, was ich trage“ benutzt. Eine seitdem vom Mod-Autor ersetzte Datei bleibt.",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Result.Fmt": {
+    "message": "Rückgängig: {0} wiederhergestellt, {1} als seitdem geändert behalten, {2} abgelehnt.",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.NothingRecorded": {
+    "message": "Für das, was du trägst, ist nichts aufgezeichnet.",
+    "description": ""
+  },
+  "Chat.OldBiboSkin.Fmt": {
+    "message": "[Proteus] „{1}“ zeichnet seine Haut jetzt mit deiner Bibo-Haut ({0} Modell(e), jeweils gesichert). Das gilt überall, wo die Mod benutzt wird, auch in Exporten. Rückgängig unter /proteus > Einstellungen > Alte Bibo-Haut.",
+    "description": ""
+  },
+  "MeshVolume.Feature.OldBiboSkin": {
+    "message": "die Reparatur alter Bibo-Haut",
+    "description": ""
   }
 }

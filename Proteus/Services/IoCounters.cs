@@ -19,6 +19,7 @@ public sealed class IoCounters
     public const string MetadataReads       = SidecarCache.MetadataReadsKey;
     public const string BootProbes          = "boot probes";
     public const string GearVariantsRuns    = "gear variants runs";
+    public const string OldBiboSkinRuns     = "old Bibo skin runs";
     public const string GearShadersRuns     = "gear shaders runs";
     public const string BodyIndexRefreshes  = "body index refreshes";
     public const string BodyIndexDeferred   = "body index deferred";
@@ -29,7 +30,7 @@ public sealed class IoCounters
     private static readonly string[] Order =
     [
         DiscoveryCalls, PresenceStats, MetadataStats, MetadataReads, BootProbes,
-        GearVariantsRuns, GearShadersRuns, BodyIndexRefreshes, BodyIndexDeferred, Redraws, RedrawTreeReads,
+        GearVariantsRuns, OldBiboSkinRuns, GearShadersRuns, BodyIndexRefreshes, BodyIndexDeferred, Redraws, RedrawTreeReads,
     ];
 
     private readonly Func<long> nowMs;

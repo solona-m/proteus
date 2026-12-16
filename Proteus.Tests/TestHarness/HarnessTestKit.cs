@@ -485,6 +485,25 @@ internal sealed partial class FakeGame : IHarnessGame
         return true;
     }
 
+    public VariantRepointWatcher.OldBiboView OldBiboSkinView { get; set; } = new();
+    public VariantRepointWatcher.OldBiboView OldBiboSkin() => OldBiboSkinView;
+    public bool OldBiboSkinEnabled { get; set; }
+    public bool SetOldBiboSkin(bool enabled)
+    {
+        Fw(nameof(SetOldBiboSkin));
+        OldBiboSkinEnabled = enabled;
+        return enabled;
+    }
+    public List<(bool UndoWorn, bool Decline)> OldBiboSkinRuns { get; } = [];
+    public bool StartOldBiboSkinRun(bool undoWorn, bool decline)
+    {
+        Fw(nameof(StartOldBiboSkinRun));
+        // One walk, one busy flag: a Gear variants run going blocks this too.
+        if (VariantRepointBusy) return false;
+        OldBiboSkinRuns.Add((undoWorn, decline));
+        return true;
+    }
+
     public Task<RawFrame> CaptureRaw(uint viewportId, bool includeUi, CancellationToken ct)
     {
         LastCaptureUi = includeUi;
