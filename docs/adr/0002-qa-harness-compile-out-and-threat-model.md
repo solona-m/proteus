@@ -338,6 +338,18 @@ nothing to put back; it fills only the in-memory caches a frame fills. Paths in 
 scrubbed as every Studio answer is. No new IPC and no new threat class. Compiled out of every
 CI build like the rest of the harness.
 
+**Amendment (2026-12-15, overlay row matcaps).** `sidecar-edit` also takes `matcap`, an
+image name or null, so QA can put a matcap on one colour row of a Proteus overlay (plan
+overlay-row-matcap). It edits the same sidecar field the Colors window's picker does, with
+the picker's own rule (one per overlay), through the same backed-up, ledgered, locked save
+as a colour and put back the same way. The name must be a bare `.png`/`.dds`/`.tex` file
+name (no path), checked before anything is written; the route copies nothing (the composite
+reads the image from the mod, the global folder or Proteus's set, and copies only when the
+picker asks). `/sidecar` lists each row's `matcapA`/`matcapB`; `/state.shellMatcaps` lists
+what the last composite did with each, read from memory (mod folder and image names, scrubbed
+as the rest of `/state`). The composite it sets off rewrites only Proteus's own output mod. No
+new IPC and no new threat class. Compiled out of every CI build like the rest of the harness.
+
 ## Consequences
 
 Easier: QA can test the plugin in a running game unattended once the user turns

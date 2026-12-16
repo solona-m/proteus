@@ -569,6 +569,8 @@ internal sealed class GameHarnessAdapter : IHarnessGame, IDisposable
 
     public object RecoveryState() => compositor.HarnessRecoveryState();
 
+    public IReadOnlyList<Services.Matcap.ShellMatcapOutcome> ShellMatcaps() => compositor.LastShellMatcaps;
+
     // ── poses and the camera (knee standoff QA): typed ClientStructs members only, no raw offsets ──
 
     public unsafe EmoteNow? EmoteState()

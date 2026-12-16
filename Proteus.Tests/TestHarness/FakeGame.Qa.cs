@@ -81,6 +81,9 @@ internal sealed partial class FakeGame
     public object RecoveryState() => new { writeRetry = (object?)null, shellDrawn = (object?)null,
                                            shellFault = ShellFaultValue is { } f ? new { shell = f.Shell } : null };
 
+    public List<Proteus.Services.Matcap.ShellMatcapOutcome> ShellMatcapsValue { get; } = new();
+    public IReadOnlyList<Proteus.Services.Matcap.ShellMatcapOutcome> ShellMatcaps() => ShellMatcapsValue.ToList();
+
     public ConcurrentQueue<string> RefitsWhileOverridden { get; } = new();
 
     public IReadOnlyList<string> TakeRefitsWhileOverridden()

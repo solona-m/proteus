@@ -139,6 +139,25 @@ Because `Blend` is per sub-row, one region of a print can multiply while the reg
 
 The row's `Diffuse` still tints the art, and its `Opacity` is the print's strength.
 
+##### A matcap under one row — `"Matcap"`
+
+A matcap is a picture of a lit sphere; a surface takes its colour from it by which way it faces the viewer, which reads as polished metal, glass or gems. One sub-row of a Cloth overlay may name one:
+
+```json
+"ColorTableRows": [
+  { "Row": 3, "SubRowA": { "Diffuse": "#FFFFFF" } },
+  { "Row": 5, "SubRowB": { "Matcap": "gold.png" } }
+]
+```
+
+- **Matcap**: a bare file name (`.png`, `.dds` or `.tex`, square, at most 4096 pixels and 32 MB). Proteus looks for it in your mod's own `Proteus/Matcaps/` first, then the user's library (`Penumbra/Proteus/Matcaps`), then Proteus's own set. Ship it in `Proteus/Matcaps/` and it travels with your mod; when a user picks one from the Colors window, Proteus copies it there for them. A name with a folder in it, or any other path, is refused and nothing is read.
+- **One per overlay.** If several sub-rows name one, the first by row (A before B) is drawn; the editor keeps only one.
+- **Where it draws.** Under every part of the overlay's shell that the `_id` map gives this sub-row, on a layer of its own just beneath the shell; the shell then lets it through there. Where the row's art is see-through (alpha below half), the matcap is held back with it, so it never shows through holes your art leaves open. Your art, colours and rows are otherwise drawn exactly as without it.
+- **Cloth only.** It draws only on an overlay that already renders as a Cloth shell (`character.shpk`); it is not a Cloth feature itself and never switches an overlay to one. Not on a print sub-row, an animated-glow shell, the Masks tab or a content pack's own materials.
+- **It needs room.** It takes one more material on the gear carrying the shell, only when one is left over after every overlay and piece is placed; without room it is skipped (the editor's note says so) and nothing else moves.
+
+The Colors window's note under the picker says how much of the row it covered after the last update, or why it wasn't drawn.
+
 Users can override these values at any time from the Proteus status window. Their changes are written back to your `metadata.json` inside their local mod installation.
 
 #### Normal-only overlays

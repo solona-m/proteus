@@ -486,6 +486,7 @@ For each sub-row:
 - **Hide in light** (checkbox) — makes this row's opacity follow its glow, so where the light has taken the glow away there's nothing left but skin. Without it a dark-only tattoo still leaves its own colour behind — usually black — and reads as a silhouette in daylight.
 - **Opacity** (-100 to 100 slider) — 0 is the mod default. -100 is transparent. 100 is fully opaque.
 - **Sphere map / Metalness / Roughness / Specular** — available on Cloth. Setting any of them switches the overlay to a second skin.
+- **Matcap** — available on Cloth: draws a matcap (a picture of a lit sphere, see [Matcaps](#matcaps)) under that sub-row's part of the overlay, so a print can sit on shiny metal or glass. One sub-row per overlay. A picture from your library or Proteus's set is copied into the mod's `Proteus/Matcaps`, so it travels with the mod. The note under it says how much of the row it covers after the next update, or why it isn't drawn. It doesn't switch the overlay to Cloth by itself.
 
 Rows and sub-rows can be copied and pasted between each other.
 

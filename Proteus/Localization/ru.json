@@ -7084,15 +7084,15 @@
     "description": ""
   },
   "Colors.Matcap": {
-    "message": "Matcap",
+    "message": "Мэткап",
     "description": ""
   },
   "Colors.MatcapTip": {
-    "message": "Рисует изображение затенения (matcap) на этой строке оверлея, под его собственным рисунком.\nОдна строка на оверлей; изображение копируется в мод и переносится вместе с ним.\nТолько для оверлеев, отображаемых как Cloth.",
+    "message": "Рисует изображение затенения (мэткап) на этой строке оверлея, под его собственным рисунком.\nОдна строка на оверлей; изображение копируется в мод и переносится вместе с ним.\nТолько для оверлеев, отображаемых как Cloth.",
     "description": ""
   },
   "Colors.Matcap.Moved.Fmt": {
-    "message": "Перенесено сюда из строки {0}: у оверлея может быть только один matcap.",
+    "message": "Перенесено сюда из строки {0}: у оверлея может быть только один мэткап.",
     "description": ""
   },
   "Colors.Matcap.Drawn.Fmt": {
@@ -7116,7 +7116,7 @@
     "description": ""
   },
   "Colors.Matcap.Status.image-missing": {
-    "message": "Не нарисовано: изображения нет ни в этом моде, ни в вашей библиотеке, ни среди matcap Proteus.",
+    "message": "Не нарисовано: изображения нет ни в этом моде, ни в вашей библиотеке, ни среди мэткап Proteus.",
     "description": ""
   },
   "Colors.Matcap.Status.image-name-invalid": {
@@ -7128,7 +7128,7 @@
     "description": ""
   },
   "Colors.Matcap.Status.image-not-square": {
-    "message": "Не нарисовано: изображение matcap должно быть квадратным.",
+    "message": "Не нарисовано: изображение мэткап должно быть квадратным.",
     "description": ""
   },
   "Colors.Matcap.Status.image-too-large": {
@@ -7144,15 +7144,15 @@
     "description": ""
   },
   "Colors.Matcap.Status.nothing-drawable": {
-    "message": "Не нарисовано: ни одна часть строки не может нести matcap так, чтобы он не просвечивал.",
+    "message": "Не нарисовано: ни одна часть строки не может нести мэткап так, чтобы он не просвечивал.",
     "description": ""
   },
   "Colors.Matcap.Status.uv-unsafe": {
-    "message": "Не нарисовано: сетка этого снаряжения не может нести здесь matcap.",
+    "message": "Не нарисовано: сетка этого снаряжения не может нести здесь мэткап.",
     "description": ""
   },
   "Colors.Matcap.Status.not-cloth": {
-    "message": "Не нарисовано: matcap не применяется к оверлеям этого типа.",
+    "message": "Не нарисовано: мэткап не применяется к оверлеям этого типа.",
     "description": ""
   },
   "Colors.Matcap.Status.print-row": {
@@ -7164,7 +7164,7 @@
     "description": ""
   },
   "Colors.Matcap.Status.needs-cloth": {
-    "message": "Не нарисовано: оверлей отображается на коже. Переключите его на Cloth, чтобы matcap появился.",
+    "message": "Не нарисовано: оверлей отображается на коже. Переключите его на Cloth, чтобы мэткап появился.",
     "description": ""
   },
   "Colors.Matcap.Status.print-only": {
