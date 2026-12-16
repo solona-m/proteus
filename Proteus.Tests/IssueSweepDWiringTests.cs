@@ -134,7 +134,8 @@ public class IssueSweepDWiringTests
         // [AC-issue-sweep-d-5] In a finally, so an early return or a throw still hands the count back.
         var build = Method(Source("Services/SecondSkinService.cs"), "internal Result? Build(");
         Assert.Contains("try { return build.Run(); }", build);
-        Assert.Contains("finally { writes = build.WriteFailures(); }", build);
+        // The hand-back is the finally's own first statement (the row matcaps' outcomes are handed back beside it).
+        Assert.Matches(@"try \{ return build\.Run\(\); \}\s*finally\s*\{\s*writes = build\.WriteFailures\(\);", build);
         var phase = Source("Services/CompositorService.ShellPhase.cs");
         Assert.Contains("out var writes", phase);
         Assert.Contains("run.shellWriteFailures += writes.Count;", phase);
