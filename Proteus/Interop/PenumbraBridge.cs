@@ -337,13 +337,24 @@ public partial class PenumbraBridge : IDisposable
     private void OnFrameworkUpdate(IFramework _)
     {
         if (drawnWatch == null) return;
+        if (!IsAvailable)
+        {
+            // Only a player the watch answered for: a Latin player's redraw path stays exactly as it was.
+            if (drawnWatch.Published != null) collectionChanges.Forget();
+            drawnWatch.Reset();
+            return;
+        }
+        bool changed;
         try
         {
-            if (!IsAvailable) { drawnWatch.Reset(); return; }
             var (player, draw, nameReady) = ReadLocalPlayerDraw();
-            if (drawnWatch.Tick(Environment.TickCount64, player, draw, nameReady)) NoteCollection(fromWatch: true);
+            changed = drawnWatch.Tick(Environment.TickCount64, player, draw, nameReady);
         }
-        catch (Exception ex) { log.Debug("[Proteus] player collection watch: {0}", ex.Message); }
+        catch (Exception ex) { log.Debug("[Proteus] player collection watch: {0}", ex.Message); return; }
+        if (!changed) return;
+        // Outside the quiet catch: a subscriber that throws is an error, logged with its stack.
+        try { NoteCollection(fromWatch: true); }
+        catch (Exception ex) { log.Error(ex, "[Proteus] player collection changed: a handler failed"); }
     }
 
     /// <summary>

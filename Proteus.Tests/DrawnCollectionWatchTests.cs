@@ -165,6 +165,36 @@ public class DrawnCollectionWatchTests
     }
 
     [Fact]
+    [Trait("Plan", "EDGE-cn-player-collection-1")]
+    [Trait("Plan", "AC-cn-player-collection-6")]
+    public void Two_redraws_inside_a_refresh_keep_the_answer()   // [EDGE-cn-player-collection-1] [AC-cn-player-collection-6]
+    {
+        var f = Confirmed();
+        int lines = f.Lines.Count;
+        f.Drawn = _ => (Other, (Y, "y"));              // each new draw object unknown to Penumbra at first
+        Assert.False(f.Tick(1500, draw: D2));
+        Assert.False(f.Tick(1600, draw: 0x2200));      // a second redraw 100 ms later
+        Assert.Equal(X, f.Watch.Published!.Id);        // not a refresh apart yet: kept
+        f.Drawn = _ => (A, (X, "x"));
+        Assert.False(f.Tick(2600));                    // known now: ok, nothing changed
+        Assert.Equal(X, f.Watch.Published!.Id);
+        Assert.Equal(lines, f.Lines.Count);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-cn-player-collection-9")]
+    public void P4_failure_keeps_the_last_individual_answer()   // [EDGE-cn-player-collection-9]
+    {
+        var f = new Fake { Individual = true };
+        f.Tick(0);
+        f.Tick(1000);
+        f.P4Valid = null;
+        f.Tick(2000);
+        f.Tick(3000);
+        Assert.Contains("(individual=yes); drawn collection: answer=p4-failed", f.Lines[^1]);
+    }
+
+    [Fact]
     [Trait("Plan", "EDGE-cn-player-collection-2")]
     public void Empty_guid_is_never_published()   // [EDGE-cn-player-collection-2]
     {

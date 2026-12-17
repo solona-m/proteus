@@ -106,4 +106,18 @@ public class PlayerCollectionResolverTests
         Assert.True(c.Note(Y, false));               // a different id
         Assert.True(c.Note(X, true));
     }
+
+    [Fact]
+    [Trait("Plan", "EDGE-cn-player-collection-7")]
+    public void Forget_makes_the_watch_republish_raise_once()   // [EDGE-cn-player-collection-7]
+    {
+        var c = new PlayerCollectionChange();
+        Assert.True(c.Note(X, fromWatch: true));
+        c.Forget();                                 // Penumbra went away
+        Assert.False(c.Note(null, true));
+        Assert.True(c.Note(X, fromWatch: true));    // the same id, published again once Penumbra is back
+        Assert.False(c.Note(X, fromWatch: true));
+        c.Forget();
+        Assert.False(c.Note(X, fromWatch: false));  // a redraw's first id stays silent
+    }
 }

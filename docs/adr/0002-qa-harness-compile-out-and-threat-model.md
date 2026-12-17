@@ -400,6 +400,16 @@ before the piece went on is not recovered. `HarnessHost.Stop` ends the gear-bind
 state. No new IPC and no new threat class: the writes are the same Penumbra settings writes
 the feature makes. Compiled out of every CI build like the rest of the harness.
 
+**Amendment (2026-12-17, player collection probe).** `GET /state` gains `collectionProbe`: Penumbra's
+object lookup for the local player (P4's `objectValid`, `individualSet`, effective collection id)
+next to the collection Penumbra drew the player with (P36 `Penumbra.GetDrawObjectInfo.V5`'s id and
+an outcome word), and the CN-client fallback id the plugin published (plan cn-player-collection).
+Read-only and ids only: no names, no character name. It asks P36 on the framework thread (which
+may fill Penumbra's own resolve cache, as drawing does) and never touches the plugin's published
+answer, its watch or its change detector; it writes nothing and leaves nothing to put back. P36
+itself is a shipped gate, not a harness-only one. No new threat class. Compiled out of every CI
+build like the rest of the harness.
+
 ## Consequences
 
 Easier: QA can test the plugin in a running game unattended once the user turns

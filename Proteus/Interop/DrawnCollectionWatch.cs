@@ -13,8 +13,9 @@ namespace Proteus.Interop;
 /// rejected. A check counts only when the character's name has loaded: a half-loaded character is rejected too.</item>
 /// <item>Checks run when the address or draw object changes, or every <see cref="RefreshMs"/>; between redraws (no draw
 /// object) the last answer is kept.</item>
-/// <item>Once an answer is published, a worse outcome replaces it only when it holds on two checks in a row, which
-/// absorbs the moment after a redraw when Penumbra does not know the new draw object yet.</item>
+/// <item>Once an answer is published, a worse outcome replaces it only when it still holds on a check at least
+/// <see cref="RefreshMs"/> after the first, with no ok between, which absorbs the moments after redraws (however close
+/// together) when Penumbra does not know the new draw object yet.</item>
 /// </list>
 /// Logs one line per change of its state, with no names and no ids.
 /// </summary>
@@ -37,7 +38,8 @@ internal sealed class DrawnCollectionWatch
     private long lastCheck;
     private long? firstInvalidAt;
     private bool confirmed;
-    private bool pendingWorse;
+    private long? pendingWorseAt;
+    private bool lastIndividual;
     private string? lastKey;
 
     public DrawnCollectionWatch(Func<bool> onFrameworkThread,
@@ -94,7 +96,7 @@ internal sealed class DrawnCollectionWatch
         if (p4 is not { } a)
         {
             // Neither confirms nor clears; once confirmed it counts as a worse outcome.
-            if (confirmed) Apply(DrawnOutcome.P4Failed, null, individual: false);
+            if (confirmed) Apply(nowMs, DrawnOutcome.P4Failed, null, lastIndividual);   // P4 said nothing: the last it said
             return Changed(before);
         }
         if (a.ObjectValid)
@@ -103,7 +105,7 @@ internal sealed class DrawnCollectionWatch
             published = null;
             firstInvalidAt = null;
             confirmed = false;
-            pendingWorse = false;
+            pendingWorseAt = null;
             return false;
         }
         if (!confirmed)
@@ -113,8 +115,9 @@ internal sealed class DrawnCollectionWatch
             confirmed = true;
         }
 
+        lastIndividual = a.IndividualSet;
         var (outcome, answer) = PlayerCollectionResolver.Ask(player, drawObject, askDrawn);
-        Apply(outcome, answer, a.IndividualSet);
+        Apply(nowMs, outcome, answer, a.IndividualSet);
         return Changed(before);
     }
 
@@ -132,28 +135,32 @@ internal sealed class DrawnCollectionWatch
         checkedOnce = false;
         firstInvalidAt = null;
         confirmed = false;
-        pendingWorse = false;
+        pendingWorseAt = null;
     }
 
-    private void Apply(DrawnOutcome outcome, DrawnCollectionAnswer? answer, bool individual)
+    private void Apply(long nowMs, DrawnOutcome outcome, DrawnCollectionAnswer? answer, bool individual)
     {
         if (outcome == DrawnOutcome.Ok)
         {
-            pendingWorse = false;
+            pendingWorseAt = null;
             published = answer;
         }
         else if (published == null)
         {
-            pendingWorse = false;
+            pendingWorseAt = null;
         }
-        else if (!pendingWorse)
+        else if (pendingWorseAt is not { } since)
         {
-            pendingWorse = true;   // once may be the moment after a redraw: look again at the next check
+            pendingWorseAt = nowMs;   // may be the moment after a redraw: look again a refresh later
             return;
+        }
+        else if (nowMs - since < RefreshMs)
+        {
+            return;                   // another redraw inside the window: still not long enough
         }
         else
         {
-            pendingWorse = false;
+            pendingWorseAt = null;
             published = null;
         }
         Diagnose(individual, outcome);

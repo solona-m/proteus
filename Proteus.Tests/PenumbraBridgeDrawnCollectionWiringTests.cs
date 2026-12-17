@@ -63,7 +63,24 @@ public class PenumbraBridgeDrawnCollectionWiringTests
     [Fact]
     [Trait("Plan", "EDGE-cn-player-collection-7")]
     public void Unavailable_resets_the_watch()   // [EDGE-cn-player-collection-7]
-        => Assert.Contains("if (!IsAvailable) { drawnWatch.Reset(); return; }", Method(Bridge, "private void OnFrameworkUpdate("));
+    {
+        var body = Method(Bridge, "private void OnFrameworkUpdate(");
+        var unavailable = Method(body, "if (!IsAvailable)");
+        Assert.Contains("drawnWatch.Reset();", unavailable);
+        // Only a player the watch answered for is forgotten, so its re-publish after Penumbra returns raises once.
+        Assert.Contains("if (drawnWatch.Published != null) collectionChanges.Forget();", unavailable);
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-cn-player-collection-5")]
+    public void Subscriber_failure_is_not_swallowed_by_the_quiet_catch()   // [AC-cn-player-collection-5]
+    {
+        var body = Method(Bridge, "private void OnFrameworkUpdate(");
+        int quiet = body.IndexOf("log.Debug(", System.StringComparison.Ordinal);
+        int note = body.IndexOf("NoteCollection(fromWatch: true)", System.StringComparison.Ordinal);
+        Assert.True(quiet > 0 && note > quiet, "NoteCollection must run after (outside) the Debug catch");
+        Assert.Contains("log.Error(ex, \"[Proteus] player collection changed: a handler failed\")", body[note..]);
+    }
 
     [Fact]
     [Trait("Plan", "EDGE-cn-player-collection-13")]

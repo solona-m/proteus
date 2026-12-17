@@ -80,4 +80,10 @@ internal sealed class PlayerCollectionChange
         last = id;
         return !first || fromWatch;
     }
+
+    /// <summary>
+    /// Penumbra went away: its next answer is a first one again, so the watch's re-publish (which comes after Penumbra's
+    /// ready event found no collection for a rejected player) raises the event once.
+    /// </summary>
+    public void Forget() => last = null;
 }
