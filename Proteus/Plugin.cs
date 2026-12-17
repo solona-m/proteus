@@ -35,7 +35,7 @@ public sealed class Plugin : IDalamudPlugin
 #endif
 
     /// <summary>Hand-maintained; bump it for in-game testing. <see cref="BuildStamp"/> is the one that can't go stale.</summary>
-    public const int BuildNumber = 1551;
+    public const int BuildNumber = 1552;
 
     /// <summary>
     /// Which set of release notes is current. Raise it when a release has something new to say: the window
@@ -136,7 +136,7 @@ public sealed class Plugin : IDalamudPlugin
                                                    log));
 
         Interop.Ipc.IpcLog.Attach(log);
-        penumbra = new PenumbraBridge(pluginInterface, log);
+        penumbra = new PenumbraBridge(pluginInterface, log, framework, ObjectTable);
         glamourer = new GlamourerBridge(pluginInterface, ObjectTable, log);
         textureLoader = new TextureLoader(DataManager, log)
         {

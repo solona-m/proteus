@@ -30,6 +30,9 @@ internal sealed record RawState(CharacterInfo? Character, Guid? CollectionId,
 {
     /// <summary>The ten gear slots as Glamourer reports them; null when it cannot be read.</summary>
     public IReadOnlyDictionary<string, Worn>? Gear { get; init; }
+
+    /// <summary>Both of Penumbra's answers about the player's collection, ids only; null when not read.</summary>
+    public Interop.DrawnCollectionProbe? CollectionProbe { get; init; }
 }
 
 /// <summary>The automatic hair path right now, and the Hair settings: read-only.</summary>

@@ -193,8 +193,12 @@ internal sealed partial class FakeGame : IHarnessGame
                             new AutoRefitInfo(View, Activity))
         {
             Gear = ReadGear(),
+            CollectionProbe = CollectionProbe,
         };
     }
+
+    /// <summary>What <see cref="State"/> reports as <c>collectionProbe</c>.</summary>
+    public Proteus.Interop.DrawnCollectionProbe? CollectionProbe { get; set; }
 
     // ── equip and hold ──────────────────────────────────────────────────────
 

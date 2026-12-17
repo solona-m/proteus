@@ -137,6 +137,11 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
             session = jobs.Session,
             character = s.Character,
             collection = s.CollectionId is { } id ? new { id } : null,
+            // Penumbra's object lookup next to the collection it drew the player with: ids only (CN-client fallback).
+            collectionProbe = s.CollectionProbe is { } cp
+                ? new { objectValid = cp.ObjectValid, individualSet = cp.IndividualSet, effectiveId = cp.EffectiveId,
+                        drawnId = cp.DrawnId, drawnOutcome = cp.Outcome, fallbackId = cp.FallbackId }
+                : null,
             models,
             materials = GearMaterials(s.ResourceMap),
             compositor = new
