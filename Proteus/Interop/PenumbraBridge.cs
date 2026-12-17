@@ -8,7 +8,7 @@ using Proteus.Interop.Ipc;
 
 namespace Proteus.Interop;
 
-public class PenumbraBridge : IDisposable
+public partial class PenumbraBridge : IDisposable
 {
     private readonly IPluginLog log;
     private readonly IDalamudPluginInterface pluginInterface;
@@ -60,8 +60,15 @@ public class PenumbraBridge : IDisposable
     private readonly PenumbraDisposed disposedSub;
 
     // Last collection GUID seen for the local player (object 0). Penumbra has no
-    // "collection changed" event, so we detect reassignment on the player's redraw.
-    private Guid? _lastPlayerCollection;
+    // "collection changed" event, so we detect reassignment on the player's redraw (and on the drawn-collection watch).
+    private readonly PlayerCollectionChange collectionChanges = new();
+
+    private readonly PenumbraGetDrawObjectInfo getDrawObjectInfo;
+    private readonly IFramework? framework;
+    private readonly IObjectTable? objects;
+
+    /// <summary>The collection Penumbra drew the player with, for a player its lookup rejects; null without a framework.</summary>
+    private readonly DrawnCollectionWatch? drawnWatch;
 
     public bool IsAvailable { get; private set; }
 
@@ -101,15 +108,19 @@ public class PenumbraBridge : IDisposable
     /// <summary>Fired when Penumbra becomes available (including late initialization after plugin load).</summary>
     public event Action? PenumbraReady;
 
-    public PenumbraBridge(IDalamudPluginInterface pluginInterface, IPluginLog log)
+    public PenumbraBridge(IDalamudPluginInterface pluginInterface, IPluginLog log,
+                          IFramework? framework = null, IObjectTable? objects = null)
     {
         this.log = log;
         this.pluginInterface = pluginInterface;
+        this.framework = framework;
+        this.objects = objects;
 
         apiVersion = new PenumbraApiVersion(pluginInterface);
         getModList = new PenumbraGetModList(pluginInterface);
         getModDirectory = new PenumbraGetModDirectory(pluginInterface);
         getCollectionForObject = new PenumbraGetCollectionForObject(pluginInterface);
+        getDrawObjectInfo = new PenumbraGetDrawObjectInfo(pluginInterface);
         getCollections = new PenumbraGetCollections(pluginInterface);
         getCurrentModSettings = new PenumbraGetCurrentModSettingsWithTemp(pluginInterface);
         getAllModSettings = new PenumbraGetAllModSettings(pluginInterface);
@@ -156,6 +167,27 @@ public class PenumbraBridge : IDisposable
         disposedSub    = new PenumbraDisposed(pluginInterface, OnPenumbraDisposed);
 
         CheckAvailability();
+
+        if (framework != null && objects != null)
+        {
+            drawnWatch = new DrawnCollectionWatch(
+                () => framework.IsInFrameworkUpdateThread,
+                AskPlayerObjectQuiet,
+                draw => getDrawObjectInfo.Invoke(draw),
+                line => log.Information(line));
+            framework.Update += OnFrameworkUpdate;
+        }
+    }
+
+    /// <summary>P4 for the watch: a failure is logged at Debug, since the watch asks again a second later.</summary>
+    private (bool ObjectValid, bool IndividualSet, (Guid Id, string Name) Effective)? AskPlayerObjectQuiet()
+    {
+        try
+        {
+            var r = getCollectionForObject.Invoke(0);
+            return (r.ObjectValid, r.IndividualSet, r.EffectiveCollection);
+        }
+        catch (Exception ex) { log.Debug("[Proteus] player collection watch: GetCollectionForObject: {0}", ex.Message); return null; }
     }
 
     private void OnPenumbraInitialized()
@@ -219,14 +251,7 @@ public class PenumbraBridge : IDisposable
         if (objectTableIndex != 0) return; // local player only
 
         LocalPlayerRedrawn?.Invoke();
-
-        var current = GetPlayerCollectionId();
-        if (current == null) return;
-        if (_lastPlayerCollection == current) return;
-
-        bool first = _lastPlayerCollection == null;
-        _lastPlayerCollection = current;
-        if (!first) PlayerCollectionChanged?.Invoke();
+        NoteCollection(fromWatch: false);
     }
 
     private void CheckAvailability()
@@ -293,7 +318,9 @@ public class PenumbraBridge : IDisposable
 
     /// <summary>
     /// The local player's effective collection, id and display name. The name is only useful for logging
-    /// and UI — everything else keys off the GUID, which is what Penumbra's API takes.
+    /// and UI — everything else keys off the GUID, which is what Penumbra's API takes. When Penumbra's object lookup
+    /// rejects the player (a name that is not two parts starting A–Z: the Chinese, Korean and Traditional-Chinese
+    /// clients), this is the collection Penumbra drew the player with, as <see cref="DrawnCollectionWatch"/> published it.
     /// </summary>
     public (Guid Id, string Name)? GetPlayerCollection()
     {
@@ -301,10 +328,52 @@ public class PenumbraBridge : IDisposable
         try
         {
             var result = getCollectionForObject.Invoke(0);
-            if (!result.ObjectValid) return null;
-            return result.EffectiveCollection;
+            return PlayerCollectionResolver.Resolve(result, drawnWatch?.Published);
         }
         catch (Exception ex) { log.Error(ex, "GetCollectionForObject failed"); return null; }
+    }
+
+    // Framework thread. Keeps the drawn-collection answer for a player Penumbra's lookup rejects.
+    private void OnFrameworkUpdate(IFramework _)
+    {
+        if (drawnWatch == null) return;
+        if (!IsAvailable)
+        {
+            // Only a player the watch answered for: a Latin player's redraw path stays exactly as it was.
+            if (drawnWatch.Published != null) collectionChanges.Forget();
+            drawnWatch.Reset();
+            return;
+        }
+        bool changed;
+        try
+        {
+            var (player, draw, nameReady) = ReadLocalPlayerDraw();
+            changed = drawnWatch.Tick(Environment.TickCount64, player, draw, nameReady);
+        }
+        catch (Exception ex) { log.Debug("[Proteus] player collection watch: {0}", ex.Message); return; }
+        if (!changed) return;
+        // Outside the quiet catch: a subscriber that throws is an error, logged with its stack.
+        try { NoteCollection(fromWatch: true); }
+        catch (Exception ex) { log.Error(ex, "[Proteus] player collection changed: a handler failed"); }
+    }
+
+    /// <summary>
+    /// The local player's address, draw object, and whether its name has loaded — read on the framework thread only
+    /// (nothing elsewhere). The name is tested by its first byte; it never leaves here.
+    /// </summary>
+    private unsafe (nint Player, nint DrawObject, bool NameReady) ReadLocalPlayerDraw()
+    {
+        if (framework == null || objects == null || !framework.IsInFrameworkUpdateThread) return (0, 0, false);
+        var addr = objects.LocalPlayer?.Address ?? 0;
+        if (addr == 0) return (0, 0, false);
+        var go = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)addr;
+        return (addr, (nint)go->DrawObject, go->Name[0] != 0);
+    }
+
+    // Framework thread: the redraw handler (Penumbra raises it from its own framework update) and the watch.
+    private void NoteCollection(bool fromWatch)
+    {
+        if (collectionChanges.Note(GetPlayerCollectionId(), fromWatch)) PlayerCollectionChanged?.Invoke();
     }
 
     /// <summary>
@@ -860,6 +929,7 @@ public class PenumbraBridge : IDisposable
 
     public void Dispose()
     {
+        if (framework != null && drawnWatch != null) framework.Update -= OnFrameworkUpdate;
         modSettingChangedSub.Dispose();
         modAddedSub.Dispose();
         modDeletedSub.Dispose();

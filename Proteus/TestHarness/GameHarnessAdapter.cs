@@ -205,6 +205,7 @@ internal sealed class GameHarnessAdapter : IHarnessGame, IDisposable
                             new AutoRefitInfo(view, autoRefit.Activity()))
         {
             Gear = GearNow(),
+            CollectionProbe = penumbra.ProbeDrawnCollection(),
         };
     }
 

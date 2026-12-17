@@ -5,7 +5,7 @@ using Penumbra.Api.Enums;
 
 namespace Proteus.Interop.Ipc;
 
-// Penumbra's call gates as Proteus uses them, one class per row of docs/ipc-contract.md §1 and §2 (P1–P35). Each base
+// Penumbra's call gates as Proteus uses them, one class per row of docs/ipc-contract.md §1 and §2 (P1–P36). Each base
 // type's generic arguments are exactly the gate's; Invoke takes friendlier parameters, fills in the values the gate has
 // no default for, and casts the int codes to the enums.
 
@@ -40,6 +40,15 @@ public sealed class PenumbraGetCollectionForObject(IDalamudPluginInterface pi)
     public const string Label = "Penumbra.GetCollectionForObject.V5";
     public (bool ObjectValid, bool IndividualSet, (Guid Id, string Name) EffectiveCollection) Invoke(int gameObjectIndex)
         => Call(gameObjectIndex);
+}
+
+/// <summary>P36: the game object Penumbra attributes a draw object to, and the collection it drew it with. Framework
+/// thread only: Penumbra may fill its resolve cache while answering.</summary>
+public sealed class PenumbraGetDrawObjectInfo(IDalamudPluginInterface pi)
+    : IpcFunc<nint, (nint GameObject, (Guid Id, string Name) Collection)>(pi, Label)
+{
+    public const string Label = "Penumbra.GetDrawObjectInfo.V5";
+    public (nint GameObject, (Guid Id, string Name) Collection) Invoke(nint drawObject) => Call(drawObject);
 }
 
 /// <summary>P5: collection id to name.</summary>

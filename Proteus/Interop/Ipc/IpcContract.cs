@@ -26,6 +26,7 @@ public static class IpcContract
         ("Penumbra", typeof(PenumbraGetModList)),
         ("Penumbra", typeof(PenumbraGetModDirectory)),
         ("Penumbra", typeof(PenumbraGetCollectionForObject)),
+        ("Penumbra", typeof(PenumbraGetDrawObjectInfo)),
         ("Penumbra", typeof(PenumbraGetCollections)),
         ("Penumbra", typeof(PenumbraGetCurrentModSettingsWithTemp)),
         ("Penumbra", typeof(PenumbraGetAllModSettings)),
