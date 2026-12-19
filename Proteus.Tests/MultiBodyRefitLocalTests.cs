@@ -16,7 +16,7 @@ namespace Proteus.Tests;
 /// the pass, against the same dress refitted onto one body.
 /// </summary>
 [Trait("Speed", "Slow")]
-public class MultiBodyRefitLocalTests(ITestOutputHelper output)
+public partial class MultiBodyRefitLocalTests(ITestOutputHelper output)
 {
     private const string Dresses = LocalData.Mods + ":I Just Really Like Sweater Dresses, OK - by Solona";
     private const string Bibo = LocalData.Mods + ":Bibo+";
