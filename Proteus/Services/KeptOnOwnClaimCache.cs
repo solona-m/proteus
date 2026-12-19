@@ -12,8 +12,12 @@ namespace Proteus.Services;
 /// </summary>
 internal sealed class KeptOnOwnClaimCache
 {
-    /// <summary>One claim: the garment, and the "made for" files of its own part and of the moved part.</summary>
-    internal readonly record struct ClaimKey(string GarmentKey, string LeadFromRel, string PartFromRel);
+    /// <summary>
+    /// One claim: the garment, and the "made for" files of its own part and of the moved part. <see cref="Garment"/> is the
+    /// garment's bytes as the Studio holds them, compared by reference: the Studio reloads them as a new array after any
+    /// edit of the model, so an answer for the garment as it was is never reused for it as it is.
+    /// </summary>
+    internal readonly record struct ClaimKey(string GarmentKey, byte[] Garment, string LeadFromRel, string PartFromRel);
 
     private readonly Dictionary<ClaimKey, KeptOnOwnSkin.ClaimAnswer> answers = new();
     private readonly Dictionary<ClaimKey, Task<KeptOnOwnSkin.ClaimAnswer>> pending = new();

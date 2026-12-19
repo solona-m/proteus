@@ -8,8 +8,9 @@ namespace Proteus.Tests;
 /// <summary>The Studio's keyed skin claims (<see cref="KeptOnOwnClaimCache"/>): one task a key, read only once done.</summary>
 public class KeptOnOwnClaimCacheTests
 {
-    private static readonly KeptOnOwnClaimCache.ClaimKey A = new("garment", "chest/medium.mdl", "legs/large.mdl");
-    private static readonly KeptOnOwnClaimCache.ClaimKey B = new("garment", "chest/yiggle.mdl", "legs/large.mdl");
+    private static readonly byte[] Bytes = [1, 2, 3];
+    private static readonly KeptOnOwnClaimCache.ClaimKey A = new("garment", Bytes, "chest/medium.mdl", "legs/large.mdl");
+    private static readonly KeptOnOwnClaimCache.ClaimKey B = new("garment", Bytes, "chest/yiggle.mdl", "legs/large.mdl");
     private static readonly KeptOnOwnSkin.ClaimAnswer Lifted = new(false, null);
 
     [Fact]
@@ -94,6 +95,22 @@ public class KeptOnOwnClaimCacheTests
         Assert.NotNull(answer);
         Assert.Contains("boom", answer!.Value.Error);
         Assert.False(answer.Value.Claims);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-keep-own-body-14")]
+    [Trait("Plan", "EDGE-keep-own-body-24")]
+    public void The_same_garment_reloaded_after_an_edit_is_checked_again()
+    {
+        // Same mod, model and made-for files; the Studio reloaded the model after an edit, as a new array of the same bytes.
+        var cache = new KeptOnOwnClaimCache();
+        cache.Need([A]);
+        cache.Start(A, Task.FromResult(Lifted));
+        var edited = A with { Garment = [1, 2, 3] };
+        Assert.NotEqual(A, edited);
+        Assert.Null(cache.Answer(edited));
+        Assert.Equal([edited], cache.Need([edited]));
+        Assert.Null(cache.Answer(A));
     }
 
     [Fact]

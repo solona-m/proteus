@@ -110,6 +110,9 @@ public class KeptOnOwnBodyPanelTests
         // That return is the guard's own: the block the guard opens is still open at it.
         Assert.True(refused.Count(c => c == '{') - refused.Count(c => c == '}') == 1, $"the guard's block closes before its return: {refused}");
         Assert.Single(Regex.Matches(ensure, @"ClaimKey\("));
+        // Keyed by the garment's bytes as the Studio holds them, in both places a key is made.
+        Assert.Equal(2, Regex.Matches(PartBodies, @"ClaimKey\(garmentKey, garmentBytes, ").Count);
+        Assert.Equal(2, Regex.Matches(PartBodies, @"byte\[\] garmentBytes = ctx\.GarmentBytes;").Count);
         Assert.Single(Regex.Matches(ensure, @"Task\.Run\("));
 
         string why = KeptOnOwnWhy;

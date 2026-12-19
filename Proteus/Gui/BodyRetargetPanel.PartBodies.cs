@@ -151,8 +151,9 @@ internal sealed partial class BodyRetargetPanel
             return;
         }
         string garmentKey = GarmentKey(ctx);
+        byte[] garmentBytes = ctx.GarmentBytes;
         var wanted = inputs.Shared.Where(p => !string.Equals(PartTarget(p.Slot).Dir, bodyDir, StringComparison.OrdinalIgnoreCase))
-                           .Select(p => (Key: new KeptOnOwnClaimCache.ClaimKey(garmentKey, leadFrom.Rel, p.From.Rel), p.Slot,
+                           .Select(p => (Key: new KeptOnOwnClaimCache.ClaimKey(garmentKey, garmentBytes, leadFrom.Rel, p.From.Rel), p.Slot,
                                          LeadPath: sources.PathOf(leadFrom), PartPath: sources.PathOf(p.From)))
                            .ToList();
         var need = claimCache.Need(wanted.Select(w => w.Key)).ToHashSet();
@@ -161,10 +162,9 @@ internal sealed partial class BodyRetargetPanel
             log.Warning("[Proteus] retarget: skin check of {0} made for {1} and {2} failed: {3}", ctx.ModelRel, failed.LeadFromRel,
                         failed.PartFromRel, error);
         if (need.Count == 0) return;
-        byte[] garment = ctx.GarmentBytes;
         string primary = inputs.Primary;
         foreach (var (key, slot, leadPath, partPath) in wanted.Where(w => need.Contains(w.Key)))
-            claimCache.Start(key, Task.Run(() => KeptOnOwnSkin.Claim(garment, primary, File.ReadAllBytes(leadPath), slot,
+            claimCache.Start(key, Task.Run(() => KeptOnOwnSkin.Claim(garmentBytes, primary, File.ReadAllBytes(leadPath), slot,
                                                                      File.ReadAllBytes(partPath))));
     }
 
@@ -180,6 +180,7 @@ internal sealed partial class BodyRetargetPanel
         var inputs = Inputs(ctx);
         if (!from.TryGetValue(inputs.Primary, out var leadFrom)) return KeptOnOwnHold.None;
         string garmentKey = GarmentKey(ctx);
+        byte[] garmentBytes = ctx.GarmentBytes;
         var parts = new List<(string Slot, string? Dir)>();
         var claims = new HashSet<string>(StringComparer.Ordinal);
         foreach (var part in inputs.Shared)
@@ -187,7 +188,7 @@ internal sealed partial class BodyRetargetPanel
             string? dir = PartTarget(part.Slot).Dir;
             parts.Add((part.Slot, dir));
             if (string.Equals(dir, bodyDir, StringComparison.OrdinalIgnoreCase)) continue;
-            var answer = claimCache.Answer(new KeptOnOwnClaimCache.ClaimKey(garmentKey, leadFrom.Rel, part.From.Rel));
+            var answer = claimCache.Answer(new KeptOnOwnClaimCache.ClaimKey(garmentKey, garmentBytes, leadFrom.Rel, part.From.Rel));
             if (answer == null) return KeptOnOwnHold.Pending;
             if (answer.Value.Error is { } error)
                 return new KeptOnOwnHold(false, part.Slot, string.Format(Strings.Parts.RetargetRefusedFmt, error));
