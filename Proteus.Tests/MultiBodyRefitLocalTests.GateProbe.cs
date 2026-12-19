@@ -18,7 +18,7 @@ public partial class MultiBodyRefitLocalTests
     /// below the waist) and 2B-2P (gate "yes"). Logged, not judged; a disagreement is T7.
     /// </summary>
     [LocalDataFact(BlackIvy, TwoBTwoP, Bibo, Rue, Yab, Tre, LocalData.UvMaps)]
-    [Trait("Plan", "EDGE-keep-own-body-20")]
+    [Trait("Plan", "EDGE-keep-own-body-28")]
     [Trait("Plan", "EDGE-keep-own-body-22")]
     [Trait("Suite", "Diagnostic")]
     public void Kept_on_own_body_gate_probe()
