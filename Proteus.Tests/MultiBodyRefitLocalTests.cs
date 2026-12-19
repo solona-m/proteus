@@ -76,28 +76,42 @@ public class MultiBodyRefitLocalTests(ITestOutputHelper output)
         return Measure(d, plan, chest, legs, chestTo, final!);
     }
 
-    /// <summary>What a plan came to, with the cloth's stretch in the waist band read off the pass's final positions.</summary>
+    /// <summary>
+    /// What a plan came to, with the cloth's stretch in the waist band read off its final positions: as authored, moved
+    /// by the solve's own edit (<see cref="BodyRetarget.Planned.Edit"/>). The trace's last stage is node DELTAS, not
+    /// positions (BodyRetarget's Stage hands out copies of nodeDelta); before build 1553 this read them as positions, so
+    /// its "stretch" was about the band's longest edge. The rebuilt sets are checked against the solve's output, vertex
+    /// by vertex: what per-stage readings of the trace stand on.
+    /// </summary>
     private static Outcome Measure(Read d, BodyRetarget.Planned plan, BodyRetarget.SlotPair chest, BodyRetarget.SlotPair legs,
-                                   string chestTo, SecondSkinWriter.Vec3[] final)
+                                   string chestTo, SecondSkinWriter.Vec3[] lastStage)
     {
         var sets = BodyRetarget.Sets.From(d.Garment, new HashSet<int>(),
                                           BodyRetarget.PartedSkinMeshes(d.Garment, [chest, legs], "_top", true, null));
+        AssertSetsMatch(d.Garment, sets, lastStage, plan.Edit);
         float waist = ModelPartReader.Read(File.ReadAllBytes(chestTo))!.Positions.Where((_, i) => i % 3 == 1).Min();
-        var p = d.Garment.Positions;
-        float stretch = 0f;
-        foreach (var part in d.Garment.Parts.Where(q => q.Island < 0 && !SecondSkinWriter.IsBodySkinMaterial(q.Material)))
-            for (int t = 0; t + 2 < part.Triangles.Length; t += 3)
-                for (int e = 0; e < 3; e++)
-                {
-                    int a = part.Triangles[t + e], b = part.Triangles[t + (e + 1) % 3];
-                    if (MathF.Abs(p[a * 3 + 1] - waist) > WaistBand || MathF.Abs(p[b * 3 + 1] - waist) > WaistBand) continue;
-                    float before = Distance(p[a * 3], p[a * 3 + 1], p[a * 3 + 2], p[b * 3], p[b * 3 + 1], p[b * 3 + 2]);
-                    var fa = final[sets.NodeOf[a]];
-                    var fb = final[sets.NodeOf[b]];
-                    stretch = MathF.Max(stretch, MathF.Abs(Distance(fa.X, fa.Y, fa.Z, fb.X, fb.Y, fb.Z) - before));
-                }
+        float stretch = MultiBodyMeasure.WaistStretch(d.Garment, MultiBodyMeasure.Final(d.Garment, plan.Edit), waist);
         var swap = plan.Report.Swap ?? default;
         return new Outcome(plan, plan.Report.Folded, swap.Unplaced, swap.Kept, swap.Posed, stretch);
+    }
+
+    /// <summary>
+    /// The rebuilt sets agree with the solve: as many nodes as the trace has, and each vertex's final move the last
+    /// stage's move of its node, bit for bit. Not a proof of the solve's own grouping among nodes that moved alike.
+    /// </summary>
+    internal static void AssertSetsMatch(ModelParts garment, BodyRetarget.Sets sets, SecondSkinWriter.Vec3[] lastStage,
+                                         RetargetEdit edit)
+    {
+        Assert.Equal(sets.NodeCount, lastStage.Length);
+        for (int v = 0; v < garment.Positions.Length / 3; v++)
+        {
+            var e = edit.DeltaAt(v);
+            var n = lastStage[sets.NodeOf[v]];
+            if (BitConverter.SingleToInt32Bits(e.X) != BitConverter.SingleToInt32Bits(n.X)
+                || BitConverter.SingleToInt32Bits(e.Y) != BitConverter.SingleToInt32Bits(n.Y)
+                || BitConverter.SingleToInt32Bits(e.Z) != BitConverter.SingleToInt32Bits(n.Z))
+                Assert.Fail($"vertex {v}: the edit moves it ({e.X}, {e.Y}, {e.Z}), its node {sets.NodeOf[v]} ({n.X}, {n.Y}, {n.Z})");
+        }
     }
 
     /// <summary>
