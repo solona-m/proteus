@@ -229,6 +229,14 @@ While a binding is active, edits in the color editor preview immediately but are
 
 A design saved before bindings recorded the whole character is marked **Proteus mods only**. Apply it and press **Update** to capture the rest.
 
+#### Gear bindings
+
+Ties Proteus mods to one gear piece, so a pair of shorts always comes with the same stockings, for example. Put the piece on, press **Bind a worn piece…** on the Bindings tab and tick the Proteus mods it should bring along: their settings, options and colours are captured as they are now. From then on, putting that piece on applies them, and taking it off puts them back as they were. **Also switch off the unticked Proteus mods while it's worn** clears the rest for that piece. A bound design always wins: while one is active, a piece's binding waits until you change that piece yourself. Bindings are shared by all your characters.
+
+| Option | What it does |
+|--------|-------------|
+| Gear pieces bring their Proteus mods | Switches gear bindings on. Off by default. When two worn pieces bind the same mod, the piece put on last wins. |
+
 #### Create
 
 Authors a basic overlay mod without leaving the game. Give it a name, an author, and pick at least one texture (diffuse, mask, normal, or index). The material target auto-fills from the body you're currently wearing; you can pick another equipped material from the dropdown or type a path by hand. Proteus writes a new Penumbra mod and opens it.
@@ -486,6 +494,7 @@ For each sub-row:
 - **Hide in light** (checkbox) — makes this row's opacity follow its glow, so where the light has taken the glow away there's nothing left but skin. Without it a dark-only tattoo still leaves its own colour behind — usually black — and reads as a silhouette in daylight.
 - **Opacity** (-100 to 100 slider) — 0 is the mod default. -100 is transparent. 100 is fully opaque.
 - **Sphere map / Metalness / Roughness / Specular** — available on Cloth. Setting any of them switches the overlay to a second skin.
+- **Matcap** — available on Cloth: draws a matcap (a picture of a lit sphere, see [Matcaps](#matcaps)) under that sub-row's part of the overlay, so a print can sit on shiny metal or glass. One sub-row per overlay. A picture from your library or Proteus's set is copied into the mod's `Proteus/Matcaps`, so it travels with the mod. The note under it says how much of the row it covers after the next update, or why it isn't drawn. It doesn't switch the overlay to Cloth by itself.
 
 Rows and sub-rows can be copied and pasted between each other.
 

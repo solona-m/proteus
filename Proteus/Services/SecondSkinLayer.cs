@@ -81,6 +81,22 @@ public sealed class SecondSkinLayer
     /// <c>ShellSurfaceKey.PushScale</c>: a surface far smaller than a torso needs less of <see cref="BaseOffset"/>.
     /// </summary>
     public float PushScale { get; init; } = 1f;
+
+    /// <summary>
+    /// Set on a row-matcap COMPANION (plan overlay-row-matcap): the material name of the overlay shell it lies beneath, one
+    /// layer in. The writer emits it after that shell, from the shell's own kept triangles, keeping only those the majority
+    /// rule allows (see <see cref="SecondSkinWriter.MatcapReport"/>). Null on every other layer.
+    /// </summary>
+    public string? MatcapFor { get; init; }
+
+    /// <summary>A companion's row texels at the sheet's size (see <see cref="Matcap.ShellMatcap.Masks"/>).</summary>
+    public Matcap.BitMask? MatcapRow { get; init; }
+
+    /// <summary>A companion's see-through texels at the sheet's size.</summary>
+    public Matcap.BitMask? MatcapSeeThrough { get; init; }
+
+    /// <summary>The overlay's toe-cap region at the sheet's size: see-through whatever the island says. Null for none.</summary>
+    public Matcap.BitMask? MatcapToeRegion { get; init; }
 }
 
 /// <summary>

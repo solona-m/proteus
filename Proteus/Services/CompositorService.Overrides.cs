@@ -47,6 +47,37 @@ public partial class CompositorService
     public void SetPresetStackOverride(IReadOnlyDictionary<string, List<string>>? overrideByMod)
         => _presetStackOverride = overrideByMod;
 
+    // ── Color override (gear bindings) ─────────────────────────────────────────
+    // A third channel, pushed by GearBindingService for the pieces worn now: below a pinned preset, above the
+    // design binding, per mod.
+
+    private volatile IReadOnlyDictionary<string, OverlayColorOverride>? _gearBindingColorOverride;
+    private volatile IReadOnlyDictionary<string, OverlayGearOverride>?  _gearBindingGearOverride;
+    private volatile IReadOnlyDictionary<string, List<string>>?         _gearBindingStackOverride;
+
+    public void SetGearBindingColorOverride(IReadOnlyDictionary<string, OverlayColorOverride>? overrideByMod)
+        => _gearBindingColorOverride = overrideByMod;
+
+    public void SetGearBindingGearOverride(IReadOnlyDictionary<string, OverlayGearOverride>? overrideByMod)
+        => _gearBindingGearOverride = overrideByMod;
+
+    public void SetGearBindingStackOverride(IReadOnlyDictionary<string, List<string>>? overrideByMod)
+        => _gearBindingStackOverride = overrideByMod;
+
+    /// <summary>One mod's value from the first layer that has it: preset, then gear binding, then design binding.</summary>
+    internal static T? EffectiveOf<T>(IReadOnlyDictionary<string, T>? preset, IReadOnlyDictionary<string, T>? gear,
+        IReadOnlyDictionary<string, T>? design, string modDir) where T : class
+    {
+        if (preset is { } p && p.TryGetValue(modDir, out var a)) return a;
+        if (gear is { } g && g.TryGetValue(modDir, out var b)) return b;
+        return design is { } d && d.TryGetValue(modDir, out var c) ? c : null;
+    }
+
+    /// <summary>The three layers merged per mod for one composite run: preset over gear binding over design.</summary>
+    internal static IReadOnlyDictionary<string, T>? MergeLayers<T>(IReadOnlyDictionary<string, T>? preset,
+        IReadOnlyDictionary<string, T>? gear, IReadOnlyDictionary<string, T>? design)
+        => MergeByMod(preset, MergeByMod(gear, design));
+
     /// <summary>
     /// One dictionary with <paramref name="top"/>'s entries winning per mod. Returns the other side outright when
     /// either is empty, allocating nothing.
@@ -63,28 +94,19 @@ public partial class CompositorService
     }
 
     /// <summary>
-    /// The colour override the composite would actually use for this mod: a pinned preset's, else the design
-    /// binding's, else null. Anything capturing the current look must read through here.
+    /// The colour override the composite would actually use for this mod: a pinned preset's, else a worn piece's
+    /// gear binding's, else the design binding's, else null. Anything capturing the current look must read through here.
     /// </summary>
     public OverlayColorOverride? EffectiveColorOverrideFor(string modDir)
-    {
-        if (_presetColorOverride is { } p && p.TryGetValue(modDir, out var preset)) return preset;
-        return _colorOverride is { } d && d.TryGetValue(modDir, out var design) ? design : null;
-    }
+        => EffectiveOf(_presetColorOverride, _gearBindingColorOverride, _colorOverride, modDir);
 
     /// <inheritdoc cref="EffectiveColorOverrideFor"/>
     public OverlayGearOverride? EffectiveGearOverrideFor(string modDir)
-    {
-        if (_presetGearOverride is { } p && p.TryGetValue(modDir, out var preset)) return preset;
-        return _gearOverride is { } d && d.TryGetValue(modDir, out var design) ? design : null;
-    }
+        => EffectiveOf(_presetGearOverride, _gearBindingGearOverride, _gearOverride, modDir);
 
     /// <inheritdoc cref="EffectiveColorOverrideFor"/>
     public IReadOnlyList<string>? EffectiveStackOverrideFor(string modDir)
-    {
-        if (_presetStackOverride is { } p && p.TryGetValue(modDir, out var preset)) return preset;
-        return _stackOverride is { } d && d.TryGetValue(modDir, out var design) ? design : null;
-    }
+        => EffectiveOf(_presetStackOverride, _gearBindingStackOverride, _stackOverride, modDir);
 
     /// <summary>
     /// Apply the plugin's enabled state, both visually and in Penumbra. Off: clear the managed mod's redirects,

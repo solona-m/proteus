@@ -338,6 +338,78 @@ nothing to put back; it fills only the in-memory caches a frame fills. Paths in 
 scrubbed as every Studio answer is. No new IPC and no new threat class. Compiled out of every
 CI build like the rest of the harness.
 
+**Amendment (2026-12-15, overlay row matcaps).** `sidecar-edit` also takes `matcap`, an
+image name, or `""` or null to clear it, so QA can put a matcap on one colour row of a Proteus overlay (plan
+overlay-row-matcap). It edits the same sidecar field the Colors window's picker does, with
+the picker's own rule (one per overlay), through the same backed-up, ledgered, locked save
+as a colour and put back the same way. The name must be a bare `.png`/`.dds`/`.tex` file
+name (no path), checked before anything is written; the route copies nothing (the composite
+reads the image from the mod, the global folder or Proteus's set, and copies only when the
+picker asks). `/sidecar` lists each row's `matcapA`/`matcapB`; `/state.shellMatcaps` lists
+what the last composite did with each, read from memory (mod folder and image names, scrubbed
+as the rest of `/state`). The composite it sets off rewrites only Proteus's own output mod. No
+new IPC and no new threat class. Compiled out of every CI build like the rest of the harness.
+
+**Amendment (2026-12-16, part switch cleanup).** `studio-reconcile` runs the Studio's cleanup
+of part switches deleted in Penumbra on the harness session's mod (plan ghost-part-switches),
+and `studio-switch` stages one part switch and presses Write, both through the panel's own
+code on the framework thread. They write into that mod's models, `meta.json` and
+`Proteus/parts.json`, as the Studio's own Refresh and Write do. The threat: a local caller with
+the token can rewrite a mod's switches. Mitigations: the token; local builds only, compiled
+out of every CI build; only the mod the harness opened (`studio-open`), refused once the model
+or its files changed since; each job backs the whole mod up first (`PartSwitch`), so a part
+switch job is undone by `POST /actions/restore {"job":"<id>"}`, not by put-back (put-back
+neither lists nor restores them; `restore {mod}` alone still picks only refit and hair-port
+backups). The harness's hold on the session's mod is lifted for that one call only: every
+automatic cleanup pass stays held while the session lasts. `GET /studio` also shows the
+switch record and why each switch is live, read from memory and the manifest; names are
+scrubbed. No new IPC and no new threat class.
+
+**Amendment (2026-12-16, old Bibo skin).** `POST /actions/old-bibo-skin` switches the old
+Bibo skin fix (`enabled`) or runs its two Settings buttons: `fixWornNow`, and `undoWorn`
+(optionally `"decline":false`, so QA leaves no decline behind) (plan old-bibo-skin). The fix
+renames a worn mod's women's `_b` skin material to `_bibo` in the mod's own .mdl, in place,
+behind a backup, a record and the backup-order stamps; the harness adds no write path of its
+own: it starts the same runs the buttons do, on the Gear variants walk (409 `busy` while that
+walk, the shader upgrade or auto refit is working), and every field is validated before
+anything changes. `/state.oldBiboSkin` lists what was renamed and left, with the served
+`_bibo` file given inside its mod folder (never a full path) and the vote's numbers, scrubbed
+as the rest of `/state`. `undoWorn` is another narrow exception to "never deletes a backup": a
+file's `biboskin-backup` copy is removed only once the original is back in place, or when the
+author's update has already replaced the renamed file (and never while another feature's backup
+of it stands). No new IPC and no new threat class. Compiled out of every CI build
+like the rest of the harness.
+
+**Amendment (2026-12-16, gear bindings).** `GET /bindings/gear` reads the gear-binding
+engine's state, and `POST /actions/gear-binding` takes exactly one of `enabled` (a session
+override of the saved toggle), `bind` (a **session-only** binding of a slot's worn item; a key
+with a saved binding is refused, the saved store is never written) and `unbind` (a session
+binding only) (plan gear-bindings). Each is recorded first in `binding.json` and put back from
+memory. While the harness has any change recorded, every permanent mod-setting write gear
+bindings make is recorded there too, and put back while still as left; with nothing recorded
+they are not. Put-back first holds gear bindings and rolls the gear engine back to its state
+before the session's first recorded change, then releases the hold in a `finally`, so a put-back
+that throws never leaves gear bindings held. Pre-session pieces no longer worn after put-back
+are put back at release, with unrecorded writes, and only once every gear-written setting has
+been restored; a put-back that threw, or that left a gear write recorded, releases without that
+work, and the next put-back always quiesces. A bound-design takeover during the session
+(harness-caused or not) ends the gear put-back records of pieces applied before it, and the
+takeover logs which: harness put-back does not restore them, so a mod such a piece changed is
+put back to that piece's value and keeps it even once the piece comes off, and its value from
+before the piece went on is not recovered. `HarnessHost.Stop` ends the gear-binding harness
+state. No new IPC and no new threat class: the writes are the same Penumbra settings writes
+the feature makes. Compiled out of every CI build like the rest of the harness.
+
+**Amendment (2026-12-17, player collection probe).** `GET /state` gains `collectionProbe`: Penumbra's
+object lookup for the local player (P4's `objectValid`, `individualSet`, effective collection id)
+next to the collection Penumbra drew the player with (P36 `Penumbra.GetDrawObjectInfo.V5`'s id and
+an outcome word), and the CN-client fallback id the plugin published (plan cn-player-collection).
+Read-only and ids only: no names, no character name. It asks P36 on the framework thread (which
+may fill Penumbra's own resolve cache, as drawing does) and never touches the plugin's published
+answer, its watch or its change detector; it writes nothing and leaves nothing to put back. P36
+itself is a shipped gate, not a harness-only one. No new threat class. Compiled out of every CI
+build like the rest of the harness.
+
 ## Consequences
 
 Easier: QA can test the plugin in a running game unattended once the user turns

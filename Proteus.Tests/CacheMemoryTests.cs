@@ -838,7 +838,8 @@ public class CacheMemoryRemapTests
         var build = CacheMemoryFixtures.Between(src, "internal Result? Build(", "internal sealed record ShellWriteFailures(");
         int scope = build.IndexOf("using (remapCache.Enter())", StringComparison.Ordinal);
         int run = build.IndexOf("try { return build.Run(); }", StringComparison.Ordinal);
-        int fin = build.IndexOf("finally { writes = build.WriteFailures(); }", StringComparison.Ordinal);
+        int fin = build.IndexOf("writes = build.WriteFailures();", StringComparison.Ordinal);
+        Assert.Matches(@"try \{ return build\.Run\(\); \}\s*finally\s*\{\s*writes = build\.WriteFailures\(\);", build);
         Assert.True(scope > 0 && run > scope && fin > run, "the scope encloses the run and its failure hand-back");
     }
 

@@ -760,4 +760,86 @@ public class HarnessBindingsTests : IDisposable
         Assert.Equal(Design.ToString(), binding.GetProperty("applied")[0].GetString());
         Assert.Equal("Panties", binding.GetProperty("permanent")[0].GetString());
     }
+
+    // ── gear bindings (D16, D31) ────────────────────────────────────────────
+
+    private string RecordN(int n) => Path.Combine(Path.GetDirectoryName(RecordPath)!, $"binding-{n}.json");
+
+    [Fact]
+    [Trait("Plan", "EDGE-gear-bindings-45")]
+    public void Gear_override_only_session_ends_and_next_writes_fresh_record()
+    {
+        Assert.Equal(200, fx.Dispatcher.Run(() => B.GearSet(true)).Status);
+        Assert.True(File.Exists(RecordPath));
+        Assert.True(B.HasSession);
+        PutBack();
+        Assert.False(B.HasSession);
+        Assert.False(B.HasRecord);
+
+        Assert.Equal(200, fx.Dispatcher.Run(() => B.GearSet(false)).Status);
+        Assert.True(File.Exists(RecordN(2)));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-gear-bindings-45")]
+    public void Refused_equip_after_record_first_resets_the_record()
+    {
+        Game.RecordsEquipsValue = true;
+        Game.SetGearAnswer = (_, _) => "InvalidItem";
+        var r = fx.Dispatcher.Run(() => C.Equip("Legs", 500, null));
+        Assert.Equal("glamourer-refused", r.Code);
+        Assert.False(B.HasRecord);
+        Assert.True(C.Empty);
+
+        // The next session's record is binding.json again: the refused one never stood for anything.
+        Game.SetGearAnswer = (_, _) => null;
+        Assert.Equal(200, fx.Dispatcher.Run(() => C.Equip("Legs", 500, null)).Status);
+        Assert.True(B.HasRecord);
+        Assert.False(File.Exists(RecordN(2)));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-gear-bindings-45")]
+    public void Recorded_equip_without_gear_write_ends_its_record_at_put_back()
+    {
+        Game.RecordsEquipsValue = true;
+        Assert.Equal(200, fx.Dispatcher.Run(() => C.Equip("Legs", 500, null)).Status);
+        Assert.True(B.HasRecord);
+        Assert.False(B.HasSession);
+        PutBack();
+        Assert.False(B.HasRecord);
+        Assert.True(C.Empty);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-gear-bindings-66")]
+    public void GearWritesRecorded_tracks_marked_mods_until_restored_or_session_end()
+    {
+        var obs = new HarnessGearWriteObserver(C);
+        void Write(PermanentSetting now) => fx.Dispatcher.Run(() =>
+        {
+            Assert.Null(obs.Before(Coll, "Panties"));
+            Game.Permanent["Panties"] = now;
+            obs.After(Coll, "Panties");
+        });
+
+        Write(new PermanentSetting(false, 9));
+        Assert.True(B.GearWritesRecorded);
+
+        // A failed restore keeps it.
+        Game.PermanentWriteAnswer = "failed-x";
+        PutBack();
+        Assert.True(B.GearWritesRecorded);
+        Game.PermanentWriteAnswer = null;
+
+        // Restored: gone.
+        PutBack();
+        Assert.False(B.GearWritesRecorded);
+
+        // Changed since: gone with the entry.
+        Write(new PermanentSetting(false, 9));
+        Game.Permanent["Panties"] = new PermanentSetting(true, 1);
+        Assert.Equal("changed", Assert.Single(PutBack().Binding!.Permanent).Result);
+        Assert.False(B.GearWritesRecorded);
+    }
 }

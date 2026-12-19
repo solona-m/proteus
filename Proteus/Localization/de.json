@@ -327,6 +327,138 @@
     "message": "Diese Bindung vergessen. Das Glamourer-Design selbst bleibt unangetastet.",
     "description": ""
   },
+  "Bindings.Design.Header": {
+    "message": "Design-Bindungen",
+    "description": ""
+  },
+  "Bindings.Gear.Header": {
+    "message": "Ausrüstungs-Bindungen",
+    "description": ""
+  },
+  "Bindings.Gear.Enable.Label": {
+    "message": "Ausrüstungsteile bringen ihre Proteus-Mods mit",
+    "description": ""
+  },
+  "Bindings.Gear.Enable.Tip": {
+    "message": "Ziehst du ein gebundenes Teil an, werden seine Proteus-Mods so angewendet, wie du sie gespeichert hast; ziehst du es aus, werden sie zurückgesetzt. Die Bindungen gelten für alle deine Charaktere.",
+    "description": ""
+  },
+  "Bindings.Gear.DesignWins": {
+    "message": "Ein gebundenes Design hat immer Vorrang.",
+    "description": ""
+  },
+  "Bindings.Gear.Bind.Btn": {
+    "message": "Getragenes Teil binden…",
+    "description": ""
+  },
+  "Bindings.Gear.None": {
+    "message": "Noch keine gebundenen Teile.",
+    "description": ""
+  },
+  "Bindings.Gear.Col.Piece": {
+    "message": "Teil",
+    "description": ""
+  },
+  "Bindings.Gear.Col.Mods": {
+    "message": "Proteus-Mods",
+    "description": ""
+  },
+  "Bindings.Gear.Piece.Fmt": {
+    "message": "{0} · {1}",
+    "description": ""
+  },
+  "Bindings.Gear.Item.Fmt": {
+    "message": "Gegenstand #{0}",
+    "description": ""
+  },
+  "Bindings.Gear.Pill.Worn": {
+    "message": "getragen",
+    "description": ""
+  },
+  "Bindings.Gear.Pill.ColoursOnly.Tip": {
+    "message": "Nur Farben: Proteus wurde neu geladen oder du hast dich eingeloggt, während du das getragen hast, daher setzt das Ausziehen seine Mods nicht zurück. Klicke auf „Anwenden“, um das wieder möglich zu machen.",
+    "description": ""
+  },
+  "Bindings.Gear.OthersOff": {
+    "message": "+ andere Proteus-Mods aus",
+    "description": ""
+  },
+  "Bindings.Gear.Apply.Tip": {
+    "message": "Die Bindung dieses Teils jetzt anwenden; es übernimmt die Mods, die es mit anderen getragenen Teilen teilt.",
+    "description": ""
+  },
+  "Bindings.Gear.Apply.NotWorn.Tip": {
+    "message": "Zieh das Teil an, um seine Bindung anzuwenden.",
+    "description": ""
+  },
+  "Bindings.Gear.Update.Tip": {
+    "message": "Den aktuellen Zustand der angehakten Mods in dieser Bindung speichern.",
+    "description": ""
+  },
+  "Bindings.Gear.Update.NotWorn.Tip": {
+    "message": "Zieh das Teil an, um seine Bindung zu aktualisieren.",
+    "description": ""
+  },
+  "Bindings.Gear.Off.Tip": {
+    "message": "Schalte „Ausrüstungsteile bringen ihre Proteus-Mods mit“ ein, um das zu nutzen.",
+    "description": ""
+  },
+  "Bindings.Gear.Unbind.Tip": {
+    "message": "Diese Bindung vergessen. Die Mod-Einstellungen bleiben, wie sie sind.",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Title": {
+    "message": "Getragenes Teil binden",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Piece": {
+    "message": "Teil",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Mods": {
+    "message": "Mitzubringende Proteus-Mods (so erfasst, wie sie jetzt sind):",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.On": {
+    "message": "an",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Off": {
+    "message": "aus",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.DrawsOnPiece": {
+    "message": "zeichnet auf dieses Teil",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.CaptureFailed.Fmt": {
+    "message": "Penumbra hat für {0} nicht geantwortet, daher wurde nichts gebunden. Schließe dieses Fenster, öffne es erneut und versuch es noch einmal.",
+    "description": "Note in the bind popup when Penumbra could not be read for some ticked mods; {0} is their names. Nothing was saved."
+  },
+  "Bindings.Gear.Popup.SwitchOffOthers": {
+    "message": "Die nicht angehakten Proteus-Mods ausschalten, solange es getragen wird",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Bind": {
+    "message": "Binden",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Replace.Fmt": {
+    "message": "Die Bindung für {0} ersetzen?",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NoGlamourer": {
+    "message": "Glamourer wird benötigt, um zu sehen, was du trägst.",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NothingWorn": {
+    "message": "Gerade wird nichts Bindbares getragen.",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NoMods": {
+    "message": "Es sind keine Proteus-Mods installiert.",
+    "description": ""
+  },
   "Bindings.UnequipUnset.Label": {
     "message": "Slots leeren, die das Design nicht festlegt",
     "description": ""
@@ -729,6 +861,10 @@
   },
   "Colors.EditingBinding.Fmt": {
     "message": "Bearbeite „{0}“ — Live-Vorschau; klicke auf „Aktualisieren“ im Reiter „Bindungen“, um zu speichern.",
+    "description": ""
+  },
+  "Colors.EditingGearBinding.Fmt": {
+    "message": "Bearbeite die Ausrüstungs-Bindung für „{0}“ — Live-Vorschau; klicke auf „Aktualisieren“ im Reiter „Bindungen“, um zu speichern.",
     "description": ""
   },
   "Colors.Effect.FromMod.Fmt": {
@@ -2407,6 +2543,10 @@
     "message": "Die Farben werden von der aktiven Design-Bindung gesteuert.\nÄnderungen sind sofort sichtbar; klicke auf „Aktualisieren“ im Reiter „Bindungen“, um sie zu speichern. Die Basisfarben bleiben unverändert.",
     "description": ""
   },
+  "Mods.Colors.GearBindingDriven.Tip": {
+    "message": "Die Farben werden von der Ausrüstungs-Bindung eines getragenen Teils gesteuert.\nÄnderungen sind sofort sichtbar; klicke auf „Aktualisieren“ im Reiter „Bindungen“, um sie zu speichern. Die Basisfarben bleiben unverändert.",
+    "description": ""
+  },
   "Mods.Colors.Btn": {
     "message": "Farben",
     "description": ""
@@ -3237,6 +3377,30 @@
   },
   "Parts.Write.NoFiles": {
     "message": "Keine der Modelldateien dieses Gegenstands ließ sich bearbeiten.",
+    "description": ""
+  },
+  "Parts.Reconciled.Fmt": {
+    "message": "{0} in Penumbra gelöschte(n) Schalter entfernt: {1}.",
+    "description": ""
+  },
+  "Parts.Reconcile.BlockedShown.Fmt": {
+    "message": "{0} hat {1} nach diesen Schaltern geändert, daher bleibt der gelöschte Schalter an diesem Modell markiert, bis {0} rückgängig gemacht wird; das Teil wird weiterhin angezeigt. Danach auf Aktualisieren drücken.",
+    "description": ""
+  },
+  "Parts.Reconcile.BlockedHidden.Fmt": {
+    "message": "{0} hat {1} nach diesen Schaltern geändert, daher bleibt der gelöschte Schalter an diesem Modell markiert und das Teil bleibt möglicherweise ausgeblendet, bis {0} rückgängig gemacht und Aktualisieren gedrückt wird.",
+    "description": ""
+  },
+  "Parts.Reconcile.Retry.Fmt": {
+    "message": "{0} wird gerade verwendet und wurde noch nicht bereinigt. Drücke auf Aktualisieren, um es erneut zu versuchen.",
+    "description": ""
+  },
+  "Parts.Write.Reconciled": {
+    "message": "In Penumbra gelöschte Schalter wurden gerade von diesem Modell entfernt, daher wurde nichts Neues geschrieben. Prüfe die Teile und drücke erneut auf Schreiben.",
+    "description": ""
+  },
+  "Parts.Write.Busy": {
+    "message": "Warte, bis der laufende Größensatz, Matcap oder das Speichern des Accessoires fertig ist, und drücke dann erneut auf Schreiben.",
     "description": ""
   },
   "Parts.Write.NoImc": {
@@ -7081,6 +7245,242 @@
   },
   "Matcap.Refused.RowMapSwap.Fmt": {
     "message": "{0} tauscht die Normal- oder Index-Map dieses Teils gegen eine andere Datei, daher kann eine Zeilen-Matcap ihr nicht folgen.",
+    "description": ""
+  },
+  "Colors.Matcap": {
+    "message": "Matcap",
+    "description": ""
+  },
+  "Colors.MatcapTip": {
+    "message": "Zeichnet ein Schattierungsbild (eine Matcap) auf diese Zeile des Overlays, unter dessen eigener Grafik.\nEine Zeile pro Overlay; das Bild wird in den Mod kopiert, damit es mitwandert.\nNur für Overlays, die als Cloth gerendert werden.",
+    "description": ""
+  },
+  "Colors.Matcap.Moved.Fmt": {
+    "message": "Von Zeile {0} hierher verschoben: Ein Overlay trägt eine Matcap.",
+    "description": ""
+  },
+  "Colors.Matcap.Drawn.Fmt": {
+    "message": "Unter {0} % dieser Zeile gezeichnet.",
+    "description": ""
+  },
+  "Colors.Matcap.CopyFailed.Fmt": {
+    "message": "{0} konnte nicht in diesen Mod kopiert werden; es wird aus deiner Bibliothek gelesen, solange es dort liegt.",
+    "description": ""
+  },
+  "Colors.Matcap.FromPack.Fmt": {
+    "message": "{0}  (Proteus)",
+    "description": ""
+  },
+  "Colors.Matcap.Status.pending": {
+    "message": "Wird nach der nächsten Aktualisierung deines Looks gezeichnet.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-room": {
+    "message": "Nicht gezeichnet: kein Platz mehr auf der Ausrüstung, die dieses Overlay trägt.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-missing": {
+    "message": "Nicht gezeichnet: Das Bild ist weder in diesem Mod noch in deiner Bibliothek noch in den Matcaps von Proteus.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-name-invalid": {
+    "message": "Nicht gezeichnet: Der Bildname ist kein einfacher Dateiname.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-unreadable": {
+    "message": "Nicht gezeichnet: Das Bild kann nicht gelesen werden (PNG, DDS oder TEX).",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-not-square": {
+    "message": "Nicht gezeichnet: Matcap-Bilder müssen quadratisch sein.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-too-large": {
+    "message": "Nicht gezeichnet: Das Bild ist größer als 4096 Pixel oder 32 MB.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-template": {
+    "message": "Nicht gezeichnet: Das Reflexionsmaterial des Spiels konnte nicht gelesen werden.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.row-empty": {
+    "message": "Nicht gezeichnet: Die Grafik dieses Overlays nutzt diese Zeile nicht.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.nothing-drawable": {
+    "message": "Nicht gezeichnet: Kein Teil dieser Zeile kann die Matcap tragen, ohne dass sie durchscheint.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.uv-unsafe": {
+    "message": "Nicht gezeichnet: Das Mesh dieser Ausrüstung kann hier keine Matcap tragen.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.not-cloth": {
+    "message": "Nicht gezeichnet: Matcaps gelten nicht für diese Art von Overlay.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.print-row": {
+    "message": "Nicht gezeichnet: Diese Unterzeile ist ein Druck; nutze eine Unterzeile mit „Auftragen“.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.failed": {
+    "message": "Nicht gezeichnet: Etwas ist schiefgelaufen; siehe /xllog.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.needs-cloth": {
+    "message": "Nicht gezeichnet: Dieses Overlay wird auf der Haut gerendert. Stelle es auf Cloth, damit die Matcap gezeichnet wird.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.print-only": {
+    "message": "Nicht gezeichnet: Dieses Overlay ist reiner Druck und wird auf der Haut gerendert.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-shell-surface": {
+    "message": "Nicht gezeichnet: Keine Ausrüstung kann dieses Overlay als Hülle tragen.",
+    "description": ""
+  },
+  "Settings.Section.OldBiboSkin": {
+    "message": "Alte Bibo-Haut",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Auto.Label": {
+    "message": "Alte Bibo-Kleidung mit deiner Bibo-Haut zeichnen",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Auto.Tip": {
+    "message": "Sehr alte Bibo-Mods nennen ihr Hautmaterial _b, das Bibo+ mit Gen3-Texturen liefert und andere\nBibo-Körper womöglich gar nicht liefern. Ziehst du ein Frauenteil an, dessen Haut im Bibo-Layout\ngezeichnet ist (Proteus vergleicht sie Punkt für Punkt mit deinem eigenen Bibo-Körper), benennt Proteus\ndieses Hautmaterial in der Modelldatei des Teils in _bibo um, sodass es deine Bibo-Haut und Tattoos zeigt.\nDas geschieht nur, wenn deine _bibo-Haut für jede Rasse und Sammlung geliefert wird, die die Mod nutzt.\nDie Datei wird vorher gesichert; die Änderung gilt überall, wo die Mod benutzt wird, auch in Exporten.\nAusschalten stoppt weitere Änderungen, macht sie aber nicht rückgängig. „Rückgängig für das, was ich\ntrage“ stellt die Dateien wieder her. Es teilt den Beschäftigt-Zustand mit Ausrüstungsvarianten.",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Status.Fmt": {
+    "message": "{0} Teil(e) mit deiner Bibo-Haut gezeichnet · {1} belassen",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Renamed.Tip.Fmt": {
+    "message": "Umbenannt:\n{0}",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Left.Tip.Fmt": {
+    "message": "So belassen:\n{0}",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Waiting": {
+    "message": "Warte auf Penumbra.",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.NextRedraw": {
+    "message": "Wirkt beim nächsten Neuzeichnen (Automatisch neu zeichnen ist aus).",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NotWomens": {
+    "message": "kein Frauenteil",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.SharedPath": {
+    "message": "die Datei wird auch dort benutzt, wo _bibo nicht geliefert wird",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.BiboNotServed": {
+    "message": "keine _bibo-Haut wird dafür geliefert",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.OtherCollections": {
+    "message": "eine andere Sammlung nutzt die Mod ohne deine _bibo-Haut",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.SettingsUnreadable": {
+    "message": "Penumbras Sammlungseinstellungen konnten nicht gelesen werden",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.MixedNames": {
+    "message": "es nennt schon zusätzlich eine _bibo-Haut",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.ModShipsSkin": {
+    "message": "die Mod liefert ihre eigene _b-Haut",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Declined": {
+    "message": "von dir rückgängig gemacht",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.LaterEdit": {
+    "message": "seitdem von einer anderen Proteus-Funktion bearbeitet",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NoBiboBody": {
+    "message": "kein Körper im Bibo-Layout zum Vergleichen",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.OffBody": {
+    "message": "seine Haut liegt nicht auf deinem Körper",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.TooLittleSkin": {
+    "message": "zu wenig Haut zum Beurteilen",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NotBiboLayout": {
+    "message": "seine Haut ist nicht im Bibo-Layout gezeichnet",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.MapsMissing": {
+    "message": "die Layout-Karten fehlen",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Unreadable": {
+    "message": "die Datei konnte nicht gelesen werden",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Changed": {
+    "message": "die Datei hat sich während der Prüfung geändert",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.WriteFailed": {
+    "message": "die Datei konnte nicht geschrieben werden",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.RecordUnreadable": {
+    "message": "Proteus' Aufzeichnung in der Mod konnte nicht gelesen werden",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.FixNow": {
+    "message": "Jetzt reparieren, was ich trage",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.FixNow.Tip": {
+    "message": "Prüft, was du gerade trägst, neu und benennt alte Bibo-Haut um, wo sie passt,\nauch bei Teilen, die du vorher rückgängig gemacht hast.",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.UndoWorn": {
+    "message": "Rückgängig für das, was ich trage",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.UndoWorn.Tip": {
+    "message": "Stellt die Modelldateien wieder her, die Proteus in deinen getragenen Teilen umbenannt hat, und lässt\nsie in Ruhe, bis du „Jetzt reparieren, was ich trage“ benutzt. Eine seitdem vom Mod-Autor ersetzte Datei bleibt.",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Result.Fmt": {
+    "message": "Rückgängig: {0} wiederhergestellt, {1} als seitdem geändert behalten, {2} abgelehnt.",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.NothingRecorded": {
+    "message": "Für das, was du trägst, ist nichts aufgezeichnet.",
+    "description": ""
+  },
+  "Chat.OldBiboSkin.Fmt": {
+    "message": "[Proteus] „{1}“ zeichnet seine Haut jetzt mit deiner Bibo-Haut ({0} Modell(e), jeweils gesichert). Das gilt überall, wo die Mod benutzt wird, auch in Exporten. Rückgängig unter /proteus > Einstellungen > Alte Bibo-Haut.",
+    "description": ""
+  },
+  "MeshVolume.Feature.OldBiboSkin": {
+    "message": "die Reparatur alter Bibo-Haut",
+    "description": ""
+  },
+  "OldBiboSkin.Undo.BackupMissing": {
+    "message": "die Sicherung dieser Datei fehlt, daher kann sie nicht wiederhergestellt werden",
+    "description": ""
+  },
+  "OldBiboSkin.Undo.OtherEditStands": {
+    "message": "die Datei wurde seit der Umbenennung geändert, während eine andere Proteus-Änderung an ihr noch besteht; mache zuerst diese Änderung rückgängig",
     "description": ""
   }
 }

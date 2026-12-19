@@ -60,7 +60,7 @@ public class RowHoverWiringTests
     {
         get
         {
-            var rows = Method(Editor, "public static void DrawRows(");
+            var rows = Method(Editor, "internal static void DrawRows(");
             Assert.Contains("DrawRowButtons(", rows);
             return rows + Method(Editor, "private static void DrawRowButtons(");
         }
@@ -109,7 +109,7 @@ public class RowHoverWiringTests
         Assert.Contains("selectedRow = RowPickerView.Land(selectedRow, visible, _showAllRows, InUse, allowNone);", body);
         Assert.DoesNotContain("if (selectedRow is <= 0 or > 16)", body);
         // The Colors window's own tables always land on a row; only the Matcaps picker allows none.
-        Assert.DoesNotContain("allowNone: true", Method(Editor, "public static void DrawRows("));
+        Assert.DoesNotContain("allowNone: true", Method(Editor, "internal static void DrawRows("));
         Assert.Contains("allowNone: true", Method(Editor, "public static bool DrawRowPicker("));
         // A Row A/B toggle for a column the index never uses isn't drawn, so it must not count.
         Assert.Contains("RowPickerView.Usable(", Method(Editor, "public static bool DrawRowPicker("));

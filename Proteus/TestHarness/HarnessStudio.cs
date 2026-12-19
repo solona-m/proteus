@@ -23,6 +23,52 @@ internal static class HarnessStudio
     /// <summary>The longest accessory name the route takes (the mod name and its folder are built from it).</summary>
     internal const int MaxAccessoryName = 128;
 
+    /// <summary>The longest switch name: the Studio's own Name box takes 64 characters.</summary>
+    internal const int MaxSwitchName = 64;
+
+    /// <summary>The most parts one harness switch names.</summary>
+    internal const int MaxSwitchParts = 256;
+
+    /// <summary><c>studio-reconcile</c>'s body: <c>{"reloadFirst": true|false}</c>, optional.</summary>
+    internal static (StudioReconcileRequest? Request, string? Error) ParseReconcile(JsonElement body)
+    {
+        bool reload = false;
+        if (body.ValueKind == JsonValueKind.Object && body.TryGetProperty("reloadFirst", out var r))
+        {
+            if (r.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return (null, "reloadFirst must be true or false");
+            reload = r.GetBoolean();
+        }
+        return (new StudioReconcileRequest(reload), null);
+    }
+
+    /// <summary><c>studio-switch</c>'s body: <c>{"name": "…", "parts": ["1.2", …]}</c>.</summary>
+    internal static (StudioSwitchRequest? Request, string? Error) ParseSwitch(JsonElement body)
+    {
+        if (!body.TryGetProperty("name", out var n) || n.ValueKind != JsonValueKind.String)
+            return (null, "name is required and must be a string");
+        var name = n.GetString()!.Trim();
+        if (name.Length == 0) return (null, "name must not be empty");
+        if (name.Length > MaxSwitchName) return (null, $"name must be at most {MaxSwitchName} characters");
+        if (name.Any(char.IsControl)) return (null, "name must not contain control characters");
+        var labels = new List<string>();
+        if (!body.TryGetProperty("parts", out var parts) || !Labels(parts, labels))
+            return (null, "parts must be a non-empty array of part labels");
+        if (labels.Count > MaxSwitchParts) return (null, $"parts must name at most {MaxSwitchParts} labels");
+        if (labels.Distinct(StringComparer.Ordinal).Count() != labels.Count) return (null, "parts must not repeat a label");
+        return (new StudioSwitchRequest(name, labels), null);
+    }
+
+    /// <summary>
+    /// Why the panel refuses <c>studio-switch</c>, checked in order before anything is staged; null when it may write.
+    /// A Write after a saved harness drag would change a brush-patched file put-back hashes, so it is refused.
+    /// </summary>
+    internal static StudioRefusal? SwitchRefusal(string? touched, bool dragOpen, int sessionFiles, string? unknownLabel)
+        => touched != null ? new StudioRefusal(409, "studio-changed", $"the model or its files changed since the harness last left them ({touched}); put back")
+         : dragOpen ? new StudioRefusal(409, "dragging", "a drag, grab or stroke is under way")
+         : sessionFiles > 0 ? new StudioRefusal(409, "studio-has-drags", "a harness drag is saved in this session; put back and open the model again first")
+         : unknownLabel != null ? new StudioRefusal(404, "unknown-part", $"no part {unknownLabel} in the open model")
+         : null;
+
     /// <summary>
     /// A <c>studio-accessory</c> body: <c>parts</c> a non-empty array of distinct part labels, <c>name</c> an optional
     /// string up to <see cref="MaxAccessoryName"/> characters. Fields outside those are refused by the router before this.

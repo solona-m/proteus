@@ -54,14 +54,23 @@ public static partial class SecondSkinWriter
             public void Run(ref List<ToeLineTri>? toeLineBody)
             {
                 ComputePush();
-                DropDeclinedCap();
-                PlaceCapRim();
-                WidenCapCoverage();
-                DrawReinforcedToe(ref toeLineBody);
-                PublishReinforced();
-                CutToeBox();
-                if (!EmitGeometry()) return;
-                GraftCap();
+                // A shell a row-matcap companion lies beneath is recorded as it is emitted, its cap's UV plans included
+                // (see SecondSkinWriter.MatcapFootprint).
+                build.matcapRecording = def.Geometry.Count == 0 && build.matcapMains != null
+                    && build.matcapMains.TryGetValue(def.MaterialName, out var rec) ? rec : null;
+                if (build.matcapRecording != null) build.matcapRecording.Push = push;
+                try
+                {
+                    DropDeclinedCap();
+                    PlaceCapRim();
+                    WidenCapCoverage();
+                    DrawReinforcedToe(ref toeLineBody);
+                    PublishReinforced();
+                    CutToeBox();
+                    if (!EmitGeometry()) return;
+                    GraftCap();
+                }
+                finally { build.matcapRecording = null; }
             }
 
             private void ComputePush()
@@ -157,6 +166,7 @@ public static partial class SecondSkinWriter
                             }
                         }
                         CapFootprintMask(pl, capDef, footprint, footprintSize);
+                        build.matcapRecording?.Caps.Add((pl, capDef));
 
                         if (def.ToeReinforceSize > 0)
                         {
@@ -377,10 +387,10 @@ public static partial class SecondSkinWriter
                     for (int m = cs.Lod0MeshIndex; m < cEnd && m < cs.MeshCount; m++)
                     {
                         if (BitConverter.ToUInt16(cs.S, cs.MeshStart + m * 36) == 0) continue;   // empty mesh
-                        build.EmitMesh(cs, m, matIndex, capPush, preserve: true, cov: capDef,
-                                 capUv: build.capUvCache.TryGetValue(m, out var cached) ? cached
+                        var capUvPlan = build.capUvCache.TryGetValue(m, out var cached) ? cached
                                       : build.capUvCache[m] = ProjectCapUV(cs, m, build.sourceModels, build.diag,
-                                            build.capPlaced != null && build.capPlaced.TryGetValue(m, out var pc2) ? pc2 : null));
+                                            build.capPlaced != null && build.capPlaced.TryGetValue(m, out var pc2) ? pc2 : null);
+                        build.EmitMesh(cs, m, matIndex, capPush, preserve: true, cov: capDef, capUv: capUvPlan);
                         emitted++;
                     }
                     build.diag?.Invoke($"authored toe cap: grafted {emitted} mesh(es) onto layer {layer}, "

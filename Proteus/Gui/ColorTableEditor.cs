@@ -291,7 +291,7 @@ public static partial class ColorTableEditor
     /// rows the index texture uses. <paramref name="authoredPhysical"/> says the roughness and metalness came from
     /// the material's own author rather than a Proteus template.
     /// </summary>
-    public static void DrawRows(
+    internal static void DrawRows(
         string idScope,
         List<ColorTableRowPreset> rows,
         HashSet<int>? usedRows,
@@ -311,9 +311,13 @@ public static partial class ColorTableEditor
         bool lightResponseApplies = true,
         // The sub-row column the index actually lands in: "A", "B", or null for both or unknown. The other column is
         // dimmed like an unsampled row.
-        string? usedSubRow = null)
+        string? usedSubRow = null,
+        // The overlay a row matcap picker edits (plan overlay-row-matcap); null — content packs, the Masks tab — shows none.
+        ShellMatcapContext? matcap = null)
     {
         edited = FeatureEdit.Neutral;
+        // A copy into the mod that finished since the last frame may have stored the image under another name (a clash).
+        if (matcap != null && ApplyMatcapCopies(matcap, rows)) changed = true;
 
         // Resolved once rather than per swatch. Never while mirroring: an unset column still reaches the screen through its partner.
         bool onlyA = !mirrorUnsetSubRows && string.Equals(usedSubRow, "A", StringComparison.Ordinal);
@@ -344,6 +348,7 @@ public static partial class ColorTableEditor
                 var p = EnsurePreset(rows, selectedRow);
                 p.SubRowA = _rowClip!.SubRowA is { } a ? Clone(a) : null;
                 p.SubRowB = _rowClip!.SubRowB is { } b ? Clone(b) : null;
+                AfterPaste(matcap, rows, selectedRow, true, true);
                 changed = true;
             }
         }
@@ -376,13 +381,13 @@ public static partial class ColorTableEditor
             if (onlyB) ProteusStyle.DisabledWrapped(cs.SubRowUnused);
             DrawSubRow($"{idScope}_A", rows, selectedRow, true, mode, shellMaterialLeaves, skinGlowTargets,
                 authoredPhysical, physicalBaseline, ref edited, ref changed, mirrorUnsetSubRows,
-                lightResponseApplies);
+                lightResponseApplies, matcap);
 
             ImGui.TableNextColumn();
             if (onlyA) ProteusStyle.DisabledWrapped(cs.SubRowUnused);
             DrawSubRow($"{idScope}_B", rows, selectedRow, false, mode, shellMaterialLeaves, skinGlowTargets,
                 authoredPhysical, physicalBaseline, ref edited, ref changed, mirrorUnsetSubRows,
-                lightResponseApplies);
+                lightResponseApplies, matcap);
 
             ImGui.EndTable();
         }
@@ -760,9 +765,10 @@ public static partial class ColorTableEditor
         IReadOnlyList<(float Roughness, float Metalness)>? physicalBaseline,
         ref FeatureEdit edited, ref bool changed,
         bool mirrorUnsetSubRows = false,
-        bool lightResponseApplies = true)
+        bool lightResponseApplies = true,
+        ShellMatcapContext? matcap = null)
     {
-        new SubRowPanel(id, rows, row, isA, mode, shellMaterialLeaves, skinGlowTargets, authoredPhysical, physicalBaseline, mirrorUnsetSubRows, lightResponseApplies).Run(ref edited, ref changed);
+        new SubRowPanel(id, rows, row, isA, mode, shellMaterialLeaves, skinGlowTargets, authoredPhysical, physicalBaseline, mirrorUnsetSubRows, lightResponseApplies, matcap).Run(ref edited, ref changed);
     }
 
     // ── copy / paste clipboard ────────────────────────────────────────────────

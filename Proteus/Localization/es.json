@@ -327,6 +327,138 @@
     "message": "Olvida este vínculo. El diseño de Glamourer en sí no se toca.",
     "description": ""
   },
+  "Bindings.Design.Header": {
+    "message": "Vínculos de diseño",
+    "description": ""
+  },
+  "Bindings.Gear.Header": {
+    "message": "Vínculos de equipo",
+    "description": ""
+  },
+  "Bindings.Gear.Enable.Label": {
+    "message": "Las piezas de equipo traen sus mods de Proteus",
+    "description": ""
+  },
+  "Bindings.Gear.Enable.Tip": {
+    "message": "Al ponerte una pieza vinculada, sus mods de Proteus se aplican tal como los guardaste; al quitártela vuelven a como estaban. Los vínculos son comunes a todos tus personajes.",
+    "description": ""
+  },
+  "Bindings.Gear.DesignWins": {
+    "message": "Un diseño vinculado siempre tiene prioridad.",
+    "description": ""
+  },
+  "Bindings.Gear.Bind.Btn": {
+    "message": "Vincular una pieza puesta…",
+    "description": ""
+  },
+  "Bindings.Gear.None": {
+    "message": "Aún no hay piezas vinculadas.",
+    "description": ""
+  },
+  "Bindings.Gear.Col.Piece": {
+    "message": "Pieza",
+    "description": ""
+  },
+  "Bindings.Gear.Col.Mods": {
+    "message": "Mods de Proteus",
+    "description": ""
+  },
+  "Bindings.Gear.Piece.Fmt": {
+    "message": "{0} · {1}",
+    "description": ""
+  },
+  "Bindings.Gear.Item.Fmt": {
+    "message": "Objeto n.º {0}",
+    "description": ""
+  },
+  "Bindings.Gear.Pill.Worn": {
+    "message": "puesta",
+    "description": ""
+  },
+  "Bindings.Gear.Pill.ColoursOnly.Tip": {
+    "message": "Solo colores: Proteus se recargó o iniciaste sesión mientras la llevabas, así que quitártela no devolverá sus mods a como estaban. Haz clic en «Aplicar» para que vuelva a ser posible.",
+    "description": ""
+  },
+  "Bindings.Gear.OthersOff": {
+    "message": "+ otros mods de Proteus apagados",
+    "description": ""
+  },
+  "Bindings.Gear.Apply.Tip": {
+    "message": "Aplica ahora el vínculo de esta pieza; se queda con los mods que comparte con otras piezas puestas.",
+    "description": ""
+  },
+  "Bindings.Gear.Apply.NotWorn.Tip": {
+    "message": "Ponte la pieza para aplicar su vínculo.",
+    "description": ""
+  },
+  "Bindings.Gear.Update.Tip": {
+    "message": "Guarda el estado actual de los mods marcados en este vínculo.",
+    "description": ""
+  },
+  "Bindings.Gear.Update.NotWorn.Tip": {
+    "message": "Ponte la pieza para actualizar su vínculo.",
+    "description": ""
+  },
+  "Bindings.Gear.Off.Tip": {
+    "message": "Activa «Las piezas de equipo traen sus mods de Proteus» para usar esto.",
+    "description": ""
+  },
+  "Bindings.Gear.Unbind.Tip": {
+    "message": "Olvida este vínculo. Los ajustes de los mods se quedan como están.",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Title": {
+    "message": "Vincular una pieza puesta",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Piece": {
+    "message": "Pieza",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Mods": {
+    "message": "Mods de Proteus que traer (guardados tal como están ahora):",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.On": {
+    "message": "activado",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Off": {
+    "message": "desactivado",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.DrawsOnPiece": {
+    "message": "dibuja en esta pieza",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.CaptureFailed.Fmt": {
+    "message": "Penumbra no respondió para {0}, así que no se vinculó nada. Cierra esta ventana, vuelve a abrirla e inténtalo de nuevo.",
+    "description": "Note in the bind popup when Penumbra could not be read for some ticked mods; {0} is their names. Nothing was saved."
+  },
+  "Bindings.Gear.Popup.SwitchOffOthers": {
+    "message": "Apagar también los mods de Proteus no marcados mientras la lleves",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Bind": {
+    "message": "Vincular",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Replace.Fmt": {
+    "message": "¿Reemplazar el vínculo de {0}?",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NoGlamourer": {
+    "message": "Hace falta Glamourer para ver lo que llevas puesto.",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NothingWorn": {
+    "message": "Ahora mismo no llevas nada que se pueda vincular.",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NoMods": {
+    "message": "No hay mods de Proteus instalados.",
+    "description": ""
+  },
   "Bindings.UnequipUnset.Label": {
     "message": "Vaciar las ranuras que el diseño no define",
     "description": ""
@@ -729,6 +861,10 @@
   },
   "Colors.EditingBinding.Fmt": {
     "message": "Editando «{0}»: vista previa en directo; haz clic en «Actualizar» en la pestaña Vínculos para guardar.",
+    "description": ""
+  },
+  "Colors.EditingGearBinding.Fmt": {
+    "message": "Editando el vínculo de equipo de «{0}»: vista previa en directo; haz clic en «Actualizar» en la pestaña Vínculos para guardar.",
     "description": ""
   },
   "Colors.Effect.FromMod.Fmt": {
@@ -2407,6 +2543,10 @@
     "message": "Los colores los controla el vínculo de diseño activo.\nLos cambios se ven en directo; haz clic en «Actualizar» en la pestaña Vínculos para guardarlos. Los colores base no cambian.",
     "description": ""
   },
+  "Mods.Colors.GearBindingDriven.Tip": {
+    "message": "Los colores los controla el vínculo de equipo de una pieza puesta.\nLos cambios se ven en directo; haz clic en «Actualizar» en la pestaña Vínculos para guardarlos. Los colores base no cambian.",
+    "description": ""
+  },
   "Mods.Colors.Btn": {
     "message": "Colores",
     "description": ""
@@ -3237,6 +3377,30 @@
   },
   "Parts.Write.NoFiles": {
     "message": "No se ha podido editar ninguno de los archivos de modelo de este objeto.",
+    "description": ""
+  },
+  "Parts.Reconciled.Fmt": {
+    "message": "Se limpiaron {0} interruptor(es) borrados en Penumbra: {1}.",
+    "description": ""
+  },
+  "Parts.Reconcile.BlockedShown.Fmt": {
+    "message": "{0} cambió {1} después de añadir estos interruptores, así que el interruptor borrado sigue marcado en ese modelo hasta deshacer {0}; la pieza se sigue mostrando. Pulsa Actualizar después.",
+    "description": ""
+  },
+  "Parts.Reconcile.BlockedHidden.Fmt": {
+    "message": "{0} cambió {1} después de añadir estos interruptores, así que el interruptor borrado sigue marcado en ese modelo y la pieza puede seguir oculta hasta deshacer {0} y pulsar Actualizar.",
+    "description": ""
+  },
+  "Parts.Reconcile.Retry.Fmt": {
+    "message": "{0} está en uso y aún no se ha limpiado. Pulsa Actualizar para volver a intentarlo.",
+    "description": ""
+  },
+  "Parts.Write.Reconciled": {
+    "message": "Se acaban de limpiar de este modelo interruptores borrados en Penumbra, así que no se escribió nada nuevo. Revisa las piezas y vuelve a pulsar Escribir.",
+    "description": ""
+  },
+  "Parts.Write.Busy": {
+    "message": "Espera a que termine el juego de tallas, el matcap o el guardado del accesorio en curso y vuelve a pulsar Escribir.",
     "description": ""
   },
   "Parts.Write.NoImc": {
@@ -7081,6 +7245,242 @@
   },
   "Matcap.Refused.RowMapSwap.Fmt": {
     "message": "{0} cambia el mapa de normales o de índices de esta pieza por otro archivo, así que un matcap de fila no puede seguirlo.",
+    "description": ""
+  },
+  "Colors.Matcap": {
+    "message": "Matcap",
+    "description": ""
+  },
+  "Colors.MatcapTip": {
+    "message": "Dibuja una imagen de sombreado (una matcap) en esta fila del overlay, debajo de su propio arte.\nUna fila por overlay; la imagen se copia en el mod para que viaje con él.\nSolo para overlays que se renderizan como Cloth.",
+    "description": ""
+  },
+  "Colors.Matcap.Moved.Fmt": {
+    "message": "Movida aquí desde la fila {0}: un overlay lleva una sola matcap.",
+    "description": ""
+  },
+  "Colors.Matcap.Drawn.Fmt": {
+    "message": "Dibujada bajo el {0} % de esta fila.",
+    "description": ""
+  },
+  "Colors.Matcap.CopyFailed.Fmt": {
+    "message": "No se pudo copiar {0} en este mod; se lee de tu biblioteca mientras siga allí.",
+    "description": ""
+  },
+  "Colors.Matcap.FromPack.Fmt": {
+    "message": "{0}  (Proteus)",
+    "description": ""
+  },
+  "Colors.Matcap.Status.pending": {
+    "message": "Se dibujará en la próxima actualización de tu aspecto.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-room": {
+    "message": "No dibujada: no queda espacio en el equipo que lleva este overlay.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-missing": {
+    "message": "No dibujada: la imagen no está en este mod, ni en tu biblioteca, ni en las matcaps de Proteus.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-name-invalid": {
+    "message": "No dibujada: el nombre de la imagen no es un nombre de archivo simple.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-unreadable": {
+    "message": "No dibujada: no se puede leer la imagen (PNG, DDS o TEX).",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-not-square": {
+    "message": "No dibujada: las imágenes matcap deben ser cuadradas.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-too-large": {
+    "message": "No dibujada: la imagen supera los 4096 píxeles o los 32 MB.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-template": {
+    "message": "No dibujada: no se pudo leer el material de reflejo del juego.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.row-empty": {
+    "message": "No dibujada: el arte de este overlay no usa esta fila.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.nothing-drawable": {
+    "message": "No dibujada: ninguna parte de esta fila puede llevar la matcap sin que se transparente.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.uv-unsafe": {
+    "message": "No dibujada: la malla de este equipo no puede llevar una matcap aquí.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.not-cloth": {
+    "message": "No dibujada: las matcaps no se aplican a este tipo de overlay.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.print-row": {
+    "message": "No dibujada: esta subfila es una impresión; usa una subfila de Pintar.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.failed": {
+    "message": "No dibujada: algo salió mal; consulta /xllog.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.needs-cloth": {
+    "message": "No dibujada: este overlay se renderiza sobre la piel. Ponlo en Cloth para que se dibuje la matcap.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.print-only": {
+    "message": "No dibujada: este overlay es solo impresión, que se renderiza sobre la piel.",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-shell-surface": {
+    "message": "No dibujada: ningún equipo puede llevar este overlay como capa.",
+    "description": ""
+  },
+  "Settings.Section.OldBiboSkin": {
+    "message": "Piel Bibo antigua",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Auto.Label": {
+    "message": "Dibujar la ropa Bibo antigua con tu piel Bibo",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Auto.Tip": {
+    "message": "Los mods Bibo muy antiguos llaman _b a su material de piel, que Bibo+ sirve con texturas gen3 y que otros\ncuerpos Bibo quizá no sirvan en absoluto. Al ponerte una pieza de mujer cuya piel está dibujada con el\ndiseño Bibo (Proteus la compara punto por punto con tu propio cuerpo Bibo), Proteus cambia el nombre de ese\nmaterial de piel a _bibo en el archivo de modelo de la pieza, para que dibuje tu piel Bibo y tus tatuajes.\nSolo lo hace cuando tu piel _bibo se sirve para cada raza y colección que usa el mod. Antes se hace una\ncopia de seguridad del archivo; el cambio se aplica allí donde se use el mod, exportaciones incluidas.\nDesactivarlo detiene más cambios; no los deshace. «Deshacer lo que llevo puesto» restaura los archivos.\nComparte el estado ocupado de Variantes de equipo.",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Status.Fmt": {
+    "message": "{0} pieza(s) dibujada(s) con tu piel Bibo · {1} sin cambios",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Renamed.Tip.Fmt": {
+    "message": "Renombrado:\n{0}",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Left.Tip.Fmt": {
+    "message": "Sin cambios:\n{0}",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Waiting": {
+    "message": "Esperando a Penumbra.",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.NextRedraw": {
+    "message": "Tendrá efecto en el próximo redibujado (el redibujado automático está desactivado).",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NotWomens": {
+    "message": "no es una pieza de mujer",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.SharedPath": {
+    "message": "el archivo también se usa donde no se sirve _bibo",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.BiboNotServed": {
+    "message": "no se sirve ninguna piel _bibo para ella",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.OtherCollections": {
+    "message": "otra colección usa el mod sin tu piel _bibo",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.SettingsUnreadable": {
+    "message": "no se pudieron leer los ajustes de colección de Penumbra",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.MixedNames": {
+    "message": "ya nombra también una piel _bibo",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.ModShipsSkin": {
+    "message": "el mod incluye su propia piel _b",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Declined": {
+    "message": "deshecho por ti",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.LaterEdit": {
+    "message": "editado después por otra función de Proteus",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NoBiboBody": {
+    "message": "no hay cuerpo con diseño Bibo con el que compararla",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.OffBody": {
+    "message": "su piel no está sobre tu cuerpo",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.TooLittleSkin": {
+    "message": "muy poca piel para juzgar",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NotBiboLayout": {
+    "message": "su piel no está dibujada con el diseño Bibo",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.MapsMissing": {
+    "message": "faltan los mapas de diseño",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Unreadable": {
+    "message": "no se pudo leer el archivo",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Changed": {
+    "message": "el archivo cambió mientras se comprobaba",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.WriteFailed": {
+    "message": "no se pudo escribir el archivo",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.RecordUnreadable": {
+    "message": "no se pudo leer el registro de Proteus en el mod",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.FixNow": {
+    "message": "Arreglar lo que llevo puesto ahora",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.FixNow.Tip": {
+    "message": "Vuelve a comprobar lo que llevas puesto y cambia el nombre de la piel Bibo antigua donde encaje,\nincluidas las piezas que deshiciste antes.",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.UndoWorn": {
+    "message": "Deshacer lo que llevo puesto",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.UndoWorn.Tip": {
+    "message": "Restaura los archivos de modelo que Proteus renombró en las piezas que llevas puestas y los deja\ntal cual hasta que uses «Arreglar lo que llevo puesto ahora». Un archivo que el autor del mod sustituyó después se conserva.",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Result.Fmt": {
+    "message": "Deshacer: {0} restaurado(s), {1} conservado(s) por haber cambiado, {2} rechazado(s).",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.NothingRecorded": {
+    "message": "No hay nada registrado para lo que llevas puesto.",
+    "description": ""
+  },
+  "Chat.OldBiboSkin.Fmt": {
+    "message": "[Proteus] «{1}» ahora dibuja su piel con tu piel Bibo ({0} modelo(s), cada uno con copia de seguridad). Esto se aplica allí donde se use el mod, exportaciones incluidas. Para deshacerlo: /proteus > Ajustes > Piel Bibo antigua.",
+    "description": ""
+  },
+  "MeshVolume.Feature.OldBiboSkin": {
+    "message": "el arreglo de la piel Bibo antigua",
+    "description": ""
+  },
+  "OldBiboSkin.Undo.BackupMissing": {
+    "message": "falta la copia de seguridad de este archivo, así que no se puede restaurar",
+    "description": ""
+  },
+  "OldBiboSkin.Undo.OtherEditStands": {
+    "message": "el archivo cambió desde el cambio de nombre mientras sigue en pie otra edición de Proteus sobre él; deshaz primero esa edición",
     "description": ""
   }
 }

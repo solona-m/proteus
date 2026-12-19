@@ -101,6 +101,7 @@ public sealed partial class PartsPanel : IStudioHarness
             {
                 label = p.Label, material = Path.GetFileName(p.Material.TrimStart('/')), island = p.Island, skin = IsSkin(p),
                 locked = IsLocked(p), moves = MoveAllSelection.Moves(IsSkin(p), IsLocked(p), SkinMovesNow),
+                authorSwitched = p.AuthorSwitched,
             }).ToList(),
             ["chosen"] = new { part = movePart, polygons = movePolys.Count },
             ["all"] = all is { } a
@@ -116,8 +117,103 @@ public sealed partial class PartsPanel : IStudioHarness
             ["status"] = status is { } text ? new StudioStatusLine(text, statusIsError) : null,
             ["matcapPreview"] = MatcapPreviewView(),
             ["freeze"] = FreezeView(),
+            ["switches"] = SwitchesView(),
         };
     }
+
+    /// <summary>The last result of the Studio's Write, for <c>studio-switch</c> (harness builds only).</summary>
+    private MeshToggleService.Outcome? lastWriteOutcome;
+
+    /// <summary>
+    /// The open mod's part-switch record and the cleanup's state, for <c>/studio</c>. <c>liveBy</c> says which rule keeps
+    /// each letter driven, read from the manifest as the cleanup reads it; null when the manifest can't be read.
+    /// Reads the manifest: framework thread, small file.
+    /// </summary>
+    private StudioSwitchesView? SwitchesView()
+    {
+        if (vanilla != null || ModRoot() is not { } root || existing is not { } record) return null;
+        var manifest = ImcEntrySource.TryReadManifestImc(root, waitIfHeld: false);
+        var items = record.Items.Select(item =>
+        {
+            ImcEntrySource.DrivenDetail? detail = manifest != null && item.SetId >= 0 && item.Slot.Length > 0
+                ? ImcEntrySource.DrivenDetailFor(manifest, item.SetId, item.Slot)
+                : null;
+            return new StudioSwitchItem(
+                item.GroupName, item.SetId, item.Slot, item.AdoptedGroup is true,
+                [.. item.Toggles.Select(t => new StudioSwitchLine(t.Key, t.Value, detail is { } d ? LiveBy(d, t.Value) : null))],
+                [.. item.Retired ?? []], [.. item.Unhealed ?? []], [.. item.Files]);
+        }).ToList();
+        return new StudioSwitchesView(items, reconcilePending, reconcileAfterBrush,
+                                      harnessHeldMod != null && string.Equals(harnessHeldMod, modDir, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>The rules that drive one letter's bit; empty when none does (the next cleanup takes it out).</summary>
+    internal static IReadOnlyList<string> LiveBy(ImcEntrySource.DrivenDetail detail, string letter)
+    {
+        if (letter.Length != 1 || letter[0] < 'a' || letter[0] > 'j') return [];
+        ushort bit = (ushort)(1 << (letter[0] - 'a'));
+        var why = new List<string>();
+        if ((detail.Imc & bit) != 0) why.Add("imc");
+        if ((detail.Varies & bit) != 0) why.Add("varies");
+        if ((detail.ClearBesideUnknown & bit) != 0) why.Add("clear-beside-unknown");
+        return why;
+    }
+
+    StudioReconcileOutcome IStudioHarness.Reconcile(StudioReconcileRequest request, StudioSession session)
+    {
+        static StudioReconcileOutcome Refuse(int status, string code, string message) => new(new StudioRefusal(status, code, message), null);
+        HarnessSync();
+        if (penumbra.GetModDirectory() is null) return Refuse(503, "penumbra-unavailable", "Penumbra is not available");
+        if (parts is null || HarnessRoot(session.ModDir) is not { } root)
+            return Refuse(409, "studio-changed", "no model is open");
+        if (Touched(session, root) is { } touched)
+            return Refuse(409, "studio-changed", $"the model or its files changed since the harness last left them ({touched}); put back");
+        if (HarnessDragOpen) return Refuse(409, "dragging", "a drag, grab or stroke is under way");
+
+        // As the user's "Reload mod" in Penumbra before the Refresh, when QA asks: the mod as Penumbra now reads it.
+        if (request.ReloadFirst) penumbra.ReloadModDirectory(session.ModDir);
+        userRefresh = true;
+        var pass = RunReconcilePass(ignoreHarnessHold: true);
+        session.Record([], volume?.EditVersion ?? -1);
+        var o = pass.Outcome;
+        return new StudioReconcileOutcome(null, new StudioReconcileResult(
+            pass.Kind, pass.HeldBy, o is null ? null : Done(o), pass.Reopened, pass.Reloaded,
+            status, statusIsError, SwitchesView()));
+    }
+
+    StudioSwitchOutcome IStudioHarness.WriteSwitch(StudioSwitchRequest request, StudioSession session)
+    {
+        static StudioSwitchOutcome Refuse(int status, string code, string message) => new(new StudioRefusal(status, code, message), null);
+        HarnessSync();
+        if (parts is not { } model || HarnessRoot(session.ModDir) is not { } root)
+            return Refuse(409, "studio-changed", "no model is open");
+        string? unknown = request.Parts.FirstOrDefault(l => !model.Parts.Any(p => p.Label == l));
+        if (TestHarness.HarnessStudio.SwitchRefusal(Touched(session, root), HarnessDragOpen, session.Files.Count, unknown) is { } r)
+            return new StudioSwitchOutcome(r, null);
+
+        // As the user would: the switch staged on its own, then Write. Whatever the user had staged is put back after.
+        var userStaged = pending.Select(t => (t.Name, new List<string>(t.Parts))).ToList();
+        pending.Clear();
+        pending.Add((request.Name, [.. request.Parts]));
+        writeError = null;
+        lastWriteOutcome = null;
+        Commit();
+        var w = lastWriteOutcome;
+        lastWriteOutcome = null;
+        session.Record([], volume?.EditVersion ?? -1);
+        // Write refused (or never ran): the staged switch is left as Commit leaves it, and the text under the button said.
+        bool ok = w is { Ok: true } && writeError == null;
+        var result = new StudioSwitchResult(
+            ok, ok ? null : writeError ?? w?.Message, status, statusIsError, w?.GroupName is { Length: > 0 } g ? g : null,
+            w?.FilesPatched ?? 0, w?.Files ?? [], w?.Skipped ?? [], w?.Reconciled is { } rc ? Done(rc) : null, SwitchesView());
+        pending.Clear();
+        pending.AddRange(userStaged);
+        return new StudioSwitchOutcome(null, result);
+    }
+
+    private static StudioReconciled Done(MeshToggleService.ReconcileOutcome o)
+        => new([.. o.Dropped], [.. o.Files], [.. o.Blocked.Select(b => new StudioBlockedFile(b.Rel, b.Feature, b.Shown))], [.. o.Retry],
+               o.ManifestChanged);
 
     /// <summary>The character freeze as <c>/studio</c> reports it (ADR 0002 amendment, studio freeze).</summary>
     private object FreezeView()
@@ -178,6 +274,9 @@ public sealed partial class PartsPanel : IStudioHarness
         SelectMod(modDir);
         int at = models.FindIndex(m => string.Equals(m.File, listed[index].File, StringComparison.OrdinalIgnoreCase));
         if (at < 0) return Refuse(404, "model-not-in-mod", "the model was not listed when the mod was opened");
+        // No automatic cleanup of deleted switches writes into the mod while the session holds it (its put-back
+        // would read that as a change it did not make).
+        harnessHeldMod = modDir;
         // Always a fresh solve, so the undo stack holds the harness's actions alone.
         SelectModel(at);
         HarnessSync();
@@ -426,6 +525,9 @@ public sealed partial class PartsPanel : IStudioHarness
             panel = "restored";
         }
         if (session.WindowOpened && plan.Panel == "restore") harnessCloseWindow?.Invoke();
+        // The cleanup of deleted switches may write into the mod again once the harness lets it go; a session kept
+        // after a failed put-back still holds it (the early returns above keep theirs too).
+        if (!keep) harnessHeldMod = null;
         return new StudioPutBack(session.ModDir, files, panel, code, keep);
     }
 

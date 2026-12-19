@@ -30,7 +30,7 @@ public class GoldenTests(ITestOutputHelper o)
         Environment.GetEnvironmentVariable("PROTEUS_GOLDEN_DIR")
         ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Proteus", "golden");
 
-    private const string ToeCapPng = LocalData.Mods + ":Solona's Stockings - for Proteus/Proteus/Masks/Toe Cap.png";
+    internal const string ToeCapPng = LocalData.Mods + ":Solona's Stockings - for Proteus/Proteus/Masks/Toe Cap.png";
     private const string ContentEntry = "top/belly button heart/chara/accessory/a0112/model/c0201a0112_wrs.mdl";
     private const string ShellMaterial = "/mt_c0201a0053_rir_a.mtrl";
     private const int ToeCapSize = 512;
@@ -203,7 +203,7 @@ public class GoldenTests(ITestOutputHelper o)
     };
 
     /// <summary>The mask's red channel, nearest-sampled to the cap size, as the service hands it to the writer.</summary>
-    private static byte[] ToeCapMask(string png)
+    internal static byte[] ToeCapMask(string png)
     {
         using var stream = File.OpenRead(png);
         var image = StbImageSharp.ImageResult.FromStream(stream, StbImageSharp.ColorComponents.RedGreenBlueAlpha);
@@ -218,7 +218,7 @@ public class GoldenTests(ITestOutputHelper o)
     }
 
     /// <summary>A toe-cap mask painted under the foot model's front, lowest vertices: the toes, and nothing else.</summary>
-    private static byte[]? ToesMask(byte[] feet)
+    internal static byte[]? ToesMask(byte[] feet)
     {
         if (!SecondSkinWriter.TryReadLod0Geometry(feet, out var pos, out var uvs, out _)) return null;
         int n = pos.Length / 3;

@@ -61,7 +61,12 @@ public record ResolvedOverlay(
     /// outranks higher: the compositor hides an outranked group's overlays beneath wherever an outranking group draws.
     /// Overlays that belong to no group carry <see cref="int.MaxValue"/>.
     /// </summary>
-    int GroupOrder = int.MaxValue
+    int GroupOrder = int.MaxValue,
+    /// <summary>
+    /// The row matcap these rows carried (plan overlay-row-matcap D18), split off by the composite after binding resolution:
+    /// <see cref="ColorTableRows"/> then holds only the colour cells. Null when there is none, or before the split.
+    /// </summary>
+    Proteus.Services.Matcap.ShellMatcapPick? MatcapPick = null
 );
 
 /// <summary>
@@ -293,6 +298,9 @@ public partial class SidecarDiscoveryService
     /// player's collection, ordered by priority ascending. The managed Proteus mod is excluded.
     /// </summary>
     public List<OverlayEntry> DiscoverAll() => Discover(enabledOnly: false, out _);
+
+    /// <summary><see cref="DiscoverAll()"/>, also saying whether Penumbra answered every question it was asked.</summary>
+    public List<OverlayEntry> DiscoverAll(out bool complete) => Discover(enabledOnly: false, out complete);
 
     /// <summary>
     /// Like <see cref="DiscoverAll"/> but only mods currently enabled in Penumbra — the set the

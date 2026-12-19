@@ -35,7 +35,7 @@ public sealed class Plugin : IDalamudPlugin
 #endif
 
     /// <summary>Hand-maintained; bump it for in-game testing. <see cref="BuildStamp"/> is the one that can't go stale.</summary>
-    public const int BuildNumber = 1541;
+    public const int BuildNumber = 1552;
 
     /// <summary>
     /// Which set of release notes is current. Raise it when a release has something new to say: the window
@@ -71,6 +71,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly DesignBindingService designBindings;
     private readonly GlamourerDesignWatcher designWatcher;
     private readonly PresetService presets;
+    private readonly GearBindingService gearBindings;
     private readonly OverlayEditRouter editRouter;
     private readonly WindowSystem windowSystem;
     private readonly StatusWindow statusWindow;
@@ -135,7 +136,7 @@ public sealed class Plugin : IDalamudPlugin
                                                    log));
 
         Interop.Ipc.IpcLog.Attach(log);
-        penumbra = new PenumbraBridge(pluginInterface, log);
+        penumbra = new PenumbraBridge(pluginInterface, log, framework, ObjectTable);
         glamourer = new GlamourerBridge(pluginInterface, ObjectTable, log);
         textureLoader = new TextureLoader(DataManager, log)
         {
@@ -184,7 +185,10 @@ public sealed class Plugin : IDalamudPlugin
         // After the bindings, which presets capture through (CaptureMod); the reverse link is an event to avoid a construction cycle.
         presets = new PresetService(penumbra, discovery, compositor, designBindings, pluginInterface, log);
         designBindings.PresetsSuperseded += presets.ClearAllApplied;
-        editRouter = new OverlayEditRouter(presets, designBindings);
+        // After the presets, which a gear binding's write unpins; a bound design's takeover stands it down (an event).
+        gearBindings = new GearBindingService(penumbra, glamourer, discovery, compositor, designBindings, presets, config,
+                                              pluginInterface, framework, log);
+        editRouter = new OverlayEditRouter(presets, designBindings, gearBindings);
 
         // Proteus's public IPC (docs/contrib-clean-room-spec.md §2, §3).
         ipcProvider = new IpcProvider(pluginInterface, compositor, discovery, config, log);
@@ -277,10 +281,13 @@ public sealed class Plugin : IDalamudPlugin
         // The matcap libraries among the installed mods, cached under the config folder across sessions.
         partsPanel.UseMatcapIndex(new Services.Matcap.MatcapIndex(dataDir));
         partsPanel.UseMatcapPack(matcapPackDl);
+        compositor.UseMatcapPack(matcapPackDl);
 
         // The same: old gear is moved to Dawntrail's shader in its own mod as it is put on, window shut or open.
         // Both see only the setting changes that can reach what the player wears, not sync plugins' collections.
         settingsFilter = PlayerSettingsFilter.Attach(penumbra);
+        // The Studio clears switches deleted in Penumbra once the open mod's edits settle.
+        settingsFilter.Passed += partsPanel.NoteModSettingPassed;
         shaderUpgrade = new ShaderUpgradeWatcher(compositor, penumbra, glamourer, autoRefit, textureLoader, config, log,
                                                  settingsFilter)
         {
@@ -290,16 +297,16 @@ public sealed class Plugin : IDalamudPlugin
         // The same: a piece worn in a variant its mod does not dress has its variants pointed at the mod's material.
         variantRepoint = new VariantRepointWatcher(compositor, penumbra, glamourer, autoRefit, shaderUpgrade,
                                                    path => textureLoader.LoadRawFile(null, path), config, log,
-                                                   settingsFilter)
+                                                   settingsFilter, uvRemap)
         {
             Io = ioCounters,
         };
 
         // A mod renamed in Penumbra: every owner of per-mod state follows it, in one fixed order.
-        modMoves = new ModMoveService(penumbra, config, presets, designBindings, compositor, hatCompat, hairPort,
+        modMoves = new ModMoveService(penumbra, config, presets, designBindings, gearBindings, compositor, hatCompat, hairPort,
                                       autoRefit, log);
 
-        statusWindow = new StatusWindow(compositor, discovery, penumbra, config, designBindings,
+        statusWindow = new StatusWindow(compositor, discovery, penumbra, config, designBindings, gearBindings,
             presets, editRouter, uvMapDl, uvRemap,
             modCreation, onionImport, contentImport, luminisImport, emissiveImport, eyeImport, modExport,
             textureLoader, partsPanel, hatCompat, hairPort, autoRefit, shaderUpgrade, variantRepoint, modMoves,
@@ -320,6 +327,7 @@ public sealed class Plugin : IDalamudPlugin
                                                path => textureLoader.LoadRawFile(null, path),
                                                dir => partsPanel.NoteModelsChanged(dir), log,
                                                pluginInterface, designBindings, editRouter, presets, discovery,
+                                               gearBindings,
                                                partsPanel.AsHarnessStudio(statusWindow.OpenToStudio,
                                                                         () => statusWindow.IsOpen,
                                                                         () => statusWindow.IsOpen = false),
@@ -680,6 +688,7 @@ public sealed class Plugin : IDalamudPlugin
         ipcProvider.Dispose();
         designWatcher.Dispose();
         modMoves.Dispose();   // before every service it calls
+        gearBindings.Dispose();   // before the services it subscribes to
         designBindings.PresetsSuperseded -= presets.ClearAllApplied;
         presets.Dispose();
         designBindings.Dispose();
@@ -689,6 +698,7 @@ public sealed class Plugin : IDalamudPlugin
         matcapPackDl.Dispose();
         variantRepoint.Dispose();  // before the shader upgrade and auto refit, which it asks
         shaderUpgrade.Dispose();   // before auto refit, which it asks, and the bridges it unsubscribes from
+        settingsFilter.Passed -= partsPanel.NoteModSettingPassed;
         settingsFilter.Dispose();  // after both watchers that listen to it
         autoRefit.Dispose();   // before the compositor and the bridges, whose events it unsubscribes from
         hatCompat.Dispose();   // before the compositor: it unsubscribes from that object's event

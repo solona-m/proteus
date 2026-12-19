@@ -46,6 +46,7 @@ public sealed class VariantRepointWatcher : IDisposable
     /// <summary>Something was written with no redraw after it (Auto redraw off): until the next redraw, the status says so.</summary>
     private volatile bool awaitingRedraw;
     private bool wasEnabled;
+    private bool wasGear, wasBibo;   // each stage's switch last frame: either one turned on walks (decision 14)
     private int busy, blanks;
     private long walkDueAt, firstRequestAt;
 
@@ -82,13 +83,38 @@ public sealed class VariantRepointWatcher : IDisposable
     }
 
     private volatile View current = new();
-    public View Current => current with { Enabled = Enabled, Busy = Volatile.Read(ref busy) != 0 };
+    public View Current => current with { Enabled = GearOn, Busy = Volatile.Read(ref busy) != 0 };
+
+    /// <summary>What the old Bibo skin stage shows the panel and the harness, replaced wholesale.</summary>
+    internal sealed record OldBiboView(
+        bool Enabled = false, bool Busy = false, string Waiting = "none", bool AwaitingRedraw = false,
+        IReadOnlyList<OldBiboSkin.OldBiboSkinStage.RenamedRow>? Renamed = null,
+        IReadOnlyList<OldBiboSkin.OldBiboSkinStage.LeftRow>? Left = null, RunInfo? LastRun = null)
+    {
+        public IReadOnlyList<OldBiboSkin.OldBiboSkinStage.RenamedRow> RenamedList => Renamed ?? [];
+        public IReadOnlyList<OldBiboSkin.OldBiboSkinStage.LeftRow> LeftList => Left ?? [];
+    }
+
+    private volatile OldBiboView oldBibo = new();
+    private volatile bool oldBiboAwaitingRedraw;
+
+    internal OldBiboView OldBiboSkinCurrent => oldBibo with
+    {
+        Enabled = BiboOn, Busy = Volatile.Read(ref busy) != 0, Waiting = current.Waiting, AwaitingRedraw = oldBiboAwaitingRedraw,
+    };
+
+    private readonly OldBiboSkin.OldBiboSkinStage oldBiboStage;
+    private readonly HashSet<string> oldBiboAnnounced = new(StringComparer.OrdinalIgnoreCase);
 
     public VariantRepointWatcher(CompositorService compositor, PenumbraBridge penumbra, GlamourerBridge glamourer,
                                  AutoRefitWatcher autoRefit, ShaderUpgradeWatcher shaderUpgrade,
                                  Func<string, byte[]?> readGameFile, Configuration config, IPluginLog log,
-                                 PlayerSettingsFilter settings)
+                                 PlayerSettingsFilter settings, UVRemapService uvRemap)
     {
+        oldBiboStage = new OldBiboSkin.OldBiboSkinStage(
+            new OldBiboSkin.OldBiboSkinFileIo(uvRemap),
+            new OldBiboSkin.OldBiboSkinPenumbraIo(penumbra, p => Plugin.DataManager?.FileExists(p) == true),
+            hop => OnFramework(hop, "old Bibo skin hop"), log);
         this.settings = settings;
         this.compositor = compositor;
         this.penumbra = penumbra;
@@ -129,7 +155,14 @@ public sealed class VariantRepointWatcher : IDisposable
         penumbra.ModMoved -= OnModMoved;
     }
 
-    private bool Enabled => config.PluginEnabled && config.AutoRepointVariants;
+    /// <summary>Whether the walk is scheduled at all: either stage's switch is on (decision 14).</summary>
+    private bool Enabled => GearOn || BiboOn;
+
+    /// <summary>Gear variants' own switch: its step, its loop and its writes obey only this.</summary>
+    private bool GearOn => config.PluginEnabled && config.AutoRepointVariants;
+
+    /// <summary>The old Bibo skin stage's own switch.</summary>
+    private bool BiboOn => config.PluginEnabled && config.AutoOldBiboSkin;
 
     // ── signals ─────────────────────────────────────────────────────────────
 
@@ -145,31 +178,53 @@ public sealed class VariantRepointWatcher : IDisposable
         }
     }
 
-    private void OnEquip() => Request(ShaderUpgradePlan.Signal.Equip);
+    private void OnEquip()
+    {
+        oldBiboStage.Memo.ClearGates();
+        Request(ShaderUpgradePlan.Signal.Equip);
+    }
 
     private void OnStateChangedAny(Glamourer.Api.Enums.StateChangeType change)
     {
         if (change is Glamourer.Api.Enums.StateChangeType.Equip or Glamourer.Api.Enums.StateChangeType.Stains
             or Glamourer.Api.Enums.StateChangeType.Design or Glamourer.Api.Enums.StateChangeType.Reset
             or Glamourer.Api.Enums.StateChangeType.BonusItem or Glamourer.Api.Enums.StateChangeType.Other)
+        {
+            oldBiboStage.Memo.ClearGates();
             Request(ShaderUpgradePlan.Signal.Equip);
+        }
     }
 
     private void OnRedrawn()
     {
         // The reload and redraw after our own write have landed: the collection's entries can be judged again.
+        // The old Bibo skin memos stay: the walk after our own redraw makes no IPC (decision 18).
         lock (refreshPending) refreshPending.Clear();
         awaitingRedraw = false;
+        oldBiboAwaitingRedraw = false;
         current = current with { AwaitingRedraw = false };
         Request(ShaderUpgradePlan.Signal.Redraw);
     }
 
-    private void OnCollectionChanged() => Request(ShaderUpgradePlan.Signal.Collection);
+    private void OnCollectionChanged()
+    {
+        oldBiboStage.Memo.ClearGates();
+        Request(ShaderUpgradePlan.Signal.Collection);
+    }
+
     private void OnPenumbraReady() => Request(ShaderUpgradePlan.Signal.PenumbraReady);
-    private void OnModMoved(string oldDir, string newDir) => Request(ShaderUpgradePlan.Signal.ModMoved);
+
+    private void OnModMoved(string oldDir, string newDir)
+    {
+        oldBiboStage.Memo.ClearAll();
+        Request(ShaderUpgradePlan.Signal.ModMoved);
+    }
 
     private void OnModSettingChanged(ModSettingChange change, string modDirectory)
-        => Request(ShaderUpgradePlan.Signal.ModSetting);
+    {
+        oldBiboStage.Memo.ClearGates();
+        Request(ShaderUpgradePlan.Signal.ModSetting);
+    }
 
     // ── the frame ───────────────────────────────────────────────────────────
 
@@ -185,9 +240,16 @@ public sealed class VariantRepointWatcher : IDisposable
                 break;
             case ShaderUpgradePlan.TransitionKind.Stop:
                 wasEnabled = false;   // stops: nothing already written is touched
+                wasGear = wasBibo = false;
                 return;
         }
         if (!enabled) return;
+        // One stage switched on while the other was already on: no walk-wide transition, but that stage looks at
+        // what is worn now, as it would on its own.
+        bool gear = GearOn, bibo = BiboOn;
+        if (SwitchRose(wasGear, wasBibo, gear, bibo)) Request(ShaderUpgradePlan.Signal.Enabled);
+        wasGear = gear;
+        wasBibo = bibo;
 
         long due = Interlocked.Read(ref walkDueAt);
         if (due == 0 || Environment.TickCount64 < due) return;
@@ -216,6 +278,12 @@ public sealed class VariantRepointWatcher : IDisposable
 
     /// <summary>"Undo for what I'm wearing": takes the worn pieces' entries out and (by default) declines them.</summary>
     public bool UndoWorn(bool decline = true) => Start(RunKind.UndoWorn, decline);
+
+    /// <summary>"Fix what I'm wearing now" (old Bibo skin): lifts the declines, forgets the memos, renames on a fresh check.</summary>
+    internal bool FixOldBiboSkinWornNow() => Start(RunKind.OldBiboFixNow);
+
+    /// <summary>"Undo for what I'm wearing" (old Bibo skin): puts the worn files back and (by default) declines them.</summary>
+    internal bool UndoOldBiboSkinWorn(bool decline = true) => Start(RunKind.OldBiboUndoWorn, decline);
 
     private bool Start(RunKind kind, bool decline = true)
     {
@@ -247,7 +315,8 @@ public sealed class VariantRepointWatcher : IDisposable
 
     // ── a run ───────────────────────────────────────────────────────────────
 
-    private sealed record WornState(List<WornItem> Items, string ModsRoot, Dictionary<string, string> ModNames);
+    private sealed record WornState(List<WornItem> Items, string ModsRoot, Dictionary<string, string> ModNames,
+                                    Dictionary<string, HashSet<string>> Map);
 
     private static readonly Regex ModelRe = new(
         @"^chara/(?:equipment|accessory)/(?<tag>[ea]\d{4})/model/c\d{4}\k<tag>_(?<suffix>[a-z]{3})\.mdl$",
@@ -271,7 +340,7 @@ public sealed class VariantRepointWatcher : IDisposable
         var raw = OnFramework(ReadWornRaw, "read");
         if (raw == null) return null;
         var names = penumbra.GetAllModsQuiet() ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        return new WornState(WornItems(raw.Slots, raw.Map), raw.ModsRoot, names);
+        return new WornState(WornItems(raw.Slots, raw.Map), raw.ModsRoot, names, raw.Map);
     }
 
     /// <summary>The framework-thread half of <see cref="ReadWorn"/>, timed per sub-step.</summary>
@@ -358,7 +427,12 @@ public sealed class VariantRepointWatcher : IDisposable
     private void Run(RunKind kind, bool decline)
     {
         if (stopped) return;
-        Io?.Count(IoCounters.GearVariantsRuns);
+        // Decision 14: each stage obeys its own switch; Gear variants' reconcile and counter run only with its step.
+        bool gearStep = RunsGearStep(kind, GearOn);
+        bool biboStep = RunsOldBiboStep(kind, BiboOn);
+        if (!gearStep && !biboStep) return;
+        if (gearStep) Io?.Count(IoCounters.GearVariantsRuns);
+        if (biboStep) Io?.Count(IoCounters.OldBiboSkinRuns);
         var worn = ReadWorn();
         // A button pressed mid-redraw (or before Penumbra is up) waits for the character rather than doing nothing.
         for (int tries = 0; worn == null && kind != RunKind.Repoint && tries < BlanksBeforeNone && !stopped; tries++)
@@ -368,9 +442,18 @@ public sealed class VariantRepointWatcher : IDisposable
         }
         if (worn == null || stopped)
         {
-            if (kind != RunKind.Repoint)
+            if (kind is RunKind.RepointNow or RunKind.UndoWorn)
                 current = current with { LastRun = new RunInfo(KindName(kind), 0, 0, 0, 0, 0, false, false, DateTime.UtcNow,
                                                                Strings.Settings.GearVariantsWaiting) };
+            else if (kind != RunKind.Repoint)
+                oldBibo = oldBibo with { LastRun = new RunInfo(KindName(kind), 0, 0, 0, 0, 0, false, false, DateTime.UtcNow,
+                                                               Strings.Settings.OldBiboSkinWaiting) };
+            return;
+        }
+
+        if (kind is RunKind.OldBiboFixNow or RunKind.OldBiboUndoWorn || !gearStep)
+        {
+            RunOldBibo(kind, worn, decline);
             return;
         }
 
@@ -434,9 +517,9 @@ public sealed class VariantRepointWatcher : IDisposable
         var changed = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (var mod in plan.PerMod)
         {
-            if (stopped || (kind == RunKind.Repoint && !Enabled)) break;
+            if (stopped || (kind == RunKind.Repoint && !GearOn)) break;
             var outcome = VariantRepointWriter.Apply(mod.ModRoot, mod.Items,
-                () => !stopped && (kind != RunKind.Repoint || Enabled));
+                () => !stopped && (kind != RunKind.Repoint || GearOn));
             foreach (var (item, reason) in outcome.Left)
                 left.Add(new Left(Path.GetFileName(mod.ModRoot), item.Label, reason));
             foreach (var (item, folders, variants, copies) in outcome.Written)
@@ -448,11 +531,82 @@ public sealed class VariantRepointWatcher : IDisposable
         }
         if (stopped) return;
 
-        var reload = ReloadSet(changed.Keys, reconciled, stopped);
-        var (reloaded, redrew) = OnFramework(() => ReloadChanged(reload, kind, worn.ModNames, changed), "reload");
+        // The old Bibo skin stage, on the same worn read, when its switch is on (an automatic walk).
+        OldBiboSkin.OldBiboSkinStage.Outcome? bibo = null;
+        if (biboStep && kind == RunKind.Repoint) bibo = OldBiboStageRun(kind, worn);
+        if (stopped) return;
+
+        var reload = ReloadSet(changed.Keys.Union(bibo?.Changed.Keys ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase), reconciled,
+                               stopped);
+        var (reloaded, redrew) = OnFramework(() => ReloadChanged(reload, kind, worn.ModNames, changed, bibo?.Changed), "reload");
         if (changed.Count > 0 && !redrew) awaitingRedraw = true;
         Publish(worn, inputs, effective, left, new RunInfo(KindName(kind), changed.Count, changed.Values.Sum(), 0, 0, 0,
                                                            reloaded, redrew, DateTime.UtcNow));
+        if (bibo != null) PublishOldBibo(kind, bibo, reloaded, redrew);
+    }
+
+    // ── the old Bibo skin stage ─────────────────────────────────────────────
+
+    private OldBiboSkin.OldBiboSkinStage.Inputs OldBiboInputs(WornState worn)
+        => new(worn.ModsRoot, compositor.ManagedModFolder, ShaderUpgradePlan.IsProteusPack, worn.Map,
+               worn.Items.Select(w => new OldBiboSkin.OldBiboSkinStage.WornSlot(w.ModelGamePath, w.ModelResolved,
+                                                                                w.Item.SetTag, w.Item.Suffix, w.Glasses))
+                         .ToList());
+
+    /// <summary>The stage's judging run; its own switch only, mid-run included (decision 14).</summary>
+    private OldBiboSkin.OldBiboSkinStage.Outcome OldBiboStageRun(RunKind kind, WornState worn)
+    {
+        try
+        {
+            return oldBiboStage.Run(OldBiboInputs(worn), () => !stopped && (kind != RunKind.Repoint || BiboOn),
+                                    fixNow: kind == RunKind.OldBiboFixNow);
+        }
+        catch (Exception ex)
+        {
+            log.Error(ex, "[Proteus] old Bibo skin: the stage failed");
+            return new OldBiboSkin.OldBiboSkinStage.Outcome(new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase), [], [],
+                                                            Message: ex.Message);
+        }
+    }
+
+    /// <summary>A walk with the old Bibo skin stage alone: its buttons, or the automatic walk with Gear variants off.</summary>
+    private void RunOldBibo(RunKind kind, WornState worn, bool decline)
+    {
+        OldBiboSkin.OldBiboSkinStage.Outcome outcome;
+        if (kind == RunKind.OldBiboUndoWorn)
+        {
+            try { outcome = oldBiboStage.Undo(OldBiboInputs(worn), decline, () => !stopped); }
+            catch (Exception ex)
+            {
+                log.Error(ex, "[Proteus] old Bibo skin: undo failed");
+                outcome = new OldBiboSkin.OldBiboSkinStage.Outcome(new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase),
+                                                                   [], [], Message: ex.Message);
+            }
+            log.Information("[Proteus] old Bibo skin: undo for what is worn — {0} restored, {1} kept as changed since, "
+                          + "{2} refused", outcome.Restored, outcome.Kept, outcome.Refused);
+        }
+        else outcome = OldBiboStageRun(kind, worn);
+        if (stopped) return;
+
+        var reload = ReloadSet(outcome.Changed.Keys, [], stopped);
+        var (reloaded, redrew) = OnFramework(
+            () => ReloadChanged(reload, kind, worn.ModNames, null, kind == RunKind.OldBiboUndoWorn ? null : outcome.Changed),
+            "reload");
+        if (kind == RunKind.OldBiboUndoWorn)
+        {
+            // What is worn now, after the undo: judged afresh on the next walk, listed from the records meanwhile.
+            outcome = outcome with { Renamed = [] };
+        }
+        PublishOldBibo(kind, outcome, reloaded, redrew);
+    }
+
+    private void PublishOldBibo(RunKind kind, OldBiboSkin.OldBiboSkinStage.Outcome outcome, bool reloaded, bool redrew)
+    {
+        if (outcome.Changed.Count > 0 && !redrew) oldBiboAwaitingRedraw = true;
+        var run = new RunInfo(KindName(kind), outcome.Changed.Count, outcome.Changed.Values.Sum(), outcome.Restored,
+                              outcome.Kept, outcome.Refused, reloaded, redrew, DateTime.UtcNow, outcome.Message,
+                              NothingRecorded: kind == RunKind.OldBiboUndoWorn && outcome.NothingRecorded);
+        oldBibo = new OldBiboView(Renamed: outcome.Renamed, Left: outcome.Left.Distinct().ToList(), LastRun: run);
     }
 
     /// <param name="forgotten">Entries the reconcile just forgot as replaced by someone: kept, and counted so.</param>
@@ -501,34 +655,47 @@ public sealed class VariantRepointWatcher : IDisposable
     /// Reload each changed mod (marked as our own edit), say so in chat once per mod per session, and redraw once when
     /// allowed. Framework thread.
     /// </summary>
+    /// <param name="counts">Gear variants' folders written per mod root (null: an undo, or no Gear variants step).</param>
+    /// <param name="biboCounts">The old Bibo skin stage's files renamed per mod root (null: none or an undo).</param>
     private (bool Reloaded, bool Redrew) ReloadChanged(List<string> modRoots, RunKind kind, Dictionary<string, string> names,
-                                                       Dictionary<string, int>? counts)
+                                                       Dictionary<string, int>? counts,
+                                                       Dictionary<string, int>? biboCounts = null)
     {
         if (stopped || modRoots.Count == 0) return (false, false);
         bool reloaded = true;
         foreach (var root in modRoots)
         {
             var dir = Path.GetFileName(root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-            compositor.ExpectOwnModEdit(dir, "gear variants");
+            bool bibo = biboCounts?.ContainsKey(root) == true || kind is RunKind.OldBiboFixNow or RunKind.OldBiboUndoWorn;
+            if (bibo && counts?.ContainsKey(root) != true) compositor.ExpectOwnModEdit(dir, "old Bibo skin");
+            else compositor.ExpectOwnModEdit(dir, "gear variants");
             var ec = penumbra.ReloadModDirectory(dir);
             reloaded &= ec == PenumbraApiEc.Success;
-            if (counts != null)
+            // Every root a Gear variants step reloaded (a reconcile-only one too) waits for Penumbra's refresh; a root
+            // only the old Bibo skin stage changed has no manifest change to wait for.
+            if (counts != null && (counts.ContainsKey(root) || biboCounts?.ContainsKey(root) != true))
             {
                 lock (refreshPending) refreshPending.Add(ShaderUpgradePlan.NormalPath(root));
                 if (counts.TryGetValue(root, out var n) && ShaderUpgradePlan.ShouldAnnounce(announced, dir))
                     Announce(n, names.TryGetValue(dir, out var name) ? name : dir);
             }
+            if (biboCounts != null && biboCounts.TryGetValue(root, out var files) && files > 0
+                && ShaderUpgradePlan.ShouldAnnounce(oldBiboAnnounced, dir))
+                Announce(files, names.TryGetValue(dir, out var name) ? name : dir, Strings.Settings.OldBiboSkinChatFmt);
         }
         bool redraw = RedrawAfter(kind, config.AutoRedraw, true);
-        if (redraw) compositor.RedrawForChangedModel("gear variants");
+        // Named after what changed the models: an automatic walk where only the old Bibo stage wrote is its redraw.
+        bool biboOnly = kind is RunKind.OldBiboFixNow or RunKind.OldBiboUndoWorn
+                        || (biboCounts is { Count: > 0 } && (counts == null || counts.Count == 0));
+        if (redraw) compositor.RedrawForChangedModel(biboOnly ? "old Bibo skin" : "gear variants");
         return (reloaded, redraw);
     }
 
-    private void Announce(int count, string modName)
+    private void Announce(int count, string modName, string? format = null)
     {
         try
         {
-            var text = string.Format(Strings.Settings.GearVariantsChatFmt, count, modName);
+            var text = string.Format(format ?? Strings.Settings.GearVariantsChatFmt, count, modName);
             Plugin.ChatGui.Print(new Dalamud.Game.Text.SeStringHandling.SeStringBuilder().AddUiForeground(text, 45).Build());
         }
         catch (Exception ex) { log.Warning(ex, "[Proteus] gear variants: could not announce in chat"); }
@@ -584,6 +751,13 @@ public sealed class VariantRepointWatcher : IDisposable
     internal void SetEnabled(bool enabled)
     {
         lock (config.Gate) config.AutoRepointVariants = enabled;
+        config.Save();
+    }
+
+    /// <summary>Switch the old Bibo skin setting, as its checkbox does.</summary>
+    internal void SetOldBiboSkinEnabled(bool enabled)
+    {
+        lock (config.Gate) config.AutoOldBiboSkin = enabled;
         config.Save();
     }
 }

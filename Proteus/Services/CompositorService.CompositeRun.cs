@@ -53,6 +53,8 @@ public partial class CompositorService
         private bool raceUnsettled;
         // The shell build held every one of its layers off this man (see SecondSkinService.LastBuildHeldAll).
         internal bool shellAllHeld;
+        // What became of each overlay row matcap in this run's shell build (plan overlay-row-matcap D13); published at the end.
+        internal IReadOnlyList<Matcap.ShellMatcapOutcome> shellMatcaps = [];
         // Output writes this run could not put in place (#91): shell and skin, and the shell hosts they dropped from.
         internal int shellWriteFailures;
         internal int skinWriteFailures;
@@ -346,12 +348,13 @@ public partial class CompositorService
             byMaterial = new Dictionary<string, List<(OverlayEntry Entry, ResolvedOverlay Overlay)>>(
                 StringComparer.OrdinalIgnoreCase);
 
-            // Snapshot the volatile overrides for this run, with any pinned preset laid over the design binding per mod.
-            colorOverride = MergeByMod(compositor._presetColorOverride, compositor._colorOverride);
-            gearOverride = MergeByMod(compositor._presetGearOverride,  compositor._gearOverride);
+            // Snapshot the volatile overrides for this run, per mod: a pinned preset over a worn piece's gear binding
+            // over the design binding.
+            colorOverride = MergeLayers(compositor._presetColorOverride, compositor._gearBindingColorOverride, compositor._colorOverride);
+            gearOverride = MergeLayers(compositor._presetGearOverride, compositor._gearBindingGearOverride, compositor._gearOverride);
 
-            // Mod-wide stack position of an overlay (0 = top), from the design binding's stack override, else the global config order.
-            stackOverride = MergeByMod(compositor._presetStackOverride, compositor._stackOverride);
+            // Mod-wide stack position of an overlay (0 = top), from the layers' stack override, else the global config order.
+            stackOverride = MergeLayers(compositor._presetStackOverride, compositor._gearBindingStackOverride, compositor._stackOverride);
 
             // Gear overlays don't composite into a skin material — each becomes its own second-skin
             // shell with its own material and shader. Collect them separately.
@@ -381,6 +384,7 @@ public partial class CompositorService
             mensRoutesLogged = [];
             raceUnsettled = false;
             shellAllHeld = false;
+            shellMatcaps = [];
             lock (compositor.config.Gate)
                 menOffMods = new HashSet<string>(compositor.config.MenOverlayOffMods, StringComparer.OrdinalIgnoreCase);
 
@@ -466,6 +470,11 @@ public partial class CompositorService
                     overlays = overlays
                         .Select(o => o with { ColorTableRows = ovr.Resolve(o.OptionGroup, o.Option) ?? o.ColorTableRows })
                         .ToList();
+
+                // A row matcap is not a colour (plan overlay-row-matcap D18): split once, here, after the binding resolved the
+                // rows, so every colour consumer downstream reads exactly the rows it read before and the shell build reads the
+                // pick. A mod without a matcap is left as it was, the very same object.
+                overlays = overlays.Select(SplitRowMatcap).ToList();
 
                 // Same for the gear settings, onto a copy of the descriptor.
                 if (gearOverride != null && gearOverride.TryGetValue(entry.ModDirectory, out var gOvr))
@@ -1399,6 +1408,8 @@ public partial class CompositorService
             // failed build (keep the carrier) from nothing wanting a host (remove it).
             // A shell whose every layer was held off a man (women's art without the maps, or switched off) wants nothing.
             bool hostWanted = (gearOverlays.Count > 0 && !shellAllHeld) || contentLayers.Count > 0;
+            // Swapped whole: the Colors window and the harness read the list from other threads.
+            compositor.LastShellMatcaps = shellMatcaps;
             compositor.RememberHostDecision(hostWanted, shellBuilt, shellOnFacewear,
                                  shellBuilt ? shellCarrierSlots : [], facewearWriteFailed);
             compositor.ReconcileInvisibleGlasses(hostWanted, shellBuilt, shellOnFacewear, glassesPreHosted,

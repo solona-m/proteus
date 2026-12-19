@@ -96,6 +96,40 @@ public class ShellBuildMemoTests
         Assert.NotEqual(baseline, SecondSkinService.ShellGeometryKey([Body(model)], [Layer(cov)], Buffer(64, 9)));
     }
 
+    [Fact]
+    public void ShellGeometryKey_NoMatcapLayers_Unchanged() // [EDGE-overlay-row-matcap-22]
+    {
+        // A layer with no companion fields keys exactly as it always did: no "mcap" text at all.
+        var key = SecondSkinService.ShellGeometryKey([Body(Buffer(4096, 21))], [Layer(Buffer(256, 22))], null)!;
+        Assert.DoesNotContain("mcap", key);
+    }
+
+    [Fact]
+    public void ShellGeometryKey_SeesMatcapMaskHashesAndFor() // [EDGE-overlay-row-matcap-27]
+    {
+        var model = Buffer(4096, 23);
+        var cov = Buffer(256, 24);
+        var main = Layer(cov, material: "/mt_b.mtrl");
+        static Proteus.Services.Matcap.BitMask M(params int[] on)
+        {
+            var m = new Proteus.Services.Matcap.BitMask(16);
+            foreach (var i in on) m[i] = true;
+            return m;
+        }
+        string? Key(Proteus.Services.Matcap.BitMask row, Proteus.Services.Matcap.BitMask see, Proteus.Services.Matcap.BitMask? toe, string forMat = "/mt_b.mtrl")
+        {
+            // The companion is made from the shell it lies beneath; MatcapFor names that shell.
+            var comp = Proteus.Services.Matcap.ShellMatcap.CompanionLayerFor(Layer(cov, material: forMat), "/mt_a.mtrl", row, see, toe);
+            return SecondSkinService.ShellGeometryKey([Body(model)], [comp, main], null);
+        }
+        var baseline = Key(M(1), M(2), null);
+        Assert.Equal(baseline, Key(M(1), M(2), null));
+        Assert.NotEqual(baseline, Key(M(1, 3), M(2), null));
+        Assert.NotEqual(baseline, Key(M(1), M(2, 3), null));
+        Assert.NotEqual(baseline, Key(M(1), M(2), M(5)));
+        Assert.NotEqual(baseline, Key(M(1), M(2), null, "/mt_c.mtrl"));
+    }
+
     /// <summary>Ticking the navel rebuilds the shell: a key that ignored it would hand back the unfilled mesh.</summary>
     [Fact]
     [Trait("Plan", "AC-navel-bridge-9")]

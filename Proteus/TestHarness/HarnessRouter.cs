@@ -27,11 +27,12 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
         ("POST", "/actions/variant-repoint"), ("POST", "/actions/hair-port"), ("POST", "/actions/equip"),
         ("POST", "/actions/mod-settings"), ("POST", "/actions/put-back"), ("GET", "/bindings"),
         ("POST", "/actions/glamourer-apply"), ("POST", "/actions/binding-edit"), ("GET", "/jobs/{id}"),
-        ("GET", "/studio"), ("GET", "/studio/pick-probe"), ("POST", "/actions/studio-open"), ("POST", "/actions/studio-set"), ("POST", "/actions/studio-drag"), ("POST", "/actions/studio-accessory"),
+        ("GET", "/studio"), ("GET", "/studio/pick-probe"), ("POST", "/actions/studio-open"), ("POST", "/actions/studio-set"), ("POST", "/actions/studio-drag"), ("POST", "/actions/studio-accessory"), ("POST", "/actions/studio-reconcile"), ("POST", "/actions/studio-switch"),
         ("GET", "/matcaps"), ("POST", "/actions/matcap-image"), ("POST", "/actions/matcap"), ("POST", "/actions/matcap-preview"),
         ("POST", "/actions/boot-rearm"), ("POST", "/actions/sidecar-edit"), ("GET", "/sidecar"), ("POST", "/actions/auto-refit"),
         ("POST", "/actions/output-lock"), ("POST", "/actions/shell-fault"), ("POST", "/actions/auto-redraw"),
         ("POST", "/actions/emote"), ("POST", "/actions/camera"), ("POST", "/actions/posedump"), ("POST", "/actions/install-mod"),
+        ("POST", "/actions/old-bibo-skin"), ("GET", "/bindings/gear"), ("POST", "/actions/gear-binding"),
     ];
 
     private IHarnessGame Game => jobs.Game;
@@ -59,6 +60,7 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
                 "/actions/restore" => await Restore(request),
                 "/actions/shader-upgrade" => await ShaderUpgradeAction(request),
                 "/actions/variant-repoint" => await VariantRepointAction(request),
+                "/actions/old-bibo-skin" => await OldBiboSkinAction(request),
                 "/hair-port" => await HairPortView(request),
                 "/actions/hair-port" => await HairPortAction(request),
                 "/actions/equip" => await Equip(request),
@@ -70,9 +72,13 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
                 "/actions/studio-set" => await StudioSet(request),
                 "/actions/studio-drag" => await StudioDrag(request),
                 "/actions/studio-accessory" => await StudioAccessoryAction(request),
+                "/actions/studio-reconcile" => await StudioPartsAction(request, StudioPartsJob.Kind.Reconcile),
+                "/actions/studio-switch" => await StudioPartsAction(request, StudioPartsJob.Kind.Switch),
                 "/bindings" => await BindingsView(request),
                 "/actions/glamourer-apply" => await GlamourerApply(request),
                 "/actions/binding-edit" => await BindingEdit(request),
+                "/bindings/gear" => await GearBindingsView(request),
+                "/actions/gear-binding" => await GearBindingAction(request),
                 "/matcaps" => await MatcapsView(request),
                 "/actions/matcap-image" => await MatcapImageAction(request),
                 "/actions/matcap" => await MatcapAction(request),
@@ -131,6 +137,11 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
             session = jobs.Session,
             character = s.Character,
             collection = s.CollectionId is { } id ? new { id } : null,
+            // Penumbra's object lookup next to the collection it drew the player with: ids only (CN-client fallback).
+            collectionProbe = s.CollectionProbe is { } cp
+                ? new { objectValid = cp.ObjectValid, individualSet = cp.IndividualSet, effectiveId = cp.EffectiveId,
+                        drawnId = cp.DrawnId, drawnOutcome = cp.Outcome, fallbackId = cp.FallbackId }
+                : null,
             models,
             materials = GearMaterials(s.ResourceMap),
             compositor = new
@@ -161,10 +172,17 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
             },
             shaderUpgrade = ShaderUpgradeBlock(Game.ShaderUpgrade(), names),
             variantRepoint = VariantRepointBlock(Game.VariantRepoint()),
+            oldBiboSkin = OldBiboSkinBlock(Game.OldBiboSkin()),
             hairPort = HairPortBlock(Game.HairPort(), names),
             job = jobs.Current?.View(),
             gear = GearBlock(s.Gear),
             harnessChanges,
+            // Each overlay row matcap's outcome in the last composite; mod folder and image names, scrubbed with the rest.
+            shellMatcaps = Game.ShellMatcaps().Select(m => new
+            {
+                mod = m.ModDirectory, group = m.Group, option = m.Option, row = m.Row, sub = m.Sub, image = m.Image,
+                status = m.Status, rowTexels = m.RowTexels, cutTexels = m.CutTexels, triangles = m.Triangles,
+            }).ToList(),
             pose = poseView.Pose,
             camera = poseView.Camera,
         });
@@ -481,6 +499,101 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
                 : HarnessResponse.Error(409, "busy", "gear variants, the shader upgrade or auto refit is working; wait for /state variantRepoint.busy == false");
         }
         var now = await OnFramework(() => Game.SetVariantRepoint(enabled!.Value));
+        return HarnessResponse.Json(200, new { enabled = now });
+    }
+
+    /// <summary>
+    /// "Old Bibo skin" in <c>/state</c>: read-only. Files are shown inside their mod (a mod folder and the path below
+    /// it), never as a full path.
+    /// </summary>
+    internal static object OldBiboSkinBlock(VariantRepointWatcher.OldBiboView v) => new
+    {
+        enabled = v.Enabled, busy = v.Busy, waiting = v.Waiting, awaitingRedraw = v.AwaitingRedraw,
+        renamed = v.RenamedList.Select(r => new
+        {
+            modDir = r.ModDir, file = r.File, gamePaths = r.GamePaths,
+            names = r.Names.Select(n => new
+            {
+                from = n.From, to = n.To,
+                served = n.Served is { } s ? new { gamePath = s.GamePath, modDir = s.ModDir, file = InsideMod(s.File, s.ModDir) } : null,
+            }),
+            vote = VoteBlock(r.Vote),
+        }),
+        left = v.LeftList.Select(l => new { modDir = l.ModDir, file = l.File, reason = l.Reason, vote = VoteBlock(l.Vote) }),
+        lastRun = v.LastRun is { } r
+            ? new { kind = r.Kind, modsChanged = r.ModsChanged, filesChanged = r.FoldersWritten, restored = r.Removed,
+                    kept = r.Kept, refused = r.Refused, reloaded = r.Reloaded, redrawRequested = r.RedrawRequested,
+                    nothingRecorded = r.NothingRecorded, atUtc = r.AtUtc, message = r.Message }
+            : null,
+    };
+
+    private static object? VoteBlock(Services.OldBiboSkin.OldBiboSkinFit.Vote? vote) => vote is { } x
+        ? new { matched = x.Matched, bibo = x.Bibo, gen3 = x.Gen3, vertices = x.Vertices, size = x.Size, medianNearM = x.MedianNearM }
+        : null;
+
+    /// <summary>The part of <paramref name="file"/> below its mod folder, or its name alone: never a full path.</summary>
+    internal static string InsideMod(string file, string? modDir)
+    {
+        var p = file.Replace('\\', '/');
+        if (modDir != null)
+        {
+            var at = p.IndexOf("/" + modDir + "/", StringComparison.OrdinalIgnoreCase);
+            if (at >= 0) return p[(at + modDir.Length + 2)..];
+        }
+        return System.IO.Path.GetFileName(p);
+    }
+
+    /// <summary>
+    /// "Old Bibo skin", for QA: switch it, or start "Undo for what I'm wearing" (optionally without declining, so QA leaves
+    /// nothing behind) or "Fix what I'm wearing now". It shares the Gear variants walk, so either answers 409 while the
+    /// other runs. Every field is validated before anything changes.
+    /// </summary>
+    private async Task<HarnessResponse> OldBiboSkinAction(HarnessRequest request)
+    {
+        var (body, bad) = JsonBody(request, "enabled", "undoWorn", "decline", "fixWornNow");
+        if (bad != null) return bad;
+        bool? enabled = null;
+        bool undoWorn = false, fixNow = false, decline = true;
+        if (body.TryGetProperty("enabled", out var e))
+        {
+            if (e.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                return HarnessResponse.Error(400, "invalid-field", "enabled must be true or false");
+            enabled = e.GetBoolean();
+        }
+        if (body.TryGetProperty("undoWorn", out var u))
+        {
+            if (u.ValueKind != JsonValueKind.True) return HarnessResponse.Error(400, "invalid-field", "undoWorn must be true");
+            undoWorn = true;
+        }
+        if (body.TryGetProperty("fixWornNow", out var n))
+        {
+            if (n.ValueKind != JsonValueKind.True) return HarnessResponse.Error(400, "invalid-field", "fixWornNow must be true");
+            fixNow = true;
+        }
+        if (body.TryGetProperty("decline", out var d))
+        {
+            if (!undoWorn) return HarnessResponse.Error(400, "invalid-field", "decline goes with undoWorn");
+            if (d.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                return HarnessResponse.Error(400, "invalid-field", "decline must be true or false");
+            decline = d.GetBoolean();
+        }
+        if (undoWorn && fixNow) return HarnessResponse.Error(400, "invalid-field", "give undoWorn or fixWornNow, not both");
+        if (enabled == null && !undoWorn && !fixNow)
+            return HarnessResponse.Error(400, "invalid-field", "give enabled, undoWorn or fixWornNow");
+
+        if (undoWorn || fixNow)
+        {
+            var started = await OnFramework(() =>
+            {
+                if (Game.AutoRefit().Busy || Game.VariantRepointBlocked()) return false;
+                if (enabled is { } on) Game.SetOldBiboSkin(on);
+                return Game.StartOldBiboSkinRun(undoWorn, decline);
+            });
+            return started
+                ? HarnessResponse.Json(202, new { started = true })
+                : HarnessResponse.Error(409, "busy", "the Gear variants walk (old Bibo skin), the shader upgrade or auto refit is working; wait for /state oldBiboSkin.busy == false");
+        }
+        var now = await OnFramework(() => Game.SetOldBiboSkin(enabled!.Value));
         return HarnessResponse.Json(200, new { enabled = now });
     }
 

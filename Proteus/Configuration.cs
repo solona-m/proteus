@@ -194,6 +194,13 @@ public class Configuration : IPluginConfiguration
     public bool DesignBindingEnabled { get; set; } = true;
 
     /// <summary>
+    /// When true, putting on a bound gear piece applies the Proteus mods saved with it, and taking it off puts them back
+    /// (<c>GearBindingService</c>). Off by default; a new field, so older configs load it off with no migration.
+    /// Independent of <see cref="DesignBindingEnabled"/>; a bound design always wins.
+    /// </summary>
+    public bool GearBindingEnabled { get; set; } = false;
+
+    /// <summary>
     /// Also treat Glamourer's automation applies (gearset / job change) as design applications, inferred as in
     /// <c>DesignBindingService.IsInferredAutomationApply</c>. Restore-only. Requires <see cref="DesignBindingEnabled"/>.
     /// </summary>
@@ -241,6 +248,14 @@ public class Configuration : IPluginConfiguration
     /// on, so existing users get it too, with no migration.
     /// </summary>
     public bool AutoRepointVariants { get; set; } = true;
+
+    /// <summary>
+    /// "Old Bibo skin": a worn women's piece whose skin is named <c>_b</c> but drawn in the Bibo layout (original Bibo's
+    /// name, which Bibo+ serves with gen3 textures) has that name changed to <c>_bibo</c> in its model file, once the
+    /// geometry and the served checks pass (<c>OldBiboSkinStage</c>; backed up, "Undo for what I'm wearing" puts it back).
+    /// Turning this off only stops further renames. On by default: a missing property reads on, with no migration.
+    /// </summary>
+    public bool AutoOldBiboSkin { get; set; } = true;
 
     /// <summary>
     /// When the worn hairstyle is drawn as the game's own because its mod was made for another race only, port that

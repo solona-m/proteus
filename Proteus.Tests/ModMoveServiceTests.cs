@@ -27,7 +27,7 @@ public class ModMoveServiceTests
         var ran = new List<string>();
         ModMoveService.RunSteps(ModMoveService.BuildSteps(ModMoveService.Order, Steps(ran)), (_, _) => { });
 
-        Assert.Equal(["config", "presets", "bindings", "compositor", "autoRefit", "hatCompat", "hairPort", "ui"], ran);
+        Assert.Equal(["config", "presets", "bindings", "gearBindings", "compositor", "autoRefit", "hatCompat", "hairPort", "ui"], ran);
     }
 
     [Fact]

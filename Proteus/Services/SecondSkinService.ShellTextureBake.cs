@@ -70,6 +70,9 @@ public sealed partial class SecondSkinService
 
                         char disk = DiskId(specLetter++);
                         if (!d.IsMaskShell && d.ToeCapDensity > 0) continue;   // reinforced toe: serial, see above
+                        // A row matcap holds the normal back as well, and its companion takes the next disk letter when
+                        // staged; assumed staged here, a companion left out only sends the layers after it to the serial path.
+                        if (build.companionGranted.ContainsKey(i)) { specLetter++; continue; }
 
                         bool mergeMasks = d.IsMaskShell || !(build.maskShellMods?.Contains(entry.ModDirectory) ?? false);
                         List<(string MaskPath, string? NormalPath, string? IndexPath)>? masks = null;
@@ -138,23 +141,23 @@ public sealed partial class SecondSkinService
                     var host = build.hosts[hIdx];
 
                     string shader = ov.Descriptor.ShaderPackage;
-                    char matLetter = (char)('a' + host.BaseMatCount + build.inHost[hIdx]);   // in-model material index (per-host, <= 'j')
                     char diskChar  = DiskId(build.diskLetter);                               // globally-unique disk id (base-36, 0-9a-z)
                     // Materials live inside the host's model, so name them with the code that model loads under: the host's resolved
                     // path, or plan[hIdx].PublishCode for a carrier (not cutCode, which differs on the native-publish path).
                     var hostCode = host.ModelPath != null
                         ? PathCharCode(host.ModelPath) ?? build.plan[hIdx].PublishCode
                         : build.plan[hIdx].PublishCode;
-                    string matName = $"mt_c{hostCode}{host.Prefix}{host.SetId:D4}_{host.Slot}_{matLetter}.mtrl";
                     string matVariant = build.VariantFolderFor(host);
-                    string matGamePath = $"chara/{host.Tree}/{host.Prefix}{host.SetId:D4}/material/{matVariant}/{matName}";
                     string texPrefix   = $"chara/{host.Tree}/{host.Prefix}{host.SetId:D4}/texture/ss_{diskChar}_";
+                    // A row matcap's companion takes the material letter below this shell's (plan overlay-row-matcap), so the
+                    // shell's own letter is decided once the companion is staged or not.
+                    bool wantsMatcap = build.companionGranted.TryGetValue(i, out var matcapPick);
 
                     // Which UV space the art is painted in and must end up in; the gear layer remaps explicitly. Human parts: see UvFor.
                     var layerSurf = build.surfaces[build.layerSurface[i] >= 0 ? build.layerSurface[i] : 0];
                     var (srcType, dstType) = build.UvFor(i, ov.Descriptor);
                     build.service.log.Information("[Proteus] gear layer mat={0}/{10}/disk={1} -> host {2}{3:D4}/{4}: shader={5} UV {6}->{7}{8}{9} [{11}]",
-                        matLetter, diskChar, host.Prefix, host.SetId, host.Slot, shader, srcType ?? "(unknown)", dstType ?? "(native)",
+                        (char)('a' + host.BaseMatCount + build.inHost[hIdx] + (wantsMatcap ? 1 : 0)), diskChar, host.Prefix, host.SetId, host.Slot, shader, srcType ?? "(unknown)", dstType ?? "(native)",
                         srcType != null && dstType != null && !string.Equals(srcType, dstType, StringComparison.OrdinalIgnoreCase) ? " [REMAP]" : "",
                         isMaskShell ? " [MASK SHELL]" : "", matVariant, layerSurf.Key);
 
@@ -189,13 +192,25 @@ public sealed partial class SecondSkinService
                     // a cap decides whether the normal is held back for the reinforced toe.
                     // The Colors window predicts this in ToeCapToggle.Reach; keep the two in step.
                     // No authored cap loaded: no cap at all, rather than the writer generating one from the mask.
+                    byte[]? toeWhere = null;
                     var toeCap = LayerToeCap(layerSurf.Key.IsBody, build.capsAvailable,
                         () => build.service.ToeCapFor(ov.Descriptor, entry, srcType, dstType, build.sharedToeCap, alpha, build.texSize,
-                                                                build.sharedToeCapUniform, () => build.ToeRegionFor(dstType)));
+                                                                build.sharedToeCapUniform, () => build.ToeRegionFor(dstType),
+                                                                out toeWhere));
 
-                    // A reinforced toe needs a cap, and not a mask shell (that would apply it twice).
-                    DeferredShellNormal? deferredNormal =
-                        toeCap != null && !isMaskShell && ov.Descriptor.ToeCapDensity > 0 ? new DeferredShellNormal() : null;
+                    // A reinforced toe needs a cap, and not a mask shell (that would apply it twice). A row matcap holds the
+                    // normal back too: it is cut where the companion lies beneath, known only after every host is built.
+                    bool reinforce = toeCap != null && !isMaskShell && ov.Descriptor.ToeCapDensity > 0;
+                    DeferredShellNormal? deferredNormal = reinforce || wantsMatcap ? new DeferredShellNormal() : null;
+                    if (wantsMatcap)
+                    {
+                        deferredNormal!.MatcapWant = (matcapPick!.Row, matcapPick.IsA);
+                        // Where the cap lies, not the raw map: a uniform map (the Stockings' flat one) is non-zero everywhere
+                        // and would leave the row no texel at all.
+                        var capWhere = toeCap != null ? toeWhere : null;
+                        deferredNormal.MatcapToeCap = capWhere;
+                        deferredNormal.MatcapToeCapSize = capWhere == null ? 0 : ToeCapSize;
+                    }
 
                     List<string>? texPaths;
                     bool texWriteFailed;
@@ -216,10 +231,19 @@ public sealed partial class SecondSkinService
                             out texWriteFailed, mergeMasks, siblingReliefs, GearMaterialWriter.TextureNames(template), deferredNormal);
                         build.service.statsLayerTextures.Stop(tTex);
                     }
-                    // Registered even if the textures then failed: the normal's redirect is already published. The "/" is how the model
-                    // stores material names.
-                    if (deferredNormal?.Norm != null)
-                        build.pendingNormals.Add(("/" + matName, ov.Descriptor.ToeCapDensity, deferredNormal));
+                    // The shell's textures are in: stage its row matcap's companion (nothing written yet), then name the shell.
+                    bool spanning = build.topSpanningModOnHost.TryGetValue(hIdx, out var topMod)
+                                 && string.Equals(topMod, entry.ModDirectory, StringComparison.OrdinalIgnoreCase);
+                    Matcap.ShellMatcapLedger.Staged? staged = null;
+                    if (wantsMatcap)
+                    {
+                        if (texPaths == null) build.matcaps.Report((entry.ModDirectory, ov.OptionGroup, ov.Option), matcapPick!, Matcap.ShellMatcapStatus.Failed);
+                        else staged = build.StageCompanion(i, hIdx, matcapPick!, deferredNormal!, host, hostCode, matVariant, spanning);
+                    }
+                    char matLetter = (char)('a' + host.BaseMatCount + build.inHost[hIdx] + (staged != null ? 1 : 0));   // in-model material index (per-host, <= 'j')
+                    string matName = $"mt_c{hostCode}{host.Prefix}{host.SetId:D4}_{host.Slot}_{matLetter}.mtrl";
+                    string matGamePath = $"chara/{host.Tree}/{host.Prefix}{host.SetId:D4}/material/{matVariant}/{matName}";
+
                     if (texPaths == null)
                     {
                         // Counted at the drop (#91): a texture that could not be put in place, not art that failed.
@@ -240,11 +264,15 @@ public sealed partial class SecondSkinService
                     // darkens the art. Only the baseline, not the mask shell's half-pair mirroring (see BuildRows).
                     // A spanning shell needs its backfaces drawn (the span's inside is visible), for every shell of the outermost MOD
                     // only (see topSpanningModOnHost).
-                    bool spanning = build.topSpanningModOnHost.TryGetValue(hIdx, out var topMod)
-                                 && string.Equals(topMod, entry.ModDirectory, StringComparison.OrdinalIgnoreCase);
                     var tMat = PhaseCounter.Begin();
                     try { mtrl = GearMaterialWriter.Build(template, texPaths, BuildRows(ov.ColorTableRows, isMaskShell: isMaskShell, neutralWhenEmpty: true), scroll, build.service.config.GearCutoutAlpha, linearizeDiffuse: isMaskShell, showBackfaces: spanning); }
-                    catch (Exception ex) { build.service.log.Error(ex, "[Proteus] second skin: material build failed for {0}", shader); continue; }
+                    catch (Exception ex)
+                    {
+                        build.service.log.Error(ex, "[Proteus] second skin: material build failed for {0}", shader);
+                        // The companion goes with it, its letters unspent (D17).
+                        if (staged != null) build.matcaps.Report(staged.Owner, staged.Pick, Matcap.ShellMatcapStatus.Failed, staged.RowTexels);
+                        continue;
+                    }
 
                     // Content-addressed by its own bytes (Penumbra re-identifies a material on every reload; models and
                     // textures, cached by disk path, are what the names protect).
@@ -255,10 +283,16 @@ public sealed partial class SecondSkinService
                         // Only this layer is dropped (#91); the retry composite brings it back.
                         build.service.log.Error(ex, "[Proteus] second skin: could not write {0} — that layer is left out", matDisk);
                         build.CountWriteFailure(hIdx);
+                        if (staged != null) build.matcaps.Report(staged.Owner, staged.Pick, Matcap.ShellMatcapStatus.Failed, staged.RowTexels);
                         continue;
                     }
                     build.service.statsLayerMaterial.Stop(tMat);
                     build.redirects[matGamePath] = Rel(build.outputRoot, matDisk);
+                    // Registered only once the layer is in: a layer dropped above gives its disk letter to the next, whose normal shares
+                    // the same game path, and the deferred write in Finish would put the dropped layer's normal over it. The "/" is
+                    // how the model stores material names. Only a reinforced toe carries a density; a matcap-only hold carries 0.
+                    if (deferredNormal?.Norm != null)
+                        build.pendingNormals.Add(("/" + matName, reinforce ? ov.Descriptor.ToeCapDensity : 0, deferredNormal));
                     var shellKey = (entry.ModDirectory, ov.OptionGroup, ov.Option);
                     if (!build.shellMaterials.TryGetValue(shellKey, out var shellList))
                         build.shellMaterials[shellKey] = shellList = new List<string>();
@@ -270,7 +304,7 @@ public sealed partial class SecondSkinService
                                                     StringComparison.OrdinalIgnoreCase)) is { } lightProfile)
                         build.shellLight[$"ss_{diskChar}"] = lightProfile;
 
-                    build.perHostLayers[hIdx].Add(new SecondSkinLayer
+                    var shellLayer = new SecondSkinLayer
                     {
                         MaterialName = "/" + matName,   // the model stores material names with a leading slash
                         Coverage = coverage,
@@ -282,14 +316,29 @@ public sealed partial class SecondSkinService
                         ToeCapHeight = toeCap == null ? 0 : ToeCapSize,
                         ToeCapStrength = Math.Clamp(ov.Descriptor.ToeCapStrength ?? 1f, 0f, 1f),
                         // Only for a shell whose normal was held for a reinforced toe, at the sheet's size so it matches texel for texel.
-                        ToeReinforceSize = deferredNormal?.Norm != null ? build.texSize : 0,
+                        ToeReinforceSize = reinforce && deferredNormal?.Norm != null ? build.texSize : 0,
                         // BODY SURFACES ONLY: a face or tail has no bust bones.
                         BustBridgeStrength = SurfaceStrength(layerSurf.Key.IsBody, build.bridgeByMod, entry.ModDirectory),
                         NippleSmoothStrength = SurfaceStrength(layerSurf.Key.IsBody, build.smoothByMod, entry.ModDirectory),
                         CleftBridgeStrength = SurfaceStrength(layerSurf.Key.IsBody, build.cleftByMod, entry.ModDirectory),
                         NavelBridgeStrength = SurfaceStrength(layerSurf.Key.IsBody, build.navelByMod, entry.ModDirectory),
                         FoldSmoothStrength = SurfaceStrength(layerSurf.Key.IsBody, build.foldByMod, entry.ModDirectory),
-                    });
+                    };
+                    if (staged != null)
+                    {
+                        // The companion goes in first: a lower layer, so it lies one layer beneath the shell (D2, D3).
+                        build.perHostLayers[hIdx].Add(Matcap.ShellMatcap.CompanionLayerFor(shellLayer, staged.Material, staged.Row,
+                                                                                          staged.SeeThrough, staged.ToeRegion));
+                        staged.MainMaterial = "/" + matName;
+                        staged.MainMatGamePath = matGamePath;
+                        staged.MainNormal = deferredNormal!;
+                        // Cutout alpha: the shell's own threshold would let the cut texels draw; 0.5 only once the companion is
+                        // in the final model, so the material is swapped at publish (D14).
+                        staged.MainMtrlCut = MainMaterialForCut(mtrl, build.service.config.GearCutoutAlpha);
+                        build.matcaps.Add(staged);
+                        build.inHost[hIdx]++; build.diskLetter++;   // the companion's slot
+                    }
+                    build.perHostLayers[hIdx].Add(shellLayer);
                     build.inHost[hIdx]++; build.diskLetter++;       // slot consumed
                     if (isMaskShell) build.maskLayers++; else build.clothLayers++;
                 }

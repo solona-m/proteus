@@ -55,6 +55,23 @@ internal sealed record PutBackReport(IReadOnlyList<UndoEntry> Gear, IReadOnlyLis
 
     /// <summary>What put-back sent for the pose routes (knee standoff QA): the emote and the camera.</summary>
     public PoseSent Pose { get; init; } = PoseSent.Nothing;
+
+    /// <summary>What put-back did about gear bindings (D16): always present.</summary>
+    public GearBindingPutBack GearBinding { get; init; } = GearBindingPutBack.None;
+}
+
+/// <summary>
+/// Put-back's gear-binding answer (D16). <c>Release</c>: armed (released with the release work), owed (released without
+/// it: a gear write is still recorded, or a step threw), none (no quiesce ran). Null counts: the quiesce threw after
+/// holding, so how far it got is unknown.
+/// </summary>
+internal sealed record GearBindingPutBack(string? Override, int? SessionBindings, int? Forgotten, int? Kept, bool? RolledBack,
+                                         bool Quiesced, string Release)
+{
+    public static readonly GearBindingPutBack None = new("none", 0, 0, 0, false, false, "none");
+
+    public static GearBindingPutBack From(GearQuiesceReport r, string release)
+        => new(r.Override, r.SessionBindings, r.Forgotten, r.Kept, r.RolledBack, true, release);
 }
 
 /// <summary>What put-back did about the shell output routes: each held file, the move fault, the shell fault (cleared and
@@ -320,6 +337,17 @@ internal sealed partial class HarnessChanges(IHarnessGame game, SessionNames nam
         return null;
     }
 
+    // ── gear bindings (D16) ─────────────────────────────────────────────────
+
+    /// <summary><c>/actions/gear-binding</c>'s refusals before its own: stopping, a job, an apply settling.</summary>
+    public ChangeResult? GearGate(bool jobBusy)
+    {
+        if (stopping) return ChangeResult.Fail(503, "harness-stopping", "the test harness is stopping");
+        if (jobBusy) return ChangeResult.Fail(409, "busy", "a harness job is running");
+        if (applySettling) return ChangeResult.Fail(409, "busy", "a design apply is still settling; wait for its answer");
+        return null;
+    }
+
     // ── equip ───────────────────────────────────────────────────────────────
 
     /// <summary>
@@ -339,7 +367,12 @@ internal sealed partial class HarnessChanges(IHarnessGame game, SessionNames nam
         // A slot the state leaves out is unknown, not Nothing: putting back item 0 would unequip the real piece.
         if (!before.TryGetValue(slot, out var prev))
             return ChangeResult.Fail(503, "glamourer-unavailable", $"Glamourer's state has no readable {slot} slot");
+        // A bound piece's mods are written at the settle after the equip: their Before values are recorded first (D16).
+        bool hadRecord = Bindings.HasRecord;
+        if (Bindings.RecordForEquip() is { } recordFailed) return recordFailed;
         var ec = game.SetGear(slot, sentId, dye1, dye2);
+        // Only a record this equip wrote, with nothing else recorded since, goes with its refusal.
+        if (ec != null && !hadRecord && gear.Count == 0) Bindings.ResetUnusedRecord();
         if (ec == "ItemInvalid") return ChangeResult.Fail(400, "item-invalid", $"Glamourer cannot put {sentId} in {slot}");
         if (ec != null) return ChangeResult.Fail(409, "glamourer-refused", $"Glamourer refused the equip: {ec}");
 
@@ -485,6 +518,52 @@ internal sealed partial class HarnessChanges(IHarnessGame game, SessionNames nam
     /// <param name="skipHalfRecordedBinding">An apply is still settling (off/unload mid-apply): leave the binding session as
     /// recorded and log it rather than undo half-recorded state.</param>
     public PutBackReport PutBack(bool skipHalfRecordedBinding)
+    {
+        // First (D16): hold gear bindings and roll their session back, so no settle writes while the rest is put back. Only
+        // when something is recorded or the gear engine still holds harness state (a retry after a throw).
+        bool gearQuiesced = false;
+        GearQuiesceReport? gearReport = null;
+        bool needsQuiesce;
+        try { needsQuiesce = !Empty || game.GearBindingHarnessState; }
+        catch (Exception ex)
+        {
+            log?.Warning(ex, "[Proteus] test harness: reading the gear-binding harness state failed");
+            needsQuiesce = !Empty;
+        }
+        if (needsQuiesce)
+        {
+            gearQuiesced = true;   // before the call: a throw inside it still releases
+            gearReport = Bindings.QuiesceGear();
+        }
+
+        bool completed = false, gearSettled = false;
+        try
+        {
+            var report = PutBackSteps(skipHalfRecordedBinding);
+            completed = true;
+            gearSettled = !(bindings?.GearWritesRecorded ?? false);
+            return report with
+            {
+                GearBinding = gearReport is { } g ? GearBindingPutBack.From(g, gearSettled ? "armed" : "owed") : GearBindingPutBack.None,
+            };
+        }
+        finally
+        {
+            if (!completed)
+                log?.Warning("[Proteus] test harness: put-back stopped part-way; the binding session, auto refit preference, "
+                           + "matcap images and pose may not be put back — put back again");
+            else if (gearQuiesced && !gearSettled)
+                log?.Warning("[Proteus] test harness: gear-binding release work waits for the next put-back: {0} gear-binding setting(s) still recorded",
+                             bindings?.GearWrittenRecordedCount ?? 0);
+            if (gearQuiesced)
+            {
+                try { game.GearBindingRelease(completed && gearSettled); }
+                catch (Exception ex) { log?.Warning(ex, "[Proteus] test harness: releasing gear bindings failed"); }
+            }
+        }
+    }
+
+    private PutBackReport PutBackSteps(bool skipHalfRecordedBinding)
     {
         var holdResults = new List<UndoEntry>();
         var gearResults = new List<UndoEntry>();
@@ -713,12 +792,60 @@ internal sealed partial class HarnessChanges(IHarnessGame game, SessionNames nam
         return (null, o.Run);
     }
 
+    /// <summary>
+    /// <c>studio-reconcile</c>'s panel call, on the session's mod: the session checked, the pass run, and every free-text
+    /// field (the status line, switch names) scrubbed as the other Studio answers are.
+    /// </summary>
+    public (ChangeResult? Refused, StudioReconcileResult? Result) StudioReconcile(StudioReconcileRequest request)
+    {
+        if (SessionRefusal() is { } refused) return (refused, null);
+        var o = game.Studio!.Reconcile(request, studio!);
+        if (o.Refused is { } r) return (ChangeResult.Fail(r.Status, r.Code, r.Message), null);
+        var x = o.Result!;
+        log?.Information("[Proteus] test harness: ran the part-switch cleanup on {0}: {1}", studio!.ModDir, x.Summary);
+        return (null, x with
+        {
+            Done = ScrubDone(x.Done), Status = x.Status is { } st ? Scrub(st) : null, Switches = ScrubSwitches(x.Switches),
+        });
+    }
+
+    /// <summary><c>studio-switch</c>'s panel call: one switch staged and written, answered scrubbed.</summary>
+    public (ChangeResult? Refused, StudioSwitchResult? Result) StudioSwitch(StudioSwitchRequest request)
+    {
+        if (SessionRefusal() is { } refused) return (refused, null);
+        var o = game.Studio!.WriteSwitch(request, studio!);
+        if (o.Refused is { } r) return (ChangeResult.Fail(r.Status, r.Code, r.Message), null);
+        var x = o.Result!;
+        log?.Information("[Proteus] test harness: wrote a part switch into {0}: {1}", studio!.ModDir, x.Ok ? "ok" : "refused");
+        return (null, x with
+        {
+            Message = x.Message is { } m ? Scrub(m) : null, Status = x.Status is { } st ? Scrub(st) : null,
+            GroupName = x.GroupName is { } g ? Scrub(g) : null, Reconciled = ScrubDone(x.Reconciled),
+            Switches = ScrubSwitches(x.Switches),
+        });
+    }
+
+    private StudioReconciled? ScrubDone(StudioReconciled? d)
+        => d is null ? null : d with { Dropped = d.Dropped.Select(Scrub).ToList() };
+
+    private StudioSwitchesView? ScrubSwitches(StudioSwitchesView? v)
+        => v is null ? null : v with
+        {
+            Items = v.Items.Select(i => i with
+            {
+                Group = Scrub(i.Group), Switches = i.Switches.Select(s => s with { Name = Scrub(s.Name) }).ToList(),
+            }).ToList(),
+        };
+
     /// <summary>The state body with the session added.</summary>
     internal Dictionary<string, object?> WithSession(IReadOnlyDictionary<string, object?>? state)
     {
         var body = state != null ? new Dictionary<string, object?>(state) : new Dictionary<string, object?>();
         if (body.TryGetValue("status", out var line) && line is StudioStatusLine s0)
             body["status"] = new { text = Scrub(s0.text), isError = s0.isError };
+        // Switch names and group names are the user's own text: scrubbed as the status line is.
+        if (body.TryGetValue("switches", out var sw) && sw is StudioSwitchesView switches)
+            body["switches"] = ScrubSwitches(switches);
         body["harnessOpened"] = studio is { } s && game.Studio is { } port && port.IsOpen(s.ModDir, s.File);
         body["session"] = StudioSessionView();
         return body;

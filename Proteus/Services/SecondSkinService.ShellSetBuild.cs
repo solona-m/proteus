@@ -246,6 +246,7 @@ public sealed partial class SecondSkinService
             PlanPublish();
             DistributeLayers();
             PlaceContent();
+            PlaceMatcapCompanions();
             PlanHosts();
             PlanSiblingRelief();
             BakeShellTextures();
@@ -1859,7 +1860,7 @@ public sealed partial class SecondSkinService
             hostModelPaths = new List<string>();
             appendHostModelPaths = new List<string>();
             appendHostSources = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            var builtHosts = new HashSet<int>();
+            builtHosts = new HashSet<int>();
             for (int h = 0; h < hosts.Count; h++)
             {
                 int before = hostModelPaths.Count;
@@ -1893,8 +1894,14 @@ public sealed partial class SecondSkinService
             }
         }
 
+        /// <summary>The hosts whose model published this composite.</summary>
+        private HashSet<int> builtHosts = new();
+
         private Result? Finish()
         {
+            // Every host is built: where each row-matcap shell may be cut open (before its held normal is written).
+            FinishMatcaps(builtHosts);
+
             // Now the caps are placed, write the held-back normals. Before the early return: their redirects already went out.
             if (pendingNormals.Count > 0)
             {

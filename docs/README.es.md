@@ -230,6 +230,14 @@ Mientras un vínculo está activo, los cambios en el editor de colores se previs
 
 Un diseño guardado antes de que los vínculos capturaran el personaje entero se marca como **Solo mods de Proteus**. Aplícalo y pulsa **Actualizar** para capturar el resto.
 
+#### Vínculos de equipo
+
+Vincula mods de Proteus a una sola pieza de equipo, para que, por ejemplo, unos pantalones cortos vengan siempre con las mismas medias. Ponte la pieza, pulsa **Vincular una pieza puesta…** en la pestaña Vínculos y marca los mods de Proteus que debe traer: sus ajustes, opciones y colores se guardan tal como están ahora. A partir de entonces, ponerte esa pieza los aplica, y quitártela los devuelve a como estaban. **Apagar también los mods de Proteus no marcados mientras la lleves** apaga el resto para esa pieza. Un diseño vinculado siempre tiene prioridad: mientras haya uno activo, el vínculo de una pieza espera hasta que cambies esa pieza tú mismo. Los vínculos se comparten entre todos tus personajes.
+
+| Opción | Qué hace |
+|--------|-------------|
+| Las piezas de equipo traen sus mods de Proteus | Activa los vínculos de equipo. Desactivado por defecto. Si dos piezas puestas vinculan el mismo mod, gana la última que te pusiste. |
+
 #### Crear
 
 Crea un mod de superposición básico sin salir del juego. Dale un nombre, un autor y elige al menos una textura (difusa, máscara, normales o índice). El material objetivo se rellena solo a partir del cuerpo que llevas puesto; puedes elegir otro material equipado en la lista desplegable o escribir una ruta a mano. Proteus escribe un nuevo mod de Penumbra y lo abre.
@@ -479,6 +487,7 @@ Para cada subfila:
 - **Brillo** (deslizador 0–1) — con cuánta fuerza brilla la superposición, con su propio color. La piel no puede brillar, así que ajustar esto cambia la superposición a una capa de tela, igual que hace una sphere map.
 - **Opacidad** (deslizador de −100 a 100) — 0 es el valor por defecto del mod. −100 es transparente. 100 es totalmente opaco.
 - **Sphere map / Metalicidad / Rugosidad / Especular** — disponibles en Cloth. Ajustar cualquiera de ellos cambia la superposición a una segunda piel.
+- **Matcap** — disponible en Cloth: dibuja una matcap (la imagen de una esfera iluminada, ver [Matcaps](#matcaps)) bajo la parte de la superposición de esa subfila, para que una impresión pueda ir sobre metal brillante o cristal. Una subfila por superposición. Una imagen de tu biblioteca o del conjunto de Proteus se copia en `Proteus/Matcaps` del mod, así viaja con el mod. La nota de debajo indica, tras la siguiente actualización, cuánto de la fila cubre, o por qué no se dibuja. No cambia por sí sola la superposición a Cloth.
 
 Las filas y subfilas se pueden copiar y pegar entre sí.
 

@@ -230,6 +230,14 @@ Solange eine Bindung aktiv ist, werden Änderungen im Farbeditor sofort in der V
 
 Ein Design, das gespeichert wurde, bevor Bindungen den ganzen Charakter erfasst haben, ist mit **Nur Proteus-Mods** gekennzeichnet. Wende es an und drücke **Aktualisieren**, um den Rest zu erfassen.
 
+#### Ausrüstungs-Bindungen
+
+Bindet Proteus-Mods an ein einzelnes Ausrüstungsteil, damit zum Beispiel eine Shorts immer mit denselben Strümpfen kommt. Zieh das Teil an, drücke im Tab „Bindungen“ auf **Getragenes Teil binden…** und hake die Proteus-Mods an, die es mitbringen soll: Ihre Einstellungen, Optionen und Farben werden so festgehalten, wie sie gerade sind. Ab dann werden sie angewendet, sobald du das Teil anziehst, und beim Ausziehen so zurückgesetzt, wie sie vorher waren. **Die nicht angehakten Proteus-Mods ausschalten, solange es getragen wird** schaltet für dieses Teil alle übrigen aus. Ein gebundenes Design hat immer Vorrang: Solange eines aktiv ist, wartet die Bindung eines Teils, bis du dieses Teil selbst wechselst. Die Bindungen gelten für alle deine Charaktere.
+
+| Option | Was sie tut |
+|--------|-------------|
+| Ausrüstungsteile bringen ihre Proteus-Mods mit | Schaltet die Ausrüstungs-Bindungen ein. Standardmäßig aus. Binden zwei getragene Teile denselben Mod, gilt das zuletzt angezogene. |
+
 #### Erstellen
 
 Erstellt einen einfachen Overlay-Mod, ohne das Spiel zu verlassen. Gib ihm einen Namen und einen Autor und wähle mindestens eine Textur (Diffuse, Maske, Normal oder Index). Das Materialziel wird automatisch aus dem Körper gefüllt, den du gerade trägst; du kannst aus der Auswahlliste ein anderes getragenes Material wählen oder einen Pfad von Hand eintippen. Proteus schreibt einen neuen Penumbra-Mod und öffnet ihn.
@@ -478,6 +486,7 @@ Für jede Unterzeile:
 - **Leuchten** (Regler 0–1) — wie stark das Overlay leuchtet, mit eigener Farbe. Haut kann nicht leuchten, also schaltet dieser Wert das Overlay auf eine Stoffebene um, genau wie eine Sphere-Map es tut.
 - **Deckkraft** (Regler −100 bis 100) — 0 ist der Standard des Mods. −100 ist durchsichtig. 100 ist vollständig deckend.
 - **Sphere-Map / Metallanteil / Rauheit / Glanzlicht** — bei Cloth verfügbar. Sobald du eines davon setzt, schaltet das Overlay auf eine zweite Haut um.
+- **Matcap** — bei Cloth verfügbar: zeichnet eine Matcap (das Bild einer beleuchteten Kugel, siehe [Matcaps](#matcaps)) unter den Teil des Overlays, den diese Unterzeile färbt, sodass ein Druck auf glänzendem Metall oder Glas sitzen kann. Eine Unterzeile pro Overlay. Ein Bild aus deiner Bibliothek oder aus dem Set von Proteus wird in `Proteus/Matcaps` des Mods kopiert und wandert so mit dem Mod. Der Hinweis darunter sagt nach der nächsten Aktualisierung, wie viel der Zeile sie bedeckt, oder warum sie nicht gezeichnet wird. Sie schaltet das Overlay nicht von selbst auf Cloth um.
 
 Zeilen und Unterzeilen lassen sich untereinander kopieren und einfügen.
 

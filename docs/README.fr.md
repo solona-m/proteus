@@ -230,6 +230,14 @@ Tant qu'une liaison est active, les modifications faites dans l'éditeur de coul
 
 Un design enregistré avant que les liaisons ne capturent tout le personnage est marqué **Mods Proteus uniquement**. Appliquez-le et appuyez sur **Mettre à jour** pour capturer le reste.
 
+#### Liaisons d'équipement
+
+Lie des mods Proteus à une seule pièce d'équipement, pour qu'un short arrive toujours avec les mêmes bas, par exemple. Portez la pièce, cliquez sur **Lier une pièce portée…** dans l'onglet Liaisons et cochez les mods Proteus qu'elle doit apporter : leurs réglages, options et couleurs sont enregistrés tels qu'ils sont maintenant. Ensuite, mettre cette pièce les applique, et l'enlever les remet comme avant. **Désactiver aussi les mods Proteus non cochés tant qu'elle est portée** éteint les autres pour cette pièce. Un design lié l'emporte toujours : tant qu'il est actif, la liaison d'une pièce attend que vous changiez vous-même cette pièce. Les liaisons sont partagées par tous vos personnages.
+
+| Option | Ce qu'elle fait |
+|--------|-------------|
+| Les pièces d'équipement apportent leurs mods Proteus | Active les liaisons d'équipement. Désactivée par défaut. Si deux pièces portées lient le même mod, la dernière mise l'emporte. |
+
 #### Créer
 
 Crée un mod de calque simple sans quitter le jeu. Donnez-lui un nom, un auteur, et choisissez au moins une texture (diffuse, masque, normale ou index). Le matériau cible se remplit automatiquement à partir du corps que vous portez ; vous pouvez choisir un autre matériau équipé dans la liste déroulante ou saisir un chemin à la main. Proteus écrit un nouveau mod Penumbra et l'ouvre.
@@ -479,6 +487,7 @@ Pour chaque sous-ligne :
 - **Lueur** (curseur 0–1) — l'intensité de la lueur du calque, avec sa propre couleur. La peau ne peut pas briller, donc régler ce paramètre bascule le calque en couche de tissu, exactement comme une sphere map.
 - **Opacité** (curseur −100 à 100) — 0 est la valeur par défaut du mod. −100 est transparent. 100 est totalement opaque.
 - **Sphere map / Métallicité / Rugosité / Spéculaire** — disponibles sur Cloth. En régler un seul bascule le calque en seconde peau.
+- **Matcap** — disponible sur Cloth : dessine une matcap (l'image d'une sphère éclairée, voir [Matcaps](#matcaps)) sous la partie du calque que colore cette sous-ligne, pour qu'un imprimé repose sur du métal brillant ou du verre. Une sous-ligne par calque. Une image de votre bibliothèque ou du jeu de Proteus est copiée dans `Proteus/Matcaps` du mod, et voyage donc avec lui. La note en dessous indique, après la prochaine mise à jour, quelle part de la ligne elle couvre, ou pourquoi elle n'est pas dessinée. Elle ne bascule pas d'elle-même le calque en Cloth.
 
 Les lignes et sous-lignes peuvent être copiées et collées entre elles.
 

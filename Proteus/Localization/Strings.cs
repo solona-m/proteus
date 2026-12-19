@@ -36,6 +36,7 @@ public static class Strings
     public static TabStrings      Tab      { get; private set; } = new();
     public static ModsStrings     Mods     { get; private set; } = new();
     public static BindingsStrings Bindings { get; private set; } = new();
+    public static GearBindingsStrings GearBindings { get; private set; } = new();
     public static CreateStrings   Create   { get; private set; } = new();
     public static SettingsStrings Settings { get; private set; } = new();
     public static BandStrings     Band     { get; private set; } = new();
@@ -68,6 +69,7 @@ public static class Strings
         Tab      = new TabStrings();
         Mods     = new ModsStrings();
         Bindings = new BindingsStrings();
+        GearBindings = new GearBindingsStrings();
         Create   = new CreateStrings();
         Settings = new SettingsStrings();
         Band     = new BandStrings();
@@ -1233,6 +1235,10 @@ public sealed class ModsStrings
         "Colors are driven by the active design binding.\nEdits preview live; click \"Update\" on the " +
         "Bindings tab to save them. Base colors are unchanged.");
 
+    public readonly string ColorsGearBindingDrivenTip = ProteusLoc.Localize("Mods.Colors.GearBindingDriven.Tip",
+        "Colors are driven by a worn piece's gear binding.\nEdits preview live; click \"Update\" on the " +
+        "Bindings tab to save them. Base colors are unchanged.");
+
     public readonly string AoOn  = ProteusLoc.Localize("Mods.Ao.On", "On");
     public readonly string AoOff = ProteusLoc.Localize("Mods.Ao.Off", "Off");
 
@@ -1384,6 +1390,88 @@ public sealed class BindingsStrings
 
     public readonly string UnbindTip = ProteusLoc.Localize("Bindings.Unbind.Tip",
         "Forget this binding. The Glamourer design itself is untouched.");
+
+    public readonly string DesignHeader = ProteusLoc.Localize("Bindings.Design.Header", "Design bindings") + "###bindDesignHeader";
+}
+
+/// <summary>The Bindings tab's gear section and its "Bind a worn piece" popup.</summary>
+public sealed class GearBindingsStrings
+{
+    public readonly string Header = ProteusLoc.Localize("Bindings.Gear.Header", "Gear bindings") + "###bindGearHeader";
+
+    public readonly string Enable =
+        ProteusLoc.Localize("Bindings.Gear.Enable.Label", "Gear pieces bring their Proteus mods") + "###gearBindEnable";
+
+    public readonly string EnableTip = ProteusLoc.Localize("Bindings.Gear.Enable.Tip",
+        "When you put on a bound piece, its Proteus mods are applied as you saved them; taking it off puts them back. " +
+        "Bindings are shared by all your characters.");
+
+    public readonly string DesignWins = ProteusLoc.Localize("Bindings.Gear.DesignWins", "A bound design always wins.");
+    public readonly string BindBtn    = ProteusLoc.Localize("Bindings.Gear.Bind.Btn", "Bind a worn piece…");
+    public readonly string None       = ProteusLoc.Localize("Bindings.Gear.None", "No bound pieces yet.");
+    public readonly string ColPiece   = ProteusLoc.Localize("Bindings.Gear.Col.Piece", "Piece");
+    public readonly string ColMods    = ProteusLoc.Localize("Bindings.Gear.Col.Mods", "Mods");
+
+    /// <summary>{0} the slot label, {1} the item name.</summary>
+    public readonly string PieceFmt = ProteusLoc.Localize("Bindings.Gear.Piece.Fmt", "{0} · {1}");
+
+    /// <summary>{0} the item id, when no name is known.</summary>
+    public readonly string ItemFmt = ProteusLoc.Localize("Bindings.Gear.Item.Fmt", "Item #{0}");
+
+    public readonly string PillWorn = ProteusLoc.Localize("Bindings.Gear.Pill.Worn", "worn");
+
+    public readonly string ColoursOnlyTip = ProteusLoc.Localize("Bindings.Gear.Pill.ColoursOnly.Tip",
+        "Colours only: Proteus was reloaded or you logged in while this was worn, so taking it off won't put its mods " +
+        "back. Click Apply to make that possible again.");
+
+    public readonly string OthersOff = ProteusLoc.Localize("Bindings.Gear.OthersOff", "+ other Proteus mods off");
+
+    public readonly string ApplyTip = ProteusLoc.Localize("Bindings.Gear.Apply.Tip",
+        "Apply this piece's binding now; it takes the mods it shares with other worn pieces.");
+
+    public readonly string ApplyNotWornTip = ProteusLoc.Localize("Bindings.Gear.Apply.NotWorn.Tip",
+        "Put the piece on to apply its binding.");
+
+    public readonly string UpdateTip = ProteusLoc.Localize("Bindings.Gear.Update.Tip",
+        "Save the ticked mods' current state into this binding.");
+
+    public readonly string UpdateNotWornTip = ProteusLoc.Localize("Bindings.Gear.Update.NotWorn.Tip",
+        "Put the piece on to update its binding.");
+
+    public readonly string OffTip = ProteusLoc.Localize("Bindings.Gear.Off.Tip",
+        "Turn on \"Gear pieces bring their Proteus mods\" to use this.");
+
+    public readonly string UnbindTip = ProteusLoc.Localize("Bindings.Gear.Unbind.Tip",
+        "Forget this binding. Mod settings are left as they are.");
+
+    public readonly string PopupTitle = ProteusLoc.Localize("Bindings.Gear.Popup.Title", "Bind a worn piece") + "###bindWornPiece";
+    public readonly string PopupPiece = ProteusLoc.Localize("Bindings.Gear.Popup.Piece", "Piece");
+
+    public readonly string PopupMods = ProteusLoc.Localize("Bindings.Gear.Popup.Mods",
+        "Proteus mods to bring along (captured as they are now):");
+
+    public readonly string PopupOn           = ProteusLoc.Localize("Bindings.Gear.Popup.On", "on");
+    public readonly string PopupOff          = ProteusLoc.Localize("Bindings.Gear.Popup.Off", "off");
+    public readonly string PopupDrawsOnPiece = ProteusLoc.Localize("Bindings.Gear.Popup.DrawsOnPiece", "draws on this piece");
+
+    public readonly string PopupCaptureFailedFmt = ProteusLoc.Localize("Bindings.Gear.Popup.CaptureFailed.Fmt",
+        "Penumbra didn't answer for {0}, so nothing was bound. Close this window, open it again and retry.");
+
+    public readonly string PopupSwitchOffOthers = ProteusLoc.Localize("Bindings.Gear.Popup.SwitchOffOthers",
+        "Also switch off the unticked Proteus mods while it's worn");
+
+    public readonly string PopupBind = ProteusLoc.Localize("Bindings.Gear.Popup.Bind", "Bind");
+
+    /// <summary>{0} the piece, as <see cref="PieceFmt"/> shows it.</summary>
+    public readonly string PopupReplaceFmt = ProteusLoc.Localize("Bindings.Gear.Popup.Replace.Fmt", "Replace the binding for {0}?");
+
+    public readonly string PopupNoGlamourer = ProteusLoc.Localize("Bindings.Gear.Popup.NoGlamourer",
+        "Glamourer is needed to see what you're wearing.");
+
+    public readonly string PopupNothingWorn = ProteusLoc.Localize("Bindings.Gear.Popup.NothingWorn",
+        "Nothing bindable is worn right now.");
+
+    public readonly string PopupNoMods = ProteusLoc.Localize("Bindings.Gear.Popup.NoMods", "No Proteus mods are installed.");
 }
 
 public sealed class CreateStrings
@@ -1641,6 +1729,82 @@ public sealed class SettingsStrings
     public readonly string GearVariantsChatFmt = ProteusLoc.Localize("Chat.VariantRepoint.Fmt",
         "[Proteus] Copied the material paths of \"{1}\" to {0} more variant folder(s), so those variants show the mod's "
       + "own material wherever it wins. Undo under /proteus > Settings > Gear variants.");
+
+    // ── old Bibo skin ───────────────────────────────────────────────────────────────────────────────
+    public readonly string SecOldBiboSkin = ProteusLoc.Localize("Settings.Section.OldBiboSkin", "Old Bibo skin");
+    public readonly string OldBiboSkinAuto = ProteusLoc.Localize("Settings.OldBiboSkin.Auto.Label",
+        "Draw old Bibo gear with your Bibo skin") + "###autoOldBiboSkin";
+    public readonly string OldBiboSkinAutoTip = ProteusLoc.Localize("Settings.OldBiboSkin.Auto.Tip",
+        "Very old Bibo mods name their skin material _b, which Bibo+ serves with gen3 textures and other\n"
+      + "Bibo bodies may not serve at all. As you put on a women's piece whose skin is drawn in the Bibo\n"
+      + "layout (Proteus compares it with your own Bibo body, point by point), Proteus renames that skin\n"
+      + "material to _bibo in the piece's model file, so it draws your Bibo skin and tattoos. It only does so\n"
+      + "when your _bibo skin is served for every race and collection that uses the mod. The file is backed up\n"
+      + "first; the change applies wherever the mod is used, exports included. Turning this off stops further\n"
+      + "changes; it does not undo them. \"Undo for what I'm wearing\" puts the files back. It shares Gear\n"
+      + "variants' busy state.");
+    public readonly string OldBiboSkinStatusFmt = ProteusLoc.Localize("Settings.OldBiboSkin.Status.Fmt",
+        "{0} piece(s) drawn with your Bibo skin · {1} left");
+    public readonly string OldBiboSkinRenamedTipFmt = ProteusLoc.Localize("Settings.OldBiboSkin.Renamed.Tip.Fmt",
+        "Renamed:\n{0}");
+    public readonly string OldBiboSkinLeftTipFmt = ProteusLoc.Localize("Settings.OldBiboSkin.Left.Tip.Fmt",
+        "Left as they are:\n{0}");
+    public readonly string OldBiboSkinWaiting = ProteusLoc.Localize("Settings.OldBiboSkin.Waiting", "Waiting for Penumbra.");
+    public readonly string OldBiboSkinNextRedraw = ProteusLoc.Localize("Settings.OldBiboSkin.NextRedraw",
+        "Takes effect at the next redraw (Auto redraw is off).");
+    public readonly string OldBiboSkinReasonNotWomens = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.NotWomens",
+        "not a women's piece");
+    public readonly string OldBiboSkinReasonSharedPath = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.SharedPath",
+        "the file is also used where _bibo is not served");
+    public readonly string OldBiboSkinReasonBiboNotServed = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.BiboNotServed",
+        "no _bibo skin is served for it");
+    public readonly string OldBiboSkinReasonOtherCollections = ProteusLoc.Localize(
+        "Settings.OldBiboSkin.Reason.OtherCollections", "another collection uses the mod without your _bibo skin");
+    public readonly string OldBiboSkinReasonSettingsUnreadable = ProteusLoc.Localize(
+        "Settings.OldBiboSkin.Reason.SettingsUnreadable", "Penumbra's collection settings could not be read");
+    public readonly string OldBiboSkinReasonMixedNames = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.MixedNames",
+        "it already names a _bibo skin too");
+    public readonly string OldBiboSkinReasonModShipsSkin = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.ModShipsSkin",
+        "the mod ships its own _b skin");
+    public readonly string OldBiboSkinReasonDeclined = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.Declined",
+        "undone by you");
+    public readonly string OldBiboSkinReasonLaterEdit = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.LaterEdit",
+        "edited since by another Proteus feature");
+    public readonly string OldBiboSkinReasonNoBiboBody = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.NoBiboBody",
+        "no Bibo-layout body to compare it with");
+    public readonly string OldBiboSkinReasonOffBody = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.OffBody",
+        "its skin does not sit on your body");
+    public readonly string OldBiboSkinReasonTooLittleSkin = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.TooLittleSkin",
+        "too little skin to judge");
+    public readonly string OldBiboSkinReasonNotBiboLayout = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.NotBiboLayout",
+        "its skin is not drawn in the Bibo layout");
+    public readonly string OldBiboSkinReasonMapsMissing = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.MapsMissing",
+        "the layout maps are missing");
+    public readonly string OldBiboSkinReasonUnreadable = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.Unreadable",
+        "the file could not be read");
+    public readonly string OldBiboSkinReasonChanged = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.Changed",
+        "the file changed while it was checked");
+    public readonly string OldBiboSkinReasonWriteFailed = ProteusLoc.Localize("Settings.OldBiboSkin.Reason.WriteFailed",
+        "the file could not be written");
+    public readonly string OldBiboSkinReasonRecordUnreadable = ProteusLoc.Localize(
+        "Settings.OldBiboSkin.Reason.RecordUnreadable", "Proteus's record in the mod could not be read");
+    public readonly string OldBiboSkinFixNow = ProteusLoc.Localize("Settings.OldBiboSkin.FixNow",
+        "Fix what I'm wearing now") + "###oldBiboFixNow";
+    public readonly string OldBiboSkinFixNowTip = ProteusLoc.Localize("Settings.OldBiboSkin.FixNow.Tip",
+        "Check what you are wearing now afresh and rename old Bibo skin where it fits,\n"
+      + "including pieces you undid before.");
+    public readonly string OldBiboSkinUndoWorn = ProteusLoc.Localize("Settings.OldBiboSkin.UndoWorn",
+        "Undo for what I'm wearing") + "###oldBiboUndoWorn";
+    public readonly string OldBiboSkinUndoWornTip = ProteusLoc.Localize("Settings.OldBiboSkin.UndoWorn.Tip",
+        "Put back the model files Proteus renamed in the pieces you are wearing, and leave them alone\n"
+      + "until you use \"Fix what I'm wearing now\". A file the mod's author replaced since is kept.");
+    public readonly string OldBiboSkinResultFmt = ProteusLoc.Localize("Settings.OldBiboSkin.Result.Fmt",
+        "Undo: {0} put back, {1} kept as changed since, {2} refused.");
+    public readonly string OldBiboSkinNothingRecorded = ProteusLoc.Localize("Settings.OldBiboSkin.NothingRecorded",
+        "Nothing recorded for what you are wearing.");
+    public readonly string OldBiboSkinChatFmt = ProteusLoc.Localize("Chat.OldBiboSkin.Fmt",
+        "[Proteus] \"{1}\" now draws its skin with your Bibo skin ({0} model(s), each backed up). This applies wherever "
+      + "the mod is used, exports included. Undo under /proteus > Settings > Old Bibo skin.");
 
     public readonly string SecHosting     = ProteusLoc.Localize("Settings.Section.Hosting", "Hosting");
 
@@ -2829,6 +2993,37 @@ public sealed class ColorsStrings
     public readonly string ResetBlockedTip = ProteusLoc.Localize("Colors.Reset.Blocked.Tip",
         "No original settings recorded for this mod yet — Proteus captures them the first time\n"
       + "it saves a change here.");
+
+    // ── Row matcaps on overlays (plan overlay-row-matcap) ──
+    public readonly string Matcap = ProteusLoc.Localize("Colors.Matcap", "Matcap");
+    public readonly string MatcapTip = ProteusLoc.Localize("Colors.MatcapTip", "Draws a shading image (a matcap) on this row of the overlay, under the overlay's own art.\nOne row per overlay; the image is copied into the mod so it travels with it.\nOnly for overlays that render as Cloth.");
+    public readonly string MatcapMovedFmt = ProteusLoc.Localize("Colors.Matcap.Moved.Fmt", "Moved here from row {0}: an overlay carries one matcap.");
+    public readonly string MatcapDrawnFmt = ProteusLoc.Localize("Colors.Matcap.Drawn.Fmt", "Drawn under {0}% of this row.");
+    public readonly string MatcapCopyFailedFmt = ProteusLoc.Localize("Colors.Matcap.CopyFailed.Fmt", "{0} couldn't be copied into this mod; it is read from your library while it is there.");
+    public readonly string MatcapFromPackFmt = ProteusLoc.Localize("Colors.Matcap.FromPack.Fmt", "{0}  (Proteus)");
+
+    /// <summary>The note for each row matcap status but drawn, by status code.</summary>
+    public readonly System.Collections.Generic.IReadOnlyDictionary<string, string> MatcapStatus =
+        new System.Collections.Generic.Dictionary<string, string>(System.StringComparer.Ordinal)
+        {
+            ["pending"] = ProteusLoc.Localize("Colors.Matcap.Status.pending", "Draws after the next update of your look."),
+            ["no-room"] = ProteusLoc.Localize("Colors.Matcap.Status.no-room", "Not drawn: no room left on the gear carrying this overlay."),
+            ["image-missing"] = ProteusLoc.Localize("Colors.Matcap.Status.image-missing", "Not drawn: the image isn't in this mod, your library or Proteus's matcaps."),
+            ["image-name-invalid"] = ProteusLoc.Localize("Colors.Matcap.Status.image-name-invalid", "Not drawn: the image name isn't a plain file name."),
+            ["image-unreadable"] = ProteusLoc.Localize("Colors.Matcap.Status.image-unreadable", "Not drawn: the image can't be read (PNG, DDS or TEX)."),
+            ["image-not-square"] = ProteusLoc.Localize("Colors.Matcap.Status.image-not-square", "Not drawn: matcap images must be square."),
+            ["image-too-large"] = ProteusLoc.Localize("Colors.Matcap.Status.image-too-large", "Not drawn: the image is over 4096 pixels or 32 MB."),
+            ["no-template"] = ProteusLoc.Localize("Colors.Matcap.Status.no-template", "Not drawn: the game's reflection material couldn't be read."),
+            ["row-empty"] = ProteusLoc.Localize("Colors.Matcap.Status.row-empty", "Not drawn: this overlay's art doesn't use this row."),
+            ["nothing-drawable"] = ProteusLoc.Localize("Colors.Matcap.Status.nothing-drawable", "Not drawn: none of this row can take the matcap without it showing through."),
+            ["uv-unsafe"] = ProteusLoc.Localize("Colors.Matcap.Status.uv-unsafe", "Not drawn: this gear's mesh can't carry a matcap here."),
+            ["not-cloth"] = ProteusLoc.Localize("Colors.Matcap.Status.not-cloth", "Not drawn: matcaps don't apply to this kind of overlay."),
+            ["print-row"] = ProteusLoc.Localize("Colors.Matcap.Status.print-row", "Not drawn: this sub-row is a print; use a Paint sub-row."),
+            ["failed"] = ProteusLoc.Localize("Colors.Matcap.Status.failed", "Not drawn: something went wrong; see /xllog."),
+            ["needs-cloth"] = ProteusLoc.Localize("Colors.Matcap.Status.needs-cloth", "Not drawn: this overlay renders on the skin. Set it to Cloth for the matcap to draw."),
+            ["print-only"] = ProteusLoc.Localize("Colors.Matcap.Status.print-only", "Not drawn: this overlay is all print, which renders on the skin."),
+            ["no-shell-surface"] = ProteusLoc.Localize("Colors.Matcap.Status.no-shell-surface", "Not drawn: no gear can carry this overlay as a shell."),
+        };
 }
 
 /// <summary>The colour window's own chrome — the panel StatusWindow draws around ColorTableEditor.</summary>
@@ -2838,6 +3033,10 @@ public sealed class ColorPanelStrings
 
     public readonly string EditingBindingFmt = ProteusLoc.Localize("Colors.EditingBinding.Fmt",
         "Editing '{0}' — previewing live; click \"Update\" on the Bindings tab to save.");
+
+    /// <summary>{0} the worn piece whose gear binding drives the mod.</summary>
+    public readonly string EditingGearBindingFmt = ProteusLoc.Localize("Colors.EditingGearBinding.Fmt",
+        "Editing the gear binding for '{0}' — previewing live; click \"Update\" on the Bindings tab to save.");
 
     public readonly string BaseUnchanged = ProteusLoc.Localize("Colors.BaseUnchanged",
         "Base colors unchanged — except in Advanced, where \"Reset to defaults\" rewrites them and " +
@@ -4206,6 +4405,28 @@ public sealed class PartsStrings
 
     /// <summary>Dimmed marker on a row, so the stacking is visible without hovering.</summary>
     public readonly string AuthorSwitchedTag = ProteusLoc.Localize("Parts.AuthorSwitched.Tag", "author switch");
+
+    /// <summary>Status line after switches the user deleted in Penumbra were cleared. {0} = how many, {1} = names.</summary>
+    public readonly string ReconciledFmt = ProteusLoc.Localize("Parts.Reconciled.Fmt",
+        "Cleared {0} switch(es) that were deleted in Penumbra: {1}.");
+
+    /// <summary>A deleted switch's model is held by a later edit, and Proteus's own group keeps the part showing.</summary>
+    public readonly string ReconcileBlockedShownFmt = ProteusLoc.Localize("Parts.Reconcile.BlockedShown.Fmt",
+        "{0} changed {1} after these switches were added, so the deleted switch stays tagged on that model until {0} is "
+      + "undone; the part still shows. Press Refresh afterwards.");
+
+    /// <summary>The same, where nothing keeps the part showing meanwhile.</summary>
+    public readonly string ReconcileBlockedHiddenFmt = ProteusLoc.Localize("Parts.Reconcile.BlockedHidden.Fmt",
+        "{0} changed {1} after these switches were added, so the deleted switch stays tagged on that model and the part "
+      + "may stay hidden until {0} is undone and Refresh is pressed.");
+
+    /// <summary>A deleted switch's model was in use, so its tag is still there. {0} = the model file.</summary>
+    public readonly string ReconcileRetryFmt = ProteusLoc.Localize("Parts.Reconcile.Retry.Fmt",
+        "{0} is in use and was not cleaned up yet. Press Refresh to try again.");
+
+    /// <summary>Write refused while another Studio job writes into the same mod.</summary>
+    public readonly string WriteBusy = ProteusLoc.Localize("Parts.Write.Busy",
+        "Wait until the current size set, matcap or accessory save has finished, then press Write again.");
 
     public readonly string LegacyMod = ProteusLoc.Localize("Parts.LegacyMod",
         "This mod is still in Penumbra's old layout, which Proteus will not write to. Enable it in " +

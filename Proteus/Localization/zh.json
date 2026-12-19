@@ -327,6 +327,138 @@
     "message": "丢弃此绑定。Glamourer 设计本身不受影响。",
     "description": ""
   },
+  "Bindings.Design.Header": {
+    "message": "设计绑定",
+    "description": ""
+  },
+  "Bindings.Gear.Header": {
+    "message": "装备绑定",
+    "description": ""
+  },
+  "Bindings.Gear.Enable.Label": {
+    "message": "装备自带其 Proteus 模组",
+    "description": ""
+  },
+  "Bindings.Gear.Enable.Tip": {
+    "message": "穿上已绑定的装备时，会按你保存时的状态应用它的 Proteus 模组；脱下后恢复原样。绑定对你的所有角色通用。",
+    "description": ""
+  },
+  "Bindings.Gear.DesignWins": {
+    "message": "已绑定的设计始终优先。",
+    "description": ""
+  },
+  "Bindings.Gear.Bind.Btn": {
+    "message": "绑定一件穿着的装备…",
+    "description": ""
+  },
+  "Bindings.Gear.None": {
+    "message": "尚无已绑定的装备。",
+    "description": ""
+  },
+  "Bindings.Gear.Col.Piece": {
+    "message": "装备",
+    "description": ""
+  },
+  "Bindings.Gear.Col.Mods": {
+    "message": "模组",
+    "description": ""
+  },
+  "Bindings.Gear.Piece.Fmt": {
+    "message": "{0} · {1}",
+    "description": ""
+  },
+  "Bindings.Gear.Item.Fmt": {
+    "message": "物品 #{0}",
+    "description": ""
+  },
+  "Bindings.Gear.Pill.Worn": {
+    "message": "穿着中",
+    "description": ""
+  },
+  "Bindings.Gear.Pill.ColoursOnly.Tip": {
+    "message": "仅颜色：穿着期间 Proteus 被重新加载或你登录了游戏，因此脱下它不会恢复其模组。点击“应用”即可重新恢复这一功能。",
+    "description": ""
+  },
+  "Bindings.Gear.OthersOff": {
+    "message": "+ 其他 Proteus 模组关闭",
+    "description": ""
+  },
+  "Bindings.Gear.Apply.Tip": {
+    "message": "立即应用此装备的绑定；它与其他穿着装备共用的模组将归它所有。",
+    "description": ""
+  },
+  "Bindings.Gear.Apply.NotWorn.Tip": {
+    "message": "穿上这件装备才能应用其绑定。",
+    "description": ""
+  },
+  "Bindings.Gear.Update.Tip": {
+    "message": "将已勾选模组的当前状态保存到此绑定。",
+    "description": ""
+  },
+  "Bindings.Gear.Update.NotWorn.Tip": {
+    "message": "穿上这件装备才能更新其绑定。",
+    "description": ""
+  },
+  "Bindings.Gear.Off.Tip": {
+    "message": "开启“装备自带其 Proteus 模组”后才能使用。",
+    "description": ""
+  },
+  "Bindings.Gear.Unbind.Tip": {
+    "message": "丢弃此绑定。模组设置保持不变。",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Title": {
+    "message": "绑定一件穿着的装备",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Piece": {
+    "message": "装备",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Mods": {
+    "message": "随之应用的 Proteus 模组（按当前状态记录）：",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.On": {
+    "message": "开",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Off": {
+    "message": "关",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.DrawsOnPiece": {
+    "message": "绘制在此装备上",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.CaptureFailed.Fmt": {
+    "message": "Penumbra 没有回应 {0}，因此没有绑定任何内容。请关闭此窗口，重新打开后再试。",
+    "description": "Note in the bind popup when Penumbra could not be read for some ticked mods; {0} is their names. Nothing was saved."
+  },
+  "Bindings.Gear.Popup.SwitchOffOthers": {
+    "message": "穿着期间同时关闭未勾选的 Proteus 模组",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Bind": {
+    "message": "绑定",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Replace.Fmt": {
+    "message": "替换 {0} 的绑定？",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NoGlamourer": {
+    "message": "需要 Glamourer 才能查看你穿着的装备。",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NothingWorn": {
+    "message": "当前没有穿着可绑定的装备。",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NoMods": {
+    "message": "未安装任何 Proteus 模组。",
+    "description": ""
+  },
   "Bindings.UnequipUnset.Label": {
     "message": "卸下设计未设置的栏位",
     "description": ""
@@ -729,6 +861,10 @@
   },
   "Colors.EditingBinding.Fmt": {
     "message": "正在编辑“{0}”——实时预览中；点击“绑定”页的“更新”即可保存。",
+    "description": ""
+  },
+  "Colors.EditingGearBinding.Fmt": {
+    "message": "正在编辑“{0}”的装备绑定——实时预览中；点击“绑定”页的“更新”即可保存。",
     "description": ""
   },
   "Colors.Effect.FromMod.Fmt": {
@@ -2407,6 +2543,10 @@
     "message": "颜色由当前生效的设计绑定控制。\n编辑会实时预览；点击“绑定”页的“更新”即可保存。基础颜色保持不变。",
     "description": ""
   },
+  "Mods.Colors.GearBindingDriven.Tip": {
+    "message": "颜色由一件穿着装备的装备绑定控制。\n编辑会实时预览；点击“绑定”页的“更新”即可保存。基础颜色保持不变。",
+    "description": ""
+  },
   "Mods.Colors.Btn": {
     "message": "颜色",
     "description": ""
@@ -3237,6 +3377,30 @@
   },
   "Parts.Write.NoFiles": {
     "message": "此物品的模型文件均无法编辑。",
+    "description": ""
+  },
+  "Parts.Reconciled.Fmt": {
+    "message": "已清理在 Penumbra 中删除的 {0} 个开关：{1}。",
+    "description": ""
+  },
+  "Parts.Reconcile.BlockedShown.Fmt": {
+    "message": "添加这些开关后{0}修改了{1}，因此在撤销{0}之前，已删除开关的标记会留在该模型上；该部件仍会显示。之后请点击“刷新”。",
+    "description": ""
+  },
+  "Parts.Reconcile.BlockedHidden.Fmt": {
+    "message": "添加这些开关后{0}修改了{1}，因此已删除开关的标记会留在该模型上，在撤销{0}并点击“刷新”之前，该部件可能一直隐藏。",
+    "description": ""
+  },
+  "Parts.Reconcile.Retry.Fmt": {
+    "message": "{0} 正在使用中，尚未清理。请点击“刷新”重试。",
+    "description": ""
+  },
+  "Parts.Write.Reconciled": {
+    "message": "刚刚从此模型清理了在 Penumbra 中删除的开关，因此没有写入新内容。请检查部件后再次点击“写入”。",
+    "description": ""
+  },
+  "Parts.Write.Busy": {
+    "message": "请等待当前的尺寸套装、材质捕捉或饰品保存完成，然后再次点击“写入”。",
     "description": ""
   },
   "Parts.Write.NoImc": {
@@ -7081,6 +7245,242 @@
   },
   "Matcap.Refused.RowMapSwap.Fmt": {
     "message": "{0} 将此部件的法线或索引贴图换成了另一个文件，因此单行 matcap 无法跟随。",
+    "description": ""
+  },
+  "Colors.Matcap": {
+    "message": "材质捕捉",
+    "description": ""
+  },
+  "Colors.MatcapTip": {
+    "message": "在此叠加层的这一行、叠加层自身图案之下绘制一张着色图（材质捕捉）。\n每个叠加层仅限一行；图像会复制进模组，随模组一起分发。\n仅适用于以 Cloth 渲染的叠加层。",
+    "description": ""
+  },
+  "Colors.Matcap.Moved.Fmt": {
+    "message": "已从第 {0} 行移到这里：每个叠加层只带一个材质捕捉。",
+    "description": ""
+  },
+  "Colors.Matcap.Drawn.Fmt": {
+    "message": "已绘制在此行 {0}% 的区域之下。",
+    "description": ""
+  },
+  "Colors.Matcap.CopyFailed.Fmt": {
+    "message": "无法将 {0} 复制到此模组；在它仍位于你的图库期间，会从图库读取。",
+    "description": ""
+  },
+  "Colors.Matcap.FromPack.Fmt": {
+    "message": "{0}  (Proteus)",
+    "description": ""
+  },
+  "Colors.Matcap.Status.pending": {
+    "message": "将在下次外观更新后绘制。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-room": {
+    "message": "未绘制：承载此叠加层的装备上已没有空位。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-missing": {
+    "message": "未绘制：此模组、你的图库和 Proteus 的材质捕捉中都没有该图像。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-name-invalid": {
+    "message": "未绘制：图像名称不是单纯的文件名。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-unreadable": {
+    "message": "未绘制：无法读取图像（PNG、DDS 或 TEX）。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-not-square": {
+    "message": "未绘制：材质捕捉图像必须是正方形。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-too-large": {
+    "message": "未绘制：图像超过 4096 像素或 32 MB。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-template": {
+    "message": "未绘制：无法读取游戏的反射材质。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.row-empty": {
+    "message": "未绘制：此叠加层的图案没有使用这一行。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.nothing-drawable": {
+    "message": "未绘制：这一行没有任何部分能承载材质捕捉而不透出来。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.uv-unsafe": {
+    "message": "未绘制：此装备的网格无法在此处承载材质捕捉。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.not-cloth": {
+    "message": "未绘制：材质捕捉不适用于此类叠加层。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.print-row": {
+    "message": "未绘制：此子行是印花；请使用绘制子行。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.failed": {
+    "message": "未绘制：出现了问题；请查看 /xllog。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.needs-cloth": {
+    "message": "未绘制：此叠加层渲染在皮肤上。请将其设为 Cloth，材质捕捉才会绘制。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.print-only": {
+    "message": "未绘制：此叠加层全是印花，渲染在皮肤上。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-shell-surface": {
+    "message": "未绘制：没有装备能以外壳形式承载此叠加层。",
+    "description": ""
+  },
+  "Settings.Section.OldBiboSkin": {
+    "message": "旧版 Bibo 皮肤",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Auto.Label": {
+    "message": "用你的 Bibo 皮肤绘制旧版 Bibo 装备",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Auto.Tip": {
+    "message": "非常旧的 Bibo 模组把皮肤材质命名为 _b,Bibo+ 会用 gen3 纹理提供它,其他 Bibo 身体可能根本不提供。\n当你穿上皮肤按 Bibo 布局绘制的女性装备时(Proteus 会把它与你自己的 Bibo 身体逐点比较),Proteus\n会在该装备的模型文件中把这个皮肤材质改名为 _bibo,让它显示你的 Bibo 皮肤和纹身。只有当使用该模组的\n每个种族和合集都提供你的 _bibo 皮肤时才会这样做。文件会先备份;此更改在模组被使用的任何地方都生效,\n包括导出。关闭只会停止之后的更改,不会撤销。\"撤销我身上穿的\"可以把文件放回去。它与装备变体\n共享忙碌状态。",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Status.Fmt": {
+    "message": "{0} 件用你的 Bibo 皮肤绘制 · {1} 件保持原样",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Renamed.Tip.Fmt": {
+    "message": "已改名:\n{0}",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Left.Tip.Fmt": {
+    "message": "保持原样:\n{0}",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Waiting": {
+    "message": "正在等待 Penumbra。",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.NextRedraw": {
+    "message": "将在下次重绘时生效(自动重绘已关闭)。",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NotWomens": {
+    "message": "不是女性装备",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.SharedPath": {
+    "message": "该文件也用在不提供 _bibo 的地方",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.BiboNotServed": {
+    "message": "没有为它提供 _bibo 皮肤",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.OtherCollections": {
+    "message": "另一个合集在没有你的 _bibo 皮肤的情况下使用该模组",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.SettingsUnreadable": {
+    "message": "无法读取 Penumbra 的合集设置",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.MixedNames": {
+    "message": "它已同时指定了 _bibo 皮肤",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.ModShipsSkin": {
+    "message": "该模组自带 _b 皮肤",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Declined": {
+    "message": "已由你撤销",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.LaterEdit": {
+    "message": "之后被 Proteus 的其他功能编辑过",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NoBiboBody": {
+    "message": "没有可比较的 Bibo 布局身体",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.OffBody": {
+    "message": "它的皮肤不在你的身体上",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.TooLittleSkin": {
+    "message": "皮肤太少,无法判断",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NotBiboLayout": {
+    "message": "它的皮肤不是按 Bibo 布局绘制的",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.MapsMissing": {
+    "message": "缺少布局映射图",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Unreadable": {
+    "message": "无法读取文件",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Changed": {
+    "message": "检查期间文件发生了变化",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.WriteFailed": {
+    "message": "无法写入文件",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.RecordUnreadable": {
+    "message": "无法读取模组中 Proteus 的记录",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.FixNow": {
+    "message": "立即修复我身上穿的",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.FixNow.Tip": {
+    "message": "重新检查你现在穿着的装备,在合适的地方为旧版 Bibo 皮肤改名,\n包括你之前撤销过的装备。",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.UndoWorn": {
+    "message": "撤销我身上穿的",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.UndoWorn.Tip": {
+    "message": "把 Proteus 在你所穿装备中改名的模型文件放回去,并在你使用\"立即修复我身上穿的\"之前不再处理它们。\n之后被模组作者替换的文件会保留。",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Result.Fmt": {
+    "message": "撤销:放回 {0} 个,{1} 个因之后被更改而保留,{2} 个被拒绝。",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.NothingRecorded": {
+    "message": "你所穿的装备没有任何记录。",
+    "description": ""
+  },
+  "Chat.OldBiboSkin.Fmt": {
+    "message": "[Proteus] \"{1}\" 现在用你的 Bibo 皮肤绘制皮肤({0} 个模型,均已备份)。此更改在模组被使用的任何地方都生效,包括导出。撤销:/proteus > 设置 > 旧版 Bibo 皮肤。",
+    "description": ""
+  },
+  "MeshVolume.Feature.OldBiboSkin": {
+    "message": "旧版 Bibo 皮肤修复",
+    "description": ""
+  },
+  "OldBiboSkin.Undo.BackupMissing": {
+    "message": "此文件的备份丢失，无法还原",
+    "description": ""
+  },
+  "OldBiboSkin.Undo.OtherEditStands": {
+    "message": "重命名后文件已被更改，且另一个 Proteus 编辑仍然存在；请先撤销该编辑",
     "description": ""
   }
 }

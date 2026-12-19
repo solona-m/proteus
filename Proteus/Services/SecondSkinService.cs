@@ -1114,7 +1114,8 @@ public sealed partial class SecondSkinService
     // ── Built shell memo ───────────────────────────────────────────────────────────────────────────────
     // The last shell built per host index, with the key of everything it was built from, so a colour edit does not
     // re-run the writer. Keyed by host index because that names the file; the key includes every layer's material name.
-    private readonly Dictionary<int, (string Key, byte[] Shell, SecondSkinWriter.Stats Stats)> _shellMemo = new();
+    // A build with row-matcap companions keeps their footprints too, so a reused shell still says where to cut.
+    private readonly Dictionary<int, (string Key, byte[] Shell, SecondSkinWriter.Stats Stats, SecondSkinWriter.MatcapReport? Matcap)> _shellMemo = new();
 
     /// <summary>The first line of two <see cref="ShellGeometryKey"/>s that differs, old and new, each cut short.</summary>
     internal static string FirstKeyDifference(string was, string now)
@@ -1172,7 +1173,15 @@ public sealed partial class SecondSkinService
               .Append("|cleft=").Append(l.CleftBridgeStrength.ToString("R"))
               .Append("|navel=").Append(l.NavelBridgeStrength.ToString("R"))
               .Append("|fold=").Append(l.FoldSmoothStrength.ToString("R"))
-              .Append("|push=").Append(l.PushScale.ToString("R")).Append('\n');
+              .Append("|push=").Append(l.PushScale.ToString("R"));
+            // A row-matcap companion (plan overlay-row-matcap): the shell it lies beneath and the masks it is judged by.
+            // Only on a companion, so a look without one keys exactly as before.
+            if (l.MatcapFor != null)
+                sb.Append("|mcapFor=").Append(l.MatcapFor)
+                  .Append("|mcapRow=").Append(l.MatcapRow?.Size ?? 0).Append(':').Append((l.MatcapRow?.Hash() ?? 0).ToString("x16"))
+                  .Append("|mcapSee=").Append((l.MatcapSeeThrough?.Hash() ?? 0).ToString("x16"))
+                  .Append("|mcapToe=").Append((l.MatcapToeRegion?.Hash() ?? 0).ToString("x16"));
+            sb.Append('\n');
         }
         return sb.ToString();
     }
@@ -1196,6 +1205,7 @@ public sealed partial class SecondSkinService
         statsCoverage.Reset(); statsLayerTextures.Reset(); statsLayerMaterial.Reset(); statsBodySmooth.Reset();
         statsWriter.Reset(); statsDump.Reset(); statsModelWrite.Reset(); statsDeferredNormals.Reset();
         statsWriterReused.Reset();
+        statsMatcapMasks.Reset(); statsMatcapBake.Reset(); statsMatcapCut.Reset(); statsMatcapRebuild.Reset();
         writerTimings.Reset();
     }
 
@@ -1211,6 +1221,9 @@ public sealed partial class SecondSkinService
              + $"body smooth {C(statsBodySmooth)} | writer {C(statsWriter)}, {statsWriterReused.Calls} reused "
              + $"[{writerTimings.Describe()}] | "
              + $"dump {C(statsDump)} | model write {C(statsModelWrite)} | deferred normals {C(statsDeferredNormals)} | "
+             + (statsMatcapMasks.Calls + statsMatcapBake.Calls + statsMatcapRebuild.Calls > 0
+                 ? $"row matcap masks {C(statsMatcapMasks)}, bake {C(statsMatcapBake)}, cut {C(statsMatcapCut)}, rebuild {C(statsMatcapRebuild)} | "
+                 : "")
              + $"rest {Math.Max(0, totalMs - measured):F0}";
     }
 
@@ -1277,7 +1290,11 @@ public sealed partial class SecondSkinService
         using (remapCache.Enter())
         {
             try { return build.Run(); }
-            finally { writes = build.WriteFailures(); }
+            finally
+            {
+                writes = build.WriteFailures();
+                LastShellMatcaps = build.MatcapOutcomes();
+            }
         }
     }
 
@@ -1571,6 +1588,14 @@ public sealed partial class SecondSkinService
     internal static byte[] ToeGateRegion(byte[] mask, bool sourceUniform, byte[]? toeRegion)
         => sourceUniform && toeRegion != null ? toeRegion : mask;
 
+    /// <summary>
+    /// Where a row matcap must keep off for a placed cap: the gate's region, except a uniform map whose UV has no toe region
+    /// (the gate fell back to the map itself), which says nothing about where the toes are — null then, rather than the whole
+    /// sheet. The cap's own geometry is denied to the cut either way (CapDrawn, cap plans, CapReached).
+    /// </summary>
+    internal static byte[]? MatcapToeWhere(byte[] mask, bool uniform, byte[] region)
+        => uniform && ReferenceEquals(region, mask) ? null : region;
+
     /// <summary>How much of <paramref name="region"/> (texels ≥ 128, at ToeCapSize²) the shell's coverage paints.</summary>
     internal static float ToeShare(byte[] region, byte[] alpha, int texSize)
     {
@@ -1599,9 +1624,14 @@ public sealed partial class SecondSkinService
     /// <param name="sharedUniform">The shared map is uniform in its own file (the built-in cap, a flat map).</param>
     /// <param name="toeRegion">Where the toes are in this UV (<see cref="SecondSkinWriter.ToeRegionMask"/>), or null;
     /// asked only for a uniform map.</param>
+    /// <param name="where">Where the cap lies in this UV: <see cref="ToeGateRegion"/> (the toes for a uniform map, which says
+    /// only that a cap is wanted; the map itself when authored). Null when no cap is returned. A row matcap keeps its
+    /// companion off this region; the raw uniform map would rule out the whole sheet.</param>
     private byte[]? ToeCapFor(OverlayDescriptor d, OverlayEntry entry, string? srcType, string? dstType,
-                              byte[]? shared, byte[]? alpha, int texSize, bool sharedUniform, Func<byte[]?> toeRegion)
+                              byte[]? shared, byte[]? alpha, int texSize, bool sharedUniform, Func<byte[]?> toeRegion,
+                              out byte[]? where)
     {
+        where = null;
         if ((d.ToeCapStrength ?? 1f) <= 0f) return null;
 
         bool uniform = sharedUniform;
@@ -1634,6 +1664,7 @@ public sealed partial class SecondSkinService
         if (OutcomeChanged(toeGateByLayer, capLogGate, key, $"placed:{share:P0}"))
             log.Information("[Proteus] second skin: toe cap at strength {0:0.##}, shell covers {1:P0} of {2}",
                 d.ToeCapStrength ?? 1f, share, overToes ? "the toes" : "the toe cap map");
+        where = MatcapToeWhere(mask, uniform, region);
         return mask;
     }
 
@@ -1748,7 +1779,7 @@ public sealed partial class SecondSkinService
     /// A shell normal whose write was held back for the reinforced toe; filled in WriteTextures, written by
     /// <see cref="WriteDeferredNormals"/>.
     /// </summary>
-    private sealed class DeferredShellNormal
+    internal sealed class DeferredShellNormal
     {
         public byte[]? Norm;
         public string GamePath = "";
@@ -1756,6 +1787,20 @@ public sealed partial class SecondSkinService
         public string OutputRoot = "";
         public char Letter;
         public int Size;
+
+        // ── Row matcaps (plan overlay-row-matcap) ──
+        /// <summary>The row and sub-row whose masks WriteTextures computes for a companion; null for none.</summary>
+        public (int Row, bool IsA)? MatcapWant;
+        /// <summary>The shell's toe-cap map and its side: see-through for the companion (D4).</summary>
+        public byte[]? MatcapToeCap;
+        public int MatcapToeCapSize;
+        /// <summary>Filled by WriteTextures: the masks at the sheet's size, and the row's texel count.</summary>
+        public Matcap.BitMask? MatcapRow, MatcapSee, MatcapToe;
+        public int MatcapRowTexels;
+        /// <summary>Filled by WriteTextures: the companion's normal (this one's relief, blue and alpha full).</summary>
+        public byte[]? CompanionNorm;
+        /// <summary>Set once every host is built: where the shell may be cut open, and the row it opens on.</summary>
+        public Matcap.BitMask? MatcapCut, MatcapRowForCut;
     }
 
     /// <summary>
@@ -1822,7 +1867,7 @@ public sealed partial class SecondSkinService
     /// normal is written, since its material already names the path. Published content-addressed (see
     /// <see cref="ShellTextureNames"/>), because the game caches a texture by the file it resolved to.
     /// </summary>
-    private void WriteDeferredNormals(
+    internal void WriteDeferredNormals(
         List<(string Material, int Density, DeferredShellNormal Normal)> pending,
         Dictionary<string, (byte[] Mask, int Size)> regions, Dictionary<string, string> redirects,
         ref bool texturesChanged,
@@ -1836,7 +1881,8 @@ public sealed partial class SecondSkinService
             var norm = pn.Norm;
             int n = pn.Size * pn.Size;
 
-            if (regions.TryGetValue(material, out var fp) && norm.Length >= n * 4)
+            // Held for a row matcap alone: no toe to reinforce (density 0), and nothing to say about one.
+            if (density > 0 && regions.TryGetValue(material, out var fp) && norm.Length >= n * 4)
             {
                 var plane = new byte[n];
                 for (int i = 0; i < n; i++) plane[i] = norm[i * 4 + 2];
@@ -1861,11 +1907,31 @@ public sealed partial class SecondSkinService
                     density, fp.Mask.Length == 0 ? 0f : (float)lit / fp.Mask.Length,
                     painted == 0 ? 0f : (float)moved / painted, moved, painted);
             }
-            else
+            else if (density > 0)
             {
                 log.Information("[Proteus] second skin: reinforced toe at {0}% found no placed cap on {1} — the cap "
                               + "was not emitted for this shell, so its toe keeps the fabric's own density",
                     density, material);
+            }
+
+            // A row matcap: the shell opens on its row where the companion lies beneath (plan overlay-row-matcap D15), on a
+            // copy, so a failed write can still serve the uncut normal and never an old one (D17).
+            if (pn.MatcapCut is { } cut && pn.MatcapRowForCut is { } cutRow && norm.Length >= n * 4)
+            {
+                var tCut = PhaseCounter.Begin();
+                var opened = (byte[])norm.Clone();
+                int cutTexels = Matcap.ShellMatcap.ApplyCut(opened, pn.Size, cutRow, cut);
+                statsMatcapCut.Stop(tCut);
+                log.Debug("[Proteus] second skin: row matcap opened {0} texel(s) of {1}", cutTexels, material);
+                var cutOutcome = WriteShellSlot("norm", opened, pn.Size, pn.Size, pn.TexturesDir, pn.Letter, compress,
+                                                ref texturesChanged, out var cutDisk);
+                if (cutOutcome == WriteOutcome.Written)
+                {
+                    redirects[pn.GamePath] = Rel(pn.OutputRoot, cutDisk);
+                    continue;
+                }
+                if (cutOutcome == WriteOutcome.OutputWriteFailed) onOutputWriteFailed?.Invoke();
+                log.Error("[Proteus] second skin: could not write the row matcap's cut normal for {0} — serving it uncut", material);
             }
 
             // Named by WriteShellSlot from the bytes, encoding and size, like every other shell texture.
@@ -1877,6 +1943,15 @@ public sealed partial class SecondSkinService
                 continue;
             }
             if (outcome == WriteOutcome.OutputWriteFailed) onOutputWriteFailed?.Invoke();
+
+            // A shell held for a row matcap is never served an old normal (D17): an old one may be cut where nothing lies
+            // beneath now. Its material fails to load until the next composite, which retries.
+            if (pn.MatcapWant != null)
+            {
+                log.Error("[Proteus] second skin: could not write the normal for {0} — this shell's material will fail to "
+                        + "load until the next composite", material);
+                continue;
+            }
 
             // The write failed, but the material already names this path and a missing resource fails the whole material:
             // serve the shell's last normal instead (wrong density for one composite rather than no shell).

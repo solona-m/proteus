@@ -133,6 +133,45 @@ public sealed partial class LocalizationTests
         }
     }
 
+    /// <summary>Gear bindings' format-only keys: the same in every language, so they may be copied.</summary>
+    private static readonly string[] GearBindingFormatOnly = ["Bindings.Gear.Piece.Fmt"];
+
+    /// <summary>
+    /// [AC-gear-bindings-6] Every gear-binding string (the off tooltip included) is translated, not copied, and keeps
+    /// English's placeholders; only a format-only key is exempt.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Translations))]
+    [Trait("Plan", "AC-gear-bindings-6")]
+    public void GearBinding_strings_are_translated_not_copied(string lang)
+    {
+        var en = Load(Source);
+        var tr = Load(lang);
+        var keys = en.Keys.Where(k => k.StartsWith("Bindings.Gear.", StringComparison.Ordinal))
+            .Concat(["Bindings.Design.Header", "Mods.Colors.GearBindingDriven.Tip", "Colors.EditingGearBinding.Fmt"])
+            .ToList();
+        Assert.Contains("Bindings.Gear.Off.Tip", keys);
+        Assert.True(keys.Count > 30, $"only {keys.Count} gear-binding keys");
+        foreach (string key in keys)
+        {
+            Assert.True(tr.ContainsKey(key), $"[{lang}] has no {key}");
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(en[key].Message, @"\{\d\}"))
+                Assert.Contains(m.Value, tr[key].Message);
+            if (GearBindingFormatOnly.Contains(key)) continue;
+            Assert.NotEqual(en[key].Message, tr[key].Message);
+        }
+    }
+
+    /// <summary>[EDGE-gear-bindings-50] The exemption holds only keys whose English is placeholders and punctuation.</summary>
+    [Fact]
+    [Trait("Plan", "EDGE-gear-bindings-50")]
+    public void GearBinding_exemptions_are_format_only()
+    {
+        var en = Load(Source);
+        foreach (string key in GearBindingFormatOnly)
+            Assert.DoesNotMatch(@"\p{L}", System.Text.RegularExpressions.Regex.Replace(en[key].Message, @"\{\d\}", ""));
+    }
+
     /// <summary>[AC-yas-version-bust-8] The Studio's YAS version notes and the size set's updated YAS tooltip are
     /// translated, not copied; the notes quote the YAS box by its own label in that language.</summary>
     [Theory]
@@ -1795,6 +1834,34 @@ public sealed partial class LocalizationTests
             Assert.Equal(en[key].Message.Count(c => c == '\n'), tr[key].Message.Count(c => c == '\n'));
         }
         Assert.Contains("TBSE", tr["Colors.Bodies.Men.Tip"].Message);
+    }
+
+    /// <summary>
+    /// Every README has a Gear bindings section under its own heading, naming the toggle (as a table row), the bind
+    /// button and the switch-off tick as that language's UI does, and saying a bound design wins.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(AllLocales))]
+    [Trait("Plan", "AC-gear-bindings-6")]
+    [Trait("Plan", "AC-gear-bindings-9")]
+    public void Readme_describes_gear_bindings(string lang)
+    {
+        var dir = new System.IO.DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "proteus.slnx"))) dir = dir.Parent;
+        Assert.True(dir != null, $"Could not find proteus.slnx above {AppContext.BaseDirectory}.");
+        string readme = System.IO.File.ReadAllText(System.IO.Path.Combine(
+            dir!.FullName, lang == Source ? "README.md" : System.IO.Path.Combine("docs", $"README.{lang}.md"))).Replace("\r\n", "\n");
+        var t = Load(lang);
+        string heading = "#### " + t["Bindings.Gear.Header"].Message + "\n";
+        int at = readme.IndexOf(heading, StringComparison.Ordinal);
+        Assert.True(at >= 0, $"[{lang}] README has no \"{heading.Trim()}\" section");
+        int end = readme.IndexOf("\n#### ", at + heading.Length, StringComparison.Ordinal);
+        string section = readme[at..(end < 0 ? readme.Length : end)];
+        Assert.Contains(section.Split('\n'), l => l.StartsWith("| " + t["Bindings.Gear.Enable.Label"].Message + " |", StringComparison.Ordinal));
+        foreach (var key in new[] { "Bindings.Gear.Bind.Btn", "Bindings.Gear.Popup.SwitchOffOthers" })
+            Assert.True(section.Contains("**" + t[key].Message + "**", StringComparison.Ordinal), $"[{lang}] Gear bindings section doesn't name **{t[key].Message}**");
+        Assert.True(section.Contains(t["Bindings.Gear.DesignWins"].Message.TrimEnd('.', '。'), StringComparison.Ordinal),
+                    $"[{lang}] Gear bindings section doesn't say a bound design wins");
     }
 
     /// <summary>Every README's Advanced table has an "Overlay on men" row, named as the checkbox is in its language.</summary>

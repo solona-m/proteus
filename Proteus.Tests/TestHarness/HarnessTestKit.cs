@@ -193,8 +193,12 @@ internal sealed partial class FakeGame : IHarnessGame
                             new AutoRefitInfo(View, Activity))
         {
             Gear = ReadGear(),
+            CollectionProbe = CollectionProbe,
         };
     }
+
+    /// <summary>What <see cref="State"/> reports as <c>collectionProbe</c>.</summary>
+    public Proteus.Interop.DrawnCollectionProbe? CollectionProbe { get; set; }
 
     // ── equip and hold ──────────────────────────────────────────────────────
 
@@ -314,7 +318,14 @@ internal sealed partial class FakeGame : IHarnessGame
         return mine.Count > 0 ? "Success" : "NothingChanged";
     }
 
-    public void RequestRedraw() { Fw(nameof(RequestRedraw)); Interlocked.Increment(ref RedrawRequests); }
+    /// <summary>The next redraw request throws (a put-back step failing part-way); one-shot.</summary>
+    public bool RequestRedrawThrows { get; set; }
+    public void RequestRedraw()
+    {
+        Fw(nameof(RequestRedraw));
+        if (RequestRedrawThrows) { RequestRedrawThrows = false; throw new InvalidOperationException("redraw failed"); }
+        Interlocked.Increment(ref RedrawRequests);
+    }
 
     /// <summary>The scripted Studio; set to null for a build with none.</summary>
     public FakeStudio? FakeStudio { get; set; }
@@ -482,6 +493,25 @@ internal sealed partial class FakeGame : IHarnessGame
         Fw(nameof(StartVariantRepointRun));
         if (VariantRepointBusy) return false;
         VariantRepointRuns.Add((undoWorn, decline));
+        return true;
+    }
+
+    public VariantRepointWatcher.OldBiboView OldBiboSkinView { get; set; } = new();
+    public VariantRepointWatcher.OldBiboView OldBiboSkin() => OldBiboSkinView;
+    public bool OldBiboSkinEnabled { get; set; }
+    public bool SetOldBiboSkin(bool enabled)
+    {
+        Fw(nameof(SetOldBiboSkin));
+        OldBiboSkinEnabled = enabled;
+        return enabled;
+    }
+    public List<(bool UndoWorn, bool Decline)> OldBiboSkinRuns { get; } = [];
+    public bool StartOldBiboSkinRun(bool undoWorn, bool decline)
+    {
+        Fw(nameof(StartOldBiboSkinRun));
+        // One walk, one busy flag: a Gear variants run going blocks this too.
+        if (VariantRepointBusy) return false;
+        OldBiboSkinRuns.Add((undoWorn, decline));
         return true;
     }
 

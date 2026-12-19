@@ -327,6 +327,138 @@
     "message": "この紐付けを破棄します。Glamourerのデザイン自体はそのままです。",
     "description": ""
   },
+  "Bindings.Design.Header": {
+    "message": "デザインの紐付け",
+    "description": ""
+  },
+  "Bindings.Gear.Header": {
+    "message": "装備の紐付け",
+    "description": ""
+  },
+  "Bindings.Gear.Enable.Label": {
+    "message": "装備品にProteus Modを連動させる",
+    "description": ""
+  },
+  "Bindings.Gear.Enable.Tip": {
+    "message": "紐付けた装備を身に着けると、そのProteus Modが保存したときの状態で適用され、外すと元に戻ります。紐付けはすべてのキャラクターで共通です。",
+    "description": ""
+  },
+  "Bindings.Gear.DesignWins": {
+    "message": "紐付けたデザインが常に優先されます。",
+    "description": ""
+  },
+  "Bindings.Gear.Bind.Btn": {
+    "message": "着用中の装備を紐付け…",
+    "description": ""
+  },
+  "Bindings.Gear.None": {
+    "message": "紐付けられた装備はまだありません。",
+    "description": ""
+  },
+  "Bindings.Gear.Col.Piece": {
+    "message": "装備",
+    "description": ""
+  },
+  "Bindings.Gear.Col.Mods": {
+    "message": "Mod",
+    "description": ""
+  },
+  "Bindings.Gear.Piece.Fmt": {
+    "message": "{0} · {1}",
+    "description": ""
+  },
+  "Bindings.Gear.Item.Fmt": {
+    "message": "アイテム #{0}",
+    "description": ""
+  },
+  "Bindings.Gear.Pill.Worn": {
+    "message": "着用中",
+    "description": ""
+  },
+  "Bindings.Gear.Pill.ColoursOnly.Tip": {
+    "message": "カラーのみ：着用中にProteusが再読み込みされたかログインしたため、外してもModは元に戻りません。もう一度元に戻せるようにするには「適用」をクリックしてください。",
+    "description": ""
+  },
+  "Bindings.Gear.OthersOff": {
+    "message": "+ ほかのProteus Modはオフ",
+    "description": ""
+  },
+  "Bindings.Gear.Apply.Tip": {
+    "message": "この装備の紐付けを今すぐ適用します。ほかの着用中の装備と共有しているModはこの装備のものになります。",
+    "description": ""
+  },
+  "Bindings.Gear.Apply.NotWorn.Tip": {
+    "message": "紐付けを適用するには装備を身に着けてください。",
+    "description": ""
+  },
+  "Bindings.Gear.Update.Tip": {
+    "message": "チェックしたModの現在の状態をこの紐付けに保存します。",
+    "description": ""
+  },
+  "Bindings.Gear.Update.NotWorn.Tip": {
+    "message": "紐付けを更新するには装備を身に着けてください。",
+    "description": ""
+  },
+  "Bindings.Gear.Off.Tip": {
+    "message": "これを使うには「装備品にProteus Modを連動させる」をオンにしてください。",
+    "description": ""
+  },
+  "Bindings.Gear.Unbind.Tip": {
+    "message": "この紐付けを破棄します。Modの設定はそのままです。",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Title": {
+    "message": "着用中の装備を紐付け",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Piece": {
+    "message": "装備",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Mods": {
+    "message": "一緒に適用するProteus Mod（今の状態で保存されます）：",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.On": {
+    "message": "オン",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Off": {
+    "message": "オフ",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.DrawsOnPiece": {
+    "message": "この装備に描画",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.CaptureFailed.Fmt": {
+    "message": "{0} についてPenumbraから応答がなかったため、何も紐付けていません。このウィンドウを閉じて開き直し、もう一度お試しください。",
+    "description": "Note in the bind popup when Penumbra could not be read for some ticked mods; {0} is their names. Nothing was saved."
+  },
+  "Bindings.Gear.Popup.SwitchOffOthers": {
+    "message": "着用中はチェックしていないProteus Modもオフにする",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Bind": {
+    "message": "紐付け",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.Replace.Fmt": {
+    "message": "{0}の紐付けを置き換えますか？",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NoGlamourer": {
+    "message": "着ているものを確認するにはGlamourerが必要です。",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NothingWorn": {
+    "message": "今は紐付けできる装備を着けていません。",
+    "description": ""
+  },
+  "Bindings.Gear.Popup.NoMods": {
+    "message": "Proteus Modがインストールされていません。",
+    "description": ""
+  },
   "Bindings.UnequipUnset.Label": {
     "message": "デザインで未設定のスロットを外す",
     "description": ""
@@ -729,6 +861,10 @@
   },
   "Colors.EditingBinding.Fmt": {
     "message": "「{0}」を編集中 — リアルタイムでプレビューしています。保存するには「紐付け」タブの「更新」をクリックしてください。",
+    "description": ""
+  },
+  "Colors.EditingGearBinding.Fmt": {
+    "message": "「{0}」の装備の紐付けを編集中 — リアルタイムでプレビューしています。保存するには「紐付け」タブの「更新」をクリックしてください。",
     "description": ""
   },
   "Colors.Effect.FromMod.Fmt": {
@@ -2407,6 +2543,10 @@
     "message": "カラーは適用中のデザイン紐付けによって制御されています。\n編集はその場で反映されます。保存するには「紐付け」タブの「更新」をクリックしてください。基本カラーは変更されません。",
     "description": ""
   },
+  "Mods.Colors.GearBindingDriven.Tip": {
+    "message": "カラーは着用中の装備の紐付けによって制御されています。\n編集はその場で反映されます。保存するには「紐付け」タブの「更新」をクリックしてください。基本カラーは変更されません。",
+    "description": ""
+  },
   "Mods.Colors.Btn": {
     "message": "カラー",
     "description": ""
@@ -3237,6 +3377,30 @@
   },
   "Parts.Write.NoFiles": {
     "message": "このアイテムのモデルファイルはいずれも編集できませんでした。",
+    "description": ""
+  },
+  "Parts.Reconciled.Fmt": {
+    "message": "Penumbraで削除されたスイッチを{0}個片付けました：{1}。",
+    "description": ""
+  },
+  "Parts.Reconcile.BlockedShown.Fmt": {
+    "message": "これらのスイッチの追加後に{0}が{1}を変更したため、{0}を元に戻すまで削除したスイッチのタグはそのモデルに残ります。パーツは表示されたままです。その後で「更新」を押してください。",
+    "description": ""
+  },
+  "Parts.Reconcile.BlockedHidden.Fmt": {
+    "message": "これらのスイッチの追加後に{0}が{1}を変更したため、削除したスイッチのタグはそのモデルに残り、{0}を元に戻して「更新」を押すまでパーツが非表示のままになることがあります。",
+    "description": ""
+  },
+  "Parts.Reconcile.Retry.Fmt": {
+    "message": "{0}は使用中のため、まだ片付けられていません。「更新」を押してもう一度お試しください。",
+    "description": ""
+  },
+  "Parts.Write.Reconciled": {
+    "message": "Penumbraで削除されたスイッチをこのモデルから片付けたばかりなので、新しい変更は書き込まれていません。パーツを確認して、もう一度「書き込む」を押してください。",
+    "description": ""
+  },
+  "Parts.Write.Busy": {
+    "message": "実行中のサイズセット、マットキャップ、アクセサリーの保存が終わるまで待ってから、もう一度「書き込む」を押してください。",
     "description": ""
   },
   "Parts.Write.NoImc": {
@@ -7081,6 +7245,242 @@
   },
   "Matcap.Refused.RowMapSwap.Fmt": {
     "message": "{0} がこのパーツのノーマルマップかインデックスマップを別のファイルに差し替えているため、行マットキャップは追従できません。",
+    "description": ""
+  },
+  "Colors.Matcap": {
+    "message": "マットキャップ",
+    "description": ""
+  },
+  "Colors.MatcapTip": {
+    "message": "このオーバーレイの行に、オーバーレイ自身の絵の下へシェーディング画像（マットキャップ）を描きます。\nオーバーレイごとに1行のみ。画像はModにコピーされ、一緒に持ち運ばれます。\nClothとして描画されるオーバーレイのみ。",
+    "description": ""
+  },
+  "Colors.Matcap.Moved.Fmt": {
+    "message": "行 {0} からここへ移動しました：オーバーレイに付けられるマットキャップは1つです。",
+    "description": ""
+  },
+  "Colors.Matcap.Drawn.Fmt": {
+    "message": "この行の {0}% の下に描画されています。",
+    "description": ""
+  },
+  "Colors.Matcap.CopyFailed.Fmt": {
+    "message": "{0} をこのModにコピーできませんでした。ライブラリにある間はそこから読み込みます。",
+    "description": ""
+  },
+  "Colors.Matcap.FromPack.Fmt": {
+    "message": "{0}  (Proteus)",
+    "description": ""
+  },
+  "Colors.Matcap.Status.pending": {
+    "message": "次に見た目が更新されたときに描画されます。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-room": {
+    "message": "描画されません：このオーバーレイを載せている装備に空きがありません。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-missing": {
+    "message": "描画されません：画像がこのMod、ライブラリ、Proteusのマットキャップのどこにもありません。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-name-invalid": {
+    "message": "描画されません：画像名が単純なファイル名ではありません。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-unreadable": {
+    "message": "描画されません：画像を読み込めません（PNG、DDS、TEX）。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-not-square": {
+    "message": "描画されません：マットキャップ画像は正方形である必要があります。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.image-too-large": {
+    "message": "描画されません：画像が4096ピクセルまたは32 MBを超えています。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-template": {
+    "message": "描画されません：ゲームの反射マテリアルを読み込めませんでした。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.row-empty": {
+    "message": "描画されません：このオーバーレイの絵はこの行を使っていません。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.nothing-drawable": {
+    "message": "描画されません：この行には、透けずにマットキャップを載せられる部分がありません。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.uv-unsafe": {
+    "message": "描画されません：この装備のメッシュはここにマットキャップを載せられません。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.not-cloth": {
+    "message": "描画されません：この種類のオーバーレイにはマットキャップを使えません。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.print-row": {
+    "message": "描画されません：このサブ行はプリントです。描画のサブ行を使ってください。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.failed": {
+    "message": "描画されません：問題が発生しました。/xllog を確認してください。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.needs-cloth": {
+    "message": "描画されません：このオーバーレイは肌に描画されています。マットキャップを描くにはClothに設定してください。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.print-only": {
+    "message": "描画されません：このオーバーレイはすべてプリントで、肌に描画されます。",
+    "description": ""
+  },
+  "Colors.Matcap.Status.no-shell-surface": {
+    "message": "描画されません：このオーバーレイをシェルとして載せられる装備がありません。",
+    "description": ""
+  },
+  "Settings.Section.OldBiboSkin": {
+    "message": "旧Biboスキン",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Auto.Label": {
+    "message": "旧Bibo装備をあなたのBiboスキンで表示する",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Auto.Tip": {
+    "message": "とても古いBibo MODはスキン素材を_bと名付けています。Bibo+はこれをgen3テクスチャで提供し、\n他のBiboボディは提供しないこともあります。スキンがBiboレイアウトで描かれた女性用装備を着ると\n(Proteusがあなた自身のBiboボディと一点ずつ比較します)、Proteusはその装備のモデルファイル内の\nスキン素材名を_biboに変更し、あなたのBiboスキンとタトゥーで表示されるようにします。MODを使う\nすべての種族とコレクションであなたの_biboスキンが提供される場合にのみ行います。ファイルは先に\nバックアップされ、変更はMODが使われるすべての場所(エクスポートを含む)に適用されます。\nオフにすると以降の変更が止まりますが、元には戻りません。「着ている物を元に戻す」でファイルを\n戻せます。装備バリアントと処理中の状態を共有します。",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Status.Fmt": {
+    "message": "{0} 個をBiboスキンで表示 · {1} 個はそのまま",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Renamed.Tip.Fmt": {
+    "message": "名前を変更:\n{0}",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Left.Tip.Fmt": {
+    "message": "そのまま:\n{0}",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Waiting": {
+    "message": "Penumbraを待っています。",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.NextRedraw": {
+    "message": "次の再描画で反映されます(自動再描画はオフです)。",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NotWomens": {
+    "message": "女性用装備ではありません",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.SharedPath": {
+    "message": "_biboが提供されない場所でもこのファイルが使われています",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.BiboNotServed": {
+    "message": "_biboスキンが提供されていません",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.OtherCollections": {
+    "message": "別のコレクションがあなたの_biboスキンなしでMODを使っています",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.SettingsUnreadable": {
+    "message": "Penumbraのコレクション設定を読み取れませんでした",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.MixedNames": {
+    "message": "すでに_biboスキンも指定しています",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.ModShipsSkin": {
+    "message": "MODが独自の_bスキンを同梱しています",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Declined": {
+    "message": "あなたが元に戻しました",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.LaterEdit": {
+    "message": "その後、Proteusの別の機能で編集されました",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NoBiboBody": {
+    "message": "比較できるBiboレイアウトのボディがありません",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.OffBody": {
+    "message": "スキンがあなたのボディ上にありません",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.TooLittleSkin": {
+    "message": "判断するにはスキンが少なすぎます",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.NotBiboLayout": {
+    "message": "スキンがBiboレイアウトで描かれていません",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.MapsMissing": {
+    "message": "レイアウトマップがありません",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Unreadable": {
+    "message": "ファイルを読み取れませんでした",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.Changed": {
+    "message": "確認中にファイルが変更されました",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.WriteFailed": {
+    "message": "ファイルを書き込めませんでした",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Reason.RecordUnreadable": {
+    "message": "MOD内のProteusの記録を読み取れませんでした",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.FixNow": {
+    "message": "着ている物を今すぐ修正",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.FixNow.Tip": {
+    "message": "今着ている物を改めて確認し、合う箇所の旧Biboスキンの名前を変更します。\n以前に元に戻した装備も含みます。",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.UndoWorn": {
+    "message": "着ている物を元に戻す",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.UndoWorn.Tip": {
+    "message": "着ている装備でProteusが名前を変更したモデルファイルを元に戻し、「着ている物を今すぐ修正」を\n使うまでそのままにします。その後MOD作者が置き換えたファイルは残します。",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.Result.Fmt": {
+    "message": "元に戻す:{0} 個を復元、{1} 個はその後変更されたため保持、{2} 個は拒否。",
+    "description": ""
+  },
+  "Settings.OldBiboSkin.NothingRecorded": {
+    "message": "着ている物について記録はありません。",
+    "description": ""
+  },
+  "Chat.OldBiboSkin.Fmt": {
+    "message": "[Proteus]「{1}」はスキンをあなたのBiboスキンで表示するようになりました({0} 個のモデル、それぞれバックアップ済み)。MODが使われるすべての場所(エクスポートを含む)に適用されます。元に戻すには /proteus > 設定 > 旧Biboスキン。",
+    "description": ""
+  },
+  "MeshVolume.Feature.OldBiboSkin": {
+    "message": "旧Biboスキンの修正",
+    "description": ""
+  },
+  "OldBiboSkin.Undo.BackupMissing": {
+    "message": "このファイルのバックアップが見つからないため、元に戻せません",
+    "description": ""
+  },
+  "OldBiboSkin.Undo.OtherEditStands": {
+    "message": "名前の変更後にファイルが変わっており、別の Proteus の編集がまだ残っています。先にその編集を元に戻してください",
     "description": ""
   }
 }

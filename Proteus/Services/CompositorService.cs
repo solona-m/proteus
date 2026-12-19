@@ -57,6 +57,22 @@ public partial class CompositorService : IDisposable
     private readonly SecondSkinService secondSkin;
 
     /// <summary>
+    /// What became of each overlay row matcap in the last composite that published (plan overlay-row-matcap D13). An
+    /// immutable list swapped whole, read by the Colors window and the test harness.
+    /// </summary>
+    internal IReadOnlyList<Matcap.ShellMatcapOutcome> LastShellMatcaps { get; set; } = [];
+
+    /// <summary>The user's matcap library, <c>&lt;mods&gt;\Proteus\Matcaps</c>; null before the mods folder is known.</summary>
+    internal string? MatcapLibraryFolder
+        => string.IsNullOrEmpty(managedModDir) ? null : Path.Combine(managedModDir, SidecarDiscoveryService.MatcapsSubdir);
+
+    /// <summary>Proteus's own matcaps as far as downloaded; null before the plugin handed the pack over.</summary>
+    internal IReadOnlyList<Matcap.MatcapImage>? MatcapPackImages => secondSkin.MatcapPack?.Available();
+
+    /// <summary>Proteus's own matcaps, for the images an overlay's row may name.</summary>
+    internal void UseMatcapPack(Matcap.IMatcapPack pack) => secondSkin.MatcapPack = pack;
+
+    /// <summary>
     /// The bare body parts the published shell was cut from whose body mod draws one of several shapes by its options
     /// (NIRÆ's chests), with what each left out. Replaced whole, only when a composite publishes; a settings change is
     /// judged against it (<see cref="ShellBodyAtr.Moved"/>).

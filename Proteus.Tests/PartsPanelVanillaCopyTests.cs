@@ -248,8 +248,11 @@ public class PartsPanelVanillaCopyTests
         // Switches into a just-made copy: read back from what was written, nothing reloaded before it is switched on.
         var change = Method(Panel, "private void AfterModChange(");
         Assert.Contains("SelectModel(modelIndex, copied?.Model)", change);
-        Assert.True(change.IndexOf("if (copied != null) return;", System.StringComparison.Ordinal)
-                    < change.IndexOf("ReloadModDirectory", System.StringComparison.Ordinal));
+        // The reload is ReloadMod's (ReloadModDirectory lives there), and comes only after the copy's early return.
+        int reload = change.IndexOf("ReloadMod(root", System.StringComparison.Ordinal);
+        Assert.True(reload > 0);
+        Assert.True(change.IndexOf("if (copied != null) return;", System.StringComparison.Ordinal) < reload);
+        Assert.Contains("ReloadModDirectory", Method(Panel, "private void ReloadMod("));
         Assert.Contains("c.Made ? (model, record) : null", Method(Copy, "private void CommitVanilla("));
     }
 
