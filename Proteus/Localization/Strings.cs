@@ -3774,10 +3774,14 @@ public sealed class PartsStrings
     public readonly string RetargetPartBodyTip = ProteusLoc.Localize("Parts.Retarget.PartBody.Tip",
         "The body mod this part is refitted onto. A long dress's legs can go onto another body than its chest.");
 
-    public readonly string RetargetPartBodyKeptOnOwnFmt = ProteusLoc.Localize("Parts.Retarget.PartBody.KeptOnOwn.Fmt",
-        "This can't be done yet: the {0} stays on {1}, the body this garment was made for, while the {2} goes onto another "
-      + "body. A refit can't move only some parts off the body a garment was made for; that part's skin would be lost or "
-      + "folded. It works when the {0} is refitted onto another body mod too.");
+    public readonly string RetargetPartBodyNotYetFmt = ProteusLoc.Localize("Parts.Retarget.PartBody.NotYet.Fmt",
+        "Not available for this garment yet: the {0} stays on {1}, the body it was made for, while its {2} goes onto another "
+      + "body. Proteus can't do that yet for this garment, so Preview is held. You can try refitting the {0} onto another "
+      + "body mod as well.");
+
+    public readonly string RetargetPartBodyNeedsSkinFmt = ProteusLoc.Localize("Parts.Retarget.PartBody.NeedsSkin.Fmt",
+        "Tick \"{3}\" to refit this: the {0} stays on {1}, the body this garment was made for, while its {2} goes onto "
+      + "another body, and that is only done with the new body's skin.");
 
     public readonly string RetargetPartBodyRueApartFmt = ProteusLoc.Localize("Parts.Retarget.PartBody.RueApart.Fmt",
         "{0} is a Rue body and {1} isn't. Rue's waist only meets Rue's, so check the waist in the preview.");

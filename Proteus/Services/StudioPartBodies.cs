@@ -100,14 +100,73 @@ internal static class StudioPartBodies
         => explicitRace || AutoRefitTargets.Across(sourceDir ?? "", partDirs.Prepend(mainDir).Select(d => d ?? ""));
 
     /// <summary>
-    /// Whether the garment's own part stays on the body mod it was made on while a part taking part goes onto another.
-    /// The refit cannot do that yet: the moved part's skin is lost or folded (measured; see
-    /// <see cref="AutoRefitTargets.PlanParts"/>, which keeps such a part on the garment's body instead).
+    /// The shapes of a garment kept on the body mod it was made on, with another part on another body, that the Studio
+    /// refits: the garment's own part, the moved part, and whether a moved part that takes some of the garment's skin
+    /// was measured too. Only a chest-led garment's legs were measured (2026-12-19, plan keep-own-body): with the chest on
+    /// its own file or on another size of its body, against refitting onto one body. A garment whose skin goes down its
+    /// legs was not shown to work, and Black Ivy's kind was shown to fail.
     /// </summary>
-    /// <param name="partDirs">The bodies of the other parts taking part — only those (see <see cref="TakingPart"/>).</param>
-    internal static bool KeptOnOwnBody(string? sourceDir, string? mainDir, IEnumerable<string?> partDirs)
-        => string.Equals(sourceDir, mainDir, StringComparison.OrdinalIgnoreCase)
-           && partDirs.Any(d => !string.Equals(d, mainDir, StringComparison.OrdinalIgnoreCase));
+    internal static readonly IReadOnlyList<(string Garment, string Moved, bool SpanMeasured)> KeptOnOwnLifted =
+        [("_top", "_dwn", false)];
+
+    /// <summary>
+    /// Whether <paramref name="movedSlot"/> can go onto another body while the garment's own
+    /// <paramref name="garmentSlot"/> stays on the body it was made on: the shape was measured, and the moved part takes
+    /// none of the garment's skin (see <see cref="KeptOnOwnSkin.Claim"/>) unless that was measured too.
+    /// </summary>
+    internal static bool Lifts(string garmentSlot, string movedSlot, bool claimsSkin)
+        => KeptOnOwnLifted.Any(e => e.Garment == garmentSlot && e.Moved == movedSlot && (!claimsSkin || e.SpanMeasured));
+
+    /// <summary>Why a part of a garment kept on its own body is held.</summary>
+    internal enum KeptOnOwnReason
+    {
+        /// <summary>A shape not shown to work: never measured, or measured and failing (Black Ivy's kind).</summary>
+        NotMeasured,
+
+        /// <summary>The refit is done only with the new body's skin, and "Use the new body's skin" is off.</summary>
+        NeedsNewSkin,
+    }
+
+    /// <summary>A part held, and why.</summary>
+    internal readonly record struct KeptOnOwnHeld(string Slot, KeptOnOwnReason Why);
+
+    /// <summary>
+    /// The part that holds the refit of a garment whose own part stays on the body mod it was made on while another
+    /// part taking part goes onto another (null when nothing holds): first a moved part that does not
+    /// <see cref="Lifts"/>; then, with the new body's skin off, the first moved part. Never one when the garment
+    /// moves off the body it was made on: that refit is supported as it always was.
+    /// </summary>
+    /// <param name="parts">Every other part taking part, with its body (see <see cref="TakingPart"/>).</param>
+    /// <param name="claimsSkin">The moved parts that take some of the garment's skin (<see cref="KeptOnOwnSkin.Claim"/>).</param>
+    /// <param name="layOnBody">Whether the refit uses the new body's skin, as it will run.</param>
+    internal static KeptOnOwnHeld? HeldPart(string? sourceDir, string? mainDir, string garmentSlot,
+                                            IEnumerable<(string Slot, string? Dir)> parts, IReadOnlySet<string> claimsSkin,
+                                            bool layOnBody)
+    {
+        if (sourceDir == null || !string.Equals(sourceDir, mainDir, StringComparison.OrdinalIgnoreCase)) return null;
+        var moved = parts.Where(p => p.Slot != garmentSlot && !string.Equals(p.Dir, mainDir, StringComparison.OrdinalIgnoreCase))
+                         .Select(p => p.Slot).ToList();
+        foreach (string slot in moved)
+            if (!Lifts(garmentSlot, slot, claimsSkin.Contains(slot)))
+                return new KeptOnOwnHeld(slot, KeptOnOwnReason.NotMeasured);
+        return !layOnBody && moved.Count > 0 ? new KeptOnOwnHeld(moved[0], KeptOnOwnReason.NeedsNewSkin) : null;
+    }
+
+    /// <summary>Whether the refit is held (see <see cref="HeldPart"/>).</summary>
+    internal static bool KeptOnOwnBody(string? sourceDir, string? mainDir, string garmentSlot,
+                                       IEnumerable<(string Slot, string? Dir)> parts, IReadOnlySet<string> claimsSkin, bool layOnBody)
+        => HeldPart(sourceDir, mainDir, garmentSlot, parts, claimsSkin, layOnBody) != null;
+
+    /// <summary>
+    /// The log line for a Studio refit of a garment kept on its own body that dropped the extras it carried from that
+    /// body (piercings, nails, pubic hair): refitted whole between bodies, as every mixed refit is. Null when none were
+    /// dropped.
+    /// </summary>
+    internal static string? ExtrasDroppedNote(int dropped, string bodyName, IEnumerable<string> movedParts)
+        => dropped <= 0
+            ? null
+            : $"Kept on {bodyName} with {string.Join(", ", movedParts)} on another body: refitted whole between bodies, "
+              + $"so {dropped} triangle{(dropped == 1 ? "" : "s")} of {bodyName}'s piercings, nails and pubic hair were dropped.";
 
     /// <summary>
     /// Whether a part's body is on the other side of the Rue line from the main one (see <see cref="AutoRefitTargets.IsRue"/>).

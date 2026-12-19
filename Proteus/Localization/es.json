@@ -4531,8 +4531,12 @@
     "message": "El mod de cuerpo al que se ajusta esta parte. Las piernas de un vestido largo pueden ir a otro cuerpo distinto del de su pecho.",
     "description": ""
   },
-  "Parts.Retarget.PartBody.KeptOnOwn.Fmt": {
-    "message": "Esto aún no se puede hacer: {0} se queda en {1}, el cuerpo para el que se hizo esta prenda, mientras que {2} va a otro cuerpo. Un ajuste no puede sacar solo algunas partes del cuerpo para el que se hizo la prenda; la piel de esa parte se perdería o se plegaría. Funciona si {0} también se ajusta a otro mod de cuerpo.",
+  "Parts.Retarget.PartBody.NotYet.Fmt": {
+    "message": "Aún no disponible para esta prenda: {0} se queda en {1}, el cuerpo para el que se hizo, mientras {2} pasa a otro cuerpo. Proteus aún no puede hacerlo con esta prenda, así que la vista previa queda en espera. Puedes probar a ajustar también {0} a otro mod de cuerpo.",
+    "description": ""
+  },
+  "Parts.Retarget.PartBody.NeedsSkin.Fmt": {
+    "message": "Marca \"{3}\" para ajustar esto: {0} se queda en {1}, el cuerpo para el que se hizo esta prenda, mientras {2} pasa a otro cuerpo, y eso solo se hace con la piel del nuevo cuerpo.",
     "description": ""
   },
   "Parts.Retarget.PartBody.RueApart.Fmt": {

@@ -4531,8 +4531,12 @@
     "message": "이 부위를 리핏할 체형 모드입니다. 긴 드레스의 다리는 가슴과 다른 체형에 리핏할 수 있습니다.",
     "description": ""
   },
-  "Parts.Retarget.PartBody.KeptOnOwn.Fmt": {
-    "message": "아직 할 수 없습니다: {2}는 다른 체형으로 가지만 {0}는 이 의상이 만들어진 체형인 {1}에 그대로 남습니다. 의상이 만들어진 체형에서 일부 부위만 옮길 수는 없으며, 그 부위의 피부가 사라지거나 접힙니다. {0}도 다른 체형 모드에 리핏하면 됩니다.",
+  "Parts.Retarget.PartBody.NotYet.Fmt": {
+    "message": "이 장비에서는 아직 사용할 수 없습니다: {0}은(는) 만들어진 바디인 {1}에 그대로 두고 {2}만 다른 바디로 옮깁니다. 이 장비에서는 Proteus가 아직 이를 지원하지 않아 미리보기가 보류됩니다. {0}도 다른 바디 모드에 맞춰 보세요.",
+    "description": ""
+  },
+  "Parts.Retarget.PartBody.NeedsSkin.Fmt": {
+    "message": "이를 맞추려면 \"{3}\"에 체크하세요: {0}은(는) 이 장비가 만들어진 바디인 {1}에 그대로 두고 {2}만 다른 바디로 옮기며, 이는 새 바디의 피부를 사용할 때만 가능합니다.",
     "description": ""
   },
   "Parts.Retarget.PartBody.RueApart.Fmt": {

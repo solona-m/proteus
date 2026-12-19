@@ -1647,7 +1647,8 @@ public sealed partial class LocalizationTests
 
     private static readonly string[] PerPartBodyKeys =
     [
-        "Parts.Retarget.PartBody.Same.Fmt", "Parts.Retarget.PartBody.Tip", "Parts.Retarget.PartBody.KeptOnOwn.Fmt",
+        "Parts.Retarget.PartBody.Same.Fmt", "Parts.Retarget.PartBody.Tip", "Parts.Retarget.PartBody.NotYet.Fmt",
+        "Parts.Retarget.PartBody.NeedsSkin.Fmt",
         "Parts.Retarget.PartBody.RueApart.Fmt", "Parts.Retarget.PartBody.SetAside.Fmt", "AutoRefit.RueSplit.Fmt",
         "AutoRefit.RueSplit.Shoes", "AutoRefit.RueSplit.Gloves",
     ];
@@ -1656,6 +1657,8 @@ public sealed partial class LocalizationTests
     [Theory]
     [MemberData(nameof(Translations))]
     [Trait("Plan", "AC-per-part-target-body-7")]
+    [Trait("Plan", "AC-keep-own-body-1")]
+    [Trait("Plan", "EDGE-keep-own-body-12")]
     public void PerPartBody_strings_are_translated_not_copied(string lang)
     {
         var en = Load(Source);
@@ -1665,6 +1668,12 @@ public sealed partial class LocalizationTests
             Assert.True(tr.ContainsKey(key), $"[{lang}] has no {key}");
             Assert.NotEqual(en[key].Message, tr[key].Message);
         }
+        // The kept-on-own notes keep every placeholder; the old "can't be done yet" note is gone everywhere.
+        foreach (var (key, count) in new[] { ("Parts.Retarget.PartBody.NotYet.Fmt", 3), ("Parts.Retarget.PartBody.NeedsSkin.Fmt", 4) })
+            for (int i = 0; i < count; i++)
+                Assert.True(tr[key].Message.Contains("{" + i + "}", StringComparison.Ordinal), $"[{lang}] {key} lost {{{i}}}");
+        Assert.False(tr.ContainsKey("Parts.Retarget.PartBody.KeptOnOwn.Fmt"), $"[{lang}] still has KeptOnOwn.Fmt");
+        Assert.False(en.ContainsKey("Parts.Retarget.PartBody.KeptOnOwn.Fmt"), "[en] still has KeptOnOwn.Fmt");
     }
 
     /// <summary>The Rue split names the button that puts one body on every part, by that language's own label for it.</summary>

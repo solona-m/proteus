@@ -132,20 +132,94 @@ public class StudioPartBodiesTests
 
     // ── the hold ────────────────────────────────────────────────────────────
 
+    private static readonly HashSet<string> NoClaim = new(StringComparer.Ordinal);
+    private static readonly HashSet<string> LegsClaim = new(StringComparer.Ordinal) { "_dwn" };
+
+    private static StudioPartBodies.KeptOnOwnHeld? Held(string garment, (string, string?)[] parts, IReadOnlySet<string> claims,
+                                                        bool lay = true, string source = "X", string main = "X")
+        => StudioPartBodies.HeldPart(source, main, garment, parts, claims, lay);
+
     [Fact]
+    [Trait("Plan", "AC-keep-own-body-1")]
     [Trait("Plan", "AC-per-part-target-body-3")]
+    [Trait("Plan", "EDGE-keep-own-body-10")]
+    [Trait("Plan", "EDGE-keep-own-body-11")]
+    [Trait("Plan", "EDGE-keep-own-body-12")]
+    [Trait("Plan", "EDGE-keep-own-body-13")]
+    [Trait("Plan", "EDGE-keep-own-body-16")]
+    [Trait("Plan", "EDGE-keep-own-body-20")]
     [Trait("Plan", "EDGE-per-part-target-body-13")]
-    public void Kept_on_own_body_when_source_is_main_and_a_part_goes_elsewhere()
+    public void Kept_on_own_body_holds_only_unmeasured_shapes()
     {
-        Assert.True(StudioPartBodies.KeptOnOwnBody("X", "X", ["Y"]));
-        Assert.True(StudioPartBodies.KeptOnOwnBody("x", "X", ["X", "Y"]));
-        Assert.False(StudioPartBodies.KeptOnOwnBody("X", "Y", ["Z"]));
-        Assert.False(StudioPartBodies.KeptOnOwnBody("X", "Y", ["X"]));   // the chest moves, the legs go to the made-for body
-        Assert.False(StudioPartBodies.KeptOnOwnBody("X", "X", ["X"]));
-        Assert.False(StudioPartBodies.KeptOnOwnBody("X", "X", []));
+        var notMeasured = StudioPartBodies.KeptOnOwnReason.NotMeasured;
+        // A chest kept on its own body, its legs (claiming none of its skin) onto another: lifted.
+        Assert.Null(Held("_top", [("_dwn", "Y")], NoClaim));
+        // Legs that claim its skin: held, not measured.
+        Assert.Equal(new StudioPartBodies.KeptOnOwnHeld("_dwn", notMeasured), Held("_top", [("_dwn", "Y")], LegsClaim));
+        // Hands moved: never measured.
+        Assert.Equal(new StudioPartBodies.KeptOnOwnHeld("_glv", notMeasured), Held("_top", [("_glv", "Y")], NoClaim));
+        Assert.Equal(new StudioPartBodies.KeptOnOwnHeld("_glv", notMeasured), Held("_top", [("_dwn", "Y"), ("_glv", "Y")], NoClaim));
+        // A legs-primary garment whose chest moves: not in the table.
+        Assert.Equal(new StudioPartBodies.KeptOnOwnHeld("_top", notMeasured), Held("_dwn", [("_top", "Y")], NoClaim));
+        // A part on the main body is not moved.
+        Assert.Null(Held("_top", [("_dwn", "x")], LegsClaim));
+        Assert.Null(Held("_top", [], NoClaim));
+        // Case-insensitive bodies, as everywhere here.
+        Assert.Null(Held("_top", [("_dwn", "Y")], NoClaim, source: "x", main: "X"));
     }
 
     [Fact]
+    [Trait("Plan", "AC-keep-own-body-1")]
+    [Trait("Plan", "EDGE-keep-own-body-12")]
+    public void Unticked_skin_holds_a_moved_part_with_its_own_reason_after_the_unmeasured_ones()
+    {
+        Assert.Equal(new StudioPartBodies.KeptOnOwnHeld("_dwn", StudioPartBodies.KeptOnOwnReason.NeedsNewSkin),
+                     Held("_top", [("_dwn", "Y")], NoClaim, lay: false));
+        // Ticking would not lift an unmeasured part: that reason wins.
+        Assert.Equal(new StudioPartBodies.KeptOnOwnHeld("_glv", StudioPartBodies.KeptOnOwnReason.NotMeasured),
+                     Held("_top", [("_dwn", "Y"), ("_glv", "Y")], NoClaim, lay: false));
+        // Nothing moved: nothing to hold, ticked or not.
+        Assert.Null(Held("_top", [("_dwn", "X")], NoClaim, lay: false));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-keep-own-body-7")]
+    [Trait("Plan", "EDGE-keep-own-body-14")]
+    [Trait("Plan", "EDGE-per-part-target-body-22")]
+    public void A_garment_moved_off_its_own_body_is_never_held_here()
+    {
+        Assert.Null(Held("_top", [("_dwn", "Z")], LegsClaim, lay: false, source: "X", main: "Y"));
+        Assert.Null(Held("_top", [("_glv", "X")], NoClaim, source: "X", main: "Y"));   // the chest moves, the hands go to the made-for body
+        Assert.Null(Held("_top", [("_dwn", "Y")], NoClaim, source: null, main: "Y"));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-keep-own-body-11")]
+    public void Lifts_needs_the_table_and_no_claim_while_spans_are_unmeasured()
+    {
+        Assert.True(StudioPartBodies.Lifts("_top", "_dwn", claimsSkin: false));
+        Assert.False(StudioPartBodies.Lifts("_top", "_dwn", claimsSkin: true));
+        Assert.False(StudioPartBodies.Lifts("_dwn", "_top", claimsSkin: false));
+        Assert.False(StudioPartBodies.Lifts("_top", "_glv", claimsSkin: false));
+        Assert.False(StudioPartBodies.Lifts("_top", "_sho", claimsSkin: false));
+        Assert.Equal([("_top", "_dwn", false)], StudioPartBodies.KeptOnOwnLifted);
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-keep-own-body-1")]
+    public void KeptOnOwnBody_is_whether_a_part_is_held()
+    {
+        foreach (var (garment, parts, claims, lay) in new (string, (string, string?)[], IReadOnlySet<string>, bool)[]
+                 {
+                     ("_top", [("_dwn", "Y")], NoClaim, true), ("_top", [("_dwn", "Y")], LegsClaim, true),
+                     ("_top", [("_dwn", "Y")], NoClaim, false), ("_top", [("_glv", "Y")], NoClaim, true), ("_top", [], NoClaim, false),
+                 })
+            Assert.Equal(StudioPartBodies.HeldPart("X", "X", garment, parts, claims, lay) != null,
+                         StudioPartBodies.KeptOnOwnBody("X", "X", garment, parts, claims, lay));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-keep-own-body-16")]
     [Trait("Plan", "EDGE-per-part-target-body-12")]
     public void Kept_on_own_body_counts_only_parts_taking_part()
     {
@@ -153,9 +227,25 @@ public class StudioPartBodiesTests
         var stored = Bodies(("_dwn", "Y"));
         var taking = StudioPartBodies.TakingPart(["_top"], stored, offered: true, _ => true);
         string? DirOf(string s) => stored.GetValueOrDefault(s) ?? "X";
-        Assert.False(StudioPartBodies.KeptOnOwnBody("X", "X", taking.Where(s => s != "_top").Select(DirOf)));
+        Assert.Null(Held("_top", [.. taking.Where(s => s != "_top").Select(s => (s, DirOf(s)))], LegsClaim));
         var both = StudioPartBodies.TakingPart(["_top", "_dwn"], stored, offered: true, _ => true);
-        Assert.True(StudioPartBodies.KeptOnOwnBody("X", "X", both.Where(s => s != "_top").Select(DirOf)));
+        Assert.NotNull(Held("_top", [.. both.Where(s => s != "_top").Select(s => (s, DirOf(s)))], LegsClaim));
+        // The lifted case goes between bodies; under a picked race part bodies are set aside altogether.
+        Assert.True(StudioPartBodies.Across("X", "X", ["Y"], explicitRace: false));
+        Assert.False(StudioPartBodies.Offered(Whole, explicitRace: true));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-keep-own-body-9")]
+    [Trait("Plan", "EDGE-keep-own-body-15")]
+    public void ExtrasDroppedNote_names_count_body_and_parts()
+    {
+        Assert.Null(StudioPartBodies.ExtrasDroppedNote(0, "YAB+", ["_dwn"]));
+        string note = StudioPartBodies.ExtrasDroppedNote(3, "YAB+", ["_dwn", "_glv"])!;
+        Assert.Contains("3", note);
+        Assert.Contains("YAB+", note);
+        Assert.Contains("_dwn", note);
+        Assert.Contains("_glv", note);
     }
 
     // ── the Rue line ────────────────────────────────────────────────────────
@@ -178,7 +268,7 @@ public class StudioPartBodiesTests
     {
         // Rue main, Bibo+ legs, made for another body: offered, and not held — only warned of.
         Assert.True(StudioPartBodies.Offered(Whole, explicitRace: false));
-        Assert.False(StudioPartBodies.KeptOnOwnBody(Yab.Dir, Rue.Dir, [Bibo.Dir]));
+        Assert.Null(StudioPartBodies.HeldPart(Yab.Dir, Rue.Dir, "_top", [("_dwn", Bibo.Dir)], NoClaim, layOnBody: true));
     }
 
     // ── a part whose body has none of it ────────────────────────────────────
