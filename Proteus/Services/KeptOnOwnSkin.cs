@@ -6,22 +6,91 @@ using System.Numerics;
 namespace Proteus.Services;
 
 /// <summary>
-/// Which parts of a garment its own skin reaches, judged on the bodies it was made for: the skin gate for a garment
-/// kept on the body it was made on while another part goes onto another body (see <see cref="StudioPartBodies.Lifts"/>).
+/// Whether a garment kept on the body it was made on can send another part onto another body: the skin gate the
+/// Studio's Body size tool asks through <see cref="Claim"/> (see <see cref="StudioPartBodies.Lifts"/>).
 /// <para/>
-/// That refit was measured only where the moved part claims none of the garment's skin — a sweater dress whose skin is
-/// all its chest's. A garment whose skin really runs down the legs (a full-body dress, a swimsuit's thighs) would have
-/// the legs claim some, and that has not been measured; such a garment stays as it was.
+/// That refit was measured only where the moved part takes none of the garment's skin: a sweater dress whose skin is
+/// all its chest's, measured against refitting onto one body. A garment with skin down its legs is held, by either of
+/// two rules:
+/// <list type="bullet">
+/// <item>the rebuild's own span rule, word for word (<see cref="SpannedSlots"/>), judged on the garment as authored on
+/// the bodies it was made for;</item>
+/// <item>any skin triangle below the made-for chest's waist line (<see cref="SkinBelowWaist"/>), whatever the span rule
+/// says.</item>
+/// </list>
+/// The second is there because the first alone is not enough: Black Ivy's skin lies on neither made-for file, the span
+/// rule gives its legs none, and its kept-on-own refit keeps and poses that skin with folds in the legs (measured
+/// 2026-12-19). Skin in the band around the waist line is not counted: the sweater dress has some there.
 /// <para/>
-/// The rule is the rebuild's own, word for word (<c>BodyRetarget.Rebuild</c>, "Every slot the mesh really spans"): a
-/// slot claims a skin mesh when most of it lies on that slot's body, or when at least <see cref="BodyRetarget.SpanShare"/>
-/// of it lies on that slot's body and on no other. The rebuild judges the laid model on the new bodies; this judges the
-/// garment as authored on the bodies it was made for, as <c>BodyRetarget.SwappedSkinMeshes</c> does. Every skin mesh is
-/// counted, even one the swap would keep whole: a part wrongly said to claim skin is only held, never refitted wrong.
-/// Read only; nothing is written.
+/// Every doubt holds: a file that cannot be read, a garment led by another part than its chest, or any failure. A part
+/// wrongly held is only held, never refitted wrong. Read only; nothing is written.
 /// </summary>
 internal static class KeptOnOwnSkin
 {
+    /// <summary>The half-height of the band around the made-for chest's waist line whose skin is not counted.</summary>
+    internal const float WaistBand = 0.06f;
+
+    /// <summary>The fewest skin triangles below the waist line that hold a garment.</summary>
+    internal const int LegsSkinFloor = 1;
+
+    /// <summary>A part's skin claim: whether it takes some of the garment's skin, or why that could not be told.</summary>
+    internal readonly record struct ClaimAnswer(bool Claims, string? Error);
+
+    /// <summary>
+    /// Whether <paramref name="partSlot"/>, moved onto another body while the garment's own <paramref name="primarySlot"/>
+    /// stays on the body it was made on, takes some of the garment's skin. Each file is the whole .mdl: the garment, and
+    /// the bodies its own part and the moved part were made for. Fails closed: an error is held, never lifted.
+    /// </summary>
+    internal static ClaimAnswer Claim(byte[]? garment, string primarySlot, byte[]? leadFile, string partSlot, byte[]? partFile)
+    {
+        try
+        {
+            if (partSlot == primarySlot) return new ClaimAnswer(false, $"the {partSlot} is the garment's own part");
+            var g = Readable(garment, "the garment", out string? why);
+            if (g == null) return new ClaimAnswer(false, why);
+            var lead = Readable(leadFile, $"the body its {primarySlot} was made for", out why);
+            if (lead == null) return new ClaimAnswer(false, why);
+            var part = Readable(partFile, $"the body its {partSlot} was made for", out why);
+            if (part == null) return new ClaimAnswer(false, why);
+            // Only a chest-led garment was measured.
+            if (primarySlot != "_top") return new ClaimAnswer(true, null);
+            return new ClaimAnswer(SkinBelowWaist(g, lead) >= LegsSkinFloor
+                                   || SpannedSlots(g, [(primarySlot, lead), (partSlot, part)]).Contains(partSlot), null);
+        }
+        catch (Exception e)
+        {
+            return new ClaimAnswer(false, e.Message);
+        }
+    }
+
+    private static ModelParts? Readable(byte[]? bytes, string what, out string? why)
+    {
+        why = null;
+        var m = bytes == null || bytes.Length == 0 ? null : ModelPartReader.Read(bytes);
+        if (m == null || m.Positions.Length < 3) why = $"{what} could not be read";
+        return why == null ? m : null;
+    }
+
+    /// <summary>
+    /// The garment's skin triangles whose authored centroid lies below <paramref name="madeForChest"/>'s waist line: its
+    /// lowest point, less <see cref="WaistBand"/>.
+    /// </summary>
+    internal static int SkinBelowWaist(ModelParts garment, ModelParts madeForChest)
+    {
+        float lowest = float.MaxValue;
+        for (int i = 1; i < madeForChest.Positions.Length; i += 3) lowest = MathF.Min(lowest, madeForChest.Positions[i]);
+        float line = lowest - WaistBand;
+        int below = 0;
+        foreach (var part in garment.Parts.Where(p => p.Island < 0 && SecondSkinWriter.IsBodySkinMaterial(p.Material)))
+            for (int i = 0; i + 2 < part.Triangles.Length; i += 3)
+            {
+                float y = (garment.Positions[part.Triangles[i] * 3 + 1] + garment.Positions[part.Triangles[i + 1] * 3 + 1]
+                           + garment.Positions[part.Triangles[i + 2] * 3 + 1]) / 3f;
+                if (y < line) below++;
+            }
+        return below;
+    }
+
     /// <summary>The slots, among <paramref name="sources"/>, that claim some of the garment's skin.</summary>
     /// <param name="sources">Each slot with the body model it was made for (its "made for" file).</param>
     internal static IReadOnlySet<string> SpannedSlots(ModelParts garment, IReadOnlyList<(string Slot, ModelParts Source)> sources)
