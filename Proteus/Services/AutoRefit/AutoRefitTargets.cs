@@ -136,9 +136,11 @@ internal sealed class AutoRefitTargets
     /// <paramref name="source"/>, takes along, and onto what (see <see cref="TargetFor"/>).
     /// <para/>
     /// A garment staying on the body mod it was made on takes every part it reaches onto that body too — the size
-    /// chosen there, else the one named for the garment's — as a refit of one body always did: the refit between bodies
-    /// cannot keep the garment's own part where it is and send another elsewhere (measured on a dress whose skin runs
-    /// from chest to legs: the legs' skin went missing, or the whole skin was kept and folded). A part across the Rue
+    /// chosen there, else the one named for the garment's — as a refit of one body always did. On this path, keeping the
+    /// garment's own part on its body at another size while another part goes elsewhere flipped a few more chest
+    /// triangles than the same refit within its body (measured on the sweater dress: 12 against 10, 3 against 2; pinned
+    /// by MultiBodyRefitLocalTests' The_automatic_refit_kept_on_its_own_body_at_another_size_falls_short_of_its_own_body).
+    /// The Studio does it, for the shapes measured (see <see cref="StudioPartBodies.Lifts"/>). A part across the Rue
     /// line stays out. Otherwise each part goes onto its own body, and one with nothing to go onto is left out — said
     /// to the player when a body was chosen for it, only logged when none was, as a part of one body always was.
     /// </summary>

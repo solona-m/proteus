@@ -22,6 +22,7 @@ public partial class MultiBodyRefitLocalTests
     [LocalDataFact(Bibo, Rue, Yab, LocalData.UvMaps)]
     [Trait("Plan", "EDGE-keep-own-body-20")]
     [Trait("Plan", "EDGE-keep-own-body-22")]
+    [Trait("Plan", "EDGE-keep-own-body-29")]
     [Trait("Suite", "Diagnostic")]
     public void Kept_on_own_body_fixture_search()
     {
@@ -30,7 +31,7 @@ public partial class MultiBodyRefitLocalTests
         var yab = KeptOnOwnRig.Body.Of(Yab);
         var candidates = new[] { bibo, rue, yab };
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        int read = 0, reaching = 0;
+        int read = 0, reaching = 0, heldByCount = 0, heldBySpan = 0, liftedCount = 0, liftedWithBand = 0;
         var found = new List<(Garment G, int Below, IReadOnlySet<string> Claims, string Model)>();
         foreach (var mod in Directory.EnumerateDirectories(LocalData.Path(LocalData.Mods), "* - by Solona"))
             foreach (var mdl in Directory.EnumerateFiles(mod, "c0201e*_top.mdl", SearchOption.AllDirectories))
@@ -46,14 +47,29 @@ public partial class MultiBodyRefitLocalTests
                 reaching++;
                 var authored = KeptOnOwnRig.Measure("authored", g, null, g.ChestFrom, g.LegsFrom);
                 int below = authored.Regions[MultiBodyMeasure.Legs].CoverSamples;
-                if (below < MultiBodyMeasure.SampleFloor) continue;
+                // Round 9-10: every garment that reaches the legs, as the Studio's gate (KeptOnOwnSkin.Claim) answers it —
+                // its skin below the waist, the span rule's answer and, for one both let through, its skin in the waist
+                // band (an upper bound on what neither rule sees).
                 var sw = Stopwatch.StartNew();
                 var claims = Claims(g);
+                long spanMs = sw.ElapsedMilliseconds;
+                int gateBelow = KeptOnOwnRig.SkinBelowWaist(g);
+                var answer = KeptOnOwnRig.Claim(g);
+                int band = authored.Regions[MultiBodyMeasure.Band].CoverSamples;
+                bool lifted = !answer.Claims && answer.Error == null;
+                if (gateBelow > 0) heldByCount++;
+                else if (claims.Contains("_dwn")) heldBySpan++;
+                if (lifted) { liftedCount++; if (band > 0) liftedWithBand++; }
+                output.WriteLine($"[R9] {name}: skin below the waist {gateBelow}{(gateBelow == below ? "" : $" (measure {below})")}, span [{string.Join(",", claims)}], "
+                                 + (lifted ? $"lifted, band skin {band}" : answer.Error ?? "held"));
+                if (below < MultiBodyMeasure.SampleFloor) continue;
                 output.WriteLine($"[1b] {name}: made on {g.MadeOn.Dir} {Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(g.ChestFrom)))}, "
-                                 + $"{below} skin centroids below the waist; gate claims [{string.Join(",", claims)}] in {sw.ElapsedMilliseconds} ms");
+                                 + $"{below} skin centroids below the waist; gate claims [{string.Join(",", claims)}] in {spanMs} ms");
                 found.Add((g, below, claims, mdl));
             }
         output.WriteLine($"[1b] {read} distinct chest models, {reaching} reach the legs, {found.Count} with >= {MultiBodyMeasure.SampleFloor} skin centroids below the waist");
+        output.WriteLine($"[R9] of {reaching} reaching the legs: {heldByCount} held by skin below the waist, {heldBySpan} more by the span rule, "
+                         + $"{liftedCount} lifted ({liftedWithBand} of them with skin in the waist band)");
 
         // 1b′: the gate against the rebuild's own claim, one other body (Bibo+-made onto YAB+, else onto Bibo+).
         foreach (var (g, below, claims, _) in found.Take(6))
