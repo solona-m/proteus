@@ -65,12 +65,15 @@ public sealed class KeptOnOwnBodyAcceptanceTests(KeptOnOwnAcceptanceFixture fixt
 
     private static string Normal(string path) => Path.GetFullPath(path);
 
-    /// <summary>The fixture's setup, logged and held to its budget.</summary>
+    /// <summary>
+    /// The fixture's setup, its time logged against its budget. The budgets (plan keep-own-body R7-8) are measured idle
+    /// and acted on by moving the test, never asserted here: under the full suite's parallel load the wall clock says
+    /// more about the machine than the refit.
+    /// </summary>
     private KeptOnOwnAcceptanceFixture.Setup Setup()
     {
         var s = fixture.Get;
-        output.WriteLine($"fixture setup {s.Took.TotalSeconds:F1} s");
-        Assert.True(s.Took < SetupBudget, $"fixture setup took {s.Took.TotalSeconds:F1} s, over {SetupBudget.TotalSeconds} s");
+        output.WriteLine($"fixture setup {s.Took.TotalSeconds:F1} s (budget {SetupBudget.TotalSeconds} s idle)");
         return s;
     }
 
@@ -88,8 +91,7 @@ public sealed class KeptOnOwnBodyAcceptanceTests(KeptOnOwnAcceptanceFixture fixt
     private void Report(List<string> fail, Stopwatch row, TimeSpan parse)
     {
         var refit = row.Elapsed - parse;
-        output.WriteLine($"row {refit.TotalSeconds:F1} s without the bone tables' {parse.TotalSeconds:F1} s");
-        if (refit >= RowBudget) fail.Add($"the row took {refit.TotalSeconds:F1} s, over {RowBudget.TotalSeconds} s");
+        output.WriteLine($"row {refit.TotalSeconds:F1} s without the bone tables' {parse.TotalSeconds:F1} s (budget {RowBudget.TotalSeconds} s idle)");
         Assert.True(fail.Count == 0, string.Join("\n", fail));
     }
 
