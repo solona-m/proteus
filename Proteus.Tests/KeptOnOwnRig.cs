@@ -129,16 +129,33 @@ internal static class KeptOnOwnRig
     internal static Garment SweaterDress(Body bibo, IEnumerable<Body> candidates)
     {
         var bytes = File.ReadAllBytes(BodySizeCatalog.ResolveCaseInsensitive(LocalData.Path(Dresses), DressModel));
-        var parts = ModelPartReader.Read(bytes)!;
+        var g = ReadGarment("sweater dress (Bibo+)", bytes, candidates, out string? why);
+        Assert.True(g != null, why);
+        Assert.Equal(bibo.Dir, g!.MadeOn.Dir);
+        return g;
+    }
+
+    /// <summary>
+    /// A chest model read as the watcher reads it: the body and size it was made on (DetectSource over
+    /// <paramref name="candidates"/>) and the legs size it reaches (OtherParts). Null, with <paramref name="why"/>, when it
+    /// does not parse, no candidate is detected, or it does not reach the legs.
+    /// </summary>
+    internal static Garment? ReadGarment(string name, byte[] bytes, IEnumerable<Body> candidates, out string? why)
+    {
+        why = null;
+        var parts = ModelPartReader.Read(bytes);
+        if (parts == null) { why = $"{name}: does not parse"; return null; }
         var bones = new HashSet<string>(SecondSkinWriter.Parse(bytes).BoneNames, StringComparer.Ordinal);
-        var bodies = candidates.Select(b => (b.Dir, b.Catalog)).ToList();
-        var pick = RefitCore.DetectSource(parts, bones, "_top", Race, bodies, null!, _ => true)!;
-        Assert.Equal(bibo.Dir, pick.Dir);
-        var others = AutoRefitWatcher.OtherParts(parts, "_top", Race, pick, bibo.Catalog,
-                                                 (_, options) => BodySizeMatch.Rank(parts, options, bibo.Catalog.PathOf, bones));
-        Assert.True(others.ContainsKey("_dwn"), "the dress must be read as reaching the legs");
-        var legsFrom = bibo.Catalog.For("_dwn", Race).First(o => RefitCore.Normal(o.Rel) == RefitCore.Normal(others["_dwn"]));
-        return new Garment("sweater dress (Bibo+)", bytes, parts, bibo, bibo.PathOf(pick.Option), bibo.PathOf(legsFrom));
+        var list = candidates.ToList();
+        var pick = RefitCore.DetectSource(parts, bones, "_top", Race, list.Select(b => (b.Dir, b.Catalog)).ToList(), null!, _ => true);
+        if (pick == null) { why = $"{name}: no body detected"; return null; }
+        var body = list.First(b => b.Dir == pick.Dir);
+        var others = AutoRefitWatcher.OtherParts(parts, "_top", Race, pick, body.Catalog,
+                                                 (_, options) => BodySizeMatch.Rank(parts, options, body.Catalog.PathOf, bones));
+        if (!others.TryGetValue("_dwn", out var legsRel)) { why = $"{name}: does not reach the legs"; return null; }
+        var legsFrom = body.Catalog.For("_dwn", Race).FirstOrDefault(o => RefitCore.Normal(o.Rel) == RefitCore.Normal(legsRel));
+        if (legsFrom == null) { why = $"{name}: legs {legsRel} not in {body.Dir}'s catalog"; return null; }
+        return new Garment(name, bytes, parts, body, body.PathOf(pick.Option), body.PathOf(legsFrom));
     }
 
     /// <summary>
