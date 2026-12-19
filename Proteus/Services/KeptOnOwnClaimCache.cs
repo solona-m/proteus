@@ -1,0 +1,64 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace Proteus.Services;
+
+/// <summary>
+/// The Studio's skin claims for a garment kept on its own body (<see cref="KeptOnOwnSkin.Claim"/>), keyed by what each
+/// depends on, and worked out off the framework thread. The panel asks every frame which keys it wants; a key it no
+/// longer wants is dropped at once, its task included, so a superseded claim never holds Preview. Only completed tasks
+/// are read, on the framework thread.
+/// </summary>
+internal sealed class KeptOnOwnClaimCache
+{
+    /// <summary>One claim: the garment, and the "made for" files of its own part and of the moved part.</summary>
+    internal readonly record struct ClaimKey(string GarmentKey, string LeadFromRel, string PartFromRel);
+
+    private readonly Dictionary<ClaimKey, KeptOnOwnSkin.ClaimAnswer> answers = new();
+    private readonly Dictionary<ClaimKey, Task<KeptOnOwnSkin.ClaimAnswer>> pending = new();
+
+    /// <summary>
+    /// The keys of <paramref name="wanted"/> with neither an answer nor a task, each once; every key not wanted is
+    /// dropped, a running task's included (its result is never read).
+    /// </summary>
+    internal List<ClaimKey> Need(IEnumerable<ClaimKey> wanted)
+    {
+        var want = wanted.ToHashSet();
+        foreach (var k in answers.Keys.Where(k => !want.Contains(k)).ToList()) answers.Remove(k);
+        foreach (var k in pending.Keys.Where(k => !want.Contains(k)).ToList()) pending.Remove(k);
+        Harvest();
+        return want.Where(k => !answers.ContainsKey(k) && !pending.ContainsKey(k)).ToList();
+    }
+
+    /// <summary>Records the task working out <paramref name="key"/>'s claim.</summary>
+    internal void Start(ClaimKey key, Task<KeptOnOwnSkin.ClaimAnswer> task) => pending[key] = task;
+
+    /// <summary><paramref name="key"/>'s claim, once worked out; a task that failed is an error, which holds.</summary>
+    internal KeptOnOwnSkin.ClaimAnswer? Answer(ClaimKey key)
+    {
+        Harvest();
+        return answers.TryGetValue(key, out var a) ? a : null;
+    }
+
+    /// <summary>Whether a wanted claim is still being worked out.</summary>
+    internal bool AnyPending
+    {
+        get
+        {
+            Harvest();
+            return pending.Count > 0;
+        }
+    }
+
+    private void Harvest()
+    {
+        foreach (var (key, task) in pending.Where(p => p.Value.IsCompleted).ToList())
+        {
+            pending.Remove(key);
+            answers[key] = task.IsCompletedSuccessfully
+                ? task.Result
+                : new KeptOnOwnSkin.ClaimAnswer(false, task.Exception?.GetBaseException().Message ?? "the skin check was cancelled");
+        }
+    }
+}
