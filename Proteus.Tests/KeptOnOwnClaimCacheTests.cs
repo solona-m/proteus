@@ -93,5 +93,37 @@ public class KeptOnOwnClaimCacheTests
         var answer = cache.Answer(A);
         Assert.NotNull(answer);
         Assert.Contains("boom", answer!.Value.Error);
+        Assert.False(answer.Value.Claims);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-keep-own-body-24")]
+    public void A_cancelled_task_is_an_error_answer_which_holds()
+    {
+        var cache = new KeptOnOwnClaimCache();
+        cache.Need([A]);
+        cache.Start(A, Task.FromCanceled<KeptOnOwnSkin.ClaimAnswer>(new System.Threading.CancellationToken(true)));
+        var answer = cache.Answer(A);
+        Assert.NotNull(answer);
+        Assert.NotNull(answer!.Value.Error);
+        Assert.False(answer.Value.Claims);
+        Assert.False(cache.AnyPending);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-keep-own-body-24")]
+    public void A_failure_is_said_once_a_key()
+    {
+        var cache = new KeptOnOwnClaimCache();
+        cache.Need([A, B]);
+        cache.Start(A, Task.FromResult(new KeptOnOwnSkin.ClaimAnswer(false, "unreadable")));
+        cache.Start(B, Task.FromResult(Lifted));
+        Assert.Equal([(A, "unreadable")], cache.NewFailures());
+        Assert.Empty(cache.NewFailures());
+        // Asked again after it was dropped, a fresh failure is said again.
+        cache.Need([]);
+        cache.Need([A]);
+        cache.Start(A, Task.FromResult(new KeptOnOwnSkin.ClaimAnswer(false, "unreadable")));
+        Assert.Single(cache.NewFailures());
     }
 }

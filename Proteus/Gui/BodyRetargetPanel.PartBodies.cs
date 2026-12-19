@@ -156,6 +156,10 @@ internal sealed partial class BodyRetargetPanel
                                          LeadPath: sources.PathOf(leadFrom), PartPath: sources.PathOf(p.From)))
                            .ToList();
         var need = claimCache.Need(wanted.Select(w => w.Key)).ToHashSet();
+        // A failed check holds Preview with its reason; the log keeps it too, once (exports scrub local paths).
+        foreach (var (failed, error) in claimCache.NewFailures())
+            log.Warning("[Proteus] retarget: skin check of {0} made for {1} and {2} failed: {3}", ctx.ModelRel, failed.LeadFromRel,
+                        failed.PartFromRel, error);
         if (need.Count == 0) return;
         byte[] garment = ctx.GarmentBytes;
         string primary = inputs.Primary;

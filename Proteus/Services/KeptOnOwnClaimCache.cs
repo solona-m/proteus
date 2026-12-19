@@ -17,6 +17,7 @@ internal sealed class KeptOnOwnClaimCache
 
     private readonly Dictionary<ClaimKey, KeptOnOwnSkin.ClaimAnswer> answers = new();
     private readonly Dictionary<ClaimKey, Task<KeptOnOwnSkin.ClaimAnswer>> pending = new();
+    private readonly List<(ClaimKey Key, string Error)> failures = [];
 
     /// <summary>
     /// The keys of <paramref name="wanted"/> with neither an answer nor a task, each once; every key not wanted is
@@ -27,6 +28,7 @@ internal sealed class KeptOnOwnClaimCache
         var want = wanted.ToHashSet();
         foreach (var k in answers.Keys.Where(k => !want.Contains(k)).ToList()) answers.Remove(k);
         foreach (var k in pending.Keys.Where(k => !want.Contains(k)).ToList()) pending.Remove(k);
+        failures.RemoveAll(f => !want.Contains(f.Key));
         Harvest();
         return want.Where(k => !answers.ContainsKey(k) && !pending.ContainsKey(k)).ToList();
     }
@@ -51,14 +53,28 @@ internal sealed class KeptOnOwnClaimCache
         }
     }
 
+    /// <summary>
+    /// The checks that failed since last asked, each once, for the log: an error holds Preview until the key is no longer
+    /// wanted, so without this a failure would leave nothing behind but the note.
+    /// </summary>
+    internal List<(ClaimKey Key, string Error)> NewFailures()
+    {
+        Harvest();
+        var said = failures.ToList();
+        failures.Clear();
+        return said;
+    }
+
     private void Harvest()
     {
         foreach (var (key, task) in pending.Where(p => p.Value.IsCompleted).ToList())
         {
             pending.Remove(key);
-            answers[key] = task.IsCompletedSuccessfully
+            var answer = task.IsCompletedSuccessfully
                 ? task.Result
                 : new KeptOnOwnSkin.ClaimAnswer(false, task.Exception?.GetBaseException().Message ?? "the skin check was cancelled");
+            answers[key] = answer;
+            if (answer.Error is { } error) failures.Add((key, error));
         }
     }
 }

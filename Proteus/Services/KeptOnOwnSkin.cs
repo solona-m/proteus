@@ -68,6 +68,8 @@ internal static class KeptOnOwnSkin
         why = null;
         var m = bytes == null || bytes.Length == 0 ? null : ModelPartReader.Read(bytes);
         if (m == null || m.Positions.Length < 3) why = $"{what} could not be read";
+        // A point that is not a number would put the waist line, or a skin triangle, nowhere: never lifted on one.
+        else if (!m.Positions.All(float.IsFinite)) why = $"{what} has a point that is not a number";
         return why == null ? m : null;
     }
 

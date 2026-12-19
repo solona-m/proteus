@@ -81,6 +81,65 @@ public class KeptOnOwnSkinTests
         Assert.True(KeptOnOwnSkin.Claim(garment, "_top", Chest(), "_dwn", Legs()).Claims);
     }
 
+    [Fact]
+    [Trait("Plan", "EDGE-keep-own-body-29")]
+    public void Island_parts_are_not_counted_twice()
+    {
+        // Two separate skin triangles below the line: the reader lists the submesh whole and each island apart.
+        var garment = Read(Model((Skin, [.. Tri(9.5f), .. Tri(8f, 0f, 3f)])));
+        Assert.Contains(garment.Parts, p => p.Island >= 0);
+        Assert.Equal(2, KeptOnOwnSkin.SkinBelowWaist(garment, Read(Chest())));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-keep-own-body-20")]
+    public void Skin_wholly_on_the_chest_body_spans_only_the_chest()
+    {
+        byte[] garment = Model((Skin, [.. Tri(10.5f, 5f), .. Tri(10.98f, 5f)]));
+        Assert.Equal(["_top"], KeptOnOwnSkin.SpannedSlots(Read(garment), [("_top", Read(Chest())), ("_dwn", Read(Legs()))]));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-keep-own-body-20")]
+    [Trait("Plan", "EDGE-keep-own-body-22")]
+    public void A_chest_skin_mesh_with_enough_of_it_only_on_the_legs_spans_the_legs_too()
+    {
+        // One mesh: 9 vertices on the chest body, 3 (25%, over the 5% share) on the legs body alone.
+        byte[] garment = Model((Skin, [.. Tri(10.01f, 5f), .. Tri(10.5f, 5f), .. Tri(10.98f, 5f), .. Tri(5f, 9f)]));
+        var spanned = KeptOnOwnSkin.SpannedSlots(Read(garment), [("_top", Read(Chest())), ("_dwn", Read(Legs()))]);
+        Assert.Equal(new[] { "_dwn", "_top" }, spanned.OrderBy(s => s, System.StringComparer.Ordinal));
+        Assert.True(KeptOnOwnSkin.Claim(garment, "_top", Chest(), "_dwn", Legs()).Claims);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-keep-own-body-20")]
+    public void Seam_vertices_on_both_bodies_span_nothing_more()
+    {
+        // The legs body shares the chest body's triangle at 10.5: the garment's vertices there are on both, none on the legs alone.
+        byte[] chest = Model((Skin, [.. Tri(10.5f, 5f), .. Tri(10.98f, 5f)]));
+        byte[] legs = Model((Skin, [.. Tri(10.5f, 5f), .. Tri(5f, 9f)]));
+        byte[] garment = Model((Skin, [.. Tri(10.98f, 5f), .. Tri(10.5f, 5f)]));
+        Assert.Equal(["_top"], KeptOnOwnSkin.SpannedSlots(Read(garment), [("_top", Read(chest)), ("_dwn", Read(legs))]));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-keep-own-body-20")]
+    public void Cloth_on_the_legs_body_spans_nothing()
+    {
+        byte[] garment = Model((Skin, Tri(10.5f, 5f)), (Cloth, [.. Tri(5f, 9f), .. Tri(8f, 9f)]));
+        Assert.Equal(["_top"], KeptOnOwnSkin.SpannedSlots(Read(garment), [("_top", Read(Chest())), ("_dwn", Read(Legs()))]));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-keep-own-body-24")]
+    public void A_made_for_chest_with_a_non_finite_point_is_an_error()
+    {
+        byte[] chest = Model((Skin, [.. Tri(10.5f, 5f), (0f, float.NaN, 5f), (0.1f, 10f, 5f), (0f, 10.1f, 5f)]));
+        var a = KeptOnOwnSkin.Claim(Model((Skin, Tri(10.5f))), "_top", chest, "_dwn", Legs());
+        Assert.False(a.Claims && a.Error == null);
+        Assert.NotNull(a.Error);
+    }
+
     public static TheoryData<string> Unreadable => new() { "null", "empty", "garbage" };
 
     private static byte[]? Bad(string kind) => kind switch

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Xunit;
@@ -78,6 +79,9 @@ public class KeptOnOwnBodyPanelTests
         string ensure = EnsureSkinClaims;
         string run = ensure[At(ensure, "Task.Run(")..];
         Assert.Contains("KeptOnOwnSkin.Claim(", run);
+        // The made-for files are read inside the task, never on this thread.
+        Assert.Equal(2, Regex.Matches(run, @"File\.ReadAllBytes\(").Count);
+        Assert.DoesNotContain("File.Read", ensure[..At(ensure, "Task.Run(")]);
         Assert.Single(Regex.Matches(ensure, @"KeptOnOwnSkin\.\w+"));
         Assert.DoesNotContain("KeptOnOwnSkin.", PartBodies.Replace(ensure, ""));
         Assert.DoesNotContain("KeptOnOwnSkin.", Panel);
@@ -103,6 +107,8 @@ public class KeptOnOwnBodyPanelTests
         Assert.True(guard < At(ensure, "Task.Run("));
         string refused = ensure[guard..At(ensure, "return;")];
         Assert.Contains("claimCache.Need([])", refused);
+        // That return is the guard's own: the block the guard opens is still open at it.
+        Assert.True(refused.Count(c => c == '{') - refused.Count(c => c == '}') == 1, $"the guard's block closes before its return: {refused}");
         Assert.Single(Regex.Matches(ensure, @"ClaimKey\("));
         Assert.Single(Regex.Matches(ensure, @"Task\.Run\("));
 
@@ -111,7 +117,8 @@ public class KeptOnOwnBodyPanelTests
         Assert.True(whyGuard < At(why, "return KeptOnOwnHold.Pending"));
         Assert.True(whyGuard < At(why, "RetargetRefusedFmt"));
         Assert.True(whyGuard < At(why, "EnsureSkinClaims("));
-        Assert.Contains("return KeptOnOwnHold.None", why[whyGuard..At(why, "EnsureSkinClaims(")]);
+        // Exactly the one condition, so nothing more can let a garment kept on its body skip the checks.
+        Assert.Contains(KeptGuard + ") return KeptOnOwnHold.None;", why);
     }
 
     [Fact]
