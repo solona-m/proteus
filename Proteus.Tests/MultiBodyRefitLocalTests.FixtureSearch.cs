@@ -20,7 +20,8 @@ public partial class MultiBodyRefitLocalTests
     /// that many output skin samples in the legs region on the legs target). Logged, not judged; a disagreement is T7.
     /// </summary>
     [LocalDataFact(Bibo, Rue, Yab, LocalData.UvMaps)]
-    [Trait("Plan", "EDGE-keep-own-body-12")]
+    [Trait("Plan", "EDGE-keep-own-body-20")]
+    [Trait("Plan", "EDGE-keep-own-body-22")]
     [Trait("Suite", "Diagnostic")]
     public void Kept_on_own_body_fixture_search()
     {
