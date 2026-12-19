@@ -72,8 +72,9 @@ public class KeptOnOwnBodyPanelTests
         Assert.Contains("RetargetInputs.EffectiveReplaceSkin(replaceSkin, CrossSexEnd(ctx))", why);
         Assert.Matches(new Regex(@"NeedsNewSkin\s*\?\s*string\.Format\(Strings\.Parts\.RetargetPartBodyNeedsSkinFmt,[^;]*Strings\.Parts\.RetargetReplaceSkin\)"), why);
         Assert.Matches(new Regex(@":\s*string\.Format\(Strings\.Parts\.RetargetPartBodyNotYetFmt,"), why);
-        Assert.Contains("answer.Value.Error is { } error", why);
-        Assert.Contains("string.Format(Strings.Parts.RetargetRefusedFmt, error)", why);
+        // A failed check holds with the localized note; its raw reason (English, maybe a local path) only goes to the log.
+        Assert.Matches(new Regex(@"if \(answer\.Value\.Error != null\)\s*return new KeptOnOwnHold\(false, part\.Slot, string\.Format\(Strings\.Parts\.RetargetPartBodyNotYetFmt,"), why);
+        Assert.DoesNotContain("RetargetRefusedFmt", why);
 
         // The skin checks run in EnsureSkinClaims only, off this thread, and call nothing of KeptOnOwnSkin but Claim.
         string ensure = EnsureSkinClaims;
@@ -111,14 +112,14 @@ public class KeptOnOwnBodyPanelTests
         Assert.True(refused.Count(c => c == '{') - refused.Count(c => c == '}') == 1, $"the guard's block closes before its return: {refused}");
         Assert.Single(Regex.Matches(ensure, @"ClaimKey\("));
         // Keyed by the garment's bytes as the Studio holds them, in both places a key is made.
-        Assert.Equal(2, Regex.Matches(PartBodies, @"ClaimKey\(garmentKey, garmentBytes, ").Count);
+        Assert.Equal(2, Regex.Matches(PartBodies, @"ClaimKey\(garmentKey, garmentBytes, bodyDir, ").Count);
         Assert.Equal(2, Regex.Matches(PartBodies, @"byte\[\] garmentBytes = ctx\.GarmentBytes;").Count);
         Assert.Single(Regex.Matches(ensure, @"Task\.Run\("));
 
         string why = KeptOnOwnWhy;
         int whyGuard = At(why, KeptGuard);
         Assert.True(whyGuard < At(why, "return KeptOnOwnHold.Pending"));
-        Assert.True(whyGuard < At(why, "RetargetRefusedFmt"));
+        Assert.True(whyGuard < At(why, "answer.Value.Error"));
         Assert.True(whyGuard < At(why, "EnsureSkinClaims("));
         // Exactly the one condition, so nothing more can let a garment kept on its body skip the checks.
         Assert.Contains(KeptGuard + ") return KeptOnOwnHold.None;", why);

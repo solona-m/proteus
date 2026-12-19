@@ -15,9 +15,10 @@ internal sealed class KeptOnOwnClaimCache
     /// <summary>
     /// One claim: the garment, and the "made for" files of its own part and of the moved part. <see cref="Garment"/> is the
     /// garment's bytes as the Studio holds them, compared by reference: the Studio reloads them as a new array after any
-    /// edit of the model, so an answer for the garment as it was is never reused for it as it is.
+    /// edit of the model, so an answer for the garment as it was is never reused for it as it is. <see cref="BodyDir"/> is
+    /// the body mod both made-for files are in: two body mods' files of the same name never share an answer.
     /// </summary>
-    internal readonly record struct ClaimKey(string GarmentKey, byte[] Garment, string LeadFromRel, string PartFromRel);
+    internal readonly record struct ClaimKey(string GarmentKey, byte[] Garment, string? BodyDir, string LeadFromRel, string PartFromRel);
 
     private readonly Dictionary<ClaimKey, KeptOnOwnSkin.ClaimAnswer> answers = new();
     private readonly Dictionary<ClaimKey, Task<KeptOnOwnSkin.ClaimAnswer>> pending = new();

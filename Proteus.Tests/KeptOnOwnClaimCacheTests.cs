@@ -9,8 +9,8 @@ namespace Proteus.Tests;
 public class KeptOnOwnClaimCacheTests
 {
     private static readonly byte[] Bytes = [1, 2, 3];
-    private static readonly KeptOnOwnClaimCache.ClaimKey A = new("garment", Bytes, "chest/medium.mdl", "legs/large.mdl");
-    private static readonly KeptOnOwnClaimCache.ClaimKey B = new("garment", Bytes, "chest/yiggle.mdl", "legs/large.mdl");
+    private static readonly KeptOnOwnClaimCache.ClaimKey A = new("garment", Bytes, "YAB+", "chest/medium.mdl", "legs/large.mdl");
+    private static readonly KeptOnOwnClaimCache.ClaimKey B = new("garment", Bytes, "YAB+", "chest/yiggle.mdl", "legs/large.mdl");
     private static readonly KeptOnOwnSkin.ClaimAnswer Lifted = new(false, null);
 
     [Fact]
@@ -111,6 +111,18 @@ public class KeptOnOwnClaimCacheTests
         Assert.Null(cache.Answer(edited));
         Assert.Equal([edited], cache.Need([edited]));
         Assert.Null(cache.Answer(A));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-keep-own-body-24")]
+    public void Another_body_mods_files_of_the_same_name_are_checked_again()
+    {
+        var cache = new KeptOnOwnClaimCache();
+        cache.Need([A]);
+        cache.Start(A, Task.FromResult(Lifted));
+        var other = A with { BodyDir = "Bibo+" };
+        Assert.Null(cache.Answer(other));
+        Assert.Equal([other], cache.Need([other]));
     }
 
     [Fact]

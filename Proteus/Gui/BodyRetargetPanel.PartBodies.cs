@@ -153,7 +153,7 @@ internal sealed partial class BodyRetargetPanel
         string garmentKey = GarmentKey(ctx);
         byte[] garmentBytes = ctx.GarmentBytes;
         var wanted = inputs.Shared.Where(p => !string.Equals(PartTarget(p.Slot).Dir, bodyDir, StringComparison.OrdinalIgnoreCase))
-                           .Select(p => (Key: new KeptOnOwnClaimCache.ClaimKey(garmentKey, garmentBytes, leadFrom.Rel, p.From.Rel), p.Slot,
+                           .Select(p => (Key: new KeptOnOwnClaimCache.ClaimKey(garmentKey, garmentBytes, bodyDir, leadFrom.Rel, p.From.Rel), p.Slot,
                                          LeadPath: sources.PathOf(leadFrom), PartPath: sources.PathOf(p.From)))
                            .ToList();
         var need = claimCache.Need(wanted.Select(w => w.Key)).ToHashSet();
@@ -188,10 +188,12 @@ internal sealed partial class BodyRetargetPanel
             string? dir = PartTarget(part.Slot).Dir;
             parts.Add((part.Slot, dir));
             if (string.Equals(dir, bodyDir, StringComparison.OrdinalIgnoreCase)) continue;
-            var answer = claimCache.Answer(new KeptOnOwnClaimCache.ClaimKey(garmentKey, garmentBytes, leadFrom.Rel, part.From.Rel));
+            var answer = claimCache.Answer(new KeptOnOwnClaimCache.ClaimKey(garmentKey, garmentBytes, bodyDir, leadFrom.Rel, part.From.Rel));
             if (answer == null) return KeptOnOwnHold.Pending;
-            if (answer.Value.Error is { } error)
-                return new KeptOnOwnHold(false, part.Slot, string.Format(Strings.Parts.RetargetRefusedFmt, error));
+            // A failed check holds as not yet measured: its English reason, which may name a local file, goes to the log only.
+            if (answer.Value.Error != null)
+                return new KeptOnOwnHold(false, part.Slot, string.Format(Strings.Parts.RetargetPartBodyNotYetFmt,
+                    SlotName(inputs.GarmentSlot).ToLowerInvariant(), BodyName(bodyDir), SlotName(part.Slot).ToLowerInvariant()));
             if (answer.Value.Claims) claims.Add(part.Slot);
         }
         bool layOnBody = RetargetInputs.EffectiveReplaceSkin(replaceSkin, CrossSexEnd(ctx));
