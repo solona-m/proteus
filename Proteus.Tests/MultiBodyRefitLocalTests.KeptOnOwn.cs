@@ -11,9 +11,6 @@ namespace Proteus.Tests;
 
 public partial class MultiBodyRefitLocalTests
 {
-    private const string Tre = LocalData.TreMod;
-    private const string TreLegs = "Tre Legs (SmallClothes)";
-    private const string YabChest = "Chest - Smallclothes";
 
     /// <summary>
     /// A garment kept on the body it was made for, its legs sent to another (plan keep-own-body, Step 1): measured, not
@@ -146,9 +143,4 @@ public partial class MultiBodyRefitLocalTests
         }
     }
 
-    private static bool SameMesh(string a, string b)
-    {
-        if (BodyRetarget.BuildPair("_top", a, b, "_top", false, null, null, KeptOnOwnRig.Maps.Value, out var pair) != null) return false;
-        return pair.Correspondence.SameMesh;
-    }
 }

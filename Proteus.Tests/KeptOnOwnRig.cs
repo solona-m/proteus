@@ -20,6 +20,13 @@ internal static class KeptOnOwnRig
     internal const string Race = "0201";
     internal const string Dresses = LocalData.Mods + ":I Just Really Like Sweater Dresses, OK - by Solona";
     internal const string DressModel = "size/medium/chara/equipment/e6057/model/c0201e6057_top.mdl";
+    internal const string Bibo = LocalData.Mods + ":Bibo+";
+    internal const string Rue = LocalData.Mods + ":hs-Rue+-2.2.7-y0f";
+    internal const string TandF = LocalData.Mods + ":tight&firmgen2body-nsfw-installer";
+    internal const string Yab = LocalData.Mods + ":hs-Yet Another Body+-4.2.0-tmi";
+    internal const string Tre = LocalData.TreMod;
+    internal const string TreLegs = "Tre Legs (SmallClothes)";
+    internal const string YabChest = "Chest - Smallclothes";
 
     internal static readonly Lazy<UVRemapService> Maps =
         new(() => new UVRemapService(Substitute.For<IPluginLog>(), LocalData.Path(LocalData.UvMaps)));
@@ -181,6 +188,29 @@ internal static class KeptOnOwnRig
     /// <summary>The YAB+ dress read as made on <paramref name="madeOn"/> (the chest file it is refitted from).</summary>
     internal static Garment Reading(byte[] bytes, Body yab, BodyOption madeOn, string legsFrom)
         => new($"YAB+ dress read as {madeOn.Name}", bytes, ModelPartReader.Read(bytes)!, yab, yab.PathOf(madeOn), legsFrom);
+
+    /// <summary>Whether two chest files are the same mesh (one body's sizes, moved point for point).</summary>
+    internal static bool SameMesh(string a, string b)
+    {
+        if (BodyRetarget.BuildPair("_top", a, b, "_top", false, null, null, Maps.Value, out var pair) != null) return false;
+        return pair.Correspondence.SameMesh;
+    }
+
+    /// <summary>
+    /// The sweater dress's other size (plan (O)): the first Bibo+ chest other than the one it was made on that is the same
+    /// mesh as it.
+    /// </summary>
+    internal static BodyOption OtherSize(Body bibo, Garment dress)
+        => bibo.Catalog.For("_top", Race).Where(o => bibo.PathOf(o) != dress.ChestFrom)
+               .First(o => SameMesh(dress.ChestFrom, bibo.PathOf(o)));
+
+    /// <summary>The skin gate as the Studio asks it (<see cref="KeptOnOwnSkin.Claim"/>), on the garment's own made-for files.</summary>
+    internal static KeptOnOwnSkin.ClaimAnswer Claim(Garment g)
+        => KeptOnOwnSkin.Claim(g.Bytes, "_top", File.ReadAllBytes(g.ChestFrom), "_dwn", File.ReadAllBytes(g.LegsFrom));
+
+    /// <summary>The garment's skin triangles below its made-for chest's waist line (<see cref="KeptOnOwnSkin.SkinBelowWaist"/>).</summary>
+    internal static int SkinBelowWaist(Garment g)
+        => KeptOnOwnSkin.SkinBelowWaist(g.Parts, ModelPartReader.Read(File.ReadAllBytes(g.ChestFrom))!);
 
     /// <summary>The skin gate on the garment's own "made for" files (plan D4).</summary>
     internal static IReadOnlySet<string> Claims(Garment g)
