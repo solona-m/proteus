@@ -43,7 +43,17 @@ internal static class MultiBodyMeasure
     internal sealed record Outcome(string What, Region[] Regions, float Stretch, int Unplaced, int Kept, int Posed,
                                    int Removed, int Added, int ExtrasDropped, int Bones, bool Reparses,
                                    Bust ClothBust, Bust SkinBust, IReadOnlyList<string> SkinMaterials,
-                                   IReadOnlyList<string> StrayBones);
+                                   IReadOnlyList<string> StrayBones)
+    {
+        /// <summary>Every bone the output's table names.</summary>
+        public IReadOnlySet<string> Named { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>The bones carrying any vertex weight anywhere in the output: chest, band or legs.</summary>
+        public IReadOnlySet<string> Weighted { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>The bone tables of the bodies this refit went onto (its chest and legs targets).</summary>
+        public IReadOnlySet<string> TargetBones { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+    }
 
     /// <summary>How a model's bust weight is split, over the chest region's vertices of one kind (cloth or skin).</summary>
     internal readonly record struct Bust(float Total, float Mune, float IvMune, float Nitoukin, float Absent)
@@ -179,15 +189,21 @@ internal static class MultiBodyMeasure
         var swap = plan?.Report.Swap ?? default;
         int ownSkin = Skin(garment).Sum(p => p.Triangles.Length / 3);
         IReadOnlyList<string> bones = reparses ? SecondSkinWriter.Parse(model).BoneNames.ToList() : [];
-        var (cloth, skin) = BustOf(model, t);
+        var (cloth, skin, weighted) = BustOf(model, t);
         return new Outcome(what, regions, WaistStretch(garment, final, t.Waist), swap.Unplaced, swap.Kept, swap.Posed,
                            plan == null ? ownSkin : swap.Removed, plan == null ? ownSkin : swap.Added, swap.ExtrasDropped,
                            bones.Count, reparses, cloth, skin,
                            output == null ? [] : Skin(output).Select(p => p.Material).Distinct().ToList(),
-                           bones.Where(b => !t.TargetBones.Contains(b) && IsBodyBone(b)).ToList());
+                           bones.Where(b => !t.TargetBones.Contains(b) && IsBodyBone(b)).ToList())
+        {
+            Named = bones.ToHashSet(StringComparer.Ordinal),
+            Weighted = weighted,
+            TargetBones = t.TargetBones,
+        };
     }
 
-    private static bool IsBodyBone(string bone)
+    /// <summary>A bone of a body's own families (j_mune, iv_*): never a garment's own, whatever tables it is missing from.</summary>
+    internal static bool IsBodyBone(string bone)
         => bone.StartsWith("j_mune", StringComparison.Ordinal) || bone.StartsWith("iv_", StringComparison.Ordinal);
 
     private static bool Inside(BodySurface body, Vector3 p)
@@ -211,11 +227,14 @@ internal static class MultiBodyMeasure
         return stretch;
     }
 
-    /// <summary>The chest region's bust weight on cloth and on skin, by bone family.</summary>
-    private static (Bust Cloth, Bust Skin) BustOf(byte[] model, Targets t)
+    /// <summary>The chest region's bust weight on cloth and on skin, by bone family; and every bone weighted anywhere.</summary>
+    private static (Bust Cloth, Bust Skin, HashSet<string> Weighted) BustOf(byte[] model, Targets t)
     {
+        var weighted = new HashSet<string>(StringComparer.Ordinal);
         var mesh = ModelSkinReader.Read(model, null, null);
-        if (mesh == null) return (default, default);
+        if (mesh == null) return (default, default, weighted);
+        for (int i = 0; i < mesh.BoneWeights.Length; i++)
+            if (mesh.BoneWeights[i] > 0f) weighted.Add(mesh.BoneNames[mesh.BoneIndices[i]]);
         var isSkinVert = new sbyte[mesh.VertexCount];   // 0 unseen, 1 cloth, 2 skin
         for (int tri = 0; tri < mesh.TriangleMaterials.Length; tri++)
         {
@@ -249,7 +268,7 @@ internal static class MultiBodyMeasure
             }
         }
         Bust Of(int k) => new(sums[k, 0], sums[k, 1], sums[k, 2], sums[k, 3], sums[k, 4]);
-        return (Of(1), Of(2));
+        return (Of(1), Of(2), weighted);
     }
 
     internal static string Describe(Outcome o)
@@ -298,6 +317,43 @@ internal static class MultiBodyMeasure
             if (float.IsNaN(got)) { fail.Add($"{c.What}: {region} {kind} has {samples} samples, baseline {want:F3}"); return; }
             Must(got >= want - 0.01f, $"{region} {kind} {got:F3} < {want:F3}");
         }
+    }
+
+    /// <summary>
+    /// The garment's own bones (plan D16a): in its authored table, in none of <paramref name="bodyTables"/> (every body
+    /// table the refit could have drawn from), and of no body-bone family — so <c>j_mune_*</c> is never one.
+    /// </summary>
+    internal static IReadOnlySet<string> OwnBones(IReadOnlySet<string> authored, IEnumerable<IReadOnlySet<string>> bodyTables)
+    {
+        var tables = bodyTables.ToList();
+        return authored.Where(b => !IsBodyBone(b) && !tables.Any(t => t.Contains(b))).ToHashSet(StringComparer.Ordinal);
+    }
+
+    /// <summary>Bones weighted anywhere in <paramref name="o"/> that neither of its targets has and the garment does not own.</summary>
+    internal static IReadOnlyList<string> StrayWeighted(Outcome o, IReadOnlySet<string> ownBones)
+        => o.Weighted.Where(b => !o.TargetBones.Contains(b) && !ownBones.Contains(b)).OrderBy(b => b, StringComparer.Ordinal).ToList();
+
+    /// <summary>Bones <paramref name="o"/>'s table names that neither of its own targets has.</summary>
+    internal static IReadOnlySet<string> NamedOutside(Outcome o)
+        => o.Named.Where(b => !o.TargetBones.Contains(b)).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>
+    /// AC-8 (plan keep-own-body) for a refit onto a chest with the iv_c_mune bust: the chest cloth and the swapped skin each
+    /// carry ≥ 95% of their bust weight on <c>iv_c_mune_*</c>; no bone outside both targets is weighted unless the garment
+    /// owns it (D16a); and every bone it names outside its targets is one a baseline names outside its own (D16b).
+    /// </summary>
+    internal static List<string> JudgeRig(Outcome c, Outcome b1, Outcome b2, IReadOnlySet<string> ownBones)
+    {
+        var fail = new List<string>();
+        if (!(c.ClothBust.IvShare >= 0.95f)) fail.Add($"{c.What}: chest cloth bust [{c.ClothBust}] is not on iv_c_mune");
+        if (!(c.SkinBust.IvShare >= 0.95f)) fail.Add($"{c.What}: skin bust [{c.SkinBust}] is not on iv_c_mune");
+        var stray = StrayWeighted(c, ownBones);
+        if (stray.Count > 0) fail.Add($"{c.What}: weighted outside both bodies: {string.Join(", ", stray)}");
+        var allowed = new HashSet<string>(NamedOutside(b1), StringComparer.Ordinal);
+        allowed.UnionWith(NamedOutside(b2));
+        var extra = NamedOutside(c).Where(b => !allowed.Contains(b)).OrderBy(b => b, StringComparer.Ordinal).ToList();
+        if (extra.Count > 0) fail.Add($"{c.What}: names outside its bodies, unlike either baseline: {string.Join(", ", extra)}");
+        return fail;
     }
 
     private static float Min(float a, float b) => float.IsNaN(a) ? b : float.IsNaN(b) ? a : MathF.Min(a, b);
