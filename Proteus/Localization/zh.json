@@ -4531,8 +4531,12 @@
     "message": "这个部位要转换到的体型模组。长裙的腿部可以转换到与胸部不同的体型。",
     "description": ""
   },
-  "Parts.Retarget.PartBody.KeptOnOwn.Fmt": {
-    "message": "暂时还做不到：{0}留在{1}（这件衣服原适配的体型）上，而{2}要转换到另一个体型。转换无法只把部分部位移出衣服原适配的体型，那个部位的皮肤会丢失或折叠。把{0}也转换到另一个体型模组就可以了。",
+  "Parts.Retarget.PartBody.NotYet.Fmt": {
+    "message": "此装备暂不支持：{0}保留在{1}（制作它的体型）上，而{2}换到另一个体型上。Proteus 目前还无法为此装备这样做，因此预览已暂停。可以尝试把{0}也转换到另一个体型模组。",
+    "description": ""
+  },
+  "Parts.Retarget.PartBody.NeedsSkin.Fmt": {
+    "message": "勾选“{3}”才能转换：{0}保留在{1}（此装备的制作体型）上，而{2}换到另一个体型上，这只能使用新体型的皮肤完成。",
     "description": ""
   },
   "Parts.Retarget.PartBody.RueApart.Fmt": {

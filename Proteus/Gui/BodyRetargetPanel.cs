@@ -554,7 +554,7 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
             {
                 ImGui.TextDisabled(ps.RetargetSlotOptionalTip);
                 bool offered = PartsOffered(ctx);
-                string? keptOnOwn = offered ? KeptOnOwnWhy(ctx) : null;
+                var keptOnOwn = offered ? KeptOnOwnWhy(ctx) : KeptOnOwnHold.None;
                 foreach (string slot in slots.Skip(1))
                 {
                     DrawSlotHeading(ctx, slot);
@@ -563,9 +563,10 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
                     if (offered) DrawSlotBody(ctx, slot);
                     DrawSlotTo(ctx, slot);
                     DrawSetAside(ctx, slot);
-                    if (keptOnOwn != null && partBodies.ContainsKey(slot) && Chosen(ctx).Contains(slot))
+                    // Only under the part that holds Preview, and only once it is known to hold.
+                    if (keptOnOwn is { Why: { } keptWhy, Slot: { } keptSlot } && keptSlot == slot)
                         using (ImRaii.PushColor(ImGuiCol.Text, ProteusStyle.Warn))
-                            ImGui.TextWrapped(keptOnOwn);
+                            ImGui.TextWrapped(keptWhy);
                 }
             }
         }
@@ -1719,9 +1720,12 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
     private void DrawActions(in RetargetContext ctx)
     {
         var ps = Strings.Parts;
+        // A skin check started this frame already counts as busy, so no frame shows a note for an answer still coming.
+        EnsureSkinClaims(ctx);
         bool busy = detectTask != null || planTask != null || saveTask != null || validating.Count > 0
                     || StudioYas.Pending(StudioPartBodies.Active(to, partBodies, PartsOffered(ctx), PartBodyReadable),
-                                         YasLookup, YasBox);
+                                         YasLookup, YasBox)
+                    || claimCache.AnyPending;
 
         // Only the garment's own slot holds the button. An optional slot with one end chosen is not an unfinished
         // state to be nagged about, in either direction: the detector fills the source of every slot it recognises
@@ -1734,10 +1738,10 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
         bool targetHasEnd = inputs.EndSlot != null && Onto?.For(inputs.EndSlot, race).Count > 0;
         // A race picked that the mod has its own model of is refitted all the same: the pick says so, with that model a
         // click away (DrawRacePicker), and a refit saved into the mod takes its place only while it is on.
-        // The garment's own part kept on the body it was made for while another part goes onto another body: the refit
-        // cannot do that yet (see StudioPartBodies.KeptOnOwnBody), so it is held, and said why.
-        string? keptOnOwn = KeptOnOwnWhy(ctx);
-        bool ready = RetargetInputs.Ready(inputs, from, targetHasEnd, refused || keptOnOwn != null);
+        // The garment's own part kept on the body it was made for while another part goes onto another body: held while
+        // its skin is checked, and for a shape not shown to work (see StudioPartBodies.HeldPart), and said why.
+        var hold = KeptOnOwnWhy(ctx);
+        bool ready = RetargetInputs.Ready(inputs, from, targetHasEnd, refused || hold.Checking || hold.Why != null);
 
         if (detectTask != null) ImGui.TextUnformatted(ps.RetargetChecking);
 
@@ -1787,7 +1791,7 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
             string why = inputs.SkinOnly ? string.Format(ps.RetargetNeedFromFmt, SlotName(inputs.EndSlot!))
                        : !from.ContainsKey(primary) ? string.Format(ps.RetargetNeedFromFmt, SlotName(primary))
                        : Targets(primary).Count == 0 ? string.Format(ps.RetargetNeedToFmt, SlotName(primary))
-                       : keptOnOwn ?? ps.RetargetRefusedHold;
+                       : hold.Why ?? ps.RetargetRefusedHold;
             using (ImRaii.PushColor(ImGuiCol.Text, ProteusStyle.Warn))
                 ImGui.TextWrapped(why);
         }
@@ -2182,6 +2186,13 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
         bool acrossBodies = StudioPartBodies.Across(SourceDir, bodyDir, otherBodies.Select(b => b.Dir),
                                                     active?.Explicit == true);
         string? mainDir = bodyDir;
+        // A garment kept on the body it was made for with parts moved onto others: those parts, and that body's name, for
+        // the log line saying which of its extras the whole-garment refit between bodies dropped (none, when not kept).
+        var keptMoved = string.Equals(SourceDir, mainDir, StringComparison.OrdinalIgnoreCase)
+            ? inputs.Shared.Where(s => !string.Equals(PartTarget(s.Slot).Dir, mainDir, StringComparison.OrdinalIgnoreCase))
+                    .Select(s => s.Slot).ToList()
+            : [];
+        string keptBodyName = BodyName(mainDir);
         var (male, targetSex) = PairSexes;
         bool? targetMale = targetSex != male ? targetSex : null;
         // A pick for the other sex: checked before it may be saved (CrossSexRefit.CoverageAllowed).
@@ -2328,6 +2339,9 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
                     // them is that body's own; with none, the one body it always was.
                     var targetPaths = StudioPartBodies.TargetPaths(targetPath, mainDir, otherBodies);
                     plan = RefitCore.MatchSkinToBody(plan, garmentSource, targetPaths, uvRemap, male, log, targetMale);
+                    if (keptMoved.Count > 0
+                        && StudioPartBodies.ExtrasDroppedNote(plan.Report.Swap?.ExtrasDropped ?? 0, keptBodyName, keptMoved) is { } dropped)
+                        log.Information("[Proteus] retarget: {0} {1}: {2}", modelRel, option.Label, dropped);
                     if (crossSex && CrossSexCheck(bytes, plan, landed, option.Label, targets.Count > 1, quality, crossSexFolds)
                             is { } refused)
                         return new PlanResult(key, null, refused);

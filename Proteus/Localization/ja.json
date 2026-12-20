@@ -4531,8 +4531,12 @@
     "message": "このパーツのリフィット先の体型 Mod。ロングドレスの脚は胸とは別の体型にリフィットできます。",
     "description": ""
   },
-  "Parts.Retarget.PartBody.KeptOnOwn.Fmt": {
-    "message": "これはまだできません：{2}を別の体型にリフィットする一方で、{0}はこの衣装が作られた体型（{1}）のままです。衣装が作られた体型から一部のパーツだけを移すことはできず、そのパーツの肌が消えるか折れてしまいます。{0}も別の体型 Modにリフィットすれば可能です。",
+  "Parts.Retarget.PartBody.NotYet.Fmt": {
+    "message": "この装備ではまだ使えません：{0}は作られた体型の{1}のまま、{2}だけが別の体型に移ります。この装備ではProteusがまだ対応していないため、プレビューは保留されます。{0}も別の体型 Modにリフィットしてみてください。",
+    "description": ""
+  },
+  "Parts.Retarget.PartBody.NeedsSkin.Fmt": {
+    "message": "これをリフィットするには「{3}」にチェックを入れてください：{0}はこの装備が作られた体型の{1}のまま、{2}が別の体型に移ります。これは新しい体型の肌を使う場合にのみ行えます。",
     "description": ""
   },
   "Parts.Retarget.PartBody.RueApart.Fmt": {

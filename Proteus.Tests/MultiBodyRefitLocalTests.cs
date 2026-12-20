@@ -12,11 +12,12 @@ namespace Proteus.Tests;
 /// A garment refitted with its parts on different bodies (see <see cref="AutoRefitTargets"/>), against the installed
 /// mods: Solona's sweater dress, made on Bibo+ "Perky - Medium" with its skin from the chest to the legs, its chest sent
 /// to another body — YAB+, or Tight&amp;Firm Gen2, whose skin is in another layout — and its legs kept on Bibo+, through
-/// the refit between bodies as it stands, the engine unchanged; and the one case that refit cannot do. Measured inside
-/// the pass, against the same dress refitted onto one body.
+/// the refit between bodies as it stands, the engine unchanged; and the garment kept on its own body with its legs sent
+/// to another (plan keep-own-body: the diagnosis, the gate and the pins beside it). Measured inside the pass, against the
+/// same dress refitted onto one body.
 /// </summary>
 [Trait("Speed", "Slow")]
-public class MultiBodyRefitLocalTests(ITestOutputHelper output)
+public partial class MultiBodyRefitLocalTests(ITestOutputHelper output)
 {
     private const string Dresses = LocalData.Mods + ":I Just Really Like Sweater Dresses, OK - by Solona";
     private const string Bibo = LocalData.Mods + ":Bibo+";
@@ -76,28 +77,42 @@ public class MultiBodyRefitLocalTests(ITestOutputHelper output)
         return Measure(d, plan, chest, legs, chestTo, final!);
     }
 
-    /// <summary>What a plan came to, with the cloth's stretch in the waist band read off the pass's final positions.</summary>
+    /// <summary>
+    /// What a plan came to, with the cloth's stretch in the waist band read off its final positions: as authored, moved
+    /// by the solve's own edit (<see cref="BodyRetarget.Planned.Edit"/>). The trace's last stage is node DELTAS, not
+    /// positions (BodyRetarget's Stage hands out copies of nodeDelta); before build 1553 this read them as positions, so
+    /// its "stretch" was about the band's longest edge. The rebuilt sets are checked against the solve's output, vertex
+    /// by vertex: what per-stage readings of the trace stand on.
+    /// </summary>
     private static Outcome Measure(Read d, BodyRetarget.Planned plan, BodyRetarget.SlotPair chest, BodyRetarget.SlotPair legs,
-                                   string chestTo, SecondSkinWriter.Vec3[] final)
+                                   string chestTo, SecondSkinWriter.Vec3[] lastStage)
     {
         var sets = BodyRetarget.Sets.From(d.Garment, new HashSet<int>(),
                                           BodyRetarget.PartedSkinMeshes(d.Garment, [chest, legs], "_top", true, null));
+        AssertSetsMatch(d.Garment, sets, lastStage, plan.Edit);
         float waist = ModelPartReader.Read(File.ReadAllBytes(chestTo))!.Positions.Where((_, i) => i % 3 == 1).Min();
-        var p = d.Garment.Positions;
-        float stretch = 0f;
-        foreach (var part in d.Garment.Parts.Where(q => q.Island < 0 && !SecondSkinWriter.IsBodySkinMaterial(q.Material)))
-            for (int t = 0; t + 2 < part.Triangles.Length; t += 3)
-                for (int e = 0; e < 3; e++)
-                {
-                    int a = part.Triangles[t + e], b = part.Triangles[t + (e + 1) % 3];
-                    if (MathF.Abs(p[a * 3 + 1] - waist) > WaistBand || MathF.Abs(p[b * 3 + 1] - waist) > WaistBand) continue;
-                    float before = Distance(p[a * 3], p[a * 3 + 1], p[a * 3 + 2], p[b * 3], p[b * 3 + 1], p[b * 3 + 2]);
-                    var fa = final[sets.NodeOf[a]];
-                    var fb = final[sets.NodeOf[b]];
-                    stretch = MathF.Max(stretch, MathF.Abs(Distance(fa.X, fa.Y, fa.Z, fb.X, fb.Y, fb.Z) - before));
-                }
+        float stretch = MultiBodyMeasure.WaistStretch(d.Garment, MultiBodyMeasure.Final(d.Garment, plan.Edit), waist);
         var swap = plan.Report.Swap ?? default;
         return new Outcome(plan, plan.Report.Folded, swap.Unplaced, swap.Kept, swap.Posed, stretch);
+    }
+
+    /// <summary>
+    /// The rebuilt sets agree with the solve: as many nodes as the trace has, and each vertex's final move the last
+    /// stage's move of its node, bit for bit. Not a proof of the solve's own grouping among nodes that moved alike.
+    /// </summary>
+    internal static void AssertSetsMatch(ModelParts garment, BodyRetarget.Sets sets, SecondSkinWriter.Vec3[] lastStage,
+                                         RetargetEdit edit)
+    {
+        Assert.Equal(sets.NodeCount, lastStage.Length);
+        for (int v = 0; v < garment.Positions.Length / 3; v++)
+        {
+            var e = edit.DeltaAt(v);
+            var n = lastStage[sets.NodeOf[v]];
+            if (BitConverter.SingleToInt32Bits(e.X) != BitConverter.SingleToInt32Bits(n.X)
+                || BitConverter.SingleToInt32Bits(e.Y) != BitConverter.SingleToInt32Bits(n.Y)
+                || BitConverter.SingleToInt32Bits(e.Z) != BitConverter.SingleToInt32Bits(n.Z))
+                Assert.Fail($"vertex {v}: the edit moves it ({e.X}, {e.Y}, {e.Z}), its node {sets.NodeOf[v]} ({n.X}, {n.Y}, {n.Z})");
+        }
     }
 
     /// <summary>
@@ -178,33 +193,6 @@ public class MultiBodyRefitLocalTests(ITestOutputHelper output)
         Assert.True(two.Folded <= one.Folded, $"{two.Folded} folded against {one.Folded} on one body");
         Assert.True(two.Stretch <= MathF.Max(one.Stretch * 1.5f, one.Stretch + 0.002f),
                     $"waist stretched {two.Stretch * 1000f:F2} mm against {one.Stretch * 1000f:F2} on one body");
-    }
-
-    /// <summary>
-    /// Why the watcher keeps a reached part on the garment's own body when the garment stays on the body mod it was
-    /// made on (AutoRefitWatcher, "goes onto that same body too"): the refit between bodies cannot do that one. Measured
-    /// 2026-10-17 on the dress kept on Bibo+ with its legs sent to Rue+: on one body 14 030 skin triangles go in for its
-    /// 7 046; with the chest on its own file, 7 046 — the skin is not swapped as it is on one body — and on another Bibo+
-    /// chest the skin is kept whole, unswapped, with 130 folds. Should the engine learn it, this fails, and the guard can go.
-    /// </summary>
-    [LocalDataFact(Dresses, Bibo, Rue, LocalData.UvMaps)]
-    [Trait("Plan", "EDGE-auto-refit-part-bodies-31")]
-    [Trait("Plan", "AC-per-part-target-body-3")]
-    [Trait("Suite", "Diagnostic")]
-    public void A_dress_kept_on_its_own_body_with_its_legs_sent_elsewhere_is_not_swapped_as_on_one_body()
-    {
-        var d = Setup();
-        string chest = d.From.PathOf(d.Pick.Option), rueLegs = FirstOf(Rue, "_dwn");
-        var one = Refit(d, FirstOf(Rue, "_top"), rueLegs, [FirstOf(Rue, "_top")]);
-        var same = Refit(d, chest, rueLegs, [chest, rueLegs]);
-        string otherChest = d.From.PathOf(d.From.For("_top", Race).First(o => o != d.Pick.Option));
-        var other = Refit(d, otherChest, rueLegs, [otherChest, rueLegs]);
-        Say("one body (Rue)", one);
-        Say("chest kept on its own file, legs to Rue", same);
-        Say("chest on another Bibo+ size, legs to Rue", other);
-
-        Assert.True(same.Plan.Report.Swap!.Value.Added < one.Plan.Report.Swap!.Value.Added, "swapped as on one body");
-        Assert.True(other.Posed > 0 || other.Folded > one.Folded, "the skin was swapped and folds nothing");
     }
 
     [LocalDataFact(Dresses, Bibo, Rue, TandF, LocalData.UvMaps)]

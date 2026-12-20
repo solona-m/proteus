@@ -4531,9 +4531,13 @@
     "message": "The body mod this part is refitted onto. A long dress\u0027s legs can go onto another body than its chest.",
     "description": "Tooltip on a part\u0027s own \"Refit onto body\" dropdown in the Studio\u0027s Body size tool."
   },
-  "Parts.Retarget.PartBody.KeptOnOwn.Fmt": {
-    "message": "This can\u0027t be done yet: the {0} stays on {1}, the body this garment was made for, while the {2} goes onto another body. A refit can\u0027t move only some parts off the body a garment was made for; that part\u0027s skin would be lost or folded. It works when the {0} is refitted onto another body mod too.",
-    "description": "Why Preview is greyed in the Studio\u0027s Body size tool. {0} is the garment\u0027s own part (chest, legs…), lowercase, {1} the body mod it was made for, {2} the other part set to its own body."
+  "Parts.Retarget.PartBody.NotYet.Fmt": {
+    "message": "Not available for this garment yet: the {0} stays on {1}, the body it was made for, while its {2} goes onto another body. Proteus can\u0027t do that yet for this garment, so Preview is held. You can try refitting the {0} onto another body mod as well.",
+    "description": ""
+  },
+  "Parts.Retarget.PartBody.NeedsSkin.Fmt": {
+    "message": "Tick \"{3}\" to refit this: the {0} stays on {1}, the body this garment was made for, while its {2} goes onto another body, and that is only done with the new body\u0027s skin.",
+    "description": ""
   },
   "Parts.Retarget.PartBody.RueApart.Fmt": {
     "message": "{0} is a Rue body and {1} isn\u0027t. Rue\u0027s waist only meets Rue\u0027s, so check the waist in the preview.",

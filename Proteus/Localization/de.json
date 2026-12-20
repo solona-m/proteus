@@ -4531,8 +4531,12 @@
     "message": "Der Körper-Mod, auf den dieser Teil angepasst wird. Die Beine eines langen Kleides können auf einen anderen Körper als seine Brust.",
     "description": ""
   },
-  "Parts.Retarget.PartBody.KeptOnOwn.Fmt": {
-    "message": "Das geht noch nicht: {0} bleibt auf {1}, dem Körper, für den dieses Kleidungsstück gemacht wurde, während {2} auf einen anderen Körper kommt. Eine Anpassung kann nicht nur einige Teile vom ursprünglichen Körper wegbewegen; die Haut dieses Teils ginge verloren oder würde gefaltet. Es klappt, wenn {0} ebenfalls auf einen anderen Körper-Mod angepasst wird.",
+  "Parts.Retarget.PartBody.NotYet.Fmt": {
+    "message": "Für dieses Kleidungsstück noch nicht verfügbar: {0} bleibt auf {1}, dem Körper, für den es gemacht wurde, während {2} auf einen anderen Körper kommt. Das kann Proteus bei diesem Kleidungsstück noch nicht, daher ist die Vorschau gesperrt. Du kannst versuchen, {0} ebenfalls auf einen anderen Körper-Mod anzupassen.",
+    "description": ""
+  },
+  "Parts.Retarget.PartBody.NeedsSkin.Fmt": {
+    "message": "Hake \"{3}\" an, um das anzupassen: {0} bleibt auf {1}, dem Körper, für den dieses Kleidungsstück gemacht wurde, während {2} auf einen anderen Körper kommt, und das geht nur mit der Haut des neuen Körpers.",
     "description": ""
   },
   "Parts.Retarget.PartBody.RueApart.Fmt": {

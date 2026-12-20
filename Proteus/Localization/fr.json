@@ -4531,8 +4531,12 @@
     "message": "Le mod de corps sur lequel cette partie est ajustée. Les jambes d\u0027une robe longue peuvent aller sur un autre corps que sa poitrine.",
     "description": ""
   },
-  "Parts.Retarget.PartBody.KeptOnOwn.Fmt": {
-    "message": "Ce n\u0027est pas encore possible : {0} reste sur {1}, le corps pour lequel ce vêtement a été fait, tandis que {2} va sur un autre corps. Un ajustement ne peut pas déplacer seulement certaines parties hors du corps d\u0027origine du vêtement ; la peau de cette partie serait perdue ou pliée. Cela fonctionne si {0} est aussi ajusté sur un autre mod de corps.",
+  "Parts.Retarget.PartBody.NotYet.Fmt": {
+    "message": "Pas encore disponible pour ce vêtement : {0} reste sur {1}, le corps pour lequel il a été fait, tandis que {2} va sur un autre corps. Proteus ne sait pas encore le faire pour ce vêtement, donc l\u0027aperçu est bloqué. Vous pouvez essayer d\u0027ajuster aussi {0} sur un autre mod de corps.",
+    "description": ""
+  },
+  "Parts.Retarget.PartBody.NeedsSkin.Fmt": {
+    "message": "Cochez « {3} » pour ajuster ceci : {0} reste sur {1}, le corps pour lequel ce vêtement a été fait, tandis que {2} va sur un autre corps, et cela ne se fait qu\u0027avec la peau du nouveau corps.",
     "description": ""
   },
   "Parts.Retarget.PartBody.RueApart.Fmt": {
