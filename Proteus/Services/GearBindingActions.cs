@@ -16,14 +16,14 @@ public static class GearBindingActions
 
     /// <summary>
     /// Update: save the ticked mods' current state into the binding, only while on and worn. A ticked mod that can't be
-    /// captured now (not installed) keeps its old record.
+    /// captured now (not installed) keeps its old record. The piece is worn, so its mods go off with it, as after Bind.
     /// </summary>
     public static bool Update(GearBindingEngine engine, bool featureOn, bool worn, GearKey key,
         Func<string, ProteusModBinding?> capture, DateTime nowUtc)
     {
         if (GearBindingPlanner.Gate(featureOn, worn) != RowGate.Allowed) return false;
         if (engine.Store.Find(key) is not { } old) return false;
-        return engine.Recapture(key, Recaptured(old, capture, nowUtc));
+        return engine.Recapture(key, Recaptured(old, capture, nowUtc), worn);
     }
 
     /// <summary>The same binding with each ticked mod captured again.</summary>

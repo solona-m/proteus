@@ -54,9 +54,11 @@ public readonly record struct ModSettingState(
 /// <param name="TurnsOff">The state before the piece went on is unknown (it was already worn when it was bound, at load or
 /// when gear bindings came on), so the mod counts as brought by it: the last claimant leaving switches it off, and
 /// <paramref name="Original"/> is never written back.</param>
+/// <param name="HandSet">Never written by gear bindings, and not as the piece's binding holds it: the settings are the
+/// player's own, so a departure treats them as changed.</param>
 public readonly record struct LedgerEntry(
     ModSettingState Original, ModSettingState Written, IReadOnlySet<string> WrittenGroups,
-    GearKey Owner, ClaimKind Kind, Guid Collection, bool TurnsOff = false);
+    GearKey Owner, ClaimKind Kind, Guid Collection, bool TurnsOff = false, bool HandSet = false);
 
 /// <summary>A bound piece that is worn and in effect.</summary>
 public sealed class GearApplication
@@ -286,17 +288,22 @@ public static class GearBindingPlanner
         && app.Binding.Mods.Any(m => m.Enabled && string.Equals(m.ModDirectory, mod, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// The entry under a new owner and claim. <see cref="LedgerEntry.TurnsOff"/> ends when the same piece stops ticking the
-    /// mod and only switches it off with the others: the piece no longer brings it, so removal puts back what it was at
-    /// that moment (<paramref name="live"/>).
+    /// The entry under a new owner and claim. <see cref="LedgerEntry.TurnsOff"/> ends when the piece that brought the mod is
+    /// still worn but no longer brings it, and neither does the new owner (it only switches the mod off): nothing worn
+    /// brings it any more, so removal puts back what it was at that moment (<paramref name="live"/>).
     /// </summary>
-    public static LedgerEntry MoveTo(LedgerEntry entry, GearKey newOwner, ClaimKind newKind, ModSettingState live)
+    public static LedgerEntry MoveTo(
+        LedgerEntry entry, GearApplication to, string mod, ModSettingState live, IEnumerable<GearApplication> active)
     {
-        var moved = entry with { Owner = newOwner, Kind = newKind };
-        return entry.TurnsOff && newKind == ClaimKind.Implicit && newOwner == entry.Owner
-            ? moved with { TurnsOff = false, Original = live }
-            : moved;
+        var moved = entry with { Owner = to.Key, Kind = to.Claims[mod] };
+        bool dropped = active.FirstOrDefault(a => a.Key == entry.Owner) is { } owner && !BringsOn(owner, mod) && !BringsOn(to, mod);
+        return entry.TurnsOff && dropped ? moved with { TurnsOff = false, HandSet = false, Original = live } : moved;
     }
+
+    /// <summary>The mod is set as the binding captured it; a captured group the mod no longer has is ignored.</summary>
+    public static bool AsCaptured(ProteusModBinding captured, ModSettingState live)
+        => captured.Enabled == live.Enabled && captured.Priority == live.Priority
+        && captured.Options.All(kv => !TryGetGroup(live.Options, kv.Key, out var sel) || SameSelection(kv.Value, sel));
 
     // ── The value a write leaves ───────────────────────────────────────────────
 
@@ -349,8 +356,9 @@ public static class GearBindingPlanner
 
     /// <summary>
     /// What an orphaned entry's departure does (D29). Another collection is skipped. A mod the piece brought on goes off
-    /// with it, even when the player changed it meanwhile, unless another worn piece claims it. A mod that was on before
-    /// goes back to how it was, or is left when the player changed it.
+    /// with it, even when the player changed it meanwhile, unless another worn piece brings it too; the player's own options
+    /// and priority are never written over. A mod that was on before goes back to how it was, or is left when the player
+    /// changed it.
     /// </summary>
     /// <param name="ownerLeft">The piece came off; false when it is still worn but no longer ticks the mod.</param>
     public static ReleaseStep PlanRelease(
@@ -359,15 +367,18 @@ public static class GearBindingPlanner
         if (entry.Collection != currentColl) return new(ReleaseKind.SkipCollection);
         if (live is not { } l) return new(ReleaseKind.LeaveChanged);
 
-        if (!SameState(entry, l))
+        bool changed = !SameState(entry, l);
+        if (changed || entry.HandSet)
         {
             bool broughtOn = entry.Kind == ClaimKind.Explicit && entry.Written.Enabled
                           && (entry.TurnsOff || !entry.Original.Enabled);
             if (!broughtOn || !l.Enabled) return new(ReleaseKind.LeaveChanged);
             if (successor != null && successor.Key != entry.Owner && BringsOn(successor, mod))
                 return new(ReleaseKind.KeepForSuccessor, successor);
-            if (!ownerLeft) return new(ReleaseKind.LeaveChanged);
-            return successor != null ? new(ReleaseKind.HandTo, successor) : new(ReleaseKind.TurnOff);
+            // Any other claimant wants it off too, but handing it over would write that piece's options now, or an earlier
+            // owner's original later: only switch it off, and end the record.
+            if (ownerLeft) return new(ReleaseKind.TurnOff);
+            if (changed) return new(ReleaseKind.LeaveChanged);
         }
 
         if (successor != null) return new(ReleaseKind.HandTo, successor);

@@ -301,9 +301,17 @@ public class GearBindingPlannerTests
             Assert.Equal(ReleaseKind.LeaveChanged, Kind(brought, changed, null, left: false));
             Assert.Equal(ReleaseKind.KeepForSuccessor, Kind(brought, changed, succ));
             Assert.Equal(ReleaseKind.KeepForSuccessor, Kind(brought, changed, succ, left: false));
-            Assert.Equal(ReleaseKind.HandTo, Kind(brought, changed, offs));
+            Assert.Equal(ReleaseKind.TurnOff, Kind(brought, changed, offs));   // never written over
+            Assert.Equal(ReleaseKind.LeaveChanged, Kind(brought, changed, offs, left: false));
             Assert.Equal(ReleaseKind.LeaveChanged, Kind(brought, changed with { Enabled = false }, succ));
         }
+        // Never written, and not as the binding holds it: the player's own.
+        var handSet = unknown with { HandSet = true };
+        Assert.Equal(ReleaseKind.KeepForSuccessor, Kind(handSet, w, succ));
+        Assert.Equal(ReleaseKind.TurnOff, Kind(handSet, w, offs));
+        Assert.Equal(ReleaseKind.TurnOff, Kind(handSet, w, null));
+        Assert.Equal(ReleaseKind.LeaveOn, Kind(handSet, w, null, left: false));
+        Assert.Equal(ReleaseKind.HandTo, Kind(handSet, w, offs, left: false));
         Assert.Equal(ReleaseKind.LeaveChanged, Kind(e with { Original = w }, changed, succ));   // on before
         Assert.Equal(ReleaseKind.LeaveChanged, Kind(e with { Kind = ClaimKind.Implicit }, changed, succ));
         Assert.Equal(ReleaseKind.LeaveChanged, Kind(e with { Written = off }, changed, succ));

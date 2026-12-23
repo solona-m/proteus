@@ -133,6 +133,37 @@ public class GearBindingAutoOffTests
         Assert.Empty(t.R.Engine.Ledger);
     }
 
+    /// <summary>The other worn piece only wants the mod off ("switch off the others", or ticked while it was off): the
+    /// player's options and priority survive both removals.</summary>
+    [Theory]
+    [InlineData("off", true)]
+    [InlineData("off", false)]
+    [InlineData("inherited", true)]
+    [InlineData("inherited", false)]
+    [InlineData("unknown", true)]
+    [InlineData("unknown", false)]
+    [Trait("Plan", "AC-gear-auto-off-3")]
+    public void Change_survives_beside_a_piece_that_wants_the_mod_off(string before, bool switchOffOthers)
+    {
+        var t = before == "unknown" ? BoundWhileWorn() : new TickRig();
+        if (before == "off") t.R.Port.Set("M", false, 1, ("G1", ["a"]), ("G2", ["x"]));
+        if (switchOffOthers) t.R.Bind(Boots, switchOffOthers: true);
+        else t.R.Bind(Boots, Mod("M", false, 7, ("G1", ["a"])));
+        Wear(t, Boots);
+        if (before != "unknown") Wear(t, Shorts);
+        else if (!switchOffOthers) t.R.Apply(Shorts);   // the latest tick wins
+        Assert.Equal((Shorts, true), (t.R.Engine.Ledger["M"].Owner, t.R.M().Enabled));
+        t.R.PlayerSets("M", s => { s.Priority = 42; s.Options["G1"] = ["c"]; });
+
+        foreach (var k in new[] { Shorts, Boots })
+        {
+            TakeOff(t, k);
+            Assert.Equal((false, 42), (t.R.M().Enabled, t.R.M().Priority));
+            Assert.Equal(["c"], Opt(t.R.M(), "G1"));
+        }
+        Assert.Empty(t.R.Engine.Ledger);
+    }
+
     // ── On before the piece went on ────────────────────────────────────────────
 
     [Fact]
@@ -206,6 +237,26 @@ public class GearBindingAutoOffTests
         }
     }
 
+    /// <summary>Both worn at load: settings the piece's binding doesn't hold are the player's own and stay through the
+    /// hand-over; ones it does hold give way to the other piece's look.</summary>
+    [Theory]
+    [InlineData(42, 42)]
+    [InlineData(5, 7)]
+    [Trait("Plan", "AC-gear-auto-off-5")]
+    public void Hand_over_after_load_keeps_only_hand_set_settings(int live, int afterHandOver)
+    {
+        var t = new TickRig(settled: false);
+        MOn(t.R, "b", live);
+        t.R.Bind(Boots, Lace("c", 7));
+        t.Host.Wear(Shorts, Boots);
+        t.Settle();
+        Assert.Equal(Shorts, t.R.Engine.Ledger["M"].Owner);   // the top slot of a batch
+        TakeOff(t, Shorts);
+        Assert.Equal((true, afterHandOver), (t.R.M().Enabled, t.R.M().Priority));
+        TakeOff(t, Boots);
+        Assert.Equal((false, afterHandOver), (t.R.M().Enabled, t.R.M().Priority));
+    }
+
     [Fact]
     [Trait("Plan", "EDGE-gear-auto-off-2")]
     public void Second_piece_after_load_ends_off_both_orders()
@@ -237,6 +288,78 @@ public class GearBindingAutoOffTests
             Assert.False(t.R.M().Enabled);
             Assert.Empty(t.R.Engine.Ledger);
         }
+    }
+
+    /// <summary>Unticked from the piece that brought it while another worn piece switches the others off: nothing worn
+    /// brings it any more, so it comes back when that piece comes off.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Plan", "EDGE-gear-auto-off-20")]
+    public void Unticked_beside_a_switch_off_others_piece_comes_back(bool shortsSwitchOffToo)
+    {
+        var t = BoundWhileWorn();
+        var before = t.R.M();
+        t.R.Bind(Boots, switchOffOthers: true);
+        Wear(t, Boots);
+        BindNow(t, New(Shorts, shortsSwitchOffToo));
+        Assert.False(t.R.M().Enabled);
+        TakeOff(t, Boots);
+        TakeOff(t, Shorts);
+        Assert.True(ModSettingState.Equivalent(before, t.R.M()));
+        Assert.Empty(t.R.Engine.Ledger);
+    }
+
+    /// <summary>A piece bound to the mod while it was off covers the one that brings it; the mod still ends off.</summary>
+    [Fact]
+    [Trait("Plan", "EDGE-gear-auto-off-1")]
+    public void Captured_off_piece_over_a_tracked_one_keeps_turns_off()
+    {
+        foreach (var order in Orders(Shorts, Boots))
+        {
+            var t = BoundWhileWorn();
+            t.R.Bind(Boots, Mod("M", false, 7));
+            Wear(t, Boots);
+            Assert.False(t.R.M().Enabled);
+            Assert.True(t.R.Engine.Ledger["M"].TurnsOff);
+            foreach (var k in order) TakeOff(t, k);
+            Assert.False(t.R.M().Enabled);
+        }
+    }
+
+    /// <summary>A bound design took over while the piece stayed worn: the row's Apply and Update count as Bind does.</summary>
+    [Theory]
+    [InlineData("apply")]
+    [InlineData("update")]
+    [InlineData("replace")]
+    [Trait("Plan", "AC-gear-auto-off-1")]
+    public void Row_buttons_after_a_takeover_make_the_mod_go_off_with_the_piece(string button)
+    {
+        var t = BoundWhileWorn();
+        t.Tick.OnTakeover(t.Now);
+        t.Settle();
+        Assert.Empty(t.R.Engine.Active);
+        bool worn = t.Tick.IsWorn(Shorts);
+        if (button == "apply") Assert.True(GearBindingActions.ApplyNow(t.R.Engine, true, worn, Shorts));
+        else if (button == "update") Assert.True(GearBindingActions.Update(t.R.Engine, true, worn, Shorts, _ => Lace(), DateTime.UtcNow));
+        else BindNow(t, New(Shorts, false, Lace()));
+        Assert.True(t.R.M().Enabled);
+        TakeOff(t, Shorts);
+        Assert.False(t.R.M().Enabled);
+    }
+
+    /// <summary>Update after the collection changed starts a new record there: the mod goes off in the new one only.</summary>
+    [Fact]
+    [Trait("Plan", "EDGE-gear-auto-off-11")]
+    public void Update_in_another_collection_records_the_mod_there()
+    {
+        var t = BoundWhileWorn();
+        t.R.Port.Coll = Guid.NewGuid();
+        Assert.True(GearBindingActions.Update(t.R.Engine, true, true, Shorts, _ => Lace(), DateTime.UtcNow));
+        Assert.Equal(t.R.Port.Coll, t.R.Engine.Ledger["M"].Collection);
+        TakeOff(t, Shorts);
+        Assert.True(HasStep(t, "switched-off"));
+        Assert.False(t.R.M().Enabled);
     }
 
     [Fact]
@@ -744,6 +867,28 @@ public class GearBindingAutoOffTests
         Assert.Contains("M", t.R.Engine.ActiveFor(Shorts)!.HeldBack);
         Assert.False(t.R.Bag.Governs("M"));
         t.R.Engine.ApplyNow(Shorts);
+        Assert.Empty(t.R.Engine.ActiveFor(Shorts)!.HeldBack);
+        Assert.True(t.R.Bag.Governs("M"));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-gear-auto-off-24")]
+    public void Refused_hand_over_keeps_colours_held_back()
+    {
+        var t = BoundWhileWorn();                         // the shorts hold M's colours back
+        t.R.Bind(Boots, Lace("c", 7));
+        Wear(t, Boots);
+        t.R.Port.FakeObserver = new FakeGearObserver { Recording = true };
+        t.R.Port.FakeObserver.Refuse["M"] = "record-failed";
+        TakeOff(t, Boots);
+        Assert.True(HasStep(t, "hand-over-refused"));
+        Assert.Contains("M", t.R.Engine.ActiveFor(Shorts)!.HeldBack);
+        Assert.False(t.R.Bag.Governs("M"));
+
+        t.R.Port.FakeObserver = null;
+        Wear(t, Boots);
+        TakeOff(t, Boots);
+        Assert.True(HasStep(t, "handed-over"));
         Assert.Empty(t.R.Engine.ActiveFor(Shorts)!.HeldBack);
         Assert.True(t.R.Bag.Governs("M"));
     }
