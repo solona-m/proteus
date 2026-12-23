@@ -146,7 +146,8 @@ public class GearBindingAutoOffTests
     public void Change_survives_beside_a_piece_that_wants_the_mod_off(string before, bool switchOffOthers)
     {
         var t = before == "unknown" ? BoundWhileWorn() : new TickRig();
-        if (before == "off") t.R.Port.Set("M", false, 1, ("G1", ["a"]), ("G2", ["x"]));
+        if (before == "inherited") t.R.Port.Own.Remove("M");
+        if (before != "unknown") Assert.Equal((false, before == "inherited"), (t.R.M().Enabled, t.R.M().Inherits));
         if (switchOffOthers) t.R.Bind(Boots, switchOffOthers: true);
         else t.R.Bind(Boots, Mod("M", false, 7, ("G1", ["a"])));
         Wear(t, Boots);
@@ -310,6 +311,28 @@ public class GearBindingAutoOffTests
         Assert.Empty(t.R.Engine.Ledger);
     }
 
+    /// <summary>Three worn at load: unticked from the shorts, the mod goes to the boots, which want it off, while the
+    /// gloves still bring it. It goes off with the last piece that brings it.</summary>
+    [Fact]
+    [Trait("Plan", "AC-gear-auto-off-5")]
+    public void Unticked_while_a_third_piece_still_brings_it_ends_off()
+    {
+        var t = new TickRig(settled: false);
+        MOn(t.R);
+        t.R.Bind(Boots, Mod("M", false, 7));
+        t.R.Bind(Gloves, Lace("a", 9));
+        t.Host.Wear(Shorts, Boots, Gloves);
+        t.Settle();
+        Assert.Equal((Shorts, true), (t.R.Engine.Ledger["M"].Owner, t.R.Engine.Ledger["M"].TurnsOff));
+        BindNow(t, New(Shorts, false));
+        Assert.Equal((Boots, false), (t.R.Engine.Ledger["M"].Owner, t.R.M().Enabled));
+        TakeOff(t, Boots);
+        Assert.True(t.R.M().Enabled);
+        TakeOff(t, Gloves);
+        Assert.False(t.R.M().Enabled);
+        Assert.Empty(t.R.Engine.Ledger);
+    }
+
     /// <summary>A piece bound to the mod while it was off covers the one that brings it; the mod still ends off.</summary>
     [Fact]
     [Trait("Plan", "EDGE-gear-auto-off-1")]
@@ -359,6 +382,26 @@ public class GearBindingAutoOffTests
         Assert.Equal(t.R.Port.Coll, t.R.Engine.Ledger["M"].Collection);
         TakeOff(t, Shorts);
         Assert.True(HasStep(t, "switched-off"));
+        Assert.False(t.R.M().Enabled);
+    }
+
+    /// <summary>The same when another worn piece holds the record from the old collection.</summary>
+    [Fact]
+    [Trait("Plan", "EDGE-gear-auto-off-11")]
+    public void Update_in_another_collection_takes_over_another_pieces_record()
+    {
+        var t = BoundWhileWorn();
+        t.R.Bind(Boots, Lace("c", 7));
+        Wear(t, Boots);
+        t.R.Apply(Shorts);
+        Assert.Equal(Shorts, t.R.Engine.Ledger["M"].Owner);
+        t.R.Port.Coll = Guid.NewGuid();
+        t.R.Engine.ActiveFor(Boots)!.Seq = 1_000;   // the latest tick
+        Assert.True(GearBindingActions.Update(t.R.Engine, true, true, Boots, _ => Lace(), DateTime.UtcNow));
+        Assert.Equal((Boots, t.R.Port.Coll), (t.R.Engine.Ledger["M"].Owner, t.R.Engine.Ledger["M"].Collection));
+        TakeOff(t, Shorts);
+        Assert.True(t.R.M().Enabled);
+        TakeOff(t, Boots);
         Assert.False(t.R.M().Enabled);
     }
 

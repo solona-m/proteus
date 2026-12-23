@@ -503,15 +503,16 @@ public sealed class GearBindingEngine
     /// <summary>
     /// Record the mods a piece that is already worn brings on, with no write: what they were before it went on is unknown,
     /// so they go off with it. A mod another piece had switched off with the others and that is on again (the player did
-    /// that) is taken over from it; one another piece ticks stays that piece's until it leaves.
+    /// that) is taken over from it; one another piece ticks stays that piece's until it leaves. A record from another
+    /// collection ends here, as in <see cref="Take"/>.
     /// </summary>
     private void Track(Mutation mu, GearApplication app)
     {
         foreach (var mod in app.Claims.Keys.ToList())
         {
             if (!GearBindingPlanner.BringsOn(app, mod) || GearBindingPlanner.Resolve(mod, active) != app) continue;
-            bool had = ledger.TryGetValue(mod, out var e);
-            if (had && (e.Kind == ClaimKind.Explicit || e.Collection != mu.Coll)) continue;
+            bool had = ledger.TryGetValue(mod, out var e) && e.Collection == mu.Coll;
+            if (had && e.Kind == ClaimKind.Explicit) continue;
             if (LiveOf(mu, mod) is not { Enabled: true } live) continue;
 
             var groups = CapturedGroups(app.Binding, mod, live);

@@ -288,15 +288,15 @@ public static class GearBindingPlanner
         && app.Binding.Mods.Any(m => m.Enabled && string.Equals(m.ModDirectory, mod, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// The entry under a new owner and claim. <see cref="LedgerEntry.TurnsOff"/> ends when the piece that brought the mod is
-    /// still worn but no longer brings it, and neither does the new owner (it only switches the mod off): nothing worn
-    /// brings it any more, so removal puts back what it was at that moment (<paramref name="live"/>).
+    /// The entry under a new owner and claim. <see cref="LedgerEntry.TurnsOff"/> ends when the piece it was recorded for is
+    /// still worn and no worn piece brings the mod any more (it was unticked, and the new owner only switches it off), so
+    /// removal puts back what it was at that moment (<paramref name="live"/>).
     /// </summary>
     public static LedgerEntry MoveTo(
-        LedgerEntry entry, GearApplication to, string mod, ModSettingState live, IEnumerable<GearApplication> active)
+        LedgerEntry entry, GearApplication to, string mod, ModSettingState live, IReadOnlyCollection<GearApplication> active)
     {
         var moved = entry with { Owner = to.Key, Kind = to.Claims[mod] };
-        bool dropped = active.FirstOrDefault(a => a.Key == entry.Owner) is { } owner && !BringsOn(owner, mod) && !BringsOn(to, mod);
+        bool dropped = active.Any(a => a.Key == entry.Owner) && !active.Any(a => BringsOn(a, mod));
         return entry.TurnsOff && dropped ? moved with { TurnsOff = false, HandSet = false, Original = live } : moved;
     }
 
