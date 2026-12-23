@@ -245,8 +245,6 @@ internal static partial class ToeCapSolver
                 // ── the sweep ──────────────────────────────────────────────────────────────────────────
                 // Rings of the cross-section outline, marching from the rim to the tip; each is sampled radially
                 // off the slice's convex hull, so it bridges every toe in that slice by construction.
-                chain = new List<List<int>> { loop };
-                chainAt = new List<float> { lo };   // each ring's own axial position, domes included
                 taken = new HashSet<int>(loop);
                 edgeLen = MeanEdgeLength(solution.start, solution.adj, core);
 
@@ -290,6 +288,42 @@ internal static partial class ToeCapSolver
                         if (lo + ringStep * r > rt + ringStep * 0.5f) { joinAt[j] = r; break; }
                 }
 
+                if (!BuildStitchableChain(BuildChain, rimCount))
+                {
+                    // Never with a chain numbered right; the donors must not stay marked, or they move without their faces.
+                    ReleaseRings();
+                    solution.capLogSink?.Invoke($"toe cap: island {c} — SKIPPED, its rings cannot be stitched; the foot is left uncapped");
+                    return false;
+                }
+                if (chain.Count < 2) return false;
+
+                domeTop = float.NaN;   // where the rounded end finishes, for the patch that closes it
+                return true;
+            }
+
+            /// <summary>Give back every donor the rings claimed, those of an abandoned ring too, as if none had been built.</summary>
+            private void ReleaseRings()
+            {
+                foreach (int n in core)
+                {
+                    solution.hasTarget[n] = false;
+                    solution.target[n] = default;
+                    solution.nodeFill[n] = 1f;
+                    solution.fromRing[n] = -1;
+                    solution.fromSlot[n] = -1;
+                }
+                taken = new HashSet<int>(loop);
+            }
+
+            /// <summary>Build the rings from the rim to the tip into <see cref="chain"/>.</summary>
+            /// <param name="skip">Ring numbers to leave out; null the first time, when nothing has been claimed yet.</param>
+            private (IReadOnlyList<IReadOnlyList<int>> Chain, IReadOnlyList<int> RingOf) BuildChain(IReadOnlySet<int>? skip)
+            {
+                if (skip != null) ReleaseRings();
+                chain = new List<List<int>> { loop };
+                chainAt = new List<float> { lo };   // each ring's own axial position, domes included
+                var ringOf = new List<int> { 0 };
+
                 // Kept so the relax below can push a vertex back out onto the outline it belongs on.
                 ringHull = new (float X, float Y)[ringCount + 1][];
                 ringCentre = new (float X, float Y)[ringCount + 1];
@@ -301,16 +335,35 @@ internal static partial class ToeCapSolver
                 var tipRing = BuildRing(ringCount);
                 for (int r = 1; r < ringCount; r++)
                 {
+                    if (skip?.Contains(r) == true) continue;
                     var ring = BuildRing(r);
                     if (ring == null) break;
                     chain.Add(ring);
                     chainAt.Add(lo + ringStep * r);
+                    ringOf.Add(r);
                 }
-                if (tipRing != null) { chain.Add(tipRing); chainAt.Add(lo + ringStep * ringCount); }
-                if (chain.Count < 2) return false;
+                if (tipRing != null) { chain.Add(tipRing); chainAt.Add(lo + ringStep * ringCount); ringOf.Add(ringCount); }
+                if (skip != null) MoveToPositions(ringOf, skip);
+                return (chain, ringOf);
+            }
 
-                domeTop = float.NaN;   // where the rounded end finishes, for the patch that closes it
-                return true;
+            /// <summary>The later steps look a ring up by its position in the chain, which is no longer its number.</summary>
+            private void MoveToPositions(List<int> ringOf, IReadOnlySet<int> skip)
+            {
+                int gap = 0;
+                for (int at = 1; at <= ringCount; at++)
+                {
+                    // Never past its own number, so nothing still needed is written over. Past the tip, the tip's: the dome's.
+                    int r = ringOf[Math.Min(at, ringOf.Count - 1)];
+                    ringHull[at] = ringHull[r];
+                    ringCentre[at] = ringCentre[r];
+                    ringAt[at] = ringAt[r];
+                    if (at < ringOf.Count) gap = Math.Max(gap, ringOf[at] - ringOf[at - 1]);
+                }
+                var left = new List<int>(skip);
+                left.Sort();
+                solution.capLogSink?.Invoke($"toe cap: island {c} — rings built again without {left.Count} narrow ring(s): "
+                    + $"{string.Join(", ", left)}, widest gap {gap} steps");
             }
 
             private void RoundTip()
@@ -598,13 +651,12 @@ internal static partial class ToeCapSolver
                     }
                     else
                     {
-                        // Rings of different lengths are paired by index ratio: both are laid out in the same angular
-                        // order from the same phase, so the reduction is spread evenly by construction.
-                        int Inner(int i) => (int)MathF.Round((float)i * inner / outer) % inner;
+                        // Rings of different lengths are paired by index ratio, so the reduction is spread evenly by
+                        // construction.
                         for (int i = 0; i < outer; i++)
                         {
                             int o0 = At(r, i), o1 = At(r, (i + 1) % outer);
-                            int b0 = Inner(i), b1 = Inner(i + 1);
+                            int b0 = PairedSlot(i, outer, inner), b1 = PairedSlot(i + 1, outer, inner);
                             if (b0 == b1)
                             {
                                 Emit(o0, o1, chain[r + 1][b0]);
