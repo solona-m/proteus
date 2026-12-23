@@ -343,26 +343,28 @@ public partial class CompositorService
             /// <summary>
             /// The necklace, bracelet and ring carrier slots the worn gear's EQP hides (<see cref="EqpVisibility.HiddenAccessories"/>):
             /// the game never loads a piece there, so the walk reads the slot empty and a carrier on it would draw nothing (#160).
-            /// Logged once per change. An unreadable entry shows everything.
+            /// Logged once per change. An unreadable entry shows everything, and a slot whose piece is drawn is never hidden (#171).
             /// </summary>
             private HashSet<string> AccessoriesHiddenByGear(IReadOnlyDictionary<(int Set, byte Slot), ulong> overrides,
-                                                            byte[]? vanilla, int top, int glv)
+                                                            byte[]? vanilla, int top)
             {
+                var (glv, glvSource) = EqpVisibility.GloveSet(slotVariants, equippedModels.GetValueOrDefault("glv"));
                 int headSet = slotVariants?.FirstOrDefault(s => s.Suffix == "met" && !s.Glasses) is { SetId: > 0 } head
                     ? head.SetId : 0;
                 var hidden = EqpVisibility.HiddenAccessories(headSet, top, glv, (set, slot) =>
-                    EqpVisibility.Entry(set, slot, overrides, vanilla) ?? ulong.MaxValue);   // unknown shows everything
+                    EqpVisibility.Entry(set, slot, overrides, vanilla) ?? ulong.MaxValue,   // unknown shows everything
+                    EqpVisibility.DrawnAccessories(equippedAccessories, slotVariants));
                 var now = hidden.Count > 0
-                    ? "hidden:" + string.Join(",", hidden.OrderBy(p => p, StringComparer.Ordinal)) + $":{headSet}:{top}:{glv}"
+                    ? "hidden:" + string.Join(",", hidden.OrderBy(p => p, StringComparer.Ordinal)) + $":{headSet}:{top}:{glv}:{glvSource}"
                     : "shown";
                 var before = System.Threading.Interlocked.Exchange(ref run.compositor.lastAccessoryEqpLog, now);
                 if (hidden.Count > 0 && before != now)
                     run.compositor.log.Information("[Proteus] second skin: EQP hides accessories [{0}] (head e{1:D4}, top "
-                                  + "e{2:D4}, hands e{3:D4}) — no host there",
-                        string.Join(", ", hidden.OrderBy(p => p, StringComparer.Ordinal)), headSet, top, glv);
+                                  + "e{2:D4}, hands e{3:D4} from {4}) — no host there",
+                        string.Join(", ", hidden.OrderBy(p => p, StringComparer.Ordinal)), headSet, top, glv, glvSource);
                 else if (hidden.Count == 0 && before != null && before.StartsWith("hidden:", StringComparison.Ordinal))
                     run.compositor.log.Information("[Proteus] second skin: accessories shown again (head e{0:D4}, top e{1:D4}, "
-                                  + "hands e{2:D4}) — they can host again", headSet, top, glv);
+                                  + "hands e{2:D4} from {3}) — they can host again", headSet, top, glv, glvSource);
                 return hidden;
             }
 
@@ -417,7 +419,7 @@ public partial class CompositorService
                     // Only now, after the body-slot line (which lists body slots only): the earring, on its own line.
                     if (EarringsHiddenByHat(overrides, vanilla)) hidden.Add("ear");
                     // Then the necklace, bracelet and rings the worn gear hides (#160), on their own line too.
-                    hidden.UnionWith(AccessoriesHiddenByGear(overrides, vanilla, top, SetOf("glv")));
+                    hidden.UnionWith(AccessoriesHiddenByGear(overrides, vanilla, top));
                     return hidden;
                 }
                 catch (Exception ex)

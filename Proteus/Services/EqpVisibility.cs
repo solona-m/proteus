@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Text;
+using Proteus.Interop;
 
 namespace Proteus.Services;
 
@@ -102,8 +103,11 @@ internal static class EqpVisibility
     /// entry from the top; the head entry from the hat, or the top when it clears BodyShowHead; the hands entry from the
     /// gloves, or the top when it clears BodyShowHand. A set of 0 (an empty slot) shows everything and is never read, and
     /// an unreadable entry (<c>ulong.MaxValue</c>) shows everything: a misread must never cost the player a host.
+    /// <paramref name="drawn"/> (<see cref="DrawnAccessories"/>) names slots whose piece is on the character: the game never
+    /// loads a piece in a hidden slot, so those are never reported, whatever the sets said (#171).
     /// </summary>
-    internal static HashSet<string> HiddenAccessories(int headSet, int topSet, int glvSet, Func<int, byte, ulong> entry)
+    internal static HashSet<string> HiddenAccessories(int headSet, int topSet, int glvSet, Func<int, byte, ulong> entry,
+                                                      IReadOnlySet<string>? drawn = null)
     {
         var body = topSet > 0 ? entry(topSet, SlotBody) : ulong.MaxValue;
         var headSrc = topSet > 0 && (body & BodyShowHead) == 0 ? topSet : headSet;
@@ -117,7 +121,43 @@ internal static class EqpVisibility
         if ((hands & HandShowRingR) == 0) hidden.Add("rir");
         if ((hands & HandShowRingL) == 0) hidden.Add("ril");
         hidden.IntersectWith(GatedAccessorySlots);
+        if (drawn != null) hidden.RemoveWhere(drawn.Contains);
         return hidden;
+    }
+
+    /// <summary>
+    /// The worn gloves' set id and where it came from ("live", "walk" or "none"). A live read that returned any slot
+    /// decides alone, and gloves missing from it are an empty slot (0). The walked path answers only when the live read
+    /// gave nothing: it can still name the gloves worn before the last change (#171).
+    /// </summary>
+    internal static (int Set, string Source) GloveSet(IReadOnlyList<EquippedSlotVariants.Slot>? live, string? walkedPath)
+    {
+        if (live is { Count: > 0 })
+        {
+            foreach (var s in live)
+                if (s.Suffix == "glv") return (s.SetId, "live");
+            return (0, "live");
+        }
+        return walkedPath != null && PenumbraManipulations.ParseSetId(walkedPath, 'e') is { } set ? (set, "walk") : (0, "none");
+    }
+
+    /// <summary>
+    /// The accessory slots whose piece is drawn: the walk has a model there and, where the live read has the slot too, both
+    /// name the same set — a walk from before a change must not vouch for the piece worn now.
+    /// </summary>
+    internal static HashSet<string> DrawnAccessories(IReadOnlyDictionary<string, string> walked,
+                                                     IReadOnlyList<EquippedSlotVariants.Slot>? live)
+    {
+        var drawn = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (slot, path) in walked)
+        {
+            int? liveSet = null;
+            if (live != null)
+                foreach (var s in live)
+                    if (string.Equals(s.Suffix, slot, StringComparison.OrdinalIgnoreCase)) { liveSet = s.SetId; break; }
+            if (liveSet is not { } set || PenumbraManipulations.ParseSetId(path, 'a') == set) drawn.Add(slot);
+        }
+        return drawn;
     }
 
     /// <summary>
