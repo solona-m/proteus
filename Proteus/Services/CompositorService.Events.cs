@@ -80,39 +80,82 @@ public partial class CompositorService
         }
         else if (change == ModSettingChange.TemporarySetting)
         {
-            // Glamourer re-applies temporary mod settings after our redraws; suppress triggers within 1500ms of our own
-            // redraw. Applies to overlay and body mods alike.
+            // Glamourer re-applies temporary mod settings after our redraws; no trigger within the window after our own
+            // redraw. Applies to overlay and body mods alike. A real change among them is found once the window closes.
             var msSince = unchecked(Environment.TickCount64 - Interlocked.Read(ref _lastOwnRedrawTick));
-            if (msSince >= 0 && msSince < 1500)
+            if (msSince >= 0 && msSince < SettingEchoWindowMs)
             {
                 // A Glamourer design that also picks a body's chest lands here too: look at the shapes, off this thread.
                 if (ShellBodyAtr.Watches(_lastBodyAtrUses, modDir))
                     CheckBodyShapesOffThread(modDir, $"ModSettingChanged:{change}:{modDir}", own);
+                _settingRechecks.Schedule(collId, modDir, own);
                 return;
             }
         }
 
-        // Everything below acts, so this is where a mod joins _knownDisabled: the set means "a composite was kicked
-        // off with this mod off", which the early returns above do not guarantee.
-        if (penumbra.GetModSettings(playerColl.Value, modDir) is { Enabled: false })
-            _knownDisabled[modDir] = 0;
-
         // TemporarySetting is the only kind Glamourer re-asserts by itself after every redraw; every other kind
         // is deliberate and must always composite.
-        bool ambient = change == ModSettingChange.TemporarySetting;
+        ActOnSettingChange(change, collId, modDir, sidecar, force: change != ModSettingChange.TemporarySetting, own);
+    }
+
+    /// <summary>How long after our own redraw a temporary setting is taken for Glamourer writing it again.</summary>
+    private const long SettingEchoWindowMs = 1500;
+
+    /// <summary>What a re-check asks of the compositor.</summary>
+    private sealed class SettingRecheckPort(CompositorService owner) : SettingRechecks.IPort
+    {
+        public long Now => Environment.TickCount64;
+        public long WindowEnds => Interlocked.Read(ref owner._lastOwnRedrawTick) + SettingEchoWindowMs;
+        public bool Alive => !owner._disposed && owner.config.PluginEnabled;
+        public Guid? PlayerCollection => owner.penumbra.GetPlayerCollectionId();
+
+        public bool TryRead(Guid collection, string modDir, out Interop.PenumbraBridge.ModSettingsSnapshot? settings)
+        {
+            var read = owner.penumbra.ReadModSettings(collection, modDir);
+            settings = read.Settings;
+            return read.Kind != Interop.PenumbraBridge.SettingsReadKind.Failed;
+        }
+
+        public void After(long delayMs, Action action) => _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay((int)Math.Clamp(delayMs, 0, 60_000)).ConfigureAwait(false);
+                if (owner._disposed) return;
+                await Plugin.Framework.RunOnFrameworkThread(action).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (owner._disposed || IsLoadContextUnloading(ex)) { }
+            catch (Exception ex) { owner.log.Error(ex, "[Proteus] setting re-check failed"); }
+        });
+
+        public void Act(Guid collection, string modDir, bool own)
+        {
+            owner.log.Debug("[Proteus] {0}: a temporary setting changed during our own redraw — acting on it now", modDir);
+            owner.ActOnSettingChange(ModSettingChange.TemporarySetting, collection, modDir, owner.HasSidecar(modDir),
+                                     force: false, own);
+        }
+    }
+
+    /// <summary>A settings change that is a change: rebuild, for an overlay mod or one that moved a base.</summary>
+    private void ActOnSettingChange(ModSettingChange change, Guid collId, string modDir, bool sidecar, bool force, bool own)
+    {
+        // Everything below acts, so this is where a mod joins _knownDisabled: the set means "a composite was kicked
+        // off with this mod off", which the early returns above do not guarantee.
+        if (penumbra.GetModSettings(collId, modDir) is { Enabled: false })
+            _knownDisabled[modDir] = 0;
 
         if (sidecar)
         {
             // The mod's files may have changed underneath a cached decode (a reinstall/edit that kept the
             // same timestamp or byte length); drop this mod's cached textures so the composite re-reads them.
             textureLoader.EvictMod(modDir);
-            TriggerRecomposite($"ModSettingChanged:{change}:{modDir}", force: !ambient, deferWhileHeld: own);
+            TriggerRecomposite($"ModSettingChanged:{change}:{modDir}", force: force, deferWhileHeld: own);
             return;
         }
 
         // Not an overlay mod: the only other thing we react to is a body mod, whose change can leave the cached
         // snapshot wrong. Its detection reads the mod's files, so run it off the framework thread.
-        EvaluateSurfaceModOffThread(modDir, $"ModSettingChanged:{change}:{modDir}", force: !ambient,
+        EvaluateSurfaceModOffThread(modDir, $"ModSettingChanged:{change}:{modDir}", force: force,
             checkBasesMoved: true, deferWhileHeld: own);
     }
 

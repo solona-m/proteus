@@ -405,6 +405,10 @@ public partial class CompositorService : IDisposable
     private readonly ConcurrentDictionary<string, byte> _knownDisabled =
         new(StringComparer.OrdinalIgnoreCase);
 
+    // The settings the last composite used, and the changes waiting to be compared with them (#198).
+    private readonly SettingEchoMemory _settingEchoes = new();
+    private readonly SettingRechecks _settingRechecks;
+
     // Depth of SuppressModSettingEvents scopes. Framework thread only, like the handler it gates.
     private int _modSettingEventSuppression;
 
@@ -562,6 +566,7 @@ public partial class CompositorService : IDisposable
         this.config = config;
         this.log = log;
         this.uvRemap = uvRemap;
+        _settingRechecks = new SettingRechecks(_settingEchoes, new SettingRecheckPort(this));
         // ResolveUpstream, not a bare resolver: the append host may be modded, so SecondSkinService must read the
         // player's file even where our own redirect masks the path. Only invoked during a composite, after managedModDir is set.
         this.secondSkin = new SecondSkinService(penumbra, textureLoader, discovery, uvRemap, config, log,

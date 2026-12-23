@@ -267,8 +267,12 @@ public partial class CompositorService
 
             // Discover ALL sidecar mods (incl. disabled) so the UI can list and re-enable them;
             // composite only the ones enabled in Penumbra, in priority order.
-            var allEntries = compositor.discovery.DiscoverAll();
+            var settingsRead = new List<(Guid, string, Interop.PenumbraBridge.ModSettingsSnapshot?)>();
+            var allEntries = compositor.discovery.DiscoverAll((coll, dir, settings) => settingsRead.Add((coll, dir, settings)));
             if (ct.IsCancellationRequested) return false;
+            // What this composite stands for, one the unchanged-inputs gate then skips included: a temporary setting
+            // written again with these values is no change (#198). No other discovery may say so.
+            compositor._settingEchoes.Seed(settingsRead);
 
             compositor.LastDiscovered = allEntries;
 

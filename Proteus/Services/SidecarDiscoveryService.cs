@@ -299,6 +299,11 @@ public partial class SidecarDiscoveryService
     /// </summary>
     public List<OverlayEntry> DiscoverAll() => Discover(enabledOnly: false, out _);
 
+    /// <summary><see cref="DiscoverAll()"/>, handing over each mod's settings as they were read (null: the collection has
+    /// none for it), at no extra IPC. A read that failed is not handed over.</summary>
+    internal List<OverlayEntry> DiscoverAll(Action<Guid, string, PenumbraBridge.ModSettingsSnapshot?> onSettings)
+        => Discover(enabledOnly: false, out _, onSettings);
+
     /// <summary><see cref="DiscoverAll()"/>, also saying whether Penumbra answered every question it was asked.</summary>
     public List<OverlayEntry> DiscoverAll(out bool complete) => Discover(enabledOnly: false, out complete);
 
@@ -337,7 +342,8 @@ public partial class SidecarDiscoveryService
     /// failed it, and the file's write time.</summary>
     internal readonly record struct DiscoveryRead(ProteusMetadata? Meta, bool IoFailed, long StampTicks);
 
-    private List<OverlayEntry> Discover(bool enabledOnly, out bool complete)
+    private List<OverlayEntry> Discover(bool enabledOnly, out bool complete,
+                                        Action<Guid, string, PenumbraBridge.ModSettingsSnapshot?>? onSettings = null)
     {
         Io?.Count(IoCounters.DiscoveryCalls);
         var allMods = penumbra.GetAllMods();
@@ -347,11 +353,16 @@ public partial class SidecarDiscoveryService
             allMods == null ? null : penumbra.GetPlayerCollectionId(),
             // A mod the collection never configured is "not enabled", not "Penumbra could not answer": only a failed read
             // leaves the answer incomplete.
-            (coll, dir) => penumbra.ReadModSettings(coll, dir) switch
+            (coll, dir) =>
             {
-                { Kind: PenumbraBridge.SettingsReadKind.Ok, Settings: { } s } => SettingsAnswer.Of(s.Enabled, s.Priority),
-                { Kind: PenumbraBridge.SettingsReadKind.Failed } => SettingsAnswer.Unreadable,
-                _ => SettingsAnswer.NotConfigured,
+                var read = penumbra.ReadModSettings(coll, dir);
+                if (read.Kind != PenumbraBridge.SettingsReadKind.Failed) onSettings?.Invoke(coll, dir, read.Settings);
+                return read switch
+                {
+                    { Kind: PenumbraBridge.SettingsReadKind.Ok, Settings: { } s } => SettingsAnswer.Of(s.Enabled, s.Priority),
+                    { Kind: PenumbraBridge.SettingsReadKind.Failed } => SettingsAnswer.Unreadable,
+                    _ => SettingsAnswer.NotConfigured,
+                };
             },
             Cache,
             (modDir, metaPath) => ReadForDiscoveryDetailed(modDir, metaPath),

@@ -82,6 +82,24 @@ public class IssueSweepEWiringTests
     }
 
     [Fact]
+    [Trait("Plan", "AC-issue-sweep-e-6")]
+    [Trait("Plan", "EDGE-issue-sweep-e-27")]
+    public void SettingEchoes_SeededByTheComposite_RecheckedAfterTheWindow()
+    {
+        // [AC-issue-sweep-e-6] [EDGE-issue-sweep-e-27] Seeded after the cancel check, before the gate can skip the composite.
+        string discover = SourceText.Method(Source("Services/CompositorService.CompositeRun.cs"), "private bool Discover(");
+        int seed = At(discover, "_settingEchoes.Seed(settingsRead);");
+        Assert.True(At(discover, "if (ct.IsCancellationRequested) return false;") < seed);
+        Assert.True(seed < At(discover, "compositor.LastDiscovered = allEntries;"));
+
+        string changed = SourceText.Method(Source("Services/CompositorService.Events.cs"), "private void OnModSettingChanged(");
+        int window = At(changed, "msSince < SettingEchoWindowMs");
+        int recheck = At(changed, "_settingRechecks.Schedule(collId, modDir, own);");
+        Assert.True(window < recheck && recheck < changed.IndexOf("return;", window, System.StringComparison.Ordinal));
+        Assert.DoesNotContain("_settingEchoes", changed);
+    }
+
+    [Fact]
     [Trait("Plan", "AC-issue-sweep-e-14")]
     public void BeforeRun_FlushesAndBlocks()
     {
