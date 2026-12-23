@@ -203,13 +203,29 @@ public class GearBindingWiringTests
         var engine = Engine();
         var take = Method(engine, "private GearWriteOutcome Take(");
         var original = Method(engine, "private GearWriteOutcome WriteOriginal(");
-        string rest = engine.Replace(take, "").Replace(original, "");
+        var off = Method(engine, "private GearWriteOutcome SwitchOff(");
+        Assert.Single(Regex.Matches(off, @"port\.Set\w+\("));
+        string rest = engine.Replace(take, "").Replace(original, "").Replace(off, "");
         foreach (var write in new[] { "port.SetEnabled(", "port.SetPriority(", "port.SetOptions(", "port.SetInherited(" })
             Assert.DoesNotContain(write, rest);
         // WriteOriginal is reached only through the release walk.
         var callers = Calls(rest, "WriteOriginal");
         Assert.NotEmpty(callers);
-        Assert.Contains("WriteOriginal(mu, mod, e, live)", Method(engine, "private void ReleaseOrphans("));
+        var release = Method(engine, "private void ReleaseOrphans(");
+        Assert.Contains("WriteOriginal(mu, mod, e, live)", release);
+        // So is SwitchOff.
+        Assert.Contains("SwitchOff(mu, mod, live)", release);
+        Assert.DoesNotContain("SwitchOff(mu", rest.Replace(release, ""));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-gear-auto-off-7")]
+    public void RedrawModels_is_gated_on_auto_redraw()
+    {
+        var redraw = Method(Service(), "public void RedrawModels(");
+        Assert.Contains("bool redraw = s.compositor.AutoRedrawOn;", redraw);
+        Assert.Contains("if (redraw) s.compositor.RedrawForChangedModel(cause);", redraw);
+        Assert.Single(Calls(redraw, "s.compositor.RedrawForChangedModel"));
     }
 
     [Fact]
@@ -236,7 +252,8 @@ public class GearBindingWiringTests
         var svc = Service();
         Assert.Contains("GearBindingActions.ApplyNow(engine, FeatureOn,", svc);
         Assert.Contains("GearBindingActions.Update(engine, FeatureOn,", svc);
-        Assert.Contains("GearBindingActions.Bind(engine, FeatureOn, binding)", svc);
+        Assert.Contains("GearBindingActions.Bind(engine, FeatureOn, tick.IsWorn(binding.Key), binding)", svc);
+        Assert.Contains("GearBindingActions.Bind(engine, featureOn(), tick.IsWorn(binding.Key), binding)", Source("Services/GearBindingHarness.cs"));
     }
 
     [Fact]

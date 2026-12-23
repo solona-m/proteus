@@ -194,8 +194,8 @@ public class Configuration : IPluginConfiguration
     public bool DesignBindingEnabled { get; set; } = true;
 
     /// <summary>
-    /// When true, putting on a bound gear piece applies the Proteus mods saved with it, and taking it off puts them back
-    /// (<c>GearBindingService</c>). Off by default; a new field, so older configs load it off with no migration.
+    /// When true, putting on a bound gear piece applies the Proteus mods saved with it, and taking it off switches them off
+    /// or puts back one already on (<c>GearBindingService</c>). Off by default; a new field, so older configs load it off with no migration.
     /// Independent of <see cref="DesignBindingEnabled"/>; a bound design always wins.
     /// </summary>
     public bool GearBindingEnabled { get; set; } = false;

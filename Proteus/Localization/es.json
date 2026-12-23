@@ -340,7 +340,7 @@
     "description": ""
   },
   "Bindings.Gear.Enable.Tip": {
-    "message": "Al ponerte una pieza vinculada, sus mods de Proteus se aplican tal como los guardaste; al quitártela vuelven a como estaban. Los vínculos son comunes a todos tus personajes.",
+    "message": "Al ponerte una pieza vinculada, sus mods de Proteus se aplican tal como los guardaste; al quitártela se apagan, o vuelve a como estaba el mod que ya tuvieras activado. Los vínculos son comunes a todos tus personajes.",
     "description": ""
   },
   "Bindings.Gear.DesignWins": {
@@ -376,7 +376,7 @@
     "description": ""
   },
   "Bindings.Gear.Pill.ColoursOnly.Tip": {
-    "message": "Solo colores: Proteus se recargó o iniciaste sesión mientras la llevabas, así que quitártela no devolverá sus mods a como estaban. Haz clic en «Aplicar» para que vuelva a ser posible.",
+    "message": "Solo colores: ya la llevabas cuando se cargó Proteus, iniciaste sesión o se activaron los vínculos de equipo, así que no se aplicaron los ajustes guardados de sus mods. Haz clic en «Aplicar» para aplicarlos. Al quitártela, sus mods se apagan.",
     "description": ""
   },
   "Bindings.Gear.OthersOff": {
@@ -416,7 +416,7 @@
     "description": ""
   },
   "Bindings.Gear.Popup.Mods": {
-    "message": "Mods de Proteus que traer (guardados tal como están ahora):",
+    "message": "Mods de Proteus que traer (guardados tal como están ahora; al quitarte la pieza se apagan):",
     "description": ""
   },
   "Bindings.Gear.Popup.On": {

@@ -231,7 +231,7 @@ A design saved before bindings recorded the whole character is marked **Proteus 
 
 #### Gear bindings
 
-Ties Proteus mods to one gear piece, so a pair of shorts always comes with the same stockings, for example. Put the piece on, press **Bind a worn piece…** on the Bindings tab and tick the Proteus mods it should bring along: their settings, options and colours are captured as they are now. From then on, putting that piece on applies them, and taking it off puts them back as they were. **Also switch off the unticked Proteus mods while it's worn** clears the rest for that piece. A bound design always wins: while one is active, a piece's binding waits until you change that piece yourself. Bindings are shared by all your characters.
+Ties Proteus mods to one gear piece, so a pair of shorts always comes with the same stockings, for example. Put the piece on, press **Bind a worn piece…** on the Bindings tab and tick the Proteus mods it should bring along: their settings, options and colours are captured as they are now. From then on, putting that piece on applies them, and taking it off switches them off. A mod you already had on when you put the piece on goes back to how it was instead. **Also switch off the unticked Proteus mods while it's worn** clears the rest for that piece. A bound design always wins: while one is active, a piece's binding waits until you change that piece yourself. Bindings are shared by all your characters.
 
 | Option | What it does |
 |--------|-------------|

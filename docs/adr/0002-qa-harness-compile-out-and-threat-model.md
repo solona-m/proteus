@@ -410,6 +410,16 @@ answer, its watch or its change detector; it writes nothing and leaves nothing t
 itself is a shipped gate, not a harness-only one. No new threat class. Compiled out of every CI
 build like the rest of the harness.
 
+**Amendment (2026-12-23, gear bindings switch off).** Taking a bound piece off now switches off
+the mods it brought on (plan gear-auto-off). Each `ledger[]` record in `GET /bindings/gear` gains
+`turnsOff` (the earlier state is unknown, so the record ends in a switch-off), and a session bind
+of a worn item records its mods that are on. The release work after put-back follows the same
+rule: a piece worn before the session that is not back on afterwards has its mods put back,
+handed over or switched off, with unrecorded writes as before. The switch-off is one more of the
+same Penumbra settings writes, recorded in `binding.json` like the others while the harness has a
+change recorded. No new IPC and no new threat class. Compiled out of every CI build like the rest
+of the harness.
+
 ## Consequences
 
 Easier: QA can test the plugin in a running game unattended once the user turns
