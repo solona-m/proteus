@@ -131,7 +131,9 @@ A hair job's `summary` is `ported` when it hair-ported at least one race (`hair-
 Job `error.code` is one of `legacy-mod`, `mod-unreadable`, `hair-not-in-mod`, `framework-timeout`, `backup-too-large`,
 `insufficient-space`, `backup-failed`, `run-failed`, `restore-failed`, `cancelled`,
 `after-change-skipped`, `reload-failed` (Penumbra refused the reload: the files are as reported, the game may not
-match them until Penumbra reloads its mods — tell the user) — or `internal`, which is a harness bug: report it as a
+match them until Penumbra reloads its mods — tell the user), `manifest-in-use` (another program holds the mod's
+`meta.json`: nothing was written; close it and retry), `reload-skipped` (the files are written, but `meta.json` was held
+at the end, so Penumbra was not asked to reload; `reloaded` is null too when a run wrote nothing) — or `internal`, which is a harness bug: report it as a
 finding.
 
 Only one job runs at a time (409 `busy`), across `off`/`on` too: `on` is refused while
