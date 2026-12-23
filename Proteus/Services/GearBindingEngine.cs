@@ -285,9 +285,10 @@ public sealed class GearBindingEngine
         if (changed.Count > 0) port.RedrawModels($"gear binding: {string.Join(", ", changed)}");
     }
 
-    private void EnsureSnapshot()
+    /// <param name="sessionBind">A harness bind, which the session counts as recorded only once it is done.</param>
+    private void EnsureSnapshot(bool sessionBind = false)
     {
-        if (snapshot != null || port.Observer?.Recording != true) return;
+        if (snapshot != null || (!sessionBind && port.Observer?.Recording != true)) return;
         snapshot = new EngineSnapshot(
             active.Select(a => a.Clone()).ToList(),
             new Dictionary<string, LedgerEntry>(ledger, StringComparer.OrdinalIgnoreCase));
@@ -918,6 +919,7 @@ public sealed class GearBindingEngine
     /// </summary>
     private bool BindWorn(GearKey key, GearBinding binding)
     {
+        EnsureSnapshot(sessionBind: binding.Session);
         var mu = Begin();
         ReplaceStored(binding);
         if (!Load(mu) || port.ProteusMods() is not { } proteus)
