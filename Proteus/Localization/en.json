@@ -3367,6 +3367,14 @@
     "message": "This mod's own \"{0}\" group already has an option called \"{1}\". Give the new switch a different name.",
     "description": "{0} is the mod's own option group name, {1} the colliding option name. Refused because merging our switches into that group would replace the author's option rather than add beside it."
   },
+  "Parts.Write.KeptNameTaken.Fmt": {
+    "message": "The \"{0}\" group already has an option called \"{1}\", and Proteus cannot tell it from its own switch of that name. Rename that option in Penumbra, then try again.",
+    "description": "{0} is an option group's name, {1} the colliding option name. Shown when switches written earlier would be moved into a group that already has an option of that name. Must not claim whose option it is."
+  },
+  "Parts.Write.DuplicateGroup.Fmt": {
+    "message": "This mod has more than one option group called \"{0}\", so Proteus cannot tell which one to write to. Rename one of them in Penumbra, then try again.",
+    "description": "{0} is an option group's name. Refused because Proteus writes groups by name and would replace the other one."
+  },
   "Parts.Write.DuplicateName.Fmt": {
     "message": "This item already has a switch called \"{0}\". Give the new one a different name.",
     "description": "Refusal. {0} is the switch name that already exists on this item."

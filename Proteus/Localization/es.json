@@ -3367,6 +3367,14 @@
     "message": "El propio grupo «{0}» de este mod ya tiene una opción llamada «{1}». Dale otro nombre al nuevo interruptor.",
     "description": ""
   },
+  "Parts.Write.KeptNameTaken.Fmt": {
+    "message": "El grupo \"{0}\" ya tiene una opción llamada \"{1}\" y Proteus no puede distinguirla de su propio interruptor con ese nombre. Cambia el nombre de esa opción en Penumbra y vuelve a intentarlo.",
+    "description": ""
+  },
+  "Parts.Write.DuplicateGroup.Fmt": {
+    "message": "Este mod tiene más de un grupo de opciones llamado \"{0}\", así que Proteus no puede saber en cuál escribir. Cambia el nombre de uno de ellos en Penumbra y vuelve a intentarlo.",
+    "description": ""
+  },
   "Parts.Write.DuplicateName.Fmt": {
     "message": "Este objeto ya tiene un interruptor llamado «{0}». Ponle otro nombre al nuevo.",
     "description": ""

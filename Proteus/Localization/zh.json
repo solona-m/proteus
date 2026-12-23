@@ -3367,6 +3367,14 @@
     "message": "该模组自带的「{0}」分组中已经有名为「{1}」的选项。请为新开关取一个不同的名称。",
     "description": ""
   },
+  "Parts.Write.KeptNameTaken.Fmt": {
+    "message": "“{0}”组中已有名为“{1}”的选项，Proteus 无法将其与自己的同名开关区分开。请在 Penumbra 中重命名该选项，然后重试。",
+    "description": ""
+  },
+  "Parts.Write.DuplicateGroup.Fmt": {
+    "message": "此模组有多个名为“{0}”的选项组，Proteus 无法判断应写入哪一个。请在 Penumbra 中重命名其中一个，然后重试。",
+    "description": ""
+  },
   "Parts.Write.DuplicateName.Fmt": {
     "message": "此物品已有名为“{0}”的开关。请为新开关另取一个名字。",
     "description": ""

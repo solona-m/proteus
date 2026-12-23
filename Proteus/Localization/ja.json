@@ -3367,6 +3367,14 @@
     "message": "このMod自身のグループ「{0}」には、すでに「{1}」というオプションがあります。新しいスイッチには別の名前を付けてください。",
     "description": ""
   },
+  "Parts.Write.KeptNameTaken.Fmt": {
+    "message": "グループ「{0}」にはすでに「{1}」というオプションがあり、Proteusの同名のスイッチと区別できません。Penumbraでそのオプションの名前を変更してから、もう一度お試しください。",
+    "description": ""
+  },
+  "Parts.Write.DuplicateGroup.Fmt": {
+    "message": "このMODには「{0}」というオプショングループが複数あるため、どれに書き込むべきか判断できません。Penumbraでいずれかの名前を変更してから、もう一度お試しください。",
+    "description": ""
+  },
   "Parts.Write.DuplicateName.Fmt": {
     "message": "このアイテムには「{0}」というスイッチが既にあります。別の名前を付けてください。",
     "description": ""

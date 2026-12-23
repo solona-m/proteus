@@ -3367,6 +3367,14 @@
     "message": "Die mod-eigene Gruppe „{0}“ hat bereits eine Option namens „{1}“. Gib dem neuen Schalter einen anderen Namen.",
     "description": ""
   },
+  "Parts.Write.KeptNameTaken.Fmt": {
+    "message": "Die Gruppe „{0}“ hat bereits eine Option namens „{1}“, und Proteus kann sie nicht von seinem eigenen gleichnamigen Schalter unterscheiden. Benenne die Option in Penumbra um und versuche es dann erneut.",
+    "description": ""
+  },
+  "Parts.Write.DuplicateGroup.Fmt": {
+    "message": "Dieser Mod hat mehr als eine Optionsgruppe namens „{0}“, daher kann Proteus nicht erkennen, in welche geschrieben werden soll. Benenne eine davon in Penumbra um und versuche es dann erneut.",
+    "description": ""
+  },
   "Parts.Write.DuplicateName.Fmt": {
     "message": "Dieser Gegenstand hat bereits einen Schalter namens „{0}“. Gib dem neuen einen anderen Namen.",
     "description": ""
