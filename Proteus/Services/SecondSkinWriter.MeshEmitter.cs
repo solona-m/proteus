@@ -451,15 +451,16 @@ public static partial class SecondSkinWriter
                 }
             }
 
-            /// <summary>Where each of this mesh's vertices is on the body, before the push. Empty with no position element.</summary>
+            /// <summary>Where each of the SOURCE mesh's vertices is on the body, before the push; a vertex added to the shell since
+            /// has none. Empty with no position element.</summary>
             private Vec3[] SkinPositions()
             {
                 foreach (var el in decl)
                 {
                     if (el.Usage != UsePosition) continue;
-                    var at = new Vec3[vc];
+                    var at = new Vec3[U16(mo)];
                     Span<float> tmp = stackalloc float[4];
-                    for (int i = 0; i < vc; i++)
+                    for (int i = 0; i < at.Length; i++)
                     {
                         ReadTyped(s, src.Vb + (int)vbo[el.Stream] + i * bs[el.Stream] + el.Offset, el.Type, tmp);
                         at[i] = new Vec3(tmp[0], tmp[1], tmp[2]);

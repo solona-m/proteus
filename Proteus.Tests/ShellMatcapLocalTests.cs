@@ -165,7 +165,7 @@ public class ShellMatcapLocalTests
     }
 
     [Fact]
-    public void CurvedSurface_CompanionSubsetInwardUnfolded() // [EDGE-overlay-row-matcap-26]
+    public void CurvedSurface_CompanionSubsetInwardUnfolded() // [EDGE-overlay-row-matcap-26] [EDGE-shell-distance-gap-6]
     {
         var main = new SecondSkinLayer
         {

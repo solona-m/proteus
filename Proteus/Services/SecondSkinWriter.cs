@@ -33,7 +33,7 @@ public static partial class SecondSkinWriter
 {
     /// <summary>
     /// How far the first shell sits off the skin (0.4 mm) above the ankle. The foot stands further out by
-    /// <see cref="FootLift"/>, and <see cref="PushSweep"/> replaces both while it is on.
+    /// <see cref="FootLift"/>. While <see cref="PushSweep"/> is on it multiplies this and replaces that lift.
     /// <para/>
     /// Set by DISTANCE, not by how close a shell can sit in a close-up: the depth buffer stops telling two surfaces
     /// apart as the camera backs off, and bare skin speckles through the shell. Measured in game on stockings: 0.05 mm

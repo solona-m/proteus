@@ -79,6 +79,11 @@ public class ShellPushTests
     public void The_first_shell_clears_the_skin_by_what_was_measured_clean_at_a_distance()
         => Assert.Equal(4e-4f, SecondSkinWriter.BaseOffset, 7);
 
+    /// <summary>The gap two stacked shells were measured clean at from 14 m; 0.1 mm speckled there, 0.01 mm at 8.</summary>
+    [Fact] // [AC-shell-distance-gap-2] [AC-shell-distance-gap-7]
+    public void Stacked_shells_clear_each_other_by_what_was_measured_clean_at_a_distance()
+        => Assert.Equal(2e-4f, SecondSkinWriter.LayerSeparation, 7);
+
     [Fact] // [AC-shell-distance-gap-3] [EDGE-shell-distance-gap-1]
     public void Stacked_layers_on_the_foot_keep_their_heights()
     {
@@ -86,14 +91,16 @@ public class ShellPushTests
         for (int k = 0; k < 5; k++) AssertHeight(model, Layer(k), 1.0e-3f + k * 2e-4f);
     }
 
-    /// <summary>For every index a host can hold, whatever the gap between layers above the ankle is.</summary>
-    [Fact] // [EDGE-shell-distance-gap-1]
+    /// <summary>For every index a host can hold, whatever the gap between layers above the ankle is. Read at the height the
+    /// toe cap asks at, which its own height and its clearance floor are both taken from.</summary>
+    [Fact] // [EDGE-shell-distance-gap-1] [EDGE-shell-distance-gap-4]
     public void The_lift_makes_up_the_foot_s_height_at_every_layer()
     {
         for (int k = 0; k < 10; k++)
         {
             float body = SecondSkinWriter.BaseOffset + k * SecondSkinWriter.LayerSeparation;
-            Assert.Equal(1.0e-3f + k * 2e-4f, body + SecondSkinWriter.FootLiftOf(k, 1f), 7);
+            float lift = SecondSkinWriter.FootLiftOf(k, 1f) * SecondSkinWriter.FootTaperAt(SecondSkinWriter.ToeBandHeight);
+            Assert.Equal(1.0e-3f + k * 2e-4f, body + lift, 7);
         }
     }
 

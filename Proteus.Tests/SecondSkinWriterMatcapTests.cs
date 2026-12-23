@@ -148,7 +148,7 @@ public class SecondSkinWriterMatcapTests
     // ─────────────────────────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void Companion_EmitsKeptTriangles_BeneathMain() // [AC-overlay-row-matcap-1]
+    public void Companion_EmitsKeptTriangles_BeneathMain() // [AC-overlay-row-matcap-1] [EDGE-shell-distance-gap-6]
     {
         const int s = 64;
         var b = Build(Grid(8), Where(s, (x, _) => x < 24), new BitMask(s));

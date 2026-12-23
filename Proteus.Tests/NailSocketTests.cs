@@ -103,6 +103,7 @@ public class NailSocketTests(ITestOutputHelper o)
     [Fact]
     [Trait("Plan", "AC-nail-socket-hole-3")]
     [Trait("Plan", "EDGE-nail-socket-hole-1")]
+    [Trait("Plan", "EDGE-shell-distance-gap-8")]
     public void Closed_finger_nail_still_collapses()
     {
         var hand = SyntheticFinger.Build(V.Closed, weights: true);
