@@ -345,7 +345,8 @@ public partial class CompositorService
             /// <summary>
             /// The necklace, bracelet and ring carrier slots the worn gear's EQP hides (<see cref="EqpVisibility.HiddenAccessories"/>):
             /// the game never loads a piece there, so the walk reads the slot empty and a carrier on it would draw nothing (#160).
-            /// Logged once per change. An unreadable entry shows everything, and a slot whose piece is drawn is never hidden (#171).
+            /// Logged once per change. An unreadable entry shows everything, and a slot whose piece is drawn is not hidden (#171),
+            /// except when the two disagree and can't be read again (<see cref="EqpVisibility.DrawnToTrust"/>).
             /// </summary>
             private HashSet<string> AccessoriesHiddenByGear(IReadOnlyDictionary<(int Set, byte Slot), ulong> overrides,
                                                             byte[]? vanilla, int top)

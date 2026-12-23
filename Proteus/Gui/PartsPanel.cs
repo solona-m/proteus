@@ -3609,8 +3609,8 @@ public sealed partial class PartsPanel
             if (brushSaved > 0)
             {
                 ImGui.Spacing();
-                using (ImRaii.Disabled(sizeSet.RunningOn(modDir)))
-                    if (ProteusStyle.ArmedButton(ps.BrushRevert, ps.BrushRevertTip, size: FullWidth())) RevertBrush();
+                if (ProteusStyle.ArmedButton(ps.BrushRevert, ps.BrushRevertTip, blocked: sizeSet.RunningOn(modDir),
+                                             blockedTip: ps.RetargetWorking, size: FullWidth())) RevertBrush();
             }
         }
     }
