@@ -3191,6 +3191,10 @@
     "message": "{0}: {1}",
     "description": ""
   },
+  "Parts.Brush.ApplySizes.Replaced": {
+    "message": "changed by something else since the brush was last applied to it, so it was left alone. Open this model again, then apply.",
+    "description": "Shown after a size's name and a colon, when applying a brush edit to the other sizes skipped it."
+  },
   "Parts.Brush.Saved": {
     "message": "Saved.",
     "description": "Status line after the Studio brush saves its change into the mod."
@@ -5319,6 +5323,10 @@
     "message": "\"{0}\" was changed by the brush and by {1}. Undo {1} first, then make it again.",
     "description": "Why a size was not made again. {0} is the size's option name, {1} another Proteus feature that changed the same model (part switches, hat fitting, matcaps...)."
   },
+  "Parts.Retarget.Save.BrushRecordUnreadable.Fmt": {
+    "message": "\"{0}\" was not made again: the brush's record in this mod (Proteus/{1}) could not be read. Close any program using the mod's files, then try again.",
+    "description": "Why a size was not made again. {0} is the size's option name, {1} a file name."
+  },
   "Parts.Retarget.Save.BrushNotRetired.Fmt": {
     "message": "\"{0}\" was made again, but the brush's backup of the old model could not be moved away ({1}). Undoing the brush changes in this mod would bring the old model back.",
     "description": "Warning after a size was made again. {0} is the size's option name(s), {1} a short technical code."
@@ -7170,6 +7178,10 @@
   "Matcap.Refused.RowGameGear": {
     "message": "A matcap on one colour row works on a mod's own gear, not the game's own pieces.",
     "description": "Studio Matcaps tool, matcap on one colour row (a pattern such as lace drawn by one colour-table row)."
+  },
+  "Matcap.Refused.ModelReplaced": {
+    "message": "This model was changed on disk, so it is being opened again. Check the ticked parts, then apply.",
+    "description": "Studio Matcaps tool: Apply was pressed, but the open model's file had been replaced."
   },
   "Matcap.Row.GameFile": {
     "message": "the game's own file",

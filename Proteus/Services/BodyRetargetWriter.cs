@@ -549,7 +549,7 @@ internal static class BodyRetargetWriter
         Outcome Retired(Outcome outcome)
         {
             if (retireBrushTo == null) return outcome;
-            var brushed = replaced.Where(rel => MeshVolumeService.IsPatched(modRoot, rel)).ToList();
+            var brushed = replaced.Where(rel => MeshVolumeService.MayBePatched(modRoot, rel)).ToList();
             if (brushed.Count == 0) return outcome;
             var retired = MeshVolumeService.Retire(modRoot, brushed, retireBrushTo);
             if (retired.Done)
@@ -686,10 +686,15 @@ internal static class BodyRetargetWriter
                         var had = options.FirstOrDefault(o => string.Equals(o.Name, r.Option, StringComparison.OrdinalIgnoreCase));
                         var brushed = (had.Files ?? new Dictionary<string, string>())
                             .Where(f => IsPublishedMaterial(gamePath, f.Key, f.Value)).Select(f => f.Value).Prepend(model)
-                            .Where(rel => MeshVolumeService.IsPatched(modRoot, rel)).ToList();
+                            .Where(rel => MeshVolumeService.MayBePatched(modRoot, rel)).ToList();
                         if (brushed.Count == 0) continue;
                         var can = MeshVolumeService.Retire(modRoot, brushed, retireBrushTo, check: true);
                         if (can.Done) continue;
+                        if (can.Code == MeshVolumeService.RecordUnreadable)
+                            return new Outcome(false, groupName, names, string.Format(ProteusLoc.Localize(
+                                "Parts.Retarget.Save.BrushRecordUnreadable.Fmt",
+                                "\"{0}\" was not made again: the brush's record in this mod (Proteus/{1}) could not be read. " +
+                                "Close any program using the mod's files, then try again."), r.Option, MeshVolumeService.RecordFile));
                         const string blocked = "blocked:";
                         return new Outcome(false, groupName, names, can.Code.StartsWith(blocked, StringComparison.Ordinal)
                             ? string.Format(ProteusLoc.Localize("Parts.Retarget.Save.BrushBlocked.Fmt",

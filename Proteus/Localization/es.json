@@ -3191,6 +3191,10 @@
     "message": "{0}: {1}",
     "description": ""
   },
+  "Parts.Brush.ApplySizes.Replaced": {
+    "message": "otra cosa lo cambió desde la última vez que se le aplicó el pincel, así que no se tocó. Vuelve a abrir este modelo y luego aplica.",
+    "description": ""
+  },
   "Parts.Brush.Saved": {
     "message": "Guardado.",
     "description": "Status line after the Studio brush saves its change into the mod."
@@ -5319,6 +5323,10 @@
     "message": "\"{0}\" se cambió con el pincel y con {1}. Deshaz primero {1} y luego vuelve a crearla.",
     "description": ""
   },
+  "Parts.Retarget.Save.BrushRecordUnreadable.Fmt": {
+    "message": "\"{0}\" no se volvió a crear: no se pudo leer el registro del pincel en este mod (Proteus/{1}). Cierra los programas que estén usando los archivos del mod y vuelve a intentarlo.",
+    "description": ""
+  },
   "Parts.Retarget.Save.BrushNotRetired.Fmt": {
     "message": "\"{0}\" se ha vuelto a crear, pero no se pudo apartar la copia de seguridad del pincel del modelo antiguo ({1}). Deshacer los cambios del pincel en este mod recuperaría el modelo antiguo.",
     "description": ""
@@ -7169,6 +7177,10 @@
   },
   "Matcap.Refused.RowGameGear": {
     "message": "Un matcap en una sola fila de color funciona en el equipo propio de un mod, no en las piezas del propio juego.",
+    "description": ""
+  },
+  "Matcap.Refused.ModelReplaced": {
+    "message": "Este modelo cambió en el disco, así que se está volviendo a abrir. Revisa las partes marcadas y luego aplica.",
     "description": ""
   },
   "Matcap.Row.GameFile": {

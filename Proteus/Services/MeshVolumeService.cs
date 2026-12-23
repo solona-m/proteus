@@ -101,6 +101,7 @@ internal static partial class MeshVolumeService
         }
 
         // ── from here on the mod is being changed ───────────────────────────
+        bool modelWritten = false;   // a failure after it leaves our own bytes in the file, and says so
         try
         {
             lock (WriteLock)
@@ -114,6 +115,7 @@ internal static partial class MeshVolumeService
                 bool changed = !File.Exists(target) || new FileInfo(target).Length != written.Model.Length
                             || !File.ReadAllBytes(target).AsSpan().SequenceEqual(written.Model);
                 PenumbraModMeta.AtomicWrite(target, written.Model);
+                modelWritten = true;
                 if (changed) ModelBackupOrder.NoteChanged(modRoot, BackupSubdir, rel);
 
                 var record = ReadRecord(modRoot) ?? new MeshVolumeRecord();
@@ -126,7 +128,7 @@ internal static partial class MeshVolumeService
         catch (Exception ex)
         {
             return new Outcome(false, string.Format(
-                ProteusLoc.Localize("MeshVolume.Apply.Failed.Fmt", "Writing failed: {0}"), ex.Message), 0);
+                ProteusLoc.Localize("MeshVolume.Apply.Failed.Fmt", "Writing failed: {0}"), ex.Message), modelWritten ? 1 : 0);
         }
 
         return new Outcome(true, "", 1, written.UnmappedSpares, written.WindChannel?.MeshesRefused ?? 0);
@@ -703,6 +705,19 @@ internal static partial class MeshVolumeService
 
     public static bool IsPatched(string modRoot, string rel)
         => ReadRecord(modRoot)?.Files.Contains(Rel(rel), StringComparer.OrdinalIgnoreCase) == true;
+
+    /// <summary>Whether the brush's record file is there, readable or not.</summary>
+    internal static bool HasRecordFile(string modRoot)
+        => File.Exists(Path.Combine(modRoot, SidecarDiscoveryService.SidecarSubdir, RecordFile));
+
+    /// <summary>
+    /// <see cref="IsPatched"/>, but a record that is there and cannot be read (held, garbled) counts as naming the file
+    /// when the brush holds a backup of it: for whoever is about to replace the file, and must not guess (#182).
+    /// </summary>
+    internal static bool MayBePatched(string modRoot, string rel)
+        => ReadRecord(modRoot) is { } record
+            ? record.Files.Contains(Rel(rel), StringComparer.OrdinalIgnoreCase)
+            : HasRecordFile(modRoot) && ModPath.TryBackup(modRoot, BackupSubdir, Rel(rel), out var backup) && File.Exists(backup);
 
     /// <summary>
     /// Put every brushed model back the way its author shipped it.

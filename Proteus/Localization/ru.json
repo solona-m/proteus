@@ -3191,6 +3191,10 @@
     "message": "{0}: {1}",
     "description": ""
   },
+  "Parts.Brush.ApplySizes.Replaced": {
+    "message": "изменено чем-то другим после последнего применения кисти, поэтому не тронуто. Откройте эту модель снова, затем примените.",
+    "description": ""
+  },
   "Parts.Brush.Saved": {
     "message": "\u0421\u043e\u0445\u0440\u0430\u043d\u0435\u043d\u043e.",
     "description": "Status line after the Studio brush saves its change into the mod."
@@ -5319,6 +5323,10 @@
     "message": "«{0}»: внесены изменения кистью и через {1}. Сначала отмените {1}, затем создайте размер заново.",
     "description": ""
   },
+  "Parts.Retarget.Save.BrushRecordUnreadable.Fmt": {
+    "message": "«{0}» не создан заново: не удалось прочитать запись кисти в этом моде (Proteus/{1}). Закройте программы, использующие файлы мода, и повторите попытку.",
+    "description": ""
+  },
   "Parts.Retarget.Save.BrushNotRetired.Fmt": {
     "message": "«{0}»: размер создан заново, но резервную копию старой модели, сделанную кистью, не удалось переместить ({1}). Отмена изменений кистью в этом моде вернёт старую модель.",
     "description": ""
@@ -7169,6 +7177,10 @@
   },
   "Matcap.Refused.RowGameGear": {
     "message": "Мэткап на одну строку цвета работает на собственной экипировке мода, а не на предметах самой игры.",
+    "description": ""
+  },
+  "Matcap.Refused.ModelReplaced": {
+    "message": "Эта модель изменена на диске, поэтому открывается заново. Проверьте отмеченные части, затем примените.",
     "description": ""
   },
   "Matcap.Row.GameFile": {

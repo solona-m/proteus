@@ -71,6 +71,14 @@ public class IssueSweepEWiringTests
         // [AC-issue-sweep-e-14] [EDGE-issue-sweep-e-22]
         string save = Member(Source("Gui/PartsPanel.cs"), "private void SaveBrush(");
         Assert.True(At(save, "if (OpenFileReplaced(root, rel))") < At(save, "MeshVolumeService.Apply("));
+        // The guard compares with the file as last known, which a failed save keeps.
+        string panel = Source("Gui/PartsPanel.cs");
+        Assert.Contains("ShouldReopen(false, TargetIsContent, false, knownFile, RecordSave(root, rel))", panel);
+        Assert.Contains("KnownFileAfterSave(LivePreviewPolicy.SaveOutcome.Failed, result.FilesWritten > 0,",
+                        Member(panel, "private void AfterBrushWritten("));
+        // A matcap is not put on the old model's parts either.
+        string matcap = Member(Source("Gui/PartsPanel.Matcaps.cs"), "private void StartMatcapApply(");
+        Assert.True(At(matcap, "if (reopenModelPending)") < At(matcap, "var chosen = MatcapApplyParts();"));
     }
 
     [Fact]
@@ -167,5 +175,8 @@ public class IssueSweepEWiringTests
         int flush = At(apply, "FlushPending();"), drop = At(apply, "DropStaleSizeBases(root);");
         Assert.True(flush < At(apply, "if (reopenModelPending) return;"));
         Assert.True(At(apply, "OpenFileReplaced(root,") < drop && drop < At(apply, "var bases = sizeBases;"));
+        Assert.True(At(apply, "if (sizeBase.Replaced(file))") < At(apply, "MeshVolumeService.Apply("));
+        Assert.Contains("if (record == null && MeshVolumeService.HasRecordFile(root)) return;",
+                        Member(Source("Gui/PartsPanel.cs"), "private void DropStaleSizeBases("));
     }
 }

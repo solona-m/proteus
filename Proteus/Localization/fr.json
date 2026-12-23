@@ -3191,6 +3191,10 @@
     "message": "{0} : {1}",
     "description": ""
   },
+  "Parts.Brush.ApplySizes.Replaced": {
+    "message": "modifié par autre chose depuis la dernière application du pinceau, donc laissé tel quel. Rouvrez ce modèle, puis appliquez.",
+    "description": ""
+  },
   "Parts.Brush.Saved": {
     "message": "Enregistr\u00e9.",
     "description": "Status line after the Studio brush saves its change into the mod."
@@ -5319,6 +5323,10 @@
     "message": "« {0} » a été modifié au pinceau et par {1}. Annulez d'abord {1}, puis recréez cette taille.",
     "description": ""
   },
+  "Parts.Retarget.Save.BrushRecordUnreadable.Fmt": {
+    "message": "« {0} » n'a pas été recréé : l'enregistrement du pinceau dans ce mod (Proteus/{1}) n'a pas pu être lu. Fermez tout programme utilisant les fichiers du mod, puis réessayez.",
+    "description": ""
+  },
   "Parts.Retarget.Save.BrushNotRetired.Fmt": {
     "message": "« {0} » a été recréé, mais la sauvegarde de l'ancien modèle faite par le pinceau n'a pas pu être déplacée ({1}). Annuler les modifications au pinceau de ce mod ramènerait l'ancien modèle.",
     "description": ""
@@ -7169,6 +7177,10 @@
   },
   "Matcap.Refused.RowGameGear": {
     "message": "Un matcap sur une seule ligne de couleur fonctionne sur l'équipement propre d'un mod, pas sur les pièces du jeu lui-même.",
+    "description": ""
+  },
+  "Matcap.Refused.ModelReplaced": {
+    "message": "Ce modèle a été modifié sur le disque, il est donc rouvert. Vérifiez les parties cochées, puis appliquez.",
     "description": ""
   },
   "Matcap.Row.GameFile": {

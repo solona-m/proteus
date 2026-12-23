@@ -3191,6 +3191,10 @@
     "message": "{0}: {1}",
     "description": ""
   },
+  "Parts.Brush.ApplySizes.Replaced": {
+    "message": "wurde seit dem letzten Anwenden des Pinsels anderweitig geändert und daher nicht angetastet. Öffne dieses Modell erneut und wende den Pinsel dann an.",
+    "description": ""
+  },
   "Parts.Brush.Saved": {
     "message": "Gespeichert.",
     "description": "Status line after the Studio brush saves its change into the mod."
@@ -5319,6 +5323,10 @@
     "message": "„{0}“ wurde mit dem Pinsel und durch {1} geändert. Mache zuerst {1} rückgängig und erstelle die Größe dann neu.",
     "description": ""
   },
+  "Parts.Retarget.Save.BrushRecordUnreadable.Fmt": {
+    "message": "„{0}“ wurde nicht neu erstellt: Die Aufzeichnung des Pinsels in diesem Mod (Proteus/{1}) konnte nicht gelesen werden. Schließe alle Programme, die die Dateien des Mods verwenden, und versuche es erneut.",
+    "description": ""
+  },
   "Parts.Retarget.Save.BrushNotRetired.Fmt": {
     "message": "„{0}“ wurde neu erstellt, aber die Pinsel-Sicherung des alten Modells konnte nicht verschoben werden ({1}). Wenn du die Pinseländerungen in diesem Mod rückgängig machst, kommt das alte Modell zurück.",
     "description": ""
@@ -7169,6 +7177,10 @@
   },
   "Matcap.Refused.RowGameGear": {
     "message": "Eine Matcap auf einer Farbzeile funktioniert bei der eigenen Ausrüstung eines Mods, nicht bei Teilen des Spiels selbst.",
+    "description": ""
+  },
+  "Matcap.Refused.ModelReplaced": {
+    "message": "Dieses Modell wurde auf der Festplatte geändert und wird daher neu geöffnet. Prüfe die angehakten Teile und wende dann an.",
     "description": ""
   },
   "Matcap.Row.GameFile": {

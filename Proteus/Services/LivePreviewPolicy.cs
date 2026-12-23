@@ -86,6 +86,15 @@ internal static class LivePreviewPolicy
             SaveOutcome.Written        => restat(),
             _                          => null,
         };
+
+    /// <summary>
+    /// The open file as Proteus last knew it, after a save: what tells a file replaced by something else. Unlike
+    /// <see cref="RecordAfterSave"/> a failed save keeps it, or the retry could not tell a model made again meanwhile and
+    /// would write the old one over it (#182) — unless the save failed after writing the model, when the file is our own.
+    /// </summary>
+    public static SavedEdit? KnownFileAfterSave(SaveOutcome outcome, bool modelWritten, SavedEdit? previous,
+                                                Func<SavedEdit?> restat)
+        => outcome == SaveOutcome.Written || (outcome == SaveOutcome.Failed && modelWritten) ? restat() : previous;
 }
 
 /// <summary>The mod file the edit on screen was last saved to (or opened from), as it stood on disk then.</summary>

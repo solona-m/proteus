@@ -122,6 +122,32 @@ public sealed class SizeSetRemakeRetiresBrushTests : IDisposable
         Assert.Empty(Kept());
     }
 
+    [Theory]
+    [Trait("Plan", "EDGE-issue-sweep-e-4")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RecordUnreadable_NothingWritten(bool held)
+    {
+        // [EDGE-issue-sweep-e-4] Held by another program, or garbled: whether the brush edited the size cannot be told.
+        Assert.True(Save(1, Retired, "Rue M", "Rue L").Ok);
+        string rel = FileOf("Rue M");
+        Brush(rel);
+        string record = Path.Combine(Mod, "Proteus", MeshVolumeService.RecordFile);
+        if (!held) File.WriteAllText(record, "{ not json");
+        using (held ? new FileStream(record, FileMode.Open, FileAccess.Read, FileShare.None) : null)
+        {
+            var refused = Save(2, Retired, "Rue M");
+            Assert.False(refused.Ok);
+            Assert.Contains(MeshVolumeService.RecordFile, refused.Message);
+            Assert.Equal([99], Model("Rue M"));
+            Assert.True(File.Exists(Backup(rel)));
+            Assert.Empty(Kept());
+            Assert.Equal(MeshVolumeService.RecordUnreadable, MeshVolumeService.Retire(Mod, [rel], Retired).Code);
+            // A size the brush holds no backup of is not in question.
+            Assert.True(Save(3, Retired, "Rue L").Ok);
+        }
+    }
+
     [Fact]
     [Trait("Plan", "EDGE-issue-sweep-e-5")]
     public void BackupLocked_Warns()

@@ -873,6 +873,63 @@ public partial class MeshVolumeServiceTests
         }
     }
 
+    [Fact]
+    [Trait("Plan", "EDGE-issue-sweep-e-22")]
+    public void AFailureAfterTheModelIsWritten_SaysSo()
+    {
+        // [EDGE-issue-sweep-e-22] The record is held: the model is in the mod, the save is not finished.
+        var (mdl, solve, _) = Setup();
+        string root = Path.Combine(Path.GetTempPath(), "proteus-halfsave-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(root, "Proteus"));
+        try
+        {
+            string file = Path.Combine(root, "a.mdl"), record = Path.Combine(root, "Proteus", MeshVolumeService.RecordFile);
+            File.WriteAllBytes(file, mdl);
+            File.WriteAllText(record, "{}");
+            using (new FileStream(record, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                var outcome = MeshVolumeService.Apply(root, "a.mdl", mdl, solve, writeUntouched: true);
+                Assert.False(outcome.Ok);
+                Assert.Equal(1, outcome.FilesWritten);
+            }
+            // The model itself held: nothing written.
+            using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                var outcome = MeshVolumeService.Apply(root, "a.mdl", mdl, solve, writeUntouched: true);
+                Assert.False(outcome.Ok);
+                Assert.Equal(0, outcome.FilesWritten);
+            }
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-issue-sweep-e-23")]
+    public void SizeBase_KnowsItsOwnWritesFromAnothers()
+    {
+        // [EDGE-issue-sweep-e-23]
+        string file = Path.Combine(Path.GetTempPath(), "proteus-sizebase-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            File.WriteAllBytes(file, [1]);
+            var sizeBase = BrushSizeBase.Read(file);
+            Assert.False(sizeBase.Replaced(file));
+            File.WriteAllBytes(file, [1, 2]);
+            Assert.True(sizeBase.Replaced(file));
+            sizeBase.NoteWritten(file);
+            Assert.False(sizeBase.Replaced(file));
+            Assert.Equal([1], sizeBase.Bytes);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+        Assert.Throws<FileNotFoundException>(() => BrushSizeBase.Read(file));
+    }
+
     /// <summary>Nothing painted, nothing saved — and the refusal is not an error the user has to clear.</summary>
     [Fact]
     public void RefusesToSaveAnUntouchedModel()

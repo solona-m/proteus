@@ -3191,6 +3191,10 @@
     "message": "{0}：{1}",
     "description": ""
   },
+  "Parts.Brush.ApplySizes.Replaced": {
+    "message": "自上次应用画笔后已被其他操作更改，因此未作改动。请重新打开此模型，然后再应用。",
+    "description": ""
+  },
   "Parts.Brush.Saved": {
     "message": "\u5df2\u4fdd\u5b58\u3002",
     "description": "Status line after the Studio brush saves its change into the mod."
@@ -5319,6 +5323,10 @@
     "message": "“{0}”已被画笔和{1}更改。请先撤销{1}，然后重新制作。",
     "description": ""
   },
+  "Parts.Retarget.Save.BrushRecordUnreadable.Fmt": {
+    "message": "“{0}”未重新制作：无法读取此模组中的画笔记录（Proteus/{1}）。请关闭正在使用该模组文件的程序，然后重试。",
+    "description": ""
+  },
   "Parts.Retarget.Save.BrushNotRetired.Fmt": {
     "message": "“{0}”已重新制作，但无法移走画笔保留的旧模型备份（{1}）。在此模组中撤销画笔更改会恢复旧模型。",
     "description": ""
@@ -7169,6 +7177,10 @@
   },
   "Matcap.Refused.RowGameGear": {
     "message": "单个颜色行的 matcap 适用于模组自带的装备，不适用于游戏本身的装备。",
+    "description": ""
+  },
+  "Matcap.Refused.ModelReplaced": {
+    "message": "此模型在磁盘上已被更改，正在重新打开。请检查已勾选的部件，然后再应用。",
     "description": ""
   },
   "Matcap.Row.GameFile": {

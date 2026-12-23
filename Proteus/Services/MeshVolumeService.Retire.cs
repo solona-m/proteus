@@ -26,6 +26,10 @@ internal static partial class MeshVolumeService
     /// <param name="Retired">The record entries retired (or that would be).</param>
     internal sealed record RetireOutcome(bool Done, string Code, int Retired);
 
+    /// <summary><see cref="Retire"/>'s code when the record is there but cannot be read, and the brush holds a backup of one
+    /// of the files: nothing is touched.</summary>
+    internal const string RecordUnreadable = "record-unreadable";
+
     /// <summary><paramref name="path"/>, or the first "name (n).ext" beside it that is free.</summary>
     private static string FreeName(string path)
     {
@@ -82,6 +86,9 @@ internal static partial class MeshVolumeService
                 if (BackedUpByOther(modRoot, rel, BackupSubdir) is { } other) return new RetireOutcome(false, "blocked:" + other, 0);
 
             var record = ReadRecord(modRoot);
+            // There but held or garbled, with a backup of one of these: whether the brush edited it cannot be told.
+            if (record == null && wanted.Any(r => MayBePatched(modRoot, r)))
+                return new RetireOutcome(false, RecordUnreadable, 0);
             var named = record == null
                 ? []
                 : wanted.Where(r => record.Files.Contains(r, StringComparer.OrdinalIgnoreCase)

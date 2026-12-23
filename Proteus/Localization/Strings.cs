@@ -281,6 +281,8 @@ public sealed class MatcapStrings
         "Every part with this material already has a matcap.");
     public readonly string RowGameGear = ProteusLoc.Localize("Matcap.Refused.RowGameGear",
         "A matcap on one colour row works on a mod's own gear, not the game's own pieces.");
+    public readonly string ModelReplaced = ProteusLoc.Localize("Matcap.Refused.ModelReplaced",
+        "This model was changed on disk, so it is being opened again. Check the ticked parts, then apply.");
     public readonly string RowNotGear = ProteusLoc.Localize("Matcap.Refused.RowNotGear",
         "A matcap on one colour row works on gear and accessories only.");
 
@@ -3727,6 +3729,9 @@ public sealed class PartsStrings
     /// <summary>{0} is the size's label, {1} what went wrong.</summary>
     public readonly string BrushApplySizesProblemFmt = ProteusLoc.Localize("Parts.Brush.ApplySizes.Problem.Fmt",
         "{0}: {1}");
+
+    public readonly string BrushApplySizesReplaced = ProteusLoc.Localize("Parts.Brush.ApplySizes.Replaced",
+        "changed by something else since the brush was last applied to it, so it was left alone. Open this model again, then apply.");
 
     /// <summary>The Save button with nothing waiting to save.</summary>
     public readonly string BrushSaveNothingTip = ProteusLoc.Localize("Parts.Brush.Save.Nothing.Tip",

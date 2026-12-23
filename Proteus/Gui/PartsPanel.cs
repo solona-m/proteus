@@ -380,6 +380,12 @@ public sealed partial class PartsPanel
     /// </summary>
     private SavedEdit? lastSave;
 
+    /// <summary>
+    /// The open model's file as Proteus last opened or wrote it; a file that differs was replaced by something else. Kept
+    /// through a failed save, which clears <see cref="lastSave"/> (see <see cref="LivePreviewPolicy.KnownFileAfterSave"/>).
+    /// </summary>
+    private SavedEdit? knownFile;
+
     /// <summary>Which save a push tried to share, and whether locked parts are revealed — see <see cref="TickLockReveal"/>.</summary>
     private readonly LivePreviewShareState share = new();
 
@@ -1446,6 +1452,7 @@ public sealed partial class PartsPanel
         EndLivePreview(refreshGame: true);
         brushChangedAt = -1;
         lastSave = null;
+        knownFile = null;
         movePart = null;
         ClearPolygons(forgetModel: true);
         ReleaseHandles();
@@ -1509,7 +1516,7 @@ public sealed partial class PartsPanel
     /// <summary>Whether the open model's file is no longer the one opened or last saved here. Never true of an imported
     /// piece, whose file is only re-read on Refresh.</summary>
     private bool OpenFileReplaced(string root, string rel)
-        => ShouldReopen(false, TargetIsContent, false, lastSave, RecordSave(root, rel));
+        => ShouldReopen(false, TargetIsContent, false, knownFile, RecordSave(root, rel));
 
     /// <summary>
     /// The open model was replaced: an edit still waiting belongs to the old one, and saving it would write the old model
@@ -1532,7 +1539,10 @@ public sealed partial class PartsPanel
     {
         // A running apply adds a size here before the record names it.
         if (applySizesTask != null || sizeBases.IsEmpty) return;
-        var brushed = MeshVolumeService.ReadRecord(root)?.Files.ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
+        var record = MeshVolumeService.ReadRecord(root);
+        // Held or garbled: not knowing is no reason to forget them, or the next apply would add the edit a second time.
+        if (record == null && MeshVolumeService.HasRecordFile(root)) return;
+        var brushed = record?.Files.ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
         foreach (var rel in sizeBases.Keys)
             if (!brushed.Contains(rel)) sizeBases.TryRemove(rel, out _);
     }
@@ -1800,7 +1810,7 @@ public sealed partial class PartsPanel
         }
         AdoptModel(bytes);
         // Opened from the file and not yet changed: the file is what is on screen, so it can be shared as it is.
-        if (bytes != null) lastSave = RecordSave(root, models[index].File);
+        if (bytes != null) lastSave = knownFile = RecordSave(root, models[index].File);
     }
 
     /// <summary>
@@ -1816,6 +1826,7 @@ public sealed partial class PartsPanel
         EndLivePreview(refreshGame: true);
         brushChangedAt = -1;
         lastSave = null;
+        knownFile = null;
         brushBase = null;
         movePart = null;
         ClearPolygons(forgetModel: true);
@@ -1823,7 +1834,7 @@ public sealed partial class PartsPanel
         ForgetMoveFalloff();
         retarget.Clear();
         // A new solve starts from the file as it is now, so the other sizes must too. Replaced, not cleared — see sizeBases.
-        sizeBases = new ConcurrentDictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+        sizeBases = new ConcurrentDictionary<string, BrushSizeBase>(StringComparer.OrdinalIgnoreCase);
         ticked.Clear();
         expanded.Clear();
         freeLetters = 0;
@@ -3657,11 +3668,14 @@ public sealed partial class PartsPanel
             // Still waiting: re-armed for another full debounce so a failed save is retried, not every frame.
             brushChangedAt = Environment.TickCount64;
             lastSave = LivePreviewPolicy.RecordAfterSave(LivePreviewPolicy.SaveOutcome.Failed, lastSave, () => null);
+            knownFile = LivePreviewPolicy.KnownFileAfterSave(LivePreviewPolicy.SaveOutcome.Failed, result.FilesWritten > 0,
+                                                             knownFile, () => RecordSave(root, rel));
             return;
         }
         brushChangedAt = -1;
         lastSave = LivePreviewPolicy.RecordAfterSave(LivePreviewPolicy.SaveOutcome.Written, lastSave,
                                                      () => RecordSave(root, rel));
+        knownFile = LivePreviewPolicy.KnownFileAfterSave(LivePreviewPolicy.SaveOutcome.Written, true, knownFile, () => lastSave);
 
         status = Strings.Parts.BrushSaved;
         log.Information("[Proteus] brush: saved {0}, moved up to {1:F2} mm", rel, volume.Worst * 1000f);
@@ -3746,6 +3760,7 @@ public sealed partial class PartsPanel
         if (ModRoot() is not { } root) return;
         brushChangedAt = -1;   // an edit waiting to save must not land on top of the restore
         lastSave = null;
+        knownFile = null;
         EndLivePreview(refreshGame: false);   // the redraw below replaces it with the restored file
 
         var result = MeshVolumeService.Revert(root);
@@ -3763,7 +3778,7 @@ public sealed partial class PartsPanel
     /// Each other size's bytes as they were the first time the brush was applied to it for this model, so every apply
     /// replaces the last. Written from a worker thread; replaced, never cleared, when another model is opened.
     /// </summary>
-    private ConcurrentDictionary<string, byte[]> sizeBases = new(StringComparer.OrdinalIgnoreCase);
+    private ConcurrentDictionary<string, BrushSizeBase> sizeBases = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The apply running on a worker thread, or null; its result is taken up by <see cref="ConsumeApplySizes"/>.</summary>
     private Task<ApplySizesResult>? applySizesTask;
@@ -3843,8 +3858,15 @@ public sealed partial class PartsPanel
             {
                 try
                 {
-                    var bytes = bases.GetOrAdd(t.Rel, rel => File.ReadAllBytes(
-                        Path.Combine(root, rel.Replace('/', Path.DirectorySeparatorChar))));
+                    var file = Path.Combine(root, t.Rel.Replace('/', Path.DirectorySeparatorChar));
+                    var sizeBase = bases.GetOrAdd(t.Rel, _ => BrushSizeBase.Read(file));
+                    // Made again or changed by something else since: these bytes would undo that.
+                    if (sizeBase.Replaced(file))
+                    {
+                        problems.Add(string.Format(ps.BrushApplySizesProblemFmt, t.Label, ps.BrushApplySizesReplaced));
+                        continue;
+                    }
+                    var bytes = sizeBase.Bytes;
                     if (ModelPartReader.Read(bytes) is not { } targetParts)
                     {
                         problems.Add(string.Format(ps.BrushApplySizesProblemFmt, t.Label, ps.Unreadable));
@@ -3855,6 +3877,7 @@ public sealed partial class PartsPanel
                     if (target.SkinStillOutside > 0)
                         log.Information("[Proteus] brush: skin follow: {0} skin points still outside the cloth on {1}", target.SkinStillOutside, t.Rel);
                     var result = MeshVolumeService.Apply(root, t.Rel, bytes, target, writeUntouched: true);
+                    if (result.FilesWritten > 0) sizeBase.NoteWritten(file);
                     if (!result.Ok)
                     {
                         problems.Add(string.Format(ps.BrushApplySizesProblemFmt, t.Label, result.Message));

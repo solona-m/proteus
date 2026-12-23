@@ -3191,6 +3191,10 @@
     "message": "{0}: {1}",
     "description": ""
   },
+  "Parts.Brush.ApplySizes.Replaced": {
+    "message": "前回ブラシを適用した後に別の操作で変更されたため、そのままにしました。このモデルを開き直してから適用してください。",
+    "description": ""
+  },
   "Parts.Brush.Saved": {
     "message": "\u4fdd\u5b58\u3057\u307e\u3057\u305f\u3002",
     "description": "Status line after the Studio brush saves its change into the mod."
@@ -5319,6 +5323,10 @@
     "message": "「{0}」はブラシと{1}の両方で変更されています。先に{1}を元に戻してから、作り直してください。",
     "description": ""
   },
+  "Parts.Retarget.Save.BrushRecordUnreadable.Fmt": {
+    "message": "「{0}」は作り直されませんでした。このModにあるブラシの記録（Proteus/{1}）を読み込めませんでした。Modのファイルを使用しているプログラムを閉じてから、もう一度お試しください。",
+    "description": ""
+  },
   "Parts.Retarget.Save.BrushNotRetired.Fmt": {
     "message": "「{0}」を作り直しましたが、ブラシが保存した古いモデルのバックアップを移動できませんでした（{1}）。このMODでブラシの変更を元に戻すと、古いモデルに戻ってしまいます。",
     "description": ""
@@ -7169,6 +7177,10 @@
   },
   "Matcap.Refused.RowGameGear": {
     "message": "1つのカラー行へのマットキャップはModの装備で使えます。ゲーム本体の装備には使えません。",
+    "description": ""
+  },
+  "Matcap.Refused.ModelReplaced": {
+    "message": "このモデルはディスク上で変更されたため、開き直しています。チェックを入れたパーツを確認してから適用してください。",
     "description": ""
   },
   "Matcap.Row.GameFile": {
