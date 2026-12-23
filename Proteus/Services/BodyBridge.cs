@@ -131,7 +131,7 @@ internal static partial class BodyBridge
     private const int MinBustBridgeNodes = 24;
 
     /// <summary>
-    /// Movement below which a node counts as untouched, in model units (a tenth of <see cref="LayerSeparation"/>);
+    /// Movement below which a node counts as untouched, in model units (a thousandth of a millimetre);
     /// decides which nodes are reported as moved and which keep their original normal bytes.
     /// </summary>
     internal const float BustBridgeEpsilon = 1e-6f;

@@ -196,8 +196,9 @@ internal static partial class BodyRetarget
     /// How far outside the target body a pushed cloth vertex is put (1 mm).
     /// <para/>
     /// This feature's own constant, measured for CLOTH OVER SKIN. Explicitly not <c>SecondSkinWriter.BaseOffset</c>,
-    /// which is 0.05 mm and was measured for a shell cut from the body and sitting on its own normal — a different
-    /// pass, whose number is height-banded for the foot on top of that.
+    /// which was measured for a shell cut from the body and sitting on its own normal — a different pass, whose number
+    /// is height-banded for the foot on top of that. On screen the two do meet: on the foot, and over a
+    /// bridged bust or cleft, a shell reaches this far out and can show through cloth held at it.
     /// <para/>
     /// It is a CAP on the author's own standoff, not a target: the push restores <c>min(authored, this)</c>. At 0.5 mm
     /// a corset whose author held the cup 2 mm off the skin got a quarter of that back and still read as tight against

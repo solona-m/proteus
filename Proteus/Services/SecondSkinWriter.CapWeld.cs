@@ -950,10 +950,10 @@ public static partial class SecondSkinWriter
                             lz = MathF.Min(lz, q0.Z); hz = MathF.Max(hz, q0.Z);
                         }
                         const float pad = 0.01f;
-                        // Of the push AT THE TOES, which is the foot band's (see FootPushAt) — a floor taken from the
-                        // unbanded push would sit a twentieth of the shell's real height here and rescue nothing.
-                        float minClearance = MinSkinClearanceOfPush * emitter.push
-                                           * emitter.build.PushBandAt(ToeBandHeight);
+                        // Of the push AT THE TOES, which is the foot band's (see FootTaperAt) — a floor taken from the
+                        // push alone would sit well under the shell's real height here and rescue too little.
+                        float minClearance = MinSkinClearanceOfPush
+                                           * emitter.build.HeightAt(emitter.push, ToeBandHeight);
                         // Tested against the shell's TRIANGLES, not its nearest vertex: what shows through is the body's curve
                         // rising past the flat triangle.
                         const float cell = 0.004f;

@@ -20,13 +20,13 @@ public class PushSweepTests
         Assert.Equal(8, sweep!.BandCount);
     }
 
-    /// <summary>The feet are the control; the toe cap's own height logic must see today's push.</summary>
-    [Fact]
-    public void Default_ladder_leaves_the_feet_at_full_push()
+    /// <summary>The feet are the control: their first layer stays at the 1.00 mm it ships at.</summary>
+    [Fact] // [AC-shell-distance-gap-10] [EDGE-shell-distance-gap-9]
+    public void Default_ladder_leaves_the_feet_s_first_layer_at_a_millimetre()
     {
         var sweep = PushSweep.Parse(PushSweep.DefaultLadder)!;
-        Assert.Equal(1f, sweep.MultiplierAt(0.00f));
-        Assert.Equal(1f, sweep.MultiplierAt(0.11f));
+        Assert.Equal(1e-3f, SecondSkinWriter.BaseOffset * sweep.MultiplierAt(0.00f), 7);
+        Assert.Equal(1e-3f, SecondSkinWriter.BaseOffset * sweep.MultiplierAt(0.11f), 7);
     }
 
     [Theory]

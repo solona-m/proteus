@@ -46,14 +46,15 @@ public class ShellSurfaceTests
             ShellSurface.KeyFor("chara/human/c0201/obj/face/f0001/material/mt_c0201f0001_etc_a.mtrl"));
 
     /// <summary>
-    /// The iris used to take a tenth of a millimetre push. At the measured 0.05 mm a tenth would fall under
-    /// the smallest step that was tried and not kept, so every surface now takes the full push.
+    /// The eyes are small and seen close up: an eighth keeps their first layer at 0.05 mm. Every other surface takes
+    /// the full push.
     /// </summary>
-    [Fact]
-    public void Every_surface_takes_the_full_push()
+    [Fact] // [AC-shell-distance-gap-4] [EDGE-shell-distance-gap-7]
+    public void Every_surface_but_the_iris_takes_the_full_push()
     {
-        foreach (var kind in new[] { ShellSurfaceKind.Body, ShellSurfaceKind.Face, ShellSurfaceKind.Iris,
-                                     ShellSurfaceKind.Hair, ShellSurfaceKind.Tail, ShellSurfaceKind.Ear,
+        Assert.Equal(0.125f, new ShellSurfaceKey(ShellSurfaceKind.Iris, "f0001").PushScale);
+        foreach (var kind in new[] { ShellSurfaceKind.Body, ShellSurfaceKind.Face, ShellSurfaceKind.Hair,
+                                     ShellSurfaceKind.Tail, ShellSurfaceKind.Ear,
                                      ShellSurfaceKind.Native })
             Assert.Equal(1f, new ShellSurfaceKey(kind, "f0001").PushScale);
     }

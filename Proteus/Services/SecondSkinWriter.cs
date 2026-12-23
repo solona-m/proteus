@@ -31,42 +31,71 @@ using static Proteus.Services.MeshMath;
 /// </summary>
 public static partial class SecondSkinWriter
 {
-    /// <summary>How far the first shell sits off the skin (0.05 mm) above the ankle. <see cref="FootPushAt"/>
-    /// scales it over the foot, and <see cref="PushSweep"/> replaces that scaling while it is on.</summary>
-    public const float BaseOffset = 5e-5f;
+    /// <summary>
+    /// How far the first shell sits off the skin (0.4 mm) above the ankle. The foot stands further out by
+    /// <see cref="FootLift"/>. While <see cref="PushSweep"/> is on it multiplies this and replaces that lift.
+    /// <para/>
+    /// Set by DISTANCE, not by how close a shell can sit in a close-up: the depth buffer stops telling two surfaces
+    /// apart as the camera backs off, and bare skin speckles through the shell. Measured in game on stockings: 0.05 mm
+    /// is clean at 8 m and speckles heavily at 14; 0.1 mm lightly at 14; 0.2 mm is clean at 14 and speckles lightly at
+    /// 20; 0.4 mm is clean at both.
+    /// </summary>
+    public const float BaseOffset = 4e-4f;
 
-    /// <summary>Separation between adjacent shells (0.01 mm): layer k sits at BaseOffset + k * LayerSeparation.</summary>
+    /// <summary>
+    /// Separation between adjacent shells (0.01 mm): see <see cref="LayerPush"/>. Two overlays fight at a distance as
+    /// <see cref="BaseOffset"/>'s shell did with the skin, breaking through each other from 8 m, and a wider gap would end
+    /// it (0.1 mm speckles lightly at 14, 0.2 mm is clean there). It is not used because layers add up under clothing: at
+    /// either gap a stack of seven came through a tight sleeve in a band.
+    /// </summary>
     public const float LayerSeparation = 1e-5f;
 
-    // ── the foot keeps the offset the rest of the body gave up ──────────────────────────────────────────
+    /// <summary>
+    /// How far layer <paramref name="layer"/> sits off its surface above the ankle. <paramref name="pushScale"/> brings the
+    /// first shell in on a small surface; the gap between shells is not scaled, or an iris's would close to nothing.
+    /// </summary>
+    internal static float LayerPush(int layer, float pushScale) => BaseOffset * pushScale + LayerSeparation * layer;
+
+    // ── the foot stands further out than the rest of the body ───────────────────────────────────────────
     //
-    // BaseOffset went 1 mm -> 0.05 mm on the strength of a height-banded sweep that PINNED THE FEET AT 1.00x as
-    // its control (see PushSweep.DefaultLadder), so the feet were never measured below 1 mm and went to 0.05 mm
-    // on evidence gathered from the shins up. At 0.05 mm they z-fight the skin they were cut from: whole
-    // triangles flip between shell and bare skin frame to frame, over exactly the extent of the feet-slot
-    // model's own skin mesh. Swept again down the foot, 0.50 mm and 0.75 mm were both short and 1.00 mm was
-    // clean — the value the foot had all along.
+    // The whole body once sat at 1 mm. It was brought in on the strength of a height-banded sweep that pinned the
+    // feet as its control (see PushSweep.DefaultLadder), so the feet were never measured below 1 mm; swept again down
+    // the foot, 0.50 mm and 0.75 mm were both short — whole triangles flip between shell and bare skin frame to frame,
+    // over exactly the extent of the feet-slot model's own skin mesh — and 1.00 mm was clean.
+    //
+    // ADDED to the layer's push rather than multiplying it: a multiplier that takes the first layer to 1 mm also
+    // spreads the layers stacked on it.
     //
     // Banded by height rather than by source part: the ankle is where the feet and legs sources overlap, and
     // which of them survives the redundancy pass there is not fixed, so a source-based rule would leave the
     // ankle at whichever offset that pass happened to choose. The bands are ABSOLUTE metres in the body's own
-    // model space, which is race-sensitive — see FootPushAt.
+    // model space, which is race-sensitive — see FootTaperAt.
     //
-    /// <summary>Multiplier over the foot: 1.00 mm, what the whole body had before the 20x change.</summary>
-    public const float FootPushScale = 20f;
+    /// <summary>What the foot adds to the first layer's push: it sits at 1.00 mm.</summary>
+    public const float FootLift = 1e-3f - BaseOffset;
+
+    /// <summary>Separation between adjacent shells on the foot (0.2 mm), held whatever <see cref="LayerSeparation"/> is.</summary>
+    public const float FootLayerSeparation = 2e-4f;
+
+    /// <summary>
+    /// What layer <paramref name="layer"/> gains over the foot on top of its <see cref="LayerPush"/>, scaled by its
+    /// surface: at a scale of 1 the foot's layer k sits at 1.0 + 0.2k mm. Faded out up the shin by <see cref="FootTaperAt"/>.
+    /// </summary>
+    internal static float FootLiftOf(int layer, float pushScale)
+        => (FootLift + (FootLayerSeparation - LayerSeparation) * layer) * pushScale;
 
     /// <summary>
     /// Where the taper begins. The feet-slot skin mesh reaches y 0.151 on c0201 and the legs source starts at
-    /// 0.133, so 0.151 is the measured requirement — this sits ABOVE it, deliberately: see <see cref="FootPushAt"/>
+    /// 0.133, so 0.151 is the measured requirement — this sits ABOVE it, deliberately: see <see cref="FootTaperAt"/>
     /// on why over-reaching is the free direction and under-reaching is not.
     /// </summary>
     public const float FootBandTop = 0.20f;
 
-    /// <summary>Where the taper ends; above this the shipped <see cref="BaseOffset"/> stands unscaled.</summary>
+    /// <summary>Where the taper ends; above this a layer's push stands alone.</summary>
     public const float FootRampTop = 0.32f;
 
     /// <summary>
-    /// How much of <see cref="BaseOffset"/> a shell vertex at height <paramref name="y"/> gets. A heeled foot is
+    /// How much of the foot's lift a shell vertex at height <paramref name="y"/> gets, 1 to 0. A heeled foot is
     /// modelled BELOW the origin (the sole sits at y -0.032 on the shoes this was measured against), so the foot
     /// band has no bottom.
     /// <para/>
@@ -78,19 +107,17 @@ public static partial class SecondSkinWriter
     /// <para/>
     /// The heights are absolute, and a body's model space scales with the race: a Lalafell's knee and a
     /// Roegadyn's ankle do not sit at the same y as a Midlander's. The two ways that can be wrong are not
-    /// symmetric. Reaching too high only returns that region to at most 1 mm, which EVERY race shipped with for
-    /// the plugin's whole life (BaseOffset was 1 mm before the 20x change), so it costs nothing; reaching too low
-    /// leaves an ankle short of what was measured, and the z-fight this exists to stop survives there. So the band
-    /// is set from the TALLEST race rather than the measured one: a male Roegadyn is about 1.22x c0201, putting
-    /// that ankle near y 0.184, and the taper starts above it.
+    /// symmetric. Reaching too high only puts that region's first layer at up to 1 mm, which the whole body once
+    /// shipped with, so it costs little; reaching too low leaves an ankle short of what was measured, and the
+    /// z-fight this exists to stop survives there. So the band is set from the TALLEST race rather than the measured
+    /// one: a male Roegadyn is about 1.22x c0201, putting that ankle near y 0.184, and the taper starts above it.
     /// </summary>
-    public static float FootPushAt(float y)
+    public static float FootTaperAt(float y)
     {
-        if (y <= FootBandTop) return FootPushScale;
-        if (y >= FootRampTop) return 1f;
+        if (y <= FootBandTop) return 1f;
+        if (y >= FootRampTop) return 0f;
         float t = (y - FootBandTop) / (FootRampTop - FootBandTop);
-        t = t * t * (3f - 2f * t);                        // smoothstep: C1, so the slope has no edge either
-        return FootPushScale + (1f - FootPushScale) * t;
+        return 1f - t * t * (3f - 2f * t);                // smoothstep: C1, so the slope has no edge either
     }
 
     /// <summary>

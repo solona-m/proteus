@@ -246,13 +246,17 @@ public static partial class SecondSkinWriter
 
     /// <summary>
     /// Fill every open boundary loop of the shell that is short (under <see cref="SocketMaxPerimeter"/> round) and lies
-    /// on hip-owned skin. Loops are traced over vertices welded by position, because a socket's rim crosses UV seams.
+    /// on hip-owned skin. Loops are traced over vertices welded by position, because a socket's rim crosses UV seams —
+    /// by <paramref name="skinPos"/>, where each vertex was on the body before the shell was pushed out: the copies of a
+    /// seam vertex can carry different normals, and pushed along them they part by more the further out the layer sits.
+    /// A vertex past its end is welded to nothing.
     /// Each patch is a fan wound against the triangles that own the rim. Returns loops closed.
     /// Only holes the body has: <paramref name="bodyTris"/> is the whole drawn list before coverage trimming, and a
     /// loop bordering a trimmed triangle is the garment's own cut and is left open.
     /// </summary>
     private static int CloseHipSockets(List<ushort[]> keptPerSub, ushort[] bodyTris, VElem[] decl, byte[][] streams,
-                                       byte[] strides, ushort vc, float[] hipW, ref bool[] used, out int trisAdded)
+                                       byte[] strides, ushort vc, Vec3[] skinPos, float[] hipW, ref bool[] used,
+                                       out int trisAdded)
     {
         trisAdded = 0;
         VElem? pEl = null;
@@ -261,16 +265,14 @@ public static partial class SecondSkinWriter
 
         Span<float> tmp = stackalloc float[4];
         var pos = new Vec3[vc];
-        var weldOf = new int[vc];
-        var repOf = new List<ushort>();
-        var weldKey = new Dictionary<(long, long, long), int>();
+        var weldOf = WeldByDistance(skinPos, vc, SocketWeld, out int welds);
+        var repOf = new List<ushort>(welds);
         for (int v = 0; v < vc; v++)
         {
             ReadTyped(streams[pe.Stream], v * strides[pe.Stream] + pe.Offset, pe.Type, tmp);
             pos[v] = new Vec3(tmp[0], tmp[1], tmp[2]);
-            var k = ((long)MathF.Round(tmp[0] / JoinWeld), (long)MathF.Round(tmp[1] / JoinWeld), (long)MathF.Round(tmp[2] / JoinWeld));
-            if (!weldKey.TryGetValue(k, out int id)) { weldKey[k] = id = repOf.Count; repOf.Add((ushort)v); }
-            weldOf[v] = id;
+            int id = weldOf[v];
+            if (id == repOf.Count) { repOf.Add((ushort)v); continue; }   // ids are numbered by their first vertex
             if (used.Length > v && used[v] && !(used.Length > repOf[id] && used[repOf[id]])) repOf[id] = (ushort)v;
         }
 
@@ -388,6 +390,52 @@ public static partial class SecondSkinWriter
         foreach (var v in fill) if (v < used.Length) used[v] = true;
         return closed;
     }
+
+    /// <summary>
+    /// One id per vertex, shared by the vertices within <paramref name="within"/> of each other, directly or through others:
+    /// numbered from 0 in the order each is first met. By distance, not by rounding, which parts two copies a hair apart when
+    /// a boundary falls between them. A vertex past the end of <paramref name="at"/> gets an id of its own.
+    /// </summary>
+    private static int[] WeldByDistance(Vec3[] at, int count, float within, out int ids)
+    {
+        var parent = new int[count];
+        int Root(int v)
+        {
+            while (parent[v] != v) v = parent[v] = parent[parent[v]];
+            return v;
+        }
+        var grid = new Dictionary<(long, long, long), List<int>>();
+        for (int v = 0; v < count; v++)
+        {
+            parent[v] = v;
+            if (v >= at.Length) continue;
+            var q = at[v];
+            long cx = (long)MathF.Floor(q.X / within), cy = (long)MathF.Floor(q.Y / within), cz = (long)MathF.Floor(q.Z / within);
+            for (long dx = -1; dx <= 1; dx++)
+            for (long dy = -1; dy <= 1; dy++)
+            for (long dz = -1; dz <= 1; dz++)
+            {
+                if (!grid.TryGetValue((cx + dx, cy + dy, cz + dz), out var near)) continue;
+                foreach (int o in near)
+                {
+                    if (Dist(q, at[o]) > within) continue;
+                    int a = Root(v), b = Root(o);
+                    parent[Math.Max(a, b)] = Math.Min(a, b);
+                }
+            }
+            (grid.TryGetValue((cx, cy, cz), out var cell) ? cell : grid[(cx, cy, cz)] = []).Add(v);
+        }
+        var id = new int[count];
+        ids = 0;
+        for (int v = 0; v < count; v++) id[v] = Root(v) == v ? ids++ : id[Root(v)];   // a root is the lowest of its set
+        return id;
+    }
+
+    /// <summary>How near on the body two vertices must be for <see cref="CloseHipSockets"/> to take them for copies of one
+    /// (0.05 mm). Copies are over 0.03 mm apart on a NIRÆ rim, and a rim's own vertices can be a tenth of a millimetre apart:
+    /// Rue+ has two such holes side by side in the fold, which a coarser weld runs together and cannot trace. Measured on
+    /// both, and on Neolithe, 0.04 to 0.07 mm close the same holes.</summary>
+    private const float SocketWeld = 5e-5f;
 
     /// <summary>Longest boundary loop, round, that <see cref="CloseHipSockets"/> treats as a socket rather than a
     /// garment edge.</summary>
