@@ -1313,9 +1313,10 @@ public partial class CompositorService
             {
                 var frame = System.Diagnostics.Stopwatch.StartNew();
                 var state = new Lazy<Newtonsoft.Json.Linq.JObject?>(() => glamourer.GetObjectState(0));   // one IPC for both
+                ulong? Glasses() => GlassesRowOf(state.Value);
                 var r = CarrierDecisions.ReadHoldersSafely(() => AccessoriesOf(state.Value), DrawObjectAccessoriesNow,
                     (source, ex) => log.Debug("[Proteus] invisible carrier: {0} accessory read failed ({1})", source, ex.GetType().Name),
-                    () => GlassesRowOf(state.Value));
+                    Glasses);
                 return r with { FrameMs = frame.Elapsed.TotalMilliseconds };
             }).GetAwaiter().GetResult();
             log.Debug("[Proteus] invisible carrier: accessory holders read in {0:F1} ms on the frame ({1:F1} ms round trip)",

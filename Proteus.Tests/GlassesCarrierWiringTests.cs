@@ -308,7 +308,7 @@ public class GlassesCarrierWiringTests
         var reconcile = Method(Carriers, "private void ReconcileInvisibleGlasses(");
         var equip = reconcile[reconcile.IndexOf("case CarrierDecisions.GlassesAction.Equip:", System.StringComparison.Ordinal)..];
         equip = equip[..equip.IndexOf("case CarrierDecisions.GlassesAction.Unclaimed:", System.StringComparison.Ordinal)];
-        Before(equip, "if (!equipped) return;", "_lastGlassesEquipTick");
+        Before(equip, "if (outcome.Result != CarrierWrites.EquipResult.Written) return;", "_lastGlassesEquipTick");
         var remove = reconcile[reconcile.IndexOf("case CarrierDecisions.GlassesAction.Remove:", System.StringComparison.Ordinal)..];
         Assert.DoesNotContain("_lastGlassesEquipTick", remove);
     }
