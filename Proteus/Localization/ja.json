@@ -3307,6 +3307,10 @@
     "message": "書き込みに失敗しました：{0}",
     "description": ""
   },
+  "MeshVolume.Apply.RecordUnreadable.Fmt": {
+    "message": "保存されませんでした。このModにあるブラシの記録（Proteus/{0}）を読み込めませんでした。Modのファイルを使用しているプログラムを閉じてください。",
+    "description": ""
+  },
   "MeshVolume.Revert.Nothing": {
     "message": "この MOD でブラシは何も変更していません。",
     "description": ""
@@ -7180,7 +7184,7 @@
     "description": ""
   },
   "Matcap.Refused.ModelReplaced": {
-    "message": "このモデルはディスク上で変更されたため、開き直しています。チェックを入れたパーツを確認してから適用してください。",
+    "message": "このモデルはディスク上で変更されたため、開き直しています。パーツにもう一度チェックを入れてから適用してください。",
     "description": ""
   },
   "Matcap.Row.GameFile": {

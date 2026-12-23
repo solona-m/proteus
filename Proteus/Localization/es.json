@@ -3307,6 +3307,10 @@
     "message": "Falló la escritura: {0}",
     "description": ""
   },
+  "MeshVolume.Apply.RecordUnreadable.Fmt": {
+    "message": "No se guardó: no se pudo leer el registro del pincel en este mod (Proteus/{0}). Cierra los programas que estén usando los archivos del mod.",
+    "description": ""
+  },
   "MeshVolume.Revert.Nothing": {
     "message": "El pincel no ha cambiado nada en este mod.",
     "description": ""
@@ -7180,7 +7184,7 @@
     "description": ""
   },
   "Matcap.Refused.ModelReplaced": {
-    "message": "Este modelo cambió en el disco, así que se está volviendo a abrir. Revisa las partes marcadas y luego aplica.",
+    "message": "Este modelo cambió en el disco, así que se está volviendo a abrir. Vuelve a marcar las partes y luego aplica.",
     "description": ""
   },
   "Matcap.Row.GameFile": {

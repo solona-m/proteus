@@ -3307,6 +3307,10 @@
     "message": "Запись не удалась: {0}",
     "description": ""
   },
+  "MeshVolume.Apply.RecordUnreadable.Fmt": {
+    "message": "Не сохранено: не удалось прочитать запись кисти в этом моде (Proteus/{0}). Закройте программы, использующие файлы мода.",
+    "description": ""
+  },
   "MeshVolume.Revert.Nothing": {
     "message": "Кисть ничего не меняла в этом моде.",
     "description": ""
@@ -7180,7 +7184,7 @@
     "description": ""
   },
   "Matcap.Refused.ModelReplaced": {
-    "message": "Эта модель изменена на диске, поэтому открывается заново. Проверьте отмеченные части, затем примените.",
+    "message": "Эта модель изменена на диске, поэтому открывается заново. Отметьте части ещё раз, затем примените.",
     "description": ""
   },
   "Matcap.Row.GameFile": {

@@ -3307,6 +3307,10 @@
     "message": "기록 실패: {0}",
     "description": ""
   },
+  "MeshVolume.Apply.RecordUnreadable.Fmt": {
+    "message": "저장하지 않았습니다. 이 모드의 브러시 기록(Proteus/{0})을 읽을 수 없습니다. 모드 파일을 사용 중인 프로그램을 닫으세요.",
+    "description": ""
+  },
   "MeshVolume.Revert.Nothing": {
     "message": "이 모드에서 붓은 아무것도 바꾸지 않았습니다.",
     "description": ""
@@ -7180,7 +7184,7 @@
     "description": ""
   },
   "Matcap.Refused.ModelReplaced": {
-    "message": "이 모델이 디스크에서 변경되어 다시 여는 중입니다. 선택한 파트를 확인한 다음 적용하세요.",
+    "message": "이 모델이 디스크에서 변경되어 다시 여는 중입니다. 파트를 다시 선택한 다음 적용하세요.",
     "description": ""
   },
   "Matcap.Row.GameFile": {

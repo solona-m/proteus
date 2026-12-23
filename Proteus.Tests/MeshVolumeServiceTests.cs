@@ -892,6 +892,15 @@ public partial class MeshVolumeServiceTests
                 Assert.False(outcome.Ok);
                 Assert.Equal(1, outcome.FilesWritten);
             }
+            // A record that can't be read: refused before anything is written, and left as it is.
+            File.WriteAllBytes(file, mdl);
+            File.WriteAllText(record, "{ not json");
+            var refused = MeshVolumeService.Apply(root, "a.mdl", mdl, solve, writeUntouched: true);
+            Assert.False(refused.Ok);
+            Assert.Equal(0, refused.FilesWritten);
+            Assert.Contains(MeshVolumeService.RecordFile, refused.Message);
+            Assert.Equal("{ not json", File.ReadAllText(record));
+            File.WriteAllText(record, "{}");
             // The model itself held: nothing written.
             using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
             {

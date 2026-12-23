@@ -3307,6 +3307,10 @@
     "message": "Schreiben fehlgeschlagen: {0}",
     "description": ""
   },
+  "MeshVolume.Apply.RecordUnreadable.Fmt": {
+    "message": "Nicht gespeichert: Die Aufzeichnung des Pinsels in diesem Mod (Proteus/{0}) konnte nicht gelesen werden. Schließe alle Programme, die die Dateien des Mods verwenden.",
+    "description": ""
+  },
   "MeshVolume.Revert.Nothing": {
     "message": "Der Pinsel hat in diesem Mod nichts verändert.",
     "description": ""
@@ -7180,7 +7184,7 @@
     "description": ""
   },
   "Matcap.Refused.ModelReplaced": {
-    "message": "Dieses Modell wurde auf der Festplatte geändert und wird daher neu geöffnet. Prüfe die angehakten Teile und wende dann an.",
+    "message": "Dieses Modell wurde auf der Festplatte geändert und wird daher neu geöffnet. Hake die Teile erneut an und wende dann an.",
     "description": ""
   },
   "Matcap.Row.GameFile": {

@@ -219,6 +219,10 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
     private Task<Dictionary<string, string>>? bodiesTask;
     private Task<DetectResult>? detectTask;
     private Task<PlanResult>? planTask;
+
+    /// <summary>Counts the models opened here, and the one the running plan is of: a plan of a model since closed, or made
+    /// again on disk and reopened under the same name, is never shown (#182).</summary>
+    private int modelOpened, planOf;
     private Task<SaveResult>? saveTask;
 
     /// <summary>Pair checks in flight, per <see cref="PairKey"/>, each tagged with the source it was started for.</summary>
@@ -265,6 +269,7 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
     /// <summary>Forget everything model-specific. Called when the open mod or model changes, and on leaving the tab.</summary>
     public void Clear()
     {
+        modelOpened++;
         from.Clear();
         to.Clear();
         refusals.Clear();
@@ -2145,6 +2150,7 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
     {
         if (planTask != null || Onto is not { } snapshot || SourceCatalog is not { } sources) return;
         ctx.FlushPending();
+        planOf = modelOpened;
 
         var inputs = Inputs(ctx);
         // ── a women's shoe or glove made a men's: the job the size set and the CLI run, never the panel's own plan ──
@@ -2729,7 +2735,8 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
         if (planTask is { IsCompleted: true } pt)
         {
             planTask = null;
-            if (Faulted(pt, ctx)) { }
+            if (planOf != modelOpened) { }   // of a model no longer open
+            else if (Faulted(pt, ctx)) { }
             else if (pt.Result.Error.Length > 0) ctx.SetStatus(pt.Result.Error, true);
             else if (pt.Result.Notice.Length > 0) ctx.SetStatus(pt.Result.Notice, false);
             else if (Takes(pt.Result) && pt.Result.Planned is { } done && pt.Result.Key == Key(ctx))

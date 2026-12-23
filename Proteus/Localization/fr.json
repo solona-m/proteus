@@ -3307,6 +3307,10 @@
     "message": "Échec de l'écriture : {0}",
     "description": ""
   },
+  "MeshVolume.Apply.RecordUnreadable.Fmt": {
+    "message": "Non enregistré : l'enregistrement du pinceau dans ce mod (Proteus/{0}) n'a pas pu être lu. Fermez tout programme utilisant les fichiers du mod.",
+    "description": ""
+  },
   "MeshVolume.Revert.Nothing": {
     "message": "Le pinceau n'a rien modifié dans ce mod.",
     "description": ""
@@ -7180,7 +7184,7 @@
     "description": ""
   },
   "Matcap.Refused.ModelReplaced": {
-    "message": "Ce modèle a été modifié sur le disque, il est donc rouvert. Vérifiez les parties cochées, puis appliquez.",
+    "message": "Ce modèle a été modifié sur le disque, il est donc rouvert. Cochez à nouveau les parties, puis appliquez.",
     "description": ""
   },
   "Matcap.Row.GameFile": {

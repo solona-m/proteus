@@ -76,6 +76,11 @@ public class IssueSweepEWiringTests
         Assert.Contains("ShouldReopen(false, TargetIsContent, false, knownFile, RecordSave(root, rel))", panel);
         Assert.Contains("KnownFileAfterSave(LivePreviewPolicy.SaveOutcome.Failed, result.FilesWritten > 0,",
                         Member(panel, "private void AfterBrushWritten("));
+        // A refit plan of the old model is not shown for the new one.
+        string retarget = Source("Gui/BodyRetargetPanel.cs");
+        Assert.Contains("modelOpened++;", Member(retarget, "public void Clear("));
+        Assert.Contains("planOf = modelOpened;", Member(retarget, "private void StartPlan("));
+        Assert.True(At(retarget, "if (planOf != modelOpened) { }") < At(retarget, "planned = done;"));
         // A matcap is not put on the old model's parts either.
         string matcap = Member(Source("Gui/PartsPanel.Matcaps.cs"), "private void StartMatcapApply(");
         Assert.True(At(matcap, "if (reopenModelPending)") < At(matcap, "var chosen = MatcapApplyParts();"));

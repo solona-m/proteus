@@ -109,6 +109,12 @@ internal static partial class MeshVolumeService
                 // Both resolved before anything is copied: a rel outside the mod throws here, with nothing on disk.
                 var target = ModPath.Resolve(modRoot, rel);
                 var backup = ModPath.Backup(modRoot, BackupSubdir, rel);
+                // A record that is there and cannot be read is never written over: the new one would name only this file,
+                // and the brush's Undo and a size set would no longer know the others.
+                if (ReadRecord(modRoot) == null && HasRecordFile(modRoot))
+                    return new Outcome(false, string.Format(ProteusLoc.Localize("MeshVolume.Apply.RecordUnreadable.Fmt",
+                        "Not saved: the brush's record in this mod (Proteus/{0}) could not be read. " +
+                        "Close any program using the mod's files."), RecordFile), 0);
                 Backup(target, backup);
                 // Stamped only when the save changes the file (ModelBackupOrder). Lengths first: a stat, no read; the
                 // equal-length read hits the OS cache the previous save's write just filled.

@@ -3307,6 +3307,10 @@
     "message": "写入失败：{0}",
     "description": ""
   },
+  "MeshVolume.Apply.RecordUnreadable.Fmt": {
+    "message": "未保存：无法读取此模组中的画笔记录（Proteus/{0}）。请关闭正在使用该模组文件的程序。",
+    "description": ""
+  },
   "MeshVolume.Revert.Nothing": {
     "message": "笔刷没有修改过这个模组的任何内容。",
     "description": ""
@@ -7180,7 +7184,7 @@
     "description": ""
   },
   "Matcap.Refused.ModelReplaced": {
-    "message": "此模型在磁盘上已被更改，正在重新打开。请检查已勾选的部件，然后再应用。",
+    "message": "此模型在磁盘上已被更改，正在重新打开。请重新勾选部件，然后再应用。",
     "description": ""
   },
   "Matcap.Row.GameFile": {

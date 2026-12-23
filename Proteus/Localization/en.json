@@ -3307,6 +3307,10 @@
     "message": "Writing failed: {0}",
     "description": "Writing to disk failed. {0} is the reason."
   },
+  "MeshVolume.Apply.RecordUnreadable.Fmt": {
+    "message": "Not saved: the brush's record in this mod (Proteus/{0}) could not be read. Close any program using the mod's files.",
+    "description": "Why a brush edit was not saved; the save is tried again. {0} is a file name."
+  },
   "MeshVolume.Revert.Nothing": {
     "message": "The brush has not changed anything in this mod.",
     "description": "Refusal when there is nothing of the brush's to undo."
@@ -7180,7 +7184,7 @@
     "description": "Studio Matcaps tool, matcap on one colour row (a pattern such as lace drawn by one colour-table row)."
   },
   "Matcap.Refused.ModelReplaced": {
-    "message": "This model was changed on disk, so it is being opened again. Check the ticked parts, then apply.",
+    "message": "This model was changed on disk, so it is being opened again. Tick the parts again, then apply.",
     "description": "Studio Matcaps tool: Apply was pressed, but the open model's file had been replaced."
   },
   "Matcap.Row.GameFile": {

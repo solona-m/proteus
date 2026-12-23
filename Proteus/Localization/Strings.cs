@@ -282,7 +282,7 @@ public sealed class MatcapStrings
     public readonly string RowGameGear = ProteusLoc.Localize("Matcap.Refused.RowGameGear",
         "A matcap on one colour row works on a mod's own gear, not the game's own pieces.");
     public readonly string ModelReplaced = ProteusLoc.Localize("Matcap.Refused.ModelReplaced",
-        "This model was changed on disk, so it is being opened again. Check the ticked parts, then apply.");
+        "This model was changed on disk, so it is being opened again. Tick the parts again, then apply.");
     public readonly string RowNotGear = ProteusLoc.Localize("Matcap.Refused.RowNotGear",
         "A matcap on one colour row works on gear and accessories only.");
 
