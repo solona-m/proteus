@@ -232,7 +232,7 @@ Ein Design, das gespeichert wurde, bevor Bindungen den ganzen Charakter erfasst 
 
 #### Ausrüstungs-Bindungen
 
-Bindet Proteus-Mods an ein einzelnes Ausrüstungsteil, damit zum Beispiel eine Shorts immer mit denselben Strümpfen kommt. Zieh das Teil an, drücke im Tab „Bindungen“ auf **Getragenes Teil binden…** und hake die Proteus-Mods an, die es mitbringen soll: Ihre Einstellungen, Optionen und Farben werden so festgehalten, wie sie gerade sind. Ab dann werden sie angewendet, sobald du das Teil anziehst, und beim Ausziehen so zurückgesetzt, wie sie vorher waren. **Die nicht angehakten Proteus-Mods ausschalten, solange es getragen wird** schaltet für dieses Teil alle übrigen aus. Ein gebundenes Design hat immer Vorrang: Solange eines aktiv ist, wartet die Bindung eines Teils, bis du dieses Teil selbst wechselst. Die Bindungen gelten für alle deine Charaktere.
+Bindet Proteus-Mods an ein einzelnes Ausrüstungsteil, damit zum Beispiel eine Shorts immer mit denselben Strümpfen kommt. Zieh das Teil an, drücke im Tab „Bindungen“ auf **Getragenes Teil binden…** und hake die Proteus-Mods an, die es mitbringen soll: Ihre Einstellungen, Optionen und Farben werden so festgehalten, wie sie gerade sind. Ab dann werden sie angewendet, sobald du das Teil anziehst, und beim Ausziehen ausgeschaltet. Eine Mod, die schon an war, als du das Teil angezogen hast, wird stattdessen so zurückgesetzt, wie sie vorher war. **Die nicht angehakten Proteus-Mods ausschalten, solange es getragen wird** schaltet für dieses Teil alle übrigen aus. Ein gebundenes Design hat immer Vorrang: Solange eines aktiv ist, wartet die Bindung eines Teils, bis du dieses Teil selbst wechselst. Die Bindungen gelten für alle deine Charaktere.
 
 | Option | Was sie tut |
 |--------|-------------|

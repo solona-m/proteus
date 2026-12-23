@@ -340,7 +340,7 @@
     "description": ""
   },
   "Bindings.Gear.Enable.Tip": {
-    "message": "穿上已绑定的装备时，会按你保存时的状态应用它的 Proteus 模组；脱下后恢复原样。绑定对你的所有角色通用。",
+    "message": "穿上已绑定的装备时，会按你保存时的状态应用它的 Proteus 模组；脱下后会关闭这些模组，穿上之前就已开启的模组则恢复原样。绑定对你的所有角色通用。",
     "description": ""
   },
   "Bindings.Gear.DesignWins": {
@@ -376,7 +376,7 @@
     "description": ""
   },
   "Bindings.Gear.Pill.ColoursOnly.Tip": {
-    "message": "仅颜色：穿着期间 Proteus 被重新加载或你登录了游戏，因此脱下它不会恢复其模组。点击“应用”即可重新恢复这一功能。",
+    "message": "仅颜色：Proteus 加载、你登录游戏或开启装备绑定时已经穿着它，因此没有应用其模组保存的设置。点击“应用”即可应用。脱下它会关闭其模组。",
     "description": ""
   },
   "Bindings.Gear.OthersOff": {
@@ -416,7 +416,7 @@
     "description": ""
   },
   "Bindings.Gear.Popup.Mods": {
-    "message": "随之应用的 Proteus 模组（按当前状态记录）：",
+    "message": "随之应用的 Proteus 模组（按当前状态记录；脱下装备后会关闭）：",
     "description": ""
   },
   "Bindings.Gear.Popup.On": {

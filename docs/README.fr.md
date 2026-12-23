@@ -232,7 +232,7 @@ Un design enregistré avant que les liaisons ne capturent tout le personnage est
 
 #### Liaisons d'équipement
 
-Lie des mods Proteus à une seule pièce d'équipement, pour qu'un short arrive toujours avec les mêmes bas, par exemple. Portez la pièce, cliquez sur **Lier une pièce portée…** dans l'onglet Liaisons et cochez les mods Proteus qu'elle doit apporter : leurs réglages, options et couleurs sont enregistrés tels qu'ils sont maintenant. Ensuite, mettre cette pièce les applique, et l'enlever les remet comme avant. **Désactiver aussi les mods Proteus non cochés tant qu'elle est portée** éteint les autres pour cette pièce. Un design lié l'emporte toujours : tant qu'il est actif, la liaison d'une pièce attend que vous changiez vous-même cette pièce. Les liaisons sont partagées par tous vos personnages.
+Lie des mods Proteus à une seule pièce d'équipement, pour qu'un short arrive toujours avec les mêmes bas, par exemple. Portez la pièce, cliquez sur **Lier une pièce portée…** dans l'onglet Liaisons et cochez les mods Proteus qu'elle doit apporter : leurs réglages, options et couleurs sont enregistrés tels qu'ils sont maintenant. Ensuite, mettre cette pièce les applique, et l'enlever les désactive. Un mod déjà activé quand vous avez mis la pièce est, lui, remis comme avant. **Désactiver aussi les mods Proteus non cochés tant qu'elle est portée** éteint les autres pour cette pièce. Un design lié l'emporte toujours : tant qu'il est actif, la liaison d'une pièce attend que vous changiez vous-même cette pièce. Les liaisons sont partagées par tous vos personnages.
 
 | Option | Ce qu'elle fait |
 |--------|-------------|

@@ -163,18 +163,34 @@ public class GearBindingsViewTests
 
     [Fact]
     [Trait("Plan", "AC-gear-bindings-7")]
-    public void Popup_preticks_enabled_mods_and_marks_draws_on_piece()
+    [Trait("Plan", "AC-gear-auto-off-8")]
+    public void Popup_lists_enabled_mods_first_and_marks_draws_on_piece()
     {
         var names = ItemNameIndex.Of(new Dictionary<ulong, (string, int)> { [100] = ("Ink Top", 456) });
         var m = GearBindingsView.Popup(Worn(("Body", 100)), [], [], Mods, _ => null, names, C, S);
         var list = GearBindingsView.PopupMods(m, m.Pieces[0]);
         Assert.Equal(["lace", "ink", "zeta"], list.Select(x => x.Mod.ModDirectory));
-        Assert.True(list[0].PreTicked);
-        Assert.False(list[1].PreTicked);
+        Assert.True(list[0].On);
+        Assert.False(list[1].On);
         Assert.True(list[1].DrawsOnPiece);
         Assert.False(list[0].DrawsOnPiece);
         Assert.Equal(456, m.Pieces[0].ModelSet);
     }
+
+    [Fact]
+    [Trait("Plan", "AC-gear-auto-off-8")]
+    public void New_binding_starts_unticked_existing_keeps_its_ticks()
+    {
+        Assert.Empty(GearBindingsView.StartTicks(null));
+        var ticks = GearBindingsView.StartTicks(B(Shorts, "Shorts", "lace", "ink"));
+        Assert.Equal(["ink", "lace"], ticks.Order());
+        Assert.Contains("LACE", ticks);
+        // The popup's own ticks come from it alone.
+        var popup = System.IO.File.ReadAllText(System.IO.Path.Combine(Here(), "..", "Proteus", "Gui", "GearBindingsSection.cs"));
+        Assert.Contains("_ticked = GearBindingsView.StartTicks(had);", popup);
+    }
+
+    private static string Here([System.Runtime.CompilerServices.CallerFilePath] string path = "") => System.IO.Path.GetDirectoryName(path)!;
 
     [Fact]
     [Trait("Plan", "AC-gear-bindings-7")]

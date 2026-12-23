@@ -340,7 +340,7 @@
     "description": "Checkbox label. Appears in the Bindings tab, gear section."
   },
   "Bindings.Gear.Enable.Tip": {
-    "message": "When you put on a bound piece, its Proteus mods are applied as you saved them; taking it off puts them back. Bindings are shared by all your characters.",
+    "message": "When you put on a bound piece, its Proteus mods are applied as you saved them; taking it off switches them off, or puts back a mod you already had on. Bindings are shared by all your characters.",
     "description": "Tooltip. Appears in the Bindings tab, gear section."
   },
   "Bindings.Gear.DesignWins": {
@@ -376,7 +376,7 @@
     "description": "Small badge on a row whose piece is worn now."
   },
   "Bindings.Gear.Pill.ColoursOnly.Tip": {
-    "message": "Colours only: Proteus was reloaded or you logged in while this was worn, so taking it off won't put its mods back. Click Apply to make that possible again.",
+    "message": "Colours only: this was already worn when Proteus loaded, you logged in or gear bindings were switched on, so its mods' saved settings weren't applied. Click Apply to apply them. Taking it off switches its mods off.",
     "description": "Tooltip on the worn badge."
   },
   "Bindings.Gear.OthersOff": {
@@ -416,7 +416,7 @@
     "description": "Label of the piece picker in the popup."
   },
   "Bindings.Gear.Popup.Mods": {
-    "message": "Proteus mods to bring along (captured as they are now):",
+    "message": "Proteus mods to bring along (captured as they are now; taking the piece off switches them off):",
     "description": "Popup text above the mod list."
   },
   "Bindings.Gear.Popup.On": {

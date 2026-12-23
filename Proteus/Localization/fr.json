@@ -340,7 +340,7 @@
     "description": ""
   },
   "Bindings.Gear.Enable.Tip": {
-    "message": "Quand vous enfilez une pièce liée, ses mods Proteus sont appliqués tels que vous les avez enregistrés ; l'enlever les remet comme avant. Les liaisons sont partagées par tous vos personnages.",
+    "message": "Quand vous enfilez une pièce liée, ses mods Proteus sont appliqués tels que vous les avez enregistrés ; l'enlever les désactive, ou remet comme avant un mod que vous aviez déjà activé. Les liaisons sont partagées par tous vos personnages.",
     "description": ""
   },
   "Bindings.Gear.DesignWins": {
@@ -376,7 +376,7 @@
     "description": ""
   },
   "Bindings.Gear.Pill.ColoursOnly.Tip": {
-    "message": "Couleurs seulement : Proteus a été rechargé ou vous vous êtes connecté pendant que vous la portiez, donc l'enlever ne remettra pas ses mods comme avant. Cliquez sur « Appliquer » pour que ce soit de nouveau possible.",
+    "message": "Couleurs seulement : vous la portiez déjà quand Proteus s'est chargé, que vous vous êtes connecté ou que les liaisons d'équipement ont été activées, donc les réglages enregistrés de ses mods n'ont pas été appliqués. Cliquez sur « Appliquer » pour les appliquer. L'enlever désactive ses mods.",
     "description": ""
   },
   "Bindings.Gear.OthersOff": {
@@ -416,7 +416,7 @@
     "description": ""
   },
   "Bindings.Gear.Popup.Mods": {
-    "message": "Mods Proteus à apporter (enregistrés tels qu'ils sont maintenant) :",
+    "message": "Mods Proteus à apporter (enregistrés tels qu'ils sont maintenant ; enlever la pièce les désactive) :",
     "description": ""
   },
   "Bindings.Gear.Popup.On": {

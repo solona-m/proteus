@@ -80,7 +80,7 @@ four requests were open at once: retry when one finishes; it is never a busy run
 | `GET /bindings?mod=<folder>&group=<g>&option=<o>&design=<guid>&names=1` | Read-only design-binding state: `{enabled, followsAutomation, restoresCharacterMods, unequipUnset, echoWindowOpen, echoMsLeft, active:{id, fields}, storeSha256, bindings:[{id, capturedUtc, mods, sha256}], designs:[{id, bound}], mod, design}`. With `mod` (and `group`+`option`): `{mod, governed, presetDriven, live:[{row,diffuse,emissive}], stored:[…], settings:{enabled,priority,options,temporary}}`; with `design`: its applied `fields`. Names appear only with `names=1`, scrubbed. `group`/`option` are looked up in the mod's own groups: an exact name wins, else a single case-insensitive match is used and echoed in the mod's spelling (`mod.group`, `mod.option`). Only these five query keys are taken. 400 `invalid-field` (an unknown query key; a name matching several groups/options when case is ignored); 404 `mod-not-found`, `design-not-found`, `option-not-found` (no such group or option, a simple mod included); 409 `mod-unreadable` (its groups can't be read); 503 `glamourer-unavailable`. |
 | `POST /actions/glamourer-apply` | `{"design":"<guid>"}` (optionally `"allowAutoWriters":true`) → 200 `{design, activeBefore, activeAfter, finalizedSeen, settled, echoWindowOpen, echoMsLeft}`. Applies a Glamourer design to the character through Glamourer's own `ApplyDesign` IPC, as a user or plugin does (Proteus sees `finalized=DesignApplied`), and answers once its deferred work has settled. 409 `busy`, `auto-refit-busy`, `shader-upgrade-busy`, `variant-repoint-busy`, `hair-port-busy`, `not-logged-in`, `presets-pinned`, `put-back-first`, `auto-writers-on`, `model-change`, `glamourer-refused`; 404 `design-not-found`; 503 `glamourer-unavailable`, `record-failed`, `harness-stopping`. |
 | `POST /actions/binding-edit` | `{"mod","group","option","row":<n>,"diffuse":"#RRGGBB"}` sets one live colour row (sub-row A) of a mod the active binding captured, through the colour editor's path; `{"mod","group","option","clear":true}` clears that option's live override, through **Reset to defaults**' (live-only) path. Leave `group`/`option` out for a simple mod's top level. → 200 `{mod, group, option, governed, live}`. Never writes the binding store or the mod's files. `group`/`option` resolve as on `GET /bindings` (wrong case edits the mod's own option). 409 `binding-off`, `no-active-binding`, `not-bound`, `preset-driven`, `gear-binding-driven` (a worn piece's gear binding drives the mod), `no-override-rows`, `busy`, `mod-unreadable`; 404 `row-not-found`, `mod-not-found`, `option-not-found`. |
-| `GET /bindings/gear?names=1` | Read-only gear-binding state: `{enabled, effectiveEnabled, sessionOverride, storeSha256, mode (first-baseline\|running\|awaiting-departure\|held), pending, releasePending, releaseOwed, snapshot, snapshotLedger, worn:[{slot,item,name}], bindings:[{slot,item,name,session,mods,modCount,switchOffOthers,capturedUtc,sha256,worn}], active:[{slot,item,seq,overridesOnly,sessionCreated,claims:[{mod,kind}]}], ledger:[{mod,owner:{slot,item},kind,writtenGroups,original,written}], quiescedKeys:[{slot,item}], lastDecision:{atUtc,outcome,slots,winners,losers,steps:[{mod,slot,step}],skipped,released:[{slot,item,from,result}],automationHoldCapped}}`. `original`/`written` are `{enabled,priority,inherits,options}`. `worn` is empty while gear bindings are off. Item and mod names appear only with `names=1`, scrubbed. `snapshotLedger` counts the ledger entries the harness snapshot holds (0 with no snapshot). Only `names` is taken. 400 `invalid-field`; 503 `glamourer-unavailable`. |
+| `GET /bindings/gear?names=1` | Read-only gear-binding state: `{enabled, effectiveEnabled, sessionOverride, storeSha256, mode (first-baseline\|running\|awaiting-departure\|held), pending, releasePending, releaseOwed, snapshot, snapshotLedger, worn:[{slot,item,name}], bindings:[{slot,item,name,session,mods,modCount,switchOffOthers,capturedUtc,sha256,worn}], active:[{slot,item,seq,overridesOnly,sessionCreated,claims:[{mod,kind}]}], ledger:[{mod,owner:{slot,item},kind,turnsOff,writtenGroups,original,written}], quiescedKeys:[{slot,item}], lastDecision:{atUtc,outcome,slots,winners,losers,steps:[{mod,slot,step}],skipped,released:[{slot,item,from,result}],automationHoldCapped}}`. `original`/`written` are `{enabled,priority,inherits,options}`. `worn` is empty while gear bindings are off. Item and mod names appear only with `names=1`, scrubbed. `turnsOff` marks a record whose earlier state is unknown (the piece was already worn when it was bound, at load, or when gear bindings came on): it ends in a switch-off. `snapshotLedger` counts the ledger entries the harness snapshot holds (0 with no snapshot). Only `names` is taken. 400 `invalid-field`; 503 `glamourer-unavailable`. |
 | `POST /actions/gear-binding` | Exactly one of: `{"enabled":true\|false}` (the session toggle: overrides the saved setting until put-back) → 200 `{enabled, before}`; `{"bind":{"slot":"Legs","mods":["<Proteus mod folder>"],"switchOffOthers":false}}` (a **session-only** binding of the slot's worn item, capturing each mod's current setting and colours; never saved) → 200 `{slot, item, mods, replaced}`; `{"unbind":"Legs"}` (the slot's session binding: the worn item's, else the slot's only one) → 200 `{slot, item}`. Recorded first (`binding.json`), put back from memory. While gear bindings are off a bind changes only the store. 400 `invalid-field`; 404 `slot-empty` (nothing, or a Glamourer Nothing id, is worn there), `mod-not-found`; 409 `stored-binding` (that item has a saved binding: never replaced), `not-session` (no session binding there, or it is saved), `carrier-slot`, `not-logged-in`, `busy` (a gear-binding settle is due, a design apply is settling, or a job runs); 503 `glamourer-unavailable`, `penumbra-unavailable`, `record-failed`, `harness-stopping`. |
 | `GET /studio` | The Studio's state: `open {modDir,file,gamePath}`, `freeze` (the character freeze — see **Freeze character**), `window`, `tool`, `mode` (parts/polygons/all), `view`, `settings {mirror,adjacent,falloffMm,moveSkin}`, `effective {mirrorNow,adjacentNow,falloffMm,skinMovesNow,followReady}` (`effective.falloffMm` is 0 when the falloff does not apply: All mode, or adjacent off), `parts [{label,material,island,skin,locked,moves}]`, `chosen`, `all {seeds,movingRows,rows,includesSkin,pivot}`, `pivot`, `help`, `edit {dirty,canUndo,worstMm,saveOwed,editVersion}`, `status`, `matcapPreview {state: none|building|shown|note, note, drawnNote, gamePaths}` (the Matcaps click preview), `harnessOpened`, `session`. Positions are model space, metres. Each part also has `authorSwitched` (its model file tags it with a switch letter). `switches` is the open mod's part-switch record: `{items:[{group, setId, slot, adopted, switches:[{name, letter, liveBy}], retired, unhealed, files}], pending, afterBrush, harnessHeld}`; `liveBy` lists why the mod still drives the letter now (`imc`, `varies`, `clear-beside-unknown`), `[]` when the next cleanup takes it out, null when the manifest can't be read or the item's set and slot are unknown (an old record). |
 | `GET /studio/pick-probe` | Read-only. **Aim:** one of `?x=<px>&y=<px>` (viewport pixels, top-left origin, as `/screenshot` and the mouse) or `?model=<file, game path or one unique substring>[&attribute=<name>][&index=<n>]` (that worn model's `index`-th triangle, middle by default, among those whose submesh names `attribute`, from its unfiltered read; cast as the mouse ray at that triangle's screen point, `ray.kind: screen`, or a camera ray if it is off screen, `camera-fallback`). **Answer:** 200 `{elapsedMs, ray{kind,origin,direction,screen}, aim{file,attribute,triangle,read,hiddenInGame,world,distance}, armed{brush,pick,painting,gizmoCapturing,moveTools,hideLocked,skinMoves,rule}, models:[{file,gamePath,excluded,hidden,hit,hitWithHidden}], pick{exclude,winner,distance,winnerWithHidden}, target{file,stale,ready,reason,grafted,hiddenForBrush,hit,hitWithHidden,claims}, click{pickRuns,picks}}`. **Meaning:** `hit` is what Studio picking uses (game-hidden parts see-through), `hitWithHidden` the same ray against every part. Each triangle's `read` (`pick`, `unfiltered`, `target`) names the mesh its index counts in. `target` is the open model's hit under the current tool's rule, with see-through flags; IMC variant switches stay hittable. `attribute` matches case-sensitively; `target.file` and `pick.exclude` are lower-cased path keys (compare case-insensitively with `models[].file`). `target.stale` is true when the brush was not armed on the last drawn frame (the model was closed or the view switched): the target shown is then the last one armed, not necessarily what is open. A grafted target (worn through a shell) is `ready` only once the brush has built it; `reason` is `not-built`, `unreadable` or `not-worn`. `click.picks` is what a left click would open now. `armed`, the target, `skinMoves` and the rule are as the last drawn frame left them — the probe brings nothing up to date, so keep the Studio window shown. Mouse-over-window and Alt are not modelled. Writes nothing; no session needed; nothing to put back. **Errors:** 400 `invalid-field`; 404 `model-not-worn`, `attribute-not-on-model`; 409 `model-ambiguous`, `not-ready`; 503 `studio-unavailable`. |
@@ -357,7 +357,8 @@ buttons stay UNVERIFIED for the user.
   toggle, and rolls the gear engine back to the state it had before the session's first
   recorded change. It then puts everything else back and releases the hold in a
   `finally`: the re-equips are absorbed (`lastDecision.outcome: absorbed-put-back`, no
-  re-apply), and the release work puts back pre-session pieces that are no longer worn
+  re-apply), and the release work releases pre-session pieces that are no longer worn
+  as taking them off would: put back, handed over or switched off
   (`lastDecision.released[]`, unrecorded writes). `gearBinding.release` is `armed`
   (released with the release work), `owed` (a gear write is still recorded: the release
   work waits) or `none` (nothing was quiesced). **Repeat a put-back that failed part-way
@@ -368,8 +369,9 @@ buttons stay UNVERIFIED for the user.
   (`gear-binding-driven`).
 - **The design-apply gate.** Before every bound-design apply in this script (Part B
   steps 2–3, and any you add), `GET /bindings/gear` and run the apply only when it shows
-  `ledger: []` and `snapshotLedger: 0`. Otherwise skip those steps and Part B step 4,
-  and say in the report that they were skipped because a pre-session piece owned a mod
+  `ledger: []` and `snapshotLedger: 0`. In Part B check it **before** the bind: binding a
+  worn piece records its mods that are on, and after it a record owned by the session's own
+  piece is allowed. Otherwise skip those steps and Part B step 4, and say in the report that they were skipped because a pre-session piece owned a mod
   or the harness snapshot held its record.
 - **Known limit.** A bound-design takeover during the session (harness-caused or not)
   ends the gear put-back records of pieces applied before it, and put-back does not
@@ -377,12 +379,13 @@ buttons stay UNVERIFIED for the user.
   it even once the piece comes off; its value from before the piece went on is not
   recovered. That is why the gate exists.
 - **Script** (AC-gear-bindings). Preconditions: legs L0 worn, another legs item L1, a
-  Proteus mod M, bound designs D1 (Legs = L1) and D2 (Legs = L0). Note M's setting
+  Proteus mod M that is **on**, bound designs D1 (Legs = L1) and D2 (Legs = L0). Note M's setting
   (`/bindings?mod=M`) and `storeSha256` first.
-  - **Part A:** (1) `{"enabled":true}`, then bind Legs (L0) with M. (2) Equip L1: L0
-    was bound while worn, so it was never applied and nothing is decided
-    (`lastDecision` unchanged; `active: []`). (3) Equip L0: `applied`, `ledger[]` shows M
-    owned by Legs. (4) Equip L1: `put-back`, M restored, `ledger: []`. (5) `put-back`:
+  - **Part A:** (1) `{"enabled":true}`, then bind Legs (L0) with M: `ledger[]` shows M
+    owned by Legs with `turnsOff: true`, and M's setting is unchanged. (2) Equip L1:
+    `put-back`, step `switched-off`, M off with its options and priority as they were,
+    `ledger: []`. (3) Equip L0: `applied`, M on, `turnsOff: false`. (4) Equip L1:
+    `put-back`, M off, `ledger: []`. (5) `put-back`:
     `gearBinding.quiesced`, `gearBinding.release: "armed"`, `mode` back to `running`, M as
     noted. The re-equips' outcome follows the saved toggle: `absorbed-put-back` when it is
     on, `skipped-off` when it is off (put-back drops the session toggle first).
@@ -390,7 +393,10 @@ buttons stay UNVERIFIED for the user.
     otherwise skip it and say so): equip another item in that slot, then the bound item
     again; `binding.permanent[]` lists the binding's mods; `put-back` restores them;
     check `gearBinding.kept`/`rolledBack` and `lastDecision.released`.
-  - **Part B:** (1) `{"enabled":true}` and bind; check the gate. (2) `glamourer-apply`
+  - **Part A3** (a Proteus mod that ships its own models, on, bound to L0): steps 2 and 3
+    each redraw the character once ("these ship their own files; redrawing" in the log)
+    and the piece shows the right model each time. An overlay-only M logs no such line.
+  - **Part B:** (1) `{"enabled":true}`, check the gate, then bind. (2) `glamourer-apply`
     D1: `absorbed-design`. (3) `glamourer-apply` D2: `absorbed-design`, `active: []`,
     `ledger: []`, `snapshot: false`, `snapshotLedger: 0`. (4) `put-back`:
     `gearBinding.rolledBack: false`, and the release writes nothing.
@@ -398,7 +404,9 @@ buttons stay UNVERIFIED for the user.
 - **UNVERIFIED for the user:** the hand-over to a bound design (AC-3); row Apply and
   Update (AC-8), Apply on "colours only", the greyed buttons while off, and two or three
   pieces sharing a mod in each order; game-sourced Armoury and gearset equips;
-  automation and its 5 s cap; logout and relog; and the look of the Bindings tab, the
+  automation and its 5 s cap; logout and relog (with automation on, a bound piece in the
+  character's own gear must not switch its mods off); a carrier taking a bound accessory's
+  slot as it comes off; and the look of the Bindings tab, the
   bind popup, slot labels, the colour editor's notice and the Mods tab tint.
 
 ## The Studio (Move, Rotate, Scale)

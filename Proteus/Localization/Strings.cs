@@ -1403,8 +1403,8 @@ public sealed class GearBindingsStrings
         ProteusLoc.Localize("Bindings.Gear.Enable.Label", "Gear pieces bring their Proteus mods") + "###gearBindEnable";
 
     public readonly string EnableTip = ProteusLoc.Localize("Bindings.Gear.Enable.Tip",
-        "When you put on a bound piece, its Proteus mods are applied as you saved them; taking it off puts them back. " +
-        "Bindings are shared by all your characters.");
+        "When you put on a bound piece, its Proteus mods are applied as you saved them; taking it off switches " +
+        "them off, or puts back a mod you already had on. Bindings are shared by all your characters.");
 
     public readonly string DesignWins = ProteusLoc.Localize("Bindings.Gear.DesignWins", "A bound design always wins.");
     public readonly string BindBtn    = ProteusLoc.Localize("Bindings.Gear.Bind.Btn", "Bind a worn piece…");
@@ -1421,8 +1421,8 @@ public sealed class GearBindingsStrings
     public readonly string PillWorn = ProteusLoc.Localize("Bindings.Gear.Pill.Worn", "worn");
 
     public readonly string ColoursOnlyTip = ProteusLoc.Localize("Bindings.Gear.Pill.ColoursOnly.Tip",
-        "Colours only: Proteus was reloaded or you logged in while this was worn, so taking it off won't put its mods " +
-        "back. Click Apply to make that possible again.");
+        "Colours only: this was already worn when Proteus loaded, you logged in or gear bindings were switched on, so its " +
+        "mods' saved settings weren't applied. Click Apply to apply them. Taking it off switches its mods off.");
 
     public readonly string OthersOff = ProteusLoc.Localize("Bindings.Gear.OthersOff", "+ other Proteus mods off");
 
@@ -1448,7 +1448,7 @@ public sealed class GearBindingsStrings
     public readonly string PopupPiece = ProteusLoc.Localize("Bindings.Gear.Popup.Piece", "Piece");
 
     public readonly string PopupMods = ProteusLoc.Localize("Bindings.Gear.Popup.Mods",
-        "Proteus mods to bring along (captured as they are now):");
+        "Proteus mods to bring along (captured as they are now; taking the piece off switches them off):");
 
     public readonly string PopupOn           = ProteusLoc.Localize("Bindings.Gear.Popup.On", "on");
     public readonly string PopupOff          = ProteusLoc.Localize("Bindings.Gear.Popup.Off", "off");

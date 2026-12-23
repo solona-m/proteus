@@ -340,7 +340,7 @@
     "description": ""
   },
   "Bindings.Gear.Enable.Tip": {
-    "message": "紐付けた装備を身に着けると、そのProteus Modが保存したときの状態で適用され、外すと元に戻ります。紐付けはすべてのキャラクターで共通です。",
+    "message": "紐付けた装備を身に着けると、そのProteus Modが保存したときの状態で適用され、外すとオフになります。着ける前からオンだったModは元の状態に戻ります。紐付けはすべてのキャラクターで共通です。",
     "description": ""
   },
   "Bindings.Gear.DesignWins": {
@@ -376,7 +376,7 @@
     "description": ""
   },
   "Bindings.Gear.Pill.ColoursOnly.Tip": {
-    "message": "カラーのみ：着用中にProteusが再読み込みされたかログインしたため、外してもModは元に戻りません。もう一度元に戻せるようにするには「適用」をクリックしてください。",
+    "message": "カラーのみ：Proteusの読み込み時、ログイン時、または装備の紐付けをオンにした時にすでに着用していたため、Modの保存した設定は適用されていません。適用するには「適用」をクリックしてください。外すとModはオフになります。",
     "description": ""
   },
   "Bindings.Gear.OthersOff": {
@@ -416,7 +416,7 @@
     "description": ""
   },
   "Bindings.Gear.Popup.Mods": {
-    "message": "一緒に適用するProteus Mod（今の状態で保存されます）：",
+    "message": "一緒に適用するProteus Mod（今の状態で保存され、装備を外すとオフになります）：",
     "description": ""
   },
   "Bindings.Gear.Popup.On": {

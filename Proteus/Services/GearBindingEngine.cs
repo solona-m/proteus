@@ -65,6 +65,12 @@ public interface IGearBindingPort
 
     void Recomposite(string reason);
 
+    /// <summary>The mod ships its own Penumbra content (models, textures), which a recomposite alone doesn't reload.</summary>
+    bool ShipsContent(string mod);
+
+    /// <summary>Redraw the character once so the game loads the models a mod's change brought or took away.</summary>
+    void RedrawModels(string cause);
+
     /// <summary>Our own writes must not echo back as setting changes (<c>CompositorService.SuppressModSettingEvents</c>).</summary>
     IDisposable SuppressModSettingEvents();
 
@@ -107,8 +113,9 @@ public sealed record ReleaseReport(bool NeedsPenumbra, IReadOnlyList<GearRelease
 
 /// <summary>
 /// Applies and puts back gear bindings (D29). One ledger entry per mod a binding wrote records the mod's original value,
-/// what was written and who owns it; only the owner leaving writes the mod back — to the next worn claimant's value, or to
-/// the original. A binding's captured colours, layer settings and stack order ride on the compositor's gear layer.
+/// what was written and who owns it; only the owner leaving writes the mod back — to the next worn claimant's value, to
+/// the original, or off when the piece brought it on. A piece first seen already worn is recorded too, without a write
+/// (<see cref="Track"/>). A binding's captured colours, layer settings and stack order ride on the compositor's gear layer.
 /// Framework thread only.
 /// </summary>
 public sealed class GearBindingEngine
@@ -217,6 +224,9 @@ public sealed class GearBindingEngine
         public bool Bypass;
         public bool Wrote;
         public readonly List<(GearKey Piece, PriorityWrite Write)> Priorities = new();
+
+        /// <summary>Each written mod's state before the batch's first write, for the redraw decision.</summary>
+        public readonly Dictionary<string, ModSettingState> Before = new(StringComparer.OrdinalIgnoreCase);
         public readonly GearDecision Decision = new();
     }
 
@@ -258,12 +268,27 @@ public sealed class GearBindingEngine
         VerifyPriorities(mu);
         LastDecision = mu.Decision;
         CheckInvariant(reason);
+        RedrawChangedContent(mu);
         if (mu.Wrote || bagChanged) port.Recomposite($"gear-binding:{reason}");
     }
 
-    private void EnsureSnapshot()
+    /// <summary>
+    /// One redraw when the batch changed a mod that ships its own files (see <see cref="GearBindingPlanner.NeedsRedraw"/>);
+    /// a recomposite's in-place reload loads no model. A mod that can't be read back counts as changed.
+    /// </summary>
+    private void RedrawChangedContent(Mutation mu)
     {
-        if (snapshot != null || port.Observer?.Recording != true) return;
+        var changed = mu.Before
+            .Where(kv => LiveOf(mu, kv.Key) is not { } now || GearBindingPlanner.NeedsRedraw(kv.Value, now))
+            .Select(kv => kv.Key).Where(port.ShipsContent)
+            .OrderBy(m => m, StringComparer.OrdinalIgnoreCase).ToList();
+        if (changed.Count > 0) port.RedrawModels($"gear binding: {string.Join(", ", changed)}");
+    }
+
+    /// <param name="sessionBind">A harness bind, which the session counts as recorded only once it is done.</param>
+    private void EnsureSnapshot(bool sessionBind = false)
+    {
+        if (snapshot != null || (!sessionBind && port.Observer?.Recording != true)) return;
         snapshot = new EngineSnapshot(
             active.Select(a => a.Clone()).ToList(),
             new Dictionary<string, LedgerEntry>(ledger, StringComparer.OrdinalIgnoreCase));
@@ -282,6 +307,7 @@ public sealed class GearBindingEngine
             asked = true;
         }
 
+        mu.Before.TryAdd(mod, mu.Live.TryGetValue(mod, out var was) ? was : ModSettingState.Unset);
         int accepted = 0;
         bool allNothing = true;
         try
@@ -406,7 +432,10 @@ public sealed class GearBindingEngine
             if (!SameFull(e.Written, live))
                 log.Debug("[Proteus] gear-binding: {0} had been changed since {1} wrote it; {2} writes over it",
                     mod, Describe(e.Owner), Describe(app.Key));
-            ledger[mod] = e with { Owner = app.Key, Written = value, WrittenGroups = groups, Kind = kind };
+            ledger[mod] = GearBindingPlanner.MoveTo(e, app, mod, live, active) with
+            {
+                Written = value, WrittenGroups = groups, HandSet = false,
+            };
         }
         else
         {
@@ -414,6 +443,7 @@ public sealed class GearBindingEngine
         }
 
         app.OverridesOnly = false;
+        app.HeldBack.Remove(mod);
         if (!handOver) mu.Decision.Steps.Add(new GearStep(mod, app.Key, "wrote"));
         return outcome;
     }
@@ -458,11 +488,76 @@ public sealed class GearBindingEngine
         return outcome;
     }
 
+    /// <summary>Switch a mod off and nothing else: its options and priority stay as they are.</summary>
+    private GearWriteOutcome SwitchOff(Mutation mu, string mod, ModSettingState live)
+    {
+        var coll = mu.Coll;
+        var outcome = Write(mu, mod, [() => port.SetEnabled(coll, mod, false)]);
+        if (!outcome.Ok) mu.Stale.Add(mod);
+        else if (!outcome.AllNothingChanged) mu.Live[mod] = live with { Enabled = false, Inherits = false };
+        return outcome;
+    }
+
+    // ── Pieces first seen already worn ──────────────────────────────────────────
+
+    /// <summary>
+    /// Record the mods a piece that is already worn brings on, with no write: what they were before it went on is unknown,
+    /// so they go off with it. A mod another piece had switched off with the others and that is on again (the player did
+    /// that) is taken over from it; one another piece ticks stays that piece's until it leaves. A record from another
+    /// collection ends here, as in <see cref="Take"/>.
+    /// </summary>
+    private void Track(Mutation mu, GearApplication app)
+    {
+        foreach (var mod in app.Claims.Keys.ToList())
+        {
+            if (!GearBindingPlanner.BringsOn(app, mod) || GearBindingPlanner.Resolve(mod, active) != app) continue;
+            bool had = ledger.TryGetValue(mod, out var e) && e.Collection == mu.Coll;
+            if (had && e.Kind == ClaimKind.Explicit) continue;
+            if (LiveOf(mu, mod) is not { Enabled: true } live) continue;
+
+            var groups = CapturedGroups(app.Binding, mod, live);
+            bool handSet = IsHandSet(app.Binding, mod, live);
+            ledger[mod] = had
+                ? e with
+                {
+                    Owner = app.Key, Kind = ClaimKind.Explicit, Written = live, WrittenGroups = groups, TurnsOff = true, HandSet = handSet,
+                }
+                : new LedgerEntry(live, live, groups, app.Key, ClaimKind.Explicit, mu.Coll, TurnsOff: true, HandSet: handSet);
+            log.Debug("[Proteus] gear-binding: {0} counts as brought by {1}, already worn; it goes off with it", mod, Describe(app.Key));
+        }
+    }
+
+    /// <summary>The mod isn't set as the binding holds it, so its settings are saved nowhere else.</summary>
+    private static bool IsHandSet(GearBinding binding, string mod, ModSettingState live)
+        => CapturedFor(binding, mod) is not { } captured || !GearBindingPlanner.AsCaptured(captured, live);
+
+    /// <summary>The option groups the binding captured for the mod that it has now, in its own spelling.</summary>
+    private static HashSet<string> CapturedGroups(GearBinding binding, string mod, ModSettingState live)
+    {
+        var groups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (CapturedFor(binding, mod) is { } captured)
+            foreach (var g in captured.Options.Keys)
+                if (GearBindingPlanner.TryGetGroup(live.Options, g, out _))
+                    groups.Add(GearBindingPlanner.GroupSpelling(g, null, live.Options));
+        return groups;
+    }
+
     // ── Departures ──────────────────────────────────────────────────────────────
+
+    /// <summary>Give an entry to another worn claimant with no write: it keeps the mod's value until it comes off.</summary>
+    private void Reown(string mod, LedgerEntry e, GearApplication succ, ModSettingState live)
+    {
+        var newKind = succ.Claims[mod];
+        var groups = e.Kind == ClaimKind.Implicit && newKind == ClaimKind.Explicit
+            ? new HashSet<string>(e.Written.Options.Keys, StringComparer.OrdinalIgnoreCase)
+            : e.WrittenGroups;
+        ledger[mod] = GearBindingPlanner.MoveTo(e, succ, mod, live, active) with { WrittenGroups = groups };
+        succ.OverridesOnly = false;
+    }
 
     /// <summary>
     /// Every entry whose owner left or no longer claims its mod: skipped (other collection), left (the player changed
-    /// it), handed to the next worn claimant, or put back to its original (D29).
+    /// it), handed to the next worn claimant, switched off (the piece brought it on), or put back to its original (D29).
     /// </summary>
     private void ReleaseOrphans(Mutation mu)
     {
@@ -490,7 +585,8 @@ public sealed class GearBindingEngine
                 continue;
             }
 
-            var step = GearBindingPlanner.PlanRelease(e, live, mu.Coll, GearBindingPlanner.Resolve(mod, active));
+            var step = GearBindingPlanner.PlanRelease(mod, e, live, mu.Coll, GearBindingPlanner.Resolve(mod, active),
+                ownerLeft: owner == null);
             switch (step.Kind)
             {
                 case ReleaseKind.LeaveChanged:
@@ -510,12 +606,7 @@ public sealed class GearBindingEngine
                     }
                     else if (r.Kind == WriteOutcomeKind.Refused)
                     {
-                        var newKind = succ.Claims[mod];
-                        var groups = e.Kind == ClaimKind.Implicit && newKind == ClaimKind.Explicit
-                            ? new HashSet<string>(e.Written.Options.Keys, StringComparer.OrdinalIgnoreCase)
-                            : e.WrittenGroups;
-                        ledger[mod] = e with { Owner = succ.Key, Kind = newKind, WrittenGroups = groups };
-                        succ.OverridesOnly = false;
+                        Reown(mod, e, succ, live);
                         mu.Decision.Steps.Add(new GearStep(mod, succ.Key, "hand-over-refused"));
                         log.Warning("[Proteus] gear-binding: {0} could not be handed to {1} ({2}); it keeps {3}'s value until {1} comes off",
                             mod, Describe(succ.Key), r.Reason ?? "?", Describe(e.Owner));
@@ -525,6 +616,30 @@ public sealed class GearBindingEngine
                         ledger.Remove(mod);
                         mu.Decision.Steps.Add(new GearStep(mod, succ.Key, "write-failed"));
                     }
+                    break;
+                }
+
+                case ReleaseKind.KeepForSuccessor:
+                    Reown(mod, e, step.Successor!, live);
+                    mu.Decision.Steps.Add(new GearStep(mod, step.Successor!.Key, "kept-change"));
+                    log.Information("[Proteus] gear-binding: {0} stays as you set it and now goes with {1}", mod,
+                        Describe(step.Successor!.Key));
+                    break;
+
+                case ReleaseKind.LeaveOn:
+                    ledger.Remove(mod);
+                    mu.Decision.Steps.Add(new GearStep(mod, e.Owner, "left-on"));
+                    break;
+
+                case ReleaseKind.TurnOff:
+                {
+                    var r = SwitchOff(mu, mod, live);
+                    ledger.Remove(mod);
+                    mu.Decision.Steps.Add(new GearStep(mod, e.Owner, r.Ok ? "switched-off" : "write-failed"));
+                    if (r.Ok)
+                        log.Information("[Proteus] gear-binding: {0} switched off ({1} came off)", mod, Describe(e.Owner));
+                    else
+                        log.Warning("[Proteus] gear-binding: {0} could not be switched off for {1} ({2})", mod, Describe(e.Owner), r.Reason ?? "?");
                     break;
                 }
 
@@ -704,7 +819,8 @@ public sealed class GearBindingEngine
 
     /// <summary>
     /// The row's Apply (D10): a fresh sequence number, and every mod <see cref="GearBindingPlanner.Resolve"/> now gives it
-    /// is written and owned; its ticked mods show its captured colours again, over any live edit.
+    /// is written and owned; its ticked mods show its captured colours again, over any live edit. A worn piece that wasn't
+    /// active (a bound design had taken over) counts as bringing its mods that are on, as when it is bound while worn.
     /// </summary>
     public bool ApplyNow(GearKey key)
     {
@@ -718,6 +834,7 @@ public sealed class GearBindingEngine
         mu.Decision.Slots.Add(key.Slot);
 
         var app = ActiveFor(key);
+        bool alreadyWorn = app == null;
         if (app == null)
         {
             app = new GearApplication { Key = key, Binding = binding };
@@ -729,6 +846,7 @@ public sealed class GearBindingEngine
         app.Claims     = ClaimsFor(binding, proteus);
         app.OverridesOnly = false;
         NoteMissing(mu, binding, proteus);
+        if (alreadyWorn) Track(mu, app);
 
         var took = new List<string>();
         foreach (var mod in app.Claims.Keys.OrderBy(m => m, StringComparer.OrdinalIgnoreCase).ToList())
@@ -743,14 +861,16 @@ public sealed class GearBindingEngine
 
     /// <summary>
     /// Update or replace a worn piece's binding (D29): the store changes; the mods it still ticks and owns now hold their
-    /// live value; a mod it no longer claims is released; newly ticked mods change no entry. With no active application
-    /// only the store changes.
+    /// live value; a mod it no longer claims is released; a newly ticked mod that is on goes off with the piece. With no
+    /// active application only the store changes, unless the piece is worn (<paramref name="wornNow"/>): then it becomes
+    /// active, with no write, so taking it off switches its mods off.
     /// </summary>
-    public bool Recapture(GearKey key, GearBinding newBinding)
+    public bool Recapture(GearKey key, GearBinding newBinding, bool wornNow = false)
     {
         var app = ActiveFor(key);
         if (app == null)
         {
+            if (wornNow) return BindWorn(key, newBinding);
             ReplaceStored(newBinding);
             return true;
         }
@@ -771,32 +891,76 @@ public sealed class GearBindingEngine
 
         store.Set(newBinding);
         Saved(newBinding.Session);
-        app.Binding = newBinding;
-        app.Claims  = ClaimsFor(newBinding, proteus);
+        var ticked = ExplicitClaims(app);
+        bool allHeld = ticked.All(app.HeldBack.Contains);
+        app.Binding    = newBinding;
+        app.Collection = mu.Coll;
+        app.Claims     = ClaimsFor(newBinding, proteus);
+        var ticks = ExplicitClaims(app);
+        app.HeldBack.IntersectWith(ticks);
+        if (allHeld) app.HeldBack.UnionWith(ticks.Except(ticked, StringComparer.OrdinalIgnoreCase));
 
         foreach (var (mod, e) in ledger.Where(kv => kv.Value.Owner == key).ToList())
         {
             if (!app.Claims.TryGetValue(mod, out var kind)) continue;   // an orphan: released in End
+            if (e.Collection != mu.Coll)
+            {
+                // Recorded in another collection: that record ends, and Track starts one for this collection.
+                ledger.Remove(mod);
+                mu.Decision.Steps.Add(new GearStep(mod, key, "skipped-collection"));
+                continue;
+            }
             if (kind == ClaimKind.Explicit)
             {
+                // Saved as off with nothing known from before: there is nothing to undo when the piece comes off.
+                if (e.TurnsOff && !GearBindingPlanner.BringsOn(app, mod)) { ledger.Remove(mod); continue; }
                 var live = LiveOf(mu, mod) ?? e.Written;
-                var captured = CapturedFor(newBinding, mod);
-                var groups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                if (captured != null)
-                    foreach (var g in captured.Options.Keys)
-                        if (GearBindingPlanner.TryGetGroup(live.Options, g, out _))
-                            groups.Add(GearBindingPlanner.GroupSpelling(g, null, live.Options));
-                ledger[mod] = e with { Written = live, WrittenGroups = groups, Kind = ClaimKind.Explicit };
+                ledger[mod] = e with
+                {
+                    Written = live, WrittenGroups = CapturedGroups(newBinding, mod, live), Kind = ClaimKind.Explicit,
+                    HandSet = e.TurnsOff && IsHandSet(newBinding, mod, live),
+                };
             }
             // Still claimed implicitly by an implicit entry: unchanged. Explicit entry now implicit: an orphan.
         }
 
         // The mods it ticks and will drive show the newly captured values.
         ReleaseOrphans(mu);
+        Track(mu, app);
         var drives = app.Claims.Where(c => c.Value == ClaimKind.Explicit
                                         && GearBindingPlanner.BagOwner(c.Key, ledger.TryGetValue(c.Key, out var le) ? le : null, active) == key)
                                .Select(c => c.Key).ToList();
         End(mu, key, drives, "update");
+        return true;
+    }
+
+    private static HashSet<string> ExplicitClaims(GearApplication app)
+        => app.Claims.Where(c => c.Value == ClaimKind.Explicit).Select(c => c.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Bind a piece that is worn and not active: it becomes active with no Penumbra write, its mods that are on go off with
+    /// it, and its captured colours are held back until its next equip or Apply.
+    /// </summary>
+    private bool BindWorn(GearKey key, GearBinding binding)
+    {
+        EnsureSnapshot(sessionBind: binding.Session);
+        var mu = Begin();
+        ReplaceStored(binding);
+        if (!Load(mu) || port.ProteusMods() is not { } proteus)
+        {
+            log.Warning("[Proteus] gear-binding: Penumbra isn't answering; {0}'s binding is saved and takes effect at its next equip",
+                Describe(key));
+            return false;
+        }
+        var app = new GearApplication
+        {
+            Key = key, Binding = binding, Collection = mu.Coll, Seq = ++counter, Claims = ClaimsFor(binding, proteus),
+        };
+        app.HeldBack.UnionWith(ExplicitClaims(app));
+        active.Add(app);
+        Track(mu, app);
+        if (SyncBag(null, null)) port.Recomposite("gear-binding:bind");
+        CheckInvariant("bind");
         return true;
     }
 
@@ -840,7 +1004,11 @@ public sealed class GearBindingEngine
 
         void RekeyApps(IEnumerable<GearApplication> apps)
         {
-            foreach (var a in apps) ModMoveMigration.RekeyKey(a.Claims, oldDir, newDir);
+            foreach (var a in apps)
+            {
+                ModMoveMigration.RekeyKey(a.Claims, oldDir, newDir);
+                ModMoveMigration.RekeySet(a.HeldBack, oldDir, newDir);
+            }
         }
 
         RekeyApps(active);
@@ -903,24 +1071,30 @@ public sealed class GearBindingEngine
     }
 
     /// <summary>
-    /// After a reload or login (D7): publish worn bound pieces' captured colours as overrides-only applications, with no
-    /// Penumbra write and no record. Returns the keys republished (their put-back is lost).
+    /// After a reload, a login or gear bindings coming on (D7): publish worn bound pieces' captured colours as
+    /// overrides-only applications, with no Penumbra write; their mods that are on go off with them. Returns the keys
+    /// republished, or null (nothing changed) when Penumbra isn't answering.
     /// </summary>
-    public List<GearKey> Republish(IEnumerable<GearKey> wornBound)
+    public List<GearKey>? Republish(IEnumerable<GearKey> wornBound)
     {
-        EnsureSnapshot();
-        var proteus = port.ProteusMods() ?? [];
         var keys = wornBound.Where(k => ActiveFor(k) == null && store.Find(k) != null).ToList();
+        if (keys.Count == 0) return keys;
+        var mu = Begin();
+        if (!Load(mu) || port.ProteusMods() is not { } proteus) return null;
+
+        var added = new List<GearApplication>();
         foreach (var (key, seq) in GearBindingPlanner.AssignSeq(keys, counter + 1))
         {
             var binding = store.Find(key)!;
             counter = Math.Max(counter, seq);
-            active.Add(new GearApplication
+            added.Add(new GearApplication
             {
                 Key = key, Binding = binding, Seq = seq, Claims = ClaimsFor(binding, proteus), OverridesOnly = true,
-                Collection = port.Collection() ?? Guid.Empty,
+                Collection = mu.Coll,
             });
         }
+        active.AddRange(added);
+        foreach (var app in added) Track(mu, app);
         if (SyncBag(null, null)) port.Recomposite("gear-binding:republish");
         CheckInvariant("republish");
         return keys;
@@ -1034,6 +1208,7 @@ public sealed class GearBindingEngine
             if (mu != null) VerifyPriorities(mu);
             LastDecision = decision;
             CheckInvariant("release");
+            if (mu != null) RedrawChangedContent(mu);
             if ((mu?.Wrote ?? false) || bagChanged) port.Recomposite("gear-binding:release");
         }
 

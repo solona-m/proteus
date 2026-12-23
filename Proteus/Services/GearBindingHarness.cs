@@ -76,8 +76,7 @@ public sealed class GearBindingHarness(
         if (added == SessionAdd.StoredExists)
             return GearHarnessResult.Fail(409, "stored-binding",
                 $"{binding.Slot} item {binding.ItemId} has a saved binding; the harness never replaces one");
-        if (featureOn()) engine.Recapture(binding.Key, binding);
-        else engine.ReplaceStored(binding);
+        GearBindingActions.Bind(engine, featureOn(), tick.IsWorn(binding.Key), binding);
         return GearHarnessResult.Ok(new
         {
             slot = binding.Slot, item = binding.ItemId, mods = binding.Mods.Count, replaced = added == SessionAdd.Replaced,
@@ -179,6 +178,7 @@ public sealed class GearBindingHarness(
             ledger = engine.Ledger.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase).Select(kv => new
             {
                 mod = N(kv.Key), owner = Key(kv.Value.Owner), kind = kv.Value.Kind == ClaimKind.Explicit ? "explicit" : "implicit",
+                turnsOff = kv.Value.TurnsOff,
                 writtenGroups = kv.Value.WrittenGroups.OrderBy(g => g, StringComparer.Ordinal).ToList(),
                 original = SettingJson(kv.Value.Original), written = SettingJson(kv.Value.Written),
             }).ToList(),
