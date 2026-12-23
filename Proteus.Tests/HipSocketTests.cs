@@ -19,6 +19,7 @@ public class HipSocketTests
     private const float Cell = 0.005f;
     private const float MidY = 0.9f;
     private const int Sheet = 256;
+    private const float Fine = 0.006f;      // the 12 mm hole at 0.07 mm
 
     private static string Layer(int k) => $"/mt_c0201e0001_top_{(char)('a' + k)}.mtrl";
 
@@ -34,8 +35,10 @@ public class HipSocketTests
         return new Vector2(u, 0.02f + 0.96f * (y - MidY + 0.05f) / 0.1f);
     }
 
-    /// <summary>Two halves meeting on a uv seam at x = 0, each half's normals tilted 15 degrees away from it.</summary>
-    private static byte[] Body()
+    /// <summary>Two halves meeting on a uv seam at x = 0, each half's normals tilted 15 degrees away from it.
+    /// <paramref name="fine"/>: the hole drawn in to under a tenth of a millimetre across, and the normals upright, so that
+    /// only how finely its rim is told apart decides whether it is closed.</summary>
+    private static byte[] Body(bool fine)
     {
         var pos = new List<Vector3>();
         var nor = new List<Vector3>();
@@ -45,7 +48,7 @@ public class HipSocketTests
         foreach (bool right in new[] { false, true })
         {
             int first = pos.Count;
-            float tilt = (right ? 1f : -1f) * MathF.PI / 12f;
+            float tilt = fine ? 0f : (right ? 1f : -1f) * MathF.PI / 12f;
             for (int j = 0; j <= Cells; j++)
                 for (int i = 0; i <= half; i++)
                 {
@@ -54,6 +57,11 @@ public class HipSocketTests
                     int gx = i + (right ? half : 0);
                     if (j == half && gx is half - 1 or half + 1) x += MathF.Sign(gx - half) * 0.001f;
                     if (gx == half && j is half - 1 or half + 1) y += MathF.Sign(j - half) * 0.001f;
+                    if (fine && gx is >= half - 1 and <= half + 1 && j is >= half - 1 and <= half + 1)
+                    {
+                        x *= Fine;
+                        y = MidY + (y - MidY) * Fine;
+                    }
                     pos.Add(new Vector3(x, y, 0.05f));
                     nor.Add(new Vector3(MathF.Sin(tilt), 0f, MathF.Cos(tilt)));
                     uv.Add(UvAt(x, y, right));
@@ -85,11 +93,13 @@ public class HipSocketTests
         return mask;
     }
 
-    private static readonly Lazy<(byte[] Model, List<string> Diag)> Built = new(() =>
+    private static readonly Lazy<(byte[] Model, List<string> Diag)> Built = new(() => Build(fine: false)), BuiltFine = new(() => Build(fine: true));
+
+    private static (byte[] Model, List<string> Diag) Build(bool fine)
     {
         var coverage = Coverage();
         var diag = new List<string>();
-        var model = SecondSkinWriter.Build([new SecondSkinWriter.SourceSpec(Body())],
+        var model = SecondSkinWriter.Build([new SecondSkinWriter.SourceSpec(Body(fine))],
             [.. Enumerable.Range(0, 5).Select(k => new SecondSkinLayer
             {
                 MaterialName = Layer(k), FoldSmoothStrength = 1f,
@@ -97,13 +107,13 @@ public class HipSocketTests
             })], null, out _, diag: diag.Add);
         SecondSkinWriterVerbatimTests.Validate(model);
         return (model, diag);
-    });
+    }
 
     /// <summary>How many of the layer's triangles face the front over the point. One facing the other way, which the game
     /// does not draw, is not counted.</summary>
-    private static int Over(int layer, float x, float y)
+    private static int Over(int layer, float x, float y, bool fine = false)
     {
-        Assert.True(SecondSkinWriter.TryReadLod0Geometry(Built.Value.Model, out var p, out _, out var t,
+        Assert.True(SecondSkinWriter.TryReadLod0Geometry((fine ? BuiltFine : Built).Value.Model, out var p, out _, out var t,
                                                          keepMaterial: m => m == Layer(layer)));
         int n = 0;
         for (int k = 0; k + 2 < t.Length; k += 3)
@@ -127,6 +137,17 @@ public class HipSocketTests
         // Only the hole: skin beside it is still drawn once, so no fan ran across the patch from its outer edge.
         foreach (var (dx, dy) in new[] { (-0.0212f, 0.0113f), (0.0111f, 0.0312f), (0.0412f, -0.0313f) })
             Assert.Equal(1, Over(layer, dx, MidY + dy));
+    }
+
+    /// <summary>Its rim's vertices are nearer each other than the two copies of a pushed seam vertex would be: on the skin a
+    /// seam's copies are at one place, so telling them from their neighbours needs no slack.</summary>
+    [Theory] // [EDGE-shell-distance-gap-14]
+    [InlineData(0)]
+    [InlineData(4)]
+    public void A_socket_smaller_than_a_tenth_of_a_millimetre_is_closed(int layer)
+    {
+        foreach (var (dx, dy) in new[] { (-0.0031f, 0.0017f), (0.0029f, -0.0013f), (0.0033f, 0.0021f), (-0.0027f, -0.0023f) })
+            Assert.Equal(1, Over(layer, dx * Fine, MidY + dy * Fine, fine: true));
     }
 
     /// <summary>Every triangle, the patches' included, has an area and faces the way the skin does.</summary>

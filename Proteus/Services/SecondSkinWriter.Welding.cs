@@ -274,7 +274,7 @@ public static partial class SecondSkinWriter
             pos[v] = new Vec3(tmp[0], tmp[1], tmp[2]);
             if (v >= skinPos.Length) { weldOf[v] = repOf.Count; repOf.Add((ushort)v); continue; }
             var q = skinPos[v];
-            var k = ((long)MathF.Round(q.X / JoinWeld), (long)MathF.Round(q.Y / JoinWeld), (long)MathF.Round(q.Z / JoinWeld));
+            var k = ((long)MathF.Round(q.X / SocketWeld), (long)MathF.Round(q.Y / SocketWeld), (long)MathF.Round(q.Z / SocketWeld));
             if (!weldKey.TryGetValue(k, out int id)) { weldKey[k] = id = repOf.Count; repOf.Add((ushort)v); }
             weldOf[v] = id;
             if (used.Length > v && used[v] && !(used.Length > repOf[id] && used[repOf[id]])) repOf[id] = (ushort)v;
@@ -394,6 +394,11 @@ public static partial class SecondSkinWriter
         foreach (var v in fill) if (v < used.Length) used[v] = true;
         return closed;
     }
+
+    /// <summary>How near on the body two vertices must be for <see cref="CloseHipSockets"/> to take them for copies of one
+    /// (0.01 mm). Copies share their position there, and a rim's own vertices can be a tenth of a millimetre apart: Rue+ has
+    /// two such holes side by side in the fold, which a coarser weld runs together and cannot trace.</summary>
+    private const float SocketWeld = 1e-5f;
 
     /// <summary>Longest boundary loop, round, that <see cref="CloseHipSockets"/> treats as a socket rather than a
     /// garment edge.</summary>
