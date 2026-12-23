@@ -76,8 +76,7 @@ public static partial class SecondSkinWriter
             private void ComputePush()
             {
                 def = build.layers[layer];
-                // Scaled per surface, so a small surface's layers stay proportionally apart.
-                push = (BaseOffset + LayerSeparation * layer) * def.PushScale;
+                push = LayerPush(layer, def.PushScale);
                 build.footLift = FootLiftOf(layer, def.PushScale);
                 matIndex = (ushort)(build.baseMatCount + layer);
 

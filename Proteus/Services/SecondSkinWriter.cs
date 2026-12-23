@@ -43,11 +43,18 @@ public static partial class SecondSkinWriter
     public const float BaseOffset = 4e-4f;
 
     /// <summary>
-    /// Separation between adjacent shells (0.2 mm): layer k sits at BaseOffset + k * LayerSeparation. The same fight as
-    /// <see cref="BaseOffset"/>'s, between two overlays: 0.01 mm breaks through at 8 m, 0.1 mm lightly at 14, 0.2 mm is
-    /// clean at 14 and speckles lightly at 20.
+    /// Separation between adjacent shells (0.01 mm): see <see cref="LayerPush"/>. Two overlays fight at a distance as
+    /// <see cref="BaseOffset"/>'s shell did with the skin, breaking through each other from 8 m, and a wider gap would end
+    /// it (0.1 mm speckles lightly at 14, 0.2 mm is clean there). It is not used because layers add up under clothing: at
+    /// either gap a stack of seven came through a tight sleeve in a band.
     /// </summary>
-    public const float LayerSeparation = 2e-4f;
+    public const float LayerSeparation = 1e-5f;
+
+    /// <summary>
+    /// How far layer <paramref name="layer"/> sits off its surface above the ankle. <paramref name="pushScale"/> brings the
+    /// first shell in on a small surface; the gap between shells is not scaled, or an iris's would close to nothing.
+    /// </summary>
+    internal static float LayerPush(int layer, float pushScale) => BaseOffset * pushScale + LayerSeparation * layer;
 
     // ── the foot stands further out than the rest of the body ───────────────────────────────────────────
     //
@@ -71,8 +78,8 @@ public static partial class SecondSkinWriter
     public const float FootLayerSeparation = 2e-4f;
 
     /// <summary>
-    /// What layer <paramref name="layer"/> gains over the foot on top of its push, scaled by its surface like the push
-    /// itself: the foot's layer k sits at 1.0 + 0.2k mm. Faded out up the shin by <see cref="FootTaperAt"/>.
+    /// What layer <paramref name="layer"/> gains over the foot on top of its <see cref="LayerPush"/>, scaled by its
+    /// surface: at a scale of 1 the foot's layer k sits at 1.0 + 0.2k mm. Faded out up the shin by <see cref="FootTaperAt"/>.
     /// </summary>
     internal static float FootLiftOf(int layer, float pushScale)
         => (FootLift + (FootLayerSeparation - LayerSeparation) * layer) * pushScale;

@@ -9,7 +9,7 @@ namespace Proteus.Tests;
 
 /// <summary>
 /// How far each shell sits off the skin, read back from built models. Body heights come from the constants; the foot's and
-/// the first eye layer's are written as numbers, because those must not move when the body's change.
+/// the eye layers' are written as numbers, because those must not move when the body's change.
 /// </summary>
 public class ShellPushTests
 {
@@ -79,10 +79,11 @@ public class ShellPushTests
     public void The_first_shell_clears_the_skin_by_what_was_measured_clean_at_a_distance()
         => Assert.Equal(4e-4f, SecondSkinWriter.BaseOffset, 7);
 
-    /// <summary>The gap two stacked shells were measured clean at from 14 m; 0.1 mm speckled there, 0.01 mm at 8.</summary>
-    [Fact] // [AC-shell-distance-gap-2] [AC-shell-distance-gap-7]
-    public void Stacked_shells_clear_each_other_by_what_was_measured_clean_at_a_distance()
-        => Assert.Equal(2e-4f, SecondSkinWriter.LayerSeparation, 7);
+    /// <summary>A stack is as thick as it was before the first shell moved out: at 0.1 mm and 0.2 mm, which are clean further
+    /// away, a stack of seven came through a tight sleeve.</summary>
+    [Fact] // [AC-shell-distance-gap-2] [AC-shell-distance-gap-8]
+    public void Stacked_shells_clear_each_other_without_coming_through_clothing()
+        => Assert.Equal(1e-5f, SecondSkinWriter.LayerSeparation, 8);
 
     [Fact] // [AC-shell-distance-gap-3] [EDGE-shell-distance-gap-1]
     public void Stacked_layers_on_the_foot_keep_their_heights()
@@ -105,20 +106,18 @@ public class ShellPushTests
     }
 
     [Fact] // [AC-shell-distance-gap-4] [EDGE-shell-distance-gap-5]
-    public void The_first_eye_layer_stays_where_it_was()
+    public void The_eye_layers_stay_where_they_were()
     {
         float scale = new ShellSurfaceKey(ShellSurfaceKind.Iris, "f0001").PushScale;
         var model = Stack(1.4f, 1.5f, 4, scale);
-        AssertHeight(model, Layer(0), 5e-5f);
-        for (int k = 0; k < 4; k++)
-            AssertHeight(model, Layer(k), (SecondSkinWriter.BaseOffset + k * SecondSkinWriter.LayerSeparation) * scale);
+        for (int k = 0; k < 4; k++) AssertHeight(model, Layer(k), 5e-5f + k * 1e-5f);
     }
 
     [Fact] // [EDGE-shell-distance-gap-16]
-    public void A_scaled_surface_gets_the_same_share_of_the_foot_lift()
+    public void A_scaled_surface_gets_its_share_of_the_foot_lift_and_the_whole_gap_between_layers()
     {
         var model = Stack(0f, 0.15f, 3, 0.125f);
-        for (int k = 0; k < 3; k++) AssertHeight(model, Layer(k), (1.0e-3f + k * 2e-4f) * 0.125f);
+        for (int k = 0; k < 3; k++) AssertHeight(model, Layer(k), 1.25e-4f + k * 3.375e-5f);
     }
 
     /// <summary>A taller nail bed steps away from the finger at its rim, so this does not follow the shell outward.</summary>
