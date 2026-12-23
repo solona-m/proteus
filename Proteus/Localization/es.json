@@ -5332,7 +5332,7 @@
     "description": ""
   },
   "Parts.Retarget.Save.BrushNotRetired.Fmt": {
-    "message": "\"{0}\" se ha vuelto a crear, pero no se pudo apartar la copia de seguridad del pincel del modelo antiguo ({1}). Deshacer los cambios del pincel en este mod recuperaría el modelo antiguo.",
+    "message": "\"{0}\" se ha vuelto a crear, pero no se pudo apartar la copia de seguridad del pincel del modelo antiguo. Deshacer los cambios del pincel en este mod recuperaría el modelo antiguo.",
     "description": ""
   },
   "Parts.Retarget.Save.NoMaterialSet.Fmt": {

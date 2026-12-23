@@ -561,8 +561,8 @@ internal static class BodyRetargetWriter
             Plugin.Log?.Warning("[Proteus] refit: the brush's record of {0} could not be retired ({1})",
                                 string.Join(", ", brushed), retired.Code);
             string warning = string.Format(ProteusLoc.Localize("Parts.Retarget.Save.BrushNotRetired.Fmt",
-                "\"{0}\" was made again, but the brush's backup of the old model could not be moved away ({1}). " +
-                "Undoing the brush changes in this mod would bring the old model back."), names, retired.Code);
+                "\"{0}\" was made again, but the brush's backup of the old model could not be moved away. " +
+                "Undoing the brush changes in this mod would bring the old model back."), names);
             return outcome.Ok ? outcome with { Warning = warning } : outcome with { Message = $"{outcome.Message} {warning}" };
         }
         lock (ModManifestLock.Gate)

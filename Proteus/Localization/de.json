@@ -5332,7 +5332,7 @@
     "description": ""
   },
   "Parts.Retarget.Save.BrushNotRetired.Fmt": {
-    "message": "„{0}“ wurde neu erstellt, aber die Pinsel-Sicherung des alten Modells konnte nicht verschoben werden ({1}). Wenn du die Pinseländerungen in diesem Mod rückgängig machst, kommt das alte Modell zurück.",
+    "message": "„{0}“ wurde neu erstellt, aber die Pinsel-Sicherung des alten Modells konnte nicht verschoben werden. Wenn du die Pinseländerungen in diesem Mod rückgängig machst, kommt das alte Modell zurück.",
     "description": ""
   },
   "Parts.Retarget.Save.NoMaterialSet.Fmt": {

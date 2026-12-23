@@ -5332,8 +5332,8 @@
     "description": "Why a size was not made again. {0} is the size's option name, {1} a file name."
   },
   "Parts.Retarget.Save.BrushNotRetired.Fmt": {
-    "message": "\"{0}\" was made again, but the brush's backup of the old model could not be moved away ({1}). Undoing the brush changes in this mod would bring the old model back.",
-    "description": "Warning after a size was made again. {0} is the size's option name(s), {1} a short technical code."
+    "message": "\"{0}\" was made again, but the brush's backup of the old model could not be moved away. Undoing the brush changes in this mod would bring the old model back.",
+    "description": "Warning after a size was made again. {0} is the size's option name(s)."
   },
   "Parts.Retarget.Save.NoMaterialSet.Fmt": {
     "message": "{0} draws the new body's underwear, whose material can only be saved beside an equipment or accessory model.",

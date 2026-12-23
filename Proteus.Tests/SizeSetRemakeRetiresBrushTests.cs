@@ -159,7 +159,8 @@ public sealed class SizeSetRemakeRetiresBrushTests : IDisposable
         using var held = new FileStream(Backup(rel), FileMode.Open, FileAccess.Read, FileShare.Read);
         var again = Save(2, Retired, "Rue M");
         Assert.True(again.Ok);
-        Assert.Contains("backup-not-moved", again.Warning);
+        Assert.Contains("Rue M", again.Warning);
+        Assert.DoesNotContain("backup-not-moved", again.Warning);   // the code is for the log
         Assert.Equal([2], Model("Rue M"));
         Assert.True(MeshVolumeService.IsPatched(Mod, rel));
     }

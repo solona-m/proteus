@@ -79,6 +79,20 @@ public class UpstreamPreviewTests
         => Assert.Equal(expected, AfterWindow(seen, up, ended, redraw).ToString());
 
     [Fact]
+    [Trait("Plan", "AC-issue-sweep-e-10")]
+    public void MissingBeside_OnlyHostsNoPreviewCovers()
+    {
+        // [AC-issue-sweep-e-10] A ring's preview excuses the ring's shell, not the one on the glasses.
+        const string ring = "chara/accessory/a0031/model/c0201a0031_ril.mdl", met = "chara/equipment/e5521/model/c0201e5521_met.mdl";
+        const string onRing = "chara/accessory/a0031/material/v0001/mt_c0201a0031_ril_c.mtrl",
+                     onMet = "chara/equipment/e5521/material/v0003/mt_c0201e5521_met_a.mtrl", nowhere = "chara/x/material/v0001/mt_x.mtrl";
+        string[] all = [onRing, onMet, nowhere];
+        Assert.Equal([onMet], CompositorService.MissingBeside(all, [ring, met], new HashSet<string> { ring }));
+        Assert.Empty(CompositorService.MissingBeside(all, [ring, met], new HashSet<string> { ring, met }));
+        Assert.Empty(CompositorService.MissingBeside([onRing], [ring, met], new HashSet<string> { ring }));
+    }
+
+    [Fact]
     [Trait("Plan", "EDGE-issue-sweep-e-24")]
     public void AfterWindow_EndedInside()
         // [EDGE-issue-sweep-e-24] Ended before the first read: the reads may still be of the preview's model.

@@ -5332,7 +5332,7 @@
     "description": ""
   },
   "Parts.Retarget.Save.BrushNotRetired.Fmt": {
-    "message": "“{0}”已重新制作，但无法移走画笔保留的旧模型备份（{1}）。在此模组中撤销画笔更改会恢复旧模型。",
+    "message": "“{0}”已重新制作，但无法移走画笔保留的旧模型备份。在此模组中撤销画笔更改会恢复旧模型。",
     "description": ""
   },
   "Parts.Retarget.Save.NoMaterialSet.Fmt": {

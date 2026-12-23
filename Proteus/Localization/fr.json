@@ -5332,7 +5332,7 @@
     "description": ""
   },
   "Parts.Retarget.Save.BrushNotRetired.Fmt": {
-    "message": "« {0} » a été recréé, mais la sauvegarde de l'ancien modèle faite par le pinceau n'a pas pu être déplacée ({1}). Annuler les modifications au pinceau de ce mod ramènerait l'ancien modèle.",
+    "message": "« {0} » a été recréé, mais la sauvegarde de l'ancien modèle faite par le pinceau n'a pas pu être déplacée. Annuler les modifications au pinceau de ce mod ramènerait l'ancien modèle.",
     "description": ""
   },
   "Parts.Retarget.Save.NoMaterialSet.Fmt": {

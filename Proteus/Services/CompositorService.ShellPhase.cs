@@ -353,9 +353,23 @@ public partial class CompositorService
                 var (glv, glvSource) = EqpVisibility.GloveSet(slotVariants, equippedModels.GetValueOrDefault("glv"));
                 int headSet = slotVariants?.FirstOrDefault(s => s.Suffix == "met" && !s.Glasses) is { SetId: > 0 } head
                     ? head.SetId : 0;
-                var hidden = EqpVisibility.HiddenAccessories(headSet, top, glv, (set, slot) =>
-                    EqpVisibility.Entry(set, slot, overrides, vanilla) ?? ulong.MaxValue,   // unknown shows everything
-                    EqpVisibility.DrawnAccessories(equippedAccessories, slotVariants));
+                HashSet<string> Hidden(int head, int gloves, IReadOnlySet<string>? drawn)
+                    => EqpVisibility.HiddenAccessories(head, top, gloves, (set, slot) =>
+                        EqpVisibility.Entry(set, slot, overrides, vanilla) ?? ulong.MaxValue, drawn);   // unknown shows everything
+                var drawn = EqpVisibility.DrawnAccessories(equippedAccessories, slotVariants);
+                var hidden = Hidden(headSet, glv, null);
+                // The gear hides a slot whose piece the walk still lists: one of the two is from before a change, and nothing in
+                // them says which. Both again, in one tick.
+                if (hidden.Overlaps(drawn) && ReadAccessoriesNow() is { } fresh)
+                {
+                    drawn = EqpVisibility.DrawnAccessories(fresh.Walked, fresh.Live);
+                    (glv, glvSource) = EqpVisibility.GloveSet(fresh.Live, null);
+                    headSet = fresh.Live.FirstOrDefault(s => s.Suffix == "met" && !s.Glasses).SetId;
+                    hidden = Hidden(headSet, glv, null);
+                    run.compositor.log.Debug("[Proteus] second skin: the gear and the drawn accessories disagreed; read again: "
+                                  + "drawn [{0}], hands e{1:D4}", string.Join(", ", drawn), glv);
+                }
+                hidden.ExceptWith(drawn);
                 var now = hidden.Count > 0
                     ? "hidden:" + string.Join(",", hidden.OrderBy(p => p, StringComparer.Ordinal)) + $":{headSet}:{top}:{glv}:{glvSource}"
                     : "shown";
@@ -368,6 +382,25 @@ public partial class CompositorService
                     run.compositor.log.Information("[Proteus] second skin: accessories shown again (head e{0:D4}, top e{1:D4}, "
                                   + "hands e{2:D4} from {3}) — they can host again", headSet, top, glv, glvSource);
                 return hidden;
+            }
+
+            /// <summary>The drawn accessories and the worn gear, read together on the framework thread; null when either has no
+            /// answer (mid-redraw).</summary>
+            private (IReadOnlyDictionary<string, string> Walked, List<EquippedSlotVariants.Slot> Live)? ReadAccessoriesNow()
+            {
+                try
+                {
+                    var (models, live) = Plugin.Framework.RunOnFrameworkThread(() =>
+                        (run.compositor.penumbra.GetActivePlayerModelPaths(),
+                         EquippedSlotVariants.Read(Plugin.ObjectTable.LocalPlayer?.Address ?? 0))).GetAwaiter().GetResult();
+                    return live.Count > 0 && CarrierDecisions.IsValidWalk(models, m => DrawnModelPaths.HasBodySlotModel((HashSet<string>)m))
+                        ? (DrawnModelPaths.EquippedAccessoryModelsFromModels(models), live) : null;
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    run.compositor.log.Debug("[Proteus] second skin: the drawn accessories could not be read again ({0})", ex.GetType().Name);
+                    return null;
+                }
             }
 
             /// <summary>

@@ -5332,7 +5332,7 @@
     "description": ""
   },
   "Parts.Retarget.Save.BrushNotRetired.Fmt": {
-    "message": "「{0}」を作り直しましたが、ブラシが保存した古いモデルのバックアップを移動できませんでした（{1}）。このMODでブラシの変更を元に戻すと、古いモデルに戻ってしまいます。",
+    "message": "「{0}」を作り直しましたが、ブラシが保存した古いモデルのバックアップを移動できませんでした。このMODでブラシの変更を元に戻すと、古いモデルに戻ってしまいます。",
     "description": ""
   },
   "Parts.Retarget.Save.NoMaterialSet.Fmt": {

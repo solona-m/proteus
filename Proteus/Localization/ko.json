@@ -5332,7 +5332,7 @@
     "description": ""
   },
   "Parts.Retarget.Save.BrushNotRetired.Fmt": {
-    "message": "\"{0}\"을(를) 다시 만들었지만 브러시의 이전 모델 백업을 옮기지 못했습니다({1}). 이 모드에서 브러시 변경을 실행 취소하면 이전 모델로 돌아갑니다.",
+    "message": "\"{0}\"을(를) 다시 만들었지만 브러시의 이전 모델 백업을 옮기지 못했습니다. 이 모드에서 브러시 변경을 실행 취소하면 이전 모델로 돌아갑니다.",
     "description": ""
   },
   "Parts.Retarget.Save.NoMaterialSet.Fmt": {

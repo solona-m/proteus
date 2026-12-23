@@ -124,6 +124,19 @@ public class IssueSweepEWiringTests
     }
 
     [Fact]
+    [Trait("Plan", "AC-issue-sweep-e-9")]
+    public void HiddenAccessories_ReadAgainTogether_WhenTheWalkDisagrees()
+    {
+        // [AC-issue-sweep-e-9] A cached walk alone never overrules the gloves worn now: both are read again in one tick.
+        string phase = Source("Services/CompositorService.ShellPhase.cs");
+        string hidden = Member(phase, "private HashSet<string> AccessoriesHiddenByGear(");
+        Assert.True(At(hidden, "if (hidden.Overlaps(drawn) && ReadAccessoriesNow() is { } fresh)") < At(hidden, "hidden.ExceptWith(drawn);"));
+        string read = Member(phase, "private (IReadOnlyDictionary<string, string> Walked,");
+        Assert.Contains("GetActivePlayerModelPaths()", read);
+        Assert.Contains("EquippedSlotVariants.Read(", read);
+    }
+
+    [Fact]
     [Trait("Plan", "EDGE-issue-sweep-e-16")]
     [Trait("Plan", "EDGE-issue-sweep-e-25")]
     public void PreviewEnd_RechecksCurrentProbe()
