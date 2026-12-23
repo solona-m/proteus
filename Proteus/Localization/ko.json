@@ -340,7 +340,7 @@
     "description": ""
   },
   "Bindings.Gear.Enable.Tip": {
-    "message": "연결된 장비를 착용하면 그 Proteus 모드가 저장한 상태대로 적용되고, 벗으면 원래대로 돌아갑니다. 연결은 모든 캐릭터가 함께 씁니다.",
+    "message": "연결된 장비를 착용하면 그 Proteus 모드가 저장한 상태대로 적용되고, 벗으면 꺼집니다. 착용하기 전부터 켜져 있던 모드는 원래대로 돌아갑니다. 연결은 모든 캐릭터가 함께 씁니다.",
     "description": ""
   },
   "Bindings.Gear.DesignWins": {
@@ -376,7 +376,7 @@
     "description": ""
   },
   "Bindings.Gear.Pill.ColoursOnly.Tip": {
-    "message": "색상만: 착용 중에 Proteus가 다시 불러와졌거나 로그인했기 때문에, 벗어도 모드가 원래대로 돌아가지 않습니다. 다시 가능하게 하려면 \"적용\"을 클릭하세요.",
+    "message": "색상만: Proteus를 불러왔거나 로그인했거나 장비 연결을 켰을 때 이미 착용 중이었기 때문에 모드의 저장된 설정이 적용되지 않았습니다. 적용하려면 \"적용\"을 클릭하세요. 벗으면 모드가 꺼집니다.",
     "description": ""
   },
   "Bindings.Gear.OthersOff": {
@@ -416,7 +416,7 @@
     "description": ""
   },
   "Bindings.Gear.Popup.Mods": {
-    "message": "함께 적용할 Proteus 모드 (지금 상태로 저장됨):",
+    "message": "함께 적용할 Proteus 모드 (지금 상태로 저장되며, 장비를 벗으면 꺼짐):",
     "description": ""
   },
   "Bindings.Gear.Popup.On": {

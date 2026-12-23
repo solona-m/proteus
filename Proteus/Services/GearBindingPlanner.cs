@@ -51,9 +51,11 @@ public readonly record struct ModSettingState(
 /// <param name="Original">The mod's permanent value just before the gear write that created the entry.</param>
 /// <param name="Written">The mod's full state after the last gear write (or the live value an Update adopted).</param>
 /// <param name="WrittenGroups">The option groups that last write wrote, in the mod's own spelling.</param>
+/// <param name="TurnsOff">The state before the piece went on is unknown (it was already worn when it was bound, at load or
+/// when gear bindings came on), so the mod counts as brought by it: the last claimant leaving switches it off.</param>
 public readonly record struct LedgerEntry(
     ModSettingState Original, ModSettingState Written, IReadOnlySet<string> WrittenGroups,
-    GearKey Owner, ClaimKind Kind, Guid Collection);
+    GearKey Owner, ClaimKind Kind, Guid Collection, bool TurnsOff = false);
 
 /// <summary>A bound piece that is worn and in effect.</summary>
 public sealed class GearApplication
@@ -64,14 +66,24 @@ public sealed class GearApplication
     public long Seq { get; set; }
     public Dictionary<string, ClaimKind> Claims { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Republished after a reload or login: its colours show, but taking it off puts nothing back.</summary>
+    /// <summary>
+    /// Republished after a reload, a login or gear bindings coming on: its colours show, but its saved settings weren't
+    /// applied. Taking it off switches off the mods it brings.
+    /// </summary>
     public bool OverridesOnly { get; set; }
+
+    /// <summary>
+    /// Ticked mods whose captured colours aren't published yet: the piece was bound while worn, so colour edits keep going
+    /// where they went before. A successful write of the mod for this piece ends the hold.
+    /// </summary>
+    public HashSet<string> HeldBack { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public GearApplication Clone() => new()
     {
         Key = Key, Binding = Binding, Collection = Collection, Seq = Seq,
         Claims = new Dictionary<string, ClaimKind>(Claims, StringComparer.OrdinalIgnoreCase),
         OverridesOnly = OverridesOnly,
+        HeldBack = new HashSet<string>(HeldBack, StringComparer.OrdinalIgnoreCase),
     };
 }
 
@@ -82,7 +94,8 @@ public sealed record GearPlan(IReadOnlyList<GearKey> PutBack, IReadOnlyList<Gear
     public bool IsEmpty => PutBack.Count == 0 && Apply.Count == 0;
 }
 
-public enum ReleaseKind { SkipCollection, LeaveChanged, HandTo, WriteOriginal }
+/// <summary><c>KeepForSuccessor</c>: the player's change stays and the record moves to another worn piece, unwritten.</summary>
+public enum ReleaseKind { SkipCollection, LeaveChanged, HandTo, WriteOriginal, TurnOff, KeepForSuccessor }
 
 /// <summary>What an orphaned ledger entry's departure does (D29).</summary>
 public readonly record struct ReleaseStep(ReleaseKind Kind, GearApplication? Successor = null);
@@ -119,7 +132,9 @@ public static class GearBindingPlanner
 
     /// <summary>
     /// Slot → item id from a Glamourer state. An empty slot (0 or Glamourer's "Nothing") reads 0; a slot holding a
-    /// Proteus carrier keeps what <paramref name="previous"/> had (0 when it had nothing), so it never reads as a change.
+    /// Proteus carrier known only by slot keeps what <paramref name="previous"/> had (0 when it had nothing), so it never
+    /// reads as a change. A carrier's own item id in the slot reads as empty: carriers never replace a real piece, so what
+    /// was there has come off (unless it is that very item, as with two of the same ring).
     /// A slot the state doesn't hold, or holds in a shape that can't be read, is unknown, not empty: it too keeps what
     /// <paramref name="previous"/> had, so it never reads as the piece coming off.
     /// </summary>
@@ -136,9 +151,9 @@ public static class GearBindingPlanner
             ulong id = read ?? 0;
             if (GlamourerItemIds.IsEmpty(id)) id = 0;
 
-            bool unknown = read == null;
-            bool carrier = unknown || carrierSlots.Contains(slot) || (id != 0 && carrierItemIds.Contains(id));
-            if (carrier) id = previous != null && previous.TryGetValue(slot, out var had) ? had : 0;
+            ulong had = previous != null && previous.TryGetValue(slot, out var p) ? p : 0;
+            if (id != 0 && carrierItemIds.Contains(id)) id = id == had ? had : 0;
+            else if (read == null || carrierSlots.Contains(slot)) id = had;
             worn[slot] = id;
         }
         return worn;
@@ -245,17 +260,35 @@ public static class GearBindingPlanner
 
     /// <summary>
     /// Whose captured colours a mod shows (D14): the ledger owner when it ticked the mod, nobody when it only switches the
-    /// mod off, and with no entry the latest active application that ticks it.
+    /// mod off, and with no entry (or an owner holding the mod's colours back) the latest active application that ticks it
+    /// and doesn't hold it back.
     /// </summary>
-    public static GearKey? BagOwner(string mod, LedgerEntry? entry, IEnumerable<GearApplication> active)
+    public static GearKey? BagOwner(string mod, LedgerEntry? entry, IReadOnlyCollection<GearApplication> active)
     {
-        if (entry is { } e) return e.Kind == ClaimKind.Explicit ? e.Owner : null;
+        if (entry is { } e)
+        {
+            if (e.Kind != ClaimKind.Explicit) return null;
+            if (!active.Any(a => a.Key == e.Owner && a.HeldBack.Contains(mod))) return e.Owner;
+        }
         GearApplication? best = null;
         foreach (var a in active)
-            if (a.Claims.TryGetValue(mod, out var k) && k == ClaimKind.Explicit && (best == null || a.Seq > best.Seq))
+            if (a.Claims.TryGetValue(mod, out var k) && k == ClaimKind.Explicit && !a.HeldBack.Contains(mod)
+                && (best == null || a.Seq > best.Seq))
                 best = a;
         return best?.Key;
     }
+
+    /// <summary>The piece ticks the mod and its binding has it on.</summary>
+    public static bool BringsOn(GearApplication app, string mod)
+        => app.Claims.TryGetValue(mod, out var kind) && kind == ClaimKind.Explicit
+        && app.Binding.Mods.Any(m => m.Enabled && string.Equals(m.ModDirectory, mod, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Whether <see cref="LedgerEntry.TurnsOff"/> survives the entry's move. It ends when the same piece stops ticking the
+    /// mod and only switches it off with the others: the piece no longer brings it, so removal puts it back.
+    /// </summary>
+    public static bool KeepsTurnsOff(LedgerEntry entry, GearKey newOwner, ClaimKind newKind)
+        => entry.TurnsOff && !(newKind == ClaimKind.Implicit && newOwner == entry.Owner);
 
     // ── The value a write leaves ───────────────────────────────────────────────
 
@@ -307,15 +340,44 @@ public static class GearBindingPlanner
     // ── Departures ─────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// What an orphaned entry's departure does (D29): another collection is skipped; a mod the player changed since is
-    /// left; a worn claimant takes it over; else the original goes back.
+    /// What an orphaned entry's departure does (D29). Another collection is skipped. A mod the piece brought on goes off
+    /// with it, even when the player changed it meanwhile, unless another worn piece claims it. A mod that was on before
+    /// goes back to how it was, or is left when the player changed it.
     /// </summary>
-    public static ReleaseStep PlanRelease(LedgerEntry entry, ModSettingState? live, Guid currentColl, GearApplication? successor)
+    /// <param name="ownerLeft">The piece came off; false when it is still worn but no longer ticks the mod.</param>
+    public static ReleaseStep PlanRelease(
+        string mod, LedgerEntry entry, ModSettingState? live, Guid currentColl, GearApplication? successor, bool ownerLeft)
     {
         if (entry.Collection != currentColl) return new(ReleaseKind.SkipCollection);
-        if (live is not { } l || !SameState(entry, l)) return new(ReleaseKind.LeaveChanged);
+        if (live is not { } l) return new(ReleaseKind.LeaveChanged);
+
+        if (!SameState(entry, l))
+        {
+            bool broughtOn = entry.Kind == ClaimKind.Explicit && entry.Written.Enabled
+                          && (entry.TurnsOff || !entry.Original.Enabled);
+            if (!broughtOn || !l.Enabled) return new(ReleaseKind.LeaveChanged);
+            if (successor != null && successor.Key != entry.Owner && BringsOn(successor, mod))
+                return new(ReleaseKind.KeepForSuccessor, successor);
+            if (!ownerLeft) return new(ReleaseKind.LeaveChanged);
+            return successor != null ? new(ReleaseKind.HandTo, successor) : new(ReleaseKind.TurnOff);
+        }
+
         if (successor != null) return new(ReleaseKind.HandTo, successor);
+        if (entry.TurnsOff && (ownerLeft || entry.Kind == ClaimKind.Implicit)) return new(ReleaseKind.TurnOff);
         return new(ReleaseKind.WriteOriginal);
+    }
+
+    /// <summary>
+    /// Whether a mod that ships its own files must be redrawn after a batch: it went on or off, or it stays on and an option
+    /// group both states hold changed (an option can pick another model). Priority alone doesn't count.
+    /// </summary>
+    public static bool NeedsRedraw(ModSettingState before, ModSettingState after)
+    {
+        if (before.Enabled != after.Enabled) return true;
+        if (!after.Enabled) return false;
+        foreach (var (g, sel) in before.Options)
+            if (TryGetGroup(after.Options, g, out var now) && !SameSelection(sel, now)) return true;
+        return false;
     }
 
     /// <summary>

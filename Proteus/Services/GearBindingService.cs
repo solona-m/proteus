@@ -113,6 +113,17 @@ public sealed partial class GearBindingService : IDisposable, IGearTickHost
     public bool FeatureOn => config.PluginEnabled && (harnessOverride ?? config.GearBindingEnabled);
 
     bool IGearTickHost.PlayerPresent => (Plugin.ObjectTable.LocalPlayer?.Address ?? 0) != 0;
+
+    unsafe bool IGearTickHost.PlayerDrawn
+    {
+        get
+        {
+            var address = Plugin.ObjectTable.LocalPlayer?.Address ?? 0;
+            return address != 0
+                && ((FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)address)->DrawObject != null;
+        }
+    }
+
     bool IGearTickHost.BootRestoreArmed => designs.BootRestoreArmed;
     bool IGearTickHost.DesignActive => designs.ActiveDesignId != null;
     JObject? IGearTickHost.ReadState() => glamourer.GetObjectState(0);
@@ -139,7 +150,7 @@ public sealed partial class GearBindingService : IDisposable, IGearTickHost
 
     public bool IsWorn(GearKey key) => FeatureOn && tick.IsWorn(key);
 
-    /// <summary>The piece shows its colours but has no put-back (D7): "colours only".</summary>
+    /// <summary>The piece shows its colours, but its saved settings weren't applied (D7): "colours only".</summary>
     public bool IsOverridesOnly(GearKey key) => engine.ActiveFor(key)?.OverridesOnly == true;
 
     public bool IsActive(GearKey key) => engine.ActiveFor(key) != null;
@@ -179,7 +190,7 @@ public sealed partial class GearBindingService : IDisposable, IGearTickHost
     /// <summary>Bind or replace from the popup: while off only the store changes (D30).</summary>
     public void Bind(GearBinding binding)
     {
-        GearBindingActions.Bind(engine, FeatureOn, binding);
+        GearBindingActions.Bind(engine, FeatureOn, tick.IsWorn(binding.Key), binding);
         log.Information("[Proteus] gear-binding: bound {0} ({1} mod(s){2})", engine.Describe(binding.Key),
             binding.Mods.Count, binding.SwitchOffOthers ? ", others off" : "");
     }
@@ -282,6 +293,20 @@ public sealed partial class GearBindingService : IDisposable, IGearTickHost
         public bool UnpinPreset(string mod) => s.presets.AppliedIdFor(mod) != null && s.presets.ClearApplied(mod);
 
         public void Recomposite(string reason) => s.compositor.TriggerRecomposite(reason);
+
+        // The rule a design restore spares unbound mods by, asked of this one mod.
+        public bool ShipsContent(string mod)
+            => DesignBindingService.UnboundContentMods([],
+                s.discovery.DiscoverAll().Where(e => string.Equals(e.ModDirectory, mod, StringComparison.OrdinalIgnoreCase)).ToList(),
+                stripImported: false).Count > 0;
+
+        public void RedrawModels(string cause)
+        {
+            bool redraw = s.compositor.AutoRedrawOn;
+            s.log.Information("[Proteus] {0}: these ship their own files{1}", cause,
+                redraw ? "; redrawing" : "; a redraw is needed to show the change (auto redraw is off)");
+            if (redraw) s.compositor.RedrawForChangedModel(cause);
+        }
 
         public IDisposable SuppressModSettingEvents() => s.compositor.SuppressModSettingEvents();
 

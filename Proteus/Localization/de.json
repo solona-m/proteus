@@ -340,7 +340,7 @@
     "description": ""
   },
   "Bindings.Gear.Enable.Tip": {
-    "message": "Ziehst du ein gebundenes Teil an, werden seine Proteus-Mods so angewendet, wie du sie gespeichert hast; ziehst du es aus, werden sie zurückgesetzt. Die Bindungen gelten für alle deine Charaktere.",
+    "message": "Ziehst du ein gebundenes Teil an, werden seine Proteus-Mods so angewendet, wie du sie gespeichert hast; ziehst du es aus, werden sie ausgeschaltet, oder eine Mod, die schon an war, wird zurückgesetzt. Die Bindungen gelten für alle deine Charaktere.",
     "description": ""
   },
   "Bindings.Gear.DesignWins": {
@@ -376,7 +376,7 @@
     "description": ""
   },
   "Bindings.Gear.Pill.ColoursOnly.Tip": {
-    "message": "Nur Farben: Proteus wurde neu geladen oder du hast dich eingeloggt, während du das getragen hast, daher setzt das Ausziehen seine Mods nicht zurück. Klicke auf „Anwenden“, um das wieder möglich zu machen.",
+    "message": "Nur Farben: Das hast du schon getragen, als Proteus geladen wurde, du dich eingeloggt hast oder die Ausrüstungs-Bindungen eingeschaltet wurden, daher wurden die gespeicherten Einstellungen seiner Mods nicht angewendet. Klicke auf „Anwenden“, um sie anzuwenden. Beim Ausziehen werden seine Mods ausgeschaltet.",
     "description": ""
   },
   "Bindings.Gear.OthersOff": {
@@ -416,7 +416,7 @@
     "description": ""
   },
   "Bindings.Gear.Popup.Mods": {
-    "message": "Mitzubringende Proteus-Mods (so erfasst, wie sie jetzt sind):",
+    "message": "Mitzubringende Proteus-Mods (so erfasst, wie sie jetzt sind; beim Ausziehen des Teils werden sie ausgeschaltet):",
     "description": ""
   },
   "Bindings.Gear.Popup.On": {

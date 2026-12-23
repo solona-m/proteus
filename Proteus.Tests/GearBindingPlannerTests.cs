@@ -92,14 +92,16 @@ public class GearBindingPlannerTests
 
     [Fact]
     [Trait("Plan", "EDGE-gear-bindings-14")]
-    public void Carrier_slot_keeps_previous()
+    [Trait("Plan", "EDGE-gear-auto-off-16")]
+    public void Carrier_item_reads_empty_and_carrier_slot_keeps_previous()
     {
-        var before = Worn(("RFinger", 50));
+        var before = Worn(("RFinger", 50), ("Wrists", 60));
         var byItem = GearBindingPlanner.ReadWorn(State(("RFinger", 999, 0)), [], [999UL], before);
-        Assert.Equal(50UL, byItem["RFinger"]);
+        Assert.Equal(0UL, byItem["RFinger"]);
 
-        var bySlot = GearBindingPlanner.ReadWorn(State(("Wrists", 888, 0)), ["Wrists"], [], null);
-        Assert.Equal(0UL, bySlot["Wrists"]);
+        var bySlot = GearBindingPlanner.ReadWorn(State(("Wrists", 888, 0)), ["Wrists"], [], before);
+        Assert.Equal(60UL, bySlot["Wrists"]);
+        Assert.Equal(0UL, GearBindingPlanner.ReadWorn(State(("Wrists", 888, 0)), ["Wrists"], [], null)["Wrists"]);
     }
 
     [Fact]
@@ -274,13 +276,40 @@ public class GearBindingPlannerTests
         var w = S(true, 5, ("G1", ["a"]));
         var e = Entry(w, ClaimKind.Explicit, "G1");
         var succ = App("Feet", 2, 3, ("M", ClaimKind.Explicit));
+        succ.Binding.Mods.Add(new ProteusModBinding { ModDirectory = "m", Enabled = true });
+        var offs = App("Feet", 2, 3, ("M", ClaimKind.Implicit));
+        static ReleaseKind Kind(LedgerEntry e, ModSettingState? live, GearApplication? succ, bool left = true)
+            => GearBindingPlanner.PlanRelease("M", e, live, Guid.Empty, succ, left).Kind;
 
-        Assert.Equal(ReleaseKind.WriteOriginal, GearBindingPlanner.PlanRelease(e, w, Guid.Empty, null).Kind);
-        var hand = GearBindingPlanner.PlanRelease(e, w, Guid.Empty, succ);
+        // Unchanged since the write.
+        Assert.Equal(ReleaseKind.WriteOriginal, Kind(e, w, null));
+        var hand = GearBindingPlanner.PlanRelease("M", e, w, Guid.Empty, succ, true);
         Assert.Equal(ReleaseKind.HandTo, hand.Kind);
         Assert.Same(succ, hand.Successor);
-        Assert.Equal(ReleaseKind.LeaveChanged, GearBindingPlanner.PlanRelease(e, w with { Priority = 6 }, Guid.Empty, succ).Kind);
-        Assert.Equal(ReleaseKind.SkipCollection, GearBindingPlanner.PlanRelease(e, w, Guid.NewGuid(), succ).Kind);
+        var unknown = e with { Original = w, TurnsOff = true };
+        Assert.Equal(ReleaseKind.TurnOff, Kind(unknown, w, null));
+        Assert.Equal(ReleaseKind.WriteOriginal, Kind(unknown, w, null, left: false));   // unticked while worn
+        Assert.Equal(ReleaseKind.HandTo, Kind(unknown, w, succ));
+        var off = w with { Enabled = false };
+        Assert.Equal(ReleaseKind.TurnOff, Kind(unknown with { Kind = ClaimKind.Implicit, Written = off }, off, null, left: false));
+
+        // Changed by the player.
+        var changed = w with { Priority = 6 };
+        foreach (var brought in new[] { e, unknown })
+        {
+            Assert.Equal(ReleaseKind.TurnOff, Kind(brought, changed, null));
+            Assert.Equal(ReleaseKind.LeaveChanged, Kind(brought, changed, null, left: false));
+            Assert.Equal(ReleaseKind.KeepForSuccessor, Kind(brought, changed, succ));
+            Assert.Equal(ReleaseKind.KeepForSuccessor, Kind(brought, changed, succ, left: false));
+            Assert.Equal(ReleaseKind.HandTo, Kind(brought, changed, offs));
+            Assert.Equal(ReleaseKind.LeaveChanged, Kind(brought, changed with { Enabled = false }, succ));
+        }
+        Assert.Equal(ReleaseKind.LeaveChanged, Kind(e with { Original = w }, changed, succ));   // on before
+        Assert.Equal(ReleaseKind.LeaveChanged, Kind(e with { Kind = ClaimKind.Implicit }, changed, succ));
+        Assert.Equal(ReleaseKind.LeaveChanged, Kind(e with { Written = off }, changed, succ));
+
+        Assert.Equal(ReleaseKind.LeaveChanged, Kind(e, null, succ));
+        Assert.Equal(ReleaseKind.SkipCollection, GearBindingPlanner.PlanRelease("M", e, w, Guid.NewGuid(), succ, true).Kind);
     }
 
     [Fact]

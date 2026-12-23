@@ -11,6 +11,7 @@ internal sealed class FakeTickHost : IGearTickHost
 {
     public bool FeatureOn { get; set; } = true;
     public bool PlayerPresent { get; set; } = true;
+    public bool PlayerDrawn { get; set; } = true;
     public bool BootRestoreArmed { get; set; }
     public bool DesignActive { get; set; }
     public bool GlamourerUnreadable;
@@ -158,7 +159,7 @@ public class GearBindingServiceTickTests
         t.Step();
         t.Host.FeatureOn = true;
         t.Settle();
-        Assert.Null(t.R.Engine.ActiveFor(Shorts));
+        Assert.True(t.R.Engine.ActiveFor(Shorts)!.OverridesOnly);   // colours only, as at load
         Assert.True(t.Tick.IsWorn(Shorts));
         Assert.Empty(t.R.Port.Writes);
     }
@@ -174,12 +175,13 @@ public class GearBindingServiceTickTests
         t.Host.GlamourerUnreadable = true;
         t.Host.FeatureOn = true;
         t.Step(); t.Step(); t.Step();
-        Assert.True(t.Tick.AbsorbArmed);
+        Assert.Equal(GearTickMode.FirstBaseline, t.Tick.Mode);
         Assert.NotEqual(0, t.Tick.DueAt);
         t.Host.GlamourerUnreadable = false;
         t.Settle();
-        Assert.False(t.Tick.AbsorbArmed);
-        Assert.Null(t.R.Engine.ActiveFor(Shorts));
+        Assert.Equal(GearTickMode.Running, t.Tick.Mode);
+        Assert.True(t.R.Engine.ActiveFor(Shorts)!.OverridesOnly);
+        Assert.Empty(t.R.Port.Writes);
     }
 
     [Fact]
@@ -233,7 +235,7 @@ public class GearBindingServiceTickTests
         t.Host.FeatureOn = true;
         t.Settle();
         Assert.True(t.Tick.IsWorn(Shorts));
-        Assert.Null(t.R.Engine.ActiveFor(Shorts));
+        Assert.True(t.R.Engine.ActiveFor(Shorts)!.OverridesOnly);
         Assert.Equal(writes, t.R.Port.Writes.Count);
     }
 
@@ -543,7 +545,7 @@ public class GearBindingServiceTickTests
         u.Settle();
         Assert.True(u.R.Engine.ActiveFor(Shorts)!.OverridesOnly);
         Assert.Empty(u.R.Port.Writes);
-        Assert.Contains(u.R.Lines(), l => l.Contains("worn at load") && l.Contains("Legs legs"));
+        Assert.Contains(u.R.Lines(), l => l.Contains("already worn") && l.Contains("Legs legs"));
 
         var w = new TickRig(settled: false);
         w.Host.BootRestoreArmed = true;

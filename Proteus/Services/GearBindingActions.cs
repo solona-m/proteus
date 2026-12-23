@@ -35,12 +35,12 @@ public static class GearBindingActions
     };
 
     /// <summary>
-    /// Bind or replace (the popup, the harness): while off only the store changes; while on a worn piece with an active
-    /// application is recaptured, and one without applies at its next equip or Apply.
+    /// Bind or replace (the popup, the harness): while off only the store changes; while on, a worn piece's mods go off
+    /// with it from now on, and its saved values are written at its next equip or Apply.
     /// </summary>
-    public static void Bind(GearBindingEngine engine, bool featureOn, GearBinding binding)
+    public static void Bind(GearBindingEngine engine, bool featureOn, bool worn, GearBinding binding)
     {
-        if (featureOn) engine.Recapture(binding.Key, binding);
+        if (featureOn) engine.Recapture(binding.Key, binding, worn);
         else engine.ReplaceStored(binding);
     }
 

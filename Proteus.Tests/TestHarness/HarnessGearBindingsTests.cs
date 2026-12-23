@@ -680,6 +680,56 @@ public class HarnessGearBindingsTests : IDisposable
         rig.R.Log.DidNotReceive().Information(Arg.Is<string>(s => s.Contains("left-changed")), Arg.Any<object[]>());
     }
 
+    // ── Taking a piece off switches its mods off (gear-auto-off) ─────────────
+
+    [Fact]
+    [Trait("Plan", "AC-gear-auto-off-10")]
+    public void Bound_while_worn_then_removed_is_put_back()
+    {
+        var rig = new GearHarnessRig(fx);
+        rig.R.Port.Set("M", true, 1, ("G1", ["b"]));
+        var o = rig.M;
+        Assert.Equal(200, Run(() => B.GearBind("Legs", ["M"], false)).Status);
+        Assert.True(rig.R.Engine.Ledger["M"].TurnsOff);
+        Assert.True(GearHarnessRig.Same(o, rig.M));
+
+        rig.Equip("Legs", 0);
+        rig.Settle();
+        Assert.False(rig.M.Enabled);
+
+        var report = rig.PutBack();
+        Assert.Equal("restored", Assert.Single(report.Binding!.Permanent).Result);
+        rig.Ticks();
+        Assert.True(GearHarnessRig.Same(o, rig.M));
+        Assert.Empty(rig.R.Engine.Ledger);
+        Assert.Empty(rig.R.Store.All);
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-gear-auto-off-10")]
+    public void Tracked_pre_session_piece_not_back_on_is_switched_off_at_release()
+    {
+        // Before the session: the shorts are bound while worn, with M on.
+        var rig = new GearHarnessRig(fx);
+        rig.R.Port.Set("M", true, 5, ("G1", ["b"]));
+        rig.PlayerWears("Legs", Shorts.ItemId);
+        var binding = new GearBinding { Slot = "Legs", ItemId = Shorts.ItemId, Mods = { Mod("M", true, 5, ("G1", ["b"])) } };
+        rig.R.Engine.Recapture(Shorts, binding, wornNow: true);
+
+        rig.Equip("Legs", 0);
+        rig.Settle();
+        Assert.False(rig.M.Enabled);
+        Game.Gear["Legs"] = new Worn(1003, 0, 0);   // the player's own change: the gear put-back leaves it
+        rig.Settle();
+
+        rig.PutBack();
+        Assert.True(rig.M.Enabled);                 // as before the session
+        rig.Ticks();
+        Assert.False(rig.M.Enabled);                // and the release work lets the shorts go
+        Assert.Empty(rig.R.Engine.Ledger);
+        Assert.True(C.Empty);
+    }
+
     // ── binding-edit ────────────────────────────────────────────────────────
 
     [Fact]
