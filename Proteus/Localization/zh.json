@@ -5783,6 +5783,10 @@
     "message": "没有添加任何尺码。每个尺码的原因见 Dalamud 日志（/xllog）。",
     "description": ""
   },
+  "SizeSet.NotReloaded": {
+    "message": "模组已更改，但其 meta.json 正被其他程序使用，因此没有让 Penumbra 重新加载该模组。请关闭该程序，然后在 Penumbra 中重新加载该模组。",
+    "description": ""
+  },
   "SizeSet.MadeOn": {
     "message": "制作所用体型",
     "description": ""

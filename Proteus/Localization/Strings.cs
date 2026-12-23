@@ -467,6 +467,10 @@ public sealed class SizeSetStrings
     public readonly string NothingAddedSeeLog = ProteusLoc.Localize("SizeSet.NothingAdded.SeeLog",
         "No sizes were added. The Dalamud log (/xllog) says why for each size.");
 
+    /// <summary>The run changed the mod, but meta.json was held as it ended, so Penumbra was not asked to reload it.</summary>
+    public readonly string NotReloaded = ProteusLoc.Localize("SizeSet.NotReloaded",
+        "The mod was changed, but another program is using its meta.json, so Penumbra was not asked to reload the mod. Close that program, then reload the mod in Penumbra.");
+
     public readonly string MadeOn = ProteusLoc.Localize("SizeSet.MadeOn", "Made on") + "###sizeSetMadeOn";
 
     public readonly string MadeOnAuto = ProteusLoc.Localize("SizeSet.MadeOn.Auto", "Find it for me");

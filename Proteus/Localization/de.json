@@ -5783,6 +5783,10 @@
     "message": "Keine Größen hinzugefügt. Das Dalamud-Log (/xllog) nennt für jede Größe den Grund.",
     "description": ""
   },
+  "SizeSet.NotReloaded": {
+    "message": "Der Mod wurde geändert, aber ein anderes Programm verwendet seine meta.json. Penumbra wurde deshalb nicht angewiesen, den Mod neu zu laden. Schließe das Programm und lade den Mod dann in Penumbra neu.",
+    "description": ""
+  },
   "SizeSet.MadeOn": {
     "message": "Gemacht für",
     "description": ""

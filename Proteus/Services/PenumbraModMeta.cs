@@ -600,6 +600,13 @@ internal static class PenumbraModMeta
         : IOException(string.Format(ProteusLoc.Localize("Service.ModMeta.InUse.Fmt",
             "{0} is in use by another program and could not be read, so it was not rewritten."), path), inner);
 
+    /// <summary>
+    /// Throw <see cref="ManifestInUseException"/> when the manifest is there but stays held open past the retries: for a
+    /// caller whose own read is lenient and would take a held file for an empty mod, or that is about to have Penumbra
+    /// reload the mod (#173). A mod with no manifest does not throw. Waits up to about 1.5 s: never on the framework thread.
+    /// </summary>
+    internal static void ThrowIfHeld(string modRoot) => ReadManifest(modRoot, out _, waitIfHeld: true, throwIfHeld: true);
+
     /// <summary>How many times a held manifest is re-read, backing off from 50 ms (about 1.5 s, matching
     /// <see cref="AtomicWrite"/>).</summary>
     private const int ReadRetries = 5;

@@ -679,12 +679,15 @@ internal static partial class SizeSetRefit
     /// afterwards gives the very list <see cref="PiecesOf"/> gives without them: racial copies are judged against their own
     /// slot's sibling, and no chest's or legs' follower flag hangs on a shoe or glove.
     /// </summary>
+    /// <remarks>Throws <see cref="PenumbraModMeta.ManifestInUseException"/> for a manifest another program holds:
+    /// <see cref="PiecesOf"/> would read it as a mod with no pieces (#173). Waits for it, so workers only.</remarks>
     /// <param name="accessories">Wrists pieces too (<see cref="Request.Accessories"/>); "Include shoes and gloves" never
     /// leaves them out.</param>
     internal static (List<Piece> Pieces, IReadOnlyList<Piece> EndsLeftOut, List<Piece> All) ReadPieces(
         string modRoot, Func<string, byte[]?>? readGame, bool ends, Action<string>? droppedCopy = null,
         Action<string, string?, string, IReadOnlyList<string>>? regrouped = null, bool accessories = false)
     {
+        PenumbraModMeta.ThrowIfHeld(modRoot);
         var all = PiecesOf(modRoot, readGame, includeEnds: true, droppedCopy, regrouped, accessories);
         if (ends) return (all, [], all);
         return (all.Where(p => !IsEnd(p.Slot)).ToList(), all.Where(p => IsEnd(p.Slot)).ToList(), all);
@@ -834,7 +837,7 @@ internal static partial class SizeSetRefit
         }
 
         // ── where the sizes go ──
-        using var group = new SizeGroup(root, piece);
+        using var group = new SizeGroup(request, runLog, piece);
         var authorSizes = AuthorSizes(root, piece, group.Ours);
 
         bool yas = request.Yas || primary.Yas;
@@ -1208,6 +1211,7 @@ internal static partial class SizeSetRefit
     private sealed class SizeGroup : IDisposable
     {
         private readonly string root;
+        private readonly RunLog runLog;
         private readonly Piece piece;
         private readonly string gamePath;
         private readonly HashSet<string> existing;
@@ -1225,9 +1229,10 @@ internal static partial class SizeSetRefit
         /// <param name="name">The group, when not the piece's own: the men's group a women's piece's men's versions go
         /// into (see <c>SizeSetRefit.CrossSex.cs</c>).</param>
         /// <param name="gamePath">Where its sizes are saved, when not where the piece is drawn: c0101 for those.</param>
-        internal SizeGroup(string root, Piece piece, string? name = null, string? gamePath = null)
+        internal SizeGroup(Request request, RunLog runLog, Piece piece, string? name = null, string? gamePath = null)
         {
-            this.root = root;
+            root = request.ModRoot;
+            this.runLog = runLog;
             this.piece = piece;
             this.gamePath = gamePath ?? piece.GamePath;
             var record = BodyRetargetWriter.ReadRecord(root);
@@ -1279,7 +1284,7 @@ internal static partial class SizeSetRefit
             var outcome = BodyRetargetWriter.Save(root, Name, gamePath, targetDir, from, refits,
                                                   piece.Group != null ? sourceOption : null, manipulations,
                                                   fromGame: RefitCore.IsGameGear(root, piece.GamePath),
-                                                  sourceFilesWin: sourceFilesWin);
+                                                  sourceFilesWin: sourceFilesWin, onFirstWrite: runLog.Touch);
             if (!outcome.Ok)
             {
                 notes.Add(string.Format(Strings.SizeSet.SaveFailedFmt, piece.Label, outcome.Message));

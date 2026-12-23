@@ -51,8 +51,8 @@ internal static class SizeSetBatch
     internal sealed record BodyMod(string Key, string Slot, bool Yas, string? Folder);
 
     /// <summary>What a run did, beside its <see cref="SizeSetRefit.RunLog"/>.</summary>
-    /// <param name="RefusalCode">Set when nothing ran: "manifest-unreadable", "version-too-old", "migration-failed" or
-    /// "made-on-not-a-body".</param>
+    /// <param name="RefusalCode">Set when nothing ran: "manifest-in-use" (another program holds it), "manifest-unreadable",
+    /// "version-too-old", "migration-failed" or "made-on-not-a-body"; or "unexpected", when the run stopped on an error.</param>
     /// <param name="MadeOn">The body mod's folder chosen as "Made on", or null.</param>
     /// <param name="MadeOnSize">The size given as --made-on-size, or null.</param>
     internal sealed record Outcome(IReadOnlyList<string> Keys, string? RefusalCode, string? Refusal,
@@ -231,6 +231,12 @@ internal static class SizeSetBatch
         {
             return RunCore(inputs, runLog, progress, ct, total);
         }
+        catch (PenumbraModMeta.ManifestInUseException e)
+        {
+            inputs.Log.Warning(e, "[Proteus] size set: {0}'s manifest is in use", inputs.ModRoot);
+            return new Outcome(inputs.Keys, "manifest-in-use", e.Message, null, false, [], [], total.Elapsed.TotalSeconds, 0, 0,
+                               inputs.MadeOn, inputs.MadeOnSize);
+        }
         catch (Exception e) when (e is not OperationCanceledException and not OutOfMemoryException)
         {
             // Still an outcome: what was saved before it stopped stands in runLog, and the batch must be able to sort
@@ -248,6 +254,8 @@ internal static class SizeSetBatch
         Outcome Refused(string code, string why, IReadOnlyList<string>? keys = null)
             => new(keys ?? inputs.Keys, code, why, null, false, [], [], total.Elapsed.TotalSeconds, 0, 0, inputs.MadeOn,
                    inputs.MadeOnSize);
+        // First: the readable check answers "unreadable" for a held file too.
+        PenumbraModMeta.ThrowIfHeld(root);
         if (!PenumbraModMeta.HasReadableManifest(root))
             return Refused("manifest-unreadable", $"{PenumbraModMeta.MetaFile} could not be read");
         if (PenumbraModMeta.ReadFileVersion(root) is var version && version < PenumbraModMeta.LegacyFileVersion)

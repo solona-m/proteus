@@ -5783,6 +5783,10 @@
     "message": "Размеры не добавлены. Причину для каждого размера можно найти в журнале Dalamud (/xllog).",
     "description": ""
   },
+  "SizeSet.NotReloaded": {
+    "message": "Мод изменён, но его meta.json занят другой программой, поэтому Penumbra не получила запрос на перезагрузку мода. Закройте эту программу и перезагрузите мод в Penumbra.",
+    "description": ""
+  },
   "SizeSet.MadeOn": {
     "message": "Сделано под",
     "description": ""

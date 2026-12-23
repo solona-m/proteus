@@ -5783,6 +5783,10 @@
     "message": "No se añadieron tallas. El registro de Dalamud (/xllog) indica el motivo de cada talla.",
     "description": ""
   },
+  "SizeSet.NotReloaded": {
+    "message": "El mod ha cambiado, pero otro programa está usando su meta.json, así que no se ha pedido a Penumbra que lo recargue. Cierra ese programa y luego recarga el mod en Penumbra.",
+    "description": ""
+  },
   "SizeSet.MadeOn": {
     "message": "Hecho para",
     "description": ""

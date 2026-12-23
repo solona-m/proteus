@@ -144,7 +144,7 @@ public class HarnessJobsTests : IDisposable
         // [EDGE-qa-harness-21] The after-change is never abandoned: through a stall far past the dispatch timeout the
         // job stays running and holds the slot; on resume it reloads and its redraw is observed.
         f.AddMod();
-        f.Game.RunBody = (_, _, _) => { f.Dispatcher.Stall(); return 1; };
+        f.Game.RunBody = (_, runLog, _) => { runLog.Touch(); f.Dispatcher.Stall(); return 1; };
         var (_, started) = await f.Post("/actions/refit", RefitRue);
         string id = started.GetProperty("job").GetString()!;
         await Task.Delay(f.Jobs.Timings.FrameworkStart * 3);
@@ -468,8 +468,9 @@ public class HarnessJobsTests : IDisposable
     {
         // [EDGE-qa-harness-41]
         f.AddMod();
-        f.Game.RunBody = (request, _, _) =>
+        f.Game.RunBody = (request, runLog, _) =>
         {
+            runLog.Touch();
             File.WriteAllText(Path.Combine(request.ModRoot, "half.mdl"), "half");
             throw new InvalidOperationException("boom");
         };
@@ -485,10 +486,70 @@ public class HarnessJobsTests : IDisposable
     {
         // [EDGE-qa-harness-41] Cancelled mid-run: cancelled, and Penumbra still told.
         f.AddMod();
-        f.Game.RunBody = (_, _, ct) => { f.Jobs.CancelRunning(); ct.ThrowIfCancellationRequested(); return 0; };
+        f.Game.RunBody = (_, runLog, ct) => { runLog.Touch(); f.Jobs.CancelRunning(); ct.ThrowIfCancellationRequested(); return 0; };
         var job = await Refit();
         Assert.Equal("cancelled", job.GetProperty("state").GetString());
         Assert.Equal(1, f.Game.AfterChanges);
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-issue-sweep-e-1")]
+    public async Task NothingWritten_NotReloaded()
+    {
+        // [AC-issue-sweep-e-1] Every size was there already: Penumbra is left alone, and the job is done.
+        f.AddMod();
+        f.Game.RunBody = (_, _, _) => 0;
+        var job = await Refit();
+        Assert.Equal("done", job.GetProperty("state").GetString());
+        Assert.Equal(0, f.Game.AfterChanges);
+        Assert.Equal(JsonValueKind.Null, job.GetProperty("reloaded").ValueKind);
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-issue-sweep-e-2")]
+    public async Task HeldManifest_IsItsOwnError()
+    {
+        // [AC-issue-sweep-e-2] Not "nothing to make", and nothing backed up or written.
+        string mod = f.AddMod();
+        f.Game.OfferedThrows = new PenumbraModMeta.ManifestInUseException(Path.Combine(mod, "meta.json"), new IOException("held"));
+        var job = await Refit();
+        Assert.Equal("manifest-in-use", Error(job));
+        Assert.Empty(f.Backups.List("Outfit"));
+    }
+
+    [Theory]
+    [Trait("Plan", "EDGE-issue-sweep-e-20")]
+    [InlineData(false, "reload-skipped")]
+    [InlineData(true, "run-failed")]
+    public async Task HeldAtEnd_ReloadSkipped(bool throws, string code)
+    {
+        // [EDGE-issue-sweep-e-20] A size was written and meta.json is still held as the run ends: no reload. A run that
+        // failed keeps its own error, which says so too.
+        string meta = Path.Combine(f.AddMod(), "meta.json");
+        FileStream? held = null;
+        f.Game.RunBody = (_, runLog, _) =>
+        {
+            runLog.Touch();
+            held = new FileStream(meta, FileMode.Open, FileAccess.Read, FileShare.None);
+            return throws ? throw new InvalidOperationException("boom") : 1;
+        };
+        JsonElement job;
+        try
+        {
+            var (status, b) = await f.Post("/actions/refit", RefitRue);
+            Assert.Equal(202, status);
+            string id = b.GetProperty("job").GetString()!;
+            // Let go once the run has given up on it: the job then reads the mod to record its after-state.
+            for (int i = 0; i < 500 && (await f.Get($"/jobs/{id}")).Body.GetProperty("error").ValueKind == JsonValueKind.Null; i++)
+                await Task.Delay(20);
+            held?.Dispose();
+            job = await f.WaitJob(id);
+        }
+        finally { held?.Dispose(); }
+        Assert.Equal(code, Error(job));
+        Assert.Contains("meta.json", job.GetProperty("error").GetProperty("message").GetString());
+        Assert.Equal(0, f.Game.AfterChanges);
+        Assert.Equal(JsonValueKind.Null, job.GetProperty("reloaded").ValueKind);
     }
 
     [Fact]

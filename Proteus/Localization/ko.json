@@ -5783,6 +5783,10 @@
     "message": "사이즈를 추가하지 않았습니다. 각 사이즈의 이유는 Dalamud 로그(/xllog)에 있습니다.",
     "description": ""
   },
+  "SizeSet.NotReloaded": {
+    "message": "모드가 변경되었지만 다른 프로그램이 meta.json을 사용 중이어서 Penumbra에 모드를 다시 불러오도록 요청하지 않았습니다. 해당 프로그램을 닫은 뒤 Penumbra에서 모드를 다시 불러오세요.",
+    "description": ""
+  },
   "SizeSet.MadeOn": {
     "message": "원본 바디",
     "description": ""

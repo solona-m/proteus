@@ -60,6 +60,10 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
     private List<SizeSetRefit.Piece>? pieces;
     private string? piecesFor;
     private Task<(List<SizeSetRefit.Piece>, IReadOnlyList<SizeSetRefit.Piece>, SizeSetRefit.OfferBasis)>? readingPieces;
+    /// <summary>Why the open mod's pieces could not be read when another program holds its meta.json, and when that was
+    /// found: read again after <see cref="ScanRetryMs"/>. Null otherwise.</summary>
+    private string? piecesHeld;
+    private long piecesHeldAt;
     /// <summary>The open mod's shoes and gloves "Include shoes and gloves" leaves out; none while it is ticked.</summary>
     private IReadOnlyList<SizeSetRefit.Piece> endsLeftOut = [];
 
@@ -74,6 +78,8 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
     /// <summary>The mod being worked on, and what the worker last said it was doing.</summary>
     private string? runningFor;
     private volatile string progress = "";
+    /// <summary>Said by the run when it wrote files but Penumbra was not asked to reload the mod.</summary>
+    private volatile string? notReloaded;
 
     /// <summary>What the last run in this mod came to, shown until another mod is opened.</summary>
     private string? resultFor;
@@ -112,7 +118,8 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
         ReadPieces(modRoot, modDir);
         ImGui.TextWrapped(s.Intro);
         ImGui.Spacing();
-        if (listed == null || pieces == null) ImGui.TextDisabled(Strings.AutoRefit.FindingBodies);
+        if (piecesHeld != null) ImGui.TextWrapped(piecesHeld);
+        else if (listed == null || pieces == null) ImGui.TextDisabled(Strings.AutoRefit.FindingBodies);
         else if (pieces.Count == 0)
         {
             ImGui.TextDisabled(s.NoPieces);
@@ -294,6 +301,8 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
         if (readingPieces is { IsCompleted: true } done)
         {
             readingPieces = null;
+            piecesHeld = (done.Exception?.InnerException as PenumbraModMeta.ManifestInUseException)?.Message;
+            piecesHeldAt = Environment.TickCount64;
             if (done.IsCompletedSuccessfully) (pieces, endsLeftOut, basis) = done.Result;
             else
             {
@@ -302,7 +311,10 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
             }
             Reoffer();
         }
-        if (piecesFor == modDir || readingPieces != null) return;
+        bool again = piecesHeld != null && Environment.TickCount64 - piecesHeldAt > ScanRetryMs;
+        if ((piecesFor == modDir && !again) || readingPieces != null) return;
+        // The message stays up while the same mod is read again.
+        if (piecesFor != modDir) piecesHeld = null;
         piecesFor = modDir;
         (pieces, endsLeftOut, basis, offered) = (null, [], null, []);
         bool ends = config.SizeSetEnds;
@@ -348,11 +360,14 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
         runningFor = modDir;
         progress = Strings.AutoRefit.FindingBodies;
         resultFor = null;
+        notReloaded = null;
         // Penumbra is told from the worker as the run ends — stopped, failed or done. Not left to the panel: it is only
         // drawn while the Body size tool is open on a model, so a run that finished with the Studio closed or another tool
         // chosen left Penumbra on the old manifest, and one that threw after its first save never told it at all.
-        // Reloading a mod nothing was saved into is harmless. Posted and forgotten.
+        // Not told of a run that wrote nothing, nor while meta.json is held: a reload that cannot read it can lose the mod
+        // from Penumbra's list (#173). Posted and forgotten.
         running = SizeSetLaunch.Start(prepared, index, uvRemap, log, p => progress = p, () => afterChange(modDir),
+                                      why => notReloaded = why,
                                       a => _ = Plugin.Framework.RunOnFrameworkThread(() =>
                                       {
                                           try { a(); }
@@ -370,7 +385,8 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
         string dir = runningFor!;
         resultFor = dir;
         notes = [];
-        warnings = [];
+        // A run that finished has it among its own warnings.
+        warnings = notReloaded is { } why ? [why] : [];
         resultFailed = false;
 
         if (task.IsCanceled || task.Exception?.InnerException is OperationCanceledException)

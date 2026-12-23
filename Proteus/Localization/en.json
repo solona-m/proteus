@@ -5783,6 +5783,10 @@
     "message": "No sizes were added. The Dalamud log (/xllog) says why for each size.",
     "description": "Shown when done and nothing was added, with no reasons listed: the log has them."
   },
+  "SizeSet.NotReloaded": {
+    "message": "The mod was changed, but another program is using its meta.json, so Penumbra was not asked to reload the mod. Close that program, then reload the mod in Penumbra.",
+    "description": "Shown when sizes were written but Penumbra could not safely be told: another program holds the mod's meta.json. Keep meta.json as is."
+  },
   "SizeSet.MadeOn": {
     "message": "Made on",
     "description": "Label of the choice of the body mod the open mod was made on."

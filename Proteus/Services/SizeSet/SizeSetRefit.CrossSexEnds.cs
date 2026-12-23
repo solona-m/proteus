@@ -264,7 +264,7 @@ internal static partial class SizeSetRefit
         }
 
         var clock = Stopwatch.StartNew();
-        using var group = new SizeGroup(root, piece, groupName, save);
+        using var group = new SizeGroup(request, runLog, piece, groupName, save);
         int saved = 0;
         foreach (string key in mensKeys)
         {

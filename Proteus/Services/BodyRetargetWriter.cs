@@ -520,12 +520,20 @@ internal static class BodyRetargetWriter
     /// refit's own path. A path only the OLD source option gave stays carried: which option that was is not recorded.
     /// Files only: the option's metadata keeps what an earlier save of it wrote above the source's, as always.
     /// </param>
+    /// <param name="onFirstWrite">Called once, right after the first file (a material or a model) is written: from then on
+    /// the mod differs on disk, even when the save fails afterwards.</param>
     public static Outcome Save(string modRoot, string groupName, string gamePath, string bodyMod, string from,
                                IReadOnlyList<Refit> refits, string? fromOption = null,
                                IReadOnlyList<object>? manipulations = null, bool auto = false, bool fromGame = false,
-                               Provenance? provenance = null, bool sourceFilesWin = false)
+                               Provenance? provenance = null, bool sourceFilesWin = false, Action? onFirstWrite = null)
     {
         string names = string.Join(", ", refits.Select(r => r.Option));
+        void Wrote()
+        {
+            var first = onFirstWrite;
+            onFirstWrite = null;
+            first?.Invoke();
+        }
         lock (ModManifestLock.Gate)
         {
             try
@@ -639,12 +647,13 @@ internal static class BodyRetargetWriter
                     string folder = FolderOf(options, refit.Option) ?? Sanitise(refit.Option);
                     if (refit.Materials is { Count: > 0 })
                         (refit, materialFiles[refit.Option]) = WriteMaterials(modRoot, groupName, gamePath, refit,
-                                                                              folder, redirects, claimed, bodyMod);
+                                                                              folder, redirects, claimed, bodyMod, Wrote);
                     string rel = Free(claimed, folder, TailOf(gamePath));
                     claimed.Add(rel.Replace('\\', '/'));   // and two refits in one batch cannot collide either
                     string full = ModPath.Resolve(modRoot, rel.Replace('\\', '/'), within: Subfolder);
                     Directory.CreateDirectory(Path.GetDirectoryName(full)!);
                     PenumbraModMeta.AtomicWrite(full, refit.Model);
+                    Wrote();
                     written.Add((refit, rel));
                 }
 
@@ -1215,7 +1224,7 @@ internal static class BodyRetargetWriter
     /// <returns>The refit, its model renamed where a name was taken, and the game path of each file to its place.</returns>
     private static (Refit Refit, Dictionary<string, string> Files) WriteMaterials(
         string modRoot, string groupName, string gamePath, Refit refit, string folder,
-        IReadOnlyList<PenumbraModMeta.Redirect> redirects, HashSet<string> claimed, string bodyMod)
+        IReadOnlyList<PenumbraModMeta.Redirect> redirects, HashSet<string> claimed, string bodyMod, Action wrote)
     {
         var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var set = SetFolder.Match(gamePath.Replace('\\', '/'));
@@ -1278,6 +1287,7 @@ internal static class BodyRetargetWriter
             string full = ModPath.Resolve(modRoot, rel.Replace('\\', '/'), within: Subfolder);
             Directory.CreateDirectory(Path.GetDirectoryName(full)!);
             PenumbraModMeta.AtomicWrite(full, material.Bytes);
+            wrote();
             foreach (string v in variants) files[materials + v + "/" + name] = rel.Replace('\\', '/');
             published.Add(material with { Name = name });
             Plugin.Log?.Information("[Proteus] refit: smallclothes material {0} from {1} ({2}) sha256 {3} published at " +

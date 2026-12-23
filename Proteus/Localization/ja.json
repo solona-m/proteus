@@ -5783,6 +5783,10 @@
     "message": "サイズは追加されませんでした。各サイズの理由はDalamudのログ（/xllog）にあります。",
     "description": ""
   },
+  "SizeSet.NotReloaded": {
+    "message": "MODは変更されましたが、meta.jsonを別のプログラムが使用中のため、PenumbraにMODの再読み込みを依頼しませんでした。そのプログラムを閉じてから、PenumbraでMODを再読み込みしてください。",
+    "description": ""
+  },
   "SizeSet.MadeOn": {
     "message": "元のボディ",
     "description": ""

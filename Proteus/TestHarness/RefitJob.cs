@@ -19,7 +19,8 @@ internal sealed record SkippedBody(string Key, string Reason);
 /// done, nothing made, no backup.</item>
 /// <item>Framework, abandonable: prepare the request. A timeout fails the job (framework-timeout), nothing written.</item>
 /// <item>Worker: back the mod up, then run the size set.</item>
-/// <item>Framework, never abandoned: the after-change (reload, redraw, Studio refresh), which the job waits for.</item>
+/// <item>Framework, never abandoned: the after-change (reload, redraw, Studio refresh), which the job waits for; none when
+/// the run wrote nothing, or when meta.json was still held (reload-skipped).</item>
 /// <item>Worker: record the after-state, watch the redraw and auto refit, then release the slot.</item>
 /// </list>
 /// </summary>
@@ -51,6 +52,11 @@ internal static class RefitJob
         {
             offered = game.OfferedKeys(args.ModRoot, args.Mods, args.Keys);
             installed = game.InstalledKeys(args.Mods, args.Keys);
+        }
+        catch (PenumbraModMeta.ManifestInUseException e)
+        {
+            job.Fail(new JobError("manifest-in-use", e.Message));
+            return;
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -118,21 +124,27 @@ internal static class RefitJob
 
         SizeSetLaunch.Outcome? outcome = null;
         bool cancelled = false;
+        // Set by the run before it completes: files were written, but Penumbra was not asked to reload the mod (#173).
+        string? notReloaded = null;
+        string Also(string message) => notReloaded == null ? message : $"{message} {notReloaded}";
         try
         {
             outcome = await game.RunSizeSet(prepared, job.Progress,
                                             () => job.SetAfterChange(game.AfterModChange(args.ModDir)),
+                                            why => notReloaded = why,
                                             a => jobs.PostAfterChange(job, a), ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
             cancelled = true;
-            job.Fail(new JobError("cancelled", "the run was cancelled"));
+            job.Fail(new JobError("cancelled", Also("the run was cancelled.")));
         }
         catch (Exception e)
         {
-            job.Fail(new JobError("run-failed", $"{e.GetType().Name}: {e.Message}"));
+            job.Fail(new JobError("run-failed", Also($"{e.GetType().Name}: {e.Message}")));
         }
+        // The first error sticks, so a cancelled or failed run keeps its own.
+        if (notReloaded != null) job.Fail(new JobError("reload-skipped", notReloaded));
 
         await jobs.AwaitAfterChange(job).ConfigureAwait(false);
 

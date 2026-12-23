@@ -299,8 +299,8 @@ internal sealed class GameHarnessAdapter : IHarnessGame, IDisposable
                                  readGameFile, log, pubes: options.Pubes);
 
     public Task<SizeSetLaunch.Outcome> RunSizeSet(SizeSetLaunch.Prepared prepared, Action<string> progress, Action afterChange,
-                                                  Action<Action> postToFramework, CancellationToken ct)
-        => SizeSetLaunch.Start(prepared, autoRefit.Index, uvRemap, log, progress, afterChange, postToFramework, ct);
+                                                  Action<string> notReloaded, Action<Action> postToFramework, CancellationToken ct)
+        => SizeSetLaunch.Start(prepared, autoRefit.Index, uvRemap, log, progress, afterChange, notReloaded, postToFramework, ct);
 
     public AfterChangeResult AfterModChange(string modDir)
     {

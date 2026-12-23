@@ -335,7 +335,7 @@ internal static partial class SizeSetRefit
 
         // ── where the sizes go: the same bookkeeping as a chest or legs piece's ──
         bool yas = Yas();
-        using var group = new SizeGroup(root, piece);
+        using var group = new SizeGroup(request, runLog, piece);
         foreach (string key in request.Keys)
         {
             ct.ThrowIfCancellationRequested();
