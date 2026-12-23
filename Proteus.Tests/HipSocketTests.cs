@@ -19,7 +19,7 @@ public class HipSocketTests
     private const float Cell = 0.005f;
     private const float MidY = 0.9f;
     private const int Sheet = 256;
-    private const float Fine = 0.006f;      // the 12 mm hole at 0.07 mm
+    private const float Fine = 0.012f;      // the 12 mm hole at 0.14 mm, its rim's vertices 0.06 mm apart
 
     private static string Layer(int k) => $"/mt_c0201e0001_top_{(char)('a' + k)}.mtrl";
 
@@ -29,6 +29,10 @@ public class HipSocketTests
     // What the garment's coverage cuts away: the same size, off to the right, otherwise as fillable.
     private static bool Cut(int cx, int cy) => cx is 15 or 16 && cy is 9 or 10;
 
+    // Rows whose two seam copies are 0.2 micrometres apart, as real bodies' are, and either side of a half hundredth of a
+    // millimetre, where rounding would part them: two on the hole's rim, two on the closed seam above it.
+    private static bool Apart(int row) => row is 9 or 11 or 14 or 15;
+
     private static Vector2 UvAt(float x, float y, bool right)
     {
         float u = (right ? 0.52f : 0.02f) + 0.46f * (right ? x : x + 0.05f) / 0.05f;
@@ -36,7 +40,7 @@ public class HipSocketTests
     }
 
     /// <summary>Two halves meeting on a uv seam at x = 0, each half's normals tilted 15 degrees away from it.
-    /// <paramref name="fine"/>: the hole drawn in to under a tenth of a millimetre across, and the normals upright, so that
+    /// <paramref name="fine"/>: the hole drawn in to a tenth of a millimetre across, and the normals upright, so that
     /// only how finely its rim is told apart decides whether it is closed.</summary>
     private static byte[] Body(bool fine)
     {
@@ -62,6 +66,7 @@ public class HipSocketTests
                         x *= Fine;
                         y = MidY + (y - MidY) * Fine;
                     }
+                    if (!fine && gx == half && Apart(j)) x = right ? 5.1e-6f : 4.9e-6f;
                     pos.Add(new Vector3(x, y, 0.05f));
                     nor.Add(new Vector3(MathF.Sin(tilt), 0f, MathF.Cos(tilt)));
                     uv.Add(UvAt(x, y, right));
@@ -139,12 +144,25 @@ public class HipSocketTests
             Assert.Equal(1, Over(layer, dx, MidY + dy));
     }
 
-    /// <summary>Its rim's vertices are nearer each other than the two copies of a pushed seam vertex would be: on the skin a
-    /// seam's copies are at one place, so telling them from their neighbours needs no slack.</summary>
+    /// <summary>A seam whose copies are a hair apart is no hole: a patch over it would lie on skin the shell already
+    /// draws.</summary>
+    [Fact] // [EDGE-shell-distance-gap-14]
+    public void Only_the_hole_is_closed_not_a_seam_whose_copies_are_a_hair_apart()
+    {
+        var lines = Built.Value.Diag.Where(d => d.Contains("socket hole")).ToList();
+        Assert.Equal(5, lines.Count);
+        Assert.All(lines, l => Assert.Contains("closed 1 socket hole(s) on hip-owned skin with 6 triangle(s)", l));
+        for (int k = 0; k < 5; k++)
+            foreach (float dy in new[] { 0.0187f, 0.0213f, 0.0262f })
+                foreach (float dx in new[] { -0.0011f, 0.0011f })
+                    Assert.Equal(1, Over(k, dx, MidY + dy));
+    }
+
+    /// <summary>As Rue+'s in the fold: the weld that joins a seam's copies must not join the rim's own neighbours.</summary>
     [Theory] // [EDGE-shell-distance-gap-14]
     [InlineData(0)]
     [InlineData(4)]
-    public void A_socket_smaller_than_a_tenth_of_a_millimetre_is_closed(int layer)
+    public void A_socket_whose_rim_is_finer_than_a_tenth_of_a_millimetre_is_closed(int layer)
     {
         foreach (var (dx, dy) in new[] { (-0.0031f, 0.0017f), (0.0029f, -0.0013f), (0.0033f, 0.0021f), (-0.0027f, -0.0023f) })
             Assert.Equal(1, Over(layer, dx * Fine, MidY + dy * Fine, fine: true));

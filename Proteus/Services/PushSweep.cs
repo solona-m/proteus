@@ -35,7 +35,7 @@ public sealed class PushSweep
         "# push (1.00 = the shipped offset above the ankle; chat prints the millimetres). Delete this file to stop.\n" +
         "#\n" +
         "# The feet's first layer stays at its shipped 1.00 mm on purpose: the toe cap has its own height logic\n" +
-        "# and is the control. Layers stacked on it stand further apart than they ship, 0.5 mm rather than 0.2.\n" +
+        "# and is the control. Layers stacked on it stand closer together than they ship, 0.025 mm rather than 0.2.\n" +
         "0.00  2.50   # feet, ankles\n" +
         "0.12  4.00   # shins\n" +
         "0.45  3.00   # thighs\n" +
