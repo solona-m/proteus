@@ -8,17 +8,28 @@ namespace Proteus.Tests;
 public class IssueSweepEWiringTests
 {
     private static string ProteusDir([CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "..", "Proteus");
-    private static string Source(string relative) => File.ReadAllText(Path.Combine(ProteusDir(), relative)).Replace("\r\n", "\n");
+    internal static string Source(string relative) => File.ReadAllText(Path.Combine(ProteusDir(), relative)).Replace("\r\n", "\n");
+
+    /// <summary>One member of <paramref name="source"/>: from its signature to the closing brace at its own indent.</summary>
+    internal static string Member(string source, string signature)
+    {
+        int at = source.IndexOf(signature, System.StringComparison.Ordinal);
+        Assert.True(at >= 0, $"no {signature}");
+        string indent = source[(source.LastIndexOf('\n', at) + 1)..at];
+        int end = source.IndexOf("\n" + indent + "}", at, System.StringComparison.Ordinal);
+        Assert.True(end > at, $"no end of {signature}");
+        return source[at..end];
+    }
 
     [Fact]
     [Trait("Plan", "AC-issue-sweep-e-2")]
     public void Panel_SaysTheManifestIsInUse_AndReadsAgain()
     {
         string panel = Source("Gui/SizeSetPanel.cs");
-        string read = SourceText.Method(panel, "private void ReadPieces(");
+        string read = Member(panel, "private void ReadPieces(");
         Assert.Contains("done.Exception?.InnerException as PenumbraModMeta.ManifestInUseException", read);
         Assert.Contains("piecesHeld != null && Environment.TickCount64 - piecesHeldAt > ScanRetryMs", read);
-        Assert.Contains("if (piecesHeld != null) ImGui.TextWrapped(piecesHeld);", SourceText.Method(panel, "public void Draw("));
+        Assert.Contains("if (piecesHeld != null) ImGui.TextWrapped(piecesHeld);", Member(panel, "public void Draw("));
     }
 
     [Fact]
@@ -26,9 +37,9 @@ public class IssueSweepEWiringTests
     public void Panel_ShowsWhyTheModWasNotReloaded_OnEveryEnd()
     {
         string panel = Source("Gui/SizeSetPanel.cs");
-        Assert.Contains("why => notReloaded = why", SourceText.Method(panel, "private void Start("));
+        Assert.Contains("why => notReloaded = why", Member(panel, "private void Start("));
         // Set before the cancelled and failed branches return.
-        string consume = SourceText.Method(panel, "private void Consume(");
+        string consume = Member(panel, "private void Consume(");
         int set = consume.IndexOf("warnings = notReloaded is { } why ? [why] : [];", System.StringComparison.Ordinal);
         Assert.True(set >= 0 && set < consume.IndexOf("task.IsCanceled", System.StringComparison.Ordinal));
     }
@@ -46,7 +57,7 @@ public class IssueSweepEWiringTests
     {
         // [AC-issue-sweep-e-3] Every way a size set is started says where a remade size's brush backup goes.
         const string folder = "SizeSetLaunch.RetiredBrushFolder(Plugin.PluginInterface.ConfigDirectory.FullName, modRoot)";
-        Assert.Contains(folder, SourceText.Method(Source("Gui/SizeSetPanel.cs"), "private void Start("));
+        Assert.Contains(folder, Member(Source("Gui/SizeSetPanel.cs"), "private void Start("));
         Assert.Contains(folder, Source("TestHarness/GameHarnessAdapter.cs"));
         Assert.Contains("RetireBrushTo: inputs.ModRoot", Source("Services/SizeSet/SizeSetBatch.cs"));
         Assert.Contains("retireBrushTo: retireBrushTo", Source("Services/SizeSet/SizeSetRefit.cs"));
@@ -58,7 +69,7 @@ public class IssueSweepEWiringTests
     public void SaveBrush_ChecksStampBeforeApply()
     {
         // [AC-issue-sweep-e-14] [EDGE-issue-sweep-e-22]
-        string save = SourceText.Method(Source("Gui/PartsPanel.cs"), "private void SaveBrush(");
+        string save = Member(Source("Gui/PartsPanel.cs"), "private void SaveBrush(");
         Assert.True(At(save, "if (OpenFileReplaced(root, rel))") < At(save, "MeshVolumeService.Apply("));
     }
 
@@ -69,16 +80,54 @@ public class IssueSweepEWiringTests
     {
         // [AC-issue-sweep-e-14] [EDGE-issue-sweep-e-23]
         string panel = Source("Gui/PartsPanel.cs");
-        string refresh = SourceText.Method(panel, "private void RefreshModels(");
+        string refresh = Member(panel, "private void RefreshModels(");
         Assert.Contains("OpenFileReplaced(root, models[modelIndex].File)", refresh);
         Assert.Contains("DropStaleSizeBases(root);", refresh);
         // Reopened from the draw loop, never mid-stroke; and a reopen asked for by the old model's flush is not the new one's.
-        Assert.Contains("if (reopenModelPending && !Editing)", SourceText.Method(panel, "private void DrawCore("));
+        Assert.Contains("if (reopenModelPending && !Editing)", Member(panel, "private void DrawCore("));
         foreach (var method in new[] { "private void ResetForNewModel(", "private void SelectMod(" })
         {
-            string body = SourceText.Method(panel, method);
+            string body = Member(panel, method);
             Assert.True(At(body, "FlushPending();") < At(body, "reopenModelPending = false;"));
         }
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-issue-sweep-e-11")]
+    public void Pick_StampsModFilesOnly()
+        // [AC-issue-sweep-e-11]
+        => Assert.Contains("gameGear ? null : () => PickStamp.Of(file), Environment.TickCount64", Source("Gui/LiveBrush.cs"));
+
+    [Fact]
+    [Trait("Plan", "AC-issue-sweep-e-10")]
+    public void DrawnCheck_AsksAboutPreviewsBeforeAnyVerdict()
+    {
+        // [AC-issue-sweep-e-10]
+        string check = Member(Source("Services/CompositorService.PostRedraw.cs"), "private async Task CheckShellDrawnAsync(");
+        int gate = At(check, "if (HeldByPreview(");
+        Assert.True(At(check, "ClearUndrawnKeys(expected);") < gate);   // a confirming read has returned by then
+        foreach (string verdict in new[] { "EndAfterOwnRedraw(", "CarrierRecheck(", "DecideUndrawn(", "if (reloadWithheld)" })
+            Assert.True(gate < At(check, verdict), verdict);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-issue-sweep-e-16")]
+    [Trait("Plan", "EDGE-issue-sweep-e-25")]
+    public void PreviewEnd_RechecksCurrentProbe()
+    {
+        // [EDGE-issue-sweep-e-16] [EDGE-issue-sweep-e-25]
+        string post = Source("Services/CompositorService.PostRedraw.cs");
+        string ended = Member(post, "internal void NotePreviewEnded(");
+        Assert.Contains("lock (_previewEndGate)", ended);
+        Assert.Contains("if (redrawAsked) (kept, _keptShellCheck) = (_keptShellCheck, null);", ended);
+        Assert.Contains("lock (_previewEndGate)", Member(post, "private bool HeldByPreview("));
+        // The scheduled check stands down when a newer build replaced the shell.
+        Assert.Contains("ReferenceEquals(_shellDrawnCheck, expected)", Member(post, "private void ScheduleShellRecheck("));
+
+        string end = Member(Source("Services/LiveBrushPreview.cs"), "public void End(");
+        int note = At(end, "if (allDown) compositor.NotePreviewEnded(redraw);");
+        Assert.True(At(end, "if (generation != mark) return;") < note);
+        Assert.True(At(end, "compositor.RedrawForChangedModel(") < note);
     }
 
     [Fact]
@@ -87,12 +136,12 @@ public class IssueSweepEWiringTests
     public void SettingEchoes_SeededByTheComposite_RecheckedAfterTheWindow()
     {
         // [AC-issue-sweep-e-6] [EDGE-issue-sweep-e-27] Seeded after the cancel check, before the gate can skip the composite.
-        string discover = SourceText.Method(Source("Services/CompositorService.CompositeRun.cs"), "private bool Discover(");
+        string discover = Member(Source("Services/CompositorService.CompositeRun.cs"), "private bool Discover(");
         int seed = At(discover, "_settingEchoes.Seed(settingsRead);");
         Assert.True(At(discover, "if (ct.IsCancellationRequested) return false;") < seed);
         Assert.True(seed < At(discover, "compositor.LastDiscovered = allEntries;"));
 
-        string changed = SourceText.Method(Source("Services/CompositorService.Events.cs"), "private void OnModSettingChanged(");
+        string changed = Member(Source("Services/CompositorService.Events.cs"), "private void OnModSettingChanged(");
         int window = At(changed, "msSince < SettingEchoWindowMs");
         int recheck = At(changed, "_settingRechecks.Schedule(collId, modDir, own);");
         Assert.True(window < recheck && recheck < changed.IndexOf("return;", window, System.StringComparison.Ordinal));
@@ -105,7 +154,7 @@ public class IssueSweepEWiringTests
     {
         // [AC-issue-sweep-e-14] The waiting edit is saved before a size set reads the models; failing that, no run.
         Assert.Contains("sizeSet.Draw(root, dir, () => applySizesTask == null && FlushPending(),", Source("Gui/PartsPanel.cs"));
-        Assert.Contains("&& beforeRun()) Start(", SourceText.Method(Source("Gui/SizeSetPanel.cs"), "public void Draw("));
+        Assert.Contains("&& beforeRun()) Start(", Member(Source("Gui/SizeSetPanel.cs"), "public void Draw("));
     }
 
     [Fact]
@@ -113,7 +162,7 @@ public class IssueSweepEWiringTests
     public void ApplyToOtherSizes_DropsStaleBases_StopsWhenReplaced()
     {
         // [EDGE-issue-sweep-e-23]
-        string apply = SourceText.Method(Source("Gui/PartsPanel.cs"), "private void ApplyToOtherSizes(");
+        string apply = Member(Source("Gui/PartsPanel.cs"), "private void ApplyToOtherSizes(");
         Assert.Contains("sizeSet.RunningOn(modDir)", apply);
         int flush = At(apply, "FlushPending();"), drop = At(apply, "DropStaleSizeBases(root);");
         Assert.True(flush < At(apply, "if (reopenModelPending) return;"));

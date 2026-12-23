@@ -417,6 +417,85 @@ public class PickHiddenPartsTests
         Assert.True(cache.KnownEmpty(key));
     }
 
+    // ── #210: a file saved under the same name is picked by its new shape ─────────────────────────────────────
+
+    /// <summary>A model file that can be replaced, counting how often it is looked at and read.</summary>
+    private sealed class SavedFile(byte[] bytes)
+    {
+        private readonly LiveBrush.PickMeshCache cache = new();
+        public byte[]? Bytes = bytes;
+        public LiveBrush.PickStamp? Stamp = new(1, DateTime.UnixEpoch);
+        public int Stats, Reads;
+        public Action? OnRead;
+
+        public void Save(byte[]? now)
+        {
+            Bytes = now;
+            Stamp = now == null ? null : new(now.Length, (Stamp?.WriteUtc ?? DateTime.UnixEpoch).AddSeconds(1));
+        }
+
+        public int? Triangles(long now, params string[] hidden)
+        {
+            var set = Set(hidden);
+            return cache.Get(LiveBrush.PickMeshCache.Key("hair.mdl", [], set),
+                () => { Reads++; var b = Bytes; OnRead?.Invoke(); return b; },
+                (b, h) => ModelSkinReader.Read(b, null, null, h), set,
+                () => { Stats++; return Stamp; }, now)?.Mesh.TriangleCount;
+        }
+    }
+
+    private static byte[] Subs(params uint[] masks)
+        => SyntheticModel.Build([Side], new SyntheticModel.Mesh("/mt_c0201h0181_hir_a.mtrl",
+            masks.Select((m, i) => new SyntheticModel.Sub(m, OffsetX: i * 5f)).ToArray()));
+
+    [Fact, Trait("Plan", "AC-issue-sweep-e-11")]
+    public void ChangedStamp_ReReads()
+    {
+        // [AC-issue-sweep-e-11]
+        var file = new SavedFile(Subs(0));
+        int before = file.Triangles(0)!.Value;
+        file.Save(Subs(0, 0));
+        Assert.Equal(before, file.Triangles(500));
+        Assert.Equal(before * 2, file.Triangles(1000));
+        // Gone: nothing to pick, and picked again once it is back.
+        file.Save(null);
+        Assert.Null(file.Triangles(2000));
+        file.Save(Subs(0));
+        Assert.Equal(before, file.Triangles(2001));
+    }
+
+    [Fact, Trait("Plan", "EDGE-issue-sweep-e-17")]
+    public void SameStamp_NoReRead_OneStatPerSecond()
+    {
+        // [EDGE-issue-sweep-e-17]
+        var file = new SavedFile(Subs(0));
+        for (long now = 0; now < 3000; now += 16) Assert.NotNull(file.Triangles(now));
+        Assert.Equal(1, file.Reads);
+        Assert.InRange(file.Stats, 2, 3);
+    }
+
+    [Fact, Trait("Plan", "EDGE-issue-sweep-e-32")]
+    public void EmptyEntry_ReReadOnNewStamp()
+    {
+        // [EDGE-issue-sweep-e-32] The hidden switch emptied the model; the saved one has a part it leaves.
+        var file = new SavedFile(Subs(0b1));
+        Assert.Null(file.Triangles(0, Side));
+        Assert.Null(file.Triangles(16, Side));
+        Assert.Equal(1, file.Reads);
+        file.Save(Subs(0b1, 0));
+        Assert.NotNull(file.Triangles(1000, Side));
+    }
+
+    [Fact, Trait("Plan", "EDGE-issue-sweep-e-32")]
+    public void StampReadBeforeBytes()
+    {
+        // [EDGE-issue-sweep-e-32] Replaced while being read: the old bytes are not kept as the new file's.
+        var file = new SavedFile(Subs(0));
+        file.OnRead = () => { file.OnRead = null; file.Save(Subs(0, 0)); };
+        int old = file.Triangles(0)!.Value;
+        Assert.Equal(old * 2, file.Triangles(1000));
+    }
+
     [Fact, Trait("Plan", "EDGE-pick-hidden-parts-6")]
     public void Missing_bytes_are_not_cached()
     {

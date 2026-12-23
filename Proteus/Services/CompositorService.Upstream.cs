@@ -314,6 +314,28 @@ public partial class CompositorService
     {
         var disk = penumbra.ResolvePlayer(gamePath);
 
+        // The Studio's preview stands in for the mod's own file (#186): the file behind it is the upstream, and a preview is
+        // never remembered as one. Asked before "ours": a shared preview lies in our own folder.
+        if (disk != null && LiveBrushPreview.IsPreviewFile(disk))
+        {
+            var memo = _upstreamByGamePath.TryGetValue(gamePath, out var m) ? m : null;
+            var last = _lastBaseUpstreams is { } l && l.TryGetValue(gamePath, out var lb) ? lb : null;
+            var behind = BehindPreview(memo, last, f => File.Exists(f) && !IsOwnOutput(f) && !LiveBrushPreview.IsPreviewFile(f));
+            if (behind == null)
+            {
+                log.Debug("[Proteus] {0} is drawn from the Studio's preview and the file behind it is not known — reading "
+                        + "the preview", gamePath);
+                return disk;
+            }
+            if (!string.Equals(behind, memo, StringComparison.OrdinalIgnoreCase))
+            {
+                // From an earlier composite, so not trusted for good: primed again once the preview is gone.
+                _upstreamByGamePath[gamePath] = behind;
+                _upstreamUnsettled[gamePath] = 0;
+            }
+            return behind;
+        }
+
         if (disk != null && !IsOwnOutput(disk))
         {
             // A settled value wins over a live one for the rest of the composite: the prime's reload leaves the collection
@@ -359,6 +381,23 @@ public partial class CompositorService
         }
         return null;
     }
+
+    /// <summary>The real file behind a preview: what this session remembers for the path, else what the last composite read;
+    /// null when neither is usable.</summary>
+    internal static string? BehindPreview(string? memo, string? lastComposite, Func<string, bool> usable)
+        => memo != null && usable(memo) ? memo
+         : lastComposite != null && usable(lastComposite) ? lastComposite
+         : null;
+
+    /// <summary>What one read of a path tells <see cref="SettleUpstreams"/>.</summary>
+    internal enum SettleRead { Masked, Preview, Upstream }
+
+    /// <summary>A preview first: a shared one lies in our own folder, but no wait would ever unmask it (#186).</summary>
+    internal static SettleRead ReadForSettle(string? disk, Func<string, bool> isOwn, Func<string, bool> isPreview)
+        => disk == null ? SettleRead.Masked
+         : isPreview(disk) ? SettleRead.Preview
+         : isOwn(disk) ? SettleRead.Masked
+         : SettleRead.Upstream;
 
     /// <summary>
     /// How long the prime may wait for Penumbra's resolution to settle (the winner stops moving) before giving up on a path.
@@ -574,8 +613,18 @@ public partial class CompositorService
                 var p = pending[i];
                 var d = penumbra.ResolvePlayer(p);
 
+                var read = ReadForSettle(d, IsOwnOutput, LiveBrushPreview.IsPreviewFile);
+
+                // The Studio put a preview there: missed at once, for a later composite, never waited on.
+                if (read == SettleRead.Preview)
+                {
+                    previous.Remove(p);
+                    pending.RemoveAt(i);
+                    continue;
+                }
+
                 // Still masked or no answer: break the streak, so reads from before and after the narrow cannot pair.
-                if (d == null || IsOwnOutput(d))
+                if (d == null || read == SettleRead.Masked)
                 {
                     previous.Remove(p);
 
@@ -674,7 +723,8 @@ public partial class CompositorService
             // memo came from a mid-rebuild read.
             var needPrime = live is { } lv
                 ? baseKeys.Where(p => lv.Files.ContainsKey(p)
-                                   && (!_upstreamByGamePath.ContainsKey(p) || _upstreamUnsettled.ContainsKey(p)))
+                                   && (!_upstreamByGamePath.ContainsKey(p) || _upstreamUnsettled.ContainsKey(p))
+                                   && !ShowsPreview(p))   // nothing to learn until it ends (#186)
                           .ToList()
                 : [];
 
