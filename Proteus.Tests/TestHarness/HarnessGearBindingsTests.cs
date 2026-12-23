@@ -732,7 +732,10 @@ public class HarnessGearBindingsTests : IDisposable
         Assert.False(rig.R.Engine.HasSnapshot);
 
         int writes = rig.R.Port.Writes.Count;
-        rig.PlayerWears("Legs", 1003);   // after the session, the piece comes off
+        var legs = new GearKey("Legs", 1003);
+        Assert.True(rig.Tick.IsWorn(legs));
+        rig.PlayerWears("Legs", 2003);   // after the session, the piece comes off
+        Assert.False(rig.Tick.IsWorn(legs));
         Assert.Equal(writes, rig.R.Port.Writes.Count);
         Assert.True(GearHarnessRig.Same(o, rig.M));
     }
