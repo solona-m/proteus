@@ -3195,6 +3195,10 @@
     "message": "\u4fdd\u5b58\u3057\u307e\u3057\u305f\u3002",
     "description": "Status line after the Studio brush saves its change into the mod."
   },
+  "Parts.Brush.EditDropped": {
+    "message": "ブラシの変更が保存待ちの間にこのモデルが置き換えられたため、その変更は破棄されました。スタジオには新しいモデルが表示されています。",
+    "description": ""
+  },
   "Parts.Brush.Spares.Fmt": {
     "message": "このモデルの体型スライダーに属する {0} 点を一緒に動かせませんでした。そのスライダーを有効にすると、一部で貫通が戻ることがあります。",
     "description": ""
@@ -5302,6 +5306,14 @@
   "Parts.Retarget.Save.Failed.Fmt": {
     "message": "保存できませんでした：{0}",
     "description": "Body size status line. {0} is the error message."
+  },
+  "Parts.Retarget.Save.BrushBlocked.Fmt": {
+    "message": "「{0}」はブラシと{1}の両方で変更されています。先に{1}を元に戻してから、作り直してください。",
+    "description": ""
+  },
+  "Parts.Retarget.Save.BrushNotRetired.Fmt": {
+    "message": "「{0}」を作り直しましたが、ブラシが保存した古いモデルのバックアップを移動できませんでした（{1}）。このMODでブラシの変更を元に戻すと、古いモデルに戻ってしまいます。",
+    "description": ""
   },
   "Parts.Retarget.Save.NoMaterialSet.Fmt": {
     "message": "{0} は新しい体の下着を描いていますが、その素材は装備またはアクセサリーのモデルの横にしか保存できません。",

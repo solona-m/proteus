@@ -296,6 +296,7 @@ internal sealed class GameHarnessAdapter : IHarnessGame, IDisposable
     public SizeSetLaunch.Prepared PrepareSizeSet(string modRoot, IReadOnlyList<string> keys, RefitOptions options, ModList mods)
         => SizeSetLaunch.Prepare(mods.Mods, mods.ModsRoot, penumbra.ResolvePlayerPaths, modRoot, keys, options.Yas,
                                  options.Remake, options.Ends, options.Piercings, options.KeepHiddenSkin, null,
+                                 SizeSetLaunch.RetiredBrushFolder(Plugin.PluginInterface.ConfigDirectory.FullName, modRoot),
                                  readGameFile, log, pubes: options.Pubes);
 
     public Task<SizeSetLaunch.Outcome> RunSizeSet(SizeSetLaunch.Prepared prepared, Action<string> progress, Action afterChange,

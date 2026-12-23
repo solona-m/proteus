@@ -79,7 +79,7 @@ internal static partial class SizeSetRefit
                                    bool Ends = true, Func<string, BodySizeCatalog?>? GameBody = null,
                                    bool Piercings = false, AcrossInputs? Across = null, string? MadeOn = null,
                                    bool KeepHiddenSkin = false, bool Pubes = false, string? MadeOnSize = null,
-                                   bool Accessories = false, string? LegsFrom = null)
+                                   bool Accessories = false, string? LegsFrom = null, string? RetireBrushTo = null)
     {
         /// <summary>
         /// Whether a mod is one the size table resolves a body to (<see cref="SupportedBodies.Recognised"/>, women's and
@@ -1211,6 +1211,7 @@ internal static partial class SizeSetRefit
     private sealed class SizeGroup : IDisposable
     {
         private readonly string root;
+        private readonly string? retireBrushTo;
         private readonly RunLog runLog;
         private readonly Piece piece;
         private readonly string gamePath;
@@ -1232,6 +1233,7 @@ internal static partial class SizeSetRefit
         internal SizeGroup(Request request, RunLog runLog, Piece piece, string? name = null, string? gamePath = null)
         {
             root = request.ModRoot;
+            retireBrushTo = request.RetireBrushTo;
             this.runLog = runLog;
             this.piece = piece;
             this.gamePath = gamePath ?? piece.GamePath;
@@ -1284,12 +1286,14 @@ internal static partial class SizeSetRefit
             var outcome = BodyRetargetWriter.Save(root, Name, gamePath, targetDir, from, refits,
                                                   piece.Group != null ? sourceOption : null, manipulations,
                                                   fromGame: RefitCore.IsGameGear(root, piece.GamePath),
-                                                  sourceFilesWin: sourceFilesWin, onFirstWrite: runLog.Touch);
+                                                  sourceFilesWin: sourceFilesWin, onFirstWrite: runLog.Touch,
+                                                  retireBrushTo: retireBrushTo);
             if (!outcome.Ok)
             {
                 notes.Add(string.Format(Strings.SizeSet.SaveFailedFmt, piece.Label, outcome.Message));
                 return false;
             }
+            if (outcome.Warning is { } warning) runLog.Warnings.Add($"{piece.Label}: {warning}");
             Saved += refits.Count;
             existing.UnionWith(refits.Select(r => r.Option));
             ours.UnionWith(refits.Select(r => r.Option));

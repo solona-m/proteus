@@ -3195,6 +3195,10 @@
     "message": "\u0421\u043e\u0445\u0440\u0430\u043d\u0435\u043d\u043e.",
     "description": "Status line after the Studio brush saves its change into the mod."
   },
+  "Parts.Brush.EditDropped": {
+    "message": "Эта модель была заменена, пока изменение кистью ожидало сохранения, поэтому оно отброшено. Теперь в студии показана новая модель.",
+    "description": ""
+  },
   "Parts.Brush.Spares.Fmt": {
     "message": "{0} точек, принадлежащих ползункам тела этой модели, не удалось сдвинуть вместе с ней — если включить такой ползунок, местами проникновение может вернуться.",
     "description": ""
@@ -5302,6 +5306,14 @@
   "Parts.Retarget.Save.Failed.Fmt": {
     "message": "Не удалось сохранить: {0}",
     "description": "Body size status line. {0} is the error message."
+  },
+  "Parts.Retarget.Save.BrushBlocked.Fmt": {
+    "message": "«{0}»: внесены изменения кистью и через {1}. Сначала отмените {1}, затем создайте размер заново.",
+    "description": ""
+  },
+  "Parts.Retarget.Save.BrushNotRetired.Fmt": {
+    "message": "«{0}»: размер создан заново, но резервную копию старой модели, сделанную кистью, не удалось переместить ({1}). Отмена изменений кистью в этом моде вернёт старую модель.",
+    "description": ""
   },
   "Parts.Retarget.Save.NoMaterialSet.Fmt": {
     "message": "{0} рисует бельё нового тела, а его материал можно сохранить только рядом с моделью снаряжения или аксессуара.",

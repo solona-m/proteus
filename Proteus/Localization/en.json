@@ -3195,6 +3195,10 @@
     "message": "Saved.",
     "description": "Status line after the Studio brush saves its change into the mod."
   },
+  "Parts.Brush.EditDropped": {
+    "message": "This model was replaced while a brush change was waiting to be saved, so the change was dropped. The Studio now shows the new model.",
+    "description": "Status line in the Studio when the open model's file was replaced (a size made again, or another program) before the brush's autosave."
+  },
   "Parts.Brush.Spares.Fmt": {
     "message": "{0} points belonging to this model's body sliders could not be moved with it, so turning one of those sliders on may bring the clipping back in places.",
     "description": "Shown after a save that could not carry every body-slider point. {0} is a count."
@@ -5302,6 +5306,14 @@
   "Parts.Retarget.Save.Failed.Fmt": {
     "message": "Could not save: {0}",
     "description": "Body size status line. {0} is the error message."
+  },
+  "Parts.Retarget.Save.BrushBlocked.Fmt": {
+    "message": "\"{0}\" was changed by the brush and by {1}. Undo {1} first, then make it again.",
+    "description": "Why a size was not made again. {0} is the size's option name, {1} another Proteus feature that changed the same model (part switches, hat fitting, matcaps...)."
+  },
+  "Parts.Retarget.Save.BrushNotRetired.Fmt": {
+    "message": "\"{0}\" was made again, but the brush's backup of the old model could not be moved away ({1}). Undoing the brush changes in this mod would bring the old model back.",
+    "description": "Warning after a size was made again. {0} is the size's option name(s), {1} a short technical code."
   },
   "Parts.Retarget.Save.NoMaterialSet.Fmt": {
     "message": "{0} draws the new body's underwear, whose material can only be saved beside an equipment or accessory model.",

@@ -24,18 +24,26 @@ internal static class SizeSetLaunch
     internal sealed record Outcome(SizeSetRefit.Result Result, SizeSetRefit.RunLog RunLog, double Seconds);
 
     /// <summary>
+    /// Where the brush's backups of a mod's remade models go: in the plugin's config folder, never in the mod, where a
+    /// backup is never inert. Kept, not cleaned up: they are the only copy of what the brush was used on.
+    /// </summary>
+    internal static string RetiredBrushFolder(string configDir, string modRoot)
+        => System.IO.Path.Combine(configDir, "retired-brush", System.IO.Path.GetFileName(modRoot.TrimEnd('\\', '/')));
+
+    /// <summary>
     /// The request for a run. Framework thread: the game's own bodies are read here (a read that failed on the worker
     /// would leave the automatic refit without the game's body too), and the collection's skeletons are asked for once.
     /// </summary>
     /// <param name="mods">Penumbra's mod list (folder → name), asked for by the caller.</param>
     /// <param name="modsRoot">Penumbra's mod folder.</param>
     /// <param name="resolvePlayerPaths">Penumbra's resolve for the player's collection (IPC); null answers mean none.</param>
+    /// <param name="retireBrushTo">Where a remade size's brush backup is kept: <see cref="RetiredBrushFolder"/>.</param>
     /// <param name="pubes">Bring each new body's pubes in with its skin: <see cref="Configuration.SizeSetPubes"/>.</param>
     internal static Prepared Prepare(IReadOnlyDictionary<string, string> mods, string modsRoot,
                                      Func<IReadOnlyList<string>, IReadOnlyDictionary<string, string?>?> resolvePlayerPaths,
                                      string modRoot, IReadOnlyList<string> keys, bool yas, bool remake, bool ends,
                                      bool piercings, bool keepHiddenSkin, string? madeOn,
-                                     Func<string, byte[]?> readGameFile, IPluginLog log, bool pubes = false)
+                                     string retireBrushTo, Func<string, byte[]?> readGameFile, IPluginLog log, bool pubes = false)
     {
         var gameBodies = SizeSetRefit.GameBodies(keys, readGameFile, ends);
         // A women's mod's men's versions are made for the men's skeleton the player's collection gives (IVCS when
@@ -51,7 +59,7 @@ internal static class SizeSetLaunch
         }
         var request = new SizeSetRefit.Request(modRoot, keys, yas, remake, [], readGameFile, ends,
                                                race => gameBodies.GetValueOrDefault(race), piercings, across, madeOn,
-                                               KeepHiddenSkin: keepHiddenSkin, Pubes: pubes);
+                                               KeepHiddenSkin: keepHiddenSkin, Pubes: pubes, RetireBrushTo: retireBrushTo);
         return new Prepared(request, mods, modsRoot);
     }
 

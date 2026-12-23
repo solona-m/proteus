@@ -91,7 +91,9 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
     /// <param name="modRoot">The open mod's folder.</param>
     /// <param name="modDir">Its folder name, as Penumbra knows it.</param>
     /// <param name="afterChange">The mod's files changed: reload it in Penumbra and redraw. Framework thread.</param>
-    public void Draw(string modRoot, string modDir, Action<string> afterChange)
+    /// <param name="beforeRun">Asked as a run is started: the Studio saves its waiting brush edit first. False, and the run
+    /// does not start.</param>
+    public void Draw(string modRoot, string modDir, Func<bool> beforeRun, Action<string> afterChange)
     {
         var s = Strings.SizeSet;
         Consume();
@@ -221,7 +223,7 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
 
         using (ImRaii.Disabled(keys.Count == 0))
         {
-            if (ImGui.Button(s.Run, new System.Numerics.Vector2(-1, 0))) Start(modRoot, modDir, keys, afterChange);
+            if (ImGui.Button(s.Run, new System.Numerics.Vector2(-1, 0)) && beforeRun()) Start(modRoot, modDir, keys, afterChange);
         }
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
             ImGui.SetTooltip(keys.Count == 0 ? s.PickBody : s.RunTip);
@@ -345,7 +347,11 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
         });
     }
 
-    /// <param name="afterChange">Told on the framework thread once the run ends, however it ends — see below.</param>
+    /// <summary>Whether a run is writing into this mod now. One that ended but is not taken up yet does not count.</summary>
+    internal bool RunningOn(string? modDir) => modDir != null && running is { IsCompleted: false } && runningFor == modDir;
+
+    /// <param name="afterChange">Told on the framework thread once the run ends, however it ends, if it wrote anything —
+    /// see below.</param>
     private void Start(string modRoot, string modDir, List<string> keys, Action<string> afterChange)
     {
         // Penumbra's mod list is IPC: asked here, on the framework thread, and handed to the worker.
@@ -354,6 +360,7 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
         var prepared = SizeSetLaunch.Prepare(mods, modsRoot, penumbra.ResolvePlayerPaths, modRoot, keys, config.SizeSetYas,
                                              remake, config.SizeSetEnds, config.SizeSetPiercings,
                                              config.SizeSetKeepHiddenSkin, madeOn.Dir,
+                                             SizeSetLaunch.RetiredBrushFolder(Plugin.PluginInterface.ConfigDirectory.FullName, modRoot),
                                              readGameFile, log, pubes: config.SizeSetPubes);
         cancel = new CancellationTokenSource();
         var ct = cancel.Token;

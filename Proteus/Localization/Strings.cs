@@ -3693,6 +3693,10 @@ public sealed class PartsStrings
 
     public readonly string BrushSaved = ProteusLoc.Localize("Parts.Brush.Saved", "Saved.");
 
+    /// <summary>The open model was replaced on disk (a size made again) with a brush edit not saved yet.</summary>
+    public readonly string BrushEditDropped = ProteusLoc.Localize("Parts.Brush.EditDropped",
+        "This model was replaced while a brush change was waiting to be saved, so the change was dropped. The Studio now shows the new model.");
+
     /// <summary>{0} is a count of shape values that could not be carried.</summary>
     public readonly string BrushSparesFmt = ProteusLoc.Localize("Parts.Brush.Spares.Fmt",
         "{0} points belonging to this model's body sliders could not be moved with it, so turning one of "

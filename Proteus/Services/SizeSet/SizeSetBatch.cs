@@ -343,7 +343,9 @@ internal static class SizeSetBatch
         return new SizeSetRefit.Request(inputs.ModRoot, keys, Yas: true, Remake: inputs.Remake, bodies, inputs.ReadGameFile,
                                         inputs.Ends, race => gameBodies.GetValueOrDefault(race), Piercings: false, across,
                                         inputs.MadeOn, MadeOnSize: inputs.MadeOn != null ? inputs.MadeOnSize : null,
-                                        Accessories: inputs.Accessories, LegsFrom: inputs.LegsFrom);
+                                        Accessories: inputs.Accessories, LegsFrom: inputs.LegsFrom,
+                                        // Beside the work copy, which is outside Penumbra's mod folder.
+                                        RetireBrushTo: inputs.ModRoot.TrimEnd('\\', '/') + ".retired-brush");
     }
 
     /// <summary>

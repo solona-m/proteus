@@ -31,7 +31,7 @@ public class SizeSetLaunchTests
                                                   bool yas = true, bool remake = false, bool ends = false, bool piercings = false,
                                                   string? madeOn = null, bool keepHiddenSkin = false, bool pubes = false)
         => SizeSetLaunch.Prepare(NoMods, @"C:\mods", resolve ?? (_ => null), @"C:\mods\Outfit", keys, yas, remake, ends,
-                                 piercings, keepHiddenSkin, madeOn, _ => null, Log, pubes);
+                                 piercings, keepHiddenSkin, madeOn, @"C:\config\retired-brush\Outfit", _ => null, Log, pubes);
 
     [Fact]
     [Trait("Plan", "AC-refit-keep-pubes-3")]

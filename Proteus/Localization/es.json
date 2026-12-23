@@ -3195,6 +3195,10 @@
     "message": "Guardado.",
     "description": "Status line after the Studio brush saves its change into the mod."
   },
+  "Parts.Brush.EditDropped": {
+    "message": "Este modelo se reemplazó mientras un cambio del pincel esperaba a guardarse, así que el cambio se ha descartado. El Estudio muestra ahora el modelo nuevo.",
+    "description": ""
+  },
   "Parts.Brush.Spares.Fmt": {
     "message": "{0} puntos que pertenecen a los deslizadores de cuerpo de este modelo no pudieron moverse con él, así que activar uno de ellos puede devolver el problema en algunos sitios.",
     "description": ""
@@ -5302,6 +5306,14 @@
   "Parts.Retarget.Save.Failed.Fmt": {
     "message": "No se pudo guardar: {0}",
     "description": "Body size status line. {0} is the error message."
+  },
+  "Parts.Retarget.Save.BrushBlocked.Fmt": {
+    "message": "\"{0}\" se cambió con el pincel y con {1}. Deshaz primero {1} y luego vuelve a crearla.",
+    "description": ""
+  },
+  "Parts.Retarget.Save.BrushNotRetired.Fmt": {
+    "message": "\"{0}\" se ha vuelto a crear, pero no se pudo apartar la copia de seguridad del pincel del modelo antiguo ({1}). Deshacer los cambios del pincel en este mod recuperaría el modelo antiguo.",
+    "description": ""
   },
   "Parts.Retarget.Save.NoMaterialSet.Fmt": {
     "message": "{0} dibuja la ropa interior del nuevo cuerpo, cuyo material solo puede guardarse junto a un modelo de equipo o de accesorio.",

@@ -3195,6 +3195,10 @@
     "message": "Gespeichert.",
     "description": "Status line after the Studio brush saves its change into the mod."
   },
+  "Parts.Brush.EditDropped": {
+    "message": "Dieses Modell wurde ersetzt, während eine Pinseländerung noch nicht gespeichert war. Die Änderung wurde deshalb verworfen. Das Studio zeigt jetzt das neue Modell.",
+    "description": ""
+  },
   "Parts.Brush.Spares.Fmt": {
     "message": "{0} Punkte, die zu den Körper-Reglern dieses Modells gehören, ließen sich nicht mitbewegen — wird einer dieser Regler aktiviert, kann das Durchdringen stellenweise zurückkommen.",
     "description": ""
@@ -5302,6 +5306,14 @@
   "Parts.Retarget.Save.Failed.Fmt": {
     "message": "Speichern fehlgeschlagen: {0}",
     "description": "Body size status line. {0} is the error message."
+  },
+  "Parts.Retarget.Save.BrushBlocked.Fmt": {
+    "message": "„{0}“ wurde mit dem Pinsel und durch {1} geändert. Mache zuerst {1} rückgängig und erstelle die Größe dann neu.",
+    "description": ""
+  },
+  "Parts.Retarget.Save.BrushNotRetired.Fmt": {
+    "message": "„{0}“ wurde neu erstellt, aber die Pinsel-Sicherung des alten Modells konnte nicht verschoben werden ({1}). Wenn du die Pinseländerungen in diesem Mod rückgängig machst, kommt das alte Modell zurück.",
+    "description": ""
   },
   "Parts.Retarget.Save.NoMaterialSet.Fmt": {
     "message": "{0} zeigt die Unterwäsche des neuen Körpers, deren Material nur neben einem Ausrüstungs- oder Accessoire-Modell gespeichert werden kann.",

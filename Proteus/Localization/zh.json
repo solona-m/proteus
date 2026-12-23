@@ -3195,6 +3195,10 @@
     "message": "\u5df2\u4fdd\u5b58\u3002",
     "description": "Status line after the Studio brush saves its change into the mod."
   },
+  "Parts.Brush.EditDropped": {
+    "message": "画笔更改等待保存时，此模型已被替换，因此该更改已被放弃。工作室现在显示新模型。",
+    "description": ""
+  },
   "Parts.Brush.Spares.Fmt": {
     "message": "有 {0} 个属于这个模型身材滑块的顶点无法随之移动，因此开启该滑块时，部分位置的穿模可能会重现。",
     "description": ""
@@ -5302,6 +5306,14 @@
   "Parts.Retarget.Save.Failed.Fmt": {
     "message": "无法保存：{0}",
     "description": "Body size status line. {0} is the error message."
+  },
+  "Parts.Retarget.Save.BrushBlocked.Fmt": {
+    "message": "“{0}”已被画笔和{1}更改。请先撤销{1}，然后重新制作。",
+    "description": ""
+  },
+  "Parts.Retarget.Save.BrushNotRetired.Fmt": {
+    "message": "“{0}”已重新制作，但无法移走画笔保留的旧模型备份（{1}）。在此模组中撤销画笔更改会恢复旧模型。",
+    "description": ""
   },
   "Parts.Retarget.Save.NoMaterialSet.Fmt": {
     "message": "{0} 绘制了新身体的内衣，其材质只能保存在装备或饰品模型旁边。",

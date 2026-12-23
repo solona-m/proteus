@@ -503,6 +503,17 @@ public sealed partial class PartsPanel
             RefreshModels();
             frame.Mark("refresh models");
         }
+        // The open model was replaced on disk (a size made again): read it again, once no stroke is under way.
+        if (reopenModelPending && !Editing)
+        {
+            reopenModelPending = false;
+            if (modelIndex >= 0 && ModRoot() is { } replacedIn)
+            {
+                EndLivePreview(refreshGame: true);
+                ReopenKeepingStaged(replacedIn, null, reload: false);
+            }
+            frame.Mark("reopen model");
+        }
 
         // Switches deleted in Penumbra: the open mod is checked when opened, on Refresh, and once Penumbra's edits settle.
         if (edits.TakeDue(modDir, Environment.TickCount64)) reconcilePending = true;
@@ -1431,6 +1442,7 @@ public sealed partial class PartsPanel
     {
         FinishMove();
         FlushPending();   // before modDir changes, which the save needs to find the file
+        reopenModelPending = false;
         EndLivePreview(refreshGame: true);
         brushChangedAt = -1;
         lastSave = null;
@@ -1491,6 +1503,40 @@ public sealed partial class PartsPanel
         if (string.Equals(dir, modDir, StringComparison.OrdinalIgnoreCase)) refreshModelsPending = true;
     }
 
+    /// <summary>The open model was replaced on disk: <see cref="Draw"/> reads it again at the top of a coming frame.</summary>
+    private bool reopenModelPending;
+
+    /// <summary>Whether the open model's file is no longer the one opened or last saved here. Never true of an imported
+    /// piece, whose file is only re-read on Refresh.</summary>
+    private bool OpenFileReplaced(string root, string rel)
+        => ShouldReopen(false, TargetIsContent, false, lastSave, RecordSave(root, rel));
+
+    /// <summary>
+    /// The open model was replaced: an edit still waiting belongs to the old one, and saving it would write the old model
+    /// back over the new (#182), so it is dropped, and said. Only noted for a reopen: this can run inside
+    /// <see cref="SelectModel"/>.
+    /// </summary>
+    private void DropReplacedEdit(string rel)
+    {
+        reopenModelPending = true;
+        if (brushChangedAt < 0) return;
+        brushChangedAt = -1;
+        status = Strings.Parts.BrushEditDropped;
+        statusIsError = true;
+        log.Warning("[Proteus] brush: {0} was replaced on disk; the unsaved edit was dropped", rel);
+    }
+
+    /// <summary>Forget the other sizes' bytes from before the brush where the brush no longer has an edit on record: the
+    /// file was made again since, and applying from the old bytes would undo that.</summary>
+    private void DropStaleSizeBases(string root)
+    {
+        // A running apply adds a size here before the record names it.
+        if (applySizesTask != null || sizeBases.IsEmpty) return;
+        var brushed = MeshVolumeService.ReadRecord(root)?.Files.ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
+        foreach (var rel in sizeBases.Keys)
+            if (!brushed.Contains(rel)) sizeBases.TryRemove(rel, out _);
+    }
+
     /// <summary>A model Body size asked to open; <see cref="Draw"/> opens it at the top of the next frame.</summary>
     private int? openModelPending;
 
@@ -1524,7 +1570,7 @@ public sealed partial class PartsPanel
     /// <summary>
     /// Re-read the open mod's model list after something added or removed a model — a saved or undone body refit —
     /// keeping the open model open. Unlike <see cref="SelectMod"/>, nothing else is reset: the model, its brush state
-    /// and its locks all stay, because the model itself did not change.
+    /// and its locks all stay — unless the model itself was replaced, when it is read again (#182).
     /// </summary>
     private void RefreshModels()
     {
@@ -1543,6 +1589,9 @@ public sealed partial class PartsPanel
                                     && string.Equals(m.GamePath, was.GamePath, StringComparison.OrdinalIgnoreCase)
                                     && m.Source == was.Source)
             : -1;
+        if (modelIndex >= 0 && OpenFileReplaced(root, models[modelIndex].File)) DropReplacedEdit(models[modelIndex].File);
+        brushSaved = MeshVolumeService.PatchedCount(root);
+        DropStaleSizeBases(root);
         if (modelIndex < 0 && open != null)
         {
             // Everything tied to the model that went, as opening another model would drop it.
@@ -1763,6 +1812,7 @@ public sealed partial class PartsPanel
         // A pending edit belongs to the model being replaced, so the waiting flag is dropped even if its save fails.
         FinishMove();
         FlushPending();
+        reopenModelPending = false;
         EndLivePreview(refreshGame: true);
         brushChangedAt = -1;
         lastSave = null;
@@ -3514,7 +3564,7 @@ public sealed partial class PartsPanel
             if (OtherSizes().Count > 0)
             {
                 bool applying = applySizesTask != null;
-                using (ImRaii.Disabled(!vol.Dirty || applying))
+                using (ImRaii.Disabled(!vol.Dirty || applying || sizeSet.RunningOn(modDir)))
                     if (ImGui.Button(ps.BrushApplySizes, FullWidth())) ApplyToOtherSizes();
                 ProteusStyle.ReasonTooltip(ps.BrushApplySizesTip);
                 if (applying) ImGui.TextDisabled(ps.BrushApplySizesRunning);
@@ -3572,6 +3622,13 @@ public sealed partial class PartsPanel
         {
             brushChangedAt = -1;
             lastSave = LivePreviewPolicy.RecordAfterSave(LivePreviewPolicy.SaveOutcome.NothingWritten, lastSave, () => null);
+            return;
+        }
+
+        // Made again, or changed by another program, since it was opened: the edit is of a model that is gone.
+        if (OpenFileReplaced(root, rel))
+        {
+            DropReplacedEdit(rel);
             return;
         }
 
@@ -3747,9 +3804,18 @@ public sealed partial class PartsPanel
     /// </summary>
     private void ApplyToOtherSizes()
     {
-        if (applySizesTask != null) return;
+        // Nor while a size set is making the very files this would write.
+        if (applySizesTask != null || sizeSet.RunningOn(modDir)) return;
         if (volume == null || parts == null || modDir == null || ModRoot() is not { } root) return;
         FlushPending();   // the open model is saved first, so every size in the mod agrees
+        // The open model was made again: the edit on screen is of the old one, and has no business on the other sizes.
+        if (reopenModelPending) return;
+        if (modelIndex >= 0 && OpenFileReplaced(root, models[modelIndex].File))
+        {
+            DropReplacedEdit(models[modelIndex].File);
+            return;
+        }
+        DropStaleSizeBases(root);
 
         var worn = WornFiles()
             .Where(w => string.Equals(w.Mod, modDir, StringComparison.OrdinalIgnoreCase))
@@ -3933,7 +3999,8 @@ public sealed partial class PartsPanel
             DrawBeforeSaved: root == null || dir == null ? null : () =>
             {
                 ImGui.Separator();
-                sizeSet.Draw(root, dir, changed =>
+                // A waiting brush edit goes in before the run reads the models; the run may then make them again.
+                sizeSet.Draw(root, dir, () => applySizesTask == null && FlushPending(), changed =>
                 {
                     compositor.ExpectOwnModEdit(changed, "the Studio");
                     penumbra.ReloadModDirectory(changed);

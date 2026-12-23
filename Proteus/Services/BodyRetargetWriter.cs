@@ -211,8 +211,9 @@ internal static class BodyRetargetWriter
     /// the group, or kept though another option sets it differently; the same lines it writes to the log, for reading
     /// a report. Never shown to the user and never localized; the tests are its only reader today. Null for none.
     /// </param>
+    /// <param name="Warning">Saved, but something about it needs the user: localized, to be shown. Null for none.</param>
     internal readonly record struct Outcome(bool Ok, string Group, string Option, string Message,
-                                            IReadOnlyList<string>? Notes = null);
+                                            IReadOnlyList<string>? Notes = null, string? Warning = null);
 
     /// <summary>
     /// Another group of this mod already replaces <paramref name="gamePath"/>, so the retarget group has to outrank it
@@ -522,17 +523,47 @@ internal static class BodyRetargetWriter
     /// </param>
     /// <param name="onFirstWrite">Called once, right after the first file (a material or a model) is written: from then on
     /// the mod differs on disk, even when the save fails afterwards.</param>
+    /// <param name="retireBrushTo">
+    /// Where the brush's backups go, outside the mod, when this save replaces files the brush edited: its record of them is
+    /// retired with them (<see cref="MeshVolumeService.Retire"/>), so the brush's Undo can never put the old model back
+    /// over the new one (#182). A save that would replace a brushed file another feature backed up too is refused before
+    /// anything is written: that feature's Undo would do the same. Null leaves the brush alone, as it always was.
+    /// </param>
     public static Outcome Save(string modRoot, string groupName, string gamePath, string bodyMod, string from,
                                IReadOnlyList<Refit> refits, string? fromOption = null,
                                IReadOnlyList<object>? manipulations = null, bool auto = false, bool fromGame = false,
-                               Provenance? provenance = null, bool sourceFilesWin = false, Action? onFirstWrite = null)
+                               Provenance? provenance = null, bool sourceFilesWin = false, Action? onFirstWrite = null,
+                               string? retireBrushTo = null)
     {
         string names = string.Join(", ", refits.Select(r => r.Option));
-        void Wrote()
+        // The files this save replaced or deleted, so a batch that fails halfway retires only those.
+        var replaced = new List<string>();
+        void Wrote(string rel)
         {
+            replaced.Add(rel);
             var first = onFirstWrite;
             onFirstWrite = null;
             first?.Invoke();
+        }
+        // The brush's entries for what was replaced, once the save is over, however it went.
+        Outcome Retired(Outcome outcome)
+        {
+            if (retireBrushTo == null) return outcome;
+            var brushed = replaced.Where(rel => MeshVolumeService.IsPatched(modRoot, rel)).ToList();
+            if (brushed.Count == 0) return outcome;
+            var retired = MeshVolumeService.Retire(modRoot, brushed, retireBrushTo);
+            if (retired.Done)
+            {
+                Plugin.Log?.Information("[Proteus] refit: {0} replaced; the brush's backups of them moved to {1}",
+                                        string.Join(", ", brushed), retireBrushTo);
+                return outcome;
+            }
+            Plugin.Log?.Warning("[Proteus] refit: the brush's record of {0} could not be retired ({1})",
+                                string.Join(", ", brushed), retired.Code);
+            string warning = string.Format(ProteusLoc.Localize("Parts.Retarget.Save.BrushNotRetired.Fmt",
+                "\"{0}\" was made again, but the brush's backup of the old model could not be moved away ({1}). " +
+                "Undoing the brush changes in this mod would bring the old model back."), names, retired.Code);
+            return outcome.Ok ? outcome with { Warning = warning } : outcome with { Message = $"{outcome.Message} {warning}" };
         }
         lock (ModManifestLock.Gate)
         {
@@ -629,7 +660,10 @@ internal static class BodyRetargetWriter
                     var published = Published(modRoot);
                     foreach (string rel in stale)
                         if (Deletable(rel, published))
+                        {
                             DeleteQuietly(modRoot, rel);
+                            replaced.Add(rel);
+                        }
                 }
                 // Every place this save writes, checked before the first write: the option's folder (its manifest is the
                 // author's to write) and the game path must name a place inside Body Retarget/ (ModPath). The throw is
@@ -639,6 +673,30 @@ internal static class BodyRetargetWriter
                 {
                     string f = FolderOf(options, r.Option) ?? Sanitise(r.Option);
                     if (!ModPath.IsSafeRel(f) || f.IndexOfAny(['/', '\\']) >= 0) throw new UnsafeModPathException(f);
+                }
+                // A brushed file about to be replaced must be one the brush can let go of, or nothing is written.
+                if (retireBrushTo != null)
+                {
+                    var planned = new HashSet<string>(claimed, StringComparer.OrdinalIgnoreCase);
+                    foreach (var r in refits)
+                    {
+                        string model = Free(planned, FolderOf(options, r.Option) ?? Sanitise(r.Option), TailOf(gamePath));
+                        planned.Add(model.Replace('\\', '/'));
+                        // With the materials an earlier save published for it, which this one replaces or drops.
+                        var had = options.FirstOrDefault(o => string.Equals(o.Name, r.Option, StringComparison.OrdinalIgnoreCase));
+                        var brushed = (had.Files ?? new Dictionary<string, string>())
+                            .Where(f => IsPublishedMaterial(gamePath, f.Key, f.Value)).Select(f => f.Value).Prepend(model)
+                            .Where(rel => MeshVolumeService.IsPatched(modRoot, rel)).ToList();
+                        if (brushed.Count == 0) continue;
+                        var can = MeshVolumeService.Retire(modRoot, brushed, retireBrushTo, check: true);
+                        if (can.Done) continue;
+                        const string blocked = "blocked:";
+                        return new Outcome(false, groupName, names, can.Code.StartsWith(blocked, StringComparison.Ordinal)
+                            ? string.Format(ProteusLoc.Localize("Parts.Retarget.Save.BrushBlocked.Fmt",
+                                  "\"{0}\" was changed by the brush and by {1}. Undo {1} first, then make it again."),
+                                  r.Option, ModelBackupOrder.NameOf(can.Code[blocked.Length..]))
+                            : string.Format(ProteusLoc.Localize("Parts.Retarget.Save.Failed.Fmt", "Could not save: {0}"), can.Code));
+                    }
                 }
                 foreach (var refit0 in refits)
                 {
@@ -653,7 +711,7 @@ internal static class BodyRetargetWriter
                     string full = ModPath.Resolve(modRoot, rel.Replace('\\', '/'), within: Subfolder);
                     Directory.CreateDirectory(Path.GetDirectoryName(full)!);
                     PenumbraModMeta.AtomicWrite(full, refit.Model);
-                    Wrote();
+                    Wrote(rel);
                     written.Add((refit, rel));
                 }
 
@@ -771,13 +829,13 @@ internal static class BodyRetargetWriter
                                     fromGame, refit.Layers);
                         if (auto) RecordCarried(modRoot, groupName, refit.Option, fromOption, FilesFor(refit, rel));
                     }
-                    return new Outcome(true, groupName, names, refits.Count == 1
+                    return Retired(new Outcome(true, groupName, names, refits.Count == 1
                         ? string.Format(ProteusLoc.Localize("Parts.Retarget.Save.AddedOneToAuthor.Fmt",
                               "Saved as \"{0}\" in the \"{1}\" group. Choose it there in Penumbra to wear it."),
                               refits[0].Option, groupName)
                         : string.Format(ProteusLoc.Localize("Parts.Retarget.Save.AddedManyToAuthor.Fmt",
                               "Saved {0} sizes in the \"{1}\" group. Choose it there in Penumbra to wear it."),
-                              refits.Count, groupName), Noted());
+                              refits.Count, groupName), Noted()));
                 }
 
                 // Rebuilt from what is there, so saving more sizes grows the group instead of replacing it, and
@@ -817,7 +875,7 @@ internal static class BodyRetargetWriter
                     if (auto) RecordCarried(modRoot, groupName, refit.Option, fromOption, FilesFor(refit, rel));
                 }
 
-                return new Outcome(true, groupName, names, refits.Count == 1
+                return Retired(new Outcome(true, groupName, names, refits.Count == 1
                     ? string.Format(ProteusLoc.Localize("Parts.Retarget.Save.AddedOne.Fmt",
                           "Saved as \"{0}\" in the \"{1}\" group. Penumbra only picks a default for a mod it is " +
                           "adding for the first time, so choose the option there to see it."),
@@ -825,7 +883,7 @@ internal static class BodyRetargetWriter
                     : string.Format(ProteusLoc.Localize("Parts.Retarget.Save.AddedMany.Fmt",
                           "Saved {0} sizes in the \"{1}\" group. Penumbra only picks a default for a mod it is " +
                           "adding for the first time, so choose the option there to see it."),
-                          refits.Count, groupName), Noted());
+                          refits.Count, groupName), Noted()));
             }
             catch (PenumbraModMeta.LegacyFolderException)
             {
@@ -835,8 +893,8 @@ internal static class BodyRetargetWriter
             }
             catch (Exception e)
             {
-                return new Outcome(false, groupName, names, string.Format(
-                    ProteusLoc.Localize("Parts.Retarget.Save.Failed.Fmt", "Could not save: {0}"), e.Message));
+                return Retired(new Outcome(false, groupName, names, string.Format(
+                    ProteusLoc.Localize("Parts.Retarget.Save.Failed.Fmt", "Could not save: {0}"), e.Message)));
             }
         }
     }
@@ -1224,7 +1282,7 @@ internal static class BodyRetargetWriter
     /// <returns>The refit, its model renamed where a name was taken, and the game path of each file to its place.</returns>
     private static (Refit Refit, Dictionary<string, string> Files) WriteMaterials(
         string modRoot, string groupName, string gamePath, Refit refit, string folder,
-        IReadOnlyList<PenumbraModMeta.Redirect> redirects, HashSet<string> claimed, string bodyMod, Action wrote)
+        IReadOnlyList<PenumbraModMeta.Redirect> redirects, HashSet<string> claimed, string bodyMod, Action<string> wrote)
     {
         var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var set = SetFolder.Match(gamePath.Replace('\\', '/'));
@@ -1287,7 +1345,7 @@ internal static class BodyRetargetWriter
             string full = ModPath.Resolve(modRoot, rel.Replace('\\', '/'), within: Subfolder);
             Directory.CreateDirectory(Path.GetDirectoryName(full)!);
             PenumbraModMeta.AtomicWrite(full, material.Bytes);
-            wrote();
+            wrote(rel);
             foreach (string v in variants) files[materials + v + "/" + name] = rel.Replace('\\', '/');
             published.Add(material with { Name = name });
             Plugin.Log?.Information("[Proteus] refit: smallclothes material {0} from {1} ({2}) sha256 {3} published at " +

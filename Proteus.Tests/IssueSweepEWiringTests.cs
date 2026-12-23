@@ -32,4 +32,64 @@ public class IssueSweepEWiringTests
         int set = consume.IndexOf("warnings = notReloaded is { } why ? [why] : [];", System.StringComparison.Ordinal);
         Assert.True(set >= 0 && set < consume.IndexOf("task.IsCanceled", System.StringComparison.Ordinal));
     }
+
+    private static int At(string code, string text)
+    {
+        int at = code.IndexOf(text, System.StringComparison.Ordinal);
+        Assert.True(at >= 0, $"not found: {text}");
+        return at;
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-issue-sweep-e-3")]
+    public void RetireFolder_Panel_Harness_Batch()
+    {
+        // [AC-issue-sweep-e-3] Every way a size set is started says where a remade size's brush backup goes.
+        const string folder = "SizeSetLaunch.RetiredBrushFolder(Plugin.PluginInterface.ConfigDirectory.FullName, modRoot)";
+        Assert.Contains(folder, SourceText.Method(Source("Gui/SizeSetPanel.cs"), "private void Start("));
+        Assert.Contains(folder, Source("TestHarness/GameHarnessAdapter.cs"));
+        Assert.Contains("RetireBrushTo: inputs.ModRoot", Source("Services/SizeSet/SizeSetBatch.cs"));
+        Assert.Contains("retireBrushTo: retireBrushTo", Source("Services/SizeSet/SizeSetRefit.cs"));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-issue-sweep-e-14")]
+    [Trait("Plan", "EDGE-issue-sweep-e-22")]
+    public void SaveBrush_ChecksStampBeforeApply()
+    {
+        // [AC-issue-sweep-e-14] [EDGE-issue-sweep-e-22]
+        string save = SourceText.Method(Source("Gui/PartsPanel.cs"), "private void SaveBrush(");
+        Assert.True(At(save, "if (OpenFileReplaced(root, rel))") < At(save, "MeshVolumeService.Apply("));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-issue-sweep-e-14")]
+    [Trait("Plan", "EDGE-issue-sweep-e-23")]
+    public void RefreshModels_DropsStaleSizeBases()
+    {
+        // [AC-issue-sweep-e-14] [EDGE-issue-sweep-e-23]
+        string panel = Source("Gui/PartsPanel.cs");
+        string refresh = SourceText.Method(panel, "private void RefreshModels(");
+        Assert.Contains("OpenFileReplaced(root, models[modelIndex].File)", refresh);
+        Assert.Contains("DropStaleSizeBases(root);", refresh);
+        // Reopened from the draw loop, never mid-stroke; and a reopen asked for by the old model's flush is not the new one's.
+        Assert.Contains("if (reopenModelPending && !Editing)", SourceText.Method(panel, "private void DrawCore("));
+        foreach (var method in new[] { "private void ResetForNewModel(", "private void SelectMod(" })
+        {
+            string body = SourceText.Method(panel, method);
+            Assert.True(At(body, "FlushPending();") < At(body, "reopenModelPending = false;"));
+        }
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-issue-sweep-e-23")]
+    public void ApplyToOtherSizes_DropsStaleBases_StopsWhenReplaced()
+    {
+        // [EDGE-issue-sweep-e-23]
+        string apply = SourceText.Method(Source("Gui/PartsPanel.cs"), "private void ApplyToOtherSizes(");
+        Assert.Contains("sizeSet.RunningOn(modDir)", apply);
+        int flush = At(apply, "FlushPending();"), drop = At(apply, "DropStaleSizeBases(root);");
+        Assert.True(flush < At(apply, "if (reopenModelPending) return;"));
+        Assert.True(At(apply, "OpenFileReplaced(root,") < drop && drop < At(apply, "var bases = sizeBases;"));
+    }
 }

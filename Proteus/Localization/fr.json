@@ -3195,6 +3195,10 @@
     "message": "Enregistr\u00e9.",
     "description": "Status line after the Studio brush saves its change into the mod."
   },
+  "Parts.Brush.EditDropped": {
+    "message": "Ce modèle a été remplacé alors qu'une modification au pinceau attendait d'être enregistrée ; elle a donc été abandonnée. Le Studio affiche maintenant le nouveau modèle.",
+    "description": ""
+  },
   "Parts.Brush.Spares.Fmt": {
     "message": "{0} points appartenant aux curseurs de corps de ce modèle n'ont pas pu être déplacés avec lui ; activer l'un de ces curseurs peut donc faire revenir le problème par endroits.",
     "description": ""
@@ -5302,6 +5306,14 @@
   "Parts.Retarget.Save.Failed.Fmt": {
     "message": "Impossible d'enregistrer : {0}",
     "description": "Body size status line. {0} is the error message."
+  },
+  "Parts.Retarget.Save.BrushBlocked.Fmt": {
+    "message": "« {0} » a été modifié au pinceau et par {1}. Annulez d'abord {1}, puis recréez cette taille.",
+    "description": ""
+  },
+  "Parts.Retarget.Save.BrushNotRetired.Fmt": {
+    "message": "« {0} » a été recréé, mais la sauvegarde de l'ancien modèle faite par le pinceau n'a pas pu être déplacée ({1}). Annuler les modifications au pinceau de ce mod ramènerait l'ancien modèle.",
+    "description": ""
   },
   "Parts.Retarget.Save.NoMaterialSet.Fmt": {
     "message": "{0} dessine les sous-vêtements du nouveau corps, dont le matériau ne peut être enregistré qu'à côté d'un modèle d'équipement ou d'accessoire.",
