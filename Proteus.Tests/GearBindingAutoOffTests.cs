@@ -348,6 +348,7 @@ public class GearBindingAutoOffTests
         var t = BoundWhileWorn();
         var before = t.R.M();
         BindNow(t, New(Shorts, false));
+        Assert.Empty(t.R.Port.Writes);
         Assert.True(ModSettingState.Equivalent(before, t.R.M()));
         TakeOff(t, Shorts);
         Assert.True(ModSettingState.Equivalent(before, t.R.M()));
@@ -370,6 +371,28 @@ public class GearBindingAutoOffTests
         Assert.Equal(!switchOffOthers, t.R.M().Enabled);
         TakeOff(t, Shorts);
         Assert.True(ModSettingState.Equivalent(updated, t.R.M()));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Plan", "EDGE-gear-auto-off-5")]
+    [Trait("Plan", "EDGE-gear-auto-off-20")]
+    [Trait("Plan", "AC-gear-auto-off-6")]
+    public void Untick_after_another_pieces_update_keeps_this_pieces_settings(bool switchOffOthers)
+    {
+        var t = BoundWhileWorn();
+        t.R.Bind(Boots, Lace("c", 7));
+        Wear(t, Boots);
+        t.R.PlayerSets("M", s => s.Priority = 42);
+        BindNow(t, New(Boots, false, Lace("c", 42)));    // Update on the boots
+        TakeOff(t, Boots);
+        var shorts = t.R.M();
+        Assert.Equal((5, "b"), (shorts.Priority, Opt(shorts, "G1").Single()));
+        BindNow(t, New(Shorts, switchOffOthers));        // untick
+        Assert.Equal(!switchOffOthers, t.R.M().Enabled);
+        TakeOff(t, Shorts);
+        Assert.True(ModSettingState.Equivalent(shorts, t.R.M()));
     }
 
     // ── What is recorded ───────────────────────────────────────────────────────

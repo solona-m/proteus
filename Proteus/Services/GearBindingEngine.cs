@@ -431,11 +431,7 @@ public sealed class GearBindingEngine
             if (!SameFull(e.Written, live))
                 log.Debug("[Proteus] gear-binding: {0} had been changed since {1} wrote it; {2} writes over it",
                     mod, Describe(e.Owner), Describe(app.Key));
-            ledger[mod] = e with
-            {
-                Owner = app.Key, Written = value, WrittenGroups = groups, Kind = kind,
-                TurnsOff = GearBindingPlanner.KeepsTurnsOff(e, app.Key, kind),
-            };
+            ledger[mod] = GearBindingPlanner.MoveTo(e, app.Key, kind, live) with { Written = value, WrittenGroups = groups };
         }
         else
         {
@@ -536,17 +532,13 @@ public sealed class GearBindingEngine
     // ── Departures ──────────────────────────────────────────────────────────────
 
     /// <summary>Give an entry to another worn claimant with no write: it keeps the mod's value until it comes off.</summary>
-    private void Reown(string mod, LedgerEntry e, GearApplication succ)
+    private void Reown(string mod, LedgerEntry e, GearApplication succ, ModSettingState live)
     {
         var newKind = succ.Claims[mod];
         var groups = e.Kind == ClaimKind.Implicit && newKind == ClaimKind.Explicit
             ? new HashSet<string>(e.Written.Options.Keys, StringComparer.OrdinalIgnoreCase)
             : e.WrittenGroups;
-        ledger[mod] = e with
-        {
-            Owner = succ.Key, Kind = newKind, WrittenGroups = groups,
-            TurnsOff = GearBindingPlanner.KeepsTurnsOff(e, succ.Key, newKind),
-        };
+        ledger[mod] = GearBindingPlanner.MoveTo(e, succ.Key, newKind, live) with { WrittenGroups = groups };
         succ.OverridesOnly = false;
     }
 
@@ -601,7 +593,7 @@ public sealed class GearBindingEngine
                     }
                     else if (r.Kind == WriteOutcomeKind.Refused)
                     {
-                        Reown(mod, e, succ);
+                        Reown(mod, e, succ, live);
                         mu.Decision.Steps.Add(new GearStep(mod, succ.Key, "hand-over-refused"));
                         log.Warning("[Proteus] gear-binding: {0} could not be handed to {1} ({2}); it keeps {3}'s value until {1} comes off",
                             mod, Describe(succ.Key), r.Reason ?? "?", Describe(e.Owner));
@@ -615,10 +607,15 @@ public sealed class GearBindingEngine
                 }
 
                 case ReleaseKind.KeepForSuccessor:
-                    Reown(mod, e, step.Successor!);
+                    Reown(mod, e, step.Successor!, live);
                     mu.Decision.Steps.Add(new GearStep(mod, step.Successor!.Key, "kept-change"));
                     log.Information("[Proteus] gear-binding: {0} stays as you set it and now goes with {1}", mod,
                         Describe(step.Successor!.Key));
+                    break;
+
+                case ReleaseKind.LeaveOn:
+                    ledger.Remove(mod);
+                    mu.Decision.Steps.Add(new GearStep(mod, e.Owner, "left-on"));
                     break;
 
                 case ReleaseKind.TurnOff:
@@ -897,8 +894,6 @@ public sealed class GearBindingEngine
                 ledger[mod] = e with
                 {
                     Written = live, WrittenGroups = CapturedGroups(newBinding, mod, live), Kind = ClaimKind.Explicit,
-                    // Nothing older is known, so what is saved now is what unticking the mod must leave.
-                    Original = e.TurnsOff ? live : e.Original,
                 };
             }
             // Still claimed implicitly by an implicit entry: unchanged. Explicit entry now implicit: an orphan.

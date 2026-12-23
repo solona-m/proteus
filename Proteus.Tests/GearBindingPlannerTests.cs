@@ -288,7 +288,7 @@ public class GearBindingPlannerTests
         Assert.Same(succ, hand.Successor);
         var unknown = e with { Original = w, TurnsOff = true };
         Assert.Equal(ReleaseKind.TurnOff, Kind(unknown, w, null));
-        Assert.Equal(ReleaseKind.WriteOriginal, Kind(unknown, w, null, left: false));   // unticked while worn
+        Assert.Equal(ReleaseKind.LeaveOn, Kind(unknown, w, null, left: false));   // unticked while worn
         Assert.Equal(ReleaseKind.HandTo, Kind(unknown, w, succ));
         var off = w with { Enabled = false };
         Assert.Equal(ReleaseKind.TurnOff, Kind(unknown with { Kind = ClaimKind.Implicit, Written = off }, off, null, left: false));

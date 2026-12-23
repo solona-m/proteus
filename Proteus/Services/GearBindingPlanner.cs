@@ -52,7 +52,8 @@ public readonly record struct ModSettingState(
 /// <param name="Written">The mod's full state after the last gear write (or the live value an Update adopted).</param>
 /// <param name="WrittenGroups">The option groups that last write wrote, in the mod's own spelling.</param>
 /// <param name="TurnsOff">The state before the piece went on is unknown (it was already worn when it was bound, at load or
-/// when gear bindings came on), so the mod counts as brought by it: the last claimant leaving switches it off.</param>
+/// when gear bindings came on), so the mod counts as brought by it: the last claimant leaving switches it off, and
+/// <paramref name="Original"/> is never written back.</param>
 public readonly record struct LedgerEntry(
     ModSettingState Original, ModSettingState Written, IReadOnlySet<string> WrittenGroups,
     GearKey Owner, ClaimKind Kind, Guid Collection, bool TurnsOff = false);
@@ -94,8 +95,9 @@ public sealed record GearPlan(IReadOnlyList<GearKey> PutBack, IReadOnlyList<Gear
     public bool IsEmpty => PutBack.Count == 0 && Apply.Count == 0;
 }
 
-/// <summary><c>KeepForSuccessor</c>: the player's change stays and the record moves to another worn piece, unwritten.</summary>
-public enum ReleaseKind { SkipCollection, LeaveChanged, HandTo, WriteOriginal, TurnOff, KeepForSuccessor }
+/// <summary><c>LeaveOn</c>: unticked while worn with nothing known from before, so the mod stays exactly as it is.
+/// <c>KeepForSuccessor</c>: the player's change stays and the record moves to another worn piece, unwritten.</summary>
+public enum ReleaseKind { SkipCollection, LeaveChanged, HandTo, WriteOriginal, TurnOff, KeepForSuccessor, LeaveOn }
 
 /// <summary>What an orphaned ledger entry's departure does (D29).</summary>
 public readonly record struct ReleaseStep(ReleaseKind Kind, GearApplication? Successor = null);
@@ -284,11 +286,17 @@ public static class GearBindingPlanner
         && app.Binding.Mods.Any(m => m.Enabled && string.Equals(m.ModDirectory, mod, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// Whether <see cref="LedgerEntry.TurnsOff"/> survives the entry's move. It ends when the same piece stops ticking the
-    /// mod and only switches it off with the others: the piece no longer brings it, so removal puts it back.
+    /// The entry under a new owner and claim. <see cref="LedgerEntry.TurnsOff"/> ends when the same piece stops ticking the
+    /// mod and only switches it off with the others: the piece no longer brings it, so removal puts back what it was at
+    /// that moment (<paramref name="live"/>).
     /// </summary>
-    public static bool KeepsTurnsOff(LedgerEntry entry, GearKey newOwner, ClaimKind newKind)
-        => entry.TurnsOff && !(newKind == ClaimKind.Implicit && newOwner == entry.Owner);
+    public static LedgerEntry MoveTo(LedgerEntry entry, GearKey newOwner, ClaimKind newKind, ModSettingState live)
+    {
+        var moved = entry with { Owner = newOwner, Kind = newKind };
+        return entry.TurnsOff && newKind == ClaimKind.Implicit && newOwner == entry.Owner
+            ? moved with { TurnsOff = false, Original = live }
+            : moved;
+    }
 
     // ── The value a write leaves ───────────────────────────────────────────────
 
@@ -363,7 +371,7 @@ public static class GearBindingPlanner
         }
 
         if (successor != null) return new(ReleaseKind.HandTo, successor);
-        if (entry.TurnsOff && (ownerLeft || entry.Kind == ClaimKind.Implicit)) return new(ReleaseKind.TurnOff);
+        if (entry.TurnsOff) return new(ownerLeft || entry.Kind == ClaimKind.Implicit ? ReleaseKind.TurnOff : ReleaseKind.LeaveOn);
         return new(ReleaseKind.WriteOriginal);
     }
 
