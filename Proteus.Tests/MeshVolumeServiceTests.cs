@@ -875,6 +875,37 @@ public partial class MeshVolumeServiceTests
 
     [Fact]
     [Trait("Plan", "EDGE-issue-sweep-e-22")]
+    public void WindMaterials_LeaveARecordTheyCannotReadAlone()
+    {
+        // [EDGE-issue-sweep-e-22] Refused before the first material is written, and the record stays as it is.
+        string root = Directory.CreateTempSubdirectory("proteus-wind-record").FullName;
+        try
+        {
+            const string rel = "mt_c0201e0141_top_b.mtrl";
+            var mtrl = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "gear_top_a.mtrl"));
+            string file = Path.Combine(root, rel), record = Path.Combine(root, "Proteus", MeshVolumeService.RecordFile);
+            File.WriteAllBytes(file, mtrl);
+            Directory.CreateDirectory(Path.GetDirectoryName(record)!);
+            File.WriteAllText(record, "{ not json");
+            MeshVolumeService.MaterialOutcome Apply() => MeshVolumeService.ApplyWindMaterials(root, ["/" + rel],
+                [new PenumbraModMeta.Redirect("chara/equipment/e0141/material/v0001/" + rel, rel, "")]);
+
+            Assert.Contains(MeshVolumeService.RecordFile, Assert.Throws<IOException>(Apply).Message);
+            Assert.Equal(mtrl, File.ReadAllBytes(file));
+            Assert.Equal("{ not json", File.ReadAllText(record));
+
+            File.Delete(record);
+            Assert.Equal(1, Apply().Changed);
+            Assert.Equal([rel], MeshVolumeService.ReadRecord(root)!.Files);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-issue-sweep-e-22")]
     public void AFailureAfterTheModelIsWritten_SaysSo()
     {
         // [EDGE-issue-sweep-e-22] The record is held: the model is in the mod, the save is not finished.

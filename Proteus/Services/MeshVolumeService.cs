@@ -111,10 +111,9 @@ internal static partial class MeshVolumeService
                 var backup = ModPath.Backup(modRoot, BackupSubdir, rel);
                 // A record that is there and cannot be read is never written over: the new one would name only this file,
                 // and the brush's Undo and a size set would no longer know the others.
-                if (ReadRecord(modRoot) == null && HasRecordFile(modRoot))
-                    return new Outcome(false, string.Format(ProteusLoc.Localize("MeshVolume.Apply.RecordUnreadable.Fmt",
-                        "Not saved: the brush's record in this mod (Proteus/{0}) could not be read. " +
-                        "Close any program using the mod's files."), RecordFile), 0);
+                // Read once: a second read, after the model is written, could fail where this one did not.
+                var record = ReadRecord(modRoot);
+                if (record == null && HasRecordFile(modRoot)) return new Outcome(false, RecordUnreadableText(), 0);
                 Backup(target, backup);
                 // Stamped only when the save changes the file (ModelBackupOrder). Lengths first: a stat, no read; the
                 // equal-length read hits the OS cache the previous save's write just filled.
@@ -124,7 +123,7 @@ internal static partial class MeshVolumeService
                 modelWritten = true;
                 if (changed) ModelBackupOrder.NoteChanged(modRoot, BackupSubdir, rel);
 
-                var record = ReadRecord(modRoot) ?? new MeshVolumeRecord();
+                record ??= new MeshVolumeRecord();
                 if (!record.Files.Contains(rel, StringComparer.OrdinalIgnoreCase)) record.Files.Add(rel);
                 record.Versions[rel] = MeshVolumeSolve.Version;
                 record.Worst[rel] = solve.Worst;
@@ -563,10 +562,12 @@ internal static partial class MeshVolumeService
                 if (after.AsSpan().SequenceEqual(before)) continue;
                 if (upgradedHere) upgraded++;
 
+                // Before the first write: an unreadable record is refused here, as in Apply.
+                record ??= ReadRecord(modRoot)
+                           ?? (HasRecordFile(modRoot) ? throw new IOException(RecordUnreadableText()) : new MeshVolumeRecord());
                 Backup(path, backupPath);
                 PenumbraModMeta.AtomicWrite(path, after);
                 ModelBackupOrder.NoteChanged(modRoot, BackupSubdir, rel);   // after differs from before (checked above)
-                record ??= ReadRecord(modRoot) ?? new MeshVolumeRecord();
                 if (!record.Files.Contains(rel, StringComparer.OrdinalIgnoreCase)) record.Files.Add(rel);
                 record.Versions[rel] = MeshVolumeSolve.Version;
                 changed++;
@@ -711,6 +712,11 @@ internal static partial class MeshVolumeService
 
     public static bool IsPatched(string modRoot, string rel)
         => ReadRecord(modRoot)?.Files.Contains(Rel(rel), StringComparer.OrdinalIgnoreCase) == true;
+
+    private static string RecordUnreadableText()
+        => string.Format(ProteusLoc.Localize("MeshVolume.Apply.RecordUnreadable.Fmt",
+            "Not saved: the brush's record in this mod (Proteus/{0}) could not be read. " +
+            "Close any program using the mod's files."), RecordFile);
 
     /// <summary>Whether the brush's record file is there, readable or not.</summary>
     internal static bool HasRecordFile(string modRoot)
