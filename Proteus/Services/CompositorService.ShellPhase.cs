@@ -261,6 +261,8 @@ public partial class CompositorService
                     && !(InvisibleGlasses.Resolve(Plugin.DataManager, run.compositor.log) is { } restingGlasses
                          && run.compositor.OurGlassesAreOn(restingGlasses));
                 if (restedOut) invisibleGlassesSet = null;
+                // Another pair is worn there, its model not drawn: ours could not go on (#208).
+                if (run.glassesHeld) invisibleGlassesSet = null;
                 run.compositor.secondSkin.FacewearCarrierResting = restedOut;
 
                 // Snapshot the volatile shape set once, so the bake and its signature see the same value.

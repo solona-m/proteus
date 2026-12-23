@@ -395,10 +395,7 @@ public partial class CompositorService
     {
         try
         {
-            var bonusId = Plugin.Framework.RunOnFrameworkThread(
-                () => glamourer.GetObjectState(0)?["Bonus"]?["Glasses"]?["BonusId"]?.ToObject<ulong?>())
-                .GetAwaiter().GetResult();
-            return bonusId is { } id ? GlassesRecord.RowOfBonusId(id) : null;
+            return Plugin.Framework.RunOnFrameworkThread(GlassesRowNow).GetAwaiter().GetResult();
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -406,6 +403,12 @@ public partial class CompositorService
             return null;
         }
     }
+
+    /// <summary><see cref="WornGlassesRow"/>, already on the framework thread; may throw.</summary>
+    private ulong? GlassesRowNow() => GlassesRowOf(glamourer.GetObjectState(0));
+
+    private static ulong? GlassesRowOf(Newtonsoft.Json.Linq.JObject? state)
+        => state?["Bonus"]?["Glasses"]?["BonusId"]?.ToObject<ulong?>() is { } id ? GlassesRecord.RowOfBonusId(id) : null;
 
     /// <summary>
     /// Act on what Glamourer's state says about the pair we recorded equipping. Every outcome is logged: losing this
@@ -452,7 +455,7 @@ public partial class CompositorService
             case GlassesRecord.Decision.Forget:
                 _injectedGlasses = false;
                 log.Information("[Proteus] invisible glasses: forgetting our pair (e{0:D4}) — Glamourer reports {1}",
-                    g.ModelSet, worn == 0 ? "no glasses worn" : $"item #{worn}");
+                    g.ModelSet, worn is { } now && now != 0 ? GlassesRecord.Describe(now) : "no glasses worn");
                 break;
 
             // Matched with the reading it needs: the decision implies one, and binding it here keeps that a fact of
@@ -462,8 +465,9 @@ public partial class CompositorService
                 // A pair of the player's now draws our carrier's model, which the shell may still be redirected onto. The
                 // redraw that got us here already took its equip signature (which skipped this set while it was ours), so
                 // nothing else will recomposite: do it now, so the shell moves off their pair.
-                log.Information("[Proteus] invisible glasses: item #{0} replaced our pair on the same model (e{1:D4}) — "
-                              + "forgetting it and recompositing to move the shell off it", theirs, g.ModelSet);
+                log.Information("[Proteus] invisible glasses: {0} replaced our pair on the same model (e{1:D4}) — "
+                              + "forgetting it and recompositing to move the shell off it",
+                    GlassesRecord.Describe(theirs), g.ModelSet);
                 TriggerRecomposite("invisible-glasses-released");
                 break;
         }
@@ -552,11 +556,23 @@ public partial class CompositorService
 
             case CarrierDecisions.GlassesAction.Equip:
             {
-                bool equipped = SetGlassesOnFramework(g.ItemId);
+                var outcome = EquipGlassesOnFramework(g.ItemId);
                 // The cooldown runs from the attempt, not from a success: a slot another plugin has locked refuses
                 // every equip, and must not be asked again on every redraw.
                 Interlocked.Exchange(ref _lastGlassesInjectTick, Environment.TickCount64);
-                if (!equipped) return;
+                if (outcome.Result == CarrierWrites.EquipResult.SlotHeld)
+                {
+                    // A pair is there that the walk read as none (#208): never written over. Once per pair.
+                    if (_heldRecompose.TryClaim(GlassesHeldSlot, outcome.HeldKey ?? "?"))
+                    {
+                        log.Information("[Proteus] invisible glasses: not equipping — {0} is worn (the walk shows no model for "
+                                      + "it: still loading, or it draws none); recompositing so the shell moves",
+                            DescribeHeld(outcome.HeldKey));
+                        TriggerRecomposite("carrier-slot-held", force: false, autoRedrawExempt: true);
+                    }
+                    return;
+                }
+                if (outcome.Result != CarrierWrites.EquipResult.Written) return;
                 Interlocked.Exchange(ref _lastGlassesEquipTick, Environment.TickCount64);
                 _injectedGlasses = true;
                 _glassesAdoptBudget.Reset();
@@ -730,6 +746,57 @@ public partial class CompositorService
         if (SecondSkinService.LogLineChanged(ref _lastGlassesGapLog, CarrierDecisions.GlassesGapLogKey(walked!, seq)))
             log.Warning("[Proteus] invisible glasses: our pair (e{0:D4}) is drawn at {1}, which the published shell does "
                       + "not redirect — the game is drawing the carrier's own model", g.ModelSet, walked!);
+    }
+
+    /// <summary>The glasses slot's name in <see cref="_heldRecompose"/>.</summary>
+    private const string GlassesHeldSlot = "glasses";
+
+    /// <summary>
+    /// Equip our pair, with the worn row checked in the SAME framework tick as the write
+    /// (<see cref="CarrierWrites.GuardedEquip"/>): a design's own pair whose model the walk has not seen is never written
+    /// over (#208). A row that can't be read refuses nothing.
+    /// </summary>
+    private CarrierWrites.EquipOutcome EquipGlassesOnFramework(ulong itemId)
+    {
+        int claim = ExpectIndirectRedraw("glasses carrier on");
+        try
+        {
+            var outcome = CarrierWrites.GuardedEquip(
+                write => Plugin.Framework.RunOnFrameworkThread(write).GetAwaiter().GetResult(),
+                () => GoneAway("invisible glasses"),
+                () => GlassesHeldKey(itemId),
+                () => glamourer.SetGlasses(itemId));
+            if (outcome.Result != CarrierWrites.EquipResult.Written) WithdrawIndirectRedraw(claim);
+            return outcome;
+        }
+        catch (Exception ex)
+        {
+            WithdrawIndirectRedraw(claim);
+            log.Warning(ex, "[Proteus] invisible glasses: SetGlasses({0}) failed", itemId);
+            return new CarrierWrites.EquipOutcome(CarrierWrites.EquipResult.Failed);
+        }
+    }
+
+    /// <summary>The pair worn right now that is not ours ("b:row"), or null when none is, or unknown. Already on the
+    /// framework thread (called inside the write lambda).</summary>
+    private string? GlassesHeldKey(ulong ourRow)
+    {
+        ulong? row = null;
+        try { row = GlassesRowNow(); }
+        catch (Exception ex) { log.Debug("[Proteus] invisible glasses: Glamourer state read failed ({0})", ex.GetType().Name); }
+        return CarrierDecisions.GlassesHeld(row, ourRow) ? "b:" + row : null;
+    }
+
+    /// <summary>
+    /// The gate's one reading of the glasses slot: a pair not ours that the walk shows no model for, so the chooser is not
+    /// offered the slot. Seen free or ours, the slot may cause a recomposite again.
+    /// </summary>
+    internal bool GlassesHeldUnseen(CarrierDecisions.AccessoryHolders? holders)
+    {
+        if (!config.AutoInvisibleGlasses || holders?.GlassesRow is not { } row
+            || InvisibleGlasses.Resolve(Plugin.DataManager, log) is not { } g) return false;
+        if (!CarrierDecisions.GlassesHeld(row, g.ItemId)) _heldRecompose.ResetSlot(GlassesHeldSlot);
+        return CarrierDecisions.GlassesUnseenHeld(row, g.ItemId, MetSnapshotKnown, AnyMetWorn());
     }
 
     private bool SetGlassesOnFramework(ulong itemId)
@@ -1197,6 +1264,8 @@ public partial class CompositorService
     private static string DescribeHeld(string? key) => key switch
     {
         { } k when k.StartsWith("g:", StringComparison.Ordinal) => "Glamourer item #" + k[2..],
+        { } k when k.StartsWith("b:", StringComparison.Ordinal) && ulong.TryParse(k.AsSpan(2), out var row)
+            => GlassesRecord.Describe(row),
         { } k when k.StartsWith("d:", StringComparison.Ordinal) => "the draw object's set a" + k[2..].PadLeft(4, '0'),
         _ => "a real piece",
     };
@@ -1206,7 +1275,11 @@ public partial class CompositorService
     /// <summary>Glamourer's accessory items by EQDP slot. Framework thread only. Null when the state can't be read.</summary>
     private IReadOnlyDictionary<string, ulong?>? GlamourerAccessoriesNow()
     {
-        var state = glamourer.GetObjectState(0);
+        return AccessoriesOf(glamourer.GetObjectState(0));
+    }
+
+    private static IReadOnlyDictionary<string, ulong?>? AccessoriesOf(Newtonsoft.Json.Linq.JObject? state)
+    {
         if (state == null) return null;
         var items = new Dictionary<string, ulong?>(StringComparer.OrdinalIgnoreCase);
         foreach (var (_, eqdp, _) in InvisibleRing.CarrierSlots)
@@ -1239,8 +1312,10 @@ public partial class CompositorService
             var h = Plugin.Framework.RunOnFrameworkThread(() =>
             {
                 var frame = System.Diagnostics.Stopwatch.StartNew();
-                var r = CarrierDecisions.ReadHoldersSafely(GlamourerAccessoriesNow, DrawObjectAccessoriesNow,
-                    (source, ex) => log.Debug("[Proteus] invisible carrier: {0} accessory read failed ({1})", source, ex.GetType().Name));
+                var state = new Lazy<Newtonsoft.Json.Linq.JObject?>(() => glamourer.GetObjectState(0));   // one IPC for both
+                var r = CarrierDecisions.ReadHoldersSafely(() => AccessoriesOf(state.Value), DrawObjectAccessoriesNow,
+                    (source, ex) => log.Debug("[Proteus] invisible carrier: {0} accessory read failed ({1})", source, ex.GetType().Name),
+                    () => GlassesRowOf(state.Value));
                 return r with { FrameMs = frame.Elapsed.TotalMilliseconds };
             }).GetAwaiter().GetResult();
             log.Debug("[Proteus] invisible carrier: accessory holders read in {0:F1} ms on the frame ({1:F1} ms round trip)",

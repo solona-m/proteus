@@ -151,6 +151,8 @@ public partial class CompositorService
         internal bool facewearWriteFailed;
         // GlassesChurn.Resting, read ONCE per run: the fingerprint and ShellPhase's chooser offer must agree.
         internal bool glassesResting;
+        // A pair that is not ours is worn and the walk shows no model for it (#208). Read once, like the above.
+        internal bool glassesHeld;
         // This run took a stray carrier over (AdoptStrayGlasses): never skipped as "inputs unchanged", which cannot see ownership.
         private bool adoptedThisRun;
         /// <summary>Per carrier slot, whether a real piece is held there (read once at the gate); null when no host is wanted.</summary>
@@ -1024,7 +1026,9 @@ public partial class CompositorService
             // chooser agree; only when a host is wanted.
             if (gearOverlays.Count > 0 || contentLayers.Count > 0)
             {
-                accessoryHeld = CompositorService.HeldSlots(compositor.ReadAccessoryHolders());
+                var holders = compositor.ReadAccessoryHolders();
+                accessoryHeld = CompositorService.HeldSlots(holders);
+                glassesHeld = compositor.GlassesHeldUnseen(holders);
                 compositor.NoteGateHolders(accessoryHeld);
                 accessoryUnseenHeld = CarrierDecisions.UnseenHeld(accessoryHeld, compositor._equippedAccessoryModels,
                     p => p.Contains($"a{InvisibleRing.EmperorSetId:D4}", StringComparison.OrdinalIgnoreCase));
@@ -1032,7 +1036,8 @@ public partial class CompositorService
             fingerprint = compositor.BuildCompositeFingerprint(
                 byMaterial, gearOverlays, maskPathsByMod, maskAssetsByMod, maskRowsByMod, maskDescByMod,
                 maskShellMods, baseKeys, contentLayers, toeCapMods, glassesResting: glassesResting,
-                accessoryUnseenHeld: accessoryUnseenHeld, accessoryHeldRead: accessoryHeld != null);
+                accessoryUnseenHeld: accessoryUnseenHeld, accessoryHeldRead: accessoryHeld != null,
+                glassesHeld: glassesHeld);
 
             // The same inputs minus those only the shell reads (see the skin-reuse gate below).
             skinFingerprint = compositor.BuildCompositeFingerprint(
