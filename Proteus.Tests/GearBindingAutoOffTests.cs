@@ -354,6 +354,24 @@ public class GearBindingAutoOffTests
         Assert.Empty(t.R.Engine.Ledger);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Plan", "EDGE-gear-auto-off-5")]
+    [Trait("Plan", "EDGE-gear-auto-off-20")]
+    [Trait("Plan", "AC-gear-auto-off-6")]
+    public void Untick_after_update_keeps_the_updated_settings(bool switchOffOthers)
+    {
+        var t = BoundWhileWorn();
+        t.R.PlayerSets("M", s => { s.Priority = 42; s.Options["G1"] = ["c"]; });
+        BindNow(t, New(Shorts, false, Lace("c", 42)));   // Update
+        var updated = t.R.M();
+        BindNow(t, New(Shorts, switchOffOthers));        // untick
+        Assert.Equal(!switchOffOthers, t.R.M().Enabled);
+        TakeOff(t, Shorts);
+        Assert.True(ModSettingState.Equivalent(updated, t.R.M()));
+    }
+
     // ── What is recorded ───────────────────────────────────────────────────────
 
     [Fact]
@@ -609,6 +627,31 @@ public class GearBindingAutoOffTests
         }
     }
 
+    [Fact]
+    [Trait("Plan", "AC-gear-auto-off-7")]
+    public void Release_after_a_put_back_redraws_a_content_mod()
+    {
+        var t = new TickRig();
+        t.R.Port.Content.Add("M");
+        Wear(t, Shorts);
+        t.R.Engine.SettleRelease(GearBindingPlanner.SlotOrder.ToDictionary(s => s, _ => 0UL), designActive: false);
+        Assert.False(t.R.M().Enabled);
+        Assert.Equal(2, t.R.Port.Redraws.Count);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-gear-auto-off-28")]
+    public void Content_mod_that_cannot_be_read_back_is_redrawn()
+    {
+        var t = new TickRig();
+        t.R.Port.Content.Add("M");
+        t.R.Port.FailOnce[("options", "M")] = PenumbraApiEc.UnknownError;   // a partial write
+        t.R.Port.SingleReadFails = true;
+        Wear(t, Shorts);
+        Assert.True(HasStep(t, "write-failed"));
+        Assert.Single(t.R.Port.Redraws);
+    }
+
     // ── Bound designs ──────────────────────────────────────────────────────────
 
     [Fact]
@@ -694,6 +737,23 @@ public class GearBindingAutoOffTests
         t.R.Engine.ApplyNow(Shorts);
         BindNow(t, New(Shorts, false, Lace(), Mod("N", true, 2)));
         Assert.Empty(t.R.Engine.ActiveFor(Shorts)!.HeldBack);
+    }
+
+    /// <summary>A piece that ticked nothing holds back what it ticks next, put on or bound while worn alike: the captured
+    /// colours are the ones already showing, and later edits stay the mod's own until the next equip or Apply.</summary>
+    [Fact]
+    [Trait("Plan", "EDGE-gear-auto-off-13")]
+    public void First_tick_on_a_worn_piece_with_none_is_held_back()
+    {
+        var t = new TickRig();
+        MOn(t.R);
+        t.R.Bind(Shorts, switchOffOthers: false);
+        Wear(t, Shorts);
+        BindNow(t, New(Shorts, false, Lace()));
+        Assert.Equal(["M"], t.R.Engine.ActiveFor(Shorts)!.HeldBack);
+        Assert.False(t.R.Bag.Governs("M"));
+        t.R.Engine.ApplyNow(Shorts);
+        Assert.True(t.R.Bag.Governs("M"));
     }
 
     [Fact]

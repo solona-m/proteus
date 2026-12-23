@@ -894,7 +894,12 @@ public sealed class GearBindingEngine
                 // Saved as off with nothing known from before: there is nothing to undo when the piece comes off.
                 if (e.TurnsOff && !GearBindingPlanner.BringsOn(app, mod)) { ledger.Remove(mod); continue; }
                 var live = LiveOf(mu, mod) ?? e.Written;
-                ledger[mod] = e with { Written = live, WrittenGroups = CapturedGroups(newBinding, mod, live), Kind = ClaimKind.Explicit };
+                ledger[mod] = e with
+                {
+                    Written = live, WrittenGroups = CapturedGroups(newBinding, mod, live), Kind = ClaimKind.Explicit,
+                    // Nothing older is known, so what is saved now is what unticking the mod must leave.
+                    Original = e.TurnsOff ? live : e.Original,
+                };
             }
             // Still claimed implicitly by an implicit entry: unchanged. Explicit entry now implicit: an orphan.
         }
