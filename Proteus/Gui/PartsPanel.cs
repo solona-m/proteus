@@ -1795,6 +1795,8 @@ public sealed partial class PartsPanel
         if (root == null) { modelUnreadable = true; return; }
 
         byte[]? bytes = null;
+        // Before the read: a file made again while it is read or taken up then differs from this, and is opened again (#182).
+        var opened = RecordSave(root, models[index].File);
         try
         {
             bytes = File.ReadAllBytes(Path.Combine(root, models[index].File.Replace('/', Path.DirectorySeparatorChar)));
@@ -1803,6 +1805,7 @@ public sealed partial class PartsPanel
         {
             log.Debug("[Proteus] parts: {0} is held ({1}); opening the bytes just written", models[index].File, ex.Message);
             bytes = written;
+            opened = RecordSave(root, models[index].File);
         }
         catch (Exception ex)
         {
@@ -1810,7 +1813,7 @@ public sealed partial class PartsPanel
         }
         AdoptModel(bytes);
         // Opened from the file and not yet changed: the file is what is on screen, so it can be shared as it is.
-        if (bytes != null) lastSave = knownFile = RecordSave(root, models[index].File);
+        if (bytes != null) lastSave = knownFile = opened;
     }
 
     /// <summary>
@@ -3606,7 +3609,8 @@ public sealed partial class PartsPanel
             if (brushSaved > 0)
             {
                 ImGui.Spacing();
-                if (ProteusStyle.ArmedButton(ps.BrushRevert, ps.BrushRevertTip, size: FullWidth())) RevertBrush();
+                using (ImRaii.Disabled(sizeSet.RunningOn(modDir)))
+                    if (ProteusStyle.ArmedButton(ps.BrushRevert, ps.BrushRevertTip, size: FullWidth())) RevertBrush();
             }
         }
     }
@@ -3629,7 +3633,8 @@ public sealed partial class PartsPanel
         var rel = models[modelIndex].File;
 
         // Undone back to nothing on a model never saved: there is nothing in the mod to put right.
-        if (!volume.Dirty && !MeshVolumeService.IsPatched(root, rel))
+        // A record that can't be read may name it: the save below then says so and is tried again.
+        if (!volume.Dirty && !MeshVolumeService.MayBePatched(root, rel))
         {
             brushChangedAt = -1;
             lastSave = LivePreviewPolicy.RecordAfterSave(LivePreviewPolicy.SaveOutcome.NothingWritten, lastSave, () => null);
@@ -3757,7 +3762,8 @@ public sealed partial class PartsPanel
 
     private void RevertBrush()
     {
-        if (ModRoot() is not { } root) return;
+        // Not beside a size set making these files: the old backup could land on a model just made again (#182).
+        if (sizeSet.RunningOn(modDir) || ModRoot() is not { } root) return;
         brushChangedAt = -1;   // an edit waiting to save must not land on top of the restore
         lastSave = null;
         knownFile = null;

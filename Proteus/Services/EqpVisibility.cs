@@ -161,6 +161,17 @@ internal static class EqpVisibility
     }
 
     /// <summary>
+    /// Which drawn slots may overrule the gear's EQP. When the two disagree (<paramref name="hidden"/> names a slot
+    /// <paramref name="drawn"/> has), only a walk taken together with the gear read counts (<paramref name="reread"/>); without
+    /// one, the gear read off the character (<paramref name="liveGear"/>) stands, since the walk may be from before a change
+    /// and a shell on a hidden ring stays unseen until the next one (#171).
+    /// </summary>
+    internal static IReadOnlySet<string> DrawnToTrust(IReadOnlySet<string> hidden, IReadOnlySet<string> drawn,
+                                                      IReadOnlySet<string>? reread, bool liveGear)
+        => !hidden.Overlaps(drawn) ? drawn
+         : reread ?? (liveGear ? new HashSet<string>() : drawn);
+
+    /// <summary>
     /// The head item's "show earrings" bit for the wearer's race group, or null for a code naming no playable race. The
     /// group follows the race (<see cref="ModelRace.Index"/>; a "c" prefix is fine): Midlander, Highlander and Roegadyn;
     /// Elezen and Lalafell; Miqo'te, Hrothgar and Viera; Au Ra.

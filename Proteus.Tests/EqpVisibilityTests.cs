@@ -60,6 +60,20 @@ public class EqpVisibilityTests
         Assert.Equal(["rir", "wrs"], EqpVisibility.DrawnAccessories(walked, []).Order());
     }
 
+    /// <summary>A cached walk alone never puts the shell on a ring the gloves worn now hide.</summary>
+    [Fact]
+    [Trait("Plan", "AC-issue-sweep-e-9")]
+    public void DrawnToTrust_ADisagreementNeedsAReadOfBoth()
+    {
+        // [AC-issue-sweep-e-9]
+        HashSet<string> hidden = ["ril", "rir"], drawn = ["ril", "nek"];
+        Assert.Equal(["rir"], EqpVisibility.DrawnToTrust(hidden, drawn, new HashSet<string> { "rir" }, true));
+        Assert.Empty(EqpVisibility.DrawnToTrust(hidden, drawn, new HashSet<string>(), true));
+        Assert.Empty(EqpVisibility.DrawnToTrust(hidden, drawn, null, true));          // no second answer: the live gloves stand
+        Assert.Same(drawn, EqpVisibility.DrawnToTrust(hidden, drawn, null, false));   // gloves known from the walk too
+        Assert.Same(drawn, EqpVisibility.DrawnToTrust(new HashSet<string> { "wrs" }, drawn, null, true));   // no disagreement
+    }
+
     /// <summary>#160 holds: with no piece drawn there, the gloves still hide the slots.</summary>
     [Fact]
     [Trait("Plan", "EDGE-issue-sweep-e-14")]

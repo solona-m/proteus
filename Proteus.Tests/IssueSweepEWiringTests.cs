@@ -73,6 +73,14 @@ public class IssueSweepEWiringTests
         Assert.True(At(save, "if (OpenFileReplaced(root, rel))") < At(save, "MeshVolumeService.Apply("));
         // The guard compares with the file as last known, which a failed save keeps.
         string panel = Source("Gui/PartsPanel.cs");
+        // Known from before its bytes were read, so a file made again meanwhile is seen.
+        string select = Member(panel, "private void SelectModel(");
+        Assert.True(At(select, "var opened = RecordSave(root, models[index].File);") < At(select, "File.ReadAllBytes("));
+        Assert.Contains("lastSave = knownFile = opened;", select);
+        // Undone to nothing beside a record that can't be read: not taken for "never saved".
+        Assert.Contains("!volume.Dirty && !MeshVolumeService.MayBePatched(root, rel)", save);
+        Assert.True(At(Member(panel, "private void RevertBrush("), "sizeSet.RunningOn(modDir)")
+                    < At(Member(panel, "private void RevertBrush("), "MeshVolumeService.Revert("));
         Assert.Contains("ShouldReopen(false, TargetIsContent, false, knownFile, RecordSave(root, rel))", panel);
         Assert.Contains("KnownFileAfterSave(LivePreviewPolicy.SaveOutcome.Failed, result.FilesWritten > 0,",
                         Member(panel, "private void AfterBrushWritten("));
@@ -130,7 +138,8 @@ public class IssueSweepEWiringTests
         // [AC-issue-sweep-e-9] A cached walk alone never overrules the gloves worn now: both are read again in one tick.
         string phase = Source("Services/CompositorService.ShellPhase.cs");
         string hidden = Member(phase, "private HashSet<string> AccessoriesHiddenByGear(");
-        Assert.True(At(hidden, "if (hidden.Overlaps(drawn) && ReadAccessoriesNow() is { } fresh)") < At(hidden, "hidden.ExceptWith(drawn);"));
+        Assert.True(At(hidden, "var fresh = ReadAccessoriesNow();") < At(hidden, "drawn = EqpVisibility.DrawnToTrust("));
+        Assert.True(At(hidden, "drawn = EqpVisibility.DrawnToTrust(") < At(hidden, "hidden.ExceptWith(drawn);"));
         string read = Member(phase, "private (IReadOnlyDictionary<string, string> Walked,");
         Assert.Contains("GetActivePlayerModelPaths()", read);
         Assert.Contains("EquippedSlotVariants.Read(", read);
@@ -146,7 +155,11 @@ public class IssueSweepEWiringTests
         string ended = Member(post, "internal void NotePreviewEnded(");
         Assert.Contains("lock (_previewEndGate)", ended);
         Assert.Contains("if (redrawAsked) (kept, _keptShellCheck) = (_keptShellCheck, null);", ended);
-        Assert.Contains("lock (_previewEndGate)", Member(post, "private bool HeldByPreview("));
+        string held = Member(post, "private bool HeldByPreview(");
+        Assert.Contains("lock (_previewEndGate)", held);
+        // Another host's failure is judged beside a preview, but not when a preview ended in the window: that one's host is unknown.
+        Assert.True(At(held, "_keptShellCheck = check;") < At(held, "DrawnVerdict.Keep && missingBeside && !ended) return false;"));
+        Assert.Contains("if (previewSeen) (missing, hostGone) = (beside, []);", post);
         // The scheduled check stands down when a newer build replaced the shell.
         Assert.Contains("ReferenceEquals(_shellDrawnCheck, expected)", Member(post, "private void ScheduleShellRecheck("));
 

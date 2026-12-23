@@ -353,21 +353,26 @@ public partial class CompositorService
                 var (glv, glvSource) = EqpVisibility.GloveSet(slotVariants, equippedModels.GetValueOrDefault("glv"));
                 int headSet = slotVariants?.FirstOrDefault(s => s.Suffix == "met" && !s.Glasses) is { SetId: > 0 } head
                     ? head.SetId : 0;
-                HashSet<string> Hidden(int head, int gloves, IReadOnlySet<string>? drawn)
-                    => EqpVisibility.HiddenAccessories(head, top, gloves, (set, slot) =>
-                        EqpVisibility.Entry(set, slot, overrides, vanilla) ?? ulong.MaxValue, drawn);   // unknown shows everything
-                var drawn = EqpVisibility.DrawnAccessories(equippedAccessories, slotVariants);
-                var hidden = Hidden(headSet, glv, null);
+                HashSet<string> Hidden() => EqpVisibility.HiddenAccessories(headSet, top, glv, (set, slot) =>
+                    EqpVisibility.Entry(set, slot, overrides, vanilla) ?? ulong.MaxValue);   // unknown shows everything
+                IReadOnlySet<string> drawn = EqpVisibility.DrawnAccessories(equippedAccessories, slotVariants);
+                var hidden = Hidden();
                 // The gear hides a slot whose piece the walk still lists: one of the two is from before a change, and nothing in
                 // them says which. Both again, in one tick.
-                if (hidden.Overlaps(drawn) && ReadAccessoriesNow() is { } fresh)
+                if (hidden.Overlaps(drawn))
                 {
-                    drawn = EqpVisibility.DrawnAccessories(fresh.Walked, fresh.Live);
-                    (glv, glvSource) = EqpVisibility.GloveSet(fresh.Live, null);
-                    headSet = fresh.Live.FirstOrDefault(s => s.Suffix == "met" && !s.Glasses).SetId;
-                    hidden = Hidden(headSet, glv, null);
-                    run.compositor.log.Debug("[Proteus] second skin: the gear and the drawn accessories disagreed; read again: "
-                                  + "drawn [{0}], hands e{1:D4}", string.Join(", ", drawn), glv);
+                    var fresh = ReadAccessoriesNow();
+                    drawn = EqpVisibility.DrawnToTrust(hidden, drawn,
+                        fresh is { } both ? EqpVisibility.DrawnAccessories(both.Walked, both.Live) : null, glvSource == "live");
+                    if (fresh is { } f)
+                    {
+                        (glv, glvSource) = EqpVisibility.GloveSet(f.Live, null);
+                        headSet = f.Live.FirstOrDefault(s => s.Suffix == "met" && !s.Glasses).SetId;
+                        if (f.Live.FirstOrDefault(s => s.Suffix == "top") is { SetId: > 0 } liveTop) top = liveTop.SetId;
+                        hidden = Hidden();
+                    }
+                    run.compositor.log.Debug("[Proteus] second skin: the gear and the drawn accessories disagreed; read again{0}: "
+                                  + "drawn [{1}], hands e{2:D4}", fresh == null ? " without an answer" : "", string.Join(", ", drawn), glv);
                 }
                 hidden.ExceptWith(drawn);
                 var now = hidden.Count > 0
