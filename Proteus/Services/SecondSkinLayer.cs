@@ -77,7 +77,7 @@ public sealed class SecondSkinLayer
     public IReadOnlyList<ContentGeometry> Geometry { get; init; } = [];
 
     /// <summary>
-    /// Multiplies how far this layer is pushed off its surface; 1 keeps the tuned offset. Set from
+    /// Multiplies how far this layer is pushed off its surface, the foot's lift included; 1 keeps the tuned offset. Set from
     /// <c>ShellSurfaceKey.PushScale</c>: a surface far smaller than a torso needs less of <see cref="BaseOffset"/>.
     /// </summary>
     public float PushScale { get; init; } = 1f;

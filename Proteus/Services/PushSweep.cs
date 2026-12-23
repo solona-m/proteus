@@ -32,10 +32,11 @@ public sealed class PushSweep
     public const string DefaultLadder =
         "# Push sweep. Each line: <height in metres> <multiplier>. A band runs from its height up to the\n" +
         "# next line's; below the first line the first multiplier applies. The multiplier scales the whole\n" +
-        "# push (1.00 = the shipped offset; chat prints the millimetres). Delete this file to stop.\n" +
+        "# push (1.00 = the shipped offset above the ankle; chat prints the millimetres). Delete this file to stop.\n" +
         "#\n" +
-        "# The feet stay at 1.00 on purpose: the toe cap has its own height logic and is the control.\n" +
-        "0.00  1.00   # feet, ankles\n" +
+        "# The feet's first layer stays at its shipped 1.00 mm on purpose: the toe cap has its own height logic\n" +
+        "# and is the control. Layers stacked on it stand further apart than they ship, 0.5 mm rather than 0.2.\n" +
+        "0.00  2.50   # feet, ankles\n" +
         "0.12  4.00   # shins\n" +
         "0.45  3.00   # thighs\n" +
         "0.80  2.00   # hips\n" +

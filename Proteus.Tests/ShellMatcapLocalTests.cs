@@ -61,7 +61,7 @@ public class ShellMatcapLocalTests
 
     /// <summary>
     /// Subset, inward and unfolded: every companion triangle is one the main draws (by its UVs; of several, the nearest), each
-    /// of its vertices sits no further out than the main's along the main's face, within a few layer gaps, and its face
+    /// of its vertices sits no further out than the main's along the main's face, within a hair of one layer gap, and its face
     /// neither collapses nor turns over against the main's.
     /// </summary>
     private static void AssertSubsetInwardUnfolded(byte[] model)
@@ -70,7 +70,7 @@ public class ShellMatcapLocalTests
         var comp = Read(model, Comp);
         Assert.NotEmpty(comp);
         var byKey = main.GroupBy(t => t.Key).ToDictionary(g => g.Key, g => g.ToList());
-        const float reach = SecondSkinWriter.LayerSeparation * 4f + 1e-6f;
+        const float reach = SecondSkinWriter.LayerSeparation + 5e-6f;
         int checkedVerts = 0, far = 0, outside = 0, centreOut = 0, folded = 0, degenerate = 0, missing = 0;
         float worstOut = 0f, worstFar = 0f, worstCentre = 0f;
         var dists = new List<float>();

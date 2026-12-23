@@ -53,9 +53,10 @@ public readonly record struct ShellSurfaceKey(ShellSurfaceKind Kind, string Id)
 
     /// <summary>
     /// How far off the source surface a shell on this one sits, as a multiple of
-    /// <c>SecondSkinWriter.BaseOffset</c>. 1 everywhere; the hook stays for a surface that needs another.
+    /// <c>SecondSkinWriter.BaseOffset</c>. An eighth on the eyes, 0.05 mm for the first layer: they are small and
+    /// seen close up, and at 1 mm a shell stood off the cornea and came through the eyelid.
     /// </summary>
-    public float PushScale => 1f;
+    public float PushScale => Kind == ShellSurfaceKind.Iris ? 0.125f : 1f;
 
     public override string ToString() => Id.Length == 0 ? Kind.ToString() : $"{Kind}:{Id}";
 }

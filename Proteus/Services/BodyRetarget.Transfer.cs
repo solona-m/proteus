@@ -389,7 +389,7 @@ internal static partial class BodyRetarget
     /// round. Extrapolating instead is wrong the other way: a hem 40 cm below the hip is not attached to the hip, and
     /// translating it by the hip's full displacement moves the silhouette and changes a flared hem's diameter for no
     /// reason. Smoothstep is C1 at both ends, so neither the position nor its slope has a step — the same argument
-    /// <c>SecondSkinWriter.FootPushAt</c> makes for its own taper.
+    /// <c>SecondSkinWriter.FootTaperAt</c> makes for its own taper.
     /// </summary>
     internal static float Reach(float distance)
         => distance <= NearBand ? 1f

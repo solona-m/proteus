@@ -45,13 +45,20 @@ public static partial class SecondSkinWriter
         private readonly BuildTimings? timings;
 
         /// <summary>
-        /// How much of the layer's push a vertex at <paramref name="y"/> gets: the sweep's ladder while it is on,
-        /// else the shipped foot band. The sweep REPLACES the band rather than compounding with it — it is a
-        /// measuring instrument, and the millimetres it announces have to be the millimetres it applied.
+        /// How far off the skin a layer pushed by <paramref name="push"/> stands at height <paramref name="y"/>: the push
+        /// and the layer's foot lift, or the sweep's ladder while it is on. The sweep REPLACES the lift rather than
+        /// compounding with it — it is a measuring instrument, and the millimetres it announces have to be the
+        /// millimetres it applied. A push of 0 is geometry that is not a shell, and is never moved.
         /// </summary>
-        /// <remarks>For passes that need the figure OUTSIDE the per-vertex loop, which takes the sweep's tally
-        /// through <see cref="PushSweep.Take"/> instead. This one does not count toward that tally.</remarks>
-        internal float PushBandAt(float y) => pushSweep?.MultiplierAt(y) ?? FootPushAt(y);
+        /// <remarks>For passes that need the figure OUTSIDE the per-vertex loop in VerbatimCopy, which applies the same
+        /// rule but takes the sweep's tally through <see cref="PushSweep.Take"/>. This one does not count toward it.</remarks>
+        internal float HeightAt(float push, float y)
+            => push == 0f ? 0f
+             : pushSweep is { } sweep ? push * sweep.MultiplierAt(y)
+             : push + footLift * FootTaperAt(y);
+
+        /// <summary>The foot lift of the layer being emitted (<see cref="FootLiftOf"/>), set wherever its push is.</summary>
+        private float footLift;
         private long tPrepare;
         private List<Source> parsed = null!;
         private List<byte[]> sourceModels = null!;

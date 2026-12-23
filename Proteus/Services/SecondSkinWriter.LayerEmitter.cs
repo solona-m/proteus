@@ -78,6 +78,7 @@ public static partial class SecondSkinWriter
                 def = build.layers[layer];
                 // Scaled per surface, so a small surface's layers stay proportionally apart.
                 push = (BaseOffset + LayerSeparation * layer) * def.PushScale;
+                build.footLift = FootLiftOf(layer, def.PushScale);
                 matIndex = (ushort)(build.baseMatCount + layer);
 
                 // THE CAP IS PUSHED TO THE SHELL'S HEIGHT, NOT BY THE SHELL'S PUSH: it is a modelled object already
@@ -85,11 +86,11 @@ public static partial class SecondSkinWriter
                 // below the shell's height is left where it is rather than pulled into the skin.
                 //
                 // "The shell's height" means the height the shell around the cap actually reaches, which is the FOOT
-                // BAND's (see FootPushAt) — a toe box is the lowest part of the body, so it is inside that band by
+                // BAND's (see FootTaperAt) — a toe box is the lowest part of the body, so it is inside that band by
                 // construction and y = 0 answers for it. The cap is emitted preserve:true and so never passes through
-                // the per-vertex push in VerbatimCopy; without this it would keep the unscaled height and sit most of
+                // the per-vertex push in VerbatimCopy; without this it would miss the foot's lift and sit most of
                 // a millimetre under the shell it is grafted into, opening the join.
-                float pushAtToes = push * build.PushBandAt(ToeBandHeight);
+                float pushAtToes = build.HeightAt(push, ToeBandHeight);
                 capPush = build.capStandoff > 0f ? MathF.Max(0f, pushAtToes - build.capStandoff) : pushAtToes;
             }
 

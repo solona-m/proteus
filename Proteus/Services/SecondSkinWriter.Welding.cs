@@ -246,13 +246,17 @@ public static partial class SecondSkinWriter
 
     /// <summary>
     /// Fill every open boundary loop of the shell that is short (under <see cref="SocketMaxPerimeter"/> round) and lies
-    /// on hip-owned skin. Loops are traced over vertices welded by position, because a socket's rim crosses UV seams.
+    /// on hip-owned skin. Loops are traced over vertices welded by position, because a socket's rim crosses UV seams —
+    /// by <paramref name="skinPos"/>, where each vertex was on the body before the shell was pushed out: the copies of a
+    /// seam vertex can carry different normals, and pushed along them they part by more the further out the layer sits.
+    /// A vertex past its end is welded to nothing.
     /// Each patch is a fan wound against the triangles that own the rim. Returns loops closed.
     /// Only holes the body has: <paramref name="bodyTris"/> is the whole drawn list before coverage trimming, and a
     /// loop bordering a trimmed triangle is the garment's own cut and is left open.
     /// </summary>
     private static int CloseHipSockets(List<ushort[]> keptPerSub, ushort[] bodyTris, VElem[] decl, byte[][] streams,
-                                       byte[] strides, ushort vc, float[] hipW, ref bool[] used, out int trisAdded)
+                                       byte[] strides, ushort vc, Vec3[] skinPos, float[] hipW, ref bool[] used,
+                                       out int trisAdded)
     {
         trisAdded = 0;
         VElem? pEl = null;
@@ -268,7 +272,9 @@ public static partial class SecondSkinWriter
         {
             ReadTyped(streams[pe.Stream], v * strides[pe.Stream] + pe.Offset, pe.Type, tmp);
             pos[v] = new Vec3(tmp[0], tmp[1], tmp[2]);
-            var k = ((long)MathF.Round(tmp[0] / JoinWeld), (long)MathF.Round(tmp[1] / JoinWeld), (long)MathF.Round(tmp[2] / JoinWeld));
+            if (v >= skinPos.Length) { weldOf[v] = repOf.Count; repOf.Add((ushort)v); continue; }
+            var q = skinPos[v];
+            var k = ((long)MathF.Round(q.X / JoinWeld), (long)MathF.Round(q.Y / JoinWeld), (long)MathF.Round(q.Z / JoinWeld));
             if (!weldKey.TryGetValue(k, out int id)) { weldKey[k] = id = repOf.Count; repOf.Add((ushort)v); }
             weldOf[v] = id;
             if (used.Length > v && used[v] && !(used.Length > repOf[id] && used[repOf[id]])) repOf[id] = (ushort)v;

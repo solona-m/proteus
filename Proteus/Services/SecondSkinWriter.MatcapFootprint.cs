@@ -113,6 +113,7 @@ public static partial class SecondSkinWriter
             if (fp.Unsafe || fp.Kept == 0) return;
 
             float push = (BaseOffset + LayerSeparation * layer) * def.PushScale;
+            footLift = FootLiftOf(layer, def.PushScale);
             ushort matIndex = (ushort)(baseMatCount + layer);
             foreach (var mesh in rec.Meshes)
             {
