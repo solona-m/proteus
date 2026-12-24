@@ -5163,6 +5163,10 @@
     "message": "Where you're saving changes the {0} model, so it's being made again. Refit and preview again, then save.",
     "description": "A save refused: where it goes changes what the picked race's model is made with. {0} is the race picked."
   },
+  "Parts.Retarget.ModelReplaced": {
+    "message": "This model was changed on disk, so it is being opened again. Refit and preview again, then save.",
+    "description": "Status line in the Body size tool: a save was refused because the open model's file was replaced after the preview was made."
+  },
   "Parts.Retarget.BodyFallback": {
     "message": "Body",
     "description": "Body size: starts the name of a saved Penumbra option when the target body mod's own name is unknown."

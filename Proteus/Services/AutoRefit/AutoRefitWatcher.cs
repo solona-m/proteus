@@ -247,6 +247,9 @@ public sealed partial class AutoRefitWatcher : IDisposable
         => e?.GarmentRel == null || garment == null
            || RefitCore.Normal(e.GarmentRel) == RefitCore.Normal(garment) || !forced;
 
+    /// <summary>Proteus's config folder: where the brush's backups of a remade refit go.</summary>
+    private readonly string dataDir;
+
     /// <summary>The design binding: a design restore holds mods with temporary settings, which a refit must change too.</summary>
     private readonly DesignBindingService designs;
 
@@ -254,6 +257,7 @@ public sealed partial class AutoRefitWatcher : IDisposable
                             DesignBindingService designs, UVRemapService uvRemap, Func<string, byte[]?> readGameFile,
                             Configuration config, IPluginLog log, string dataDir)
     {
+        this.dataDir = dataDir;
         detections = new DetectionCache(Path.Combine(dataDir, "autorefit-garments.json"), log);
         this.compositor = compositor;
         this.penumbra = penumbra;
@@ -1799,8 +1803,9 @@ public sealed partial class AutoRefitWatcher : IDisposable
                                                                     ? RefitCore.RecordedSeam(seamKey, plan.Report.SeamKept)
                                                                     : null,
                                                                 GarmentRel: r.ModRoot != null ? r.Worn.Rel : null))
-            is not { } savedRoot)
+            is not { } saved)
             return;
+        string savedRoot = saved.Root;
         Outcome(r, onTarget: true, pick, RecordedFile(savedRoot, group, option, savePath));
         log.Information("[Proteus] auto refit: {0} {1} onto {2} in {3:F1}s (moved up to {4:F1} mm)", item, primary,
                         option, clock.Elapsed.TotalSeconds, plan.Report.WorstMove * 1000f);
@@ -1820,6 +1825,7 @@ public sealed partial class AutoRefitWatcher : IDisposable
             done += " " + string.Format(ProteusLoc.Localize("Chat.AutoRefit.PartsLeftOut.Fmt",
                         "These parts could not be refitted with it and kept their size: {0}."),
                         string.Join(", ", dropped));
+        if (saved.Warning != null) done += " " + saved.Warning;
         Say(done);
         Finished(item, lead.Name);
     }
@@ -2078,8 +2084,9 @@ public sealed partial class AutoRefitWatcher : IDisposable
     /// <param name="fromGame">The garment is the game's own (see <see cref="BodyRetargetWriter.Entry.FromGame"/>).</param>
     /// <param name="provenance">What the refit was made from and onto, for the record (see
     /// <see cref="BodyRetargetWriter.Entry.SourceDir"/>).</param>
-    /// <returns>The mod it was saved into, or null when it failed, which the player has been told.</returns>
-    private async Task<string?> SaveAndWear(Request r, Gathered g, string? root, string group, string savePath,
+    /// <returns>The mod it was saved into, with the save's warning if it had one; null when it failed, which the player
+    /// has been told.</returns>
+    private async Task<(string Root, string? Warning)?> SaveAndWear(Request r, Gathered g, string? root, string group, string savePath,
                                             BodyModIndex.Entry targetMod, string labelFrom, BodyRetargetWriter.Refit refit,
                                             string? cutFrom, RacialModelBake.Route route, string item, bool fromGame,
                                             BodyRetargetWriter.Provenance? provenance)
@@ -2100,13 +2107,16 @@ public sealed partial class AutoRefitWatcher : IDisposable
 
         List<object>? manipulations = route.Eqdp(savePath) is { } eqdp ? [eqdp] : null;
         var outcome = BodyRetargetWriter.Save(root, group, savePath, targetMod.Dir, labelFrom, [refit], cutFrom,
-                                              manipulations, auto: true, fromGame: fromGame, provenance: provenance);
+                                              manipulations, auto: true, fromGame: fromGame, provenance: provenance,
+                                              retireBrushTo: SizeSetLaunch.RetiredBrushFolder(dataDir, root));
         if (!outcome.Ok)
         {
             Fail(r, string.Format(ProteusLoc.Localize("Chat.AutoRefit.Failed.Fmt", "[Proteus] Couldn't refit {0}: {1}"), item,
                                outcome.Message));
             return null;
         }
+        // Said at once: it holds whether or not the size can then be switched on.
+        if (outcome.Warning is { } warning) Chat("[Proteus] " + warning, problem: true);
         // Every refit's write into a mod comes through here: the one place the test harness hears of it.
         HarnessNoteRefit(targetMod.Dir);
 
@@ -2119,7 +2129,7 @@ public sealed partial class AutoRefitWatcher : IDisposable
                                   off));
             return null;
         }
-        return root;
+        return (root, outcome.Warning);
     }
 
     /// <summary>The target body's file per part a refit goes onto: its own, then each other part's — and the chest

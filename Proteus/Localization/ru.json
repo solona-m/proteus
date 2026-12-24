@@ -5163,6 +5163,10 @@
     "message": "Место сохранения меняет модель {0}, поэтому она создаётся заново. Подгоните и посмотрите ещё раз, затем сохраните.",
     "description": "A save refused: where it goes changes what the picked race's model is made with. {0} is the race picked."
   },
+  "Parts.Retarget.ModelReplaced": {
+    "message": "Эта модель изменена на диске, поэтому открывается заново. Подгоните и посмотрите ещё раз, затем сохраните.",
+    "description": ""
+  },
   "Parts.Retarget.BodyFallback": {
     "message": "Тело",
     "description": "Body size: starts the name of a saved Penumbra option when the target body mod's own name is unknown."

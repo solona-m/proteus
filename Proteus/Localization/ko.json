@@ -5163,6 +5163,10 @@
     "message": "저장 위치에 따라 {0} 모델이 달라지므로 다시 만드는 중입니다. 다시 리핏하고 미리 본 뒤 저장하세요.",
     "description": "A save refused: where it goes changes what the picked race's model is made with. {0} is the race picked."
   },
+  "Parts.Retarget.ModelReplaced": {
+    "message": "이 모델이 디스크에서 변경되어 다시 여는 중입니다. 다시 리핏하고 미리 본 뒤 저장하세요.",
+    "description": ""
+  },
   "Parts.Retarget.BodyFallback": {
     "message": "체형",
     "description": "Body size: starts the name of a saved Penumbra option when the target body mod's own name is unknown."

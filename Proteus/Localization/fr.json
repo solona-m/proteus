@@ -5163,6 +5163,10 @@
     "message": "L'endroit où vous enregistrez change le modèle {0} : il est recréé. Réajustez et prévisualisez à nouveau, puis enregistrez.",
     "description": "A save refused: where it goes changes what the picked race's model is made with. {0} is the race picked."
   },
+  "Parts.Retarget.ModelReplaced": {
+    "message": "Ce modèle a été modifié sur le disque, il est donc rouvert. Réajustez et prévisualisez à nouveau, puis enregistrez.",
+    "description": ""
+  },
   "Parts.Retarget.BodyFallback": {
     "message": "Corps",
     "description": "Body size: starts the name of a saved Penumbra option when the target body mod's own name is unknown."

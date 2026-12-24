@@ -5163,6 +5163,10 @@
     "message": "El lugar donde guardas cambia el modelo {0}, así que se está creando de nuevo. Vuelve a ajustar y previsualizar, y luego guarda.",
     "description": "A save refused: where it goes changes what the picked race's model is made with. {0} is the race picked."
   },
+  "Parts.Retarget.ModelReplaced": {
+    "message": "Este modelo cambió en el disco, así que se está volviendo a abrir. Vuelve a ajustar y previsualizar, y luego guarda.",
+    "description": ""
+  },
   "Parts.Retarget.BodyFallback": {
     "message": "Cuerpo",
     "description": "Body size: starts the name of a saved Penumbra option when the target body mod's own name is unknown."

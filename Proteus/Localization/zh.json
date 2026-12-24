@@ -5163,6 +5163,10 @@
     "message": "保存位置会改变{0}模型，正在重新生成。请重新转换并预览，然后再保存。",
     "description": "A save refused: where it goes changes what the picked race's model is made with. {0} is the race picked."
   },
+  "Parts.Retarget.ModelReplaced": {
+    "message": "此模型在磁盘上已被更改，正在重新打开。请重新转换并预览，然后再保存。",
+    "description": ""
+  },
   "Parts.Retarget.BodyFallback": {
     "message": "体型",
     "description": "Body size: starts the name of a saved Penumbra option when the target body mod's own name is unknown."

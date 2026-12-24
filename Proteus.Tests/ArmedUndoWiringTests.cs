@@ -182,7 +182,7 @@ public class ArmedUndoWiringTests
     [Trait("Plan", "AC-ctrl-click-undo-8")]
     public void Existing_armed_buttons_use_the_helper_or_stay_as_they_were()
     {
-        Assert.Matches(@"ProteusStyle\.ArmedButton\(ps\.BrushRevert, ps\.BrushRevertTip, blocked: sizeSet\.RunningOn\(modDir\),\s*blockedTip: ps\.RetargetWorking, size: FullWidth\(\)\)\) RevertBrush\(\);",
+        Assert.Matches(@"ProteusStyle\.ArmedButton\(ps\.BrushRevert, ps\.BrushRevertTip,\s*blocked: sizeSet\.RunningOn\(modDir\) \|\| retarget\.SavingInto\(modDir\),\s*blockedTip: ps\.RetargetWorking, size: FullWidth\(\)\)\) RevertBrush\(\);",
                        Gui("PartsPanel.cs"));
         Assert.Matches(@"ProteusStyle\.ArmedButton\(ps\.RetargetUndo, blocked: saveTask != null, blockedTip: ps\.RetargetWorking, size: FullWidth\(\)\)\)\s*StartUndo\(ctx, saved\);",
                        Method(Gui("BodyRetargetPanel.cs"), "private void DrawSaved("));

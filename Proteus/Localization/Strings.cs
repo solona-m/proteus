@@ -4315,6 +4315,10 @@ public sealed class PartsStrings
     public readonly string RetargetRaceSkeletonFallbackFmt = ProteusLoc.Localize("Parts.Retarget.Race.SkeletonFallback.Fmt",
         "{0}'s skeleton from your mods couldn't be read, so the game's own was used.");
 
+    /// <summary>A save refused: the open model's file was replaced since the preview was made.</summary>
+    public readonly string RetargetModelReplaced = ProteusLoc.Localize("Parts.Retarget.ModelReplaced",
+        "This model was changed on disk, so it is being opened again. Refit and preview again, then save.");
+
     /// <summary>{0} is the race picked. A save refused because where it goes changes what that race's model is made with.</summary>
     public readonly string RetargetRaceRemakeFmt = ProteusLoc.Localize("Parts.Retarget.Race.Remake.Fmt",
         "Where you're saving changes the {0} model, so it's being made again. Refit and preview again, then save.");

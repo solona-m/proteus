@@ -7,6 +7,7 @@ namespace Proteus.Tests;
 /// <summary>Where issue sweep E's fixes are wired in, in classes a test can't build (the Studio's panels, the compositor). Textual.</summary>
 public class IssueSweepEWiringTests
 {
+    internal static string PathOf(string relative) => Path.GetFullPath(Path.Combine(ProteusDir(), relative));
     private static string ProteusDir([CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "..", "Proteus");
     internal static string Source(string relative) => File.ReadAllText(Path.Combine(ProteusDir(), relative)).Replace("\r\n", "\n");
 
@@ -44,7 +45,7 @@ public class IssueSweepEWiringTests
         Assert.True(set >= 0 && set < consume.IndexOf("task.IsCanceled", System.StringComparison.Ordinal));
     }
 
-    private static int At(string code, string text)
+    internal static int At(string code, string text)
     {
         int at = code.IndexOf(text, System.StringComparison.Ordinal);
         Assert.True(at >= 0, $"not found: {text}");

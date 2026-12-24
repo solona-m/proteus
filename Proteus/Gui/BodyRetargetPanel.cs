@@ -67,6 +67,8 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
     /// Framework thread.</param>
     /// <param name="DrawBeforeSaved">Another section of the tool, drawn above what the mod has saved and the buttons to
     /// open it in Penumbra or undo — the whole-mod "every size for other bodies". Null for none.</param>
+    /// <param name="BeforeSave">Asked before a save writes anything: gets the brush out of the way — its waiting edit saved —
+    /// or answers false, having said why, when the save must not run.</param>
     /// <param name="OpenModelAt">The way to open the mod's model published at a game path — the author's own model of a
     /// race picked in "Refit for" — or null when the Studio lists none there. The returned action opens it next frame.</param>
     internal readonly record struct RetargetContext(
@@ -76,7 +78,7 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
         Action<string, bool> SetStatus, Action<string?, Action<string>?> AfterModChange, IReadOnlyCollection<string> Held,
         Func<string, bool, (string Root, string Dir)?>? SaveMod = null, IReadOnlyCollection<string>? KeepShape = null,
         Func<RacialModelBake.Wearer?>? Wearer = null, Action? DrawBeforeSaved = null,
-        Func<string, Action?>? OpenModelAt = null)
+        Func<string, Action?>? OpenModelAt = null, Func<bool>? BeforeSave = null)
     {
         /// <summary>
         /// The garment is the game's own: no mod holds it, and none holds the refit either until
@@ -2472,9 +2474,15 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
     /// <summary>The mod of Proteus's own already holding this garment's refits, or null when there is none yet.</summary>
     private string? madeModRoot;
 
+    /// <summary>Whether a save or undo is writing into this mod: the brush keeps its hands off its files meanwhile (#249).</summary>
+    internal bool SavingInto(string? modDir)
+        => modDir != null && saveTask is { IsCompleted: false }
+        && string.Equals(wroteInto, modDir, StringComparison.OrdinalIgnoreCase);
+
     private void StartSave(in RetargetContext ctx)
     {
         if (saveTask != null || planned is not { Count: > 0 } all) return;
+        if (ctx.BeforeSave?.Invoke() == false) return;
 
         // A picked race's model was made against what the option a save goes into gives it — its extra skeleton. The
         // bake follows where Save points, so the two agree by the time a save can be asked for; checked here all the
@@ -2538,12 +2546,13 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
         // The garment's own mod, read with the save rather than in the frame: whether it is the game's garment.
         string? garmentMod = ctx.ModRoot;
         string garmentPath = ctx.GamePath;
+        string retired = SizeSetLaunch.RetiredBrushFolder(Plugin.PluginInterface.ConfigDirectory.FullName, at);
         string? cutFrom = BodyRetargetWriter.OptionOfFile(ctx.Redirects, ctx.ModelRel, group);
         selectAfterSave = (group, refits[Math.Clamp(showing, 0, refits.Count - 1)].Option, cutFrom,
                            RefitCore.IsMulti(at, group));
         saveTask = Task.Run(() => new SaveResult(
             BodyRetargetWriter.Save(at, group, path, body, labelFrom, refits, cutFrom, manipulations,
-                                    fromGame: RefitCore.IsGameGear(garmentMod, garmentPath)),
+                                    fromGame: RefitCore.IsGameGear(garmentMod, garmentPath), retireBrushTo: retired),
             BodyRetargetWriter.ReadRecord(at)));
     }
 
@@ -2764,7 +2773,8 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
 
             var (outcome, _) = st.Result;
             recordFor = null;   // the record and the group list are both re-read next frame
-            ctx.SetStatus(outcome.Message, !outcome.Ok);
+            ctx.SetStatus(outcome.Warning is { } warning ? outcome.Message + "\n" + warning : outcome.Message,
+                          !outcome.Ok || outcome.Warning != null);
             if (!outcome.Ok) return;
 
             ctx.EndPreview();

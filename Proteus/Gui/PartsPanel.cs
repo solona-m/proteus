@@ -1533,6 +1533,55 @@ public sealed partial class PartsPanel
         log.Warning("[Proteus] brush: {0} was replaced on disk; the unsaved edit was dropped", rel);
     }
 
+    /// <summary>A brush edit was saved just before the refit's save now running, which may replace the file it went into.
+    /// Good for that one save.</summary>
+    private bool editBeforeRefitSave;
+
+    /// <summary>
+    /// Before a refit's save writes into the mod (#249): the waiting brush edit goes in first, so the save retires all of the
+    /// brush's work on the file or none. False, and said, when the save must not run.
+    /// </summary>
+    private bool BeforeRefitSave()
+    {
+        editBeforeRefitSave = false;
+        if (vanilla != null) return true;
+        if (applySizesTask != null)
+        {
+            status = Strings.Parts.BrushApplySizesRunning;
+            statusIsError = true;
+            return false;
+        }
+        bool edited = brushChangedAt >= 0;
+        if (!FlushPending()) return false;   // the brush save said why
+        // Replaced on disk: what was previewed was made from a model that is gone.
+        if (reopenModelPending || (modelIndex >= 0 && ModRoot() is { } root && OpenFileReplaced(root, models[modelIndex].File)))
+        {
+            if (!reopenModelPending || status != Strings.Parts.BrushEditDropped)
+            {
+                status = Strings.Parts.RetargetModelReplaced;
+                statusIsError = true;
+            }
+            reopenModelPending = true;
+            return false;
+        }
+        editBeforeRefitSave = edited;
+        return true;
+    }
+
+    /// <summary>After a refit's save or undo: when it replaced the open model, a brush edit on it is gone. Added to the
+    /// status, which holds the save's own message. <see cref="RefreshModels"/> opens the new model.</summary>
+    private void SayEditReplaced()
+    {
+        bool edited = editBeforeRefitSave || brushChangedAt >= 0;
+        editBeforeRefitSave = false;
+        if (!edited || vanilla != null || modelIndex < 0 || ModRoot() is not { } root
+            || !OpenFileReplaced(root, models[modelIndex].File)) return;
+        brushChangedAt = -1;
+        status = string.IsNullOrEmpty(status) ? Strings.Parts.BrushEditDropped : status + "\n" + Strings.Parts.BrushEditDropped;
+        statusIsError = true;
+        log.Warning("[Proteus] brush: {0} was replaced by a refit's save; the edit on it was dropped", models[modelIndex].File);
+    }
+
     /// <summary>Forget the other sizes' bytes from before the brush where the brush no longer has an edit on record: the
     /// file was made again since, and applying from the old bytes would undo that.</summary>
     private void DropStaleSizeBases(string root)
@@ -3578,7 +3627,7 @@ public sealed partial class PartsPanel
             if (OtherSizes().Count > 0)
             {
                 bool applying = applySizesTask != null;
-                using (ImRaii.Disabled(!vol.Dirty || applying || sizeSet.RunningOn(modDir)))
+                using (ImRaii.Disabled(!vol.Dirty || applying || sizeSet.RunningOn(modDir) || retarget.SavingInto(modDir)))
                     if (ImGui.Button(ps.BrushApplySizes, FullWidth())) ApplyToOtherSizes();
                 ProteusStyle.ReasonTooltip(ps.BrushApplySizesTip);
                 if (applying) ImGui.TextDisabled(ps.BrushApplySizesRunning);
@@ -3609,7 +3658,8 @@ public sealed partial class PartsPanel
             if (brushSaved > 0)
             {
                 ImGui.Spacing();
-                if (ProteusStyle.ArmedButton(ps.BrushRevert, ps.BrushRevertTip, blocked: sizeSet.RunningOn(modDir),
+                if (ProteusStyle.ArmedButton(ps.BrushRevert, ps.BrushRevertTip,
+                                             blocked: sizeSet.RunningOn(modDir) || retarget.SavingInto(modDir),
                                              blockedTip: ps.RetargetWorking, size: FullWidth())) RevertBrush();
             }
         }
@@ -3762,8 +3812,9 @@ public sealed partial class PartsPanel
 
     private void RevertBrush()
     {
-        // Not beside a size set making these files: the old backup could land on a model just made again (#182).
-        if (sizeSet.RunningOn(modDir) || ModRoot() is not { } root) return;
+        // Not beside a size set or a refit's save making these files: the old backup could land on a model just made
+        // again (#182, #249).
+        if (sizeSet.RunningOn(modDir) || retarget.SavingInto(modDir) || ModRoot() is not { } root) return;
         brushChangedAt = -1;   // an edit waiting to save must not land on top of the restore
         lastSave = null;
         knownFile = null;
@@ -3825,8 +3876,8 @@ public sealed partial class PartsPanel
     /// </summary>
     private void ApplyToOtherSizes()
     {
-        // Nor while a size set is making the very files this would write.
-        if (applySizesTask != null || sizeSet.RunningOn(modDir)) return;
+        // Nor while a size set or a refit's save is making the very files this would write.
+        if (applySizesTask != null || sizeSet.RunningOn(modDir) || retarget.SavingInto(modDir)) return;
         if (volume == null || parts == null || modDir == null || ModRoot() is not { } root) return;
         FlushPending();   // the open model is saved first, so every size in the mod agrees
         // The open model was made again: the edit on screen is of the old one, and has no business on the other sizes.
@@ -3999,8 +4050,10 @@ public sealed partial class PartsPanel
             PushPreview: PushRetargetPreview,
             EndPreview: () => EndLivePreview(refreshGame: true),
             SetStatus: (text, error) => { status = text.Length > 0 ? text : null; statusIsError = error; },
+            BeforeSave: BeforeRefitSave,
             AfterModChange: (changed, afterReload) =>
             {
+                SayEditReplaced();
                 // Whichever mod the save actually wrote into: the garment's own, or one made to hold its refits.
                 changed ??= modDir ?? lastRefitModDir;
                 if (changed != null)
