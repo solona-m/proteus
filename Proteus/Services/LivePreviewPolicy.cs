@@ -37,6 +37,32 @@ internal static class LivePreviewPolicy
     public static bool OwedShareDue(bool owed, string? parkedOn, string current)
         => owed && !string.Equals(parkedOn, current, StringComparison.Ordinal);
 
+    internal enum DrawnVerdict
+    {
+        /// <summary>No preview had a part in it: judge what was read.</summary>
+        Judge,
+
+        /// <summary>A preview still stands in for the host, or nothing has redrawn it since: say nothing, look again
+        /// once a preview ends with a redraw.</summary>
+        Keep,
+
+        /// <summary>The preview is gone and the character is being redrawn: look again now.</summary>
+        Restart,
+    }
+
+    /// <summary>
+    /// What a drawn check that did not confirm the shell may conclude, when the Studio's preview was drawn in place of the
+    /// shell's host during its window (#186): nothing, since the preview wins the host's path on purpose.
+    /// </summary>
+    /// <param name="seenInWindow">Some read found a preview on a host.</param>
+    /// <param name="upNow">The last read did, and no preview has ended since it.</param>
+    /// <param name="endedInWindow">A preview ended since the window opened.</param>
+    /// <param name="endAskedRedraw">...and asked for a redraw.</param>
+    public static DrawnVerdict AfterWindow(bool seenInWindow, bool upNow, bool endedInWindow, bool endAskedRedraw)
+        => !seenInWindow && !endedInWindow ? DrawnVerdict.Judge
+         : !upNow && endedInWindow && endAskedRedraw ? DrawnVerdict.Restart
+         : DrawnVerdict.Keep;
+
     internal enum SaveOutcome
     {
         /// <summary>Undone back to nothing on a model never saved: the file was left as it was.</summary>
@@ -60,6 +86,15 @@ internal static class LivePreviewPolicy
             SaveOutcome.Written        => restat(),
             _                          => null,
         };
+
+    /// <summary>
+    /// The open file as Proteus last knew it, after a save: what tells a file replaced by something else. Unlike
+    /// <see cref="RecordAfterSave"/> a failed save keeps it, or the retry could not tell a model made again meanwhile and
+    /// would write the old one over it (#182) — unless the save failed after writing the model, when the file is our own.
+    /// </summary>
+    public static SavedEdit? KnownFileAfterSave(SaveOutcome outcome, bool modelWritten, SavedEdit? previous,
+                                                Func<SavedEdit?> restat)
+        => outcome == SaveOutcome.Written || (outcome == SaveOutcome.Failed && modelWritten) ? restat() : previous;
 }
 
 /// <summary>The mod file the edit on screen was last saved to (or opened from), as it stood on disk then.</summary>

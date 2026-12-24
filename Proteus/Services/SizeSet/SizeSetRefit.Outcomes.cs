@@ -51,6 +51,11 @@ internal static partial class SizeSetRefit
         /// <summary>Sizes made: a legs or shoe size saved into its chest's option counts on its own.</summary>
         internal int Made => Sizes.Count(s => s.Status == SizeStatus.Made);
 
+        /// <summary>Whether the run wrote any file into the mod, a save that failed afterwards included: Penumbra must be
+        /// told then, and only then (#173).</summary>
+        internal bool Touched { get; private set; }
+        internal void Touch() => Touched = true;
+
         internal void Add(Piece piece, SizeStatus status, string? code, string? reason, string? group = null,
                           string? option = null, string? body = null, string? bodyMod = null, bool yas = false,
                           bool men = false, string? from = null, Measures? measures = null, double? seconds = null,

@@ -2145,7 +2145,7 @@ public partial class DesignBindingService : IDisposable
             && !(design["Bonus"]?[GlassesSlot] is JObject dGlasses && dGlasses["Apply"]?.ToObject<bool>() == true)
             && sGlasses["BonusId"] is { } bonusToken)
         {
-            var row = bonusToken.ToObject<ulong>() & BonusIdRowMask;
+            var row = GlassesRecord.RowOfBonusId(bonusToken.ToObject<ulong>());   // Glamourer's "Nothing" is no row (#209)
             var ours = carriers.GlassesSlotOwned || (carriers.GlassesRow is { } g && row == g);
             if (row != 0 && !ours)
                 result.Add(GlassesSlot);

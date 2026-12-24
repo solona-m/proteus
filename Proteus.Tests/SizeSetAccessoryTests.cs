@@ -515,7 +515,7 @@ public class SizeSetAccessoryTests
     public void The_studio_never_sizes_accessories_and_the_flag_turns_them_off() // [AC-refit-ends-accessories-7] [EDGE-refit-ends-accessories-20]
     {
         var prepared = SizeSetLaunch.Prepare(new Dictionary<string, string>(), @"C:\mods", _ => null, @"C:\mods\Outfit", ["rue"],
-                                             true, false, true, false, false, null, _ => null, Log);
+                                             true, false, true, false, false, null, "retired", _ => null, Log);
         Assert.False(prepared.Request.Accessories);
         Assert.False(new SizeSetRefit.Request("mod", [], true, false, []).Accessories);
         var inputs = new SizeSetBatch.Inputs("mod", "mods", ["rue"], false, true, _ => null, null, Log);

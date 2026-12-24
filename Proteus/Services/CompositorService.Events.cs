@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -80,39 +81,82 @@ public partial class CompositorService
         }
         else if (change == ModSettingChange.TemporarySetting)
         {
-            // Glamourer re-applies temporary mod settings after our redraws; suppress triggers within 1500ms of our own
-            // redraw. Applies to overlay and body mods alike.
+            // Glamourer re-applies temporary mod settings after our redraws; no trigger within the window after our own
+            // redraw. Applies to overlay and body mods alike. A real change among them is found once the window closes.
             var msSince = unchecked(Environment.TickCount64 - Interlocked.Read(ref _lastOwnRedrawTick));
-            if (msSince >= 0 && msSince < 1500)
+            if (msSince >= 0 && msSince < SettingEchoWindowMs)
             {
                 // A Glamourer design that also picks a body's chest lands here too: look at the shapes, off this thread.
                 if (ShellBodyAtr.Watches(_lastBodyAtrUses, modDir))
                     CheckBodyShapesOffThread(modDir, $"ModSettingChanged:{change}:{modDir}", own);
+                _settingRechecks.Schedule(collId, modDir, own);
                 return;
             }
         }
 
-        // Everything below acts, so this is where a mod joins _knownDisabled: the set means "a composite was kicked
-        // off with this mod off", which the early returns above do not guarantee.
-        if (penumbra.GetModSettings(playerColl.Value, modDir) is { Enabled: false })
-            _knownDisabled[modDir] = 0;
-
         // TemporarySetting is the only kind Glamourer re-asserts by itself after every redraw; every other kind
         // is deliberate and must always composite.
-        bool ambient = change == ModSettingChange.TemporarySetting;
+        ActOnSettingChange(change, collId, modDir, sidecar, force: change != ModSettingChange.TemporarySetting, own);
+    }
+
+    /// <summary>How long after our own redraw a temporary setting is taken for Glamourer writing it again.</summary>
+    private const long SettingEchoWindowMs = 1500;
+
+    /// <summary>What a re-check asks of the compositor.</summary>
+    private sealed class SettingRecheckPort(CompositorService owner) : SettingRechecks.IPort
+    {
+        public long Now => Environment.TickCount64;
+        public long WindowEnds => Interlocked.Read(ref owner._lastOwnRedrawTick) + SettingEchoWindowMs;
+        public bool Alive => !owner._disposed && owner.config.PluginEnabled;
+        public Guid? PlayerCollection => owner.penumbra.GetPlayerCollectionId();
+
+        public bool TryRead(Guid collection, string modDir, out Interop.PenumbraBridge.ModSettingsSnapshot? settings)
+        {
+            var read = owner.penumbra.ReadModSettings(collection, modDir);
+            settings = read.Settings;
+            return read.Kind != Interop.PenumbraBridge.SettingsReadKind.Failed;
+        }
+
+        public void After(long delayMs, Action action) => _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay((int)Math.Clamp(delayMs, 0, 60_000)).ConfigureAwait(false);
+                if (owner._disposed) return;
+                await Plugin.Framework.RunOnFrameworkThread(action).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (owner._disposed || IsLoadContextUnloading(ex)) { }
+            catch (Exception ex) { owner.log.Error(ex, "[Proteus] setting re-check failed"); }
+        });
+
+        public void Act(Guid collection, string modDir, bool own)
+        {
+            owner.log.Debug("[Proteus] {0}: a temporary setting changed during our own redraw — acting on it now", modDir);
+            owner.ActOnSettingChange(ModSettingChange.TemporarySetting, collection, modDir, owner.HasSidecar(modDir),
+                                     force: false, own);
+        }
+    }
+
+    /// <summary>A settings change that is a change: rebuild, for an overlay mod or one that moved a base.</summary>
+    private void ActOnSettingChange(ModSettingChange change, Guid collId, string modDir, bool sidecar, bool force, bool own)
+    {
+        // Everything below acts, so this is where a mod joins _knownDisabled: the set means "a composite was kicked
+        // off with this mod off", which the early returns above do not guarantee.
+        if (penumbra.GetModSettings(collId, modDir) is { Enabled: false })
+            _knownDisabled[modDir] = 0;
 
         if (sidecar)
         {
             // The mod's files may have changed underneath a cached decode (a reinstall/edit that kept the
             // same timestamp or byte length); drop this mod's cached textures so the composite re-reads them.
             textureLoader.EvictMod(modDir);
-            TriggerRecomposite($"ModSettingChanged:{change}:{modDir}", force: !ambient, deferWhileHeld: own);
+            TriggerRecomposite($"ModSettingChanged:{change}:{modDir}", force: force, deferWhileHeld: own);
             return;
         }
 
         // Not an overlay mod: the only other thing we react to is a body mod, whose change can leave the cached
         // snapshot wrong. Its detection reads the mod's files, so run it off the framework thread.
-        EvaluateSurfaceModOffThread(modDir, $"ModSettingChanged:{change}:{modDir}", force: !ambient,
+        EvaluateSurfaceModOffThread(modDir, $"ModSettingChanged:{change}:{modDir}", force: force,
             checkBasesMoved: true, deferWhileHeld: own);
     }
 
@@ -147,19 +191,63 @@ public partial class CompositorService
     private bool MayMoveOurBases(string modDir)
         => !_bodyModCache.TryGetValue(modDir, out var cached) || cached.AffectsComposite;
 
+    /// <summary>
+    /// The remembered sources may be out of date. Only marks them: a composite that is running goes on reading the ones it
+    /// started with, since our own redirects mask the live answer (#248). The next one's prime renews them.
+    /// </summary>
     private void InvalidateUpstreamCache(string reason)
     {
         // Does not clear _lastCompositeFingerprint: Glamourer's zone-in re-asserts would blind the unchanged-inputs
         // gate. A base that really moved shows up in the upstream identity the fingerprint carries.
-        // Retry marks and _upstreamSettled are cleared with the memo; the latter would otherwise outrank live resolves.
-        _upstreamUnsettled.Clear();
+        if (Interlocked.Exchange(ref _upstreamsStale, 1) == 0)
+            log.Debug("[Proteus] upstream cache out of date ({0})", reason);
+    }
+
+    /// <summary>
+    /// Ask for every remembered source again. Called by <see cref="PrimeUpstreamCache"/> alone, for the current run, under
+    /// <see cref="_manifestLock"/>.
+    /// </summary>
+    /// <param name="masked">The paths our published manifest redirects.</param>
+    private void RenewUpstreams(Func<string, bool> masked)
+    {
+        // Settled marks would otherwise outrank live resolves.
         _upstreamSettled.Clear();
         _upstreamIsGameData.Clear();
         _texGameDataSeen.Clear();   // #70: a texture settles as game data only on two fresh primes after a change
-        if (_upstreamByGamePath.IsEmpty) return;
-        _upstreamByGamePath.Clear();
-        log.Debug("[Proteus] upstream cache cleared ({0})", reason);
+        RenewSources(_upstreamByGamePath, _upstreamUnsettled, masked);
     }
+
+    /// <summary>
+    /// A path we mask keeps its source, to be primed again: until Penumbra answers, the old one is a better guess than the
+    /// game's file. Every other path is forgotten: Penumbra answers those live, and the fingerprint must not read an old one.
+    /// </summary>
+    internal static void RenewSources(ConcurrentDictionary<string, string> sources, ConcurrentDictionary<string, byte> unsettled,
+                                      Func<string, bool> masked)
+    {
+        foreach (var p in sources.Keys)
+            if (masked(p)) unsettled[p] = 0;
+            else sources.TryRemove(p, out _);
+        foreach (var p in unsettled.Keys)
+            if (!masked(p)) unsettled.TryRemove(p, out _);
+    }
+
+    /// <summary>A path not settled before, and withdrawn from our manifest since, is forgotten: Penumbra answers it live now.
+    /// One that shows a preview is not, as that answer would be the preview.</summary>
+    internal static void ForgetWithdrawn(ConcurrentDictionary<string, string> sources, ConcurrentDictionary<string, byte> unsettled,
+                                         Func<string, bool> masked, Func<string, bool> showsPreview)
+    {
+        foreach (var p in unsettled.Keys)
+        {
+            if (masked(p) || showsPreview(p)) continue;
+            sources.TryRemove(p, out _);
+            unsettled.TryRemove(p, out _);
+        }
+    }
+
+    /// <summary>Whether the last composite, or one running now, read a file from inside this mod's folder.</summary>
+    private bool SuppliesASource(string modDir)
+        => MoveNeedsComposite(null, _lastBaseUpstreams, modsRoot, modDir)
+        || MoveNeedsComposite(null, _upstreamByGamePath, modsRoot, modDir);
 
     /// <summary>Whether a mod installed is news for the bases a composite reads: any mod but Proteus's own output.</summary>
     internal static bool ModAddedInvalidatesUpstreams(string modDir)
@@ -174,8 +262,8 @@ public partial class CompositorService
         // A (re)install almost always rewrites the mod's files — evict any stale cached decodes for it.
         textureLoader.EvictMod(modDir);
         // Our own output mod, registered by a composite (EnsureManagedModExists): never a base, and the upstreams
-        // remembered point into other mods. Clearing them here would leave a rebuild that a renamed copy of this mod
-        // still masks (see AddManagedAlias) nothing but game data to stand on.
+        // remembered point into other mods. There is nothing to ask again, least of all while a renamed copy of this mod
+        // still masks them (see AddManagedAlias).
         if (!ModAddedInvalidatesUpstreams(modDir)) return;
         InvalidateUpstreamCache($"ModAdded:{modDir}");
         if (HasSidecar(modDir))
@@ -227,7 +315,8 @@ public partial class CompositorService
         InvalidateUpstreamCache($"ModDeleted:{modDir}");
 
         // Read from the snapshot taken above: ForgetDiscovered has already removed the entry from LastDiscovered.
-        if (!wasDiscovered && !wasComposed)
+        // A mod never classified can still have supplied a file we read.
+        if (!wasDiscovered && !wasComposed && !SuppliesASource(modDir))
             return;
         TriggerRecomposite($"ModDeleted:{modDir}");
     }
@@ -250,9 +339,8 @@ public partial class CompositorService
 
         // A base-providing mod that supplied none of the files the last composite read (disabled or outranked):
         // deleting it moves nothing. Mods never classified as base-providing are left to the !wasComposed path below.
-        if (wasComposed && _lastBaseUpstreams is { } upstreams)
-            return !upstreams.Values.Any(v =>
-                string.Equals(ModFolderOf(v), modDir, StringComparison.OrdinalIgnoreCase));
+        if (wasComposed && _lastBaseUpstreams != null)
+            return !SuppliesASource(modDir);
 
         return false;
     }
@@ -370,14 +458,16 @@ public partial class CompositorService
     /// settings change that has not moved a base yet still gets its re-check, since a file can move late.
     /// </summary>
     /// <param name="surface">Whether the mod has a surface tree; it decides nothing here, kept for the record.</param>
+    /// <param name="composing">A composite was pending or running: it may read a file of this mod that the last one did not
+    /// (a host just put on), so a mod that provides none of our bases yet is looked at again after it (#248).</param>
     internal static SettingDecision DecideSettingChange(bool surface, bool affects, bool checkBasesMoved, bool baseMoved,
-                                                        bool shapesMoved, bool force)
+                                                        bool shapesMoved, bool force, bool composing = false)
     {
         _ = surface;
         if (!affects)
             return shapesMoved
                 ? new SettingDecision(SettingVerdict.Recomposite, true, false, false)
-                : new SettingDecision(SettingVerdict.Ignore, false, false, false);
+                : new SettingDecision(SettingVerdict.Ignore, false, false, checkBasesMoved && composing);
         if (checkBasesMoved && !baseMoved)
             return new SettingDecision(shapesMoved ? SettingVerdict.Recomposite : SettingVerdict.Ignore, shapesMoved,
                                        false, true);
@@ -471,6 +561,7 @@ public partial class CompositorService
                     shapesMoved = false;
                 }
 
+                bool composing = CompositeBusy;   // before the verdict, which knows only the last composite's bases
                 var (surface, affects) = ClassifySurfaceMod(modDir);
                 if (surface || affects)
                 {
@@ -492,7 +583,7 @@ public partial class CompositorService
                     baseMoved = ModSettingMovedABase(supplied, out why, out _);
                 }
 
-                var d = DecideSettingChange(surface, affects, checkBasesMoved, baseMoved, shapesMoved, force);
+                var d = DecideSettingChange(surface, affects, checkBasesMoved, baseMoved, shapesMoved, force, composing);
                 RecheckDebt.Debt? debt = null;
                 if (markOwed && WhenToMarkMaterials(d) == MaterialsMark.Now)
                 {
@@ -517,10 +608,10 @@ public partial class CompositorService
                         reason, _compositeBaseKeys?.Paths.Count ?? 0);
                 if (d.ScheduleRecheck)
                 {
-                    if (!shapesMoved)
+                    if (affects && !shapesMoved)
                         log.Information("[Proteus] {0}: settings changed but no base moved ({1}) — no "
                                       + "recomposite (re-checking in {2}ms)", reason, why, MovedBaseRecheckMs);
-                    ScheduleMovedBaseRecheck(modDir, supplied!, reason, force, deferWhileHeld: deferWhileHeld, debt);
+                    ScheduleMovedBaseRecheck(modDir, supplied, reason, force, deferWhileHeld: deferWhileHeld, debt);
                     markOwed = false;   // handed off (an AtRecheck debt always reaches here: it needs ScheduleRecheck)
                 }
                 else if (affects && checkBasesMoved)
@@ -550,21 +641,24 @@ public partial class CompositorService
 
     /// <summary>
     /// Ask <see cref="ModSettingMovedABase"/> once more after Penumbra has finished rebuilding the collection
-    /// (see <see cref="MovedBaseRecheckMs"/>), and composite if the answer changed. One in flight per mod.
+    /// (see <see cref="MovedBaseRecheckMs"/>), and composite if the answer changed. One in flight per mod. A composite
+    /// pending or running is waited for (<see cref="RecheckDue"/>): the question is whether what IT read has moved.
     /// </summary>
+    /// <param name="supplied">The game paths the mod provides; null when it provided none of our bases, asked again then.</param>
     /// <param name="deferWhileHeld">From an auto refit batch's own write: held with the batch (see <see cref="RedrawHold"/>).</param>
     /// <param name="debt">The materials reload the change left to this re-check (#154), or null.</param>
-    private void ScheduleMovedBaseRecheck(string modDir, IReadOnlyCollection<string> supplied,
+    private void ScheduleMovedBaseRecheck(string modDir, IReadOnlyCollection<string>? supplied,
                                           string reason, bool force, bool deferWhileHeld, RecheckDebt.Debt? debt = null)
     {
+        long changedAt = Environment.TickCount64;
         for (int spin = 0; ; spin++)
         {
-            var mine = new RecheckDebt();
+            var mine = new RecheckDebt(changedAt);
             if (debt is { } d0) mine.TryMerge(d0.Tick, d0.OwedWhileHeld, d0.Ambient);
             if (_pendingMoveRecheck.TryAdd(modDir, mine)) { StartRecheck(mine); return; }
-            // One already pending: its verdict judges this change's debt too.
+            // One already pending: its verdict judges this change and its debt too, after the whole wait.
             if (_pendingMoveRecheck.TryGetValue(modDir, out var pending)
-                && (debt is not { } d || pending.TryMerge(d.Tick, d.OwedWhileHeld, d.Ambient)))
+                && (debt is { } d ? pending.TryMerge(d.Tick, d.OwedWhileHeld, d.Ambient) : pending.Touch(changedAt)))
                 return;
             if (spin >= RecheckSpinLimit)
             {
@@ -578,14 +672,32 @@ public partial class CompositorService
 
         void StartRecheck(RecheckDebt mine) => _ = Task.Run(async () =>
         {
+            bool judging = false;
             try
             {
-                await Task.Delay(MovedBaseRecheckMs).ConfigureAwait(false);
-                if (_disposed || !config.PluginEnabled) return;
+                long started = Environment.TickCount64;
+                // Judged before a composite that alone knows the mod is on record, the mod would pass for one we don't read.
+                int cap = supplied == null ? UnknownModIdleCapMs : MovedBaseIdleCapMs;
+                do
+                {
+                    await Task.Delay(100).ConfigureAwait(false);
+                    if (_disposed || !config.PluginEnabled) return;
+                }
+                while (!mine.TrySeal(changed => RecheckDue(CompositeBusy, Environment.TickCount64 - changed,
+                                                           Environment.TickCount64 - started, cap)));
+                // Out of the way at once: a change from here on schedules its own. Counted as an evaluation meanwhile, for
+                // BodyEvaluationPending.
+                NoteEvaluating(modDir, +1);
+                judging = true;
+                _pendingMoveRecheck.TryRemove(new KeyValuePair<string, RecheckDebt>(modDir, mine));
 
+                supplied ??= ClassifySurfaceMod(modDir).Affects ? ScanModManifests(Path.Combine(modsRoot, modDir)).Paths : [];
                 // The path set is still good; the baseline may have been republished by another composite, and comparing
                 // against that is right since it is what the character wears.
-                bool moved = ModSettingMovedABase(supplied, out var why, out int held);
+                // Still none of our bases: nothing of ours can have moved, also when there is no composite to compare with yet.
+                string why = "it provides none of our bases";
+                int held = 0;
+                bool moved = supplied.Count > 0 && ModSettingMovedABase(supplied, out why, out held);
                 if (mine.Take() is { } owed && MaterialsOwedAtRecheck(moved, held, owed.Ambient, RedrawSince(owed.Tick)))
                     MarkMaterialsDirty(owedWhileHeld: owed.OwedWhileHeld);
                 if (!moved) return;
@@ -612,10 +724,18 @@ public partial class CompositorService
                 {
                     // Its own entry only, whatever happened above: a newer holder is never taken for this one.
                     _pendingMoveRecheck.TryRemove(new KeyValuePair<string, RecheckDebt>(modDir, mine));
+                    if (judging) NoteEvaluating(modDir, -1);
                 }
             }
         });
     }
+
+    /// <summary>
+    /// Whether the re-check may judge: Penumbra has had <see cref="MovedBaseRecheckMs"/> since the newest change, and no
+    /// composite is pending or running — or it has waited <paramref name="capMs"/> for one.
+    /// </summary>
+    internal static bool RecheckDue(bool compositeBusy, long sinceChangeMs, long waitedMs, int capMs = MovedBaseIdleCapMs)
+        => sinceChangeMs >= MovedBaseRecheckMs && (!compositeBusy || waitedMs >= capMs);
 
     /// <summary>How many yields a change waits for a closing re-check's entry to go before marking at once.</summary>
     private const int RecheckSpinLimit = 50;
@@ -624,7 +744,8 @@ public partial class CompositorService
     /// Resolve the models the second skin cuts its shells from, so they are recorded as composite bases.
     /// SecondSkinService resolves them directly and <see cref="PrimeUpstreamCache"/> excludes gear paths, so
     /// without this <see cref="ModSettingMovedABase"/> cannot see an outfit option that moves a shell source.
-    /// Runs after the gear phase against a settled collection; our manifest never publishes these paths.
+    /// Runs just before the shell is cut, so a change while it is being cut reads as moved; our manifest never publishes
+    /// these paths.
     /// </summary>
     private void RecordShellSourceUpstreams()
     {

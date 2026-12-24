@@ -93,7 +93,7 @@ public class UpstreamGameDataTests
         const string disk = @"E:\mods\Hands\glv.mdl";
         Assert.Equal(disk, CompositorService.SettledAnswer(Glv, true, disk, _ => true, _ => false));
         Assert.Equal(Glv, CompositorService.SettledAnswer(Glv, true, Glv, _ => false, _ => false));
-        Assert.Null(CompositorService.SettledAnswer(Glv, false, disk, _ => true, _ => false));   // cleared by InvalidateUpstreamCache
+        Assert.Null(CompositorService.SettledAnswer(Glv, false, disk, _ => true, _ => false));   // cleared by RenewUpstreams
         Assert.Null(CompositorService.SettledAnswer(Glv, true, disk, _ => true, _ => true));   // our own output
         Assert.Null(CompositorService.SettledAnswer(Glv, true, disk, _ => false, _ => false));
     }
@@ -192,11 +192,14 @@ public class UpstreamGameDataTests
     {
         // Vanilla settled; a texture mod enabled (invalidate: every mark cleared); one game-data echo → not settled.
         var ev = Source("Services/CompositorService.Events.cs");
-        int inv = ev.IndexOf("private void InvalidateUpstreamCache(", StringComparison.Ordinal);
-        Assert.True(inv > 0);
-        var body = ev[inv..ev.IndexOf("}", ev.IndexOf("_upstreamByGamePath.Clear();", inv, StringComparison.Ordinal), StringComparison.Ordinal)];
+        // The invalidation marks; the next prime renews, which clears them (#248).
+        Assert.Contains("Interlocked.Exchange(ref _upstreamsStale, 1)",
+                        IssueSweepEWiringTests.Member(ev, "private void InvalidateUpstreamCache("));
+        var body = IssueSweepEWiringTests.Member(ev, "private void RenewUpstreams(");
         Assert.Contains("_texGameDataSeen.Clear();", body);
-        Assert.Contains("_upstreamByGamePath.Clear();", body);
+        Assert.Contains("RenewSources(_upstreamByGamePath, _upstreamUnsettled, masked);", body);
+        Assert.Contains("if (Interlocked.Exchange(ref _upstreamsStale, 0) != 0) RenewUpstreams(",
+                        Source("Services/CompositorService.Upstream.cs"));
         bool sawBefore = false;   // cleared
         Assert.Equal((null, false), CompositorService.PrimeResult(Base, None, true, true, false, sawBefore));
     }

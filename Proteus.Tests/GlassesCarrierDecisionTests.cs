@@ -21,6 +21,56 @@ public sealed class GlassesCarrierDecisionTests
         => Glasses(featureOn, gearWanted, shellBuilt, published, writeFailed, recorded, drawn, metKnown, anyMetWorn,
                    cooldownLeft, sinceRemoval, resting, () => { onLiveCheck?.Invoke(); return live; }, livePolls);
 
+    private const ulong OurRow = 243;
+
+    [Theory]
+    [Trait("Plan", "AC-issue-sweep-e-7")]
+    [InlineData(12UL, true)]
+    [InlineData(OurRow, false)]
+    [InlineData(0UL, false)]
+    public void ForeignRow_NeverWritten(ulong worn, bool held)
+    {
+        // [AC-issue-sweep-e-7] Another pair in the slot refuses the write; none, or our own, does not.
+        bool wrote = false;
+        var o = CarrierWrites.GuardedEquip(f => f(), () => false, () => GlassesHeld(worn, OurRow) ? "b:" + worn : null,
+                                           () => wrote = true);
+        Assert.Equal(!held, wrote);
+        Assert.Equal(held ? CarrierWrites.EquipResult.SlotHeld : CarrierWrites.EquipResult.Written, o.Result);
+        // Withheld from the chooser only while the walk shows no facewear at all.
+        Assert.Equal(held, GlassesUnseenHeld(worn, OurRow, metKnown: true, anyMetWorn: false));
+        Assert.False(GlassesUnseenHeld(worn, OurRow, metKnown: true, anyMetWorn: true));
+        Assert.False(GlassesUnseenHeld(worn, OurRow, metKnown: false, anyMetWorn: false));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-issue-sweep-e-12")]
+    public void CustomRow_Held_OneRecomposite()
+    {
+        // [EDGE-issue-sweep-e-12]
+        Assert.True(GlassesHeld(GlassesRecord.CustomGlassesRow, OurRow));
+        Assert.Equal("a custom glasses item", GlassesRecord.Describe(GlassesRecord.CustomGlassesRow));
+        Assert.Equal("item #12", GlassesRecord.Describe(12));
+        var latch = new HeldRecomposeLatch();
+        string key = "b:" + GlassesRecord.CustomGlassesRow;
+        Assert.True(latch.TryClaim("glasses", key));
+        Assert.False(latch.TryClaim("glasses", key));
+        latch.ResetSlot("glasses");
+        Assert.True(latch.TryClaim("glasses", key));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-issue-sweep-e-13")]
+    public void Unreadable_Writes()
+    {
+        // [EDGE-issue-sweep-e-13] A row that could not be read holds nothing, and its failure costs no other reading.
+        Assert.False(GlassesHeld(null, OurRow));
+        var h = ReadHoldersSafely(() => new Dictionary<string, ulong?> { ["Neck"] = 1 }, () => null, null,
+                                  () => throw new FormatException());
+        Assert.Null(h.GlassesRow);
+        Assert.NotNull(h.Glamourer);
+        Assert.Equal(12UL, ReadHoldersSafely(() => throw new FormatException(), () => null, null, () => 12UL).GlassesRow);
+    }
+
     [Fact]
     public void FailedBuildRemovesOurCarrier() // [AC-face-glasses-priority-4] [EDGE-face-glasses-priority-13]
     {

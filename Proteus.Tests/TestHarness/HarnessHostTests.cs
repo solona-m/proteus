@@ -291,7 +291,7 @@ public class HarnessHostTests : IDisposable
         using var host = Host();
         host.Command("on");
         var s = SessionFile!;
-        game.RunBody = (_, _, ct) => { host.Command("off"); ct.ThrowIfCancellationRequested(); return 0; };
+        game.RunBody = (_, runLog, ct) => { runLog.Touch(); host.Command("off"); ct.ThrowIfCancellationRequested(); return 0; };
         var jobs = host.Jobs!;
         string id = await StartRefit(s);
         JobView? v = null;
@@ -311,7 +311,7 @@ public class HarnessHostTests : IDisposable
         host.Command("on");
         var s = SessionFile!;
         var reachedRun = new ManualResetEventSlim();
-        game.RunBody = (_, _, _) => { dispatcher.Stall(); reachedRun.Set(); return 1; };
+        game.RunBody = (_, runLog, _) => { runLog.Touch(); dispatcher.Stall(); reachedRun.Set(); return 1; };
         var jobs = host.Jobs!;
         string id = await StartRefit(s);
         Assert.True(reachedRun.Wait(TimeSpan.FromSeconds(10)));

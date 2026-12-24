@@ -339,7 +339,7 @@ public class SizeSetMadeOnSizeTests
     {
         var prepared = SizeSetLaunch.Prepare(new Dictionary<string, string>(), @"C:\mods", _ => null, @"C:\mods\Outfit", ["rue"],
                                              yas: true, remake: false, ends: false, piercings: false, keepHiddenSkin: false,
-                                             madeOn: "Bibo+", _ => null, Substitute.For<IPluginLog>());
+                                             madeOn: "Bibo+", "retired", _ => null, Substitute.For<IPluginLog>());
         Assert.Null(prepared.Request.MadeOnSize);
         Assert.Null(new SizeSetRefit.Request("mod", [], true, false, []).MadeOnSize);
     }

@@ -777,6 +777,144 @@ public partial class MeshToggleServiceTests
             g.GetProperty("Options").EnumerateArray().Select(o => o.GetProperty("Name").GetString()));
     }
 
+    private const string StrapsHead =
+        "{\"Type\":\"Imc\",\"Name\":\"Straps\",\"Priority\":4,\"Identifier\":{\"ObjectType\":\"Equipment\",\"PrimaryId\":43,"
+        + "\"Variant\":1,\"EquipSlot\":\"Body\"},\"DefaultEntry\":{\"MaterialId\":1,\"AttributeMask\":1023},\"DefaultSettings\":1,";
+
+    private static string Meta(Mod mod) => File.ReadAllText(Path.Combine(mod.Root, "meta.json"));
+
+    private static string RecordText(Mod mod) => File.ReadAllText(Path.Combine(mod.Root, "Proteus", MeshToggleService.RecordFile));
+
+    /// <summary>The manifest with these groups in front of the ones it has.</summary>
+    private static void AddGroups(Mod mod, string groups)
+        => File.WriteAllText(Path.Combine(mod.Root, "meta.json"), Meta(mod).Replace("\"Groups\": [", "\"Groups\":[")
+            .Replace("\"Groups\":[", "\"Groups\":[" + groups + ","));
+
+    /// <summary>A write of "Belt" that must be refused, with the model, the manifest and the record left as they were.</summary>
+    private static MeshToggleService.Outcome RefusedBelt(Mod mod)
+    {
+        var (model, meta, record) = (mod.Model(), Meta(mod), RecordText(mod));
+        var parts = ModelPartReader.Read(model)!;
+        var outcome = Write(mod, parts, new MeshToggleService.Plan("Belt", [parts.Parts[1]]));
+        Assert.False(outcome.Ok);
+        Assert.Equal(model, mod.Model());
+        Assert.Equal(meta, Meta(mod));
+        Assert.Equal(record, RecordText(mod));
+        return outcome;
+    }
+
+    /// <summary>A two-part model whose first part has the switch "Bow", in Proteus's own group.</summary>
+    private static Mod WithBow()
+    {
+        var mod = new Mod(SyntheticModel.Build([], Mesh(new SyntheticModel.Sub(0), new SyntheticModel.Sub(0))));
+        var parts = ModelPartReader.Read(mod.Model())!;
+        Assert.True(Write(mod, parts, new MeshToggleService.Plan("Bow", [parts.Parts[0]])).Ok);
+        return mod;
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-issue-sweep-e-4")]
+    public void FirstAdoption_KeptNameCollides_Refused_ManifestUnchanged()
+    {
+        // [AC-issue-sweep-e-4] The author's group appears with a "Bow" of its own while Proteus's group still drives ours:
+        // merging took the author's "Bow" for ours and dropped it.
+        using var mod = WithBow();
+        AddGroups(mod, StrapsHead + "\"Options\":[{\"Name\":\"bow\",\"AttributeMask\":512}]}");
+        var outcome = RefusedBelt(mod);
+        Assert.Contains("Bow", outcome.Message);
+        Assert.Contains("Straps", outcome.Message);
+        Assert.Equal("bow", Assert.Single(mod.Group("Straps").GetProperty("Options").EnumerateArray()).GetProperty("Name").GetString());
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-issue-sweep-e-7")]
+    public void AlreadyAdopted_WritesAsBefore()
+    {
+        // [EDGE-issue-sweep-e-7] Our own options in a group already merged into are replaced, not taken for the author's.
+        using var mod = new Mod(SyntheticModel.Build([], Mesh(new SyntheticModel.Sub(0), new SyntheticModel.Sub(0))));
+        WriteAuthorImcGroup(mod);
+        var parts = ModelPartReader.Read(mod.Model())!;
+        Assert.True(Write(mod, parts, new MeshToggleService.Plan("Bow", [parts.Parts[0]])).Ok);
+        parts = ModelPartReader.Read(mod.Model())!;
+        var again = Write(mod, parts, new MeshToggleService.Plan("Belt", [parts.Parts[1]]));
+        Assert.True(again.Ok, again.Message);
+        Assert.Equal(["締める", "Bow", "Belt"],
+            mod.Group("Straps").GetProperty("Options").EnumerateArray().Select(o => o.GetProperty("Name").GetString()));
+    }
+
+    [Theory]
+    [Trait("Plan", "AC-issue-sweep-e-5")]
+    [Trait("Plan", "EDGE-issue-sweep-e-8")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DuplicateGroupName_Refused_BothGroupsStay(bool otherCase)
+    {
+        // [AC-issue-sweep-e-5] [EDGE-issue-sweep-e-8] A second group of our group's name, in any case, went with the write.
+        using var mod = WithBow();
+        string name = MeshToggleService.GroupNameFor("Body");
+        AddGroups(mod, "{\"Type\":\"Single\",\"Name\":\"" + (otherCase ? name.ToUpperInvariant() : name)
+                       + "\",\"DefaultSettings\":0,\"Options\":[{\"Name\":\"Red\",\"Files\":{}}]}");
+        Assert.Contains(name, RefusedBelt(mod).Message);
+        Assert.Equal(2, JsonDocument.Parse(Meta(mod)).RootElement.GetProperty("Groups").GetArrayLength());
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-issue-sweep-e-5")]
+    public void DuplicateGroupName_OfTheGroupToMergeInto_Refused()
+    {
+        // [AC-issue-sweep-e-5] The author has two groups of one name, and the switches would go into one of them.
+        using var mod = WithBow();
+        AddGroups(mod, StrapsHead + "\"Options\":[{\"Name\":\"Hide\",\"AttributeMask\":512}]},"
+                       + "{\"Type\":\"Single\",\"Name\":\"Straps\",\"DefaultSettings\":0,\"Options\":[{\"Name\":\"Red\",\"Files\":{}}]}");
+        Assert.Contains("Straps", RefusedBelt(mod).Message);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-issue-sweep-e-30")]
+    public void UnreadableManifest_Refused_NothingWritten()
+    {
+        // [EDGE-issue-sweep-e-30] The model was tagged before the group write refused.
+        using var mod = WithBow();
+        var redirects = Redirects(mod);
+        File.WriteAllText(Path.Combine(mod.Root, "meta.json"), "{ not json");
+        var (model, record) = (mod.Model(), RecordText(mod));
+        var parts = ModelPartReader.Read(model)!;
+        var outcome = MeshToggleService.Write(mod.Root, redirects.Single(r => r.File == ModelRel), parts,
+            [new MeshToggleService.Plan("Belt", [parts.Parts[1]])], redirects, _ => Imc());
+        Assert.False(outcome.Ok);
+        Assert.Contains(mod.Root, outcome.Message);
+        Assert.Equal(model, mod.Model());
+        Assert.Equal(record, RecordText(mod));
+        Assert.Equal("{ not json", Meta(mod));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-issue-sweep-e-33")]
+    public void RenamedAdoptedGroup_Refused_NeutralMessage()
+    {
+        // [EDGE-issue-sweep-e-33] The group our "Bow" was merged into is renamed, and its old name given to another group:
+        // the "Bow" there is ours, but nothing says so any more.
+        using var mod = new Mod(SyntheticModel.Build([], Mesh(new SyntheticModel.Sub(0), new SyntheticModel.Sub(0))));
+        WriteAuthorImcGroup(mod);
+        var parts = ModelPartReader.Read(mod.Model())!;
+        Assert.True(Write(mod, parts, new MeshToggleService.Plan("Bow", [parts.Parts[0]])).Ok);
+        File.WriteAllText(Path.Combine(mod.Root, "meta.json"), Meta(mod).Replace("\"Straps\"", "\"Ribbons\""));
+        AddGroups(mod, "{\"Type\":\"Single\",\"Name\":\"Straps\",\"DefaultSettings\":0,\"Options\":[{\"Name\":\"Red\",\"Files\":{}}]}");
+
+        string meta = Meta(mod);
+        var model = mod.Model();
+        parts = ModelPartReader.Read(model)!;
+        var outcome = Write(mod, parts, new MeshToggleService.Plan("Belt", [parts.Parts[1]]));
+        Assert.False(outcome.Ok);
+        Assert.Contains("Bow", outcome.Message);
+        Assert.Contains("Ribbons", outcome.Message);
+        Assert.DoesNotContain("mod's own", outcome.Message);
+        Assert.Equal(model, mod.Model());
+        Assert.Equal(["締める", "Bow"],
+            mod.Group("Ribbons").GetProperty("Options").EnumerateArray().Select(o => o.GetProperty("Name").GetString()));
+        Assert.Contains("Red", meta);
+    }
+
     /// <summary>
     /// The whole point of the feature, end to end: a bow welded into a skirt the author ALREADY switches is
     /// cut out and given a switch of its own.

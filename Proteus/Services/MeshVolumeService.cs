@@ -101,6 +101,7 @@ internal static partial class MeshVolumeService
         }
 
         // ── from here on the mod is being changed ───────────────────────────
+        bool modelWritten = false;   // a failure after it leaves our own bytes in the file, and says so
         try
         {
             lock (WriteLock)
@@ -108,15 +109,21 @@ internal static partial class MeshVolumeService
                 // Both resolved before anything is copied: a rel outside the mod throws here, with nothing on disk.
                 var target = ModPath.Resolve(modRoot, rel);
                 var backup = ModPath.Backup(modRoot, BackupSubdir, rel);
+                // A record that is there and cannot be read is never written over: the new one would name only this file,
+                // and the brush's Undo and a size set would no longer know the others.
+                // Read once: a second read, after the model is written, could fail where this one did not.
+                var record = ReadRecord(modRoot);
+                if (record == null && HasRecordFile(modRoot)) return new Outcome(false, RecordUnreadableText(), 0);
                 Backup(target, backup);
                 // Stamped only when the save changes the file (ModelBackupOrder). Lengths first: a stat, no read; the
                 // equal-length read hits the OS cache the previous save's write just filled.
                 bool changed = !File.Exists(target) || new FileInfo(target).Length != written.Model.Length
                             || !File.ReadAllBytes(target).AsSpan().SequenceEqual(written.Model);
                 PenumbraModMeta.AtomicWrite(target, written.Model);
+                modelWritten = true;
                 if (changed) ModelBackupOrder.NoteChanged(modRoot, BackupSubdir, rel);
 
-                var record = ReadRecord(modRoot) ?? new MeshVolumeRecord();
+                record ??= new MeshVolumeRecord();
                 if (!record.Files.Contains(rel, StringComparer.OrdinalIgnoreCase)) record.Files.Add(rel);
                 record.Versions[rel] = MeshVolumeSolve.Version;
                 record.Worst[rel] = solve.Worst;
@@ -126,7 +133,7 @@ internal static partial class MeshVolumeService
         catch (Exception ex)
         {
             return new Outcome(false, string.Format(
-                ProteusLoc.Localize("MeshVolume.Apply.Failed.Fmt", "Writing failed: {0}"), ex.Message), 0);
+                ProteusLoc.Localize("MeshVolume.Apply.Failed.Fmt", "Writing failed: {0}"), ex.Message), modelWritten ? 1 : 0);
         }
 
         return new Outcome(true, "", 1, written.UnmappedSpares, written.WindChannel?.MeshesRefused ?? 0);
@@ -555,10 +562,12 @@ internal static partial class MeshVolumeService
                 if (after.AsSpan().SequenceEqual(before)) continue;
                 if (upgradedHere) upgraded++;
 
+                // Before the first write: an unreadable record is refused here, as in Apply.
+                record ??= ReadRecord(modRoot)
+                           ?? (HasRecordFile(modRoot) ? throw new IOException(RecordUnreadableText()) : new MeshVolumeRecord());
                 Backup(path, backupPath);
                 PenumbraModMeta.AtomicWrite(path, after);
                 ModelBackupOrder.NoteChanged(modRoot, BackupSubdir, rel);   // after differs from before (checked above)
-                record ??= ReadRecord(modRoot) ?? new MeshVolumeRecord();
                 if (!record.Files.Contains(rel, StringComparer.OrdinalIgnoreCase)) record.Files.Add(rel);
                 record.Versions[rel] = MeshVolumeSolve.Version;
                 changed++;
@@ -703,6 +712,24 @@ internal static partial class MeshVolumeService
 
     public static bool IsPatched(string modRoot, string rel)
         => ReadRecord(modRoot)?.Files.Contains(Rel(rel), StringComparer.OrdinalIgnoreCase) == true;
+
+    private static string RecordUnreadableText()
+        => string.Format(ProteusLoc.Localize("MeshVolume.Apply.RecordUnreadable.Fmt",
+            "Not saved: the brush's record in this mod (Proteus/{0}) could not be read. " +
+            "Close any program using the mod's files."), RecordFile);
+
+    /// <summary>Whether the brush's record file is there, readable or not.</summary>
+    internal static bool HasRecordFile(string modRoot)
+        => File.Exists(Path.Combine(modRoot, SidecarDiscoveryService.SidecarSubdir, RecordFile));
+
+    /// <summary>
+    /// <see cref="IsPatched"/>, but a record that is there and cannot be read (held, garbled) counts as naming the file
+    /// when the brush holds a backup of it: for whoever is about to replace the file, and must not guess (#182).
+    /// </summary>
+    internal static bool MayBePatched(string modRoot, string rel)
+        => ReadRecord(modRoot) is { } record
+            ? record.Files.Contains(Rel(rel), StringComparer.OrdinalIgnoreCase)
+            : HasRecordFile(modRoot) && ModPath.TryBackup(modRoot, BackupSubdir, Rel(rel), out var backup) && File.Exists(backup);
 
     /// <summary>
     /// Put every brushed model back the way its author shipped it.

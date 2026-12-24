@@ -3191,9 +3191,17 @@
     "message": "{0}: {1}",
     "description": ""
   },
+  "Parts.Brush.ApplySizes.Replaced": {
+    "message": "изменено чем-то другим после последнего применения кисти, поэтому не тронуто. Откройте эту модель снова, затем примените.",
+    "description": ""
+  },
   "Parts.Brush.Saved": {
     "message": "\u0421\u043e\u0445\u0440\u0430\u043d\u0435\u043d\u043e.",
     "description": "Status line after the Studio brush saves its change into the mod."
+  },
+  "Parts.Brush.EditDropped": {
+    "message": "Эта модель была заменена, пока изменение кистью ожидало сохранения, поэтому оно отброшено. Теперь в студии показана новая модель.",
+    "description": ""
   },
   "Parts.Brush.Spares.Fmt": {
     "message": "{0} точек, принадлежащих ползункам тела этой модели, не удалось сдвинуть вместе с ней — если включить такой ползунок, местами проникновение может вернуться.",
@@ -3299,6 +3307,10 @@
     "message": "Запись не удалась: {0}",
     "description": ""
   },
+  "MeshVolume.Apply.RecordUnreadable.Fmt": {
+    "message": "Не сохранено: не удалось прочитать запись кисти в этом моде (Proteus/{0}). Закройте программы, использующие файлы мода.",
+    "description": ""
+  },
   "MeshVolume.Revert.Nothing": {
     "message": "Кисть ничего не меняла в этом моде.",
     "description": ""
@@ -3361,6 +3373,14 @@
   },
   "Parts.Write.AuthorOptionName.Fmt": {
     "message": "В собственной группе мода «{0}» уже есть опция «{1}». Дайте новому переключателю другое имя.",
+    "description": ""
+  },
+  "Parts.Write.KeptNameTaken.Fmt": {
+    "message": "В группе «{0}» уже есть вариант «{1}», и Proteus не может отличить его от своего переключателя с тем же именем. Переименуйте этот вариант в Penumbra и повторите попытку.",
+    "description": ""
+  },
+  "Parts.Write.DuplicateGroup.Fmt": {
+    "message": "В этом моде несколько групп вариантов с именем «{0}», поэтому Proteus не может определить, в какую записывать. Переименуйте одну из них в Penumbra и повторите попытку.",
     "description": ""
   },
   "Parts.Write.DuplicateName.Fmt": {
@@ -5143,6 +5163,10 @@
     "message": "Место сохранения меняет модель {0}, поэтому она создаётся заново. Подгоните и посмотрите ещё раз, затем сохраните.",
     "description": "A save refused: where it goes changes what the picked race's model is made with. {0} is the race picked."
   },
+  "Parts.Retarget.ModelReplaced": {
+    "message": "Эта модель изменена на диске, поэтому открывается заново. Подгоните и посмотрите ещё раз, затем сохраните.",
+    "description": ""
+  },
   "Parts.Retarget.BodyFallback": {
     "message": "Тело",
     "description": "Body size: starts the name of a saved Penumbra option when the target body mod's own name is unknown."
@@ -5302,6 +5326,18 @@
   "Parts.Retarget.Save.Failed.Fmt": {
     "message": "Не удалось сохранить: {0}",
     "description": "Body size status line. {0} is the error message."
+  },
+  "Parts.Retarget.Save.BrushBlocked.Fmt": {
+    "message": "«{0}»: внесены изменения кистью и через {1}. Сначала отмените {1}, затем создайте размер заново.",
+    "description": ""
+  },
+  "Parts.Retarget.Save.BrushRecordUnreadable.Fmt": {
+    "message": "«{0}» не создан заново: не удалось прочитать запись кисти в этом моде (Proteus/{1}). Закройте программы, использующие файлы мода, и повторите попытку.",
+    "description": ""
+  },
+  "Parts.Retarget.Save.BrushNotRetired.Fmt": {
+    "message": "«{0}»: размер создан заново, но резервную копию старой модели, сделанную кистью, не удалось переместить. Отмена изменений кистью в этом моде вернёт старую модель.",
+    "description": ""
   },
   "Parts.Retarget.Save.NoMaterialSet.Fmt": {
     "message": "{0} рисует бельё нового тела, а его материал можно сохранить только рядом с моделью снаряжения или аксессуара.",
@@ -5781,6 +5817,10 @@
   },
   "SizeSet.NothingAdded.SeeLog": {
     "message": "Размеры не добавлены. Причину для каждого размера можно найти в журнале Dalamud (/xllog).",
+    "description": ""
+  },
+  "SizeSet.NotReloaded": {
+    "message": "Мод изменён, но его meta.json занят другой программой, поэтому Penumbra не получила запрос на перезагрузку мода. Закройте эту программу и перезагрузите мод в Penumbra.",
     "description": ""
   },
   "SizeSet.MadeOn": {
@@ -7145,6 +7185,10 @@
   },
   "Matcap.Refused.RowGameGear": {
     "message": "Мэткап на одну строку цвета работает на собственной экипировке мода, а не на предметах самой игры.",
+    "description": ""
+  },
+  "Matcap.Refused.ModelReplaced": {
+    "message": "Эта модель изменена на диске, поэтому открывается заново. Отметьте части ещё раз, затем примените.",
     "description": ""
   },
   "Matcap.Row.GameFile": {

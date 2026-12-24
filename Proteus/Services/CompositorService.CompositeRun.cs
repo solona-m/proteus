@@ -151,6 +151,8 @@ public partial class CompositorService
         internal bool facewearWriteFailed;
         // GlassesChurn.Resting, read ONCE per run: the fingerprint and ShellPhase's chooser offer must agree.
         internal bool glassesResting;
+        // A pair that is not ours is worn and the walk shows no model for it (#208). Read once, like the above.
+        internal bool glassesHeld;
         // This run took a stray carrier over (AdoptStrayGlasses): never skipped as "inputs unchanged", which cannot see ownership.
         private bool adoptedThisRun;
         /// <summary>Per carrier slot, whether a real piece is held there (read once at the gate); null when no host is wanted.</summary>
@@ -201,6 +203,8 @@ public partial class CompositorService
                 ColdPrefetch();
                 CompositeSkin();
                 CollectSkinResults();
+                // The models the shell is cut from, which nothing else puts in the memo.
+                if (!compositor.Superseded(epoch)) compositor.RecordShellSourceUpstreams();
                 if (!BuildShells()) return;
                 if (!CommitLocators()) return;
                 Publish();
@@ -267,8 +271,12 @@ public partial class CompositorService
 
             // Discover ALL sidecar mods (incl. disabled) so the UI can list and re-enable them;
             // composite only the ones enabled in Penumbra, in priority order.
-            var allEntries = compositor.discovery.DiscoverAll();
+            var settingsRead = new List<(Guid, string, Interop.PenumbraBridge.ModSettingsSnapshot?)>();
+            var allEntries = compositor.discovery.DiscoverAll((coll, dir, settings) => settingsRead.Add((coll, dir, settings)));
             if (ct.IsCancellationRequested) return false;
+            // What this composite stands for, one the unchanged-inputs gate then skips included: a temporary setting
+            // written again with these values is no change (#198). No other discovery may say so.
+            compositor._settingEchoes.Seed(settingsRead);
 
             compositor.LastDiscovered = allEntries;
 
@@ -989,8 +997,9 @@ public partial class CompositorService
         {
             // Every base path is known and nothing expensive has started: give each a remembered upstream before anything
             // resolves through our live redirects. Before the gate, whose fingerprint includes the resolved files.
-            baseKeys = compositor.PrimeUpstreamCache(byMaterial.Keys);
-            if (ct.IsCancellationRequested) return false;
+            bool Current() => !ct.IsCancellationRequested && !compositor.Superseded(epoch);
+            baseKeys = compositor.PrimeUpstreamCache(byMaterial.Keys, Current);
+            if (!Current()) return false;
 
             // The shape of this composite (targeted materials), computed from byMaterial so a cold cache cannot perturb it.
             baseSignature = ComputeBaseKeysHash(byMaterial.Keys);
@@ -1020,7 +1029,9 @@ public partial class CompositorService
             // chooser agree; only when a host is wanted.
             if (gearOverlays.Count > 0 || contentLayers.Count > 0)
             {
-                accessoryHeld = CompositorService.HeldSlots(compositor.ReadAccessoryHolders());
+                var holders = compositor.ReadAccessoryHolders();
+                accessoryHeld = CompositorService.HeldSlots(holders);
+                glassesHeld = compositor.GlassesHeldUnseen(holders);
                 compositor.NoteGateHolders(accessoryHeld);
                 accessoryUnseenHeld = CarrierDecisions.UnseenHeld(accessoryHeld, compositor._equippedAccessoryModels,
                     p => p.Contains($"a{InvisibleRing.EmperorSetId:D4}", StringComparison.OrdinalIgnoreCase));
@@ -1028,7 +1039,8 @@ public partial class CompositorService
             fingerprint = compositor.BuildCompositeFingerprint(
                 byMaterial, gearOverlays, maskPathsByMod, maskAssetsByMod, maskRowsByMod, maskDescByMod,
                 maskShellMods, baseKeys, contentLayers, toeCapMods, glassesResting: glassesResting,
-                accessoryUnseenHeld: accessoryUnseenHeld, accessoryHeldRead: accessoryHeld != null);
+                accessoryUnseenHeld: accessoryUnseenHeld, accessoryHeldRead: accessoryHeld != null,
+                glassesHeld: glassesHeld);
 
             // The same inputs minus those only the shell reads (see the skin-reuse gate below).
             skinFingerprint = compositor.BuildCompositeFingerprint(
@@ -1391,9 +1403,6 @@ public partial class CompositorService
             // Widen the recorded base set to what this run actually resolved (_upstreamByGamePath holds every base resolved,
             // including unpublished texture bases). Authoritative only when the skin was not reused, since the blend loop
             // resolves those extra bases.
-            // The models the shell is cut from, which nothing else puts in the memo.
-            compositor.RecordShellSourceUpstreams();
-
             compositor.RecordCompositeBaseKeys(baseKeys.Concat(compositor._upstreamByGamePath.Keys), baseSignature,
                 authoritative: !skinReused);
             // What those base paths resolved to, so the next settings change is judged against a composite that happened.

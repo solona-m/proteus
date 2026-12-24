@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Plugin.Services;
@@ -30,7 +31,7 @@ public class SizeSetLaunchTests
                                                   bool yas = true, bool remake = false, bool ends = false, bool piercings = false,
                                                   string? madeOn = null, bool keepHiddenSkin = false, bool pubes = false)
         => SizeSetLaunch.Prepare(NoMods, @"C:\mods", resolve ?? (_ => null), @"C:\mods\Outfit", keys, yas, remake, ends,
-                                 piercings, keepHiddenSkin, madeOn, _ => null, Log, pubes);
+                                 piercings, keepHiddenSkin, madeOn, @"C:\config\retired-brush\Outfit", _ => null, Log, pubes);
 
     [Fact]
     [Trait("Plan", "AC-refit-keep-pubes-3")]
@@ -113,9 +114,9 @@ public class SizeSetLaunchTests
         SizeSetRefit.Request? ran = null;
         int afterChanges = 0;
         var posts = new Posts();
-        var outcome = await SizeSetLaunch.Start(prepared, new BodyModIndex(), null, Log, _ => { }, () => afterChanges++,
+        var outcome = await SizeSetLaunch.Start(prepared, new BodyModIndex(), null, Log, _ => { }, () => afterChanges++, _ => { },
                                                 posts.Post, CancellationToken.None,
-                                                (request, runLog, _) => { ran = request; runLog.Notes.Add("left out"); return 3; });
+                                                (request, runLog, _) => { ran = request; runLog.Touch(); runLog.Notes.Add("left out"); return 3; });
         Assert.NotNull(ran);
         Assert.Equal(prepared.Request.ModRoot, ran!.ModRoot);
         Assert.Equal(3, outcome.Result.Made);
@@ -126,34 +127,95 @@ public class SizeSetLaunchTests
     }
 
     [Fact]
-    public async Task Success_AfterChangeOnce()
+    [Trait("Plan", "AC-issue-sweep-e-1")]
+    public async Task Written_AfterChangeOnce()
     {
-        // [EDGE-qa-harness-51] Done: told once.
+        // [EDGE-qa-harness-51] [AC-issue-sweep-e-1] Done, with a size written: told once.
         var posts = new Posts();
-        await SizeSetLaunch.Start(Prepare(["rue"]), new BodyModIndex(), null, Log, _ => { }, () => { }, posts.Post,
-                                  CancellationToken.None, (_, _, _) => 0);
+        await SizeSetLaunch.Start(Prepare(["rue"]), new BodyModIndex(), null, Log, _ => { }, () => { }, _ => { }, posts.Post,
+                                  CancellationToken.None, (_, runLog, _) => { runLog.Touch(); return 1; });
         Assert.Equal(1, posts.Count);
     }
 
-    [Fact]
-    public async Task RunThrows_AfterChangeStillCalled()
+    [Theory]
+    [Trait("Plan", "AC-issue-sweep-e-1")]
+    [InlineData("done")]
+    [InlineData("throws")]
+    [InlineData("cancelled")]
+    public async Task NothingWritten_NoAfterChange(string end)
     {
-        // [EDGE-qa-harness-51] A run that threw after its first save must still tell Penumbra.
+        // [AC-issue-sweep-e-1] Nothing written, however it ends: Penumbra is not asked to reload the mod.
+        using var cts = new CancellationTokenSource();
         var posts = new Posts();
-        var task = SizeSetLaunch.Start(Prepare(["rue"]), new BodyModIndex(), null, Log, _ => { }, () => { }, posts.Post,
-                                       CancellationToken.None, (_, _, _) => throw new InvalidOperationException("boom"));
+        string? why = null;
+        await Settle(SizeSetLaunch.Start(Prepare(["rue"]), new BodyModIndex(), null, Log, _ => { }, () => { }, w => why = w,
+                                         posts.Post, cts.Token, (_, _, ct) => End(end, cts, ct)));
+        Assert.Equal(0, posts.Count);
+        Assert.Null(why);
+    }
+
+    [Theory]
+    [Trait("Plan", "EDGE-issue-sweep-e-20")]
+    [InlineData("done")]
+    [InlineData("throws")]
+    [InlineData("cancelled")]
+    public async Task HeldAtEnd_NoPost_Warns(string end)
+    {
+        // [EDGE-issue-sweep-e-20] A size written, then meta.json held to the end: no reload, and it is said why.
+        using var tmp = TempDir.New();
+        File.WriteAllText(Path.Combine(tmp.Path, "meta.json"), "{}");
+        var prepared = Prepare(["rue"]);
+        prepared = prepared with { Request = prepared.Request with { ModRoot = tmp.Path } };
+        using var cts = new CancellationTokenSource();
+        var posts = new Posts();
+        string? why = null;
+        SizeSetLaunch.Outcome? outcome;
+        using (new FileStream(Path.Combine(tmp.Path, "meta.json"), FileMode.Open, FileAccess.Read, FileShare.None))
+            outcome = await Settle(SizeSetLaunch.Start(prepared, new BodyModIndex(), null, Log, _ => { }, () => { }, w => why = w,
+                                                       posts.Post, cts.Token,
+                                                       (_, runLog, ct) => { runLog.Touch(); return End(end, cts, ct); }));
+        Assert.Equal(0, posts.Count);
+        Assert.NotNull(why);
+        Assert.Equal(end == "done", outcome != null);
+        if (outcome != null) Assert.Contains(why, outcome.Result.Warnings!);
+    }
+
+    private static int End(string end, CancellationTokenSource cts, CancellationToken ct)
+    {
+        if (end == "throws") throw new InvalidOperationException("boom");
+        if (end == "cancelled") cts.Cancel();
+        ct.ThrowIfCancellationRequested();
+        return 1;
+    }
+
+    /// <summary>The run's outcome, or null when it threw or was cancelled.</summary>
+    private static async Task<SizeSetLaunch.Outcome?> Settle(Task<SizeSetLaunch.Outcome> run)
+    {
+        try { return await run; }
+        catch (Exception e) when (e is InvalidOperationException or OperationCanceledException) { return null; }
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-issue-sweep-e-1")]
+    public async Task ThrownAfterWrite_Posts()
+    {
+        // [EDGE-qa-harness-51] [EDGE-issue-sweep-e-1] A run that threw after its first save must still tell Penumbra.
+        var posts = new Posts();
+        var task = SizeSetLaunch.Start(Prepare(["rue"]), new BodyModIndex(), null, Log, _ => { }, () => { }, _ => { }, posts.Post,
+                                       CancellationToken.None, (_, runLog, _) => { runLog.Touch(); throw new InvalidOperationException("boom"); });
         await Assert.ThrowsAsync<InvalidOperationException>(() => task);
         Assert.Equal(1, posts.Count);
     }
 
     [Fact]
-    public async Task CancelledMidRun_AfterChangeStillCalled()
+    [Trait("Plan", "EDGE-issue-sweep-e-1")]
+    public async Task CancelledAfterWrite_Posts()
     {
-        // [EDGE-qa-harness-51] Stopped mid-run: told too.
+        // [EDGE-qa-harness-51] [EDGE-issue-sweep-e-1] Stopped mid-run, after a size: told too.
         using var cts = new CancellationTokenSource();
         var posts = new Posts();
-        var task = SizeSetLaunch.Start(Prepare(["rue"]), new BodyModIndex(), null, Log, _ => { }, () => { }, posts.Post,
-                                       cts.Token, (_, _, ct) => { cts.Cancel(); ct.ThrowIfCancellationRequested(); return 0; });
+        var task = SizeSetLaunch.Start(Prepare(["rue"]), new BodyModIndex(), null, Log, _ => { }, () => { }, _ => { }, posts.Post,
+                                       cts.Token, (_, runLog, ct) => { runLog.Touch(); cts.Cancel(); ct.ThrowIfCancellationRequested(); return 0; });
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
         Assert.Equal(1, posts.Count);
     }
@@ -167,7 +229,7 @@ public class SizeSetLaunchTests
         cts.Cancel();
         var posts = new Posts();
         bool ran = false;
-        var task = SizeSetLaunch.Start(Prepare(["rue"]), new BodyModIndex(), null, Log, _ => { }, () => { }, posts.Post,
+        var task = SizeSetLaunch.Start(Prepare(["rue"]), new BodyModIndex(), null, Log, _ => { }, () => { }, _ => { }, posts.Post,
                                        cts.Token, (_, _, _) => { ran = true; return 0; });
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
         Assert.False(ran);
@@ -180,9 +242,9 @@ public class SizeSetLaunchTests
         // [EDGE-qa-harness-51] The run lowers GC latency for itself only; a throwing post never escapes the worker.
         var before = System.Runtime.GCSettings.LatencyMode;
         System.Runtime.GCLatencyMode during = before;
-        await SizeSetLaunch.Start(Prepare(["rue"]), new BodyModIndex(), null, Log, _ => { }, () => { },
+        await SizeSetLaunch.Start(Prepare(["rue"]), new BodyModIndex(), null, Log, _ => { }, () => { }, _ => { },
                                   _ => throw new ObjectDisposedException("framework"), CancellationToken.None,
-                                  (_, _, _) => { during = System.Runtime.GCSettings.LatencyMode; return 0; });
+                                  (_, runLog, _) => { runLog.Touch(); during = System.Runtime.GCSettings.LatencyMode; return 0; });
         Assert.Equal(System.Runtime.GCLatencyMode.SustainedLowLatency, during);
         Assert.Equal(before, System.Runtime.GCSettings.LatencyMode);
     }

@@ -168,7 +168,7 @@ public partial class CompositorService : IDisposable
     // The snapshot needs a fresh walk, but no body mod changed: nothing to reload (a post-settle correction).
     private volatile bool _activeMtrlSnapshotRewalk;
     // Every game path the last composite read as a base (PrimeUpstreamCache's return value): a mod that
-    // redirects none of these cannot change our output. Not _upstreamByGamePath, which is emptied on
+    // redirects none of these cannot change our output. Not _upstreamByGamePath, which is renewed after
     // every settings change. Set and hash share one immutable record so they can never disagree.
     // Hash is content-derived because verdicts keyed on it persist across sessions. Signature hashes the
     // material paths the composite targets; paths are dropped when it changes. See RecordCompositeBaseKeys.
@@ -177,7 +177,7 @@ public partial class CompositorService : IDisposable
 
     /// <summary>
     /// Which file each base path resolved to at the end of the last composite; a copy of
-    /// <see cref="_upstreamByGamePath"/> that <see cref="InvalidateUpstreamCache"/> does not clear, so
+    /// <see cref="_upstreamByGamePath"/> that <see cref="RenewUpstreams"/> does not touch, so
     /// <see cref="ModSettingMovedABase"/> can ask whether a settings change moved anything we read.
     /// </summary>
     private volatile IReadOnlyDictionary<string, string>? _lastBaseUpstreams;
@@ -197,6 +197,17 @@ public partial class CompositorService : IDisposable
     /// the collection cache asynchronously, so the immediate answer can still be the pre-change winner.
     /// </summary>
     private const int MovedBaseRecheckMs = 1200;
+
+    /// <summary>How long that re-check waits for a pending or running composite before it judges beside it.</summary>
+    private const int MovedBaseIdleCapMs = 10_000;
+
+    /// <summary>The same wait for a mod that provided none of our bases when it changed: only the composite then pending or
+    /// running can say whether it does.</summary>
+    private const int UnknownModIdleCapMs = 60_000;
+
+    /// <summary>1 when something may have moved a remembered source since the last renewal
+    /// (<see cref="InvalidateUpstreamCache"/>, <see cref="RenewUpstreams"/>).</summary>
+    private int _upstreamsStale;
     // Signature of the equipped gear models the second skin cuts its shells from (feet/legs/hands/body).
     // Equipping fires no mod or design event, so this redraw-time diff is the only signal. Null until the first redraw.
     private string? _lastEquipSignature;
@@ -405,6 +416,10 @@ public partial class CompositorService : IDisposable
     private readonly ConcurrentDictionary<string, byte> _knownDisabled =
         new(StringComparer.OrdinalIgnoreCase);
 
+    // The settings the last composite used, and the changes waiting to be compared with them (#198).
+    private readonly SettingEchoMemory _settingEchoes = new();
+    private readonly SettingRechecks _settingRechecks;
+
     // Depth of SuppressModSettingEvents scopes. Framework thread only, like the handler it gates.
     private int _modSettingEventSuppression;
 
@@ -562,6 +577,7 @@ public partial class CompositorService : IDisposable
         this.config = config;
         this.log = log;
         this.uvRemap = uvRemap;
+        _settingRechecks = new SettingRechecks(_settingEchoes, new SettingRecheckPort(this));
         // ResolveUpstream, not a bare resolver: the append host may be modded, so SecondSkinService must read the
         // player's file even where our own redirect masks the path. Only invoked during a composite, after managedModDir is set.
         this.secondSkin = new SecondSkinService(penumbra, textureLoader, discovery, uvRemap, config, log,

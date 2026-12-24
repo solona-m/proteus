@@ -3191,9 +3191,17 @@
     "message": "{0}: {1}",
     "description": ""
   },
+  "Parts.Brush.ApplySizes.Replaced": {
+    "message": "wurde seit dem letzten Anwenden des Pinsels anderweitig geändert und daher nicht angetastet. Öffne dieses Modell erneut und wende den Pinsel dann an.",
+    "description": ""
+  },
   "Parts.Brush.Saved": {
     "message": "Gespeichert.",
     "description": "Status line after the Studio brush saves its change into the mod."
+  },
+  "Parts.Brush.EditDropped": {
+    "message": "Dieses Modell wurde ersetzt, während eine Pinseländerung noch nicht gespeichert war. Die Änderung wurde deshalb verworfen. Das Studio zeigt jetzt das neue Modell.",
+    "description": ""
   },
   "Parts.Brush.Spares.Fmt": {
     "message": "{0} Punkte, die zu den Körper-Reglern dieses Modells gehören, ließen sich nicht mitbewegen — wird einer dieser Regler aktiviert, kann das Durchdringen stellenweise zurückkommen.",
@@ -3299,6 +3307,10 @@
     "message": "Schreiben fehlgeschlagen: {0}",
     "description": ""
   },
+  "MeshVolume.Apply.RecordUnreadable.Fmt": {
+    "message": "Nicht gespeichert: Die Aufzeichnung des Pinsels in diesem Mod (Proteus/{0}) konnte nicht gelesen werden. Schließe alle Programme, die die Dateien des Mods verwenden.",
+    "description": ""
+  },
   "MeshVolume.Revert.Nothing": {
     "message": "Der Pinsel hat in diesem Mod nichts verändert.",
     "description": ""
@@ -3361,6 +3373,14 @@
   },
   "Parts.Write.AuthorOptionName.Fmt": {
     "message": "Die mod-eigene Gruppe „{0}“ hat bereits eine Option namens „{1}“. Gib dem neuen Schalter einen anderen Namen.",
+    "description": ""
+  },
+  "Parts.Write.KeptNameTaken.Fmt": {
+    "message": "Die Gruppe „{0}“ hat bereits eine Option namens „{1}“, und Proteus kann sie nicht von seinem eigenen gleichnamigen Schalter unterscheiden. Benenne die Option in Penumbra um und versuche es dann erneut.",
+    "description": ""
+  },
+  "Parts.Write.DuplicateGroup.Fmt": {
+    "message": "Dieser Mod hat mehr als eine Optionsgruppe namens „{0}“, daher kann Proteus nicht erkennen, in welche geschrieben werden soll. Benenne eine davon in Penumbra um und versuche es dann erneut.",
     "description": ""
   },
   "Parts.Write.DuplicateName.Fmt": {
@@ -5143,6 +5163,10 @@
     "message": "Der Speicherort verändert das {0}-Modell, daher wird es neu erstellt. Passe es erneut an und sieh es dir an, dann speichere.",
     "description": "A save refused: where it goes changes what the picked race's model is made with. {0} is the race picked."
   },
+  "Parts.Retarget.ModelReplaced": {
+    "message": "Dieses Modell wurde auf der Festplatte geändert und wird daher neu geöffnet. Passe es erneut an und sieh es dir an, dann speichere.",
+    "description": ""
+  },
   "Parts.Retarget.BodyFallback": {
     "message": "Körper",
     "description": "Body size: starts the name of a saved Penumbra option when the target body mod's own name is unknown."
@@ -5302,6 +5326,18 @@
   "Parts.Retarget.Save.Failed.Fmt": {
     "message": "Speichern fehlgeschlagen: {0}",
     "description": "Body size status line. {0} is the error message."
+  },
+  "Parts.Retarget.Save.BrushBlocked.Fmt": {
+    "message": "„{0}“ wurde mit dem Pinsel und durch {1} geändert. Mache zuerst {1} rückgängig und erstelle die Größe dann neu.",
+    "description": ""
+  },
+  "Parts.Retarget.Save.BrushRecordUnreadable.Fmt": {
+    "message": "„{0}“ wurde nicht neu erstellt: Die Aufzeichnung des Pinsels in diesem Mod (Proteus/{1}) konnte nicht gelesen werden. Schließe alle Programme, die die Dateien des Mods verwenden, und versuche es erneut.",
+    "description": ""
+  },
+  "Parts.Retarget.Save.BrushNotRetired.Fmt": {
+    "message": "„{0}“ wurde neu erstellt, aber die Pinsel-Sicherung des alten Modells konnte nicht verschoben werden. Wenn du die Pinseländerungen in diesem Mod rückgängig machst, kommt das alte Modell zurück.",
+    "description": ""
   },
   "Parts.Retarget.Save.NoMaterialSet.Fmt": {
     "message": "{0} zeigt die Unterwäsche des neuen Körpers, deren Material nur neben einem Ausrüstungs- oder Accessoire-Modell gespeichert werden kann.",
@@ -5781,6 +5817,10 @@
   },
   "SizeSet.NothingAdded.SeeLog": {
     "message": "Keine Größen hinzugefügt. Das Dalamud-Log (/xllog) nennt für jede Größe den Grund.",
+    "description": ""
+  },
+  "SizeSet.NotReloaded": {
+    "message": "Der Mod wurde geändert, aber ein anderes Programm verwendet seine meta.json. Penumbra wurde deshalb nicht angewiesen, den Mod neu zu laden. Schließe das Programm und lade den Mod dann in Penumbra neu.",
     "description": ""
   },
   "SizeSet.MadeOn": {
@@ -7145,6 +7185,10 @@
   },
   "Matcap.Refused.RowGameGear": {
     "message": "Eine Matcap auf einer Farbzeile funktioniert bei der eigenen Ausrüstung eines Mods, nicht bei Teilen des Spiels selbst.",
+    "description": ""
+  },
+  "Matcap.Refused.ModelReplaced": {
+    "message": "Dieses Modell wurde auf der Festplatte geändert und wird daher neu geöffnet. Hake die Teile erneut an und wende dann an.",
     "description": ""
   },
   "Matcap.Row.GameFile": {

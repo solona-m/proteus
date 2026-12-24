@@ -873,6 +873,103 @@ public partial class MeshVolumeServiceTests
         }
     }
 
+    [Fact]
+    [Trait("Plan", "EDGE-issue-sweep-e-22")]
+    public void WindMaterials_LeaveARecordTheyCannotReadAlone()
+    {
+        // [EDGE-issue-sweep-e-22] Refused before the first material is written, and the record stays as it is.
+        string root = Directory.CreateTempSubdirectory("proteus-wind-record").FullName;
+        try
+        {
+            const string rel = "mt_c0201e0141_top_b.mtrl";
+            var mtrl = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "gear_top_a.mtrl"));
+            string file = Path.Combine(root, rel), record = Path.Combine(root, "Proteus", MeshVolumeService.RecordFile);
+            File.WriteAllBytes(file, mtrl);
+            Directory.CreateDirectory(Path.GetDirectoryName(record)!);
+            File.WriteAllText(record, "{ not json");
+            MeshVolumeService.MaterialOutcome Apply() => MeshVolumeService.ApplyWindMaterials(root, ["/" + rel],
+                [new PenumbraModMeta.Redirect("chara/equipment/e0141/material/v0001/" + rel, rel, "")]);
+
+            Assert.Contains(MeshVolumeService.RecordFile, Assert.Throws<IOException>(Apply).Message);
+            Assert.Equal(mtrl, File.ReadAllBytes(file));
+            Assert.Equal("{ not json", File.ReadAllText(record));
+
+            File.Delete(record);
+            Assert.Equal(1, Apply().Changed);
+            Assert.Equal([rel], MeshVolumeService.ReadRecord(root)!.Files);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-issue-sweep-e-22")]
+    public void AFailureAfterTheModelIsWritten_SaysSo()
+    {
+        // [EDGE-issue-sweep-e-22] The record is held: the model is in the mod, the save is not finished.
+        var (mdl, solve, _) = Setup();
+        string root = Path.Combine(Path.GetTempPath(), "proteus-halfsave-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(root, "Proteus"));
+        try
+        {
+            string file = Path.Combine(root, "a.mdl"), record = Path.Combine(root, "Proteus", MeshVolumeService.RecordFile);
+            File.WriteAllBytes(file, mdl);
+            File.WriteAllText(record, "{}");
+            using (new FileStream(record, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                var outcome = MeshVolumeService.Apply(root, "a.mdl", mdl, solve, writeUntouched: true);
+                Assert.False(outcome.Ok);
+                Assert.Equal(1, outcome.FilesWritten);
+            }
+            // A record that can't be read: refused before anything is written, and left as it is.
+            File.WriteAllBytes(file, mdl);
+            File.WriteAllText(record, "{ not json");
+            var refused = MeshVolumeService.Apply(root, "a.mdl", mdl, solve, writeUntouched: true);
+            Assert.False(refused.Ok);
+            Assert.Equal(0, refused.FilesWritten);
+            Assert.Contains(MeshVolumeService.RecordFile, refused.Message);
+            Assert.Equal("{ not json", File.ReadAllText(record));
+            File.WriteAllText(record, "{}");
+            // The model itself held: nothing written.
+            using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                var outcome = MeshVolumeService.Apply(root, "a.mdl", mdl, solve, writeUntouched: true);
+                Assert.False(outcome.Ok);
+                Assert.Equal(0, outcome.FilesWritten);
+            }
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-issue-sweep-e-23")]
+    public void SizeBase_KnowsItsOwnWritesFromAnothers()
+    {
+        // [EDGE-issue-sweep-e-23]
+        string file = Path.Combine(Path.GetTempPath(), "proteus-sizebase-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            File.WriteAllBytes(file, [1]);
+            var sizeBase = BrushSizeBase.Read(file);
+            Assert.False(sizeBase.Replaced(file));
+            File.WriteAllBytes(file, [1, 2]);
+            Assert.True(sizeBase.Replaced(file));
+            sizeBase.NoteWritten(file);
+            Assert.False(sizeBase.Replaced(file));
+            Assert.Equal([1], sizeBase.Bytes);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+        Assert.Throws<FileNotFoundException>(() => BrushSizeBase.Read(file));
+    }
+
     /// <summary>Nothing painted, nothing saved — and the refusal is not an error the user has to clear.</summary>
     [Fact]
     public void RefusesToSaveAnUntouchedModel()

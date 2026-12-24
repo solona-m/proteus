@@ -78,14 +78,14 @@ public sealed partial class PartsPanel
     /// <summary>
     /// Whether the open model must be read again after a pass: always when the pass wrote its file; never on an
     /// automatic pass for an imported piece (only the Refresh button reopens one); otherwise when the file on disk is
-    /// no longer the one opened (<paramref name="lastSave"/> against <paramref name="now"/>).
+    /// no longer the one opened (<paramref name="known"/> against <paramref name="now"/>).
     /// </summary>
-    internal static bool ShouldReopen(bool wroteOpenFile, bool isContent, bool userRefresh, SavedEdit? lastSave,
+    internal static bool ShouldReopen(bool wroteOpenFile, bool isContent, bool userRefresh, SavedEdit? known,
                                       SavedEdit? now)
     {
         if (wroteOpenFile) return true;
         if (isContent && !userRefresh) return false;
-        if (lastSave is not { } was || now is not { } is_) return false;
+        if (known is not { } was || now is not { } is_) return false;
         return was.Length != is_.Length || was.WriteUtc != is_.WriteUtc;
     }
 
@@ -167,7 +167,7 @@ public sealed partial class PartsPanel
         {
             bool wrote = openFile != null && outcome.Files.Any(f => MeshToggleService.SameRel(f, openFile));
             if (openFile != null
-                && ShouldReopen(wrote, TargetIsContent, userRefresh, lastSave, RecordSave(root, openFile)))
+                && ShouldReopen(wrote, TargetIsContent, userRefresh, knownFile, RecordSave(root, openFile)))
             {
                 ReopenKeepingStaged(root, outcome.Files, reload: true);
                 reopened = true;
@@ -225,7 +225,7 @@ public sealed partial class PartsPanel
         existing = MeshToggleService.ReadRecord(root);
         bool reopened = false;
         if (openFile != null
-            && ShouldReopen(false, TargetIsContent, userRefresh, lastSave, RecordSave(root, openFile)))
+            && ShouldReopen(false, TargetIsContent, userRefresh, knownFile, RecordSave(root, openFile)))
         {
             if (Editing)
             {

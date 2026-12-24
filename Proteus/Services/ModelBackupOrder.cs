@@ -71,6 +71,11 @@ internal static class ModelBackupOrder
         foreach (var (subdir, _, _) in Features()) yield return subdir;
     }
 
+    /// <summary>What a feature is called on screen, by its backup folder; the folder itself for one unknown.</summary>
+    internal static string NameOf(string subdir)
+        => Features().Where(f => string.Equals(f.Subdir, subdir, StringComparison.OrdinalIgnoreCase))
+                     .Select(f => f.Name).FirstOrDefault() ?? subdir;
+
     /// <summary>
     /// The first feature (<see cref="Features"/> order) whose backup of <paramref name="rel"/> still stands — its edit of
     /// the file is still in it — or null when none. What a forced remake of an own refit must not write over (#122): the

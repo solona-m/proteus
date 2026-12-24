@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Text;
+using Proteus.Interop;
 using Proteus.Services;
 using Xunit;
 
@@ -30,6 +32,68 @@ public class EqpVisibilityTests
         }));
         Assert.Contains("dwn", hidden);
         Assert.DoesNotContain("glv", hidden);
+    }
+
+    /// <summary>Gloves e0002 whose hands entry clears both rings and the bracelet; every other entry shows everything.</summary>
+    private static ulong HidingGloves(int set, byte slot)
+        => (set, slot) == (2, EqpVisibility.SlotHands) ? 0x01ul << 24 : ulong.MaxValue;
+
+    /// <summary>#171: the game never loads a piece in a hidden slot, so a drawn ring proves the glove set was misread.</summary>
+    [Fact]
+    [Trait("Plan", "AC-issue-sweep-e-9")]
+    public void DrawnSlot_NeverHidden()
+    {
+        var walked = new Dictionary<string, string>
+        {
+            ["rir"] = "chara/accessory/a0101/model/c0201a0101_rir.mdl",
+            ["wrs"] = "chara/accessory/a0102/model/c0201a0102_wrs.mdl",
+        };
+        // The live read agrees on the ring, and shows another bracelet than the (older) walk.
+        EquippedSlotVariants.Slot[] live = [new("rir", 101, 1), new("wrs", 200, 1)];
+
+        var drawn = EqpVisibility.DrawnAccessories(walked, live);
+        Assert.Equal(["rir"], drawn);
+        Assert.Equal(["ril", "wrs"], EqpVisibility.HiddenAccessories(0, 0, 2, HidingGloves, drawn).Order());
+
+        // Nothing live to contradict the walk: it stands.
+        Assert.Equal(["rir", "wrs"], EqpVisibility.DrawnAccessories(walked, null).Order());
+        Assert.Equal(["rir", "wrs"], EqpVisibility.DrawnAccessories(walked, []).Order());
+    }
+
+    /// <summary>A cached walk alone never puts the shell on a ring the gloves worn now hide.</summary>
+    [Fact]
+    [Trait("Plan", "AC-issue-sweep-e-9")]
+    public void DrawnToTrust_ADisagreementNeedsAReadOfBoth()
+    {
+        // [AC-issue-sweep-e-9]
+        HashSet<string> hidden = ["ril", "rir"], drawn = ["ril", "nek"];
+        Assert.Equal(["rir"], EqpVisibility.DrawnToTrust(hidden, drawn, new HashSet<string> { "rir" }, true));
+        Assert.Empty(EqpVisibility.DrawnToTrust(hidden, drawn, new HashSet<string>(), true));
+        Assert.Empty(EqpVisibility.DrawnToTrust(hidden, drawn, null, true));          // no second answer: the live gloves stand
+        Assert.Same(drawn, EqpVisibility.DrawnToTrust(hidden, drawn, null, false));   // gloves known from the walk too
+        Assert.Same(drawn, EqpVisibility.DrawnToTrust(new HashSet<string> { "wrs" }, drawn, null, true));   // no disagreement
+    }
+
+    /// <summary>#160 holds: with no piece drawn there, the gloves still hide the slots.</summary>
+    [Fact]
+    [Trait("Plan", "EDGE-issue-sweep-e-14")]
+    public void HidingGloves_NothingDrawn_StillHidden()
+    {
+        var drawn = EqpVisibility.DrawnAccessories(new Dictionary<string, string>(), [new("glv", 2, 1)]);
+        Assert.Equal(["ril", "rir", "wrs"], EqpVisibility.HiddenAccessories(0, 0, 2, HidingGloves, drawn).Order());
+    }
+
+    /// <summary>The live read decides alone once it returned anything; the walk may still name the gloves just taken off.</summary>
+    [Fact]
+    [Trait("Plan", "AC-issue-sweep-e-9")]
+    public void GloveSet_LiveReadDecides_WalkOnlyWithoutOne()
+    {
+        const string walked = "chara/equipment/e0002/model/c0201e0002_glv.mdl";
+        Assert.Equal((17, "live"), EqpVisibility.GloveSet([new("top", 5, 1), new("glv", 17, 1)], walked));
+        Assert.Equal((0, "live"), EqpVisibility.GloveSet([new("top", 5, 1)], walked));   // no gloves worn now
+        Assert.Equal((2, "walk"), EqpVisibility.GloveSet([], walked));
+        Assert.Equal((2, "walk"), EqpVisibility.GloveSet(null, walked));
+        Assert.Equal((0, "none"), EqpVisibility.GloveSet(null, null));
     }
 
     [Fact]

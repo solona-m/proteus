@@ -281,6 +281,8 @@ public sealed class MatcapStrings
         "Every part with this material already has a matcap.");
     public readonly string RowGameGear = ProteusLoc.Localize("Matcap.Refused.RowGameGear",
         "A matcap on one colour row works on a mod's own gear, not the game's own pieces.");
+    public readonly string ModelReplaced = ProteusLoc.Localize("Matcap.Refused.ModelReplaced",
+        "This model was changed on disk, so it is being opened again. Tick the parts again, then apply.");
     public readonly string RowNotGear = ProteusLoc.Localize("Matcap.Refused.RowNotGear",
         "A matcap on one colour row works on gear and accessories only.");
 
@@ -466,6 +468,10 @@ public sealed class SizeSetStrings
 
     public readonly string NothingAddedSeeLog = ProteusLoc.Localize("SizeSet.NothingAdded.SeeLog",
         "No sizes were added. The Dalamud log (/xllog) says why for each size.");
+
+    /// <summary>The run changed the mod, but meta.json was held as it ended, so Penumbra was not asked to reload it.</summary>
+    public readonly string NotReloaded = ProteusLoc.Localize("SizeSet.NotReloaded",
+        "The mod was changed, but another program is using its meta.json, so Penumbra was not asked to reload the mod. Close that program, then reload the mod in Penumbra.");
 
     public readonly string MadeOn = ProteusLoc.Localize("SizeSet.MadeOn", "Made on") + "###sizeSetMadeOn";
 
@@ -3689,6 +3695,10 @@ public sealed class PartsStrings
 
     public readonly string BrushSaved = ProteusLoc.Localize("Parts.Brush.Saved", "Saved.");
 
+    /// <summary>The open model was replaced on disk (a size made again) with a brush edit not saved yet.</summary>
+    public readonly string BrushEditDropped = ProteusLoc.Localize("Parts.Brush.EditDropped",
+        "This model was replaced while a brush change was waiting to be saved, so the change was dropped. The Studio now shows the new model.");
+
     /// <summary>{0} is a count of shape values that could not be carried.</summary>
     public readonly string BrushSparesFmt = ProteusLoc.Localize("Parts.Brush.Spares.Fmt",
         "{0} points belonging to this model's body sliders could not be moved with it, so turning one of "
@@ -3719,6 +3729,9 @@ public sealed class PartsStrings
     /// <summary>{0} is the size's label, {1} what went wrong.</summary>
     public readonly string BrushApplySizesProblemFmt = ProteusLoc.Localize("Parts.Brush.ApplySizes.Problem.Fmt",
         "{0}: {1}");
+
+    public readonly string BrushApplySizesReplaced = ProteusLoc.Localize("Parts.Brush.ApplySizes.Replaced",
+        "changed by something else since the brush was last applied to it, so it was left alone. Open this model again, then apply.");
 
     /// <summary>The Save button with nothing waiting to save.</summary>
     public readonly string BrushSaveNothingTip = ProteusLoc.Localize("Parts.Brush.Save.Nothing.Tip",
@@ -4301,6 +4314,10 @@ public sealed class PartsStrings
     /// <summary>{0} is the race picked.</summary>
     public readonly string RetargetRaceSkeletonFallbackFmt = ProteusLoc.Localize("Parts.Retarget.Race.SkeletonFallback.Fmt",
         "{0}'s skeleton from your mods couldn't be read, so the game's own was used.");
+
+    /// <summary>A save refused: the open model's file was replaced since the preview was made.</summary>
+    public readonly string RetargetModelReplaced = ProteusLoc.Localize("Parts.Retarget.ModelReplaced",
+        "This model was changed on disk, so it is being opened again. Refit and preview again, then save.");
 
     /// <summary>{0} is the race picked. A save refused because where it goes changes what that race's model is made with.</summary>
     public readonly string RetargetRaceRemakeFmt = ProteusLoc.Localize("Parts.Retarget.Race.Remake.Fmt",

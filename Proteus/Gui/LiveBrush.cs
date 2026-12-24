@@ -762,28 +762,65 @@ public sealed unsafe partial class LiveBrush(IObjectTable objects, IDataManager 
     /// <summary>
     /// Pick meshes by model file, enabled shapes and hidden attributes. A model the hidden switches empty entirely is
     /// remembered as nothing to pick, so it is not read from disk every frame; one that cannot be read at all, or whose
-    /// file is not there this moment (mid-rewrite), is not remembered and is tried again next frame.
+    /// file is not there this moment (mid-rewrite), is not remembered and is tried again next frame. A mod's file is
+    /// looked at again once a second while picking, and read anew when it changed: a save keeps the name (#210).
     /// </summary>
     internal sealed class PickMeshCache
     {
-        private readonly Dictionary<string, (SkinnedMesh Mesh, bool[] Skin)?> entries = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>How long an entry is believed before its file's stamp is read again.</summary>
+        internal const long RecheckMs = 1000;
+
+        private readonly record struct Entry((SkinnedMesh Mesh, bool[] Skin)? Pick, PickStamp? Stamp, long CheckedAt);
+
+        private readonly Dictionary<string, Entry> entries = new(StringComparer.OrdinalIgnoreCase);
 
         internal static string Key(string pathKey, IEnumerable<string> shapes, IEnumerable<string> hidden)
             => pathKey + "|" + string.Join(",", shapes) + "|" + string.Join(",", hidden.Order(StringComparer.Ordinal));
 
+        /// <param name="stamp">The file as it stands now, null when it is gone; not given for a game file, which never
+        /// changes.</param>
         internal (SkinnedMesh Mesh, bool[] Skin)? Get(string key, Func<byte[]?> bytes,
                                                      Func<byte[], IReadOnlySet<string>?, SkinnedMesh?> read,
-                                                     IReadOnlySet<string> hidden)
+                                                     IReadOnlySet<string> hidden, Func<PickStamp?>? stamp = null, long now = 0)
         {
-            if (entries.TryGetValue(key, out var known)) return known;
+            // Before the bytes: a file replaced between the two is then read again, never kept as current.
+            PickStamp? current;
+            if (entries.TryGetValue(key, out var known))
+            {
+                if (stamp == null || now - known.CheckedAt < RecheckMs) return known.Pick;
+                current = stamp();
+                if (current == known.Stamp)
+                {
+                    entries[key] = known with { CheckedAt = now };
+                    return known.Pick;
+                }
+                entries.Remove(key);
+            }
+            else current = stamp?.Invoke();
+
             if (bytes() is not { } b) return null;
-            if (read(b, hidden) is { } m) return entries[key] = (m, SkinTriangles(m));
-            if (hidden.Count > 0 && read(b, null) != null) entries[key] = null;
+            if (read(b, hidden) is { } m)
+            {
+                var pick = (m, SkinTriangles(m));
+                entries[key] = new Entry(pick, current, now);
+                return pick;
+            }
+            if (hidden.Count > 0 && read(b, null) != null) entries[key] = new Entry(null, current, now);
             return null;
         }
 
         /// <summary>Whether <paramref name="key"/> is remembered as nothing to pick: its hidden switches empty it.</summary>
-        internal bool KnownEmpty(string key) => entries.TryGetValue(key, out var known) && known == null;
+        internal bool KnownEmpty(string key) => entries.TryGetValue(key, out var known) && known.Pick == null;
+    }
+
+    /// <summary>A model file as it stood on disk when it was read.</summary>
+    internal readonly record struct PickStamp(long Length, DateTime WriteUtc)
+    {
+        internal static PickStamp? Of(string file)
+        {
+            var info = new FileInfo(file);
+            return info.Exists ? new PickStamp(info.Length, info.LastWriteTimeUtc) : null;
+        }
     }
 
     private static HashSet<string> EnabledShapes(Model* model, ModelResourceHandle* handle)
@@ -1472,7 +1509,7 @@ public sealed unsafe partial class LiveBrush(IObjectTable objects, IDataManager 
                 : gameGear          ? data.GetFile(file)?.Data
                 : null,
             (b, h) => ModelSkinReader.Read(b, shapes, LiveCharacter.GamePathOf(penumbra, name) ?? name, h),
-            hidden);
+            hidden, gameGear ? null : () => PickStamp.Of(file), Environment.TickCount64);
         if (entry is not { } e) { excluded = pickCache.KnownEmpty(key) ? "all-hidden" : "unreadable"; return null; }
 
         var m = e.Mesh;

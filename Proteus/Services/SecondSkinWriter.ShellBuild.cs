@@ -565,8 +565,8 @@ public static partial class SecondSkinWriter
                 }
                 else if (best != null)
                 {
-                    // A declined cap must also call off the CUT, or the toe box is a hole. capSrc stays non-null so
-                    // BuildVerbatim does not fall back to generating a cap, which throws.
+                    // A declined cap must also call off the CUT, or the toe box is a hole (DropDeclinedCap). capSrc stays
+                    // non-null so BuildVerbatim does not generate a cap in the declined one's place.
                     capBytes = best.Value.Cap;
                     try { capSrc = ParseCached(best.Value.Cap); } catch { /* declined anyway */ }
                     capDeclined = IsNoBareFoot(HasToeWeights(fitSurface ??= BindSurface(sourceModels)))

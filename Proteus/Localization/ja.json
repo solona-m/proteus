@@ -3191,9 +3191,17 @@
     "message": "{0}: {1}",
     "description": ""
   },
+  "Parts.Brush.ApplySizes.Replaced": {
+    "message": "前回ブラシを適用した後に別の操作で変更されたため、そのままにしました。このモデルを開き直してから適用してください。",
+    "description": ""
+  },
   "Parts.Brush.Saved": {
     "message": "\u4fdd\u5b58\u3057\u307e\u3057\u305f\u3002",
     "description": "Status line after the Studio brush saves its change into the mod."
+  },
+  "Parts.Brush.EditDropped": {
+    "message": "ブラシの変更が保存待ちの間にこのモデルが置き換えられたため、その変更は破棄されました。スタジオには新しいモデルが表示されています。",
+    "description": ""
   },
   "Parts.Brush.Spares.Fmt": {
     "message": "このモデルの体型スライダーに属する {0} 点を一緒に動かせませんでした。そのスライダーを有効にすると、一部で貫通が戻ることがあります。",
@@ -3299,6 +3307,10 @@
     "message": "書き込みに失敗しました：{0}",
     "description": ""
   },
+  "MeshVolume.Apply.RecordUnreadable.Fmt": {
+    "message": "保存されませんでした。このModにあるブラシの記録（Proteus/{0}）を読み込めませんでした。Modのファイルを使用しているプログラムを閉じてください。",
+    "description": ""
+  },
   "MeshVolume.Revert.Nothing": {
     "message": "この MOD でブラシは何も変更していません。",
     "description": ""
@@ -3361,6 +3373,14 @@
   },
   "Parts.Write.AuthorOptionName.Fmt": {
     "message": "このMod自身のグループ「{0}」には、すでに「{1}」というオプションがあります。新しいスイッチには別の名前を付けてください。",
+    "description": ""
+  },
+  "Parts.Write.KeptNameTaken.Fmt": {
+    "message": "グループ「{0}」にはすでに「{1}」というオプションがあり、Proteusの同名のスイッチと区別できません。Penumbraでそのオプションの名前を変更してから、もう一度お試しください。",
+    "description": ""
+  },
+  "Parts.Write.DuplicateGroup.Fmt": {
+    "message": "このMODには「{0}」というオプショングループが複数あるため、どれに書き込むべきか判断できません。Penumbraでいずれかの名前を変更してから、もう一度お試しください。",
     "description": ""
   },
   "Parts.Write.DuplicateName.Fmt": {
@@ -5143,6 +5163,10 @@
     "message": "保存先によって{0}モデルが変わるため、作り直しています。もう一度リフィットしてプレビューしてから保存してください。",
     "description": "A save refused: where it goes changes what the picked race's model is made with. {0} is the race picked."
   },
+  "Parts.Retarget.ModelReplaced": {
+    "message": "このモデルはディスク上で変更されたため、開き直しています。もう一度リフィットしてプレビューしてから保存してください。",
+    "description": ""
+  },
   "Parts.Retarget.BodyFallback": {
     "message": "体型",
     "description": "Body size: starts the name of a saved Penumbra option when the target body mod's own name is unknown."
@@ -5302,6 +5326,18 @@
   "Parts.Retarget.Save.Failed.Fmt": {
     "message": "保存できませんでした：{0}",
     "description": "Body size status line. {0} is the error message."
+  },
+  "Parts.Retarget.Save.BrushBlocked.Fmt": {
+    "message": "「{0}」はブラシと{1}の両方で変更されています。先に{1}を元に戻してから、作り直してください。",
+    "description": ""
+  },
+  "Parts.Retarget.Save.BrushRecordUnreadable.Fmt": {
+    "message": "「{0}」は作り直されませんでした。このModにあるブラシの記録（Proteus/{1}）を読み込めませんでした。Modのファイルを使用しているプログラムを閉じてから、もう一度お試しください。",
+    "description": ""
+  },
+  "Parts.Retarget.Save.BrushNotRetired.Fmt": {
+    "message": "「{0}」を作り直しましたが、ブラシが保存した古いモデルのバックアップを移動できませんでした。このMODでブラシの変更を元に戻すと、古いモデルに戻ってしまいます。",
+    "description": ""
   },
   "Parts.Retarget.Save.NoMaterialSet.Fmt": {
     "message": "{0} は新しい体の下着を描いていますが、その素材は装備またはアクセサリーのモデルの横にしか保存できません。",
@@ -5781,6 +5817,10 @@
   },
   "SizeSet.NothingAdded.SeeLog": {
     "message": "サイズは追加されませんでした。各サイズの理由はDalamudのログ（/xllog）にあります。",
+    "description": ""
+  },
+  "SizeSet.NotReloaded": {
+    "message": "MODは変更されましたが、meta.jsonを別のプログラムが使用中のため、PenumbraにMODの再読み込みを依頼しませんでした。そのプログラムを閉じてから、PenumbraでMODを再読み込みしてください。",
     "description": ""
   },
   "SizeSet.MadeOn": {
@@ -7145,6 +7185,10 @@
   },
   "Matcap.Refused.RowGameGear": {
     "message": "1つのカラー行へのマットキャップはModの装備で使えます。ゲーム本体の装備には使えません。",
+    "description": ""
+  },
+  "Matcap.Refused.ModelReplaced": {
+    "message": "このモデルはディスク上で変更されたため、開き直しています。パーツにもう一度チェックを入れてから適用してください。",
     "description": ""
   },
   "Matcap.Row.GameFile": {

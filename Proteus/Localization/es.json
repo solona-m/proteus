@@ -3191,9 +3191,17 @@
     "message": "{0}: {1}",
     "description": ""
   },
+  "Parts.Brush.ApplySizes.Replaced": {
+    "message": "otra cosa lo cambió desde la última vez que se le aplicó el pincel, así que no se tocó. Vuelve a abrir este modelo y luego aplica.",
+    "description": ""
+  },
   "Parts.Brush.Saved": {
     "message": "Guardado.",
     "description": "Status line after the Studio brush saves its change into the mod."
+  },
+  "Parts.Brush.EditDropped": {
+    "message": "Este modelo se reemplazó mientras un cambio del pincel esperaba a guardarse, así que el cambio se ha descartado. El Estudio muestra ahora el modelo nuevo.",
+    "description": ""
   },
   "Parts.Brush.Spares.Fmt": {
     "message": "{0} puntos que pertenecen a los deslizadores de cuerpo de este modelo no pudieron moverse con él, así que activar uno de ellos puede devolver el problema en algunos sitios.",
@@ -3299,6 +3307,10 @@
     "message": "Falló la escritura: {0}",
     "description": ""
   },
+  "MeshVolume.Apply.RecordUnreadable.Fmt": {
+    "message": "No se guardó: no se pudo leer el registro del pincel en este mod (Proteus/{0}). Cierra los programas que estén usando los archivos del mod.",
+    "description": ""
+  },
   "MeshVolume.Revert.Nothing": {
     "message": "El pincel no ha cambiado nada en este mod.",
     "description": ""
@@ -3361,6 +3373,14 @@
   },
   "Parts.Write.AuthorOptionName.Fmt": {
     "message": "El propio grupo «{0}» de este mod ya tiene una opción llamada «{1}». Dale otro nombre al nuevo interruptor.",
+    "description": ""
+  },
+  "Parts.Write.KeptNameTaken.Fmt": {
+    "message": "El grupo \"{0}\" ya tiene una opción llamada \"{1}\" y Proteus no puede distinguirla de su propio interruptor con ese nombre. Cambia el nombre de esa opción en Penumbra y vuelve a intentarlo.",
+    "description": ""
+  },
+  "Parts.Write.DuplicateGroup.Fmt": {
+    "message": "Este mod tiene más de un grupo de opciones llamado \"{0}\", así que Proteus no puede saber en cuál escribir. Cambia el nombre de uno de ellos en Penumbra y vuelve a intentarlo.",
     "description": ""
   },
   "Parts.Write.DuplicateName.Fmt": {
@@ -5143,6 +5163,10 @@
     "message": "El lugar donde guardas cambia el modelo {0}, así que se está creando de nuevo. Vuelve a ajustar y previsualizar, y luego guarda.",
     "description": "A save refused: where it goes changes what the picked race's model is made with. {0} is the race picked."
   },
+  "Parts.Retarget.ModelReplaced": {
+    "message": "Este modelo cambió en el disco, así que se está volviendo a abrir. Vuelve a ajustar y previsualizar, y luego guarda.",
+    "description": ""
+  },
   "Parts.Retarget.BodyFallback": {
     "message": "Cuerpo",
     "description": "Body size: starts the name of a saved Penumbra option when the target body mod's own name is unknown."
@@ -5302,6 +5326,18 @@
   "Parts.Retarget.Save.Failed.Fmt": {
     "message": "No se pudo guardar: {0}",
     "description": "Body size status line. {0} is the error message."
+  },
+  "Parts.Retarget.Save.BrushBlocked.Fmt": {
+    "message": "\"{0}\" se cambió con el pincel y con {1}. Deshaz primero {1} y luego vuelve a crearla.",
+    "description": ""
+  },
+  "Parts.Retarget.Save.BrushRecordUnreadable.Fmt": {
+    "message": "\"{0}\" no se volvió a crear: no se pudo leer el registro del pincel en este mod (Proteus/{1}). Cierra los programas que estén usando los archivos del mod y vuelve a intentarlo.",
+    "description": ""
+  },
+  "Parts.Retarget.Save.BrushNotRetired.Fmt": {
+    "message": "\"{0}\" se ha vuelto a crear, pero no se pudo apartar la copia de seguridad del pincel del modelo antiguo. Deshacer los cambios del pincel en este mod recuperaría el modelo antiguo.",
+    "description": ""
   },
   "Parts.Retarget.Save.NoMaterialSet.Fmt": {
     "message": "{0} dibuja la ropa interior del nuevo cuerpo, cuyo material solo puede guardarse junto a un modelo de equipo o de accesorio.",
@@ -5781,6 +5817,10 @@
   },
   "SizeSet.NothingAdded.SeeLog": {
     "message": "No se añadieron tallas. El registro de Dalamud (/xllog) indica el motivo de cada talla.",
+    "description": ""
+  },
+  "SizeSet.NotReloaded": {
+    "message": "El mod ha cambiado, pero otro programa está usando su meta.json, así que no se ha pedido a Penumbra que lo recargue. Cierra ese programa y luego recarga el mod en Penumbra.",
     "description": ""
   },
   "SizeSet.MadeOn": {
@@ -7145,6 +7185,10 @@
   },
   "Matcap.Refused.RowGameGear": {
     "message": "Un matcap en una sola fila de color funciona en el equipo propio de un mod, no en las piezas del propio juego.",
+    "description": ""
+  },
+  "Matcap.Refused.ModelReplaced": {
+    "message": "Este modelo cambió en el disco, así que se está volviendo a abrir. Vuelve a marcar las partes y luego aplica.",
     "description": ""
   },
   "Matcap.Row.GameFile": {

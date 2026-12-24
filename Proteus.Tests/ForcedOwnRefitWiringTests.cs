@@ -148,7 +148,7 @@ public class ForcedOwnRefitWiringTests
     public void ApplyCallers_PassAlsoOffUnderARemake()
     {
         Assert.Contains("alsoOff: alsoOff", Method(Watcher, "private async Task<bool> LetBeOrPutBack("));
-        Assert.Contains("alsoOff: r.Remake is { } remade", Method(Watcher, "private async Task<string?> SaveAndWear("));
+        Assert.Contains("alsoOff: r.Remake is { } remade", Method(Watcher, "private async Task<(string Root, string? Warning)?> SaveAndWear("));
         Assert.Contains("RefitCore.SelectionFor(multi, option, from, cutFrom, alsoOff)", Method(Watcher, "private async Task<string?> Apply("));
     }
 

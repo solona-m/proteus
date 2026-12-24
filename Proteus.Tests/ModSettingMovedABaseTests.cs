@@ -163,6 +163,12 @@ public class ModSettingMovedABaseTests
         => Assert.Equal(MaterialsMark.AtRecheck,
             CompositorService.WhenToMarkMaterials(CompositorService.DecideSettingChange(true, true, true, false, false, false)));
 
+    [Fact]
+    [Trait("Plan", "EDGE-sweep-e-followup-9")]
+    public void Materials_wait_for_the_recheck_when_only_a_running_composite_may_know_the_mod()
+        => Assert.Equal(MaterialsMark.AtRecheck, CompositorService.WhenToMarkMaterials(
+            CompositorService.DecideSettingChange(true, false, true, false, false, false, composing: true)));
+
     [Theory]
     [Trait("Plan", "EDGE-100-154-preview-redirects-20")]
     [InlineData(true, true, true, false, true, false)]    // shapes moved, with a re-check: recomposited now
@@ -229,7 +235,7 @@ public class ModSettingMovedABaseTests
         Assert.Contains("LiveBrushPreview.IsPreviewFile", wrapper);
 
         Assert.Contains("ModSettingMovedABase(supplied, out why, out _)", Method(src, "void EvaluateSurfaceModOffThread("));
-        Assert.Contains("ModSettingMovedABase(supplied, out var why, out int held)", Method(src, "void ScheduleMovedBaseRecheck("));
+        Assert.Contains("supplied.Count > 0 && ModSettingMovedABase(supplied, out why, out held)", Method(src, "void ScheduleMovedBaseRecheck("));
         Assert.Equal(2, Regex.Matches(src, @"ModSettingMovedABase\(supplied").Count);
     }
 

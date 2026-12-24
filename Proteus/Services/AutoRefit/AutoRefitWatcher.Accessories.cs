@@ -340,7 +340,7 @@ public sealed partial class AutoRefitWatcher
                               new BodyRetargetWriter.Provenance(pickOf.Dir, pickOf.Option.Rel, onto,
                                                                 AutoRefitTargets.BodiesOf(ontoBodies, lead.Dir),
                                                                 GarmentRel: r.ModRoot != null ? r.Worn.Rel : null))
-            is not { } savedRoot)
+            is not { } saved)
             return;
         log.Information("[Proteus] auto refit: {0} {1} as {2} onto {3} in {4:F1}s ({5} folded, moved up to {6:F1} mm)",
                         item, r.Slot, primary, option, clock.Elapsed.TotalSeconds, plan.Report.Folded,
@@ -351,10 +351,11 @@ public sealed partial class AutoRefitWatcher
 
         string done = string.Format(ProteusLoc.Localize("Chat.AutoRefit.Done.Fmt",
                 "[Proteus] {0} now fits {1}. Saved as \"{2}\" in {3} and switched on."),
-                item, targetLabel, option, SavedIn(g, savedRoot, lead));
+                item, targetLabel, option, SavedIn(g, saved.Root, lead));
         if (leftOut.Count > 0)
             done += " " + string.Format(ProteusLoc.Localize("Chat.AutoRefit.PartsLeftOut.Fmt",
                         "These parts could not be refitted with it and kept their size: {0}."), string.Join(", ", leftOut));
+        if (saved.Warning != null) done += " " + saved.Warning;
         Say(done);
         Finished(item, lead.Name);
     }

@@ -83,6 +83,31 @@ public class SizeSetRefitTests(ITestOutputHelper output)
     }
 
     [Fact]
+    [Trait("Plan", "AC-issue-sweep-e-2")]
+    public void ReadPieces_HeldManifest_Throws()
+    {
+        // [AC-issue-sweep-e-2] A held meta.json read as a mod with no pieces: "nothing to make".
+        string root = OutfitMod();
+        try
+        {
+            using (new FileStream(Path.Combine(root, PenumbraModMeta.MetaFile), FileMode.Open, FileAccess.Read, FileShare.None))
+                Assert.Throws<PenumbraModMeta.ManifestInUseException>(() => SizeSetRefit.ReadPieces(root, null, ends: true));
+            Assert.NotEmpty(SizeSetRefit.ReadPieces(root, null, ends: true).Pieces);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-issue-sweep-e-3")]
+    public void ReadPieces_NoManifest_Empty()
+    {
+        // [EDGE-issue-sweep-e-3] No manifest at all is a mod with nothing to make, not one in use.
+        string root = Directory.CreateTempSubdirectory("proteus-sizeset-").FullName;
+        try { Assert.Empty(SizeSetRefit.ReadPieces(root, null, ends: true).Pieces); }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
     public void Legs_sized_with_their_chest_follow_it_and_come_after_it()
     {
         string root = OutfitMod();

@@ -872,17 +872,27 @@ public class DesignBindingTests
     }
 
     [Fact]
+    [Trait("Plan", "AC-issue-sweep-e-8")]
     public void UnsetSlots_Glasses()
     {
         var design = Design(("Body", 100, true));
         var state  = GearState(("Body", 100));
-        state["Bonus"] = new JObject { ["Glasses"] = new JObject { ["BonusId"] = (1UL << 48) | 7 } };
+        const ulong bonus = 1UL << 49, custom = 1UL << 48;   // Glamourer's flags (see GlassesRecord.RowOfBonusId)
+        state["Bonus"] = new JObject { ["Glasses"] = new JObject { ["BonusId"] = bonus | 7 } };
 
         Assert.Equal(["Glasses"], DesignBindingService.UnsetSlots(design, state, NoCarriers));
         Assert.Empty(DesignBindingService.UnsetSlots(design, state, new DesignBindingService.Carriers(7, null)));
 
-        state["Bonus"]!["Glasses"]!["BonusId"] = 1UL << 48;   // bare glasses: nothing worn
+        state["Bonus"]!["Glasses"]!["BonusId"] = bonus;   // bare glasses: nothing worn
         Assert.Empty(DesignBindingService.UnsetSlots(design, state, NoCarriers));
+
+        // [AC-issue-sweep-e-8] Glamourer's own "Nothing": custom, model 0, the slot bits set. Read as row 16777216 before.
+        state["Bonus"]!["Glasses"]!["BonusId"] = bonus | custom | (1UL << 24);
+        Assert.Empty(DesignBindingService.UnsetSlots(design, state, NoCarriers));
+
+        // A custom pair is worn, and is never our carrier, whatever its model number.
+        state["Bonus"]!["Glasses"]!["BonusId"] = bonus | custom | (1UL << 24) | 7;
+        Assert.Equal(["Glasses"], DesignBindingService.UnsetSlots(design, state, new DesignBindingService.Carriers(7, null)));
     }
 
     // ── Leftover fields: the subset design over the active one ───────────────────

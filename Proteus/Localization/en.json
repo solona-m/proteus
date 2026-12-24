@@ -3191,9 +3191,17 @@
     "message": "{0}: {1}",
     "description": ""
   },
+  "Parts.Brush.ApplySizes.Replaced": {
+    "message": "changed by something else since the brush was last applied to it, so it was left alone. Open this model again, then apply.",
+    "description": "Shown after a size's name and a colon, when applying a brush edit to the other sizes skipped it."
+  },
   "Parts.Brush.Saved": {
     "message": "Saved.",
     "description": "Status line after the Studio brush saves its change into the mod."
+  },
+  "Parts.Brush.EditDropped": {
+    "message": "This model was replaced while a brush change was waiting to be saved, so the change was dropped. The Studio now shows the new model.",
+    "description": "Status line in the Studio when the open model's file was replaced (a size made again, or another program) before the brush's autosave."
   },
   "Parts.Brush.Spares.Fmt": {
     "message": "{0} points belonging to this model's body sliders could not be moved with it, so turning one of those sliders on may bring the clipping back in places.",
@@ -3299,6 +3307,10 @@
     "message": "Writing failed: {0}",
     "description": "Writing to disk failed. {0} is the reason."
   },
+  "MeshVolume.Apply.RecordUnreadable.Fmt": {
+    "message": "Not saved: the brush's record in this mod (Proteus/{0}) could not be read. Close any program using the mod's files.",
+    "description": "Why a brush edit was not saved; the save is tried again. {0} is a file name."
+  },
   "MeshVolume.Revert.Nothing": {
     "message": "The brush has not changed anything in this mod.",
     "description": "Refusal when there is nothing of the brush's to undo."
@@ -3362,6 +3374,14 @@
   "Parts.Write.AuthorOptionName.Fmt": {
     "message": "This mod's own \"{0}\" group already has an option called \"{1}\". Give the new switch a different name.",
     "description": "{0} is the mod's own option group name, {1} the colliding option name. Refused because merging our switches into that group would replace the author's option rather than add beside it."
+  },
+  "Parts.Write.KeptNameTaken.Fmt": {
+    "message": "The \"{0}\" group already has an option called \"{1}\", and Proteus cannot tell it from its own switch of that name. Rename that option in Penumbra, then try again.",
+    "description": "{0} is an option group's name, {1} the colliding option name. Shown when switches written earlier would be moved into a group that already has an option of that name. Must not claim whose option it is."
+  },
+  "Parts.Write.DuplicateGroup.Fmt": {
+    "message": "This mod has more than one option group called \"{0}\", so Proteus cannot tell which one to write to. Rename one of them in Penumbra, then try again.",
+    "description": "{0} is an option group's name. Refused because Proteus writes groups by name and would replace the other one."
   },
   "Parts.Write.DuplicateName.Fmt": {
     "message": "This item already has a switch called \"{0}\". Give the new one a different name.",
@@ -5143,6 +5163,10 @@
     "message": "Where you're saving changes the {0} model, so it's being made again. Refit and preview again, then save.",
     "description": "A save refused: where it goes changes what the picked race's model is made with. {0} is the race picked."
   },
+  "Parts.Retarget.ModelReplaced": {
+    "message": "This model was changed on disk, so it is being opened again. Refit and preview again, then save.",
+    "description": "Status line in the Body size tool: a save was refused because the open model's file was replaced after the preview was made."
+  },
   "Parts.Retarget.BodyFallback": {
     "message": "Body",
     "description": "Body size: starts the name of a saved Penumbra option when the target body mod's own name is unknown."
@@ -5302,6 +5326,18 @@
   "Parts.Retarget.Save.Failed.Fmt": {
     "message": "Could not save: {0}",
     "description": "Body size status line. {0} is the error message."
+  },
+  "Parts.Retarget.Save.BrushBlocked.Fmt": {
+    "message": "\"{0}\" was changed by the brush and by {1}. Undo {1} first, then make it again.",
+    "description": "Why a size was not made again. {0} is the size's option name, {1} another Proteus feature that changed the same model (part switches, hat fitting, matcaps...)."
+  },
+  "Parts.Retarget.Save.BrushRecordUnreadable.Fmt": {
+    "message": "\"{0}\" was not made again: the brush's record in this mod (Proteus/{1}) could not be read. Close any program using the mod's files, then try again.",
+    "description": "Why a size was not made again. {0} is the size's option name, {1} a file name."
+  },
+  "Parts.Retarget.Save.BrushNotRetired.Fmt": {
+    "message": "\"{0}\" was made again, but the brush's backup of the old model could not be moved away. Undoing the brush changes in this mod would bring the old model back.",
+    "description": "Warning after a size was made again. {0} is the size's option name(s)."
   },
   "Parts.Retarget.Save.NoMaterialSet.Fmt": {
     "message": "{0} draws the new body's underwear, whose material can only be saved beside an equipment or accessory model.",
@@ -5782,6 +5818,10 @@
   "SizeSet.NothingAdded.SeeLog": {
     "message": "No sizes were added. The Dalamud log (/xllog) says why for each size.",
     "description": "Shown when done and nothing was added, with no reasons listed: the log has them."
+  },
+  "SizeSet.NotReloaded": {
+    "message": "The mod was changed, but another program is using its meta.json, so Penumbra was not asked to reload the mod. Close that program, then reload the mod in Penumbra.",
+    "description": "Shown when sizes were written but Penumbra could not safely be told: another program holds the mod's meta.json. Keep meta.json as is."
   },
   "SizeSet.MadeOn": {
     "message": "Made on",
@@ -7146,6 +7186,10 @@
   "Matcap.Refused.RowGameGear": {
     "message": "A matcap on one colour row works on a mod's own gear, not the game's own pieces.",
     "description": "Studio Matcaps tool, matcap on one colour row (a pattern such as lace drawn by one colour-table row)."
+  },
+  "Matcap.Refused.ModelReplaced": {
+    "message": "This model was changed on disk, so it is being opened again. Tick the parts again, then apply.",
+    "description": "Studio Matcaps tool: Apply was pressed, but the open model's file had been replaced."
   },
   "Matcap.Row.GameFile": {
     "message": "the game's own file",

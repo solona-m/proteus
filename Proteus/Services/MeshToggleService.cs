@@ -204,6 +204,11 @@ internal sealed partial class MeshToggleService
         var record = ReadRecord(modRoot) ?? new MeshToggleRecord();
         var item = record.Find(setId, equipSlot);
         var manifest = ImcEntrySource.TryReadManifestImc(modRoot);
+        // There but not readable (held, garbled): nothing below could be checked against it, and the models would be
+        // written before the group write refused.
+        if (manifest == null && File.Exists(Path.Combine(modRoot, PenumbraModMeta.MetaFile)))
+            return Done(new Outcome(false, string.Format(ProteusLoc.Localize("Service.ModMeta.Unreadable.Fmt",
+                "The manifest of {0} could not be read, so it was not changed."), modRoot), 0, []));
 
         // An item whose recorded name another group now holds (one that is not an Imc group editing this item) takes a
         // fresh name, as the cleanup does: the group is written by name and would replace that one. The cleanup only
@@ -224,6 +229,15 @@ internal sealed partial class MeshToggleService
         // WriteGroup.
         var adopt = AdoptionTarget(modRoot, item, setId, equipSlot, variant);
 
+        // Groups are written, and an old one of ours deleted, by name: with two of that name the other one would go too
+        // (#232).
+        if (manifest != null
+            && new[] { item?.GroupName, adopt?.Name }.OfType<string>().Where(n => n.Length > 0).FirstOrDefault(n =>
+                   manifest.AllGroupNames.Count(g => string.Equals(g, n, StringComparison.OrdinalIgnoreCase)) > 1) is { } twice)
+            return Done(new Outcome(false, string.Format(ProteusLoc.Localize("Parts.Write.DuplicateGroup.Fmt",
+                "This mod has more than one option group called \"{0}\", so Proteus cannot tell which one to write to. "
+              + "Rename one of them in Penumbra, then try again."), twice), 0, []));
+
         // A repeated name would overwrite the letter the first switch is remembered by, orphaning its attribute.
         if (toggles.Select(t => t.Name).Concat(item?.Toggles.Keys ?? Enumerable.Empty<string>())
                 .GroupBy(n => n, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1) is { } dup)
@@ -233,12 +247,21 @@ internal sealed partial class MeshToggleService
 
         // Merging drops every option whose name Proteus owns, so a switch named after an author option would
         // delete it.
-        if (adopt is { } target
-            && AuthorOptionNames(target.Group, item) is var authorNames
-            && toggles.Select(t => t.Name).FirstOrDefault(authorNames.Contains) is { } taken)
-            return Done(new Outcome(false, string.Format(ProteusLoc.Localize("Parts.Write.AuthorOptionName.Fmt",
-                "This mod's own \"{0}\" group already has an option called \"{1}\". Give the new switch a "
-              + "different name."), target.Name, taken), 0, []));
+        if (adopt is { } target)
+        {
+            var authorNames = AuthorOptionNames(target.Group, item);
+            if (toggles.Select(t => t.Name).FirstOrDefault(authorNames.Contains) is { } taken)
+                return Done(new Outcome(false, string.Format(ProteusLoc.Localize("Parts.Write.AuthorOptionName.Fmt",
+                    "This mod's own \"{0}\" group already has an option called \"{1}\". Give the new switch a "
+                  + "different name."), target.Name, taken), 0, []));
+
+            // The switches the item already has move in with the new ones. One named like an option already there is
+            // refused too (#226), without saying whose that option is: in a group renamed in Penumbra it may be ours.
+            if (item?.Toggles.Keys.FirstOrDefault(authorNames.Contains) is { } kept)
+                return Done(new Outcome(false, string.Format(ProteusLoc.Localize("Parts.Write.KeptNameTaken.Fmt",
+                    "The \"{0}\" group already has an option called \"{1}\", and Proteus cannot tell it from its own "
+                  + "switch of that name. Rename that option in Penumbra, then try again."), target.Name, kept), 0, []));
+        }
 
         // Two switches cannot both claim one submesh when one takes it whole.
         if (OverlappingClaim(toggles) is { } clash)
@@ -388,7 +411,7 @@ internal sealed partial class MeshToggleService
 
     /// <summary>
     /// The option names in an adopted group that belong to its AUTHOR: everything Proteus does not own. A new
-    /// switch must not reuse one.
+    /// switch must not reuse one. In a group not merged into yet, nothing is known to be Proteus's (#226).
     /// </summary>
     private static HashSet<string> AuthorOptionNames(JsonElement group, MeshToggleItem? item)
     {
@@ -397,7 +420,7 @@ internal sealed partial class MeshToggleService
             foreach (var o in opts.EnumerateArray())
                 if (o.TryGetProperty("Name", out var n) && n.GetString() is { Length: > 0 } name)
                     names.Add(name);
-        if (item != null) names.ExceptWith(item.Toggles.Keys);
+        if (item?.AdoptedGroup is true) names.ExceptWith(item.Toggles.Keys);
         return names;
     }
 
@@ -537,8 +560,10 @@ internal sealed partial class MeshToggleService
             item.AdoptedEntryMask ??= baseEntry.AttributeMask;
             var previous = item.AdoptedGroup is true ? null : item.GroupName;
 
+            // Ours to replace only in a group they were merged into before: on a first merge every option there stays.
+            IEnumerable<string> owned = item.AdoptedGroup is true ? item.Toggles.Keys : [];
             PenumbraModMeta.MergeImcGroup(
-                modRoot, target, options, item.Toggles.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase),
+                modRoot, target, options, owned.ToHashSet(StringComparer.OrdinalIgnoreCase),
                 entry.AttributeMask, baseEntry);
 
             item.GroupName = target.Name;
