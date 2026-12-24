@@ -192,11 +192,14 @@ public class UpstreamGameDataTests
     {
         // Vanilla settled; a texture mod enabled (invalidate: every mark cleared); one game-data echo → not settled.
         var ev = Source("Services/CompositorService.Events.cs");
-        int inv = ev.IndexOf("private void InvalidateUpstreamCache(", StringComparison.Ordinal);
-        Assert.True(inv > 0);
-        var body = ev[inv..ev.IndexOf("}", ev.IndexOf("_upstreamByGamePath.Clear();", inv, StringComparison.Ordinal), StringComparison.Ordinal)];
+        // The invalidation marks; the next prime renews, which clears them (#248).
+        Assert.Contains("Interlocked.Exchange(ref _upstreamsStale, 1)",
+                        IssueSweepEWiringTests.Member(ev, "private void InvalidateUpstreamCache("));
+        var body = IssueSweepEWiringTests.Member(ev, "private void RenewUpstreams(");
         Assert.Contains("_texGameDataSeen.Clear();", body);
-        Assert.Contains("_upstreamByGamePath.Clear();", body);
+        Assert.Contains("RenewSources(_upstreamByGamePath, _upstreamUnsettled, masked);", body);
+        Assert.Contains("if (Interlocked.Exchange(ref _upstreamsStale, 0) != 0) RenewUpstreams(",
+                        Source("Services/CompositorService.Upstream.cs"));
         bool sawBefore = false;   // cleared
         Assert.Equal((null, false), CompositorService.PrimeResult(Base, None, true, true, false, sawBefore));
     }

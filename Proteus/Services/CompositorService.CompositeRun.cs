@@ -203,6 +203,8 @@ public partial class CompositorService
                 ColdPrefetch();
                 CompositeSkin();
                 CollectSkinResults();
+                // The models the shell is cut from, which nothing else puts in the memo.
+                compositor.RecordShellSourceUpstreams();
                 if (!BuildShells()) return;
                 if (!CommitLocators()) return;
                 Publish();
@@ -995,8 +997,9 @@ public partial class CompositorService
         {
             // Every base path is known and nothing expensive has started: give each a remembered upstream before anything
             // resolves through our live redirects. Before the gate, whose fingerprint includes the resolved files.
-            baseKeys = compositor.PrimeUpstreamCache(byMaterial.Keys);
-            if (ct.IsCancellationRequested) return false;
+            bool Current() => !ct.IsCancellationRequested && !compositor.Superseded(epoch);
+            baseKeys = compositor.PrimeUpstreamCache(byMaterial.Keys, Current);
+            if (!Current()) return false;
 
             // The shape of this composite (targeted materials), computed from byMaterial so a cold cache cannot perturb it.
             baseSignature = ComputeBaseKeysHash(byMaterial.Keys);
@@ -1400,9 +1403,6 @@ public partial class CompositorService
             // Widen the recorded base set to what this run actually resolved (_upstreamByGamePath holds every base resolved,
             // including unpublished texture bases). Authoritative only when the skin was not reused, since the blend loop
             // resolves those extra bases.
-            // The models the shell is cut from, which nothing else puts in the memo.
-            compositor.RecordShellSourceUpstreams();
-
             compositor.RecordCompositeBaseKeys(baseKeys.Concat(compositor._upstreamByGamePath.Keys), baseSignature,
                 authoritative: !skinReused);
             // What those base paths resolved to, so the next settings change is judged against a composite that happened.

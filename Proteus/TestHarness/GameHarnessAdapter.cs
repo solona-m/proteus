@@ -470,8 +470,10 @@ internal sealed class GameHarnessAdapter : IHarnessGame, IDisposable
             }
         }
         var bad = codes.Where(ec => ec is not (PenumbraApiEc.Success or PenumbraApiEc.NothingChanged)).ToList();
-        if (bad.Count == 0) { compositor.TriggerRecomposite("test harness: permanent mod setting"); return null; }
-        return bad[0].ToString();
+        // Also when only some were written: the batch's own events were held back, so nothing else would ask.
+        if (bad.Count == 0 || codes.Contains(PenumbraApiEc.Success))
+            compositor.TriggerRecomposite("test harness: permanent mod setting");
+        return bad.Count == 0 ? null : bad[0].ToString();
     }
 
     public bool CompositorIdle() => CompositorPhase.Of(compositor.Activity()) == "idle";
