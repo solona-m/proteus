@@ -676,13 +676,15 @@ public partial class CompositorService
             try
             {
                 long started = Environment.TickCount64;
+                // Judged before a composite that alone knows the mod is on record, the mod would pass for one we don't read.
+                int cap = supplied == null ? UnknownModIdleCapMs : MovedBaseIdleCapMs;
                 do
                 {
                     await Task.Delay(100).ConfigureAwait(false);
                     if (_disposed || !config.PluginEnabled) return;
                 }
                 while (!mine.TrySeal(changed => RecheckDue(CompositeBusy, Environment.TickCount64 - changed,
-                                                           Environment.TickCount64 - started)));
+                                                           Environment.TickCount64 - started, cap)));
                 // Out of the way at once: a change from here on schedules its own. Counted as an evaluation meanwhile, for
                 // BodyEvaluationPending.
                 NoteEvaluating(modDir, +1);
@@ -692,7 +694,10 @@ public partial class CompositorService
                 supplied ??= ClassifySurfaceMod(modDir).Affects ? ScanModManifests(Path.Combine(modsRoot, modDir)).Paths : [];
                 // The path set is still good; the baseline may have been republished by another composite, and comparing
                 // against that is right since it is what the character wears.
-                bool moved = ModSettingMovedABase(supplied, out var why, out int held);
+                // Still none of our bases: nothing of ours can have moved, also when there is no composite to compare with yet.
+                string why = "it provides none of our bases";
+                int held = 0;
+                bool moved = supplied.Count > 0 && ModSettingMovedABase(supplied, out why, out held);
                 if (mine.Take() is { } owed && MaterialsOwedAtRecheck(moved, held, owed.Ambient, RedrawSince(owed.Tick)))
                     MarkMaterialsDirty(owedWhileHeld: owed.OwedWhileHeld);
                 if (!moved) return;
@@ -727,10 +732,10 @@ public partial class CompositorService
 
     /// <summary>
     /// Whether the re-check may judge: Penumbra has had <see cref="MovedBaseRecheckMs"/> since the newest change, and no
-    /// composite is pending or running — or it has waited <see cref="MovedBaseIdleCapMs"/> for one.
+    /// composite is pending or running — or it has waited <paramref name="capMs"/> for one.
     /// </summary>
-    internal static bool RecheckDue(bool compositeBusy, long sinceChangeMs, long waitedMs)
-        => sinceChangeMs >= MovedBaseRecheckMs && (!compositeBusy || waitedMs >= MovedBaseIdleCapMs);
+    internal static bool RecheckDue(bool compositeBusy, long sinceChangeMs, long waitedMs, int capMs = MovedBaseIdleCapMs)
+        => sinceChangeMs >= MovedBaseRecheckMs && (!compositeBusy || waitedMs >= capMs);
 
     /// <summary>How many yields a change waits for a closing re-check's entry to go before marking at once.</summary>
     private const int RecheckSpinLimit = 50;

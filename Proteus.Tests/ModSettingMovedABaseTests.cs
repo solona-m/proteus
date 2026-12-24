@@ -235,7 +235,7 @@ public class ModSettingMovedABaseTests
         Assert.Contains("LiveBrushPreview.IsPreviewFile", wrapper);
 
         Assert.Contains("ModSettingMovedABase(supplied, out why, out _)", Method(src, "void EvaluateSurfaceModOffThread("));
-        Assert.Contains("ModSettingMovedABase(supplied, out var why, out int held)", Method(src, "void ScheduleMovedBaseRecheck("));
+        Assert.Contains("supplied.Count > 0 && ModSettingMovedABase(supplied, out why, out held)", Method(src, "void ScheduleMovedBaseRecheck("));
         Assert.Equal(2, Regex.Matches(src, @"ModSettingMovedABase\(supplied").Count);
     }
 

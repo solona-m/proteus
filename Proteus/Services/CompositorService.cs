@@ -201,6 +201,10 @@ public partial class CompositorService : IDisposable
     /// <summary>How long that re-check waits for a pending or running composite before it judges beside it.</summary>
     private const int MovedBaseIdleCapMs = 10_000;
 
+    /// <summary>The same wait for a mod that provided none of our bases when it changed: only the composite then pending or
+    /// running can say whether it does.</summary>
+    private const int UnknownModIdleCapMs = 60_000;
+
     /// <summary>1 when something may have moved a remembered source since the last renewal
     /// (<see cref="InvalidateUpstreamCache"/>, <see cref="RenewUpstreams"/>).</summary>
     private int _upstreamsStale;

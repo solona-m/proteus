@@ -242,6 +242,20 @@ public sealed class SweepEFollowupTests : IDisposable
         // What the mod provides is asked after the wait, when the composite that was running is on record.
         string schedule = Member(src, "private void ScheduleMovedBaseRecheck(");
         Assert.True(At(schedule, "mine.TrySeal(") < At(schedule, "supplied ??= ClassifySurfaceMod(modDir).Affects"));
+        Assert.Contains("int cap = supplied == null ? UnknownModIdleCapMs : MovedBaseIdleCapMs;", schedule);
+        Assert.False(CompositorService.RecheckDue(true, 30_000, 30_000, 60_000));
+        Assert.True(CompositorService.RecheckDue(true, 60_000, 60_000, 60_000));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-sweep-e-followup-3")]
+    public void StillNoBase_NoComposite_EvenBeforeTheFirstOne()
+    {
+        // [AC-sweep-e-followup-3] With no composite on record MovedABase answers "moved" to anything, so it is not asked.
+        Assert.True(CompositorService.MovedABase([], null, null, _ => null, _ => false, _ => false, p => p, out _, out _));
+        string schedule = Member(Source(Events), "private void ScheduleMovedBaseRecheck(");
+        Assert.True(At(schedule, "bool moved = supplied.Count > 0 && ModSettingMovedABase(") < At(schedule, "TriggerRecomposite("));
+        Assert.Contains("MaterialsOwedAtRecheck(moved, held,", schedule);   // the reload it owes is still judged
     }
 
     [Fact]
