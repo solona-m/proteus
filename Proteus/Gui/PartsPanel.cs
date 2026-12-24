@@ -3682,6 +3682,14 @@ public sealed partial class PartsPanel
 
         var rel = models[modelIndex].File;
 
+        // A refit's save is writing this mod's files: the edit waits, and is saved or dropped by what the save leaves (#249).
+        if (retarget.SavingInto(modDir))
+        {
+            brushChangedAt = Environment.TickCount64;
+            log.Debug("[Proteus] brush: {0} not saved while a refit is being saved into the mod", rel);
+            return;
+        }
+
         // Undone back to nothing on a model never saved: there is nothing in the mod to put right.
         // A record that can't be read may name it: the save below then says so and is tried again.
         if (!volume.Dirty && !MeshVolumeService.MayBePatched(root, rel))

@@ -82,6 +82,24 @@ public sealed class SweepEFollowupTests : IDisposable
         Assert.Equal(new[] { host, Skin }.Order(), unsettled.Keys.Order());
     }
 
+    [Fact]
+    [Trait("Plan", "AC-sweep-e-followup-4")]
+    public void WithdrawnPath_IsAskedLive()
+    {
+        // [AC-sweep-e-followup-4] Kept after a miss, then taken out of our manifest: the old file must not be read on.
+        const string withdrawn = "a.tex", masked = "b.tex", previewed = "c.tex", settled = "d.tex";
+        var sources = Sources((withdrawn, ModFile), (masked, ModFile), (previewed, ModFile), (settled, ModFile));
+        var unsettled = Marks(withdrawn, masked, previewed);
+        CompositorService.ForgetWithdrawn(sources, unsettled, p => p == masked, p => p == previewed);
+        Assert.Equal([masked, previewed, settled], sources.Keys.Order());
+        Assert.Equal([masked, previewed], unsettled.Keys.Order());
+        string prime = Member(Source(Upstream), "private List<string> PrimeUpstreamCache(");
+        int forget = At(prime, "ForgetWithdrawn(_upstreamByGamePath, _upstreamUnsettled, now.Files.ContainsKey, ShowsPreview);");
+        Assert.True(At(prime, "RenewUpstreams(now.Files.ContainsKey)") < forget && forget < At(prime, "var needPrime ="));
+        // Out of date sources are not shown as current.
+        Assert.Contains("BaseUpstreams()\n        => Volatile.Read(ref _upstreamsStale) != 0 ? []", Source(Upstream));
+    }
+
     [Theory]
     [Trait("Plan", "AC-sweep-e-followup-4")]
     [Trait("Plan", "EDGE-sweep-e-followup-4")]
@@ -241,7 +259,7 @@ public sealed class SweepEFollowupTests : IDisposable
         // The worn garment's file is recorded as it is before the shell is cut from it, not after publishing.
         string run = Source("Services/CompositorService.CompositeRun.cs");
         Assert.Single(Regex.Matches(run, @"RecordShellSourceUpstreams\(\)"));
-        Assert.True(At(run, "compositor.RecordShellSourceUpstreams();") < At(run, "if (!BuildShells()) return;"));
+        Assert.True(At(run, "if (!compositor.Superseded(epoch)) compositor.RecordShellSourceUpstreams();") < At(run, "if (!BuildShells()) return;"));
     }
 
     [Fact]
@@ -389,7 +407,7 @@ public sealed class SweepEFollowupTests : IDisposable
         int saves = 0;
         foreach (string dir in new[] { "Gui", "Services", "TestHarness", "Interop" })
             foreach (string file in Directory.GetFiles(Path.Combine(root, dir), "*.cs", SearchOption.AllDirectories))
-                foreach (Match call in Regex.Matches(File.ReadAllText(file), @"= BodyRetargetWriter\.Save\([^;]*;|^\s+BodyRetargetWriter\.Save\([^;]*;", RegexOptions.Multiline))
+                foreach (Match call in Regex.Matches(File.ReadAllText(file), @"^(?!\s*//).*?\bBodyRetargetWriter\.Save\([^;]*;", RegexOptions.Multiline))
                 {
                     saves++;
                     Assert.True(call.Value.Contains("retireBrushTo:"), $"{Path.GetFileName(file)}: {call.Value}");
@@ -430,10 +448,14 @@ public sealed class SweepEFollowupTests : IDisposable
         Assert.True(reset < vanilla && vanilla < applying && applying < flush && flush < replaced);
         Assert.True(At(before, "bool edited = brushChangedAt >= 0;") < flush);
 
-        // [EDGE-sweep-e-followup-14] The button's own block is in ArmedUndoWiringTests.
+        // [EDGE-sweep-e-followup-14] The brush's own save waits too, its edit still owed. The button's own block is in ArmedUndoWiringTests.
         Assert.Contains("saveTask is { IsCompleted: false }", retarget);
         foreach (string method in new[] { "private void RevertBrush(", "private void ApplyToOtherSizes(" })
             Assert.Contains("retarget.SavingInto(modDir)", Member(panel, method));
+        string save = Member(panel, "private void SaveBrush(");
+        int held = At(save, "if (retarget.SavingInto(modDir))");
+        Assert.True(held < At(save, "brushChangedAt = Environment.TickCount64;"));
+        Assert.True(held < At(save, "if (!volume.Dirty &&") && held < At(save, "MeshVolumeService.Apply("));
         Assert.Contains("applying || sizeSet.RunningOn(modDir) || retarget.SavingInto(modDir)", panel);
     }
 }

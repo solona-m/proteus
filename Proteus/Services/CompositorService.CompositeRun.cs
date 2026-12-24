@@ -204,7 +204,7 @@ public partial class CompositorService
                 CompositeSkin();
                 CollectSkinResults();
                 // The models the shell is cut from, which nothing else puts in the memo.
-                compositor.RecordShellSourceUpstreams();
+                if (!compositor.Superseded(epoch)) compositor.RecordShellSourceUpstreams();
                 if (!BuildShells()) return;
                 if (!CommitLocators()) return;
                 Publish();

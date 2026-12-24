@@ -93,7 +93,7 @@ public class UpstreamGameDataTests
         const string disk = @"E:\mods\Hands\glv.mdl";
         Assert.Equal(disk, CompositorService.SettledAnswer(Glv, true, disk, _ => true, _ => false));
         Assert.Equal(Glv, CompositorService.SettledAnswer(Glv, true, Glv, _ => false, _ => false));
-        Assert.Null(CompositorService.SettledAnswer(Glv, false, disk, _ => true, _ => false));   // cleared by InvalidateUpstreamCache
+        Assert.Null(CompositorService.SettledAnswer(Glv, false, disk, _ => true, _ => false));   // cleared by RenewUpstreams
         Assert.Null(CompositorService.SettledAnswer(Glv, true, disk, _ => true, _ => true));   // our own output
         Assert.Null(CompositorService.SettledAnswer(Glv, true, disk, _ => false, _ => false));
     }

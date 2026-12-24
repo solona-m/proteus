@@ -231,6 +231,19 @@ public partial class CompositorService
             if (!masked(p)) unsettled.TryRemove(p, out _);
     }
 
+    /// <summary>A path not settled before, and withdrawn from our manifest since, is forgotten: Penumbra answers it live now.
+    /// One that shows a preview is not, as that answer would be the preview.</summary>
+    internal static void ForgetWithdrawn(ConcurrentDictionary<string, string> sources, ConcurrentDictionary<string, byte> unsettled,
+                                         Func<string, bool> masked, Func<string, bool> showsPreview)
+    {
+        foreach (var p in unsettled.Keys)
+        {
+            if (masked(p) || showsPreview(p)) continue;
+            sources.TryRemove(p, out _);
+            unsettled.TryRemove(p, out _);
+        }
+    }
+
     /// <summary>Whether the last composite, or one running now, read a file from inside this mod's folder.</summary>
     private bool SuppliesASource(string modDir)
         => MoveNeedsComposite(null, _lastBaseUpstreams, modsRoot, modDir)
@@ -249,8 +262,8 @@ public partial class CompositorService
         // A (re)install almost always rewrites the mod's files — evict any stale cached decodes for it.
         textureLoader.EvictMod(modDir);
         // Our own output mod, registered by a composite (EnsureManagedModExists): never a base, and the upstreams
-        // remembered point into other mods. Clearing them here would leave a rebuild that a renamed copy of this mod
-        // still masks (see AddManagedAlias) nothing but game data to stand on.
+        // remembered point into other mods. There is nothing to ask again, least of all while a renamed copy of this mod
+        // still masks them (see AddManagedAlias).
         if (!ModAddedInvalidatesUpstreams(modDir)) return;
         InvalidateUpstreamCache($"ModAdded:{modDir}");
         if (HasSidecar(modDir))

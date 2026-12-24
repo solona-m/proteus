@@ -755,13 +755,7 @@ public partial class CompositorService
                 // Taken before the renewal: a change from here on marks them again, for the next composite. With an unreadable
                 // manifest nothing can be asked, so the sources and the mark stay.
                 if (Interlocked.Exchange(ref _upstreamsStale, 0) != 0) RenewUpstreams(now.Files.ContainsKey);
-                // Unsettled, and since withdrawn from our manifest: Penumbra answers it live now.
-                foreach (var p in _upstreamUnsettled.Keys)
-                    if (!now.Files.ContainsKey(p) && !ShowsPreview(p))
-                    {
-                        _upstreamByGamePath.TryRemove(p, out _);
-                        _upstreamUnsettled.TryRemove(p, out _);
-                    }
+                ForgetWithdrawn(_upstreamByGamePath, _upstreamUnsettled, now.Files.ContainsKey, ShowsPreview);
             }
 
             // A path needs the narrow-and-restore only if our own manifest masks it. _upstreamUnsettled re-admits paths whose
@@ -803,7 +797,7 @@ public partial class CompositorService
                         }
                         else if (gameData && IsTexture(p))
                         {
-                            // The last composite's upstream survives the invalidation that cleared the memo (#70).
+                            // The last composite's upstream outlives a memo entry the renewal or a miss dropped (#70).
                             string? lastRead = lastUpstreams != null && lastUpstreams.TryGetValue(p, out var lr) ? lr : null;
                             named = NamesModFile(p, lastRead, null, modsRoot, File.Exists);
                         }

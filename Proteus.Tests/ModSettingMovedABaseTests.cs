@@ -163,6 +163,12 @@ public class ModSettingMovedABaseTests
         => Assert.Equal(MaterialsMark.AtRecheck,
             CompositorService.WhenToMarkMaterials(CompositorService.DecideSettingChange(true, true, true, false, false, false)));
 
+    [Fact]
+    [Trait("Plan", "EDGE-sweep-e-followup-9")]
+    public void Materials_wait_for_the_recheck_when_only_a_running_composite_may_know_the_mod()
+        => Assert.Equal(MaterialsMark.AtRecheck, CompositorService.WhenToMarkMaterials(
+            CompositorService.DecideSettingChange(true, false, true, false, false, false, composing: true)));
+
     [Theory]
     [Trait("Plan", "EDGE-100-154-preview-redirects-20")]
     [InlineData(true, true, true, false, true, false)]    // shapes moved, with a re-check: recomposited now
