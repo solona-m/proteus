@@ -36,7 +36,7 @@ public sealed class Plugin : IDalamudPlugin
 #endif
 
     /// <summary>Hand-maintained; bump it for in-game testing. <see cref="BuildStamp"/> is the one that can't go stale.</summary>
-    public const int BuildNumber = 1583;   // actor-host B4: refuse publish when original meta manipulations are unavailable
+    public const int BuildNumber = 1584;   // actor-host M4: multiple concurrent actor publish sessions
 
     /// <summary>
     /// Which set of release notes is current. Raise it when a release has something new to say: the window
@@ -749,12 +749,18 @@ public sealed class Plugin : IDalamudPlugin
                     ? actorHostPublisher.Begin(actorIndex)
                     : ["actorpublish: /proteus actorpublish on <objectIndex>"];
             }
-            else if (rest.Equals("off", StringComparison.OrdinalIgnoreCase))
-                lines = actorHostPublisher.End();
+            else if (rest.Equals("off", StringComparison.OrdinalIgnoreCase)
+                  || rest.StartsWith("off ", StringComparison.OrdinalIgnoreCase))
+            {
+                var offArg = rest.Length > 3 ? rest[3..].Trim() : "";
+                if (offArg.Length == 0) lines = actorHostPublisher.End();
+                else if (int.TryParse(offArg, out var offIndex)) lines = actorHostPublisher.End(offIndex);
+                else lines = ["actorpublish: /proteus actorpublish off [objectIndex]"];
+            }
             else if (rest.Equals("status", StringComparison.OrdinalIgnoreCase))
                 lines = actorHostPublisher.Status();
             else
-                lines = ["actorpublish: /proteus actorpublish on <objectIndex> | off | status"];
+                lines = ["actorpublish: /proteus actorpublish on <objectIndex> | off [objectIndex] | status"];
 
             foreach (var l in lines)
             {

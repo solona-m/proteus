@@ -34,7 +34,9 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
     private readonly ActorHostComposer composer;
     private readonly IPluginLog log;
     private readonly object gate = new();
-    private ActorHostPublishReceipt? active;
+    // One independent publish per actor. Each receipt owns its own temp collection, freeze/shell temp mods and output root;
+    // actors in different original collections (or even the same one) may be active at once.
+    private readonly Dictionary<int, ActorHostPublishReceipt> active = new();
 
     public ActorHostPublisher(IObjectTable objects, PenumbraBridge penumbra, ActorHostPreflight preflight,
                               ActorHostComposer composer, IPluginLog log)
@@ -46,16 +48,19 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
         this.log = log;
     }
 
-    public bool IsActive { get { lock (gate) return active != null; } }
+    public bool IsActive { get { lock (gate) return active.Count > 0; } }
 
     public List<string> Status()
     {
         lock (gate)
         {
-            if (active is not { } r) return ["actorpublish: off (no active publish)"];
-            return [$"actorpublish: ON actor=#{r.Identity.ObjectIndex} {r.Identity.Name}; tempCollection={r.TemporaryCollection:D}; "
-                  + $"tags=[{string.Join(", ", r.TempMods.Select(t => $"{t.Tag}@{t.Priority}"))}]; outputs={r.OutputFiles.Count}; "
-                  + "run '/proteus actorpublish off' to clean up"];
+            if (active.Count == 0) return ["actorpublish: off (no active publish)"];
+            var lines = active.Values.OrderBy(r => r.Identity.ObjectIndex)
+                .Select(r => $"actorpublish: ON actor=#{r.Identity.ObjectIndex} {r.Identity.Name}; tempCollection={r.TemporaryCollection:D}; "
+                           + $"tags=[{string.Join(", ", r.TempMods.Select(t => $"{t.Tag}@{t.Priority}"))}]; outputs={r.OutputFiles.Count}")
+                .ToList();
+            lines.Add("actorpublish: run '/proteus actorpublish off' to clean up all actor publishes, or '/proteus actorpublish off <index>' for one");
+            return lines;
         }
     }
 
@@ -65,8 +70,8 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
     {
         lock (gate)
         {
-            if (active is not null)
-                return ["actorpublish: already active; run '/proteus actorpublish off' first", .. Status()];
+            if (active.ContainsKey(actorIndex))
+                return [$"actorpublish: actor #{actorIndex} already active; run '/proteus actorpublish off {actorIndex}' first", .. Status()];
             if (actorIndex <= 0)
                 return ["actorpublish: refusing local player index 0; this slice publishes a non-local actor only"];
             var context = preflight.Capture(actorIndex, out var captureError);
@@ -106,22 +111,42 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
         }
     }
 
-    public List<string> End()
+    /// <summary>Clean up one actor's publish when <paramref name="actorIndex"/> is given, otherwise every active actor
+    /// publish. Each receipt is independent: one failed deletion stays retryable while the others still clean up.</summary>
+    public List<string> End(int? actorIndex = null)
     {
         lock (gate)
         {
-            if (active is not { } receipt) return ["actorpublish: off (no active publish)"];
-            var lines = new List<string> { $"actorpublish: cleaning up actor #{receipt.Identity.ObjectIndex} ({receipt.Identity.Name})..." };
-            var tempGone = RollbackCore(receipt, redraw: true, lines);
-            if (tempGone)
+            List<ActorHostPublishReceipt> targets;
+            if (actorIndex is { } one)
             {
-                active = null;
-                lines.Add($"actorpublish: OFF — actor #{receipt.Identity.ObjectIndex} returned to its original collection; "
-                        + "temp mods/collection removed. Output files kept for diagnosis at " + receipt.OutputRoot);
+                if (!active.TryGetValue(one, out var found))
+                    return [$"actorpublish: off (actor #{one} has no active publish)"];
+                targets = [found];
             }
             else
             {
-                lines.Add("actorpublish: WARNING — temporary collection deletion was not confirmed; keeping state — retry '/proteus actorpublish off'");
+                targets = active.Values.OrderBy(r => r.Identity.ObjectIndex).ToList();
+            }
+            if (targets.Count == 0) return ["actorpublish: off (no active publish)"];
+
+            var lines = new List<string>();
+            foreach (var receipt in targets)
+            {
+                var idx = receipt.Identity.ObjectIndex;
+                lines.Add($"actorpublish: cleaning up actor #{idx} ({receipt.Identity.Name})...");
+                var tempGone = RollbackCore(receipt, redraw: true, lines);
+                if (tempGone)
+                {
+                    active.Remove(idx);
+                    lines.Add($"actorpublish: OFF — actor #{idx} returned to its original collection; "
+                            + "temp mods/collection removed. Output files kept for diagnosis at " + receipt.OutputRoot);
+                }
+                else
+                {
+                    lines.Add($"actorpublish: WARNING — temporary collection deletion was not confirmed for actor #{idx}; "
+                            + $"keeping that session — retry '/proteus actorpublish off {idx}'");
+                }
             }
             return lines;
         }
@@ -191,7 +216,7 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
     {
         lock (gate)
         {
-            if (active is not null) return null;
+            if (active.ContainsKey(request.Context.Identity.ObjectIndex)) return null;
             return PublishCore(request, out _);
         }
     }
@@ -252,14 +277,14 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
             return null;
         }
         // From here on keep active so a failed cleanup can be retried via '/proteus actorpublish off'.
-        active = receipt;
+        active[ctx.Identity.ObjectIndex] = receipt;
 
         if ((freezes.Count > 0 || originalMeta!.Length > 0)
             && !penumbra.SetTemporaryMod(receipt.TempMods[0].Tag, tempId, freezes, FreezePriority,
                 manipString: originalMeta!))
         {
             lines.Add("actorpublish: freeze temp mod was refused");
-            if (RollbackCore(receipt, redraw: true, lines)) active = null;
+            if (RollbackCore(receipt, redraw: true, lines)) active.Remove(ctx.Identity.ObjectIndex);
             return null;
         }
 
@@ -268,7 +293,7 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
         if (!penumbra.SetTemporaryMod(receipt.TempMods[1].Tag, tempId, shellPaths, ShellPriority))
         {
             lines.Add("actorpublish: shell temp mod was refused");
-            if (RollbackCore(receipt, redraw: true, lines)) active = null;
+            if (RollbackCore(receipt, redraw: true, lines)) active.Remove(ctx.Identity.ObjectIndex);
             return null;
         }
 
@@ -277,7 +302,7 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
         if (!redrawn)
         {
             lines.Add("actorpublish: RedrawObject returned false; rolling back");
-            if (RollbackCore(receipt, redraw: false, lines)) active = null;
+            if (RollbackCore(receipt, redraw: false, lines)) active.Remove(ctx.Identity.ObjectIndex);
             return null;
         }
         lines.Add("actorpublish: expected real Cosmic Bodysuit on this actor only; run '/proteus actorpublish off' to restore");
@@ -290,7 +315,8 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
         {
             var lines = new List<string>();
             var gone = RollbackCore(receipt, redraw: true, lines);
-            if (gone && ReferenceEquals(active, receipt)) active = null;
+            if (gone && active.TryGetValue(receipt.Identity.ObjectIndex, out var current) && ReferenceEquals(current, receipt))
+                active.Remove(receipt.Identity.ObjectIndex);
             return lines;
         }
     }
@@ -404,17 +430,19 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
 
     public void Dispose()
     {
-        ActorHostPublishReceipt? receipt;
-        lock (gate) { receipt = active; }
-        if (receipt is null) return;
-        try
+        List<ActorHostPublishReceipt> receipts;
+        lock (gate) { receipts = active.Values.OrderBy(r => r.Identity.ObjectIndex).ToList(); }
+        foreach (var receipt in receipts)
         {
-            var lines = new List<string>();
-            var ok = RollbackCore(receipt, redraw: true, lines);
-            foreach (var l in lines) log.Information("[Proteus] {0}", l);
-            lock (gate) { if (ok) active = null; }
-            if (!ok) log.Warning("[Proteus] actorpublish cleanup on unload incomplete for temp collection {0:D}", receipt.TemporaryCollection);
+            try
+            {
+                var lines = new List<string>();
+                var ok = RollbackCore(receipt, redraw: true, lines);
+                foreach (var l in lines) log.Information("[Proteus] {0}", l);
+                lock (gate) { if (ok) active.Remove(receipt.Identity.ObjectIndex); }
+                if (!ok) log.Warning("[Proteus] actorpublish cleanup on unload incomplete for temp collection {0:D}", receipt.TemporaryCollection);
+            }
+            catch (Exception ex) { log.Error(ex, "[Proteus] actorpublish dispose cleanup failed for actor #{0}", receipt.Identity.ObjectIndex); }
         }
-        catch (Exception ex) { log.Error(ex, "[Proteus] actorpublish dispose cleanup failed"); }
     }
 }
