@@ -86,7 +86,7 @@ public sealed class SizeSetXsHemTests : IDisposable
         Assert.Contains("HemRel(across, size, sourceLegs.Rel, legsFollow)", piece);
         Assert.DoesNotContain("across ? size.LegsRel : SupportedBodies.FamilyLegs(sourceLegs.Rel", piece);
         // Asked of the option the size is cut from, whose files it carries.
-        Assert.Contains("LegsFollow(piece, sourceOption, pieces, redirects)", piece);
+        Assert.Contains("LegsFollow(piece, option, sourceOption, pieces, redirects)", piece);
     }
 
     [Fact]
@@ -135,11 +135,13 @@ public sealed class SizeSetXsHemTests : IDisposable
         Assert.Null(SizeSetRefit.HemRel(across: true, Xs, BiboSmall, legsFollow: true));
     }
 
-    /// <summary>Whether the mod's top, cut from <paramref name="option"/>, is worn with legs of its own.</summary>
-    private static bool Follow(string root, string? option = "S")
+    /// <summary>Whether the mod's top, cut from <paramref name="from"/> and saved as <paramref name="option"/>, is worn
+    /// with legs of its own.</summary>
+    private static bool Follow(string root, string? from = "S", string option = "Neolithe XS")
     {
         var pieces = SizeSetRefit.PiecesOf(root);
-        return SizeSetRefit.LegsFollow(pieces.Single(p => p.Slot == "_top"), option, pieces, PenumbraModMeta.ReadAllRedirects(root));
+        return SizeSetRefit.LegsFollow(pieces.Single(p => p.Slot == "_top"), option, from, pieces,
+                                       PenumbraModMeta.ReadAllRedirects(root));
     }
 
     [Fact]
@@ -149,7 +151,24 @@ public sealed class SizeSetXsHemTests : IDisposable
         string root = Mod(("Size", [Top, OnlyM + Dwn]));
         Assert.False(Follow(root, "S"));
         Assert.True(Follow(root, "M"));
-        Assert.False(Follow(root, option: null));
+        Assert.False(Follow(root, from: null));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-xs-hem-small-hips-14")]
+    public void A_remade_size_still_carrying_its_old_legs_holds_the_hem() // [EDGE-xs-hem-small-hips-14]
+        // The size being made ("M" here stands for a Neolithe XS an earlier run cut) has legs its new source does not give.
+        => Assert.True(Follow(Mod(("Size", [Top, OnlyM + Dwn])), from: "S", option: "M"));
+
+    [Fact]
+    [Trait("Plan", "EDGE-xs-hem-small-hips-15")]
+    public void Default_legs_only_some_options_replace_hold_the_hem() // [EDGE-xs-hem-small-hips-15]
+    {
+        string root = Mod(("Size", [Top, OnlyM + Dwn]));
+        string meta = Path.Combine(root, PenumbraModMeta.MetaFile);
+        File.WriteAllText(meta, File.ReadAllText(meta).Replace("\"DefaultData\": { \"Files\": {}",
+                                                               $"\"DefaultData\": {{ \"Files\": {{ \"{Dwn}\": \"default.mdl\" }}"));
+        Assert.True(Follow(root, "S"));
     }
 
     [Fact]

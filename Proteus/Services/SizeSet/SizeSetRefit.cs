@@ -1032,7 +1032,7 @@ internal static partial class SizeSetRefit
                 string toLabel = to.Label;
                 if (SourceLegsOf(chosen) is { } sourceLegs)
                 {
-                    bool legsFollow = LegsFollow(piece, sourceOption, pieces, redirects);
+                    bool legsFollow = LegsFollow(piece, option, sourceOption, pieces, redirects);
                     string? legsRel = HemRel(across, size, sourceLegs.Rel, legsFollow);
                     if (legsRel == null && legsFollow && HemRel(across, size, sourceLegs.Rel, legsFollow: false) != null)
                         log.Information("[Proteus] size set: {0} {1}: hips left as they are: its legs keep the author's at "

@@ -142,18 +142,25 @@ internal static partial class SizeSetRefit
          : size.LegsRel ?? (legsFollow ? null : size.HemLegsRel);
 
     /// <summary>
-    /// Whether a chest's size cut from the author's <paramref name="sourceOption"/> is worn with legs of the outfit's own:
-    /// that option of its size group gives a legs piece of its race a model, which the new size's option carries too. Such
-    /// legs keep the author's model at a size with no legs of its own, so a hem moved onto that size's hips there would
-    /// sink into them. Legs only another option of the group gives are not worn with it. If Neolithe XS is ever given legs
-    /// of its own, those legs are refitted too and this must go.
+    /// Whether a chest's size saved as <paramref name="option"/> is worn with legs of the outfit's own: a legs piece of
+    /// its race, sized in its group, given a model by the author's option the size is cut from
+    /// (<paramref name="sourceOption"/>, whose files the new option carries), by the option itself where an earlier run
+    /// made it (remade, it keeps what only its old source gave), or by the mod's default files, drawn where no option
+    /// gives one. Such legs keep the author's model at a size with no legs of its own, so a hem moved onto that size's
+    /// hips there would sink into them. Legs only some other option gives are not worn with it. If Neolithe XS is ever
+    /// given legs of its own, those legs are refitted too and this must go.
     /// </summary>
-    internal static bool LegsFollow(Piece chest, string? sourceOption, IReadOnlyList<Piece> pieces,
+    internal static bool LegsFollow(Piece chest, string option, string? sourceOption, IReadOnlyList<Piece> pieces,
                                     IReadOnlyList<PenumbraModMeta.Redirect> redirects)
-        => chest.Slot == "_top" && chest.Group is { } group && sourceOption != null
-           && pieces.Any(p => p.Slot == "_dwn" && p.FollowsChest && p.Race == chest.Race
-                              && string.Equals(p.Group, group, StringComparison.OrdinalIgnoreCase)
-                              && ResolveOptionFile(redirects, p.GamePath, group, sourceOption) != null);
+    {
+        if (chest.Slot != "_top" || chest.Group is not { } group) return false;
+        bool Given(string legs)
+            => (sourceOption != null && ResolveOptionFile(redirects, legs, group, sourceOption) != null)
+               || ResolveOptionFile(redirects, legs, group, option) != null
+               || redirects.Any(r => r.Source.Length == 0 && string.Equals(r.GamePath, legs, StringComparison.OrdinalIgnoreCase));
+        return pieces.Any(p => p.Slot == "_dwn" && p.FollowsChest && p.Race == chest.Race
+                               && string.Equals(p.Group, group, StringComparison.OrdinalIgnoreCase) && Given(p.GamePath));
+    }
 
     /// <summary>
     /// The nearest of <paramref name="items"/>. First, the sizes whose own skin lies more than <see cref="MisfitMm"/>
