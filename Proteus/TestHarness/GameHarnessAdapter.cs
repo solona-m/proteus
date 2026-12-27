@@ -656,8 +656,8 @@ internal sealed class GameHarnessAdapter : IHarnessGame, IDisposable
             {
                 if (sheet.GetRowOrDefault(id) is not { } row || row.TextCommand.ValueNullable is not { } t) continue;
                 // Every form the row answers to: "Sit" is /lounge with /sit as its alias.
-                rows[id] = HarnessPose.JoinCommands(t.Command.ExtractText(), t.ShortCommand.ExtractText(),
-                                                    t.Alias.ExtractText(), t.ShortAlias.ExtractText());
+                rows[id] = HarnessPose.JoinCommands(t.Command.ToString(), t.ShortCommand.ToString(),
+                                                    t.Alias.ToString(), t.ShortAlias.ToString());
             }
             return rows;
         }

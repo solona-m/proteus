@@ -130,7 +130,7 @@ public static class InvisibleGlasses
             try
             {
                 if (data.GetExcelSheet<Glasses>()?.GetRowOrDefault((uint)g.ItemId) is { } row)
-                    sheetName = row.Name.ExtractText();
+                    sheetName = row.Name.ToString();
             }
             catch { /* the fallback below */ }
             var name = CarrierNameOr(sheetName);

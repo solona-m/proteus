@@ -37,7 +37,7 @@ public static class ItemNames
             return ContentSlot.NameLookup(
                 sheet.Where(r => r.EquipSlotCategory.RowId != 0)
                      .Select(r => (r.RowId, r.EquipSlotCategory.RowId, r.ModelMain)),
-                rowId => sheet.TryGetRow(rowId, out var row) ? row.Name.ExtractText() : string.Empty);
+                rowId => sheet.TryGetRow(rowId, out var row) ? row.Name.ToString() : string.Empty);
         }
         catch (Exception ex)
         {
@@ -63,7 +63,7 @@ public static class ItemNames
                     foreach (var r in sheet)
                     {
                         if (r.EquipSlotCategory.RowId == 0) continue;
-                        var name = r.Name.ExtractText();
+                        var name = r.Name.ToString();
                         if (string.IsNullOrWhiteSpace(name)) continue;
                         map[r.RowId] = (name, (int)(r.ModelMain & 0xFFFF));
                     }
@@ -93,7 +93,7 @@ public static class ItemNames
             {
                 int set = (int)row.Model & 0xFFFF;   // Model packs set | variant<<16
                 if (set <= 0 || names.ContainsKey(set)) continue;
-                var name = row.Name.ExtractText();
+                var name = row.Name.ToString();
                 if (!string.IsNullOrWhiteSpace(name)) names[set] = name;
             }
             return set => names.TryGetValue(set, out var n) ? n : null;
