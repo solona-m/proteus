@@ -33,7 +33,7 @@ public record OverlayEntry(
     string ModDirectory,
     string ModName,
     int Priority,
-    bool Enabled,        // current enabled state in the player's Penumbra collection
+    bool Enabled,        // enabled state in the Penumbra collection this entry was discovered for
     ProteusMetadata Metadata,
     string SidecarRoot   // absolute path to the Proteus/ subfolder
 )
@@ -206,13 +206,19 @@ public partial class SidecarDiscoveryService
     public SidecarDiscoveryService(PenumbraBridge penumbra, IPluginLog log)
         : this(penumbra, log, null) { }
 
-    /// <summary>For tests: the cache to read through (with its own clock and drive).</summary>
-    internal SidecarDiscoveryService(PenumbraBridge penumbra, IPluginLog log, SidecarCache? cache)
+    /// <summary>For tests: the cache to read through (with its own clock and drive), and the settings reads used by the
+    /// read-only overlay/content/mask resolvers in place of the bridge (null: read the bridge's player collection and
+    /// settings).</summary>
+    internal SidecarDiscoveryService(PenumbraBridge penumbra, IPluginLog log, SidecarCache? cache,
+                                     ResolutionInputs? resolution = null)
     {
         this.penumbra = penumbra;
         this.log = log;
+        resolutionInputs = resolution;
         Cache = cache ?? new SidecarCache(count: (key, n) => Io?.Count(key, n));
     }
+
+    private readonly ResolutionInputs? resolutionInputs;
 
     /// <summary>Which mod folders have a sidecar, and each sidecar's text: what saves discovery asking the drive again.</summary>
     internal SidecarCache Cache { get; }
@@ -308,6 +314,26 @@ public partial class SidecarDiscoveryService
     public List<OverlayEntry> DiscoverAll(out bool complete) => Discover(enabledOnly: false, out complete);
 
     /// <summary>
+    /// <see cref="DiscoverAll()"/> for an explicit Penumbra collection: each entry's enabled state and priority belong
+    /// to <paramref name="collectionId"/>, and the player's collection is never consulted. The caller must pass the
+    /// same collection to <c>Resolve*</c>, since the entry's discovery fields stay as discovered. A sidecar mod whose
+    /// settings cannot be read in that collection is left out and makes the answer incomplete; completeness otherwise
+    /// keeps its existing meaning.
+    /// </summary>
+    public List<OverlayEntry> DiscoverAll(Guid collectionId)
+        => Discover(enabledOnly: false, out _, collectionId: collectionId);
+
+    /// <summary><see cref="DiscoverAll(Guid)"/>, handing over each mod's settings as they were read from that collection
+    /// (null: the collection has none for it), at no extra IPC. A read that failed is not handed over.</summary>
+    internal List<OverlayEntry> DiscoverAll(Guid collectionId,
+        Action<Guid, string, PenumbraBridge.ModSettingsSnapshot?> onSettings)
+        => Discover(enabledOnly: false, out _, onSettings, collectionId);
+
+    /// <summary><see cref="DiscoverAll(Guid)"/>, also saying whether Penumbra answered every question it was asked.</summary>
+    public List<OverlayEntry> DiscoverAll(Guid collectionId, out bool complete)
+        => Discover(enabledOnly: false, out complete, collectionId: collectionId);
+
+    /// <summary>
     /// Like <see cref="DiscoverAll"/> but only mods currently enabled in Penumbra — the set the
     /// compositor actually composites.
     /// </summary>
@@ -318,6 +344,20 @@ public partial class SidecarDiscoveryService
     /// every question it was asked, so an empty list means nothing is enabled rather than "not yet".
     /// </summary>
     public List<OverlayEntry> DiscoverEnabled(out bool complete) => Discover(enabledOnly: true, out complete);
+
+    /// <summary>
+    /// <see cref="DiscoverEnabled()"/> for an explicit Penumbra collection: only mods enabled there, and the player's
+    /// collection is never consulted. Discover and resolve with the same collection.
+    /// </summary>
+    public List<OverlayEntry> DiscoverEnabled(Guid collectionId)
+        => Discover(enabledOnly: true, out _, collectionId: collectionId);
+
+    /// <summary>
+    /// <see cref="DiscoverEnabled(Guid)"/>, also saying whether the answer for that collection is
+    /// <paramref name="complete"/>: Penumbra answered every question it was asked.
+    /// </summary>
+    public List<OverlayEntry> DiscoverEnabled(Guid collectionId, out bool complete)
+        => Discover(enabledOnly: true, out complete, collectionId: collectionId);
 
     /// <summary>A mod's settings in the player's collection: unreadable (the answer is incomplete), never configured there
     /// (simply not enabled), or its enabled state and priority.</summary>
@@ -338,19 +378,46 @@ public partial class SidecarDiscoveryService
         Func<string, string, DiscoveryRead> Read,
         Action<string, string, ProteusMetadata, long>? OnFound = null);
 
+    /// <summary>
+    /// What the read-only resolvers read: which collection to ask about (lazy; null when there is none), and one mod's
+    /// settings in it. Immutable and built per call so tests can prove collection routing without a PenumbraBridge.
+    /// The collection is not read until a resolver has passed its metadata fast paths.
+    /// </summary>
+    internal sealed record ResolutionInputs(
+        Func<Guid?> GetCollectionId,
+        Func<Guid, string, (bool Enabled, int Priority, Dictionary<string, List<string>> Options)?> GetModSettings)
+    {
+        /// <summary>The player's collection, read lazily, as the original player-facing entry points have always done.</summary>
+        public static ResolutionInputs ForPlayer(PenumbraBridge penumbra) => new(
+            () => penumbra.GetPlayerCollectionId(),
+            (collectionId, modDirectory) => penumbra.GetModSettings(collectionId, modDirectory));
+
+        /// <summary>One explicit collection and nothing else: there is no fallback to the player's collection.</summary>
+        public static ResolutionInputs ForCollection(Guid collectionId,
+            Func<Guid, string, (bool Enabled, int Priority, Dictionary<string, List<string>> Options)?> getModSettings)
+            => new(() => collectionId, getModSettings);
+    }
+
+    private ResolutionInputs PlayerInputs() => resolutionInputs ?? ResolutionInputs.ForPlayer(penumbra);
+
+    private ResolutionInputs CollectionInputs(Guid collectionId) => ResolutionInputs.ForCollection(
+        collectionId,
+        resolutionInputs?.GetModSettings ?? ((collection, modDirectory) => penumbra.GetModSettings(collection, modDirectory)));
+
     /// <summary>One sidecar as discovery read it: its metadata (null when absent or unparsable), whether the drive
     /// failed it, and the file's write time.</summary>
     internal readonly record struct DiscoveryRead(ProteusMetadata? Meta, bool IoFailed, long StampTicks);
 
     private List<OverlayEntry> Discover(bool enabledOnly, out bool complete,
-                                        Action<Guid, string, PenumbraBridge.ModSettingsSnapshot?>? onSettings = null)
+                                        Action<Guid, string, PenumbraBridge.ModSettingsSnapshot?>? onSettings = null,
+                                        Guid? collectionId = null)
     {
         Io?.Count(IoCounters.DiscoveryCalls);
         var allMods = penumbra.GetAllMods();
         var inputs = new DiscoveryInputs(
             penumbra.GetModDirectory(),
             allMods,
-            allMods == null ? null : penumbra.GetPlayerCollectionId(),
+            collectionId ?? (allMods == null ? null : penumbra.GetPlayerCollectionId()),
             // A mod the collection never configured is "not enabled", not "Penumbra could not answer": only a failed read
             // leaves the answer incomplete.
             (coll, dir) =>
@@ -491,6 +558,28 @@ public partial class SidecarDiscoveryService
     /// <see cref="ResolutionDiagnostic"/>.
     /// </summary>
     public List<ResolvedOverlay> ResolveActiveOverlays(OverlayEntry entry, out ResolutionDiagnostic diag)
+        => ResolveActiveOverlays(entry, PlayerInputs(), out diag);
+
+    /// <summary>
+    /// <see cref="ResolveActiveOverlays(OverlayEntry)"/> for an explicit Penumbra collection: selections come only from
+    /// <paramref name="collectionId"/>, never from the player's collection as a fallback. An absent or unreadable
+    /// collection resolves to nothing with <see cref="SettingsRead.Unavailable"/> when the metadata needs a selection;
+    /// flat overlays and null OptionGroups still return before any collection read. The caller must pair this with
+    /// entries from <see cref="DiscoverAll(Guid)"/> or <see cref="DiscoverEnabled(Guid)"/> for the same collection;
+    /// this does not change the entry's <see cref="OverlayEntry.Enabled"/> or <see cref="OverlayEntry.Priority"/>.
+    /// </summary>
+    public List<ResolvedOverlay> ResolveActiveOverlays(OverlayEntry entry, Guid collectionId)
+        => ResolveActiveOverlays(entry, collectionId, out _);
+
+    /// <summary>
+    /// <see cref="ResolveActiveOverlays(OverlayEntry, Guid)"/>, also reporting why it resolved what it did.
+    /// </summary>
+    public List<ResolvedOverlay> ResolveActiveOverlays(OverlayEntry entry, Guid collectionId,
+                                                       out ResolutionDiagnostic diag)
+        => ResolveActiveOverlays(entry, CollectionInputs(collectionId), out diag);
+
+    private List<ResolvedOverlay> ResolveActiveOverlays(OverlayEntry entry, ResolutionInputs inputs,
+                                                        out ResolutionDiagnostic diag)
     {
         if (entry.Metadata.Overlays is { Count: > 0 })
         {
@@ -506,8 +595,9 @@ public partial class SidecarDiscoveryService
             return [];
         }
 
-        var collId   = penumbra.GetPlayerCollectionId();
-        var settings = collId.HasValue ? penumbra.GetModSettings(collId.Value, entry.ModDirectory) : null;
+        // Only after the metadata fast paths: a flat or ungrouped mod never asks about any collection.
+        var collId   = inputs.GetCollectionId();
+        var settings = collId.HasValue ? inputs.GetModSettings(collId.Value, entry.ModDirectory) : null;
 
         // Priority comes from Penumbra's group numbering, not the order of groups in metadata.json.
         var modRoot = Path.GetDirectoryName(
@@ -588,6 +678,8 @@ public partial class SidecarDiscoveryService
 
     /// <summary>
     /// Which (mod, group) pairs have had their mismatch announced this session. Concurrent: composites can overlap.
+    /// The key is collection-agnostic, so resolving one collection can consume the one-time Warning for another; the
+    /// resolved results are unaffected. Kept unchanged by the collection-scoped read-only overloads.
     /// </summary>
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _groupNameMismatch =
         new(StringComparer.OrdinalIgnoreCase);
@@ -604,6 +696,28 @@ public partial class SidecarDiscoveryService
     /// twin of <see cref="ResolveActiveOverlays(OverlayEntry, out ResolutionDiagnostic)"/>, so a caller can merge them.
     /// </summary>
     public List<ResolvedContent> ResolveActiveContent(OverlayEntry entry, out ResolutionDiagnostic diag)
+        => ResolveActiveContent(entry, PlayerInputs(), out diag);
+
+    /// <summary>
+    /// <see cref="ResolveActiveContent(OverlayEntry)"/> for an explicit Penumbra collection: selections come only from
+    /// <paramref name="collectionId"/>, never from the player's collection as a fallback. An absent or unreadable
+    /// collection keeps unconditional pieces and resolves no gated ones, reporting <see cref="SettingsRead.Unavailable"/>
+    /// when a selection has to be read; all-unconditional content still reports <see cref="SettingsRead.NotAsked"/>
+    /// without a read. The caller must pair this with entries discovered for the same collection; the entry's
+    /// <see cref="OverlayEntry.Enabled"/> and <see cref="OverlayEntry.Priority"/> are left as discovered.
+    /// </summary>
+    public List<ResolvedContent> ResolveActiveContent(OverlayEntry entry, Guid collectionId)
+        => ResolveActiveContent(entry, collectionId, out _);
+
+    /// <summary>
+    /// <see cref="ResolveActiveContent(OverlayEntry, Guid)"/>, also reporting why it resolved what it did.
+    /// </summary>
+    public List<ResolvedContent> ResolveActiveContent(OverlayEntry entry, Guid collectionId,
+                                                      out ResolutionDiagnostic diag)
+        => ResolveActiveContent(entry, CollectionInputs(collectionId), out diag);
+
+    private List<ResolvedContent> ResolveActiveContent(OverlayEntry entry, ResolutionInputs inputs,
+                                                       out ResolutionDiagnostic diag)
     {
         var meta = entry.Metadata;
         if (!meta.HasContent)
@@ -622,8 +736,8 @@ public partial class SidecarDiscoveryService
         (bool Enabled, int Priority, Dictionary<string, List<string>> Options)? settings = null;
         if (needsSettings)
         {
-            var collId = penumbra.GetPlayerCollectionId();
-            settings = collId.HasValue ? penumbra.GetModSettings(collId.Value, entry.ModDirectory) : null;
+            var collId = inputs.GetCollectionId();
+            settings = collId.HasValue ? inputs.GetModSettings(collId.Value, entry.ModDirectory) : null;
         }
 
         List<string>? Selection(string group)
@@ -711,11 +825,22 @@ public partial class SidecarDiscoveryService
     /// group's option order (highest priority first); empty when none are selected.
     /// </summary>
     public List<string> ResolveActiveMasks(OverlayEntry entry)
+        => ResolveActiveMasks(entry, PlayerInputs());
+
+    /// <summary>
+    /// <see cref="ResolveActiveMasks(OverlayEntry)"/> for an explicit Penumbra collection: selections come only from
+    /// <paramref name="collectionId"/>, never from the player's collection as a fallback. An absent or unreadable
+    /// collection returns empty; there is no diagnostic on this path. Discover and resolve with the same collection.
+    /// </summary>
+    public List<string> ResolveActiveMasks(OverlayEntry entry, Guid collectionId)
+        => ResolveActiveMasks(entry, CollectionInputs(collectionId));
+
+    private List<string> ResolveActiveMasks(OverlayEntry entry, ResolutionInputs inputs)
     {
-        var collId = penumbra.GetPlayerCollectionId();
+        var collId = inputs.GetCollectionId();
         if (collId == null) return [];
 
-        var settings = penumbra.GetModSettings(collId.Value, entry.ModDirectory);
+        var settings = inputs.GetModSettings(collId.Value, entry.ModDirectory);
         if (settings == null) return [];
 
         var selected = settings.Value.Options
@@ -736,11 +861,24 @@ public partial class SidecarDiscoveryService
     /// (<c>Masks/&lt;Option&gt;_n.png</c>) and colour-row index (<c>Masks/&lt;Option&gt;_id.png</c>). Null when absent.
     /// </summary>
     public List<(string MaskPath, string? NormalPath, string? IndexPath)> ResolveActiveMaskAssets(OverlayEntry entry)
+        => ResolveActiveMaskAssets(entry, PlayerInputs());
+
+    /// <summary>
+    /// <see cref="ResolveActiveMaskAssets(OverlayEntry)"/> for an explicit Penumbra collection: selections come only
+    /// from <paramref name="collectionId"/>, never from the player's collection as a fallback. An absent or unreadable
+    /// collection, or one with no masks selected, returns empty. Discover and resolve with the same collection.
+    /// </summary>
+    public List<(string MaskPath, string? NormalPath, string? IndexPath)> ResolveActiveMaskAssets(
+        OverlayEntry entry, Guid collectionId)
+        => ResolveActiveMaskAssets(entry, CollectionInputs(collectionId));
+
+    private List<(string MaskPath, string? NormalPath, string? IndexPath)> ResolveActiveMaskAssets(
+        OverlayEntry entry, ResolutionInputs inputs)
     {
-        var collId = penumbra.GetPlayerCollectionId();
+        var collId = inputs.GetCollectionId();
         if (collId == null) return [];
 
-        var settings = penumbra.GetModSettings(collId.Value, entry.ModDirectory);
+        var settings = inputs.GetModSettings(collId.Value, entry.ModDirectory);
         if (settings == null) return [];
 
         var selected = settings.Value.Options
@@ -861,6 +999,8 @@ public partial class SidecarDiscoveryService
     /// <summary>
     /// Which (mod, option) pairs have already had their toe cap announced at Information this session.
     /// Concurrent because composites resolve this off the framework thread and two can overlap.
+    /// Like the group-mismatch keys this is collection-agnostic: resolving another collection can consume the one-time
+    /// Information, but not change any resolved result.
     /// </summary>
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _toeCapAnnounced =
         new(StringComparer.OrdinalIgnoreCase);

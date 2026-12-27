@@ -115,6 +115,93 @@ public class SidecarDiscoveryCoreTests : IDisposable
     }
 
     [Fact]
+    public void DiscoverCore_TwoCollections_ShareTheCache_ButNotEnabledOrPriority()
+    {
+        var collectionA = Guid.NewGuid();
+        var collectionB = Guid.NewGuid();
+        var (cache, stats) = CacheFor("onA", "onB");
+        var mods = Mods("onA", "onB");
+        var answers = new Dictionary<(Guid, string), SidecarDiscoveryService.SettingsAnswer>
+        {
+            [(collectionA, "onA")] = SidecarDiscoveryService.SettingsAnswer.Of(true, 7),
+            [(collectionA, "onB")] = SidecarDiscoveryService.SettingsAnswer.Of(false, 1),
+            [(collectionB, "onA")] = SidecarDiscoveryService.SettingsAnswer.Of(false, 2),
+            [(collectionB, "onB")] = SidecarDiscoveryService.SettingsAnswer.Of(true, 3),
+        };
+        SidecarDiscoveryService.DiscoveryInputs Inputs(Guid collection) => new(
+            Root, mods, collection,
+            // Indexing by the collection the core passes proves the explicit collection is what reaches the reader.
+            (coll, dir) => answers[(coll, dir)],
+            cache, (_, _) => new SidecarDiscoveryService.DiscoveryRead(Meta, false, 1));
+
+        var enabledA = SidecarDiscoveryService.DiscoverCore(Inputs(collectionA), true, out var completeA);
+        var onlyA = Assert.Single(enabledA);
+        Assert.True(completeA);
+        Assert.Equal("onA", onlyA.ModDirectory);
+        Assert.True(onlyA.Enabled);
+        Assert.Equal(7, onlyA.Priority);
+
+        var enabledB = SidecarDiscoveryService.DiscoverCore(Inputs(collectionB), true, out var completeB);
+        var onlyB = Assert.Single(enabledB);
+        Assert.True(completeB);
+        Assert.Equal("onB", onlyB.ModDirectory);
+        Assert.True(onlyB.Enabled);
+        Assert.Equal(3, onlyB.Priority);
+
+        // DiscoverAll keeps both mods, each with its own collection's enabled state and priority, priority ascending.
+        var allB = SidecarDiscoveryService.DiscoverCore(Inputs(collectionB), false, out var completeAllB);
+        Assert.True(completeAllB);
+        Assert.Equal(["onA", "onB"], allB.Select(e => e.ModDirectory));
+        Assert.False(allB[0].Enabled);
+        Assert.Equal(2, allB[0].Priority);
+        Assert.True(allB[1].Enabled);
+        Assert.Equal(3, allB[1].Priority);
+
+        // Collection A still answers the same after B, and both reused the one disk cache (no new presence stats).
+        var enabledAgain = SidecarDiscoveryService.DiscoverCore(Inputs(collectionA), true, out _);
+        Assert.Equal(["onA"], enabledAgain.Select(e => e.ModDirectory));
+        Assert.Equal(7, enabledAgain[0].Priority);
+        Assert.Equal(2, stats());
+    }
+
+    [Fact]
+    public void DiscoverCore_UnreadableSettingsInOneCollection_DoNotAffectAnother()
+    {
+        var collectionA = Guid.NewGuid();
+        var collectionB = Guid.NewGuid();
+        var (cache, stats) = CacheFor("mod");
+        var mods = Mods("mod");
+        SidecarDiscoveryService.DiscoveryInputs Inputs(Guid collection,
+            Func<Guid, string, SidecarDiscoveryService.SettingsAnswer> settings) => new(
+            Root, mods, collection, settings, cache,
+            (_, _) => new SidecarDiscoveryService.DiscoveryRead(Meta, false, 1));
+
+        var failed = SidecarDiscoveryService.DiscoverCore(
+            Inputs(collectionA, (_, _) => SidecarDiscoveryService.SettingsAnswer.Unreadable), false, out var completeA);
+        Assert.Empty(failed);
+        Assert.False(completeA);
+
+        var good = SidecarDiscoveryService.DiscoverCore(
+            Inputs(collectionB, (coll, dir) =>
+            {
+                Assert.Equal(collectionB, coll);
+                Assert.Equal("mod", dir);
+                return SidecarDiscoveryService.SettingsAnswer.Of(true, 4);
+            }), false, out var completeB);
+        var entry = Assert.Single(good);
+        Assert.True(completeB);
+        Assert.True(entry.Enabled);
+        Assert.Equal(4, entry.Priority);
+
+        // "Never configured" is still a complete, empty answer, distinct from the failed collection above.
+        var never = SidecarDiscoveryService.DiscoverCore(
+            Inputs(collectionA, (_, _) => SidecarDiscoveryService.SettingsAnswer.NotConfigured), false, out var completeNever);
+        Assert.Empty(never);
+        Assert.True(completeNever);
+        Assert.Equal(1, stats());   // one shared presence stat for the one mod across all three collection reads
+    }
+
+    [Fact]
     [Trait("Plan", "EDGE-idle-disk-io-4")]
     public void DiscoverCore_EnabledIoFailure_Incomplete_BadJsonComplete()
     {
