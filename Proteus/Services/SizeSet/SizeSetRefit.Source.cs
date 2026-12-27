@@ -142,14 +142,18 @@ internal static partial class SizeSetRefit
          : size.LegsRel ?? (legsFollow ? null : size.HemLegsRel);
 
     /// <summary>
-    /// Whether the outfit has legs sized with this chest: a legs piece of its race in its size group. Such legs keep the
-    /// author's model at a size with no legs of its own, so a hem moved onto that size's hips there would sink into them.
-    /// If Neolithe XS is ever given legs of its own, those legs are refitted too and this must go.
+    /// Whether a chest's size cut from the author's <paramref name="sourceOption"/> is worn with legs of the outfit's own:
+    /// that option of its size group gives a legs piece of its race a model, which the new size's option carries too. Such
+    /// legs keep the author's model at a size with no legs of its own, so a hem moved onto that size's hips there would
+    /// sink into them. Legs only another option of the group gives are not worn with it. If Neolithe XS is ever given legs
+    /// of its own, those legs are refitted too and this must go.
     /// </summary>
-    internal static bool LegsFollow(Piece chest, IReadOnlyList<Piece> pieces)
-        => chest.Slot == "_top" && chest.Group != null
+    internal static bool LegsFollow(Piece chest, string? sourceOption, IReadOnlyList<Piece> pieces,
+                                    IReadOnlyList<PenumbraModMeta.Redirect> redirects)
+        => chest.Slot == "_top" && chest.Group is { } group && sourceOption != null
            && pieces.Any(p => p.Slot == "_dwn" && p.FollowsChest && p.Race == chest.Race
-                              && string.Equals(p.Group, chest.Group, StringComparison.OrdinalIgnoreCase));
+                              && string.Equals(p.Group, group, StringComparison.OrdinalIgnoreCase)
+                              && ResolveOptionFile(redirects, p.GamePath, group, sourceOption) != null);
 
     /// <summary>
     /// The nearest of <paramref name="items"/>. First, the sizes whose own skin lies more than <see cref="MisfitMm"/>

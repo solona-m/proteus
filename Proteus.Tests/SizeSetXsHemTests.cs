@@ -21,6 +21,8 @@ public sealed class SizeSetXsHemTests : IDisposable
     private const string Dwn = "chara/equipment/e6000/model/c0201e6000_dwn.mdl";
     private const string MenDwn = "chara/equipment/e6000/model/c0101e6000_dwn.mdl";
 
+    private const string OnlyM = "M only:";
+
     private readonly List<string> made = [];
 
     public void Dispose()
@@ -40,14 +42,16 @@ public sealed class SizeSetXsHemTests : IDisposable
                rel.Contains("legs", StringComparison.OrdinalIgnoreCase) || rel.EndsWith("_dwn.mdl", StringComparison.OrdinalIgnoreCase)
                    ? "_dwn" : "_top");
 
-    /// <summary>A mod with one single-choice group per entry, each giving its paths in options S and M.</summary>
+    /// <summary>A mod with one single-choice group per entry, each giving its paths in options S and M — or, a path marked
+    /// "M only", in M alone.</summary>
     private string Mod(params (string Group, string[] Paths)[] groups)
     {
         string root = Path.Combine(Path.GetTempPath(), "proteus-xs-hem-" + Guid.NewGuid().ToString("N"));
         made.Add(root);
         Directory.CreateDirectory(root);
         string Files(string group, string option, string[] paths)
-            => string.Join(", ", paths.Select((p, i) => $"\"{p}\": \"{group}{option}\\\\{i}.mdl\""));
+            => string.Join(", ", paths.Select((p, i) => (Path: p, Index: i)).Where(p => option == "M" || !p.Path.StartsWith(OnlyM))
+                                      .Select(p => $"\"{p.Path.Replace(OnlyM, "")}\": \"{group}{option}\\\\{p.Index}.mdl\""));
         string json = string.Join(", ", groups.Select(g =>
             $"{{ \"Version\": 0, \"Name\": \"{g.Group}\", \"Type\": \"Single\", \"Priority\": 0, \"DefaultSettings\": 0, \"Options\": ["
             + string.Join(", ", new[] { "S", "M" }.Select(o => $"{{ \"Name\": \"{o}\", \"Files\": {{ {Files(g.Group, o, g.Paths)} }} }}"))
@@ -81,7 +85,8 @@ public sealed class SizeSetXsHemTests : IDisposable
         string piece = SourceText.Method(file, "private static int RunPiece(");
         Assert.Contains("HemRel(across, size, sourceLegs.Rel, legsFollow)", piece);
         Assert.DoesNotContain("across ? size.LegsRel : SupportedBodies.FamilyLegs(sourceLegs.Rel", piece);
-        Assert.Contains("LegsFollow(piece, pieces)", SourceText.Read(file));
+        // Asked of the option the size is cut from, whose files it carries.
+        Assert.Contains("LegsFollow(piece, sourceOption, pieces, redirects)", piece);
     }
 
     [Fact]
@@ -121,11 +126,6 @@ public sealed class SizeSetXsHemTests : IDisposable
     [Trait("Plan", "EDGE-xs-hem-small-hips-9")]
     public void Legs_in_the_same_group_hold_the_hem() // [AC-xs-hem-small-hips-4] [EDGE-xs-hem-small-hips-9]
     {
-        bool Follow(string root)
-        {
-            var pieces = SizeSetRefit.PiecesOf(root);
-            return SizeSetRefit.LegsFollow(pieces.Single(p => p.Slot == "_top"), pieces);
-        }
         Assert.True(Follow(Mod(("Size", [Top, Dwn]))));
         Assert.False(Follow(Mod(("Size", [Top]))));
         // Legs switched apart are not dressed by the chest's option, and a man's legs are not hers.
@@ -133,6 +133,23 @@ public sealed class SizeSetXsHemTests : IDisposable
         Assert.False(Follow(Mod(("Size", [Top, MenDwn]))));
 
         Assert.Null(SizeSetRefit.HemRel(across: true, Xs, BiboSmall, legsFollow: true));
+    }
+
+    /// <summary>Whether the mod's top, cut from <paramref name="option"/>, is worn with legs of its own.</summary>
+    private static bool Follow(string root, string? option = "S")
+    {
+        var pieces = SizeSetRefit.PiecesOf(root);
+        return SizeSetRefit.LegsFollow(pieces.Single(p => p.Slot == "_top"), option, pieces, PenumbraModMeta.ReadAllRedirects(root));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-xs-hem-small-hips-13")]
+    public void Legs_only_another_option_gives_do_not_hold_the_hem() // [EDGE-xs-hem-small-hips-13]
+    {
+        string root = Mod(("Size", [Top, OnlyM + Dwn]));
+        Assert.False(Follow(root, "S"));
+        Assert.True(Follow(root, "M"));
+        Assert.False(Follow(root, option: null));
     }
 
     [Fact]

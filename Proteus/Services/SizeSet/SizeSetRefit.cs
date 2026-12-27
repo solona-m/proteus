@@ -649,7 +649,7 @@ internal static partial class SizeSetRefit
                                                                         readings, bodyFiles, ct)
                           : IsEnd(piece.Slot) ? RunEndsPiece(request, piece, uvRemap, log, progress, runLog, readings, leadSources, ct)
                                               : RunPiece(request, piece, uvRemap, log, progress, runLog, readings, madeOnReadings,
-                                                         leadSources, LegsFollow(piece, pieces), ct, seamGates, legsPin);
+                                                         leadSources, pieces, ct, seamGates, legsPin);
                 }
                 catch (OperationCanceledException)
                 {
@@ -734,12 +734,12 @@ internal static partial class SizeSetRefit
                        .Select(b => SupportedBodies.Find(b, request.Bodies)?.Dir)
                        .FirstOrDefault(d => d != null) ?? fallback;
 
-    /// <param name="legsFollow">The outfit's own legs join this chest's sizes (<see cref="LegsFollow"/>).</param>
+    /// <param name="pieces">Every piece of the run, for the legs a chest is worn with (<see cref="LegsFollow"/>).</param>
     private static int RunPiece(Request request, Piece piece, UVRemapService? uvRemap, IPluginLog log,
                                 Action<string> progress, RunLog runLog,
                                 Dictionary<string, AutoRefitDecisions.Pick?> readings,
                                 Dictionary<string, SourceReading> madeOnReadings,
-                                Dictionary<string, string> leadSources, bool legsFollow, CancellationToken ct,
+                                Dictionary<string, string> leadSources, IReadOnlyList<Piece> pieces, CancellationToken ct,
                                 RefitCore.SeamCache? seamGates = null, LegsPin? legsPin = null)
     {
         var notes = runLog.Notes;
@@ -1032,6 +1032,7 @@ internal static partial class SizeSetRefit
                 string toLabel = to.Label;
                 if (SourceLegsOf(chosen) is { } sourceLegs)
                 {
+                    bool legsFollow = LegsFollow(piece, sourceOption, pieces, redirects);
                     string? legsRel = HemRel(across, size, sourceLegs.Rel, legsFollow);
                     if (legsRel == null && legsFollow && HemRel(across, size, sourceLegs.Rel, legsFollow: false) != null)
                         log.Information("[Proteus] size set: {0} {1}: hips left as they are: its legs keep the author's at "

@@ -23,20 +23,23 @@ public sealed class SizeSetXsHemLocalTests(ITestOutputHelper output)
     private const string Top = "chara/equipment/e9071/model/c0201e9071_top.mdl";
     private const string Dwn = "chara/equipment/e9071/model/c0201e9071_dwn.mdl";
 
-    /// <summary>A mod of the dress's Small alone in a "Size" group, with Heartthrob's Small skirt beside it when asked.</summary>
-    private static string Mod(bool skirt)
+    /// <summary>A mod of the dress's Small alone in a "Size" group, with Heartthrob's Small skirt beside it when asked —
+    /// in the same option, or only in a second one giving the same dress.</summary>
+    private static string Mod(bool skirt, bool ownOption = false)
     {
         string root = SizeSetBatchData.NewCopy();
         Directory.CreateDirectory(root);
         File.WriteAllBytes(Path.Combine(root, "top.mdl"),
                            LocalData.PackEntryEndingWith(Pack, "size/small/chara/equipment/e9071/model/c0201e9071_top.mdl"));
         if (skirt) File.Copy(LocalData.Path(Skirt), Path.Combine(root, "dwn.mdl"));
-        string legs = skirt ? $", \"{Dwn}\": \"dwn.mdl\"" : "";
+        string legs = $", \"{Dwn}\": \"dwn.mdl\"";
+        string second = ownOption ? $", {{ \"Name\": \"With skirt\", \"Files\": {{ \"{Top}\": \"top.mdl\"{legs} }} }}" : "";
+        if (!skirt || ownOption) legs = "";
         File.WriteAllText(Path.Combine(root, PenumbraModMeta.MetaFile), $$"""
             { "FileVersion": 4, "Name": "Dress",
               "DefaultData": { "Files": {}, "FileSwaps": {}, "Manipulations": [] },
               "Groups": [ { "Version": 0, "Name": "Size", "Type": "Single", "Priority": 0, "DefaultSettings": 0,
-                            "Options": [ { "Name": "Small", "Files": { "{{Top}}": "top.mdl"{{legs}} } } ] } ] }
+                            "Options": [ { "Name": "Small", "Files": { "{{Top}}": "top.mdl"{{legs}} } }{{second}} ] } ] }
             """);
         return root;
     }
@@ -102,6 +105,24 @@ public sealed class SizeSetXsHemLocalTests(ITestOutputHelper output)
             // The hem was readable: the sizes with legs of their own move it, and say nothing of holding it.
             Assert.Contains("Neolithe S: hips: ", log);
             Assert.DoesNotContain("Neolithe S: hips left as they are", log);
+        }
+        finally
+        {
+            SizeSetBatchData.Delete(root);
+        }
+    }
+
+    [LocalDataFact(Pack, Skirt, SizeSetBatchData.Bibo, SizeSetBatchData.Neolithe, LocalData.GameData, LocalData.UvMaps)]
+    [Trait("Plan", "EDGE-xs-hem-small-hips-13")]
+    public void Dress_moves_its_hem_when_only_another_option_has_legs() // [EDGE-xs-hem-small-hips-13]
+    {
+        string root = Mod(skirt: true, ownOption: true);
+        try
+        {
+            var (report, log) = Size(root);
+            Assert.Equal("Small", (string?)Outcome(report, "_top", "Neolithe XS")["cutFrom"]);
+            Assert.Contains("Neolithe XS: hips: ", log);
+            Assert.DoesNotContain("hips left as they are", log);
         }
         finally
         {
