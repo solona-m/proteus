@@ -64,8 +64,9 @@ public sealed class SizeSetXsHemTests : IDisposable
     [Trait("Plan", "EDGE-xs-hem-small-hips-12")]
     public void Xs_hem_goes_to_the_small_legs_across_bodies() // [AC-xs-hem-small-hips-1] [EDGE-xs-hem-small-hips-6] [EDGE-xs-hem-small-hips-12]
     {
-        // Whatever legs the hem was read on, a name with no size in it included.
-        foreach (string source in new[] { BiboSmall, BiboSmall.Replace("small/chara", "large/chara"), "files/common/13/c0201e0000_dwn.mdl" })
+        // Whatever legs the hem was read on: a name with no size in it, and another Neolithe copy's own Small, included.
+        foreach (string source in new[] { BiboSmall, BiboSmall.Replace("small/chara", "large/chara"),
+                                          "files/common/13/c0201e0000_dwn.mdl", Small })
             Assert.Equal(Small, SizeSetRefit.HemRel(across: true, Xs, source, legsFollow: false));
         // The very legs Neolithe S goes onto.
         Assert.Equal(Neolithe.Sizes.Single(s => s.Name == "S").LegsRel, Xs.HemLegsRel);
