@@ -36,7 +36,7 @@ public sealed class Plugin : IDalamudPlugin
 #endif
 
     /// <summary>Hand-maintained; bump it for in-game testing. <see cref="BuildStamp"/> is the one that can't go stale.</summary>
-    public const int BuildNumber = 1602;   // actor-host: original Skin+Gear composite paths and live binding-set watch
+    public const int BuildNumber = 1604;   // actor-host: original Skin+Gear composite paths and live binding-set watch
 
     /// <summary>
     /// Which set of release notes is current. Raise it when a release has something new to say: the window

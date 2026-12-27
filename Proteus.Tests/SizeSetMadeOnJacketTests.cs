@@ -304,7 +304,7 @@ public class SizeSetMadeOnJacketTests
         var own = new SizeSetRefit.TrustedSize("bibo", "M", Option("bibo/m/chara/equipment/e0000/model/c0201e0000_top.mdl"), legs);
         var rueM = new SupportedBodies.Size("M", "rue/m_top.mdl", "rue/m_dwn.mdl");
         Assert.Equal((legs.Rel, "rue/m_dwn.mdl"), SizeSetRefit.JacketHips(own, rueM, across: true));
-        // A chest size with no legs of its own (Neolithe XS keeps the Small hips), or a placed size whose legs are unknown.
+        // A chest size with no legs, neither its own nor any it is worn with, or a placed size whose legs are unknown.
         Assert.Null(SizeSetRefit.JacketHips(own, rueM with { LegsRel = null }, across: true));
         Assert.Null(SizeSetRefit.JacketHips(own with { Legs = null }, rueM, across: true));
         Assert.Null(SizeSetRefit.JacketHips(null, rueM, across: true));

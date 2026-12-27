@@ -436,8 +436,8 @@ internal static partial class SizeSetRefit
                                     ? across ? size.LegsRel : SupportedBodies.FamilyLegs(fromPick.Option.Rel, size.Name)
                                     : size.Rel;
 
-                // A shoe following a chest size with no legs of its own (Neolithe XS keeps the Small hips) keeps the
-                // author's, as the legs piece does.
+                // A shoe following a chest size with no legs of its own (Neolithe XS) keeps the author's, as the legs
+                // piece does.
                 if (limbRel == null && !skinOnly)
                 {
                     log.Information("[Proteus] size set: {0}: {1} has no legs of its own", piece.Label, option);

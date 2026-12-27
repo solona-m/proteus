@@ -27,7 +27,10 @@ internal static class SupportedBodies
     /// <param name="LegsRel">For a chest garment, the legs its hem moves onto, in the same body mod; null for none.</param>
     /// <param name="NudeRel">For a men's legs size, the same body's nude smallclothes legs: fitted instead when the SFW
     /// ones match too little of a women's body made nude (see <see cref="CrossSexRefit.TakesNude"/>); null for none.</param>
-    internal sealed record Size(string Name, string Rel, string? LegsRel, string? NudeRel = null);
+    /// <param name="HemLegsRel">For a chest size with no legs of its own (<paramref name="LegsRel"/> null), the legs it is
+    /// worn with all the same: where a chest garment's hem goes across body mods (<see cref="SizeSetRefit.HemRel"/>).
+    /// Never a size for a legs piece or a shoe, which keep the author's there; null for none.</param>
+    internal sealed record Size(string Name, string Rel, string? LegsRel, string? NudeRel = null, string? HemLegsRel = null);
 
     /// <summary>One body's sizes for one slot.</summary>
     /// <param name="Key">What the author ticks; the same for a body's plain and YAS sizes.</param>
@@ -182,7 +185,8 @@ internal static class SupportedBodies
     [
         // ── chest garments ──
         new("neolithe", "Neolithe", "_top", false,
-            [new Size("XS", string.Format(NeoChest, "xs"), null),
+            // Neolithe has no XS legs: the XS chest is worn with the Small hips.
+            [new Size("XS", string.Format(NeoChest, "xs"), null, HemLegsRel: string.Format(NeoLegs, "small")),
              ..Letters.Select(s => new Size(s, string.Format(NeoChest, s.ToLowerInvariant()), string.Format(NeoLegs, Word(s))))],
             Family: true),
         Chests("bibo", "Bibo", false, s => string.Format(BiboChest, Word(s)), s => string.Format(BiboLegs, Word(s))),
