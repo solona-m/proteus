@@ -45,10 +45,10 @@ public static partial class SecondSkinWriter
 
     /// <summary>How near a nail mesh must be to a nail bed vertex to count as standing on it.</summary>
     private const float NailLiftReach = 0.001f;
-    /// <summary>Clearance kept over a nail mesh, on top of its height: the same as the shell keeps over skin. More
-    /// than this does not help — measured, a taller nail bed just steps away from the finger at its rim and opens
-    /// the gap the skin shows through.</summary>
-    private const float NailClearance = BaseOffset;
+    /// <summary>Clearance kept over a nail mesh, on top of its height and the shell's own push (0.05 mm). Not tied to
+    /// <see cref="BaseOffset"/>: more than this does not help — measured, a taller nail bed just steps away from the
+    /// finger at its rim and opens the gap the skin shows through.</summary>
+    internal const float NailClearance = 5e-5f;
 
     /// <summary>
     /// One hand mesh's nail beds: the small UV islands the skin lays under each nail, apart from the finger in the
@@ -69,8 +69,8 @@ public static partial class SecondSkinWriter
         /// in the atlas unpainted. Null elsewhere.</summary>
         public (float U, float V)?[]? LandingUv;
         /// <summary>Per vertex, extra push to clear a nail MESH standing on the bed (Neolithe, Rue+); zero off the
-        /// beds and on hands whose nails are the skin itself (Bibo+). The shell sits a twentieth of a millimetre
-        /// off the skin, and a nail stands up to a fifth.</summary>
+        /// beds and on hands whose nails are the skin itself (Bibo+). A nail stands up to a fifth of
+        /// a millimetre off the skin, which the push alone does not reliably clear.</summary>
         public required float[] Lift;
         /// <summary>
         /// Per nail-bed vertex, where it sits on the skin AROUND the nail, a hair under the surface: the finger as

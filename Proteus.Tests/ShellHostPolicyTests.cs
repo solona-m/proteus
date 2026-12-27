@@ -179,20 +179,26 @@ public sealed class ShellHostPolicyTests
 
     [Fact]
     [Trait("Plan", "EDGE-earring-native-hosts-21")]
-    public void EarClaimProbeCodesIncludeTheWearersFallbackChain()
+    [Trait("Plan", "AC-issue-sweep-e-13")]
+    public void ClaimProbeCodes_EverySlotFollowsFallback()
     {
-        Assert.Equal(["0201", "0801", "0101"], ClaimProbeCodes("ear", "0201", "0201", "0801"));
-        Assert.Equal(["0201", "1401", "0101"], ClaimProbeCodes("ear", "0201", "0201", "1401"));
-        Assert.Equal(["0101", "1501", "0901"], ClaimProbeCodes("ear", "0101", "0101", "1501"));
+        // No slot is asked for: the rings, bracelet and necklace follow the chain the earring always did (#162).
+        Assert.Equal(["0201", "0801", "0101"], ClaimProbeCodes("0201", "0201", "0801"));
+        Assert.Equal(["0201", "1401", "0101"], ClaimProbeCodes("0201", "0201", "1401"));
+        Assert.Equal(["0101", "1501", "0901"], ClaimProbeCodes("0101", "0101", "1501"));
     }
 
     [Fact]
-    [Trait("Plan", "EDGE-earring-native-hosts-27")]
-    [Trait("Plan", "AC-earring-native-hosts-5")]
-    public void RingBraceletNecklaceClaimProbesUnchanged()
+    [Trait("Plan", "EDGE-issue-sweep-e-19")]
+    public void ClaimedRingCarrier_LastResort()
     {
-        foreach (var slot in new[] { "rir", "ril", "wrs", "nek" })
-            Assert.Equal(["0201", "0801"], ClaimProbeCodes(slot, "0201", "0201", "0801"));
+        // Any other host: the claimed ring is left to its mod.
+        var spare = new List<Candidate> { Claimed("rir"), Carrier("wrs") };
+        Assert.Equal(["wrs"], Slots(spare, Order(spare, facewearHost: false, earringsShown: true)));
+
+        // Nothing else can carry the body: it is still used, rather than losing the shell.
+        var only = new List<Candidate> { Claimed("rir") };
+        Assert.Equal(["rir"], Slots(only, Order(only, facewearHost: false, earringsShown: true)));
     }
 
     // ── the carrier table ────────────────────────────────────────────────────────

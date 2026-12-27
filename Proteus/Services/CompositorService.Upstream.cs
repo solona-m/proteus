@@ -314,10 +314,32 @@ public partial class CompositorService
     {
         var disk = penumbra.ResolvePlayer(gamePath);
 
+        // The Studio's preview stands in for the mod's own file (#186): the file behind it is the upstream, and a preview is
+        // never remembered as one. Asked before "ours": a shared preview lies in our own folder.
+        if (disk != null && LiveBrushPreview.IsPreviewFile(disk))
+        {
+            var memo = _upstreamByGamePath.TryGetValue(gamePath, out var m) ? m : null;
+            var last = _lastBaseUpstreams is { } l && l.TryGetValue(gamePath, out var lb) ? lb : null;
+            var behind = BehindPreview(memo, last, f => File.Exists(f) && !IsOwnOutput(f) && !LiveBrushPreview.IsPreviewFile(f));
+            if (behind == null)
+            {
+                log.Debug("[Proteus] {0} is drawn from the Studio's preview and the file behind it is not known — reading "
+                        + "the preview", gamePath);
+                return disk;
+            }
+            if (!string.Equals(behind, memo, StringComparison.OrdinalIgnoreCase))
+            {
+                // From an earlier composite, so not trusted for good: primed again once the preview is gone.
+                _upstreamByGamePath[gamePath] = behind;
+                _upstreamUnsettled[gamePath] = 0;
+            }
+            return behind;
+        }
+
         if (disk != null && !IsOwnOutput(disk))
         {
             // A settled value wins over a live one for the rest of the composite: the prime's reload leaves the collection
-            // rebuilding, and a contested path resolves transiently. Only SettleUpstreams sets it; InvalidateUpstreamCache clears it.
+            // rebuilding, and a contested path resolves transiently. Only SettleUpstreams sets it; RenewUpstreams clears it.
             if (_upstreamSettled.ContainsKey(gamePath)
                 && _upstreamByGamePath.TryGetValue(gamePath, out var settled)
                 && !string.Equals(settled, disk, StringComparison.OrdinalIgnoreCase)
@@ -327,6 +349,12 @@ public partial class CompositorService
                         + "— keeping the settled one", gamePath, disk, settled);
                 return settled;
             }
+
+            // Kept through a prime that got no answer (#248): the game's own file, echoed while Penumbra rebuilds, is no answer.
+            if (_upstreamUnsettled.ContainsKey(gamePath)
+                && _upstreamByGamePath.TryGetValue(gamePath, out var kept)
+                && KeepsOverEcho(gamePath, disk, kept, File.Exists))
+                return kept;
 
             _upstreamByGamePath[gamePath] = disk;
             return disk;
@@ -359,6 +387,41 @@ public partial class CompositorService
         }
         return null;
     }
+
+    /// <summary>Whether a kept source outranks a live answer: only one that is the game path echoed back, and only while the
+    /// file is there.</summary>
+    internal static bool KeepsOverEcho(string gamePath, string live, string kept, Func<string, bool> exists)
+        => string.Equals(live, gamePath, StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(kept, gamePath, StringComparison.OrdinalIgnoreCase) && exists(kept);
+
+    /// <summary>
+    /// What stays remembered for a path the prime did not settle. Penumbra answering that no mod provides it drops a mod's
+    /// file (the mod was switched off) and keeps the game path itself, so a vanilla texture's fingerprint line does not
+    /// change (#70). No answer at all — timed out, still masked, or shown from a preview — keeps the source known before
+    /// while its file is there (#248).
+    /// </summary>
+    internal static string? KeptAfterMiss(string path, string? was, bool gameData, Func<string, bool> exists)
+        => was == null ? null
+         : string.Equals(was, path, StringComparison.OrdinalIgnoreCase) ? was
+         : !gameData && exists(was) ? was
+         : null;
+
+    /// <summary>The real file behind a preview: what this session remembers for the path, else what the last composite read;
+    /// null when neither is usable.</summary>
+    internal static string? BehindPreview(string? memo, string? lastComposite, Func<string, bool> usable)
+        => memo != null && usable(memo) ? memo
+         : lastComposite != null && usable(lastComposite) ? lastComposite
+         : null;
+
+    /// <summary>What one read of a path tells <see cref="SettleUpstreams"/>.</summary>
+    internal enum SettleRead { Masked, Preview, Upstream }
+
+    /// <summary>A preview first: a shared one lies in our own folder, but no wait would ever unmask it (#186).</summary>
+    internal static SettleRead ReadForSettle(string? disk, Func<string, bool> isOwn, Func<string, bool> isPreview)
+        => disk == null ? SettleRead.Masked
+         : isPreview(disk) ? SettleRead.Preview
+         : isOwn(disk) ? SettleRead.Masked
+         : SettleRead.Upstream;
 
     /// <summary>
     /// How long the prime may wait for Penumbra's resolution to settle (the winner stops moving) before giving up on a path.
@@ -475,7 +538,8 @@ public partial class CompositorService
     /// shown in the status window since a wrong base looks like a correct composite. Shell model/material paths are excluded.
     /// </summary>
     public IReadOnlyList<(string GamePath, string Source, bool Settled)> BaseUpstreams()
-        => _upstreamByGamePath
+        => Volatile.Read(ref _upstreamsStale) != 0 ? []   // out of date until the next composite asks again
+         : _upstreamByGamePath
             .Where(kv => kv.Key.EndsWith(".tex", StringComparison.OrdinalIgnoreCase)
                          && !string.Equals(kv.Key, kv.Value, StringComparison.OrdinalIgnoreCase))   // game data: no mod behind it
             .OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
@@ -510,7 +574,7 @@ public partial class CompositorService
     /// <summary>
     /// Base paths whose <see cref="_upstreamByGamePath"/> entry came from <see cref="SettleUpstreams"/>.
     /// <see cref="ResolveUpstream"/> will not overwrite them with a live answer (mid-rebuild after a prime). Cleared by
-    /// <see cref="InvalidateUpstreamCache"/>.
+    /// <see cref="RenewUpstreams"/>.
     /// </summary>
     private readonly ConcurrentDictionary<string, byte> _upstreamSettled = new(StringComparer.OrdinalIgnoreCase);
 
@@ -523,7 +587,7 @@ public partial class CompositorService
 
     /// <summary>
     /// Textures whose last prime answered game data with no mod file behind them (#70): the next such answer settles
-    /// them as game data. Any other answer drops the mark, a settle consumes it, and <see cref="InvalidateUpstreamCache"/>
+    /// them as game data. Any other answer drops the mark, a settle consumes it, and <see cref="RenewUpstreams"/>
     /// clears every mark, so each settle after a change takes two fresh game-data primes. <see cref="ResolveUpstreamCore"/>
     /// also reads it, to log that composite's game-data read at Debug, not as a Warning (#147).
     /// </summary>
@@ -574,8 +638,18 @@ public partial class CompositorService
                 var p = pending[i];
                 var d = penumbra.ResolvePlayer(p);
 
+                var read = ReadForSettle(d, IsOwnOutput, LiveBrushPreview.IsPreviewFile);
+
+                // The Studio put a preview there: missed at once, for a later composite, never waited on.
+                if (read == SettleRead.Preview)
+                {
+                    previous.Remove(p);
+                    pending.RemoveAt(i);
+                    continue;
+                }
+
                 // Still masked or no answer: break the streak, so reads from before and after the narrow cannot pair.
-                if (d == null || IsOwnOutput(d))
+                if (d == null || read == SettleRead.Masked)
                 {
                     previous.Remove(p);
 
@@ -630,11 +704,13 @@ public partial class CompositorService
     /// and EQDP published, and restores the full manifest quickly. Normally a no-op (needPrime.Count == 0).
     /// </summary>
     /// <param name="materialPaths">The material game paths this composite will read as bases.</param>
+    /// <param name="current">Whether the run asking is still the newest: a superseded one that gets here late must not renew
+    /// or prime the sources a newer one is reading.</param>
     /// <returns>
     /// Every base path considered, sorted: the live manifest's readable keys plus <paramref name="materialPaths"/>. The
     /// fingerprint reports upstream identity for this set, which depends only on this composite's inputs.
     /// </returns>
-    private List<string> PrimeUpstreamCache(IEnumerable<string> materialPaths)
+    private List<string> PrimeUpstreamCache(IEnumerable<string> materialPaths, Func<bool> current)
     {
         // Only paths we might read as a base matter. Shell files are write-only, except an append host's model (merged
         // into, so its upstream must survive). Carrier hosts are not admitted: never read, and narrowing would blink the
@@ -670,11 +746,24 @@ public partial class CompositorService
             }
             baseKeys = [.. keys];
 
+            if (!current()) return baseKeys;
+
+            // Vanilla marks from before this prime, which both the renewal and SettleUpstreams drop.
+            var wasGameData = _upstreamIsGameData.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (live is { } now)
+            {
+                // Taken before the renewal: a change from here on marks them again, for the next composite. With an unreadable
+                // manifest nothing can be asked, so the sources and the mark stay.
+                if (Interlocked.Exchange(ref _upstreamsStale, 0) != 0) RenewUpstreams(now.Files.ContainsKey);
+                ForgetWithdrawn(_upstreamByGamePath, _upstreamUnsettled, now.Files.ContainsKey, ShowsPreview);
+            }
+
             // A path needs the narrow-and-restore only if our own manifest masks it. _upstreamUnsettled re-admits paths whose
             // memo came from a mid-rebuild read.
             var needPrime = live is { } lv
                 ? baseKeys.Where(p => lv.Files.ContainsKey(p)
-                                   && (!_upstreamByGamePath.ContainsKey(p) || _upstreamUnsettled.ContainsKey(p)))
+                                   && (!_upstreamByGamePath.ContainsKey(p) || _upstreamUnsettled.ContainsKey(p))
+                                   && !ShowsPreview(p))   // nothing to learn until it ends (#186)
                           .ToList()
                 : [];
 
@@ -695,7 +784,7 @@ public partial class CompositorService
                     // Wait for the answer to stop moving, not merely for our redirect to disappear (see SettleUpstreams).
                     var settled = SettleUpstreams(needPrime, sw);
 
-                    int missed = 0;
+                    int missed = 0, keptOld = 0;
                     var lastUpstreams = _lastBaseUpstreams;
                     foreach (var p in needPrime)
                     {
@@ -708,7 +797,7 @@ public partial class CompositorService
                         }
                         else if (gameData && IsTexture(p))
                         {
-                            // The last composite's upstream survives the invalidation that cleared the memo (#70).
+                            // The last composite's upstream outlives a memo entry the renewal or a miss dropped (#70).
                             string? lastRead = lastUpstreams != null && lastUpstreams.TryGetValue(p, out var lr) ? lr : null;
                             named = NamesModFile(p, lastRead, null, modsRoot, File.Exists);
                         }
@@ -735,14 +824,23 @@ public partial class CompositorService
                         else
                         {
                             // Unsettled or provided by nobody: don't memoise a guess; mark for retry and drop any earlier settled mark.
-                            missed++;
+                            string? before = _upstreamByGamePath.TryGetValue(p, out var b) ? b : null;
+                            if (KeptAfterMiss(p, before, gameData, File.Exists) is not null) keptOld++;
+                            else
+                            {
+                                missed++;
+                                _upstreamByGamePath.TryRemove(p, out _);
+                                // No answer, and vanilla before: still taken for vanilla, not for unknown.
+                                if (!gameData && before == null && wasGameData.Contains(p)) _upstreamIsGameData[p] = 0;
+                            }
                             _upstreamUnsettled[p] = 0;
                             _upstreamSettled.TryRemove(p, out _);
                         }
                     }
 
-                    log.Information("[Proteus] upstream prime: {0} path(s) in {1}ms{2}",
+                    log.Information("[Proteus] upstream prime: {0} path(s) in {1}ms{2}{3}",
                         needPrime.Count, sw.ElapsedMilliseconds,
+                        keptOld > 0 ? $" — {keptOld} not settled, keeping the source known before (retrying next composite)" : "",
                         missed > 0 ? $" — {missed} still unresolved (will composite on game data, retrying next composite)" : "");
                 }
                 finally

@@ -53,6 +53,11 @@ public class RedrawHoldWiringTests
             foreach (var call in Calls(body, "TriggerRecomposite").Concat(Calls(body, "EvaluateSurfaceModOffThread")))
                 Assert.Contains("deferWhileHeld: own", call);
         }
+        // The setting handler acts through one method, now or once our redraw's echo window has closed (#198).
+        var act = Method(events, "void ActOnSettingChange(");
+        Assert.NotEmpty(Calls(act, "TriggerRecomposite"));
+        foreach (var call in Calls(act, "TriggerRecomposite").Concat(Calls(act, "EvaluateSurfaceModOffThread")))
+            Assert.Contains("deferWhileHeld: own", call);
         foreach (var method in new[] { "void EvaluateSurfaceModOffThread(", "void ScheduleMovedBaseRecheck(" })
         {
             var body = Method(events, method);

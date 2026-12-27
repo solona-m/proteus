@@ -188,22 +188,40 @@ internal static class CarrierDecisions
 
     /// <summary>
     /// The two readings of the accessory slots: Glamourer's items (by EQDP slot: Ears, Neck, Wrists, RFinger, LFinger) and
-    /// the draw object's set ids (by carrier slot). Either is null when it could not be read.
+    /// the draw object's set ids (by carrier slot). Either is null when it could not be read. With them, the Glasses row
+    /// Glamourer reports (0 = none; null when unread).
     /// </summary>
     internal readonly record struct AccessoryHolders(IReadOnlyDictionary<string, ulong?>? Glamourer,
-                                                     IReadOnlyDictionary<string, int>? DrawObjectSets, double FrameMs = 0);
+                                                     IReadOnlyDictionary<string, int>? DrawObjectSets, double FrameMs = 0,
+                                                     ulong? GlassesRow = null);
 
-    /// <summary>Both readings, each in its own try/catch: a failure in one keeps the other (the AC-6 fallback).</summary>
+    /// <summary>The readings, each in its own try/catch: a failure in one keeps the others (the AC-6 fallback).</summary>
     public static AccessoryHolders ReadHoldersSafely(Func<IReadOnlyDictionary<string, ulong?>?> glamourer,
                                                      Func<IReadOnlyDictionary<string, int>?> drawObject,
-                                                     Action<string, Exception>? onError = null)
+                                                     Action<string, Exception>? onError = null,
+                                                     Func<ulong?>? glasses = null)
     {
         IReadOnlyDictionary<string, ulong?>? g = null;
         IReadOnlyDictionary<string, int>? d = null;
         try { g = glamourer(); } catch (Exception ex) { onError?.Invoke("Glamourer", ex); }
         try { d = drawObject(); } catch (Exception ex) { onError?.Invoke("draw object", ex); }
-        return new AccessoryHolders(g, d);
+        ulong? row = null;
+        try { row = glasses?.Invoke(); } catch (Exception ex) { onError?.Invoke("glasses", ex); }
+        return new AccessoryHolders(g, d, GlassesRow: row);
     }
+
+    /// <summary>
+    /// Whether the glasses slot holds a pair that is not our carrier, a custom one included: never written over (#208).
+    /// Unread says nothing, and is not held.
+    /// </summary>
+    public static bool GlassesHeld(ulong? row, ulong ourRow) => row is { } r && r != 0 && r != ourRow;
+
+    /// <summary>
+    /// Whether the facewear slot must not be offered: a pair is worn there that the walk shows no model for (still
+    /// loading, or drawing none). One with a model is hosted on instead, as ever.
+    /// </summary>
+    public static bool GlassesUnseenHeld(ulong? row, ulong ourRow, bool metKnown, bool anyMetWorn)
+        => metKnown && !anyMetWorn && GlassesHeld(row, ourRow);
 
     /// <summary>
     /// Whether a real piece (not empty, not an Emperor's New piece) is in a carrier slot: Glamourer decides when it can be

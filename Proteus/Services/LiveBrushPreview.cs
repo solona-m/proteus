@@ -449,17 +449,21 @@ internal sealed class LiveBrushPreview(PenumbraBridge penumbra, CompositorServic
         // file is in use.
         // A collection that would not let go still points at the preview files, so they stay; the next End tries again.
         List<string> released = [];
+        bool allDown;
         lock (gate)
         {
             if (generation != mark) return;
             holding.ExceptWith(gone);
-            if (holding.Count == 0)
+            allDown = holding.Count == 0;
+            if (allDown)
             {
                 lastShared = null;
                 released = files.TakeAll();
             }
         }
         if (gone.Count > 0 && redraw) compositor.RedrawForChangedModel("live brush");
+        // After the redraw is asked for: a drawn check this preview held up looks again.
+        if (allDown) compositor.NotePreviewEnded(redraw);
         foreach (var f in released) TryDelete(f);
     }
 

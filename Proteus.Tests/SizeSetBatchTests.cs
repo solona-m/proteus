@@ -248,6 +248,21 @@ public class SizeSetBatchTests : IDisposable
         Assert.Equal(before, Snapshot(mod));
     }
 
+    [Fact]
+    [Trait("Plan", "EDGE-issue-sweep-e-31")]
+    public void HeldManifest_ManifestInUse() // [EDGE-issue-sweep-e-31]
+    {
+        // Held before the run it was "manifest-unreadable", as a broken file is.
+        string mod = HairMod();
+        var log = Substitute.For<Dalamud.Plugin.Services.IPluginLog>();
+        using var held = new FileStream(Path.Combine(mod, PenumbraModMeta.MetaFile), FileMode.Open, FileAccess.Read, FileShare.None);
+        var outcome = SizeSetBatch.Run(new SizeSetBatch.Inputs(mod, modsRoot, ["rue"], false, true, _ => null, null, log),
+                                       new SizeSetRefit.RunLog(), _ => { }, CancellationToken.None);
+        Assert.Equal("manifest-in-use", outcome.RefusalCode);
+        Assert.Contains(PenumbraModMeta.MetaFile, outcome.Refusal);
+        Assert.Equal(1, RefitCli::Proteus.Refit.SizeSetCommand.ExitCode(outcome));
+    }
+
     [Theory]
     [Trait("Plan", "AC-headless-size-set-8")]
     [Trait("Plan", "EDGE-headless-size-set-1")]

@@ -311,6 +311,8 @@ public class AutoRefitTargetsTests
     [Trait("Plan", "AC-auto-refit-part-bodies-6")]
     [Trait("Plan", "EDGE-auto-refit-part-bodies-31")]
     [Trait("Plan", "EDGE-auto-refit-part-bodies-17")]
+    [Trait("Plan", "AC-keep-own-body-5")]
+    [Trait("Plan", "EDGE-keep-own-body-16")]
     public void A_garment_kept_on_its_own_body_takes_the_parts_it_reaches_onto_that_body()
     {
         var targets = new AutoRefitTargets(Mixed(Ref(Bibo, "_top", "L"), Ref(Yab, "_dwn", "S")), Find, "0201");
@@ -319,6 +321,22 @@ public class AutoRefitTargetsTests
         var legs = Assert.Single(plan.Others);
         Assert.Equal(Bibo, legs.Body);                    // not YAB+, which it is set to
         Assert.Equal("L", legs.To.Name);                  // no "S" on Bibo+: the one named for the chest's L
+        Assert.Equal(["_dwn"], plan.KeptOnLead);
+        Assert.False(plan.Across);
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-keep-own-body-5")]
+    [Trait("Plan", "EDGE-keep-own-body-7")]
+    public void A_part_with_no_size_on_its_body_is_taken_along_when_staying()
+    {
+        // Legs set to YAB+, installed, with no size chosen there; the garment stays on Bibo+: the legs come along onto it.
+        var pref = Mixed(Ref(Bibo, "_top", "L"));
+        pref.SetBody("_dwn", Yab.Dir);
+        var plan = new AutoRefitTargets(pref, Find, "0201")
+            .PlanParts("_top", Bibo, Of(Bibo, "_top", "L"), Bibo.Dir, Of(Bibo, "_top", "M"), [("_dwn", Of(Bibo, "_dwn", "M"))]);
+        var legs = Assert.Single(plan.Others);
+        Assert.Equal(Bibo, legs.Body);
         Assert.Equal(["_dwn"], plan.KeptOnLead);
         Assert.False(plan.Across);
     }
@@ -429,6 +447,9 @@ public class AutoRefitTargetsTests
     [Fact]
     [Trait("Plan", "EDGE-auto-refit-part-bodies-12")]
     [Trait("Plan", "EDGE-auto-refit-part-bodies-31")]
+    [Trait("Plan", "AC-keep-own-body-5")]
+    [Trait("Plan", "EDGE-keep-own-body-6")]
+    [Trait("Plan", "EDGE-keep-own-body-8")]
     public void A_missing_or_unset_body_is_left_out_moving_and_taken_along_staying()
     {
         var pref = Mixed(Ref(Bibo, "_top", "L"));
@@ -457,6 +478,8 @@ public class AutoRefitTargetsTests
     [Trait("Plan", "EDGE-auto-refit-part-bodies-31")]
     [Trait("Plan", "AC-per-part-target-body-6")]
     [Trait("Plan", "EDGE-per-part-target-body-18")]
+    [Trait("Plan", "AC-keep-own-body-5")]
+    [Trait("Plan", "EDGE-keep-own-body-3")]
     public void A_part_across_the_rue_line_stays_out_moving_or_staying()
     {
         var pref = Mixed(Ref(Bibo, "_top", "L"));
@@ -810,6 +833,7 @@ public class AutoRefitTargetsTests
     [Fact]
     [Trait("Plan", "AC-hem-legs-tuck-4")]
     [Trait("Plan", "EDGE-hem-legs-tuck-21")]
+    [Trait("Plan", "AC-keep-own-body-5")]
     public void A_top_whose_hem_reads_goes_onto_mixed_bodies_as_a_dress_does()
     {
         // Once a top's hem reads (RefitCore.HemReading), its legs are a part it reaches, as a dress's are.

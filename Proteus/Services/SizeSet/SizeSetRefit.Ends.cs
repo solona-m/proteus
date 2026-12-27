@@ -298,7 +298,7 @@ internal static partial class SizeSetRefit
             log.Information("[Proteus] size set: {0} was made on {1}", piece.Label, Strings.Parts.RetargetFromVanilla);
 
         // ── where the sizes go: the same bookkeeping as a chest or legs piece's ──
-        using var group = new SizeGroup(root, piece);
+        using var group = new SizeGroup(request, runLog, piece);
         // A shoe's author sizes are compared by its legs, the foot left out; a glove's never (every chest has its arms).
         var authorSizes = !skinOnly && KeepEnds.ComparesAuthorSizes(piece.Slot) ? AuthorLimbSizes(root, piece, group.Ours) : [];
 
@@ -436,8 +436,8 @@ internal static partial class SizeSetRefit
                                     ? across ? size.LegsRel : SupportedBodies.FamilyLegs(fromPick.Option.Rel, size.Name)
                                     : size.Rel;
 
-                // A shoe following a chest size with no legs of its own (Neolithe XS keeps the Small hips) keeps the
-                // author's, as the legs piece does.
+                // A shoe following a chest size with no legs of its own (Neolithe XS) keeps the author's, as the legs
+                // piece does.
                 if (limbRel == null && !skinOnly)
                 {
                     log.Information("[Proteus] size set: {0}: {1} has no legs of its own", piece.Label, option);

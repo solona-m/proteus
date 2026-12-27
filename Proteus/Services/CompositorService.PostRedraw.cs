@@ -72,6 +72,11 @@ public partial class CompositorService
             HashSet<string>? hostMaterials = null;
             // Each carrier slot's model set, once per check (memoised in InvisibleRing).
             var carrierSets = CarrierSetBySlot();
+            // A Studio preview drawn in place of a host (#186): on any read, on the last one, and the ends counted by then.
+            bool previewSeen = false, previewUp = false;
+            var previewedHosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var endsAtStart = PreviewEndsNow();
+            var endsAtRead = endsAtStart;
             for (int attempt = 0; attempt < ShellCheckAttempts; attempt++)
             {
                 await Task.Delay(ShellCheckPollMs).ConfigureAwait(false);
@@ -87,10 +92,15 @@ public partial class CompositorService
                 try
                 {
                     materials = Plugin.Framework.RunOnFrameworkThread(penumbra.GetActivePlayerMaterialPaths).GetAwaiter().GetResult();
-                    (modelsReadAt, models) = Plugin.Framework.RunOnFrameworkThread(
-                        () => (Environment.TickCount64, penumbra.GetActivePlayerModelPaths())).GetAwaiter().GetResult();
+                    endsAtRead = PreviewEndsNow();
+                    (modelsReadAt, models, var previewed) = Plugin.Framework.RunOnFrameworkThread(
+                        () => (Environment.TickCount64, penumbra.GetActivePlayerModelPaths(), expected.Models.Where(ShowsPreview).ToList()))
+                        .GetAwaiter().GetResult();
+                    previewUp = previewed.Count > 0;
+                    previewedHosts.UnionWith(previewed);
                 }
                 catch (OperationCanceledException) { return; }
+                previewSeen |= previewUp;
                 // No answer (not in game, IPC down, or mid-redraw): wait the window out before concluding.
                 var readAt = PhaseCounter.Begin();
                 if (materials == null || models == null) { lastJudged = false; presentSince = 0; continue; }
@@ -151,6 +161,12 @@ public partial class CompositorService
                 }
                 hostMaterials = materials;
             }
+
+            // Before any verdict: a window with a preview in it says nothing about the shell on the previewed host.
+            var beside = lastJudged ? MissingBeside(missing, expected.Models, previewedHosts) : [];
+            if (HeldByPreview(new KeptShellCheck(expected, reloadWithheld, timeline, recheck, afterOwnRedraw, extra),
+                              previewSeen, previewUp, endsAtStart, endsAtRead, beside.Count > 0)) return;
+            if (previewSeen) (missing, hostGone) = (beside, []);   // judged for the other hosts alone
 
             // Never got an answer at all — not in game / IPC down. After our own redraw, once more, then the message.
             if (!anyRead) { EndAfterOwnRedraw(expected, reloadWithheld, afterOwnRedraw, extra); return; }
@@ -279,6 +295,77 @@ public partial class CompositorService
         catch (Exception ex) when (_disposed || IsLoadContextUnloading(ex)) { }
         catch (Exception ex) { log.Error(ex, "[Proteus] post-redraw shell check failed"); }
     }
+
+    /// <summary>A drawn check a Studio preview held up, with all it needs to go on as the check it was.</summary>
+    private sealed record KeptShellCheck(ShellDrawnProbe Expected, bool ReloadWithheld, RefreshTimeline? Timeline,
+                                         int Recheck, bool AfterOwnRedraw, int Extra);
+
+    // One lock over the kept check and the ends counted, so an end between a check's last read and its verdict is never lost.
+    private readonly Lock _previewEndGate = new();
+    private (long All, long WithRedraw) _previewEnds;
+    private KeptShellCheck? _keptShellCheck;
+
+    private (long All, long WithRedraw) PreviewEndsNow()
+    {
+        lock (_previewEndGate) return _previewEnds;
+    }
+
+    /// <summary>The missing materials whose own host is known and was never drawn from a preview: those a preview elsewhere
+    /// does not excuse.</summary>
+    internal static List<string> MissingBeside(IEnumerable<string> missing, IReadOnlyCollection<string> models,
+                                               IReadOnlySet<string> previewed)
+        => missing.Where(p => models.Where(m => SameShellHost(p, m)).ToList() is { Count: > 0 } own && !own.Any(previewed.Contains))
+                  .ToList();
+
+    /// <summary>The path is drawn from a Studio preview right now.</summary>
+    private bool ShowsPreview(string gamePath)
+        => penumbra.ResolvePlayer(gamePath) is { } disk && LiveBrushPreview.IsPreviewFile(disk);
+
+    /// <summary>
+    /// Whether a preview was drawn in this check's window, so nothing may be concluded from it: no message, no automatic
+    /// redraw (#186). The check is kept for the preview's end, or run again when that has already come.
+    /// </summary>
+    /// <param name="missingBeside">Something is missing on a host no preview covers: the check is still kept for the previewed
+    /// one, but not held — unless a preview also ended in the window, which could have been on that host.</param>
+    private bool HeldByPreview(KeptShellCheck check, bool seen, bool upAtLastRead, (long All, long WithRedraw) atStart,
+                               (long All, long WithRedraw) atLastRead, bool missingBeside)
+    {
+        LivePreviewPolicy.DrawnVerdict verdict;
+        bool ended;
+        lock (_previewEndGate)
+        {
+            verdict = LivePreviewPolicy.AfterWindow(seen, upAtLastRead && _previewEnds.All == atLastRead.All,
+                _previewEnds.All != atStart.All, _previewEnds.WithRedraw != atStart.WithRedraw);
+            if (verdict == LivePreviewPolicy.DrawnVerdict.Keep) _keptShellCheck = check;
+            ended = _previewEnds.All != atStart.All;
+        }
+        if (verdict == LivePreviewPolicy.DrawnVerdict.Judge) return false;
+        if (verdict == LivePreviewPolicy.DrawnVerdict.Keep && missingBeside && !ended) return false;
+        _shellDrawnLastStep = "held-by-preview";
+        log.Information("[Proteus] second skin drawn check held — the Studio's preview is drawn in place of the shell's "
+                      + "host; {0}", verdict == LivePreviewPolicy.DrawnVerdict.Restart ? "it has ended, checking again"
+                                                                                      : "checking again once it ends");
+        if (verdict == LivePreviewPolicy.DrawnVerdict.Restart) Resume(check);
+        return true;
+    }
+
+    /// <summary>
+    /// The Studio took its last preview down. With a redraw asked for, a drawn check it held up runs again, unless a newer
+    /// build replaced that shell; without one the character still draws the preview's model, so the check stays kept.
+    /// </summary>
+    internal void NotePreviewEnded(bool redrawAsked)
+    {
+        KeptShellCheck? kept = null;
+        lock (_previewEndGate)
+        {
+            _previewEnds = (_previewEnds.All + 1, _previewEnds.WithRedraw + (redrawAsked ? 1 : 0));
+            if (redrawAsked) (kept, _keptShellCheck) = (_keptShellCheck, null);
+        }
+        if (kept != null) Resume(kept);
+    }
+
+    private void Resume(KeptShellCheck c)
+        => ScheduleShellRecheck(c.Expected, c.ReloadWithheld, c.Timeline, c.Recheck, 0, c.AfterOwnRedraw, c.Extra);
 
     /// <summary>Set while a post-redraw body-type check is in flight, so overlapping composites cannot run two at once
     /// off different half-settled readings.</summary>

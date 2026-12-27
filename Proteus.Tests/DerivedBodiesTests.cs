@@ -471,7 +471,8 @@ public sealed class DerivedBodiesTests : IDisposable
         // [EDGE-size-set-installed-bodies-18] Prepare runs with no bodies read: a men's key still gives the men's game body.
         var log = NSubstitute.Substitute.For<Dalamud.Plugin.Services.IPluginLog>();
         var prepared = SizeSetLaunch.Prepare(new Dictionary<string, string>(), modsRoot, _ => null, modsRoot,
-                                             ["mod:men:gentleman body"], false, false, ends: true, false, false, null, _ => null, log);
+                                             ["mod:men:gentleman body"], false, false, ends: true, false, false, null, "retired",
+                                             _ => null, log);
         Assert.Empty(prepared.Request.Bodies);
         Assert.NotNull(prepared.Request.GameBody!("0101"));
         Assert.Null(prepared.Request.GameBody!("0201"));

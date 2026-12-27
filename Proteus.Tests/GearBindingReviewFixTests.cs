@@ -221,7 +221,7 @@ public class GearBindingReviewFixTests
     [Fact]
     [Trait("Plan", "AC-gear-bindings-10")]
     [Trait("Plan", "EDGE-gear-bindings-13")]
-    public void Toggle_coming_on_reports_baseline()
+    public void Toggle_coming_on_republishes_what_is_worn()
     {
         var t = new TickRig();
         t.Host.Wear(Shorts);
@@ -233,8 +233,8 @@ public class GearBindingReviewFixTests
         Assert.Equal("skipped-off", t.R.Engine.LastDecision?.Outcome);
         t.Host.FeatureOn = true;
         t.Settle();
-        Assert.Equal("baseline", t.R.Engine.LastDecision?.Outcome);
-        Assert.Null(t.R.Engine.ActiveFor(Shorts));   // the toggle's edge absorbs, never applies
+        Assert.Equal("republished", t.R.Engine.LastDecision?.Outcome);
+        Assert.True(t.R.Engine.ActiveFor(Shorts)!.OverridesOnly);   // colours only: the edge never applies
     }
 
     // ── Discovery unreadable in the engine's own operations (re-review F1, N4) ──

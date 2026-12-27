@@ -619,6 +619,14 @@ public sealed partial class PartsPanel
         if (matcapJob is { IsCompleted: false } || parts == null || modelIndex < 0) return;
         // A pending brush stroke rewrites the whole model from its opening bytes: save it first, or stop.
         if (!FlushPending()) return;   // the save says why in the status line
+        // Made again on disk: the ticked parts are the old model's, and would land on other parts of the new one.
+        if (vanilla == null && ModRoot() is { } openRoot && OpenFileReplaced(openRoot, models[modelIndex].File))
+            DropReplacedEdit(models[modelIndex].File);
+        if (reopenModelPending)
+        {
+            matcapError = Strings.Matcap.ModelReplaced;
+            return;
+        }
         var chosen = MatcapApplyParts();
         var env = MatcapEnv();
         // A row matcap is the mod's own gear only: refused here, before any job, for the game's own pieces.

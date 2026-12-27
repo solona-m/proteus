@@ -209,7 +209,8 @@ public partial class CompositorService
         bool skinOnly = false,
         bool glassesResting = false,
         IReadOnlySet<string>? accessoryUnseenHeld = null,
-        bool accessoryHeldRead = false)
+        bool accessoryHeldRead = false,
+        bool glassesHeld = false)
     {
         var sb = new System.Text.StringBuilder();
 
@@ -305,6 +306,8 @@ public partial class CompositorService
         // Whether the glasses carrier is resting (GlassesChurn) decides whether the chooser is offered the facewear slot,
         // so entering and leaving rest must re-allocate, never be skipped as "inputs unchanged". Shell-only.
         if (!skinOnly) sb.Append("glassesRest:").Append(glassesResting ? '1' : '0').Append('\n');
+        // So does a pair that is not ours in that slot, its model not drawn (#208). Shell-only.
+        if (!skinOnly) sb.Append("glassesHeld:").Append(glassesHeld ? '1' : '0').Append('\n');
         // The slots holding a real piece the walk can't see (#145, #160): the outcome, not the raw readings, so a zone
         // load where held pieces are walked (or nothing is) changes nothing. "?" when no reading could be taken. Shell-only.
         if (!skinOnly && accessoryHeldRead)

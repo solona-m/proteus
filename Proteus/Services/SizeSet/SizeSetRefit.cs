@@ -79,7 +79,7 @@ internal static partial class SizeSetRefit
                                    bool Ends = true, Func<string, BodySizeCatalog?>? GameBody = null,
                                    bool Piercings = false, AcrossInputs? Across = null, string? MadeOn = null,
                                    bool KeepHiddenSkin = false, bool Pubes = false, string? MadeOnSize = null,
-                                   bool Accessories = false, string? LegsFrom = null)
+                                   bool Accessories = false, string? LegsFrom = null, string? RetireBrushTo = null)
     {
         /// <summary>
         /// Whether a mod is one the size table resolves a body to (<see cref="SupportedBodies.Recognised"/>, women's and
@@ -649,7 +649,7 @@ internal static partial class SizeSetRefit
                                                                         readings, bodyFiles, ct)
                           : IsEnd(piece.Slot) ? RunEndsPiece(request, piece, uvRemap, log, progress, runLog, readings, leadSources, ct)
                                               : RunPiece(request, piece, uvRemap, log, progress, runLog, readings, madeOnReadings,
-                                                         leadSources, ct, seamGates, legsPin);
+                                                         leadSources, pieces, ct, seamGates, legsPin);
                 }
                 catch (OperationCanceledException)
                 {
@@ -679,12 +679,15 @@ internal static partial class SizeSetRefit
     /// afterwards gives the very list <see cref="PiecesOf"/> gives without them: racial copies are judged against their own
     /// slot's sibling, and no chest's or legs' follower flag hangs on a shoe or glove.
     /// </summary>
+    /// <remarks>Throws <see cref="PenumbraModMeta.ManifestInUseException"/> for a manifest another program holds:
+    /// <see cref="PiecesOf"/> would read it as a mod with no pieces (#173). Waits for it, so workers only.</remarks>
     /// <param name="accessories">Wrists pieces too (<see cref="Request.Accessories"/>); "Include shoes and gloves" never
     /// leaves them out.</param>
     internal static (List<Piece> Pieces, IReadOnlyList<Piece> EndsLeftOut, List<Piece> All) ReadPieces(
         string modRoot, Func<string, byte[]?>? readGame, bool ends, Action<string>? droppedCopy = null,
         Action<string, string?, string, IReadOnlyList<string>>? regrouped = null, bool accessories = false)
     {
+        PenumbraModMeta.ThrowIfHeld(modRoot);
         var all = PiecesOf(modRoot, readGame, includeEnds: true, droppedCopy, regrouped, accessories);
         if (ends) return (all, [], all);
         return (all.Where(p => !IsEnd(p.Slot)).ToList(), all.Where(p => IsEnd(p.Slot)).ToList(), all);
@@ -731,11 +734,12 @@ internal static partial class SizeSetRefit
                        .Select(b => SupportedBodies.Find(b, request.Bodies)?.Dir)
                        .FirstOrDefault(d => d != null) ?? fallback;
 
+    /// <param name="pieces">Every piece of the run, for the legs a chest is worn with (<see cref="LegsFollow"/>).</param>
     private static int RunPiece(Request request, Piece piece, UVRemapService? uvRemap, IPluginLog log,
                                 Action<string> progress, RunLog runLog,
                                 Dictionary<string, AutoRefitDecisions.Pick?> readings,
                                 Dictionary<string, SourceReading> madeOnReadings,
-                                Dictionary<string, string> leadSources, CancellationToken ct,
+                                Dictionary<string, string> leadSources, IReadOnlyList<Piece> pieces, CancellationToken ct,
                                 RefitCore.SeamCache? seamGates = null, LegsPin? legsPin = null)
     {
         var notes = runLog.Notes;
@@ -834,7 +838,7 @@ internal static partial class SizeSetRefit
         }
 
         // ── where the sizes go ──
-        using var group = new SizeGroup(root, piece);
+        using var group = new SizeGroup(request, runLog, piece);
         var authorSizes = AuthorSizes(root, piece, group.Ours);
 
         bool yas = request.Yas || primary.Yas;
@@ -872,7 +876,7 @@ internal static partial class SizeSetRefit
                 }
                 // Where a candidate goes for this size. Legs following the chest go onto the legs that size's chest is
                 // worn with — across body mods the table's, within one the candidate's own family's; a size with none
-                // (Neolithe XS keeps the Small hips) has nowhere to go from it.
+                // (Neolithe XS) has nowhere to go from it.
                 BodyOption? ToOf(Candidate c)
                     => TargetRel(piece.FollowsChest, Across(c), size, c.Pick!.Option.Rel) is { } rel
                         ? OptionByFile(targetCat.For(piece.Slot), rel)
@@ -1028,7 +1032,11 @@ internal static partial class SizeSetRefit
                 string toLabel = to.Label;
                 if (SourceLegsOf(chosen) is { } sourceLegs)
                 {
-                    string? legsRel = across ? size.LegsRel : SupportedBodies.FamilyLegs(sourceLegs.Rel, size.Name);
+                    bool legsFollow = LegsFollow(piece, option, sourceOption, pieces, redirects);
+                    string? legsRel = HemRel(across, size, sourceLegs.Rel, legsFollow);
+                    if (legsRel == null && legsFollow && HemRel(across, size, sourceLegs.Rel, legsFollow: false) != null)
+                        log.Information("[Proteus] size set: {0} {1}: hips left as they are: its legs keep the author's at "
+                                        + "this size", piece.Label, option);
                     if (legsRel != null && OptionByFile(targetCat.For("_dwn"), legsRel) is { } legsTo
                         && !AutoRefitDecisions.SameFile(chosen.Pick.Dir, sourceLegs, target.Dir, legsTo))
                     {
@@ -1208,6 +1216,8 @@ internal static partial class SizeSetRefit
     private sealed class SizeGroup : IDisposable
     {
         private readonly string root;
+        private readonly string? retireBrushTo;
+        private readonly RunLog runLog;
         private readonly Piece piece;
         private readonly string gamePath;
         private readonly HashSet<string> existing;
@@ -1225,9 +1235,11 @@ internal static partial class SizeSetRefit
         /// <param name="name">The group, when not the piece's own: the men's group a women's piece's men's versions go
         /// into (see <c>SizeSetRefit.CrossSex.cs</c>).</param>
         /// <param name="gamePath">Where its sizes are saved, when not where the piece is drawn: c0101 for those.</param>
-        internal SizeGroup(string root, Piece piece, string? name = null, string? gamePath = null)
+        internal SizeGroup(Request request, RunLog runLog, Piece piece, string? name = null, string? gamePath = null)
         {
-            this.root = root;
+            root = request.ModRoot;
+            retireBrushTo = request.RetireBrushTo;
+            this.runLog = runLog;
             this.piece = piece;
             this.gamePath = gamePath ?? piece.GamePath;
             var record = BodyRetargetWriter.ReadRecord(root);
@@ -1279,12 +1291,14 @@ internal static partial class SizeSetRefit
             var outcome = BodyRetargetWriter.Save(root, Name, gamePath, targetDir, from, refits,
                                                   piece.Group != null ? sourceOption : null, manipulations,
                                                   fromGame: RefitCore.IsGameGear(root, piece.GamePath),
-                                                  sourceFilesWin: sourceFilesWin);
+                                                  sourceFilesWin: sourceFilesWin, onFirstWrite: runLog.Touch,
+                                                  retireBrushTo: retireBrushTo);
             if (!outcome.Ok)
             {
                 notes.Add(string.Format(Strings.SizeSet.SaveFailedFmt, piece.Label, outcome.Message));
                 return false;
             }
+            if (outcome.Warning is { } warning) runLog.Warnings.Add($"{piece.Label}: {warning}");
             Saved += refits.Count;
             existing.UnionWith(refits.Select(r => r.Option));
             ours.UnionWith(refits.Select(r => r.Option));

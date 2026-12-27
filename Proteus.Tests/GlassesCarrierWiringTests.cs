@@ -159,6 +159,22 @@ public class GlassesCarrierWiringTests
     }
 
     [Fact]
+    [Trait("Plan", "AC-issue-sweep-e-7")]
+    public void AnotherPairIsCheckedInTheWriteAndWithheldAtTheGate() // [AC-issue-sweep-e-7]
+    {
+        var equip = Method(Carriers, "private CarrierWrites.EquipOutcome EquipGlassesOnFramework(");
+        Before(equip, "CarrierWrites.GuardedEquip(", "() => GlassesHeldKey(itemId)");
+        Before(equip, "() => GlassesHeldKey(itemId)", "() => glamourer.SetGlasses(itemId)");
+        Assert.DoesNotContain("RunOnFrameworkThread", Method(Carriers, "private string? GlassesHeldKey("));
+        Assert.DoesNotContain("SetGlassesOnFramework(g.ItemId)", Carriers);
+
+        var gate = Method(Run, "private bool GateUnchanged(");
+        Before(gate, "glassesHeld = compositor.GlassesHeldUnseen(holders);", "glassesHeld: glassesHeld");
+        Assert.Contains("if (!skinOnly) sb.Append(\"glassesHeld:\")", Method(Timeline, "private string BuildCompositeFingerprint("));
+        Assert.Contains("if (run.glassesHeld) invisibleGlassesSet = null;", Method(ShellPhase, "private void GatherInputs("));
+    }
+
+    [Fact]
     [Trait("Plan", "EDGE-face-glasses-priority-29")]
     public void NoNewTriggerOnGlassesRemoval() // [EDGE-face-glasses-priority-29]
     {
@@ -292,7 +308,7 @@ public class GlassesCarrierWiringTests
         var reconcile = Method(Carriers, "private void ReconcileInvisibleGlasses(");
         var equip = reconcile[reconcile.IndexOf("case CarrierDecisions.GlassesAction.Equip:", System.StringComparison.Ordinal)..];
         equip = equip[..equip.IndexOf("case CarrierDecisions.GlassesAction.Unclaimed:", System.StringComparison.Ordinal)];
-        Before(equip, "if (!equipped) return;", "_lastGlassesEquipTick");
+        Before(equip, "if (outcome.Result != CarrierWrites.EquipResult.Written) return;", "_lastGlassesEquipTick");
         var remove = reconcile[reconcile.IndexOf("case CarrierDecisions.GlassesAction.Remove:", System.StringComparison.Ordinal)..];
         Assert.DoesNotContain("_lastGlassesEquipTick", remove);
     }

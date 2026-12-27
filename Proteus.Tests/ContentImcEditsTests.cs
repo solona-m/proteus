@@ -435,8 +435,11 @@ public class ContentImcEditsTests
         var events = SourceText.Read("Proteus/Services/CompositorService.Events.cs");
         int sidecar = events.IndexOf("if (sidecar)", StringComparison.Ordinal);
         Assert.True(sidecar >= 0);
-        Assert.Contains("TriggerRecomposite($\"ModSettingChanged:{change}:{modDir}\", force: !ambient",
+        Assert.Contains("TriggerRecomposite($\"ModSettingChanged:{change}:{modDir}\", force: force",
                         events[sidecar..]);
+        // Forced for every kind but the one Glamourer writes again by itself.
+        Assert.Contains("ActOnSettingChange(change, collId, modDir, sidecar, force: change != ModSettingChange.TemporarySetting",
+                        events);
     }
 
     /// <summary>[EDGE-imported-imc-toggles-20] The composite feeds the live selection into the rule and the result into the geometry.</summary>

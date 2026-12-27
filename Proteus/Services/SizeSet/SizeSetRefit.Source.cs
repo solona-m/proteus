@@ -120,12 +120,47 @@ internal static partial class SizeSetRefit
     /// <summary>
     /// The model a piece goes onto for one of the table's sizes, when cut from a size made on <paramref name="sourceRel"/>.
     /// Its own slot's size; legs following a chest onto the legs that size's chest is worn with — the table's across
-    /// body mods, the source's own family's within one. Null when there are none: Neolithe XS keeps the Small hips.
+    /// body mods, the source's own family's within one. Null when there are none: Neolithe XS has no legs of its own (a
+    /// garment's hem still goes onto the Small ones it is worn with, <see cref="HemRel"/>).
     /// </summary>
     internal static string? TargetRel(bool followsChest, bool across, SupportedBodies.Size size, string sourceRel)
         => !followsChest ? size.Rel
          : across ? size.LegsRel
          : SupportedBodies.FamilyLegs(sourceRel, size.Name);
+
+    /// <summary>
+    /// The legs a chest garment's hem goes onto for one of the table's sizes, when it was made on
+    /// <paramref name="sourceLegsRel"/>: the legs that size's chest is worn with — the table's across body mods, the
+    /// source's own family's within one. Neolithe XS has no legs of its own but is worn with the Small hips
+    /// (<see cref="SupportedBodies.Size.HemLegsRel"/>): across body mods the hem goes onto those, or the source body's
+    /// hips stay in the garment and the skin comes through it. Within Neolithe the hem is already on its hips: null.
+    /// </summary>
+    /// <param name="legsFollow">The outfit's own legs join this size and keep the author's there
+    /// (<see cref="LegsFollow"/>): the hem then stays on them.</param>
+    internal static string? HemRel(bool across, SupportedBodies.Size size, string sourceLegsRel, bool legsFollow)
+        => !across ? SupportedBodies.FamilyLegs(sourceLegsRel, size.Name)
+         : size.LegsRel ?? (legsFollow ? null : size.HemLegsRel);
+
+    /// <summary>
+    /// Whether a chest's size saved as <paramref name="option"/> is worn with legs of the outfit's own: a legs piece of
+    /// its race, sized in its group, given a model by the author's option the size is cut from
+    /// (<paramref name="sourceOption"/>, whose files the new option carries), by the option itself where an earlier run
+    /// made it (remade, it keeps what only its old source gave), or by the mod's default files, drawn where no option
+    /// gives one. Such legs keep the author's model at a size with no legs of its own, so a hem moved onto that size's
+    /// hips there would sink into them. Legs only some other option gives are not worn with it. If Neolithe XS is ever
+    /// given legs of its own, those legs are refitted too and this must go.
+    /// </summary>
+    internal static bool LegsFollow(Piece chest, string option, string? sourceOption, IReadOnlyList<Piece> pieces,
+                                    IReadOnlyList<PenumbraModMeta.Redirect> redirects)
+    {
+        if (chest.Slot != "_top" || chest.Group is not { } group) return false;
+        bool Given(string legs)
+            => (sourceOption != null && ResolveOptionFile(redirects, legs, group, sourceOption) != null)
+               || ResolveOptionFile(redirects, legs, group, option) != null
+               || redirects.Any(r => r.Source.Length == 0 && string.Equals(r.GamePath, legs, StringComparison.OrdinalIgnoreCase));
+        return pieces.Any(p => p.Slot == "_dwn" && p.FollowsChest && p.Race == chest.Race
+                               && string.Equals(p.Group, group, StringComparison.OrdinalIgnoreCase) && Given(p.GamePath));
+    }
 
     /// <summary>
     /// The nearest of <paramref name="items"/>. First, the sizes whose own skin lies more than <see cref="MisfitMm"/>

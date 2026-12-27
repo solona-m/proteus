@@ -108,9 +108,9 @@ internal interface IHarnessGame
     SizeSetLaunch.Prepared PrepareSizeSet(string modRoot, IReadOnlyList<string> keys, RefitOptions options, ModList mods);
 
     /// <summary>Start the run. It posts <paramref name="afterChange"/> through <paramref name="postToFramework"/> as it
-    /// ends, however it ends.</summary>
+    /// ends, however it ends, if it wrote anything; or tells <paramref name="notReloaded"/> why it did not.</summary>
     Task<SizeSetLaunch.Outcome> RunSizeSet(SizeSetLaunch.Prepared prepared, Action<string> progress, Action afterChange,
-                                           Action<Action> postToFramework, CancellationToken ct);
+                                           Action<string> notReloaded, Action<Action> postToFramework, CancellationToken ct);
 
     /// <summary>Reload the mod, ask for a redraw, refresh an open Studio. Framework thread.</summary>
     AfterChangeResult AfterModChange(string modDir);

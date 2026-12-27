@@ -122,6 +122,25 @@ public class LivePreviewPolicyTests
     }
 
     [Fact]
+    [Trait("Plan", "AC-issue-sweep-e-14")]
+    [Trait("Plan", "EDGE-issue-sweep-e-22")]
+    public void FailedSave_KeepsTheKnownFile_SoAReplacementIsStillSeen()
+    {
+        // [AC-issue-sweep-e-14] [EDGE-issue-sweep-e-22] The save fails, the file is made again, the retry must see it.
+        var opened = Edit();
+        var known = LivePreviewPolicy.KnownFileAfterSave(LivePreviewPolicy.SaveOutcome.Failed, false, opened, () => null);
+        Assert.Same(opened, known);
+        Assert.True(Proteus.Gui.PartsPanel.ShouldReopen(false, false, false, known, opened with { Length = opened.Length + 1 }));
+
+        // Failed after the model was written: the file is our own, not a replacement.
+        var ours = opened with { Length = opened.Length + 2 };
+        known = LivePreviewPolicy.KnownFileAfterSave(LivePreviewPolicy.SaveOutcome.Failed, true, opened, () => ours);
+        Assert.False(Proteus.Gui.PartsPanel.ShouldReopen(false, false, false, known, ours));
+        Assert.Same(ours, LivePreviewPolicy.KnownFileAfterSave(LivePreviewPolicy.SaveOutcome.Written, true, opened, () => ours));
+        Assert.Same(opened, LivePreviewPolicy.KnownFileAfterSave(LivePreviewPolicy.SaveOutcome.NothingWritten, false, opened, () => ours));
+    }
+
+    [Fact]
     [Trait("Plan", "EDGE-brush-pair-sync-26")]
     public void A_file_changed_on_disk_since_the_save_no_longer_matches()
     {

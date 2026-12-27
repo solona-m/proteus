@@ -152,12 +152,19 @@ public static class GearBindingsView
     }
 
     /// <summary>The popup's mod list for a piece: on mods first, then those drawing on the piece, then by name (D9).</summary>
-    public static List<(PopupMod Mod, bool PreTicked, bool DrawsOnPiece)> PopupMods(PopupModel model, PopupPiece piece)
+    public static List<(PopupMod Mod, bool On, bool DrawsOnPiece)> PopupMods(PopupModel model, PopupPiece piece)
         => model.Mods
-            .Select(m => (Mod: m, PreTicked: m.Enabled,
+            .Select(m => (Mod: m, On: m.Enabled,
                           DrawsOnPiece: GearBindingPlanner.DrawsOnPiece(m.MaterialPaths, piece.Key.Slot, piece.ModelSet)))
-            .OrderByDescending(x => x.PreTicked).ThenByDescending(x => x.DrawsOnPiece)
+            .OrderByDescending(x => x.On).ThenByDescending(x => x.DrawsOnPiece)
             .ThenBy(x => x.Mod.Name, StringComparer.OrdinalIgnoreCase).ToList();
+
+    /// <summary>
+    /// The mods the popup starts with ticked: what the piece's binding brings, or nothing for a new one. The ticked mods go
+    /// off with the piece, so everyday mods that happen to be on are never ticked for the player.
+    /// </summary>
+    public static HashSet<string> StartTicks(GearBinding? existing)
+        => new(existing?.Mods.Select(m => m.ModDirectory) ?? [], StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Bind needs a ticked mod, or the switch-off (a binding that only switches others off).</summary>
     public static bool CanBind(int ticked, bool switchOffOthers) => ticked > 0 || switchOffOthers;

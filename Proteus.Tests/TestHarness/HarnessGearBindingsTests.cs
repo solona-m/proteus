@@ -680,6 +680,91 @@ public class HarnessGearBindingsTests : IDisposable
         rig.R.Log.DidNotReceive().Information(Arg.Is<string>(s => s.Contains("left-changed")), Arg.Any<object[]>());
     }
 
+    // ── Taking a piece off switches its mods off (gear-auto-off) ─────────────
+
+    [Fact]
+    [Trait("Plan", "AC-gear-auto-off-10")]
+    public void Bound_while_worn_then_removed_is_put_back()
+    {
+        var rig = new GearHarnessRig(fx);
+        rig.R.Port.Set("M", true, 1, ("G1", ["b"]));
+        var o = rig.M;
+        Assert.Equal(200, Run(() => B.GearBind("Legs", ["M"], false)).Status);
+        Assert.True(rig.R.Engine.Ledger["M"].TurnsOff);
+        Assert.True(GearHarnessRig.Same(o, rig.M));
+
+        rig.Equip("Legs", 0);
+        rig.Settle();
+        Assert.False(rig.M.Enabled);
+
+        var report = rig.PutBack();
+        Assert.Equal("restored", Assert.Single(report.Binding!.Permanent).Result);
+        rig.Ticks();
+        Assert.True(GearHarnessRig.Same(o, rig.M));
+        Assert.Empty(rig.R.Engine.Ledger);
+        Assert.Empty(rig.R.Store.All);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Plan", "AC-gear-auto-off-10")]
+    public void Session_bind_put_back_while_still_worn_leaves_nothing_behind(bool overPreSessionPiece)
+    {
+        var rig = new GearHarnessRig(fx);
+        rig.R.Port.Set("M", true, 1, ("G1", ["b"]));
+        if (overPreSessionPiece)
+        {
+            // Boots worn before the session switched M off; the player switched it on again.
+            rig.R.Bind(Boots, switchOffOthers: true);
+            rig.PlayerWears("Feet", Boots.ItemId);
+            Assert.False(rig.M.Enabled);
+            rig.R.PlayerSets("M", s => s.Enabled = true);
+        }
+        var before = rig.R.Engine.Ledger.ToDictionary(kv => kv.Key, kv => kv.Value);
+        var o = rig.M;
+
+        Assert.Equal(200, Run(() => B.GearBind("Legs", ["M"], false)).Status);   // the session's first change
+        Assert.True(rig.R.Engine.Ledger["M"].TurnsOff);
+        Assert.True(rig.PutBack().GearBinding.RolledBack);
+        rig.Ticks();
+        Assert.Equal(before, rig.R.Engine.Ledger.ToDictionary(kv => kv.Key, kv => kv.Value));
+        Assert.False(rig.R.Engine.HasSnapshot);
+
+        int writes = rig.R.Port.Writes.Count;
+        var legs = new GearKey("Legs", 1003);
+        Assert.True(rig.Tick.IsWorn(legs));
+        rig.PlayerWears("Legs", 2003);   // after the session, the piece comes off
+        Assert.False(rig.Tick.IsWorn(legs));
+        Assert.Equal(writes, rig.R.Port.Writes.Count);
+        Assert.True(GearHarnessRig.Same(o, rig.M));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-gear-auto-off-10")]
+    public void Tracked_pre_session_piece_not_back_on_is_switched_off_at_release()
+    {
+        // Before the session: the shorts are bound while worn, with M on.
+        var rig = new GearHarnessRig(fx);
+        rig.R.Port.Set("M", true, 5, ("G1", ["b"]));
+        rig.PlayerWears("Legs", Shorts.ItemId);
+        var binding = new GearBinding { Slot = "Legs", ItemId = Shorts.ItemId, Mods = { Mod("M", true, 5, ("G1", ["b"])) } };
+        rig.R.Engine.Recapture(Shorts, binding, wornNow: true);
+
+        rig.Equip("Legs", 0);
+        rig.Settle();
+        Assert.False(rig.M.Enabled);
+        Game.Gear["Legs"] = new Worn(1003, 0, 0);   // the player's own change: the gear put-back leaves it
+        rig.Settle();
+
+        rig.PutBack();
+        Assert.True(rig.M.Enabled);                 // as before the session
+        rig.Ticks();
+        Assert.False(rig.M.Enabled);                // and the release work lets the shorts go
+        Assert.Empty(rig.R.Engine.Ledger);
+        Assert.True(C.Empty);
+    }
+
     // ── binding-edit ────────────────────────────────────────────────────────
 
     [Fact]

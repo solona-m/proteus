@@ -70,6 +70,7 @@ public class HarnessGearBindingsHttpTests : IDisposable
         var explicitEntry = Assert.Single(ledger, e => e.GetProperty("kind").GetString() == "explicit");
         Assert.Contains("G1", explicitEntry.GetProperty("writtenGroups").EnumerateArray().Select(g => g.GetString()));
         Assert.Equal(5, explicitEntry.GetProperty("written").GetProperty("priority").GetInt32());
+        Assert.All(ledger, e => Assert.False(e.GetProperty("turnsOff").GetBoolean()));   // put on: what was before is known
         var implicitEntry = Assert.Single(ledger, e => e.GetProperty("kind").GetString() == "implicit");
         Assert.Equal(0, implicitEntry.GetProperty("writtenGroups").GetArrayLength());
         Assert.False(implicitEntry.GetProperty("written").GetProperty("enabled").GetBoolean());

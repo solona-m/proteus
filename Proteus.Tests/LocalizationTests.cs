@@ -162,6 +162,35 @@ public sealed partial class LocalizationTests
         }
     }
 
+    /// <summary>How each language says "switched off" in the gear-binding strings, and in its README's sentence.</summary>
+    private static (string Strings, string Readme) SwitchedOff(string lang) => lang switch
+    {
+        "en" => ("switch", "taking it off switches them off"),
+        "de" => ("ausgeschaltet", "beim Ausziehen ausgeschaltet"),
+        "es" => ("apaga", "quitártela los apaga"),
+        "fr" => ("désacti", "l'enlever les désactive"),
+        "ja" => ("オフ", "外すとオフになります"),
+        "ko" => ("꺼", "벗으면 꺼집니다"),
+        "ru" => ("выключ", "а когда снимаете — выключаются"),
+        "zh" => ("关闭", "脱下时会关闭它们"),
+        _ => throw new ArgumentOutOfRangeException(nameof(lang), lang, "say how this language puts it"),
+    };
+
+    /// <summary>[AC-gear-auto-off-9] The three texts say taking the piece off switches its mods off, in every language.</summary>
+    [Theory]
+    [MemberData(nameof(AllLocales))]
+    [Trait("Plan", "AC-gear-auto-off-9")]
+    public void GearBinding_removal_texts_say_switched_off(string lang)
+    {
+        var en = Load(Source);
+        var t = Load(lang);
+        foreach (var key in new[] { "Bindings.Gear.Enable.Tip", "Bindings.Gear.Pill.ColoursOnly.Tip", "Bindings.Gear.Popup.Mods" })
+        {
+            Assert.Contains(SwitchedOff(lang).Strings, t[key].Message);
+            if (lang != Source) Assert.NotEqual(en[key].Message, t[key].Message);
+        }
+    }
+
     /// <summary>[EDGE-gear-bindings-50] The exemption holds only keys whose English is placeholders and punctuation.</summary>
     [Fact]
     [Trait("Plan", "EDGE-gear-bindings-50")]
@@ -1647,7 +1676,8 @@ public sealed partial class LocalizationTests
 
     private static readonly string[] PerPartBodyKeys =
     [
-        "Parts.Retarget.PartBody.Same.Fmt", "Parts.Retarget.PartBody.Tip", "Parts.Retarget.PartBody.KeptOnOwn.Fmt",
+        "Parts.Retarget.PartBody.Same.Fmt", "Parts.Retarget.PartBody.Tip", "Parts.Retarget.PartBody.NotYet.Fmt",
+        "Parts.Retarget.PartBody.NeedsSkin.Fmt",
         "Parts.Retarget.PartBody.RueApart.Fmt", "Parts.Retarget.PartBody.SetAside.Fmt", "AutoRefit.RueSplit.Fmt",
         "AutoRefit.RueSplit.Shoes", "AutoRefit.RueSplit.Gloves",
     ];
@@ -1656,6 +1686,8 @@ public sealed partial class LocalizationTests
     [Theory]
     [MemberData(nameof(Translations))]
     [Trait("Plan", "AC-per-part-target-body-7")]
+    [Trait("Plan", "AC-keep-own-body-1")]
+    [Trait("Plan", "EDGE-keep-own-body-12")]
     public void PerPartBody_strings_are_translated_not_copied(string lang)
     {
         var en = Load(Source);
@@ -1665,6 +1697,12 @@ public sealed partial class LocalizationTests
             Assert.True(tr.ContainsKey(key), $"[{lang}] has no {key}");
             Assert.NotEqual(en[key].Message, tr[key].Message);
         }
+        // The kept-on-own notes keep every placeholder; the old "can't be done yet" note is gone everywhere.
+        foreach (var (key, count) in new[] { ("Parts.Retarget.PartBody.NotYet.Fmt", 3), ("Parts.Retarget.PartBody.NeedsSkin.Fmt", 4) })
+            for (int i = 0; i < count; i++)
+                Assert.True(tr[key].Message.Contains("{" + i + "}", StringComparison.Ordinal), $"[{lang}] {key} lost {{{i}}}");
+        Assert.False(tr.ContainsKey("Parts.Retarget.PartBody.KeptOnOwn.Fmt"), $"[{lang}] still has KeptOnOwn.Fmt");
+        Assert.False(en.ContainsKey("Parts.Retarget.PartBody.KeptOnOwn.Fmt"), "[en] still has KeptOnOwn.Fmt");
     }
 
     /// <summary>The Rue split names the button that puts one body on every part, by that language's own label for it.</summary>
@@ -1844,6 +1882,7 @@ public sealed partial class LocalizationTests
     [MemberData(nameof(AllLocales))]
     [Trait("Plan", "AC-gear-bindings-6")]
     [Trait("Plan", "AC-gear-bindings-9")]
+    [Trait("Plan", "AC-gear-auto-off-9")]
     public void Readme_describes_gear_bindings(string lang)
     {
         var dir = new System.IO.DirectoryInfo(AppContext.BaseDirectory);
@@ -1862,6 +1901,7 @@ public sealed partial class LocalizationTests
             Assert.True(section.Contains("**" + t[key].Message + "**", StringComparison.Ordinal), $"[{lang}] Gear bindings section doesn't name **{t[key].Message}**");
         Assert.True(section.Contains(t["Bindings.Gear.DesignWins"].Message.TrimEnd('.', '。'), StringComparison.Ordinal),
                     $"[{lang}] Gear bindings section doesn't say a bound design wins");
+        Assert.Contains(SwitchedOff(lang).Readme, section);   // [AC-gear-auto-off-9]
     }
 
     /// <summary>Every README's Advanced table has an "Overlay on men" row, named as the checkbox is in its language.</summary>

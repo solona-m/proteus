@@ -307,7 +307,7 @@ public static partial class SecondSkinWriter
                     out capSrcPos, out capOutPos, out capPlan, sides,
                     matcapKeep != null && cov != null ? WithCoverageAndCap(cov, cov.Coverage, null, 0, 0) : cov, capTris, build.diag,
                     buildCapGeometry: build.capSrc == null, bridge: bridge, pushSweep: build.pushSweep, spanTris: spanTris,
-                    nailBeds: cov != null ? build.NailBedsOf(src, m) : null);
+                    nailBeds: cov != null ? build.NailBedsOf(src, m) : null, footLift: build.footLift);
                 if (src.UvConv != null) build.uvMoved += vc;
 
                 // The tile shift brings a mesh onto [0,1] only if it sits inside one integer cell. Reported, not
@@ -451,6 +451,25 @@ public static partial class SecondSkinWriter
                 }
             }
 
+            /// <summary>Where each of the SOURCE mesh's vertices is on the body, before the push; a vertex added to the shell since
+            /// has none. Empty with no position element.</summary>
+            private Vec3[] SkinPositions()
+            {
+                foreach (var el in decl)
+                {
+                    if (el.Usage != UsePosition) continue;
+                    var at = new Vec3[U16(mo)];
+                    Span<float> tmp = stackalloc float[4];
+                    for (int i = 0; i < at.Length; i++)
+                    {
+                        ReadTyped(s, src.Vb + (int)vbo[el.Stream] + i * bs[el.Stream] + el.Offset, el.Type, tmp);
+                        at[i] = new Vec3(tmp[0], tmp[1], tmp[2]);
+                    }
+                    return at;
+                }
+                return [];
+            }
+
             private bool FinishTriangles()
             {
                 // The two walks must agree: a desync leaves every index in range and the cap wired to the wrong vertices.
@@ -491,8 +510,8 @@ public static partial class SecondSkinWriter
                         var bodyTris = shapeReplace != null
                             ? ShapedTriangles(src, srcSubIdx, srcSubCount, meshStartIndex, shapeReplace)
                             : MeshTriangles(src, srcSubIdx, srcSubCount);
-                        int shut = CloseHipSockets(keptPerSub, bodyTris, decl, outStreams, outStrides, vc, hipW, ref used,
-                                                   out int shutTris);
+                        int shut = CloseHipSockets(keptPerSub, bodyTris, decl, outStreams, outStrides, vc, SkinPositions(), hipW,
+                                                   ref used, out int shutTris);
                         if (shut > 0)
                         {
                             build.triOut += shutTris;

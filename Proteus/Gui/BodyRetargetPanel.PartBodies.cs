@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
 using Proteus.Localization;
@@ -121,18 +123,87 @@ internal sealed partial class BodyRetargetPanel
     }
 
     /// <summary>
-    /// Why Preview is held when the garment's own part stays on the body it was made for and another part goes onto
-    /// another body (see <see cref="StudioPartBodies.KeptOnOwnBody"/>); null when it is not.
+    /// Whether a garment kept on the body it was made for holds Preview: still being checked (no note: Preview is busy),
+    /// or held under <see cref="Slot"/> with <see cref="Why"/>; neither when it is not held.
     /// </summary>
-    private string? KeptOnOwnWhy(in RetargetContext ctx)
+    private readonly record struct KeptOnOwnHold(bool Checking, string? Slot, string? Why)
     {
-        var chosen = Chosen(ctx);
-        string primary = Primary(ctx);
-        var others = chosen.Where(s => s != primary).ToList();
-        if (!StudioPartBodies.KeptOnOwnBody(SourceDir, bodyDir, others.Select(s => PartTarget(s).Dir)))
-            return null;
-        string moved = others.First(s => !string.Equals(PartTarget(s).Dir, bodyDir, StringComparison.OrdinalIgnoreCase));
-        return string.Format(Strings.Parts.RetargetPartBodyKeptOnOwnFmt, SlotName(Inputs(ctx).GarmentSlot).ToLowerInvariant(),
-                             BodyName(bodyDir), SlotName(moved).ToLowerInvariant());
+        public static readonly KeptOnOwnHold None = new(false, null, null);
+        public static readonly KeptOnOwnHold Pending = new(true, null, null);
+    }
+
+    /// <summary>The skin claims of the parts moved off a garment kept on its own body, worked out off this thread.</summary>
+    private readonly KeptOnOwnClaimCache claimCache = new();
+
+    /// <summary>
+    /// Starts the skin check (<see cref="KeptOnOwnSkin.Claim"/>) of every part moved onto another body while the
+    /// garment stays on the body it was made for: once a key, each "made for" file read off this thread. Only in that
+    /// shape: a garment moved off its own body starts none, and its old checks are dropped. Called before Preview's
+    /// busy is worked out, so a check started this frame already counts; once a frame is enough.
+    /// </summary>
+    private void EnsureSkinClaims(in RetargetContext ctx)
+    {
+        var inputs = Inputs(ctx);
+        if (!string.Equals(SourceDir, bodyDir, StringComparison.OrdinalIgnoreCase) || SourceCatalog is not { } sources
+            || !from.TryGetValue(inputs.Primary, out var leadFrom))
+        {
+            claimCache.Need([]);   // none wanted: every old check dropped
+            return;
+        }
+        string garmentKey = GarmentKey(ctx);
+        byte[] garmentBytes = ctx.GarmentBytes;
+        var wanted = inputs.Shared.Where(p => !string.Equals(PartTarget(p.Slot).Dir, bodyDir, StringComparison.OrdinalIgnoreCase))
+                           .Select(p => (Key: new KeptOnOwnClaimCache.ClaimKey(garmentKey, garmentBytes, bodyDir, leadFrom.Rel, p.From.Rel), p.Slot,
+                                         LeadPath: sources.PathOf(leadFrom), PartPath: sources.PathOf(p.From)))
+                           .ToList();
+        var need = claimCache.Need(wanted.Select(w => w.Key)).ToHashSet();
+        // A failed check holds Preview with the not-yet note; its reason (English, maybe a local path) goes to the log only,
+        // once (exports scrub local paths).
+        foreach (var (failed, error) in claimCache.NewFailures())
+            log.Warning("[Proteus] retarget: skin check of {0} made for {1} and {2} of {3} failed: {4}", ctx.ModelRel,
+                        failed.LeadFromRel, failed.PartFromRel, failed.BodyDir ?? "(no body)", error);
+        if (need.Count == 0) return;
+        string primary = inputs.Primary;
+        foreach (var (key, slot, leadPath, partPath) in wanted.Where(w => need.Contains(w.Key)))
+            claimCache.Start(key, Task.Run(() => KeptOnOwnSkin.Claim(garmentBytes, primary, File.ReadAllBytes(leadPath), slot,
+                                                                     File.ReadAllBytes(partPath))));
+    }
+
+    /// <summary>
+    /// Whether Preview is held because the garment's own part stays on the body it was made for while another part goes
+    /// onto another body, and why (see <see cref="StudioPartBodies.HeldPart"/>).
+    /// </summary>
+    private KeptOnOwnHold KeptOnOwnWhy(in RetargetContext ctx)
+    {
+        // A garment moved off its own body is refitted as it always was: no check, never busy for one, never held here.
+        if (!string.Equals(SourceDir, bodyDir, StringComparison.OrdinalIgnoreCase)) return KeptOnOwnHold.None;
+        EnsureSkinClaims(ctx);
+        var inputs = Inputs(ctx);
+        if (!from.TryGetValue(inputs.Primary, out var leadFrom)) return KeptOnOwnHold.None;
+        string garmentKey = GarmentKey(ctx);
+        byte[] garmentBytes = ctx.GarmentBytes;
+        var parts = new List<(string Slot, string? Dir)>();
+        var claims = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var part in inputs.Shared)
+        {
+            string? dir = PartTarget(part.Slot).Dir;
+            parts.Add((part.Slot, dir));
+            if (string.Equals(dir, bodyDir, StringComparison.OrdinalIgnoreCase)) continue;
+            var answer = claimCache.Answer(new KeptOnOwnClaimCache.ClaimKey(garmentKey, garmentBytes, bodyDir, leadFrom.Rel, part.From.Rel));
+            if (answer == null) return KeptOnOwnHold.Pending;
+            // A failed check holds as not yet measured: its English reason, which may name a local file, goes to the log only.
+            if (answer.Value.Error != null)
+                return new KeptOnOwnHold(false, part.Slot, string.Format(Strings.Parts.RetargetPartBodyNotYetFmt,
+                    SlotName(inputs.GarmentSlot).ToLowerInvariant(), BodyName(bodyDir), SlotName(part.Slot).ToLowerInvariant()));
+            if (answer.Value.Claims) claims.Add(part.Slot);
+        }
+        bool layOnBody = RetargetInputs.EffectiveReplaceSkin(replaceSkin, CrossSexEnd(ctx));
+        if (StudioPartBodies.HeldPart(SourceDir, bodyDir, inputs.GarmentSlot, parts, claims, layOnBody) is not { } held)
+            return KeptOnOwnHold.None;
+        string own = SlotName(inputs.GarmentSlot).ToLowerInvariant(), moved = SlotName(held.Slot).ToLowerInvariant();
+        string why = held.Why == StudioPartBodies.KeptOnOwnReason.NeedsNewSkin
+            ? string.Format(Strings.Parts.RetargetPartBodyNeedsSkinFmt, own, BodyName(bodyDir), moved, Strings.Parts.RetargetReplaceSkin)
+            : string.Format(Strings.Parts.RetargetPartBodyNotYetFmt, own, BodyName(bodyDir), moved);
+        return new KeptOnOwnHold(false, held.Slot, why);
     }
 }

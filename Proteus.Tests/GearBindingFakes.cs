@@ -241,6 +241,11 @@ internal sealed class FakeGearPort : IGearBindingPort
 
     public void Recomposite(string reason) => Recomposites++;
 
+    /// <summary>The causes of the redraws asked for.</summary>
+    public readonly List<string> Redraws = new();
+    public bool ShipsContent(string mod) => Content.Contains(mod);
+    public void RedrawModels(string cause) => Redraws.Add(cause);
+
     public IDisposable SuppressModSettingEvents()
     {
         suppressDepth++;

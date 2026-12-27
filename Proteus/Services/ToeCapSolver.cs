@@ -172,6 +172,56 @@ internal static partial class ToeCapSolver
             => DropNode[NodeOf[a]] && DropNode[NodeOf[b]] && DropNode[NodeOf[c]];
     }
 
+    /// <summary>
+    /// The rings that keep a chain from being stitched (#225). Only a ring as wide as the rim can hand a waiting slot back to
+    /// it, so a full-width ring that still has one cannot follow a narrower ring. Then every narrow ring before the last
+    /// full-width one goes: near a slanted rim a slice can catch one side of the foot only, and its outline comes out too
+    /// small. Empty when the chain is fine as it is; never the rim or the last ring.
+    /// </summary>
+    /// <param name="chain">The rings from the rim (position 0) to the tip, -1 for a slot still waiting at the rim.</param>
+    /// <returns>Positions in <paramref name="chain"/>, ascending.</returns>
+    internal static List<int> RingsToLeaveOut(IReadOnlyList<IReadOnlyList<int>> chain, int rimWidth)
+    {
+        var narrow = new List<int>();
+        int before = 0;          // how many of them come before the last full-width ring
+        bool stuck = false;
+        for (int r = 1; r < chain.Count; r++)
+        {
+            if (chain[r].Count < rimWidth) { narrow.Add(r); continue; }
+            before = narrow.Count;
+            if (stuck || before == 0) continue;
+            foreach (int v in chain[r]) if (v < 0) { stuck = true; break; }
+        }
+        return stuck ? narrow.GetRange(0, before) : [];
+    }
+
+    /// <summary>
+    /// Build the chain, and again without <see cref="RingsToLeaveOut"/> until it can be stitched: the donors a left-out ring
+    /// frees can reach rings that were never built before, and those can be bad too.
+    /// </summary>
+    /// <param name="build">Takes the ring numbers to leave out (null the first time); returns the chain and the ring number at
+    /// each position.</param>
+    /// <returns>False when a round names no new ring, which would never end: the chain cannot be used.</returns>
+    internal static bool BuildStitchableChain(
+        Func<IReadOnlySet<int>?, (IReadOnlyList<IReadOnlyList<int>> Chain, IReadOnlyList<int> RingOf)> build, int rimWidth)
+    {
+        var (chain, ringOf) = build(null);
+        HashSet<int>? skip = null;
+        while (RingsToLeaveOut(chain, rimWidth) is { Count: > 0 } bad)
+        {
+            skip ??= new HashSet<int>();
+            bool added = false;
+            foreach (int at in bad) added |= skip.Add(ringOf[at]);
+            if (!added) return false;
+            (chain, ringOf) = build(skip);
+        }
+        return true;
+    }
+
+    /// <summary>The slot of a ring of <paramref name="inner"/> that slot <paramref name="i"/> of a ring of <paramref name="outer"/>
+    /// is stitched to: both are laid out in the same angular order from the same phase.</summary>
+    internal static int PairedSlot(int i, int outer, int inner) => (int)MathF.Round((float)i * inner / outer) % inner;
+
     internal static ToeCapPlan? ToeCapSolve(
         Vec3[] pos, Vec3[] nrm, (float U, float V)[] uv, ushort[] tris,
         byte[] mask, int mw, int mh, float strength, Action<string>? capLogSink = null,

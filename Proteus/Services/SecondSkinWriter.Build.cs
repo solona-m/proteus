@@ -350,9 +350,9 @@ public static partial class SecondSkinWriter
         SecondSkinLayer? cap = null, ushort[]? capTris = null, Action<string>? capLog = null,
         bool buildCapGeometry = true,
         Func<Vec3[], Vec3[], ushort[], (float U, float V)[], BustBridgePlan?>? bridge = null,
-        PushSweep? pushSweep = null, ushort[]? spanTris = null, NailBedPlan? nailBeds = null)
+        PushSweep? pushSweep = null, ushort[]? spanTris = null, NailBedPlan? nailBeds = null, float footLift = 0f)
     {
-        return new VerbatimCopy(s, vb, srcDeclOff, vc, decl, vbo, bs, push, uvConv, sides, cap, capTris, capLog, buildCapGeometry, bridge, pushSweep, spanTris, nailBeds).Run(out outStreams, out outStrides, out declBlock, out uvs, out uvsPreConv, out capSrcPos, out capOutPos, out capPlan);
+        return new VerbatimCopy(s, vb, srcDeclOff, vc, decl, vbo, bs, push, uvConv, sides, cap, capTris, capLog, buildCapGeometry, bridge, pushSweep, spanTris, nailBeds, footLift).Run(out outStreams, out outStrides, out declBlock, out uvs, out uvsPreConv, out capSrcPos, out capOutPos, out capPlan);
     }
 
     /// <summary>Texels the toe-cap map is pulled in by before it cuts. Zero: the weld closes the join instead.</summary>

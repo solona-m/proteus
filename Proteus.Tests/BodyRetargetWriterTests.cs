@@ -470,6 +470,39 @@ public partial class BodyRetargetWriterTests : IDisposable
     }
 
     [Fact]
+    [Trait("Plan", "EDGE-issue-sweep-e-2")]
+    public void FirstWrite_Reported_ModelOrMaterial_EvenIfManifestFails()
+    {
+        // [EDGE-issue-sweep-e-2] Told once, at the first file: a material goes before its model.
+        int told = 0;
+        bool materialThere = false, modelThere = false;
+        string Dir() => Path.Combine(root, BodyRetargetWriter.Subfolder);
+        void Told()
+        {
+            told++;
+            var files = Directory.Exists(Dir()) ? Directory.GetFiles(Dir(), "*", SearchOption.AllDirectories) : [];
+            materialThere = files.Any(f => f.EndsWith(".mtrl", StringComparison.OrdinalIgnoreCase));
+            modelThere = files.Any(f => f.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase));
+        }
+        Assert.True(BodyRetargetWriter.Save(root, Group, GamePath, "Muse+", "SFW M", [WithBoxers("Muse SFW", [4, 2])],
+                                            onFirstWrite: Told).Ok);
+        Assert.Equal((1, true, false), (told, materialThere, modelThere));
+
+        // meta.json can be read but not replaced: the save fails, with the model already on disk.
+        told = 0;
+        using (new FileStream(Path.Combine(root, PenumbraModMeta.MetaFile), FileMode.Open, FileAccess.Read, FileShare.Read))
+            Assert.False(BodyRetargetWriter.Save(root, Group, GamePath, "Rue", "M",
+                                                 [new BodyRetargetWriter.Refit("Rue L", [9], "L")], onFirstWrite: Told).Ok);
+        Assert.Equal((1, true), (told, modelThere));
+
+        // Refused before anything is written: never told.
+        told = 0;
+        Assert.False(BodyRetargetWriter.Save(root + "-gone", Group, GamePath, "Rue", "M",
+                                             [new BodyRetargetWriter.Refit("Rue L", [9], "L")], onFirstWrite: Told).Ok);
+        Assert.Equal(0, told);
+    }
+
+    [Fact]
     [Trait("Plan", "EDGE-skinless-target-25")]
     public void The_material_goes_in_every_variant_folder_the_mod_dresses()
     {

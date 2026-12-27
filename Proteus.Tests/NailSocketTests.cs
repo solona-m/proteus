@@ -103,6 +103,7 @@ public class NailSocketTests(ITestOutputHelper o)
     [Fact]
     [Trait("Plan", "AC-nail-socket-hole-3")]
     [Trait("Plan", "EDGE-nail-socket-hole-1")]
+    [Trait("Plan", "EDGE-shell-distance-gap-8")]
     public void Closed_finger_nail_still_collapses()
     {
         var hand = SyntheticFinger.Build(V.Closed, weights: true);
@@ -769,7 +770,10 @@ public class NailSocketTests(ITestOutputHelper o)
                                            new[] { Full() }, null, out _);
         var (overMembrane, overFinger) = g.ShellOffsets(shell);
         o.WriteLine($"shell offset over the membrane {overMembrane * 1000:F3}mm, over the finger {overFinger * 1000:F3}mm");
-        Assert.True(MathF.Abs(overMembrane - overFinger) < 0.00001f);
+        // The membrane gets the shell's own offset and no lift on top. Over the finger the nearest point of a curved shell
+        // is a little nearer than the offset, in proportion to it.
+        Assert.InRange(overMembrane, SecondSkinWriter.BaseOffset - 0.00001f, SecondSkinWriter.BaseOffset + 0.00001f);
+        Assert.True(MathF.Abs(overMembrane - overFinger) < SecondSkinWriter.BaseOffset * 0.1f);
     }
 
     /// <summary>Rue+'s nail mesh goes with the spanned sockets.</summary>

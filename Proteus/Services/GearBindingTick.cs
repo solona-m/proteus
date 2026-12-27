@@ -14,6 +14,10 @@ public interface IGearTickHost
 
     bool PlayerPresent { get; }
 
+    /// <summary>The character has a draw object. Glamourer's automation has dressed it by then; before, the game's own gear
+    /// could be read as worn, and the automation would look like a bound piece coming off.</summary>
+    bool PlayerDrawn { get; }
+
     /// <summary>The design boot restore is still to resolve: the first baseline waits for it (D7).</summary>
     bool BootRestoreArmed { get; }
 
@@ -91,11 +95,14 @@ public sealed class GearBindingTick
         System.Threading.Interlocked.Exchange(ref dueAt, now + SettleMs);
     }
 
-    // What the absorb latch's settle is reported as: a design's takeover, a put-back's release, or the toggle coming on.
+    // What the absorb latch's settle is reported as: a design's takeover or a put-back's release.
     private string absorbOutcome = "baseline";
 
     // The first baseline gave up on Penumbra: no self-trigger until a real event (EDGE-16: one log line, not one per 10 s).
     private volatile bool gaveUpWaiting;
+
+    // The first baseline has waited for the character to be drawn: a full settle runs once it is.
+    private bool awaitingDraw;
 
     private void ArmAbsorb(string outcome)
     {
@@ -208,8 +215,8 @@ public sealed class GearBindingTick
             }
             else
             {
-                if (Mode == GearTickMode.FirstBaseline) Mode = GearTickMode.Running;
-                ArmAbsorb("baseline");
+                // As at load: the bound pieces worn now show their colours, and their mods go off with them.
+                if (Mode == GearTickMode.Running) Mode = GearTickMode.FirstBaseline;
                 Trigger(now);
             }
         }
@@ -227,8 +234,16 @@ public sealed class GearBindingTick
             return;
         }
 
-        // 4. Boot restore or no player.
+        // 4. Boot restore, no player, or (for the first baseline) one not drawn yet.
+        bool undrawn = Mode == GearTickMode.FirstBaseline && !host.PlayerDrawn;
+        if (undrawn) awaitingDraw = true;
         if (host.BootRestoreArmed || !host.PlayerPresent) return;
+        if (undrawn) return;
+        if (awaitingDraw)
+        {
+            awaitingDraw = false;
+            Trigger(now);
+        }
         if (Mode == GearTickMode.FirstBaseline && DueAt == 0 && !gaveUpWaiting) Trigger(now);
 
         // 5. Due, and not inside Glamourer automation's pairing window.
@@ -309,7 +324,7 @@ public sealed class GearBindingTick
             return;
         }
 
-        // 11. First baseline: colours only for the bound pieces worn now.
+        // 11. First baseline: colours only for the bound pieces worn now, and their mods go off with them.
         if (Mode == GearTickMode.FirstBaseline)
         {
             var wornBound = worn.Where(kv => kv.Value != 0)
@@ -317,13 +332,14 @@ public sealed class GearBindingTick
             if (!host.DesignActive && wornBound.Count > 0)
             {
                 if (!PenumbraReadable(now)) return;
-                var keys = engine.Republish(wornBound);
+                if (engine.Republish(wornBound) is not { } keys) { RetryPenumbra(now); return; }
                 if (keys.Count > 0)
-                    log.Information("[Proteus] gear-binding: {0} worn at load; their colours are shown, but taking them off won't put their mods back until Apply",
+                    log.Information("[Proteus] gear-binding: {0} already worn; their colours are shown, and taking them off switches their mods off",
                         string.Join(", ", keys.Select(engine.Describe)));
                 engine.Note(keys.Count > 0 ? "republished" : "baseline", keys.Select(k => k.Slot));
             }
             else engine.Note("baseline");
+            penumbraTries = 0;
             baseline = worn;
             Mode = GearTickMode.Running;
             System.Threading.Interlocked.Exchange(ref dueAt, 0);

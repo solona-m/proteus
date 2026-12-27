@@ -82,6 +82,9 @@ internal static class GlassesRecord
         return bonusId & 0x0000_FFFF_FFFF_FFFFUL;
     }
 
+    /// <summary>A worn row for the log: a custom item has no number to give.</summary>
+    internal static string Describe(ulong row) => row == CustomGlassesRow ? "a custom glasses item" : $"item #{row}";
+
     // ── Taking over a carrier we have no record of ───────────────────────────────────────────────────
 
     internal enum Adoption

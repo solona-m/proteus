@@ -9,7 +9,9 @@ namespace Proteus.Services;
 /// plain sealed class on purpose: the pending map removes a holder by reference
 /// (<c>TryRemove(KeyValuePair)</c>), so a newer holder with equal contents is never taken for this one.
 /// </summary>
-internal sealed class RecheckDebt
+/// <param name="changedAt">When the change that scheduled it happened; a later one that joins moves it
+/// (<see cref="Touch"/>, <see cref="TryMerge"/>), so each gets the whole wait.</param>
+internal sealed class RecheckDebt(long changedAt = 0)
 {
     /// <param name="Tick">When the newest change behind the debt happened (<see cref="System.Environment.TickCount64"/>).</param>
     /// <param name="OwedWhileHeld">From an auto refit batch's own write: owed to the batch's end.</param>
@@ -19,6 +21,7 @@ internal sealed class RecheckDebt
     private readonly Lock gate = new();
     private Debt? debt;
     private bool closed;
+    private long lastChange = changedAt;
 
     /// <summary>Adds a change's debt: the newest tick, owed while held if any was, ambient only if all were. False once
     /// closed — the re-check is finishing, and the caller schedules its own.</summary>
@@ -27,9 +30,33 @@ internal sealed class RecheckDebt
         lock (gate)
         {
             if (closed) return false;
+            lastChange = System.Math.Max(lastChange, tick);
             debt = debt is { } d
                 ? new Debt(System.Math.Max(d.Tick, tick), d.OwedWhileHeld || owedWhileHeld, d.Ambient && ambient)
                 : new Debt(tick, owedWhileHeld, ambient);
+            return true;
+        }
+    }
+
+    /// <summary>A change that owes nothing joins: the wait starts over for it. False once closed, as <see cref="TryMerge"/>.</summary>
+    internal bool Touch(long tick)
+    {
+        lock (gate)
+        {
+            if (closed) return false;
+            lastChange = System.Math.Max(lastChange, tick);
+            return true;
+        }
+    }
+
+    /// <summary>Ends the wait when <paramref name="due"/> says so of the newest change. In one step: a change either joins
+    /// before the verdict's reads or is refused, never accepted and left unjudged.</summary>
+    internal bool TrySeal(System.Func<long, bool> due)
+    {
+        lock (gate)
+        {
+            if (!due(lastChange)) return false;
+            closed = true;
             return true;
         }
     }

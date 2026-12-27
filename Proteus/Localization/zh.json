@@ -340,7 +340,7 @@
     "description": ""
   },
   "Bindings.Gear.Enable.Tip": {
-    "message": "穿上已绑定的装备时，会按你保存时的状态应用它的 Proteus 模组；脱下后恢复原样。绑定对你的所有角色通用。",
+    "message": "穿上已绑定的装备时，会按你保存时的状态应用它的 Proteus 模组；脱下后会关闭这些模组，穿上之前就已开启的模组则恢复原样。绑定对你的所有角色通用。",
     "description": ""
   },
   "Bindings.Gear.DesignWins": {
@@ -376,7 +376,7 @@
     "description": ""
   },
   "Bindings.Gear.Pill.ColoursOnly.Tip": {
-    "message": "仅颜色：穿着期间 Proteus 被重新加载或你登录了游戏，因此脱下它不会恢复其模组。点击“应用”即可重新恢复这一功能。",
+    "message": "仅颜色：Proteus 加载、你登录游戏或开启装备绑定时已经穿着它，因此没有应用其模组保存的设置。点击“应用”即可应用。脱下它会关闭其模组。",
     "description": ""
   },
   "Bindings.Gear.OthersOff": {
@@ -416,7 +416,7 @@
     "description": ""
   },
   "Bindings.Gear.Popup.Mods": {
-    "message": "随之应用的 Proteus 模组（按当前状态记录）：",
+    "message": "随之应用的 Proteus 模组（按当前状态记录；脱下装备后会关闭）：",
     "description": ""
   },
   "Bindings.Gear.Popup.On": {
@@ -3191,9 +3191,17 @@
     "message": "{0}：{1}",
     "description": ""
   },
+  "Parts.Brush.ApplySizes.Replaced": {
+    "message": "自上次应用画笔后已被其他操作更改，因此未作改动。请重新打开此模型，然后再应用。",
+    "description": ""
+  },
   "Parts.Brush.Saved": {
     "message": "\u5df2\u4fdd\u5b58\u3002",
     "description": "Status line after the Studio brush saves its change into the mod."
+  },
+  "Parts.Brush.EditDropped": {
+    "message": "画笔更改等待保存时，此模型已被替换，因此该更改已被放弃。工作室现在显示新模型。",
+    "description": ""
   },
   "Parts.Brush.Spares.Fmt": {
     "message": "有 {0} 个属于这个模型身材滑块的顶点无法随之移动，因此开启该滑块时，部分位置的穿模可能会重现。",
@@ -3299,6 +3307,10 @@
     "message": "写入失败：{0}",
     "description": ""
   },
+  "MeshVolume.Apply.RecordUnreadable.Fmt": {
+    "message": "未保存：无法读取此模组中的画笔记录（Proteus/{0}）。请关闭正在使用该模组文件的程序。",
+    "description": ""
+  },
   "MeshVolume.Revert.Nothing": {
     "message": "笔刷没有修改过这个模组的任何内容。",
     "description": ""
@@ -3361,6 +3373,14 @@
   },
   "Parts.Write.AuthorOptionName.Fmt": {
     "message": "该模组自带的「{0}」分组中已经有名为「{1}」的选项。请为新开关取一个不同的名称。",
+    "description": ""
+  },
+  "Parts.Write.KeptNameTaken.Fmt": {
+    "message": "“{0}”组中已有名为“{1}”的选项，Proteus 无法将其与自己的同名开关区分开。请在 Penumbra 中重命名该选项，然后重试。",
+    "description": ""
+  },
+  "Parts.Write.DuplicateGroup.Fmt": {
+    "message": "此模组有多个名为“{0}”的选项组，Proteus 无法判断应写入哪一个。请在 Penumbra 中重命名其中一个，然后重试。",
     "description": ""
   },
   "Parts.Write.DuplicateName.Fmt": {
@@ -4531,8 +4551,12 @@
     "message": "这个部位要转换到的体型模组。长裙的腿部可以转换到与胸部不同的体型。",
     "description": ""
   },
-  "Parts.Retarget.PartBody.KeptOnOwn.Fmt": {
-    "message": "暂时还做不到：{0}留在{1}（这件衣服原适配的体型）上，而{2}要转换到另一个体型。转换无法只把部分部位移出衣服原适配的体型，那个部位的皮肤会丢失或折叠。把{0}也转换到另一个体型模组就可以了。",
+  "Parts.Retarget.PartBody.NotYet.Fmt": {
+    "message": "此装备暂不支持：{0}保留在{1}（制作它的体型）上，而{2}换到另一个体型上。Proteus 目前还无法为此装备这样做，因此预览已暂停。可以尝试把{0}也转换到另一个体型模组。",
+    "description": ""
+  },
+  "Parts.Retarget.PartBody.NeedsSkin.Fmt": {
+    "message": "勾选“{3}”才能转换：{0}保留在{1}（此装备的制作体型）上，而{2}换到另一个体型上，这只能使用新体型的皮肤完成。",
     "description": ""
   },
   "Parts.Retarget.PartBody.RueApart.Fmt": {
@@ -5139,6 +5163,10 @@
     "message": "保存位置会改变{0}模型，正在重新生成。请重新转换并预览，然后再保存。",
     "description": "A save refused: where it goes changes what the picked race's model is made with. {0} is the race picked."
   },
+  "Parts.Retarget.ModelReplaced": {
+    "message": "此模型在磁盘上已被更改，正在重新打开。请重新转换并预览，然后再保存。",
+    "description": ""
+  },
   "Parts.Retarget.BodyFallback": {
     "message": "体型",
     "description": "Body size: starts the name of a saved Penumbra option when the target body mod's own name is unknown."
@@ -5298,6 +5326,18 @@
   "Parts.Retarget.Save.Failed.Fmt": {
     "message": "无法保存：{0}",
     "description": "Body size status line. {0} is the error message."
+  },
+  "Parts.Retarget.Save.BrushBlocked.Fmt": {
+    "message": "“{0}”已被画笔和{1}更改。请先撤销{1}，然后重新制作。",
+    "description": ""
+  },
+  "Parts.Retarget.Save.BrushRecordUnreadable.Fmt": {
+    "message": "“{0}”未重新制作：无法读取此模组中的画笔记录（Proteus/{1}）。请关闭正在使用该模组文件的程序，然后重试。",
+    "description": ""
+  },
+  "Parts.Retarget.Save.BrushNotRetired.Fmt": {
+    "message": "“{0}”已重新制作，但无法移走画笔保留的旧模型备份。在此模组中撤销画笔更改会恢复旧模型。",
+    "description": ""
   },
   "Parts.Retarget.Save.NoMaterialSet.Fmt": {
     "message": "{0} 绘制了新身体的内衣，其材质只能保存在装备或饰品模型旁边。",
@@ -5777,6 +5817,10 @@
   },
   "SizeSet.NothingAdded.SeeLog": {
     "message": "没有添加任何尺码。每个尺码的原因见 Dalamud 日志（/xllog）。",
+    "description": ""
+  },
+  "SizeSet.NotReloaded": {
+    "message": "模组已更改，但其 meta.json 正被其他程序使用，因此没有让 Penumbra 重新加载该模组。请关闭该程序，然后在 Penumbra 中重新加载该模组。",
     "description": ""
   },
   "SizeSet.MadeOn": {
@@ -7141,6 +7185,10 @@
   },
   "Matcap.Refused.RowGameGear": {
     "message": "单个颜色行的 matcap 适用于模组自带的装备，不适用于游戏本身的装备。",
+    "description": ""
+  },
+  "Matcap.Refused.ModelReplaced": {
+    "message": "此模型在磁盘上已被更改，正在重新打开。请重新勾选部件，然后再应用。",
     "description": ""
   },
   "Matcap.Row.GameFile": {

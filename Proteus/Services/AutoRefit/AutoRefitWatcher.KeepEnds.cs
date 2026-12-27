@@ -206,11 +206,13 @@ public sealed partial class AutoRefitWatcher
                               new BodyRetargetWriter.Provenance(source.Dir, source.Option.Rel, targets,
                                                                 AutoRefitTargets.BodiesOf(targetsOn, savedFor.Dir),
                                                                 GarmentRel: r.ModRoot != null ? r.Worn.Rel : null))
-            is not { } savedRoot)
+            is not { } saved)
             return;
         log.Information("[Proteus] auto refit: {0} {1} onto {2} in {3:F1}s", item, slot, option,
                         j.Clock.Elapsed.TotalSeconds);
-        Say(output.Done(SavedIn(g, savedRoot, savedFor)));
+        string done = output.Done(SavedIn(g, saved.Root, savedFor));
+        if (saved.Warning != null) done += " " + saved.Warning;
+        Say(done);
         Finished(item, savedFor.Name);
     }
 

@@ -27,6 +27,8 @@ public static partial class SecondSkinWriter
         private ushort[]? spanTris;
         // A hand's nail beds and the fingertip UV under each — see NailBeds.
         private readonly NailBedPlan? nailBeds;
+        // What the layer gains over the foot on top of its push — see FootLiftOf.
+        private readonly float footLift;
         private int uvUnmapped;
         private VElem? pos;
         private VElem? norm;
@@ -38,8 +40,9 @@ public static partial class SecondSkinWriter
         private Vec3[]? basePos;
         private Vec3[]? baseNrm;
 
-        public VerbatimCopy(byte[] s, int vb, int srcDeclOff, ushort vc, VElem[] decl, uint[] vbo, byte[] bs, float push, UVRemapService.UvConversion? uvConv, sbyte[]? sides, SecondSkinLayer? cap, ushort[]? capTris, Action<string>? capLog, bool buildCapGeometry, Func<Vec3[], Vec3[], ushort[], (float U, float V)[], BustBridgePlan?>? bridge, PushSweep? pushSweep, ushort[]? spanTris, NailBedPlan? nailBeds = null)
+        public VerbatimCopy(byte[] s, int vb, int srcDeclOff, ushort vc, VElem[] decl, uint[] vbo, byte[] bs, float push, UVRemapService.UvConversion? uvConv, sbyte[]? sides, SecondSkinLayer? cap, ushort[]? capTris, Action<string>? capLog, bool buildCapGeometry, Func<Vec3[], Vec3[], ushort[], (float U, float V)[], BustBridgePlan?>? bridge, PushSweep? pushSweep, ushort[]? spanTris, NailBedPlan? nailBeds = null, float footLift = 0f)
         {
+            this.footLift = footLift;
             this.nailBeds = nailBeds;
             this.s = s;
             this.vb = vb;
@@ -303,11 +306,12 @@ public static partial class SecondSkinWriter
 
                     // Banded by the vertex's height BEFORE the cap or bridge moved it, so a displacement cannot
                     // carry a vertex across a band edge and step the surface somewhere the ladder did not put one.
-                    // The sweep REPLACES the shipped foot band rather than compounding with it: it is a measuring
-                    // instrument, and the millimetres it announces have to be the millimetres it applied.
-                    float pushHere = push * (pushSweep is null ? FootPushAt(basePos[i].Y) : pushSweep.Take(basePos[i].Y));
+                    // The same rule as ShellBuild.HeightAt, but counting the vertex toward the sweep's tally.
+                    float pushHere = pushSweep is not null ? push * pushSweep.Take(basePos[i].Y)
+                                   : push == 0f ? 0f
+                                   : push + footLift * FootTaperAt(basePos[i].Y);
                     // Clearance given back where the bridge moved the surface — see BridgedClearance. ADDED, not a floor,
-                    // so stacked layers stay LayerSeparation apart.
+                    // so stacked layers stay as far apart as their pushes put them.
                     if (bridgeExtra is not null)
                         pushHere += bridgeExtra[i];
                     // Clear of a nail mesh standing on the bed — see NailBedPlan.Lift.

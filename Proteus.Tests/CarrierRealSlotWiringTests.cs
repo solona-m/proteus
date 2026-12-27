@@ -31,6 +31,17 @@ public class CarrierRealSlotWiringTests
     }
 
     [Fact]
+    [Trait("Plan", "AC-issue-sweep-e-9")]
+    public void AccessoryGateUsesTheLiveGlovesAndTheDrawnPieces()
+    {
+        var phase = Source("Services/CompositorService.ShellPhase.cs");
+        var gate = Method(phase, "private HashSet<string> AccessoriesHiddenByGear(");
+        Before(gate, "EqpVisibility.GloveSet(slotVariants, equippedModels.GetValueOrDefault(\"glv\"))", "EqpVisibility.HiddenAccessories(");
+        Assert.Contains("EqpVisibility.DrawnAccessories(equippedAccessories, slotVariants)", gate);
+        Assert.DoesNotContain("SetOf(\"glv\")", phase);
+    }
+
+    [Fact]
     [Trait("Plan", "AC-carrier-real-slot-3")]
     public void OutcomeIsReadOnceAtTheGateAndFingerprinted()
     {

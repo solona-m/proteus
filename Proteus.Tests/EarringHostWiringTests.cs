@@ -59,7 +59,7 @@ public class EarringHostWiringTests
     public void CarrierClaimedByUsesClaimProbeCodesPerSlot()
     {
         var src = Chooser;
-        Assert.Contains("ShellHostPolicy.ClaimProbeCodes(slot, cutCode, equipCode, wearerCode)", src);
+        Assert.Contains("ShellHostPolicy.ClaimProbeCodes(cutCode, equipCode, wearerCode)", src);
         Assert.DoesNotContain("carrierCodes", src);
     }
 

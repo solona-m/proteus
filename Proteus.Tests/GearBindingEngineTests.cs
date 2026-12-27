@@ -741,7 +741,8 @@ public class GearBindingEngineTests
         c.On(Shorts);
         c.Port.Own["M"].Priority = 40;
         c.Engine.SettleRelease(Worn(), false);
-        Assert.Contains(c.Engine.LastDecision!.Steps, s => s.Step == "left-changed");
+        Assert.Contains(c.Engine.LastDecision!.Steps, s => s.Step == "switched-off");
+        Assert.Equal((false, 40), (c.M().Enabled, c.M().Priority));
 
         var n = ShortsOnM(out _);
         n.On(Shorts);

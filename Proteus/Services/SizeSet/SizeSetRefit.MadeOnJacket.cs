@@ -132,14 +132,14 @@ internal static partial class SizeSetRefit
 
     /// <summary>
     /// The hips a glove-slot jacket's hem rides onto beside its chest: the legs its placed size is worn with, onto the
-    /// legs the target size is — the table's across body mods, the source's own family's within one. Null when either
-    /// is unknown (Neolithe XS keeps the Small hips): the hips are left as they are, and the size is still made.
+    /// legs the target size is worn with (<see cref="HemRel"/>; a jacket has no legs following it). Null when either is
+    /// unknown: the hips are left as they are, and the size is still made.
     /// </summary>
     internal static (string SourceLegsRel, string TargetLegsRel)? JacketHips(TrustedSize? own, SupportedBodies.Size? size,
                                                                              bool across)
     {
         if (own?.Legs is not { } legs || size == null) return null;
-        string? target = across ? size.LegsRel : SupportedBodies.FamilyLegs(legs.Rel, size.Name);
+        string? target = HemRel(across, size, legs.Rel, legsFollow: false);
         return target == null ? null : (legs.Rel, target);
     }
 

@@ -96,11 +96,12 @@ public static partial class SecondSkinWriter
     }
 
     /// <summary>
-    /// Most extra push a vertex the bust or cleft bridge moved can get: 0.95 mm. The bridge lifts along one
+    /// Most extra push a vertex the bust or cleft bridge moved can get: what takes the first layer to
+    /// 1 mm, 0.6 mm. The bridge lifts along one
     /// axis, and where the skin is square to it the lift slides a vertex across the surface rather than off
     /// it. Scaled by the vertex's own movement, so the extra clearance dies to zero at the region's edge.
     /// </summary>
-    private const float BridgedSkinClearance = 0.00095f;
+    internal const float BridgedSkinClearance = 1e-3f - BaseOffset;
 
     /// <summary>
     /// Rings past a moved vertex its extra clearance reaches, each at <see cref="BridgedSpreadDecay"/> of

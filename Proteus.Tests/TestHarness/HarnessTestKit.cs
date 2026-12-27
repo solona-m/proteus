@@ -149,8 +149,9 @@ internal sealed partial class FakeGame : IHarnessGame
 
     /// <summary>The run's body (SizeSetLaunch's run seam): by default writes a size into the mod and returns 1.</summary>
     public Func<SizeSetRefit.Request, SizeSetRefit.RunLog, CancellationToken, int> RunBody { get; set; }
-        = (request, _, _) =>
+        = (request, runLog, _) =>
         {
+            runLog.Touch();
             File.WriteAllText(Path.Combine(request.ModRoot, "refit_" + Guid.NewGuid().ToString("N")[..6] + ".mdl"), "made");
             return 1;
         };
@@ -429,11 +430,11 @@ internal sealed partial class FakeGame : IHarnessGame
     }
 
     public Task<SizeSetLaunch.Outcome> RunSizeSet(SizeSetLaunch.Prepared prepared, Action<string> progress, Action afterChange,
-                                                  Action<Action> postToFramework, CancellationToken ct)
+                                                  Action<string> notReloaded, Action<Action> postToFramework, CancellationToken ct)
     {
         Order.Enqueue("RunSizeSet@" + Where());
         return SizeSetLaunch.Start(prepared, new BodyModIndex(), null, Substitute.For<IPluginLog>(), progress, afterChange,
-                                   postToFramework, ct, RunBody);
+                                   notReloaded, postToFramework, ct, RunBody);
     }
 
     public AfterChangeResult AfterModChange(string modDir)

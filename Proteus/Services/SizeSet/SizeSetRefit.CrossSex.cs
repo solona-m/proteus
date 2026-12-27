@@ -825,7 +825,7 @@ internal static partial class SizeSetRefit
         var mens = new MensSources(request, inputs, piece, sources, redirects, log, Note);
 
         BodySizeMatch.NeedNear(sources.Choices.Count + 2 * mensKeys.Count);
-        using var group = new SizeGroup(root, piece, groupName, save);
+        using var group = new SizeGroup(request, runLog, piece, groupName, save);
         int saved = 0;
         for (int k = 0; k < mensKeys.Count; k++)
         {

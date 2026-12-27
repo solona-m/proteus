@@ -184,7 +184,7 @@ public class IdleDiskIoWiringTests
                              .Sum(f => Count(File.ReadAllText(f), "HarnessNoteRefit(") );
         // The declaration plus the one call.
         Assert.Equal(2, calls);
-        var save = Method(Source("Services/AutoRefit/AutoRefitWatcher.cs"), "private async Task<string?> SaveAndWear(");
+        var save = Method(Source("Services/AutoRefit/AutoRefitWatcher.cs"), "private async Task<(string Root, string? Warning)?> SaveAndWear(");
         int saved = save.IndexOf("BodyRetargetWriter.Save(", System.StringComparison.Ordinal);
         int noted = save.IndexOf("HarnessNoteRefit(targetMod.Dir);", System.StringComparison.Ordinal);
         Assert.True(saved >= 0 && noted > saved, "the refit is noted after its save succeeds");

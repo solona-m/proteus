@@ -178,12 +178,12 @@ public sealed partial class SecondSkinService
             }
 
             // Whichever mod already provides an invisible carrier's model, if one does: those pieces have no model of their own,
-            // so an answer means someone put geometry there on purpose. Probed per slot (ShellHostPolicy.ClaimProbeCodes): the
-            // earring also under the wearer's fall-through codes. A PLAIN resolve: ResolveUpstream would memoise carrier paths
-            // and warn on our own files.
+            // so an answer means someone put geometry there on purpose. Probed under the wearer's fall-through codes too
+            // (ShellHostPolicy.ClaimProbeCodes). A PLAIN resolve: ResolveUpstream would memoise carrier paths and warn on our
+            // own files.
             string? CarrierClaimedBy(string slot, int setId)
             {
-                foreach (var code in ShellHostPolicy.ClaimProbeCodes(slot, cutCode, equipCode, wearerCode))
+                foreach (var code in ShellHostPolicy.ClaimProbeCodes(cutCode, equipCode, wearerCode))
                 {
                     var gamePath = $"chara/accessory/a{setId:D4}/model/c{code}a{setId:D4}_{slot}.mdl";
                     var disk = service.penumbra.ResolvePlayer(gamePath);

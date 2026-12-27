@@ -67,7 +67,7 @@ internal sealed class GearBindingsSection
         bool on = config.GearBindingEnabled;
         if (ImGui.Checkbox(s.Enable, ref on))
         {
-            // The settle sees the edge on its next tick: off forgets with no write, on only records what is worn (D8).
+            // The settle sees the edge on its next tick: off forgets with no write, on takes what is worn as at load (D8).
             config.GearBindingEnabled = on;
             config.Save();
         }
@@ -191,17 +191,11 @@ internal sealed class GearBindingsSection
 
     private void PreTick()
     {
-        _ticked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        _ticked = GearBindingsView.StartTicks(null);
         if (_popup is not { Note: null } m || m.Pieces.Count == 0) return;
-        var piece = m.Pieces[Math.Clamp(_pieceIndex, 0, m.Pieces.Count - 1)];
-        // An existing binding starts from what it brings; a new one from the mods on now (D9).
-        if (gear.Find(piece.Key) is { } had)
-        {
-            foreach (var mod in had.Mods) _ticked.Add(mod.ModDirectory);
-            _switchOffOthers = had.SwitchOffOthers;
-        }
-        else
-            foreach (var x in GearBindingsView.PopupMods(m, piece).Where(x => x.PreTicked)) _ticked.Add(x.Mod.ModDirectory);
+        var had = gear.Find(m.Pieces[Math.Clamp(_pieceIndex, 0, m.Pieces.Count - 1)].Key);
+        _ticked = GearBindingsView.StartTicks(had);
+        if (had != null) _switchOffOthers = had.SwitchOffOthers;
     }
 
     private void DrawPopup(GearBindingsStrings s, CommonStrings c)

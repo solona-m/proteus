@@ -301,7 +301,8 @@ public class GearBindingLedgerTests
     [Trait("Plan", "EDGE-gear-bindings-60")]
     [Trait("Plan", "EDGE-gear-bindings-3")]
     [Trait("Plan", "AC-gear-bindings-5")]
-    public void Player_change_with_three_worn_one_left_changed_every_order()
+    [Trait("Plan", "AC-gear-auto-off-5")]
+    public void Player_change_with_three_worn_is_kept_until_the_last_leaves_every_order()
     {
         foreach (var order in Orders())
         {
@@ -309,7 +310,8 @@ public class GearBindingLedgerTests
             r.On(Shorts); r.On(Boots); r.On(Gloves);
             r.PlayerSets("M", s => s.Priority = 42);
             foreach (var k in order) r.Off(k);
-            Assert.Single(r.AllSteps, s => s.Step == "left-changed");
+            Assert.Single(r.AllSteps, s => s.Step == "switched-off");
+            Assert.False(r.M().Enabled);
             Assert.Equal(42, r.M().Priority);
             Assert.Empty(r.Engine.Ledger);
         }

@@ -296,11 +296,12 @@ internal sealed class GameHarnessAdapter : IHarnessGame, IDisposable
     public SizeSetLaunch.Prepared PrepareSizeSet(string modRoot, IReadOnlyList<string> keys, RefitOptions options, ModList mods)
         => SizeSetLaunch.Prepare(mods.Mods, mods.ModsRoot, penumbra.ResolvePlayerPaths, modRoot, keys, options.Yas,
                                  options.Remake, options.Ends, options.Piercings, options.KeepHiddenSkin, null,
+                                 SizeSetLaunch.RetiredBrushFolder(Plugin.PluginInterface.ConfigDirectory.FullName, modRoot),
                                  readGameFile, log, pubes: options.Pubes);
 
     public Task<SizeSetLaunch.Outcome> RunSizeSet(SizeSetLaunch.Prepared prepared, Action<string> progress, Action afterChange,
-                                                  Action<Action> postToFramework, CancellationToken ct)
-        => SizeSetLaunch.Start(prepared, autoRefit.Index, uvRemap, log, progress, afterChange, postToFramework, ct);
+                                                  Action<string> notReloaded, Action<Action> postToFramework, CancellationToken ct)
+        => SizeSetLaunch.Start(prepared, autoRefit.Index, uvRemap, log, progress, afterChange, notReloaded, postToFramework, ct);
 
     public AfterChangeResult AfterModChange(string modDir)
     {
@@ -469,8 +470,10 @@ internal sealed class GameHarnessAdapter : IHarnessGame, IDisposable
             }
         }
         var bad = codes.Where(ec => ec is not (PenumbraApiEc.Success or PenumbraApiEc.NothingChanged)).ToList();
-        if (bad.Count == 0) { compositor.TriggerRecomposite("test harness: permanent mod setting"); return null; }
-        return bad[0].ToString();
+        // Also when only some were written: the batch's own events were held back, so nothing else would ask.
+        if (bad.Count == 0 || codes.Contains(PenumbraApiEc.Success))
+            compositor.TriggerRecomposite("test harness: permanent mod setting");
+        return bad.Count == 0 ? null : bad[0].ToString();
     }
 
     public bool CompositorIdle() => CompositorPhase.Of(compositor.Activity()) == "idle";

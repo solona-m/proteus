@@ -281,6 +281,8 @@ public sealed class MatcapStrings
         "Every part with this material already has a matcap.");
     public readonly string RowGameGear = ProteusLoc.Localize("Matcap.Refused.RowGameGear",
         "A matcap on one colour row works on a mod's own gear, not the game's own pieces.");
+    public readonly string ModelReplaced = ProteusLoc.Localize("Matcap.Refused.ModelReplaced",
+        "This model was changed on disk, so it is being opened again. Tick the parts again, then apply.");
     public readonly string RowNotGear = ProteusLoc.Localize("Matcap.Refused.RowNotGear",
         "A matcap on one colour row works on gear and accessories only.");
 
@@ -466,6 +468,10 @@ public sealed class SizeSetStrings
 
     public readonly string NothingAddedSeeLog = ProteusLoc.Localize("SizeSet.NothingAdded.SeeLog",
         "No sizes were added. The Dalamud log (/xllog) says why for each size.");
+
+    /// <summary>The run changed the mod, but meta.json was held as it ended, so Penumbra was not asked to reload it.</summary>
+    public readonly string NotReloaded = ProteusLoc.Localize("SizeSet.NotReloaded",
+        "The mod was changed, but another program is using its meta.json, so Penumbra was not asked to reload the mod. Close that program, then reload the mod in Penumbra.");
 
     public readonly string MadeOn = ProteusLoc.Localize("SizeSet.MadeOn", "Made on") + "###sizeSetMadeOn";
 
@@ -1403,8 +1409,8 @@ public sealed class GearBindingsStrings
         ProteusLoc.Localize("Bindings.Gear.Enable.Label", "Gear pieces bring their Proteus mods") + "###gearBindEnable";
 
     public readonly string EnableTip = ProteusLoc.Localize("Bindings.Gear.Enable.Tip",
-        "When you put on a bound piece, its Proteus mods are applied as you saved them; taking it off puts them back. " +
-        "Bindings are shared by all your characters.");
+        "When you put on a bound piece, its Proteus mods are applied as you saved them; taking it off switches " +
+        "them off, or puts back a mod you already had on. Bindings are shared by all your characters.");
 
     public readonly string DesignWins = ProteusLoc.Localize("Bindings.Gear.DesignWins", "A bound design always wins.");
     public readonly string BindBtn    = ProteusLoc.Localize("Bindings.Gear.Bind.Btn", "Bind a worn piece…");
@@ -1421,8 +1427,8 @@ public sealed class GearBindingsStrings
     public readonly string PillWorn = ProteusLoc.Localize("Bindings.Gear.Pill.Worn", "worn");
 
     public readonly string ColoursOnlyTip = ProteusLoc.Localize("Bindings.Gear.Pill.ColoursOnly.Tip",
-        "Colours only: Proteus was reloaded or you logged in while this was worn, so taking it off won't put its mods " +
-        "back. Click Apply to make that possible again.");
+        "Colours only: this was already worn when Proteus loaded, you logged in or gear bindings were switched on, so its " +
+        "mods' saved settings weren't applied. Click Apply to apply them. Taking it off switches its mods off.");
 
     public readonly string OthersOff = ProteusLoc.Localize("Bindings.Gear.OthersOff", "+ other Proteus mods off");
 
@@ -1448,7 +1454,7 @@ public sealed class GearBindingsStrings
     public readonly string PopupPiece = ProteusLoc.Localize("Bindings.Gear.Popup.Piece", "Piece");
 
     public readonly string PopupMods = ProteusLoc.Localize("Bindings.Gear.Popup.Mods",
-        "Proteus mods to bring along (captured as they are now):");
+        "Proteus mods to bring along (captured as they are now; taking the piece off switches them off):");
 
     public readonly string PopupOn           = ProteusLoc.Localize("Bindings.Gear.Popup.On", "on");
     public readonly string PopupOff          = ProteusLoc.Localize("Bindings.Gear.Popup.Off", "off");
@@ -3689,6 +3695,10 @@ public sealed class PartsStrings
 
     public readonly string BrushSaved = ProteusLoc.Localize("Parts.Brush.Saved", "Saved.");
 
+    /// <summary>The open model was replaced on disk (a size made again) with a brush edit not saved yet.</summary>
+    public readonly string BrushEditDropped = ProteusLoc.Localize("Parts.Brush.EditDropped",
+        "This model was replaced while a brush change was waiting to be saved, so the change was dropped. The Studio now shows the new model.");
+
     /// <summary>{0} is a count of shape values that could not be carried.</summary>
     public readonly string BrushSparesFmt = ProteusLoc.Localize("Parts.Brush.Spares.Fmt",
         "{0} points belonging to this model's body sliders could not be moved with it, so turning one of "
@@ -3719,6 +3729,9 @@ public sealed class PartsStrings
     /// <summary>{0} is the size's label, {1} what went wrong.</summary>
     public readonly string BrushApplySizesProblemFmt = ProteusLoc.Localize("Parts.Brush.ApplySizes.Problem.Fmt",
         "{0}: {1}");
+
+    public readonly string BrushApplySizesReplaced = ProteusLoc.Localize("Parts.Brush.ApplySizes.Replaced",
+        "changed by something else since the brush was last applied to it, so it was left alone. Open this model again, then apply.");
 
     /// <summary>The Save button with nothing waiting to save.</summary>
     public readonly string BrushSaveNothingTip = ProteusLoc.Localize("Parts.Brush.Save.Nothing.Tip",
@@ -3774,10 +3787,14 @@ public sealed class PartsStrings
     public readonly string RetargetPartBodyTip = ProteusLoc.Localize("Parts.Retarget.PartBody.Tip",
         "The body mod this part is refitted onto. A long dress's legs can go onto another body than its chest.");
 
-    public readonly string RetargetPartBodyKeptOnOwnFmt = ProteusLoc.Localize("Parts.Retarget.PartBody.KeptOnOwn.Fmt",
-        "This can't be done yet: the {0} stays on {1}, the body this garment was made for, while the {2} goes onto another "
-      + "body. A refit can't move only some parts off the body a garment was made for; that part's skin would be lost or "
-      + "folded. It works when the {0} is refitted onto another body mod too.");
+    public readonly string RetargetPartBodyNotYetFmt = ProteusLoc.Localize("Parts.Retarget.PartBody.NotYet.Fmt",
+        "Not available for this garment yet: the {0} stays on {1}, the body it was made for, while its {2} goes onto another "
+      + "body. Proteus can't do that yet for this garment, so Preview is held. You can try refitting the {0} onto another "
+      + "body mod as well.");
+
+    public readonly string RetargetPartBodyNeedsSkinFmt = ProteusLoc.Localize("Parts.Retarget.PartBody.NeedsSkin.Fmt",
+        "Tick \"{3}\" to refit this: the {0} stays on {1}, the body this garment was made for, while its {2} goes onto "
+      + "another body, and that is only done with the new body's skin.");
 
     public readonly string RetargetPartBodyRueApartFmt = ProteusLoc.Localize("Parts.Retarget.PartBody.RueApart.Fmt",
         "{0} is a Rue body and {1} isn't. Rue's waist only meets Rue's, so check the waist in the preview.");
@@ -4297,6 +4314,10 @@ public sealed class PartsStrings
     /// <summary>{0} is the race picked.</summary>
     public readonly string RetargetRaceSkeletonFallbackFmt = ProteusLoc.Localize("Parts.Retarget.Race.SkeletonFallback.Fmt",
         "{0}'s skeleton from your mods couldn't be read, so the game's own was used.");
+
+    /// <summary>A save refused: the open model's file was replaced since the preview was made.</summary>
+    public readonly string RetargetModelReplaced = ProteusLoc.Localize("Parts.Retarget.ModelReplaced",
+        "This model was changed on disk, so it is being opened again. Refit and preview again, then save.");
 
     /// <summary>{0} is the race picked. A save refused because where it goes changes what that race's model is made with.</summary>
     public readonly string RetargetRaceRemakeFmt = ProteusLoc.Localize("Parts.Retarget.Race.Remake.Fmt",

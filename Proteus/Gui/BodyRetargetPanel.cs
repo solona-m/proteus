@@ -67,6 +67,8 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
     /// Framework thread.</param>
     /// <param name="DrawBeforeSaved">Another section of the tool, drawn above what the mod has saved and the buttons to
     /// open it in Penumbra or undo — the whole-mod "every size for other bodies". Null for none.</param>
+    /// <param name="BeforeSave">Asked before a save writes anything: gets the brush out of the way — its waiting edit saved —
+    /// or answers false, having said why, when the save must not run.</param>
     /// <param name="OpenModelAt">The way to open the mod's model published at a game path — the author's own model of a
     /// race picked in "Refit for" — or null when the Studio lists none there. The returned action opens it next frame.</param>
     internal readonly record struct RetargetContext(
@@ -76,7 +78,7 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
         Action<string, bool> SetStatus, Action<string?, Action<string>?> AfterModChange, IReadOnlyCollection<string> Held,
         Func<string, bool, (string Root, string Dir)?>? SaveMod = null, IReadOnlyCollection<string>? KeepShape = null,
         Func<RacialModelBake.Wearer?>? Wearer = null, Action? DrawBeforeSaved = null,
-        Func<string, Action?>? OpenModelAt = null)
+        Func<string, Action?>? OpenModelAt = null, Func<bool>? BeforeSave = null)
     {
         /// <summary>
         /// The garment is the game's own: no mod holds it, and none holds the refit either until
@@ -219,6 +221,10 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
     private Task<Dictionary<string, string>>? bodiesTask;
     private Task<DetectResult>? detectTask;
     private Task<PlanResult>? planTask;
+
+    /// <summary>Counts the models opened here, and the one the running plan is of: a plan of a model since closed, or made
+    /// again on disk and reopened under the same name, is never shown (#182).</summary>
+    private int modelOpened, planOf;
     private Task<SaveResult>? saveTask;
 
     /// <summary>Pair checks in flight, per <see cref="PairKey"/>, each tagged with the source it was started for.</summary>
@@ -265,6 +271,7 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
     /// <summary>Forget everything model-specific. Called when the open mod or model changes, and on leaving the tab.</summary>
     public void Clear()
     {
+        modelOpened++;
         from.Clear();
         to.Clear();
         refusals.Clear();
@@ -554,7 +561,7 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
             {
                 ImGui.TextDisabled(ps.RetargetSlotOptionalTip);
                 bool offered = PartsOffered(ctx);
-                string? keptOnOwn = offered ? KeptOnOwnWhy(ctx) : null;
+                var keptOnOwn = offered ? KeptOnOwnWhy(ctx) : KeptOnOwnHold.None;
                 foreach (string slot in slots.Skip(1))
                 {
                     DrawSlotHeading(ctx, slot);
@@ -563,9 +570,10 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
                     if (offered) DrawSlotBody(ctx, slot);
                     DrawSlotTo(ctx, slot);
                     DrawSetAside(ctx, slot);
-                    if (keptOnOwn != null && partBodies.ContainsKey(slot) && Chosen(ctx).Contains(slot))
+                    // Only under the part that holds Preview, and only once it is known to hold.
+                    if (keptOnOwn is { Why: { } keptWhy, Slot: { } keptSlot } && keptSlot == slot)
                         using (ImRaii.PushColor(ImGuiCol.Text, ProteusStyle.Warn))
-                            ImGui.TextWrapped(keptOnOwn);
+                            ImGui.TextWrapped(keptWhy);
                 }
             }
         }
@@ -1719,9 +1727,12 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
     private void DrawActions(in RetargetContext ctx)
     {
         var ps = Strings.Parts;
+        // A skin check started this frame already counts as busy, so no frame shows a note for an answer still coming.
+        EnsureSkinClaims(ctx);
         bool busy = detectTask != null || planTask != null || saveTask != null || validating.Count > 0
                     || StudioYas.Pending(StudioPartBodies.Active(to, partBodies, PartsOffered(ctx), PartBodyReadable),
-                                         YasLookup, YasBox);
+                                         YasLookup, YasBox)
+                    || claimCache.AnyPending;
 
         // Only the garment's own slot holds the button. An optional slot with one end chosen is not an unfinished
         // state to be nagged about, in either direction: the detector fills the source of every slot it recognises
@@ -1734,10 +1745,10 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
         bool targetHasEnd = inputs.EndSlot != null && Onto?.For(inputs.EndSlot, race).Count > 0;
         // A race picked that the mod has its own model of is refitted all the same: the pick says so, with that model a
         // click away (DrawRacePicker), and a refit saved into the mod takes its place only while it is on.
-        // The garment's own part kept on the body it was made for while another part goes onto another body: the refit
-        // cannot do that yet (see StudioPartBodies.KeptOnOwnBody), so it is held, and said why.
-        string? keptOnOwn = KeptOnOwnWhy(ctx);
-        bool ready = RetargetInputs.Ready(inputs, from, targetHasEnd, refused || keptOnOwn != null);
+        // The garment's own part kept on the body it was made for while another part goes onto another body: held while
+        // its skin is checked, and for a shape not shown to work (see StudioPartBodies.HeldPart), and said why.
+        var hold = KeptOnOwnWhy(ctx);
+        bool ready = RetargetInputs.Ready(inputs, from, targetHasEnd, refused || hold.Checking || hold.Why != null);
 
         if (detectTask != null) ImGui.TextUnformatted(ps.RetargetChecking);
 
@@ -1787,7 +1798,7 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
             string why = inputs.SkinOnly ? string.Format(ps.RetargetNeedFromFmt, SlotName(inputs.EndSlot!))
                        : !from.ContainsKey(primary) ? string.Format(ps.RetargetNeedFromFmt, SlotName(primary))
                        : Targets(primary).Count == 0 ? string.Format(ps.RetargetNeedToFmt, SlotName(primary))
-                       : keptOnOwn ?? ps.RetargetRefusedHold;
+                       : hold.Why ?? ps.RetargetRefusedHold;
             using (ImRaii.PushColor(ImGuiCol.Text, ProteusStyle.Warn))
                 ImGui.TextWrapped(why);
         }
@@ -2141,6 +2152,7 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
     {
         if (planTask != null || Onto is not { } snapshot || SourceCatalog is not { } sources) return;
         ctx.FlushPending();
+        planOf = modelOpened;
 
         var inputs = Inputs(ctx);
         // ── a women's shoe or glove made a men's: the job the size set and the CLI run, never the panel's own plan ──
@@ -2182,6 +2194,13 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
         bool acrossBodies = StudioPartBodies.Across(SourceDir, bodyDir, otherBodies.Select(b => b.Dir),
                                                     active?.Explicit == true);
         string? mainDir = bodyDir;
+        // A garment kept on the body it was made for with parts moved onto others: those parts, and that body's name, for
+        // the log line saying which of its extras the whole-garment refit between bodies dropped (none, when not kept).
+        var keptMoved = string.Equals(SourceDir, mainDir, StringComparison.OrdinalIgnoreCase)
+            ? inputs.Shared.Where(s => !string.Equals(PartTarget(s.Slot).Dir, mainDir, StringComparison.OrdinalIgnoreCase))
+                    .Select(s => s.Slot).ToList()
+            : [];
+        string keptBodyName = BodyName(mainDir);
         var (male, targetSex) = PairSexes;
         bool? targetMale = targetSex != male ? targetSex : null;
         // A pick for the other sex: checked before it may be saved (CrossSexRefit.CoverageAllowed).
@@ -2328,6 +2347,9 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
                     // them is that body's own; with none, the one body it always was.
                     var targetPaths = StudioPartBodies.TargetPaths(targetPath, mainDir, otherBodies);
                     plan = RefitCore.MatchSkinToBody(plan, garmentSource, targetPaths, uvRemap, male, log, targetMale);
+                    if (keptMoved.Count > 0
+                        && StudioPartBodies.ExtrasDroppedNote(plan.Report.Swap?.ExtrasDropped ?? 0, keptBodyName, keptMoved) is { } dropped)
+                        log.Information("[Proteus] retarget: {0} {1}: {2}", modelRel, option.Label, dropped);
                     if (crossSex && CrossSexCheck(bytes, plan, landed, option.Label, targets.Count > 1, quality, crossSexFolds)
                             is { } refused)
                         return new PlanResult(key, null, refused);
@@ -2452,9 +2474,15 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
     /// <summary>The mod of Proteus's own already holding this garment's refits, or null when there is none yet.</summary>
     private string? madeModRoot;
 
+    /// <summary>Whether a save or undo is writing into this mod: the brush keeps its hands off its files meanwhile (#249).</summary>
+    internal bool SavingInto(string? modDir)
+        => modDir != null && saveTask is { IsCompleted: false }
+        && string.Equals(wroteInto, modDir, StringComparison.OrdinalIgnoreCase);
+
     private void StartSave(in RetargetContext ctx)
     {
         if (saveTask != null || planned is not { Count: > 0 } all) return;
+        if (ctx.BeforeSave?.Invoke() == false) return;
 
         // A picked race's model was made against what the option a save goes into gives it — its extra skeleton. The
         // bake follows where Save points, so the two agree by the time a save can be asked for; checked here all the
@@ -2518,12 +2546,13 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
         // The garment's own mod, read with the save rather than in the frame: whether it is the game's garment.
         string? garmentMod = ctx.ModRoot;
         string garmentPath = ctx.GamePath;
+        string retired = SizeSetLaunch.RetiredBrushFolder(Plugin.PluginInterface.ConfigDirectory.FullName, at);
         string? cutFrom = BodyRetargetWriter.OptionOfFile(ctx.Redirects, ctx.ModelRel, group);
         selectAfterSave = (group, refits[Math.Clamp(showing, 0, refits.Count - 1)].Option, cutFrom,
                            RefitCore.IsMulti(at, group));
         saveTask = Task.Run(() => new SaveResult(
             BodyRetargetWriter.Save(at, group, path, body, labelFrom, refits, cutFrom, manipulations,
-                                    fromGame: RefitCore.IsGameGear(garmentMod, garmentPath)),
+                                    fromGame: RefitCore.IsGameGear(garmentMod, garmentPath), retireBrushTo: retired),
             BodyRetargetWriter.ReadRecord(at)));
     }
 
@@ -2715,7 +2744,8 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
         if (planTask is { IsCompleted: true } pt)
         {
             planTask = null;
-            if (Faulted(pt, ctx)) { }
+            if (planOf != modelOpened) { }   // of a model no longer open
+            else if (Faulted(pt, ctx)) { }
             else if (pt.Result.Error.Length > 0) ctx.SetStatus(pt.Result.Error, true);
             else if (pt.Result.Notice.Length > 0) ctx.SetStatus(pt.Result.Notice, false);
             else if (Takes(pt.Result) && pt.Result.Planned is { } done && pt.Result.Key == Key(ctx))
@@ -2743,7 +2773,8 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
 
             var (outcome, _) = st.Result;
             recordFor = null;   // the record and the group list are both re-read next frame
-            ctx.SetStatus(outcome.Message, !outcome.Ok);
+            ctx.SetStatus(outcome.Warning is { } warning ? outcome.Message + "\n" + warning : outcome.Message,
+                          !outcome.Ok || outcome.Warning != null);
             if (!outcome.Ok) return;
 
             ctx.EndPreview();

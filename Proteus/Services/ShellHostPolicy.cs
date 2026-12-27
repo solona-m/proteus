@@ -143,12 +143,12 @@ internal static class ShellHostPolicy
     }
 
     /// <summary>
-    /// The codes to probe for another mod's model on a carrier slot. The earring adds the wearer's EQDP fall-through
-    /// chain, since the game reaches a c0101-only model from a Miqo'te by falling through; the rings, bracelet and
-    /// necklace keep the cut, equipment and wearer codes they always had, so a carrier today's players rely on is never
-    /// newly spared. Distinct, in order.
+    /// The codes to probe for another mod's model on a carrier slot, the same for every slot: the cut, equipment and
+    /// wearer codes, then the wearer's EQDP fall-through chain, since the game reaches a c0101-only model from a Miqo'te
+    /// by falling through (#162). A carrier claimed only through the chain is spared like any other, and stays the last
+    /// resort (<see cref="Order(IReadOnlyList{Candidate}, bool, IReadOnlySet{string})"/>). Distinct, in order.
     /// </summary>
-    internal static IReadOnlyList<string> ClaimProbeCodes(string slot, string cutCode, string equipCode, string wearerCode)
+    internal static IReadOnlyList<string> ClaimProbeCodes(string cutCode, string equipCode, string wearerCode)
     {
         var codes = new List<string>();
         void Add(string c)
@@ -158,7 +158,7 @@ internal static class ShellHostPolicy
         Add(cutCode);
         Add(equipCode);
         Add(wearerCode);
-        if (slot == "ear" && ModelRace.Index(wearerCode) is { } n)
+        if (ModelRace.Index(wearerCode) is { } n)
             for (int f = ModelRace.Fallback(n); f > 0; f = ModelRace.Fallback(f))
                 Add($"{f:D2}01");
         return codes;
