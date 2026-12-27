@@ -316,6 +316,41 @@ public partial class PenumbraBridge : IDisposable
     public Guid? GetPlayerCollectionId()
         => GetPlayerCollection()?.Id;
 
+    /// <summary>Penumbra's answer for one object-table slot. <see cref="ObjectCollectionInfo.ObjectValid"/> is Penumbra's
+    /// own actor-identification result; an invalid NPC can still name Default, so callers must not treat that as
+    /// authoritative. A read on the framework thread; null when Penumbra is unavailable or the call fails.</summary>
+    public ObjectCollectionInfo? GetCollectionForObject(int objectIndex)
+    {
+        if (!IsAvailable) return null;
+        try
+        {
+            var (valid, individual, effective) = getCollectionForObject.Invoke(objectIndex);
+            return new ObjectCollectionInfo(valid, individual, effective.Id, effective.Name ?? string.Empty);
+        }
+        catch (Exception ex)
+        {
+            log.Debug(ex, "GetCollectionForObject({0}) failed", objectIndex);
+            return null;
+        }
+    }
+
+    /// <summary>The collection Penumbra actually drew a character's draw object with, for the cases where
+    /// <see cref="GetCollectionForObject"/> reports an invalid actor and therefore Default. Framework thread only.</summary>
+    public (Guid Id, string Name)? GetDrawObjectCollection(nint drawObject)
+    {
+        if (!IsAvailable || drawObject == 0) return null;
+        try
+        {
+            var info = getDrawObjectInfo.Invoke(drawObject);
+            return info.Collection.Id == Guid.Empty ? null : info.Collection;
+        }
+        catch (Exception ex)
+        {
+            log.Debug(ex, "GetDrawObjectInfo failed");
+            return null;
+        }
+    }
+
     /// <summary>
     /// The local player's effective collection, id and display name. The name is only useful for logging
     /// and UI — everything else keys off the GUID, which is what Penumbra's API takes. When Penumbra's object lookup
@@ -332,6 +367,9 @@ public partial class PenumbraBridge : IDisposable
         }
         catch (Exception ex) { log.Error(ex, "GetCollectionForObject failed"); return null; }
     }
+
+    /// <summary>One object-table slot's collection answer from Penumbra. See <see cref="GetCollectionForObject(int)"/>.</summary>
+    public readonly record struct ObjectCollectionInfo(bool ObjectValid, bool IndividualSet, Guid Id, string Name);
 
     // Framework thread. Keeps the drawn-collection answer for a player Penumbra's lookup rejects.
     private void OnFrameworkUpdate(IFramework _)

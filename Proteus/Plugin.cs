@@ -35,7 +35,7 @@ public sealed class Plugin : IDalamudPlugin
 #endif
 
     /// <summary>Hand-maintained; bump it for in-game testing. <see cref="BuildStamp"/> is the one that can't go stale.</summary>
-    public const int BuildNumber = 1565;
+    public const int BuildNumber = 1567;   // actor-host spike, based on the 1566 modular fork
 
     /// <summary>
     /// Which set of release notes is current. Raise it when a release has something new to say: the window
@@ -72,6 +72,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly GlamourerDesignWatcher designWatcher;
     private readonly PresetService presets;
     private readonly GearBindingService gearBindings;
+    private readonly ActorScopeProbe actorScopeProbe;
     private readonly OverlayEditRouter editRouter;
     private readonly WindowSystem windowSystem;
     private readonly StatusWindow statusWindow;
@@ -188,6 +189,7 @@ public sealed class Plugin : IDalamudPlugin
         // After the presets, which a gear binding's write unpins; a bound design's takeover stands it down (an event).
         gearBindings = new GearBindingService(penumbra, glamourer, discovery, compositor, designBindings, presets, config,
                                               pluginInterface, framework, log);
+        actorScopeProbe = new ActorScopeProbe(ObjectTable, penumbra, glamourer, discovery, gearBindings);
         editRouter = new OverlayEditRouter(presets, designBindings, gearBindings);
 
         // Proteus's public IPC (docs/contrib-clean-room-spec.md §2, §3).
@@ -575,6 +577,23 @@ public sealed class Plugin : IDalamudPlugin
                 Log.Information("[Proteus] {0}", l);
                 ChatGui.Print($"[Proteus] {l}");
             }
+            return;
+        }
+
+        // "/proteus actors": M0 read-only actor-host probe. Logs every character, collection, worn gear, matching
+        // binding and bound-overlay state; chat shows the summary and any unique-collection candidates.
+        if (a.Equals("actors", StringComparison.OrdinalIgnoreCase)
+            || a.StartsWith("actors ", StringComparison.OrdinalIgnoreCase))
+        {
+            var lines = actorScopeProbe.Describe();
+            foreach (var l in lines) Log.Information("[Proteus] {0}", l);
+            var shown = lines.Where(l => l.StartsWith("actor-scope: characters", StringComparison.Ordinal)
+                                      || l.StartsWith("actor-scope: collections", StringComparison.Ordinal)
+                                      || l.Contains("candidate=yes", StringComparison.Ordinal)
+                                      || l.Contains("roster unavailable", StringComparison.Ordinal)).ToList();
+            if (shown.Count == 2 && !shown.Any(l => l.Contains("candidate=yes", StringComparison.Ordinal)))
+                shown.Add("actor-scope: no unique-collection candidate found; full details are in the log");
+            foreach (var l in shown) ChatGui.Print($"[Proteus] {l}");
             return;
         }
 
