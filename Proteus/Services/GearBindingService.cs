@@ -109,8 +109,11 @@ public sealed partial class GearBindingService : IDisposable, IGearTickHost
     // Set only by the harness's session override (GearBindingService.Harness.cs); null outside a session.
     private bool? harnessOverride = null;
 
-    /// <summary>The design toggle plays no part (D3): only Proteus's master switch and this feature's own.</summary>
-    public bool FeatureOn => config.PluginEnabled && (harnessOverride ?? config.GearBindingEnabled);
+    /// <summary>The design toggle plays no part (D3): only Proteus's master switch and this feature's own. M6/P2: while
+    /// actor-host owns the local player (old second-skin suppressed), the old local gear-binding must not write the
+    /// player's collection either — otherwise taking off the bound coat switches the whole bound mod off in Penumbra.
+    /// The tick's off-edge only forgets its internal records (no mod writes); it resumes when P2 releases ownership.</summary>
+    public bool FeatureOn => config.PluginEnabled && !compositor.ActorHostLocalOwned && (harnessOverride ?? config.GearBindingEnabled);
 
     bool IGearTickHost.PlayerPresent => (Plugin.ObjectTable.LocalPlayer?.Address ?? 0) != 0;
 

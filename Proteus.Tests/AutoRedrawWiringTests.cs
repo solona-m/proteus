@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -88,9 +89,15 @@ public class AutoRedrawWiringTests
             .SelectMany(f => Regex.Matches(File.ReadAllText(f), Regex.Escape("userRequested: true"))
                                   .Select(_ => Path.GetFileName(f)))
             .ToList();
-        Assert.Equal("CompositorService.Overrides.cs", Assert.Single(hits));
+        // M6/P2 adds exactly one more legitimate exemption: starting actor-host local takeover must withdraw the old
+        // local output even when auto-redraw is off (same ownership-hand-off class as switching Proteus off). Ordinary
+        // withdrawals must still not pass userRequested: true.
+        Assert.Equal(new[] { "CompositorService.ActorHost.cs", "CompositorService.Overrides.cs" },
+            hits.Distinct().OrderBy(x => x, StringComparer.Ordinal));
         Assert.Contains("userRequested: true",
             Method(Source("Services/CompositorService.Overrides.cs"), "public void SetEnabled("));
+        Assert.Contains("userRequested: true",
+            Method(Source("Services/CompositorService.ActorHost.cs"), "public bool BeginActorHostSuppression("));
     }
 
     [Fact]

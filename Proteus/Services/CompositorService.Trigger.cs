@@ -23,6 +23,7 @@ public partial class CompositorService
     /// </summary>
     public void RefreshAndRecomposite(bool full = false)
     {
+        if (_actorHostLocalOwned) return;   // M6/P2: actor-host owns the local player; old path must not composite.
         InvalidateUpstreamCache(full ? "manual-full" : "manual");
         // The user's refresh is also the fix for anything the discovery cache missed.
         discovery.ForgetAll();
@@ -167,7 +168,7 @@ public partial class CompositorService
         // A retry of a failed write (#91) leaves the colour-row highlight alone: the user did not change anything.
         bool keepHighlight = false)
     {
-        if (_disposed || !config.PluginEnabled || !penumbra.IsAvailable) return;
+        if (_disposed || !config.PluginEnabled || !penumbra.IsAvailable || _actorHostLocalOwned) return;
 
         // Auto redraw off: Proteus does nothing on its own initiative, so ambient (!force) triggers stop here. The
         // previous composite stays published. autoRedrawExempt covers a stale action (the carrier host decision),

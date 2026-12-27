@@ -860,7 +860,7 @@ public partial class CompositorService
         // Put the carriers back now: they are equipped with ApplyFlag.Once, so this redraw reverted them and the shell
         // has no host. Idempotent; off-thread (framework-thread IPC, Lumina reads). Skipped while a composite runs.
         // The glasses gap check runs after every redraw, failed and empty builds included (no shell active then).
-        if (config.PluginEnabled && modelWalkOk && Volatile.Read(ref _compositesInFlight) == 0)
+        if (config.PluginEnabled && !_actorHostLocalOwned && modelWalkOk && Volatile.Read(ref _compositesInFlight) == 0)
         {
             var (shellActive, gearWanted, shellBuilt, onFacewear, ringSlot, writeFailed) =
                 (_secondSkinActive, _lastGearWanted, _lastShellBuilt, _lastShellOnFacewear, _lastShellCarrierSlots,

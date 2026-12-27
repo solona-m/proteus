@@ -114,6 +114,9 @@ public partial class CompositorService
     /// </summary>
     public void SetEnabled(bool enabled)
     {
+        // M6/P2: while actor-host owns the local player, turning the master switch on must not re-enable the old path;
+        // ReleaseActorHostSuppression re-enables it once actor-host has rolled back.
+        if (enabled && _actorHostLocalOwned) return;
         var collId = penumbra.GetPlayerCollectionId();
 
         // Either direction changes what is published out from under the gate.

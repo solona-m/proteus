@@ -80,14 +80,20 @@ public class Configuration : IPluginConfiguration
     public bool PluginEnabled { get; set; } = true;
 
     /// <summary>
-    /// Experimental actor-host spike: the "Actor publish" switch in Modules (experimental). ON lets
-    /// <see cref="Services.ActorHost.ActorHostAutoManager"/> publish eligible NON-LOCAL actors (never the local player and
-    /// never actors in the player's current collection). Persisted in Proteus's own config (default false) so the switch
-    /// is remembered across plugin reloads/restarts; turning the switch off saves false, while turning the in-plugin
-    /// master switch off or unloading Proteus keeps this preference for the next enable. Never a persistent Penumbra
-    /// collection setting.
+    /// M6 unified switch "全场景角色绑定优化" in Modules (experimental). ON lets
+    /// <see cref="Services.ActorHost.ActorHostAutoManager"/> own all eligible actors — non-local actors, the local player
+    /// (index 0) and actors in the player's current collection — while suppressing the old local second-skin / gear /
+    /// design binding writes; OFF rolls actor-host back first and restores the old local path/bindings. Persisted in
+    /// Proteus's own config (default false) so the switch is remembered across plugin reloads; turning it off saves false.
+    /// Never a persistent Penumbra collection setting.
     /// </summary>
     public bool ActorHostAutoPublish { get; set; }
+
+    /// <summary>
+    /// Retired M6/P2 checkbox flag, kept only so Plugin's one-time UI migration can map old P2 ON → unified
+    /// <see cref="ActorHostAutoPublish"/> ON and clear it. No longer shown or consulted after migration.
+    /// </summary>
+    public bool ActorHostTakeOverLocal { get; set; }
 
     /// <summary>
     /// How many times the "you are on the old plugin repo URL" notice has been shown; persisted so the cap

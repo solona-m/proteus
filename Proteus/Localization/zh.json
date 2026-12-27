@@ -3696,11 +3696,11 @@
     "description": ""
   },
   "Modules.ActorPublish.Name": {
-    "message": "角色发布（实验，仅非本机）",
+    "message": "全场景角色绑定优化",
     "description": ""
   },
   "Modules.ActorPublish.Description": {
-    "message": "实验性的 actor 发布开关。开启后只自动发布符合条件的非本机角色；本机玩家以及位于玩家当前合集中的角色始终排除。关闭（或禁用/卸载插件）会回滚全部 actor 发布与监视。开关偏好会跨重载记忆（默认关闭）；取消勾选保存为关闭。只写入内存态临时合集，绝不写 Penumbra 持久设置。",
+    "message": "M6 统一模式：开启后由 actor-host 统一发布所有符合条件的角色（非本机角色、本机玩家 index 0、以及位于玩家当前合集内的角色），并在接管本机期间抑制旧本机 second-skin、装备绑定与设计绑定的写入。关闭（或禁用/卸载插件）会先回滚 actor-host，再恢复旧本机路径/绑定。跨重载记忆（默认关闭）。必须保持 Supervisor 卸载。当前覆盖范围为 Cosmic e6252/Bibo 首片；只写入内存态临时合集，绝不写 Penumbra 持久设置。",
     "description": ""
   },
   "Settings.Section.LightResponse": {

@@ -212,7 +212,9 @@ public partial class DesignBindingService : IDisposable
     /// binds nothing, restores nothing and writes no Penumbra settings - see <see cref="SetPluginEnabled"/>,
     /// which stands the feature down the moment the switch is thrown rather than waiting for the next signal.
     /// </summary>
-    private bool FeatureOn => config.PluginEnabled && config.DesignBindingEnabled;
+    // M6/P2: same ownership gate as gear-binding — while actor-host owns the local player, old design-binding writes to
+    // the player's collection must stay quiet; P2 release restores the old feature.
+    private bool FeatureOn => config.PluginEnabled && !compositor.ActorHostLocalOwned && config.DesignBindingEnabled;
 
     /// <summary>
     /// The master switch was thrown. Off: stand down exactly as turning the feature itself off does, so
@@ -881,6 +883,7 @@ public partial class DesignBindingService : IDisposable
     internal PenumbraApiEc? ChangeHeldOption(Guid collection, string dir, string group, IReadOnlyList<string> selection,
                                              Dictionary<string, PenumbraBridge.ModSettingsSnapshot>? effective = null)
     {
+        if (!FeatureOn) return null;   // M6/P2: no held-design writes while actor-host owns the local player.
         if (!heldTemporary.TryGetValue(dir, out var recorded) || HeldNow(collection, dir, effective) is not { } held) return null;
 
         var options = new Dictionary<string, List<string>>(held.Options, StringComparer.OrdinalIgnoreCase) { [group] = [.. selection] };

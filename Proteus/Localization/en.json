@@ -3696,11 +3696,11 @@
     "description": "Section heading in Settings: manual switches for experimental read-only module blocks."
   },
   "Modules.ActorPublish.Name": {
-    "message": "Actor publish (experimental, non-local)",
+    "message": "All-scene character binding optimization",
     "description": ""
   },
   "Modules.ActorPublish.Description": {
-    "message": "Experimental actor-host publish switch. ON automatically publishes eligible non-local actors only; the local player and actors in the player's current collection are always excluded. OFF (or disabling/unloading the plugin) rolls back every actor publish/watch. The switch is remembered across reloads (default OFF); unchecking it saves OFF. Writes only in-memory temporary collections, never persistent Penumbra settings.",
+    "message": "M6 unified mode: ON lets actor-host publish every eligible actor (non-local actors, the local player index 0, and actors in the player's current collection) and suppresses the old local second-skin, gear-binding and design-binding writes while it owns the player. OFF (or disabling/unloading the plugin) rolls actor-host back first, then restores the old local path/bindings. Remembered across reloads (default OFF). Supervisor must stay unloaded. Current coverage is the Cosmic e6252/Bibo first slice; writes only in-memory temporary collections, never persistent Penumbra settings.",
     "description": ""
   },
   "Settings.Section.LightResponse": {

@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
 using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Plugin.Services;
 using Penumbra.Api.Enums;
@@ -46,7 +48,29 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
     private sealed record PendingRefresh(Guid OriginalCollection, nint GameObjectAddress, long DueAt, int Attempts);
     private readonly Dictionary<int, WatchEntry> watches = new();
     private readonly Dictionary<int, PendingRefresh> pending = new();
+    // Deferred settle redraws after a rollback: Penumbra resource reloads triggered by removing the temp mods/collection
+    // can land after the immediate RedrawObject; a follow-up redraw ~0.9s later clears stale shell/shadow residue.
+    private readonly Dictionary<int, (nint Address, long DueAt, string Reason)> deferredRedraws = new();
+    // M6 stutter work: the expensive Compose runs on a worker; capture/plan and validate/publish stay on the main thread.
+    // Only one background compose is allowed at a time (see AutoManager/AutoRefreshTick); loading entries count as tracked.
+    private sealed record LoadOutcome(ActorHostComposeResult? Result, Exception? Error, long ComposeMs);
+    private sealed class LoadingEntry
+    {
+        public int ActorIndex;
+        public ActorHostContext Context = null!;
+        public ActorHostPlan Plan = null!;
+        public string OutputRoot = "";
+        public string SettingsFingerprint = "";
+        public string? MetaBlob;
+        public string ResourceFingerprint = "";
+        public bool FromAutoRefresh;
+        public Task<LoadOutcome> Task = null!;
+        public volatile bool Canceled;
+    }
+    private readonly Dictionary<int, LoadingEntry> loading = new();
+    private int cancelingLoads;   // canceled background composes still writing; counted as tracked until their task ends
     private long nextAutoRefreshTick;
+    private volatile bool localTakeoverActive;
 
     public ActorHostPublisher(IObjectTable objects, PenumbraBridge penumbra, ActorHostPreflight preflight,
                               ActorHostComposer composer, IPluginLog log, GlamourerBridge glamourer)
@@ -62,13 +86,23 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
     public bool IsActive { get { lock (gate) return active.Count > 0; } }
 
     /// <summary>True while this actor has an active shell, a pending rebuild or a watch-only session.</summary>
-    public bool IsTracked(int actorIndex) { lock (gate) return active.ContainsKey(actorIndex) || watches.ContainsKey(actorIndex) || pending.ContainsKey(actorIndex); }
+    public bool IsTracked(int actorIndex) { lock (gate) return active.ContainsKey(actorIndex) || watches.ContainsKey(actorIndex) || pending.ContainsKey(actorIndex) || loading.ContainsKey(actorIndex); }
 
     /// <summary>True while this actor currently has a published shell (not merely a watch-only session).</summary>
     public bool IsActorActive(int actorIndex) { lock (gate) return active.ContainsKey(actorIndex); }
 
     /// <summary>Distinct actors currently tracked (active + watch + pending), used by the auto-manager's session cap.</summary>
-    public int TrackedCount { get { lock (gate) return active.Keys.Concat(watches.Keys).Concat(pending.Keys).Distinct().Count(); } }
+    public int TrackedCount { get { lock (gate) return active.Keys.Concat(watches.Keys).Concat(pending.Keys).Concat(loading.Keys).Distinct().Count() + Volatile.Read(ref cancelingLoads); } }
+
+    /// <summary>Number of background compose jobs currently in flight (at most one is started at a time by the auto paths).</summary>
+    public int LoadingCount { get { lock (gate) return loading.Count + Volatile.Read(ref cancelingLoads); } }
+
+    /// <summary>M6/P2: true only while the auto-manager has successfully suppressed the old local second-skin pipeline.
+    /// While true, index 0 and actors in the player's current collection may be published by actor-host; while false the
+    /// M5 exclusions apply (fail-closed if suppression is not ready).</summary>
+    public bool LocalTakeoverActive => localTakeoverActive;
+
+    public void SetLocalTakeoverActive(bool active) => localTakeoverActive = active;
 
     public List<string> Status()
     {
@@ -80,6 +114,8 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
                         + $"tags=[{string.Join(", ", r.TempMods.Select(t => $"{t.Tag}@{t.Priority}"))}]; outputs={r.OutputFiles.Count}");
             foreach (var idx in pending.Keys.OrderBy(x => x))
                 lines.Add($"actorpublish: auto-refresh #{idx} pending rebuild (waiting for the original collection to settle)");
+            foreach (var idx in loading.Keys.OrderBy(x => x))
+                lines.Add($"actorpublish: actor #{idx} loading (background compose; publish pending)");
             foreach (var idx in watches.Keys.Where(x => !active.ContainsKey(x) && !pending.ContainsKey(x)).OrderBy(x => x))
                 lines.Add($"actorpublish: auto-refresh watch #{idx} (shell off; waiting for an enabled overlay in its original collection)");
             if (lines.Count == 0) return ["actorpublish: off (no active publish)"];
@@ -98,8 +134,10 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
                 return [$"actorpublish: actor #{actorIndex} already active; run '/proteus actorpublish off {actorIndex}' first", .. Status()];
             if (pending.ContainsKey(actorIndex))
                 return [$"actorpublish: actor #{actorIndex} has an auto-refresh pending; wait a moment or run '/proteus actorpublish off {actorIndex}' first"];
-            if (actorIndex <= 0)
-                return ["actorpublish: refusing local player index 0; this slice publishes a non-local actor only"];
+            if (actorIndex < 0)
+                return [$"actorpublish: invalid object index {actorIndex}"];
+            if (actorIndex == 0 && !localTakeoverActive)
+                return ["actorpublish: refusing local player index 0; enable the unified '全场景角色绑定优化' switch first so the old local second-skin is suppressed"];
             var context = preflight.Capture(actorIndex, out var captureError);
             if (context == null) return [$"actorpublish: capture refused: {captureError}"];
             if (!context.DrawCollectionVerified || context.DrawCollectionId != context.CollectionId)
@@ -140,6 +178,81 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
         }
     }
 
+    /// <summary>
+    /// M6 stutter work (auto paths only): do the main-thread capture/plan, then run the expensive Compose on a worker and
+    /// return immediately. The next AutoRefreshTick publishes it when the worker finishes, after re-checking that the
+    /// actor's collection/gear/settings did not change during the compose. Manual /proteus actorpublish on still uses the
+    /// synchronous <see cref="Begin"/>.
+    /// </summary>
+    public bool QueueBegin(int actorIndex)
+    {
+        lock (gate)
+        {
+            if (active.ContainsKey(actorIndex) || pending.ContainsKey(actorIndex) || loading.ContainsKey(actorIndex)) return false;
+            if (actorIndex < 0) return false;
+            if (actorIndex == 0 && !localTakeoverActive) return false;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var context = preflight.Capture(actorIndex, out _);
+            if (context == null) return false;
+            if (!context.DrawCollectionVerified || context.DrawCollectionId != context.CollectionId) return false;
+            if (IsBlockedByPlayerCollection(context.CollectionId)) return false;
+            if (ActorHostPreflight.EvidenceProblems(context).Count > 0) return false;
+            var plan = preflight.BuildPlannedPlan(context, out _, out _, out _);
+            if (plan == null || !plan.Go) return false;
+            if (penumbra.GetMetaManipulations(actorIndex) is null) return false;
+            StartLoadLocked(actorIndex, context, plan, fromAutoRefresh: false, NewLoadOutputRoot(actorIndex));
+            log.Information("[Proteus] actorpublish: queued background compose for actor #{0} (capture+plan {1}ms)", actorIndex, sw.ElapsedMilliseconds);
+            return true;
+        }
+    }
+
+    private string NewLoadOutputRoot(int actorIndex)
+        => Path.Combine(Path.GetTempPath(), "ProteusActorScope", "out", $"actor-{actorIndex}-{DateTime.Now:yyyyMMdd-HHmmss-fff}");
+
+    private void StartLoadLocked(int actorIndex, ActorHostContext context, ActorHostPlan plan, bool fromAutoRefresh, string outputRoot)
+    {
+        var entry = new LoadingEntry
+        {
+            ActorIndex = actorIndex,
+            Context = context,
+            Plan = plan,
+            OutputRoot = outputRoot,
+            FromAutoRefresh = fromAutoRefresh,
+            SettingsFingerprint = BuildFingerprint(context.CollectionId, context.BoundModDirectories),
+            MetaBlob = penumbra.GetMetaManipulations(actorIndex),
+            ResourceFingerprint = ResourceFingerprint(context),
+        };
+        entry.Task = Task.Run(() =>
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            try
+            {
+                var result = composer.Compose(context, plan, outputRoot);
+                return new LoadOutcome(result, null, sw.ElapsedMilliseconds);
+            }
+            catch (Exception ex)
+            {
+                return new LoadOutcome(null, ex, sw.ElapsedMilliseconds);
+            }
+        });
+        loading[actorIndex] = entry;
+    }
+
+    private void CancelLoadLocked(int actorIndex, List<string> lines)
+    {
+        if (!loading.TryGetValue(actorIndex, out var entry)) return;
+        entry.Canceled = true;
+        loading.Remove(actorIndex);
+        Interlocked.Increment(ref cancelingLoads);
+        _ = entry.Task.ContinueWith(t =>
+        {
+            try { TryDeleteDirectory(entry.OutputRoot); }
+            catch { /* temp cleanup only */ }
+            finally { Interlocked.Decrement(ref cancelingLoads); }
+        }, TaskScheduler.Default);
+        lines.Add($"actorpublish: canceled in-flight background load for actor #{actorIndex} (output discarded)");
+    }
+
     /// <summary>Clean up one actor's publish/auto-refresh when <paramref name="actorIndex"/> is given, otherwise every
     /// active actor publish and watch. Each receipt is independent: one failed deletion stays retryable while the others
     /// still clean up.</summary>
@@ -157,6 +270,7 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
                 foreach (var k in active.Keys) indices.Add(k);
                 foreach (var k in watches.Keys) indices.Add(k);
                 foreach (var k in pending.Keys) indices.Add(k);
+                foreach (var k in loading.Keys) indices.Add(k);
             }
             if (indices.Count == 0) return ["actorpublish: off (no active publish)"];
 
@@ -164,6 +278,12 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
             var cleanedAny = false;
             foreach (var idx in indices.OrderBy(x => x))
             {
+                if (loading.ContainsKey(idx))
+                {
+                    CancelLoadLocked(idx, lines);
+                    cleanedAny = true;
+                    if (!active.ContainsKey(idx) && !watches.ContainsKey(idx) && !pending.ContainsKey(idx)) continue;
+                }
                 if (active.TryGetValue(idx, out var receipt))
                 {
                     cleanedAny = true;
@@ -213,18 +333,20 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
             valid = current.IsValid();
             address = current.Address;
         }
-        return ValidationProblems(request, objects.Length, valid, address);
+        return ValidationProblems(request, objects.Length, valid, address, localTakeoverActive);
     }
 
     /// <summary>Pure validation gate; the live overload only reads the actor-table slot to fill the last three args.</summary>
     internal static List<string> ValidationProblems(ActorHostPublishRequest request, int currentLength,
-        bool currentValid, nint currentAddress)
+        bool currentValid, nint currentAddress, bool allowLocalPlayer = false)
     {
         var errors = new List<string>();
         var ctx = request.Context;
         var c = request.Composition;
         if (!request.Plan.Go) errors.Add("plan is not Go");
-        if (ctx.Identity.ObjectIndex <= 0)
+        if (ctx.Identity.ObjectIndex < 0)
+            errors.Add("invalid object index");
+        else if (ctx.Identity.ObjectIndex == 0 && !allowLocalPlayer)
             errors.Add("refusing local player index; this slice publishes a non-local actor only");
         else if (ctx.Identity.ObjectIndex >= currentLength || !currentValid
               || currentAddress != ctx.Identity.GameObjectAddress)
@@ -293,7 +415,15 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
             return null;
         }
         lines.Add($"actorpublish: original meta manipulations: {(originalMeta == null ? "unavailable" : $"{originalMeta.Length} chars")}");
-        var (createEc, tempId) = penumbra.CreateTemporaryCollection(Identity, $"ProteusActorHost #{ctx.Identity.ObjectIndex}");
+        // Penumbra has no hide/alias API for temporary collections; only the creation name is visible. Name the temporary
+        // collection exactly like the actor's original collection so the per-actor collection name in Penumbra stays the
+        // actor's bound collection (Default / ActorTest / YAB). While active Penumbra may list same-named temporary
+        // entries (one per active actor, without the original's settings); rollback/off deletes them and the original is
+        // untouched. If the original name is unavailable, fall back to a clearly marked temporary name.
+        var tempName = string.IsNullOrWhiteSpace(ctx.CollectionName)
+            ? $"Proteus 全场景优化（临时） #{ctx.Identity.ObjectIndex}"
+            : ctx.CollectionName;
+        var (createEc, tempId) = penumbra.CreateTemporaryCollection(Identity, tempName);
         if (createEc != PenumbraApiEc.Success || tempId == Guid.Empty)
         {
             lines.Add($"actorpublish: CreateTemporaryCollection -> {createEc}; nothing changed");
@@ -417,6 +547,12 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
                 var redrawn = sameActor && penumbra.RedrawObject(receipt.Identity.ObjectIndex);
                 lines.Add($"actorpublish: redraw actor #{receipt.Identity.ObjectIndex} -> {redrawn}"
                         + (sameActor ? "" : " (actor no longer at that address; skipped)"));
+                if (redrawn)
+                {
+                    var idx = receipt.Identity.ObjectIndex;
+                    deferredRedraws[idx] = (receipt.Identity.GameObjectAddress, Environment.TickCount64 + 900, "after rollback");
+                    lines.Add($"actorpublish: scheduled settle redraw for actor #{idx} in ~900ms");
+                }
             }
             // Output files are only read by the shell temp mod. Keep them for diagnosis; once the temp collection is gone
             // no live redirect references them. They live under %TEMP%\ProteusActorScope\out.
@@ -444,14 +580,19 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
             var now = Environment.TickCount64;
             if (now < nextAutoRefreshTick) return [];
             nextAutoRefreshTick = now + 500;
-            if (active.Count == 0 && watches.Count == 0 && pending.Count == 0) return [];
-
             var lines = new List<string>();
+            ProcessDeferredRedraws(now, lines);
+            ProcessCompletedLoads(now, lines);
+            if (active.Count == 0 && watches.Count == 0 && pending.Count == 0 && loading.Count == 0)
+            {
+                foreach (var l in lines) log.Information("[Proteus] {0}", l);
+                return lines;
+            }
 
             // 1) Detect actor/collection/gear/settings changes for active and watch-only sessions.
             foreach (var (idx, watch) in watches.ToList())
             {
-                if (pending.ContainsKey(idx)) continue;
+                if (pending.ContainsKey(idx) || loading.ContainsKey(idx)) continue;
                 var actorAlive = idx >= 0 && idx < objects.Length && objects[idx] is ICharacter ch && ch.IsValid()
                               && ch.Address == watch.GameObjectAddress;
                 if (!actorAlive)
@@ -546,6 +687,7 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
             // 2) Pending rebuilds: capture fresh original state after the settle delay and publish again.
             foreach (var idx in pending.Keys.OrderBy(x => x).ToList())
             {
+                if (loading.Count > 0) break;   // one background compose at a time; other rebuilds stay pending (slower but smooth)
                 var p = pending[idx];
                 if (now < p.DueAt) continue;
                 if (active.ContainsKey(idx)) { pending.Remove(idx); continue; }
@@ -618,30 +760,108 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
                         watches[idx] = nw with { Fingerprint = BuildFingerprint(nw.OriginalCollection, nw.BoundMods), GearFingerprint = GearFingerprint(context.Worn) };
                     continue;
                 }
-                var outputRoot = Path.Combine(Path.GetTempPath(), "ProteusActorScope", "out",
-                    $"actor-{idx}-{DateTime.Now:yyyyMMdd-HHmmss}");
-                ActorHostComposeResult composition;
-                try { composition = composer.Compose(context, plan, outputRoot); }
-                catch (Exception ex)
-                {
-                    log.Error(ex, "[Proteus] actorpublish auto-refresh compose failed");
-                    TryDeleteDirectory(outputRoot);
-                    lines.Add($"actorpublish: auto-refresh #{idx} — compose failed: {ex.GetType().Name}: {ex.Message} (watch kept)");
-                    continue;
-                }
-                var request = new ActorHostPublishRequest { Context = context, Plan = plan, Composition = composition };
-                var problems = Validate(request);
-                if (problems.Count > 0)
-                {
-                    TryDeleteDirectory(outputRoot);
-                    lines.Add($"actorpublish: auto-refresh #{idx} — validation refused: {string.Join(" | ", problems)}");
-                    continue;
-                }
-                var receipt = PublishCore(request, out var pubLines);
-                lines.AddRange(pubLines);
+                StartLoadLocked(idx, context, plan, fromAutoRefresh: true, NewLoadOutputRoot(idx));
+                lines.Add($"actorpublish: auto-refresh #{idx} — original collection ready; background compose queued (UI stays responsive)");
             }
 
             foreach (var l in lines) log.Information("[Proteus] {0}", l);
+            return lines;
+        }
+    }
+
+    /// <summary>Publish background-composed loads whose worker finished; every live-state check happens here on the main
+    /// thread. Inputs that changed while composing discard the output and let the watch/auto-manager rebuild.</summary>
+    private void ProcessCompletedLoads(long now, List<string> lines)
+    {
+        if (loading.Count == 0) return;
+        foreach (var idx in loading.Keys.ToList())
+        {
+            var e = loading[idx];
+            if (!e.Task.IsCompleted) continue;
+            loading.Remove(idx);
+            if (e.Canceled)
+            {
+                TryDeleteDirectory(e.OutputRoot);
+                lines.Add($"actorpublish: discarded canceled background load actor #{idx}");
+                continue;
+            }
+            var outcome = e.Task.GetAwaiter().GetResult();
+            if (outcome.Error != null)
+            {
+                log.Error(outcome.Error, "[Proteus] actorpublish background compose failed for #{0}", idx);
+                TryDeleteDirectory(e.OutputRoot);
+                lines.Add($"actorpublish: background compose failed actor #{idx}: {outcome.Error.GetType().Name}: {outcome.Error.Message}");
+                continue;
+            }
+            var composition = outcome.Result!;
+            // Full freshness revalidation on the main thread after the background compose: the actor may have moved,
+            // changed gear/collection/options/meta/resources, or another temp assignment may have appeared while composing.
+            // A fresh Capture + meta + resource fingerprint comparison is cheap compared to a wrong/stale publish.
+            var fresh = preflight.Capture(idx, out _);
+            var freshMeta = fresh != null ? penumbra.GetMetaManipulations(idx) : null;
+            var sameAddress = fresh != null && fresh.Identity.GameObjectAddress == e.Context.Identity.GameObjectAddress;
+            var sameCollection = fresh != null && fresh.CollectionId == e.Context.CollectionId;
+            var drawSame = fresh != null && fresh.DrawCollectionVerified && fresh.DrawCollectionId == fresh.CollectionId;
+            var gearSame = fresh != null && string.Equals(GearFingerprint(fresh.Worn), GearFingerprint(e.Context.Worn), StringComparison.Ordinal);
+            var resourcesSame = fresh != null && string.Equals(ResourceFingerprint(fresh), e.ResourceFingerprint, StringComparison.Ordinal);
+            var metaSame = freshMeta != null && string.Equals(freshMeta, e.MetaBlob, StringComparison.Ordinal);
+            var settingsSame = fresh != null && string.Equals(BuildFingerprint(fresh.CollectionId, fresh.BoundModDirectories), e.SettingsFingerprint, StringComparison.Ordinal);
+            var boundSame = fresh != null
+                         && fresh.BoundModDirectories.OrderBy(x => x, StringComparer.OrdinalIgnoreCase)
+                              .SequenceEqual(e.Context.BoundModDirectories.OrderBy(x => x, StringComparer.OrdinalIgnoreCase));
+            if (!(sameAddress && sameCollection && drawSame && gearSame && resourcesSame && metaSame && settingsSame && boundSame))
+            {
+                TryDeleteDirectory(e.OutputRoot);
+                lines.Add($"actorpublish: discarded background load actor #{idx} — inputs changed while composing "
+                        + $"(address={sameAddress}, collection={sameCollection}, draw={drawSame}, gear={gearSame}, resources={resourcesSame}, meta={metaSame}, settings={settingsSame}, bound={boundSame})");
+                if (e.FromAutoRefresh && watches.TryGetValue(idx, out var w))
+                    watches[idx] = w with { Fingerprint = string.Empty };
+                continue;
+            }
+            var request = new ActorHostPublishRequest { Context = e.Context, Plan = e.Plan, Composition = composition };
+            var problems = Validate(request);
+            if (problems.Count > 0)
+            {
+                TryDeleteDirectory(e.OutputRoot);
+                lines.Add($"actorpublish: validation refused background load actor #{idx}: {string.Join(" | ", problems)}");
+                if (e.FromAutoRefresh && watches.TryGetValue(idx, out var w2))
+                    watches[idx] = w2 with { Fingerprint = string.Empty };
+                continue;
+            }
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var receipt = PublishCore(request, out var pubLines);
+            lines.AddRange(pubLines);
+            lines.Add($"actorpublish: background load actor #{idx} done (compose {outcome.ComposeMs}ms, publish {sw.ElapsedMilliseconds}ms, ok={receipt != null})");
+        }
+    }
+
+    /// <summary>Main-thread follow-up redraw for actors old enough to have had Penumbra finish reloading after their
+    /// temp collection/mod removal. Skips actors that are active or pending again, or whose slot/address changed.</summary>
+    private void ProcessDeferredRedraws(long now, List<string> lines)
+    {
+        if (deferredRedraws.Count == 0) return;
+        foreach (var idx in deferredRedraws.Keys.ToList())
+        {
+            var d = deferredRedraws[idx];
+            if (now < d.DueAt) continue;
+            deferredRedraws.Remove(idx);
+            if (active.ContainsKey(idx) || pending.ContainsKey(idx) || loading.ContainsKey(idx)) continue;
+            var alive = idx >= 0 && idx < objects.Length && objects[idx] is ICharacter ch && ch.IsValid()
+                     && ch.Address == d.Address;
+            if (!alive) continue;
+            var ok = penumbra.RedrawObject(idx);
+            lines.Add($"actorpublish: settle redraw actor #{idx} ({d.Reason}) -> {ok}");
+        }
+    }
+
+    /// <summary>Public main-thread settle-redraw poll for the AutoManager's disabled/cleanup path (the master switch OFF
+    /// must still complete already-scheduled rollback redraws; AutoRefreshTick is not called then).</summary>
+    public List<string> TickDeferredRedraws()
+    {
+        lock (gate)
+        {
+            var lines = new List<string>();
+            ProcessDeferredRedraws(Environment.TickCount64, lines);
             return lines;
         }
     }
@@ -672,6 +892,17 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
         => string.Join(";", worn.Where(kv => kv.Value != 0).OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
             .Select(kv => $"{kv.Key}={kv.Value}"));
 
+    /// <summary>Stable fingerprint of an actor context's resolved resource map + active materials, used to detect changes
+    /// (other mods / gear resources / meta) while a background compose is running.</summary>
+    private static string ResourceFingerprint(ActorHostContext ctx)
+    {
+        var parts = ctx.Resources.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(kv => kv.Key + "=>" + string.Join(",", kv.Value.OrderBy(x => x, StringComparer.OrdinalIgnoreCase)))
+            .ToList();
+        parts.Add("materials:" + string.Join(",", ctx.ActiveMaterialGamePaths.OrderBy(x => x, StringComparer.OrdinalIgnoreCase)));
+        return string.Join("\n", parts);
+    }
+
     private string? CurrentGearFingerprint(int actorIndex)
     {
         try
@@ -690,6 +921,10 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
     /// Manual Begin, the auto-manager and every watch/pending tick use this same predicate.</summary>
     private bool IsBlockedByPlayerCollection(Guid collection)
     {
+        // M6/P2: once actor-host owns the local player, the old local second-skin path is suppressed, so the reason for
+        // the M5 exclusion (old path reading the player's current collection) no longer applies. Fail-closed: only the
+        // auto-manager sets this true after the suppression task reports ready.
+        if (localTakeoverActive) return false;
         try
         {
             var local = penumbra.GetCollectionForObject(0);
@@ -782,6 +1017,15 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
             }
             catch (Exception ex) { log.Error(ex, "[Proteus] actorpublish dispose cleanup failed for actor #{0}", receipt.Identity.ObjectIndex); }
         }
-        lock (gate) { watches.Clear(); pending.Clear(); }
+        lock (gate)
+        {
+            foreach (var idx in loading.Keys.ToList())
+            {
+                var lines = new List<string>();
+                CancelLoadLocked(idx, lines);
+                foreach (var l in lines) log.Information("[Proteus] {0}", l);
+            }
+            watches.Clear(); pending.Clear();
+        }
     }
 }

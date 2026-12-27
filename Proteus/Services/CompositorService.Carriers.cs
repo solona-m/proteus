@@ -497,6 +497,7 @@ public partial class CompositorService
     private void ReconcileInvisibleGlasses(bool gearWanted, bool shellBuilt, bool hostedOnFacewear,
         bool alreadyHosted = false, bool facewearWriteFailed = false, bool removeOnly = false)
     {
+        if (_actorHostLocalOwned) return;   // M6/P2: actor-host owns the local player; old carrier reconcilers must not write.
         if (InvisibleGlasses.Resolve(Plugin.DataManager, log) is not { } g) return;
 
         // A stray carrier (a design or automation put it back) becomes ours here when it is exactly our row. Never in
@@ -904,6 +905,7 @@ public partial class CompositorService
     private void ReconcileEmperorRing(bool gearWanted, bool shellBuilt, IReadOnlyList<string>? carrierSlots,
                                       bool selfScheduleRetry = false)
     {
+        if (_actorHostLocalOwned) return;   // M6/P2: never (re)inject or remove old carriers while actor-host owns the player.
         // One pass per carrier slot, then one removal sweep. Each slot resolves its own item id (same model set, different items).
         foreach (var slot in carrierSlots ?? [])
             ReconcileOneCarrier(slot, selfScheduleRetry);

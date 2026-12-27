@@ -679,7 +679,7 @@ public partial class CompositorService : IDisposable
         if (BootCompositeHold) return;
         var now = Environment.TickCount64;
         if (!_boot.Due(now)) return;                                // composited this login, or backing off
-        if (!config.PluginEnabled || !penumbra.IsAvailable) return; // wait for Penumbra IPC
+        if (!config.PluginEnabled || !penumbra.IsAvailable || _actorHostLocalOwned) return; // wait for Penumbra IPC / actor-host local ownership
         if (Interlocked.Exchange(ref _bootProbeRunning, 1) == 1) return;
 
         Task.Run(() =>

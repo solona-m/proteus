@@ -175,6 +175,7 @@ public partial class CompositorService
 
         public void Run()
         {
+            if (compositor._actorHostLocalOwned) return;   // M6/P2: old local path suppressed while actor-host owns the player.
             try
             {
                 latchStamp = compositor._bodyAtrLatch.Stamp();
@@ -1240,6 +1241,12 @@ public partial class CompositorService
             // ── Superseded: stop before the publish ───────────────────────────
             // Protects publish integrity: WriteManagedModJson replaces the manifest wholesale, so a stale run finishing second
             // would reinstate old output and clear _forcePending. Ahead of every publish below; the gear phase writes only next* locals.
+            if (compositor._actorHostLocalOwned)
+            {
+                compositor.log.Information("[Proteus] recomposite not publishing — actor-host owns the local player ({0:F0}ms in)",
+                    PhaseCounter.MsSince(tRunStart));
+                return false;
+            }
             if (compositor.Superseded(epoch))
             {
                 compositor.log.Information("[Proteus] recomposite superseded — a newer composite is running; not "

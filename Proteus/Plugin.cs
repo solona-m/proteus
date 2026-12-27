@@ -36,7 +36,7 @@ public sealed class Plugin : IDalamudPlugin
 #endif
 
     /// <summary>Hand-maintained; bump it for in-game testing. <see cref="BuildStamp"/> is the one that can't go stale.</summary>
-    public const int BuildNumber = 1590;   // actor-host M5: remembered actor-publish switch + main-off cleanup + player-collection watch guard
+    public const int BuildNumber = 1597;   // actor-host M6: review hardening (carrier ownership, in-flight gates, loading cancel/revalidation, settle-redraw on master off)
 
     /// <summary>
     /// Which set of release notes is current. Raise it when a release has something new to say: the window
@@ -141,6 +141,17 @@ public sealed class Plugin : IDalamudPlugin
                                                    () => framework.IsInFrameworkUpdateThread,
                                                    a => _ = framework.RunOnTick(a, TimeSpan.FromMilliseconds(250)),
                                                    log));
+        // M6 UI consolidation: the old "Actor publish" and "Take over local player (P2)" checkboxes are merged into the
+        // single unified ActorHostAutoPublish switch. Migrate existing preferences once: old P2 ON implies unified ON;
+        // both ON stays ON; the retired flag is cleared.
+        var migratedUi = false;
+        if (config.ActorHostTakeOverLocal)
+        {
+            config.ActorHostAutoPublish = true;
+            config.ActorHostTakeOverLocal = false;
+            migratedUi = true;
+        }
+        if (migratedUi) config.Save();
 
         Interop.Ipc.IpcLog.Attach(log);
         penumbra = new PenumbraBridge(pluginInterface, log, framework, ObjectTable);
@@ -201,7 +212,7 @@ public sealed class Plugin : IDalamudPlugin
         actorHostComposer = new ActorHostComposer(penumbra, textureLoader, discovery, uvRemap, config, log);
         actorHostPublisher = new ActorHostPublisher(ObjectTable, penumbra, actorHostPreflight, actorHostComposer, log, glamourer);
         actorHostAutoManager = new ActorHostAutoManager(ObjectTable, penumbra, glamourer, gearBindings, actorHostPreflight,
-            actorHostPublisher, config, log);
+            actorHostPublisher, compositor, config, log);
         editRouter = new OverlayEditRouter(presets, designBindings, gearBindings);
 
         // Proteus's public IPC (docs/contrib-clean-room-spec.md §2, §3).
