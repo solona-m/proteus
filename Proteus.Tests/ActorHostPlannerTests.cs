@@ -352,4 +352,66 @@ public class ActorHostPlannerTests
             try { Directory.Delete(outputRoot, recursive: true); } catch { }
         }
     }
+
+    [Fact]
+    [Trait("Plan", "AC-actor-host-bibo")]
+    public void Worn_body_type_prefers_bibo_over_vanilla_when_both_skin_materials_are_active()
+    {
+        const string bodyA = "chara/human/c1801/obj/body/b0001/material/v0001/mt_c1801b0001_a.mtrl";
+        const string bodyBibo = "chara/human/c1801/obj/body/b0001/material/v0001/mt_c1801b0001_bibo.mtrl";
+        const string bodyEve = "chara/human/c1801/obj/body/b0001/material/v0001/mt_c1801b0001_eve.mtrl";
+        const string topA = "chara/equipment/e6252/material/v0001/mt_c0201e6252_top_a.mtrl";
+
+        // The resource map can list the vanilla skin material before the bibo body's own material.
+        Assert.Equal("bibo", ActorHostPreflight.InferWornBodyType([bodyA, topA, bodyBibo]));
+        Assert.Equal("gen3", ActorHostPreflight.InferWornBodyType([bodyA, bodyEve]));
+        Assert.Equal("gen2", ActorHostPreflight.InferWornBodyType([bodyA, topA]));
+        Assert.Null(ActorHostPreflight.InferWornBodyType([topA]));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-actor-host-bibo")]
+    public void Bibo_with_vanilla_skin_material_beside_it_passes_the_evidence_gate()
+    {
+        var materials = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "chara/human/c1801/obj/body/b0001/material/v0001/mt_c1801b0001_a.mtrl",
+            "chara/human/c1801/obj/body/b0001/material/v0001/mt_c1801b0001_bibo.mtrl",
+            "chara/equipment/e6252/material/v0001/mt_c0201e6252_top_a.mtrl",
+        };
+        const string topPath = "chara/equipment/e6252/model/c0201e6252_top.mdl";
+        var dir = Path.Combine(Path.GetTempPath(), "ProteusActorScope", "out", "bodytype-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var topFile = Path.Combine(dir, "top.mdl");
+            File.WriteAllBytes(topFile, [0]);
+            var ctx = Target with
+            {
+                BodyType = ActorHostPreflight.InferWornBodyType(materials),
+                DrawCollectionId = Target.CollectionId,
+                DrawCollectionVerified = true,
+                Models = new ActorHostModelSet
+                {
+                    EquippedParts = new Dictionary<string, string> { ["top"] = topPath },
+                },
+                SlotVariants = [new EquippedSlotVariants.Slot("top", 6252, 1)],
+                ActiveMaterialGamePaths = materials,
+                Resources = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase)
+                {
+                    [topFile] = new(StringComparer.OrdinalIgnoreCase) { topPath },
+                },
+            };
+
+            Assert.Equal("bibo", ctx.BodyType);
+            Assert.Empty(ActorHostPreflight.EvidenceProblems(ctx));
+            // The rejection is about the body UV, not about the gear/option/binding evidence.
+            Assert.Contains(ActorHostPreflight.EvidenceProblems(ctx with { BodyType = "gen2" }),
+                e => e.Contains("body type is 'gen2'") && e.Contains("requires bibo"));
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+        }
+    }
 }

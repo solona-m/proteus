@@ -279,4 +279,18 @@ public class GearBindingWiringTests
         Assert.Contains("Task.Run(", byId);
         Assert.Contains("Names  = ItemNames.ById(Plugin.DataManager, log);", Service());
     }
+
+    [Fact]
+    [Trait("Plan", "AC-gear-bindings-8")]
+    public void Actor_host_owned_bindings_show_raw_worn_state_but_keep_old_writes_gated()
+    {
+        var svc = Service();
+        Assert.Contains("public bool IsEquipped(GearKey key) => tick.IsWorn(key);", svc);
+        Assert.Contains("public bool ActorHostOwned => config.PluginEnabled && config.GearBindingEnabled && compositor.ActorHostLocalOwned;", svc);
+
+        var section = Source("Gui/GearBindingsSection.cs");
+        Assert.Contains("GearBindingsView.Rows(bindings, featureOn, gear.IsEquipped, gear.IsOverridesOnly,", section);
+        Assert.Contains("_filter, c, s, gear.ActorHostOwned);", section);
+        Assert.Contains("GearBindingPlanner.Gate(featureOn, equipped)", Source("Services/GearBindingsView.cs"));
+    }
 }

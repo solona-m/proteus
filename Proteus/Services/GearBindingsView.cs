@@ -57,19 +57,21 @@ public static class GearBindingsView
 
     /// <summary>
     /// Every binding as a row, in slot order then by name; filtered by item, slot label or mod. While off nothing reads as
-    /// worn and Apply/Update are gated off (D30).
+    /// worn and Apply/Update are gated off (D30). While actor-host owns the local player the old path is suppressed, but
+    /// the user's gear-binding switch is still on: the worn marker follows raw worn state, while Apply/Update stay gated off.
     /// </summary>
     public static List<GearRow> Rows(
         IReadOnlyList<GearBinding> bindings, bool featureOn, Func<GearKey, bool> isWorn, Func<GearKey, bool> coloursOnly,
         IReadOnlyDictionary<string, string>? installed, ItemNameIndex? names, string filter,
-        CommonStrings c, GearBindingsStrings s)
+        CommonStrings c, GearBindingsStrings s, bool actorHostOwned = false)
     {
         var rows = new List<GearRow>();
         foreach (var b in bindings)
         {
             var key = b.Key;
             var label = PieceLabel(key, b.ItemName, names, c, s);
-            bool worn = featureOn && isWorn(key);
+            bool equipped = isWorn(key);
+            bool worn = equipped && (featureOn || actorHostOwned);
             var mods = b.Mods.Select(m =>
             {
                 bool missing = installed != null && !installed.ContainsKey(m.ModDirectory);
@@ -83,7 +85,7 @@ public static class GearBindingsView
             if (filter.Length > 0 && !search.Contains(filter, StringComparison.OrdinalIgnoreCase)) continue;
 
             rows.Add(new GearRow(key, label, search, worn, worn && coloursOnly(key), b.Mods.Count, b.SwitchOffOthers,
-                b.CapturedUtc, GearBindingPlanner.Gate(featureOn, isWorn(key)), mods));
+                b.CapturedUtc, GearBindingPlanner.Gate(featureOn, equipped), mods));
         }
         return rows.OrderBy(r => GearBindingPlanner.SlotRank(r.Key.Slot))
                    .ThenBy(r => r.Label, StringComparer.OrdinalIgnoreCase).ToList();

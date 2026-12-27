@@ -36,7 +36,7 @@ public sealed class Plugin : IDalamudPlugin
 #endif
 
     /// <summary>Hand-maintained; bump it for in-game testing. <see cref="BuildStamp"/> is the one that can't go stale.</summary>
-    public const int BuildNumber = 1599;   // actor-host M6: watch treats own effective temp collection as expected (fallback-assigned actors no longer rollback-loop)
+    public const int BuildNumber = 1600;   // actor-host: worn body type prefers bibo over vanilla material; Bindings worn marker survives unified takeover
 
     /// <summary>
     /// Which set of release notes is current. Raise it when a release has something new to say: the window

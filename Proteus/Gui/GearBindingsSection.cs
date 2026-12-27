@@ -92,8 +92,8 @@ internal sealed class GearBindingsSection
         }
 
         bool featureOn = gear.FeatureOn;
-        var rows = GearBindingsView.Rows(bindings, featureOn, gear.IsWorn, gear.IsOverridesOnly,
-            InstalledMods(), gear.Names, _filter, c, s);
+        var rows = GearBindingsView.Rows(bindings, featureOn, gear.IsEquipped, gear.IsOverridesOnly,
+            InstalledMods(), gear.Names, _filter, c, s, gear.ActorHostOwned);
         if (rows.Count == 0)
         {
             ProteusStyle.DisabledWrapped(string.Format(Strings.Export.NoMatchFmt, _filter));

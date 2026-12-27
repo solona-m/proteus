@@ -23,8 +23,9 @@ public class GearBindingsViewTests
 
     private static List<GearRow> Rows(IReadOnlyList<GearBinding> bs, bool on = true, Func<GearKey, bool>? worn = null,
         Func<GearKey, bool>? coloursOnly = null, string filter = "", IReadOnlyDictionary<string, string>? installed = null,
-        ItemNameIndex? names = null)
-        => GearBindingsView.Rows(bs, on, worn ?? (_ => false), coloursOnly ?? (_ => false), installed, names, filter, C, S);
+        ItemNameIndex? names = null, bool actorHostOwned = false)
+        => GearBindingsView.Rows(bs, on, worn ?? (_ => false), coloursOnly ?? (_ => false), installed, names, filter, C, S,
+            actorHostOwned);
 
     [Fact]
     [Trait("Plan", "AC-gear-bindings-6")]
@@ -287,6 +288,16 @@ public class GearBindingsViewTests
         var row = Rows([B(Shorts, "Shorts", "M")], on: false, worn: _ => true, coloursOnly: _ => true).Single();
         Assert.False(row.Worn);
         Assert.False(row.ColoursOnly);
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-gear-bindings-8")]
+    public void Actor_host_owned_rows_show_raw_worn_marker_but_keep_actions_gated_off()
+    {
+        var row = Rows([B(Shorts, "Shorts", "M")], on: false, worn: _ => true, actorHostOwned: true).Single();
+        Assert.True(row.Worn);
+        Assert.Equal(RowGate.Off, row.Gate);
+        Assert.Equal(S.OffTip, GearBindingsView.ApplyTip(row.Gate, S));
     }
 
     [Fact]

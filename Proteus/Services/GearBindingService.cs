@@ -153,6 +153,14 @@ public sealed partial class GearBindingService : IDisposable, IGearTickHost
 
     public bool IsWorn(GearKey key) => FeatureOn && tick.IsWorn(key);
 
+    /// <summary>Whether the player wears this piece, independent of the old path's write gate (read-only display).</summary>
+    public bool IsEquipped(GearKey key) => tick.IsWorn(key);
+
+    /// <summary>While unified actor-host owns the local player the user's gear-binding switch is still on, but the old
+    /// write path is suppressed. The Bindings tab keeps showing the real worn marker from raw gear state; actions stay
+    /// gated by <see cref="FeatureOn"/>.</summary>
+    public bool ActorHostOwned => config.PluginEnabled && config.GearBindingEnabled && compositor.ActorHostLocalOwned;
+
     /// <summary>The piece shows its colours, but its saved settings weren't applied (D7): "colours only".</summary>
     public bool IsOverridesOnly(GearKey key) => engine.ActiveFor(key)?.OverridesOnly == true;
 

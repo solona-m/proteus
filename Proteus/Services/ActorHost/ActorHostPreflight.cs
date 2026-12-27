@@ -38,6 +38,28 @@ public sealed class ActorHostPreflight
         this.discovery = discovery;
     }
 
+    /// <summary>
+    /// The worn body's UV space from its active materials. A bibo body can still have a vanilla (gen2) material beside
+    /// it (gear and shared body-mod files both ship vanilla skin), and the resource map has no stable order; choosing
+    /// the first material would flip between bibo and gen2. Prefer bibo, then gen3, over gen2, matching the shell's
+    /// "asymmetric space wins over gen2" rule.
+    /// </summary>
+    public static string? InferWornBodyType(IEnumerable<string>? activeMaterials)
+    {
+        var types = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (activeMaterials != null)
+        {
+            foreach (var material in activeMaterials)
+            {
+                if (UVRemapService.InferBodyType(material) is { } type) types.Add(type);
+            }
+        }
+        if (types.Contains("bibo")) return "bibo";
+        if (types.Contains("gen3")) return "gen3";
+        if (types.Contains("gen2")) return "gen2";
+        return null;
+    }
+
     /// <summary>Capture the immutable actor context from read-only live data; returns null with an error when a
     /// required input is missing. Framework thread only.</summary>
     public ActorHostContext? Capture(int actorIndex, out string? error)
@@ -123,9 +145,7 @@ public sealed class ActorHostPreflight
             if (charCode == null && drawnRace is { Length: 4 })
                 charCode = "c" + drawnRace;
 
-            var bodyType = activeMaterials
-                .Select(UVRemapService.InferBodyType)
-                .FirstOrDefault(t => !string.IsNullOrEmpty(t));
+            var bodyType = InferWornBodyType(activeMaterials);
 
             Dictionary<string, HashSet<string>> shapes;
             try { shapes = BodyShapeReader.ReadEnabledShapes(address); }
