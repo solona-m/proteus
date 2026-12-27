@@ -37,6 +37,15 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
     // One independent publish per actor. Each receipt owns its own temp collection, freeze/shell temp mods and output root;
     // actors in different original collections (or even the same one) may be active at once.
     private readonly Dictionary<int, ActorHostPublishReceipt> active = new();
+    // Auto-refresh: for each actor we track the bound mods' settings in its ORIGINAL collection. A change (e.g. the user
+    // picks another Bodysuit option in Penumbra) triggers a safe rebuild: roll the temp collection back, let the actor
+    // return to its original collection, then capture/plan/compose/publish again. Watches survive a rebuild that yields
+    // no overlay (e.g. -Omit-), so selecting an option again can republish automatically.
+    private sealed record WatchEntry(Guid OriginalCollection, nint GameObjectAddress, IReadOnlyList<string> BoundMods, string Fingerprint);
+    private sealed record PendingRefresh(Guid OriginalCollection, nint GameObjectAddress, long DueAt, int Attempts);
+    private readonly Dictionary<int, WatchEntry> watches = new();
+    private readonly Dictionary<int, PendingRefresh> pending = new();
+    private long nextAutoRefreshTick;
 
     public ActorHostPublisher(IObjectTable objects, PenumbraBridge penumbra, ActorHostPreflight preflight,
                               ActorHostComposer composer, IPluginLog log)
@@ -54,11 +63,15 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
     {
         lock (gate)
         {
-            if (active.Count == 0) return ["actorpublish: off (no active publish)"];
-            var lines = active.Values.OrderBy(r => r.Identity.ObjectIndex)
-                .Select(r => $"actorpublish: ON actor=#{r.Identity.ObjectIndex} {r.Identity.Name}; tempCollection={r.TemporaryCollection:D}; "
-                           + $"tags=[{string.Join(", ", r.TempMods.Select(t => $"{t.Tag}@{t.Priority}"))}]; outputs={r.OutputFiles.Count}")
-                .ToList();
+            var lines = new List<string>();
+            foreach (var r in active.Values.OrderBy(r => r.Identity.ObjectIndex))
+                lines.Add($"actorpublish: ON actor=#{r.Identity.ObjectIndex} {r.Identity.Name}; tempCollection={r.TemporaryCollection:D}; "
+                        + $"tags=[{string.Join(", ", r.TempMods.Select(t => $"{t.Tag}@{t.Priority}"))}]; outputs={r.OutputFiles.Count}");
+            foreach (var idx in pending.Keys.OrderBy(x => x))
+                lines.Add($"actorpublish: auto-refresh #{idx} pending rebuild (waiting for the original collection to settle)");
+            foreach (var idx in watches.Keys.Where(x => !active.ContainsKey(x) && !pending.ContainsKey(x)).OrderBy(x => x))
+                lines.Add($"actorpublish: auto-refresh watch #{idx} (shell off; waiting for an enabled overlay in its original collection)");
+            if (lines.Count == 0) return ["actorpublish: off (no active publish)"];
             lines.Add("actorpublish: run '/proteus actorpublish off' to clean up all actor publishes, or '/proteus actorpublish off <index>' for one");
             return lines;
         }
@@ -72,6 +85,8 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
         {
             if (active.ContainsKey(actorIndex))
                 return [$"actorpublish: actor #{actorIndex} already active; run '/proteus actorpublish off {actorIndex}' first", .. Status()];
+            if (pending.ContainsKey(actorIndex))
+                return [$"actorpublish: actor #{actorIndex} has an auto-refresh pending; wait a moment or run '/proteus actorpublish off {actorIndex}' first"];
             if (actorIndex <= 0)
                 return ["actorpublish: refusing local player index 0; this slice publishes a non-local actor only"];
             var context = preflight.Capture(actorIndex, out var captureError);
@@ -111,43 +126,65 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
         }
     }
 
-    /// <summary>Clean up one actor's publish when <paramref name="actorIndex"/> is given, otherwise every active actor
-    /// publish. Each receipt is independent: one failed deletion stays retryable while the others still clean up.</summary>
+    /// <summary>Clean up one actor's publish/auto-refresh when <paramref name="actorIndex"/> is given, otherwise every
+    /// active actor publish and watch. Each receipt is independent: one failed deletion stays retryable while the others
+    /// still clean up.</summary>
     public List<string> End(int? actorIndex = null)
     {
         lock (gate)
         {
-            List<ActorHostPublishReceipt> targets;
+            var indices = new HashSet<int>();
             if (actorIndex is { } one)
             {
-                if (!active.TryGetValue(one, out var found))
-                    return [$"actorpublish: off (actor #{one} has no active publish)"];
-                targets = [found];
+                indices.Add(one);
             }
             else
             {
-                targets = active.Values.OrderBy(r => r.Identity.ObjectIndex).ToList();
+                foreach (var k in active.Keys) indices.Add(k);
+                foreach (var k in watches.Keys) indices.Add(k);
+                foreach (var k in pending.Keys) indices.Add(k);
             }
-            if (targets.Count == 0) return ["actorpublish: off (no active publish)"];
+            if (indices.Count == 0) return ["actorpublish: off (no active publish)"];
 
             var lines = new List<string>();
-            foreach (var receipt in targets)
+            var cleanedAny = false;
+            foreach (var idx in indices.OrderBy(x => x))
             {
-                var idx = receipt.Identity.ObjectIndex;
-                lines.Add($"actorpublish: cleaning up actor #{idx} ({receipt.Identity.Name})...");
-                var tempGone = RollbackCore(receipt, redraw: true, lines);
-                if (tempGone)
+                if (active.TryGetValue(idx, out var receipt))
                 {
-                    active.Remove(idx);
-                    lines.Add($"actorpublish: OFF — actor #{idx} returned to its original collection; "
-                            + "temp mods/collection removed. Output files kept for diagnosis at " + receipt.OutputRoot);
+                    cleanedAny = true;
+                    lines.Add($"actorpublish: cleaning up actor #{idx} ({receipt.Identity.Name})...");
+                    var tempGone = RollbackCore(receipt, redraw: true, lines);
+                    if (tempGone)
+                    {
+                        active.Remove(idx);
+                        watches.Remove(idx);
+                        pending.Remove(idx);
+                        lines.Add($"actorpublish: OFF — actor #{idx} returned to its original collection; "
+                                + "temp mods/collection removed. Output files kept for diagnosis at " + receipt.OutputRoot);
+                    }
+                    else
+                    {
+                        lines.Add($"actorpublish: WARNING — temporary collection deletion was not confirmed for actor #{idx}; "
+                                + $"keeping that session — retry '/proteus actorpublish off {idx}'");
+                        continue;
+                    }
                 }
-                else
+                if (!active.ContainsKey(idx))
                 {
-                    lines.Add($"actorpublish: WARNING — temporary collection deletion was not confirmed for actor #{idx}; "
-                            + $"keeping that session — retry '/proteus actorpublish off {idx}'");
+                    var hadWatch = watches.Remove(idx);
+                    var hadPending = pending.Remove(idx);
+                    if (hadWatch || hadPending)
+                    {
+                        cleanedAny = true;
+                        lines.Add($"actorpublish: auto-refresh watch stopped for actor #{idx}");
+                    }
                 }
             }
+            if (!cleanedAny)
+                return [actorIndex is { } missing
+                    ? $"actorpublish: off (actor #{missing} has no active publish or auto-refresh watch)"
+                    : "actorpublish: off (no active publish)"];
             return lines;
         }
     }
@@ -284,7 +321,7 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
                 manipString: originalMeta!))
         {
             lines.Add("actorpublish: freeze temp mod was refused");
-            if (RollbackCore(receipt, redraw: true, lines)) active.Remove(ctx.Identity.ObjectIndex);
+            if (RollbackCore(receipt, redraw: true, lines)) DropActiveAndPending(ctx.Identity.ObjectIndex);
             return null;
         }
 
@@ -293,7 +330,7 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
         if (!penumbra.SetTemporaryMod(receipt.TempMods[1].Tag, tempId, shellPaths, ShellPriority))
         {
             lines.Add("actorpublish: shell temp mod was refused");
-            if (RollbackCore(receipt, redraw: true, lines)) active.Remove(ctx.Identity.ObjectIndex);
+            if (RollbackCore(receipt, redraw: true, lines)) DropActiveAndPending(ctx.Identity.ObjectIndex);
             return null;
         }
 
@@ -302,10 +339,13 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
         if (!redrawn)
         {
             lines.Add("actorpublish: RedrawObject returned false; rolling back");
-            if (RollbackCore(receipt, redraw: false, lines)) active.Remove(ctx.Identity.ObjectIndex);
+            if (RollbackCore(receipt, redraw: false, lines)) DropActiveAndPending(ctx.Identity.ObjectIndex);
             return null;
         }
         lines.Add("actorpublish: expected real Cosmic Bodysuit on this actor only; run '/proteus actorpublish off' to restore");
+        watches[ctx.Identity.ObjectIndex] = new WatchEntry(ctx.CollectionId, ctx.Identity.GameObjectAddress,
+            ctx.BoundModDirectories.ToList(), BuildFingerprint(ctx.CollectionId, ctx.BoundModDirectories));
+        pending.Remove(ctx.Identity.ObjectIndex);
         return receipt;
     }
 
@@ -316,9 +356,25 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
             var lines = new List<string>();
             var gone = RollbackCore(receipt, redraw: true, lines);
             if (gone && active.TryGetValue(receipt.Identity.ObjectIndex, out var current) && ReferenceEquals(current, receipt))
-                active.Remove(receipt.Identity.ObjectIndex);
+                Forget(receipt.Identity.ObjectIndex);
             return lines;
         }
+    }
+
+    private void Forget(int actorIndex)
+    {
+        active.Remove(actorIndex);
+        watches.Remove(actorIndex);
+        pending.Remove(actorIndex);
+    }
+
+    /// <summary>After a failed publish that successfully rolled its temp collection back, forget the active/pending
+    /// session but KEEP its watch: the actor is back on its original collection, so a later settings change (or manual
+    /// action) can rebuild it automatically.</summary>
+    private void DropActiveAndPending(int actorIndex)
+    {
+        active.Remove(actorIndex);
+        pending.Remove(actorIndex);
     }
 
     private bool RollbackCore(ActorHostPublishReceipt receipt, bool redraw, List<string> lines)
@@ -358,6 +414,158 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
             lines.Add($"actorpublish: rollback threw {ex.GetType().Name}: {ex.Message}");
         }
         return tempDeleted;
+    }
+
+    /// <summary>
+    /// Auto-refresh tick, called on the main/draw thread. Polls the bound mods' settings in each watched actor's ORIGINAL
+    /// collection (Penumbra UI edits land there even while the actor draws with our temporary collection). When a
+    /// setting changes: roll back that actor's old temp collection, wait for it to draw its original collection again,
+    /// then capture/plan/compose/publish a new shell. If the new selection is -Omit-/disabled (plan not Go), the shell
+    /// stays off but the watch remains, so selecting an overlay again republishes automatically without a manual on.
+    /// Only bound-mod settings are polled: gear/meta changes while active still need a manual off/on.
+    /// </summary>
+    public List<string> AutoRefreshTick()
+    {
+        lock (gate)
+        {
+            var now = Environment.TickCount64;
+            if (now < nextAutoRefreshTick) return [];
+            nextAutoRefreshTick = now + 500;
+            if (active.Count == 0 && watches.Count == 0 && pending.Count == 0) return [];
+
+            var lines = new List<string>();
+
+            // 1) Detect changed original settings for active and watch-only sessions.
+            foreach (var (idx, watch) in watches.ToList())
+            {
+                if (pending.ContainsKey(idx)) continue;
+                var fp = BuildFingerprint(watch.OriginalCollection, watch.BoundMods);
+                if (string.Equals(fp, watch.Fingerprint, StringComparison.Ordinal)) continue;
+                if (active.TryGetValue(idx, out var receipt))
+                {
+                    lines.Add($"actorpublish: auto-refresh #{idx} — original bound-mod settings changed; rebuilding");
+                    var tempGone = RollbackCore(receipt, redraw: true, lines);
+                    if (!tempGone)
+                    {
+                        lines.Add($"actorpublish: auto-refresh #{idx} — rollback was not confirmed; keeping the current shell and watch");
+                        continue;
+                    }
+                    active.Remove(idx);
+                    watches[idx] = watch with { Fingerprint = fp };
+                    pending[idx] = new PendingRefresh(watch.OriginalCollection, watch.GameObjectAddress, now + 600, 0);
+                    lines.Add($"actorpublish: auto-refresh #{idx} — old shell removed; waiting for the original collection to settle");
+                }
+                else
+                {
+                    lines.Add($"actorpublish: auto-refresh #{idx} — original bound-mod settings changed while shell off; rebuilding");
+                    watches[idx] = watch with { Fingerprint = fp };
+                    pending[idx] = new PendingRefresh(watch.OriginalCollection, watch.GameObjectAddress, now + 100, 0);
+                }
+            }
+
+            // 2) Pending rebuilds: capture fresh original state after the settle delay and publish again.
+            foreach (var idx in pending.Keys.OrderBy(x => x).ToList())
+            {
+                var p = pending[idx];
+                if (now < p.DueAt) continue;
+                if (active.ContainsKey(idx)) { pending.Remove(idx); continue; }
+                var context = preflight.Capture(idx, out var captureError);
+                if (context != null
+                    && (context.Identity.GameObjectAddress != p.GameObjectAddress || context.CollectionId != p.OriginalCollection))
+                {
+                    pending.Remove(idx);
+                    watches.Remove(idx);
+                    lines.Add($"actorpublish: auto-refresh #{idx} — actor/collection identity changed "
+                            + $"(expected 0x{p.GameObjectAddress:X} / {p.OriginalCollection:D}); watch stopped");
+                    continue;
+                }
+                if (context == null || !context.DrawCollectionVerified || context.DrawCollectionId != context.CollectionId)
+                {
+                    var attempts = p.Attempts + 1;
+                    if (attempts >= 10)
+                    {
+                        pending.Remove(idx);
+                        watches.Remove(idx);
+                        lines.Add($"actorpublish: auto-refresh #{idx} — original collection did not settle "
+                                + $"({captureError ?? "draw collection still temporary"}); gave up; run '/proteus actorpublish on {idx}' when ready");
+                    }
+                    else pending[idx] = p with { Attempts = attempts, DueAt = now + 350 };
+                    continue;
+                }
+                pending.Remove(idx);
+                var evidence = ActorHostPreflight.EvidenceProblems(context);
+                if (evidence.Count > 0)
+                {
+                    lines.Add($"actorpublish: auto-refresh #{idx} — evidence gate failed; shell stays off (watch kept): {string.Join(" | ", evidence)}");
+                    if (watches.TryGetValue(idx, out var ew)) watches[idx] = ew with { Fingerprint = BuildFingerprint(ew.OriginalCollection, ew.BoundMods) };
+                    continue;
+                }
+                var plan = preflight.BuildPlannedPlan(context, out _, out _, out var planError);
+                if (plan == null)
+                {
+                    var attempts = p.Attempts + 1;
+                    if (attempts >= 10)
+                    {
+                        pending.Remove(idx);
+                        watches.Remove(idx);
+                        lines.Add($"actorpublish: auto-refresh #{idx} — could not resolve the original collection after 10 attempts "
+                                + $"({planError}); gave up; run '/proteus actorpublish on {idx}' when ready");
+                    }
+                    else
+                    {
+                        pending[idx] = p with { Attempts = attempts, DueAt = now + 350 };
+                    }
+                    continue;
+                }
+                if (!plan.Go)
+                {
+                    lines.Add($"actorpublish: auto-refresh #{idx} — original collection now has no enabled overlay; shell stays off (watch kept): "
+                            + $"{planError ?? string.Join(" | ", plan?.Blockers ?? ["no plan"])}");
+                    if (watches.TryGetValue(idx, out var nw)) watches[idx] = nw with { Fingerprint = BuildFingerprint(nw.OriginalCollection, nw.BoundMods) };
+                    continue;
+                }
+                var outputRoot = Path.Combine(Path.GetTempPath(), "ProteusActorScope", "out",
+                    $"actor-{idx}-{DateTime.Now:yyyyMMdd-HHmmss}");
+                ActorHostComposeResult composition;
+                try { composition = composer.Compose(context, plan, outputRoot); }
+                catch (Exception ex)
+                {
+                    log.Error(ex, "[Proteus] actorpublish auto-refresh compose failed");
+                    TryDeleteDirectory(outputRoot);
+                    lines.Add($"actorpublish: auto-refresh #{idx} — compose failed: {ex.GetType().Name}: {ex.Message} (watch kept)");
+                    continue;
+                }
+                var request = new ActorHostPublishRequest { Context = context, Plan = plan, Composition = composition };
+                var problems = Validate(request);
+                if (problems.Count > 0)
+                {
+                    TryDeleteDirectory(outputRoot);
+                    lines.Add($"actorpublish: auto-refresh #{idx} — validation refused: {string.Join(" | ", problems)}");
+                    continue;
+                }
+                var receipt = PublishCore(request, out var pubLines);
+                lines.AddRange(pubLines);
+            }
+
+            foreach (var l in lines) log.Information("[Proteus] {0}", l);
+            return lines;
+        }
+    }
+
+    /// <summary>Fingerprint the bound mods' effective settings (enabled, priority, all option groups) in a collection.
+    /// Read on the main/draw thread; includes any non-Cosmic group on those mods too.</summary>
+    private string BuildFingerprint(Guid collection, IReadOnlyList<string> modDirs)
+    {
+        var parts = new List<string>();
+        foreach (var mod in modDirs.OrderBy(m => m, StringComparer.OrdinalIgnoreCase))
+        {
+            var s = penumbra.GetModSettings(collection, mod);
+            if (s is not { } v) { parts.Add($"{mod}|missing"); continue; }
+            var opts = v.Options.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
+                .Select(kv => $"{kv.Key}={string.Join(",", kv.Value.OrderBy(x => x, StringComparer.OrdinalIgnoreCase))}");
+            parts.Add($"{mod}|{v.Enabled}|{v.Priority}|{string.Join(";", opts)}");
+        }
+        return string.Join("\n", parts);
     }
 
     private static byte[]? ReadRawGameFile(string gamePath)
@@ -444,5 +652,6 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
             }
             catch (Exception ex) { log.Error(ex, "[Proteus] actorpublish dispose cleanup failed for actor #{0}", receipt.Identity.ObjectIndex); }
         }
+        lock (gate) { watches.Clear(); pending.Clear(); }
     }
 }

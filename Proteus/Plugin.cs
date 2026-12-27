@@ -36,7 +36,7 @@ public sealed class Plugin : IDalamudPlugin
 #endif
 
     /// <summary>Hand-maintained; bump it for in-game testing. <see cref="BuildStamp"/> is the one that can't go stale.</summary>
-    public const int BuildNumber = 1584;   // actor-host M4: multiple concurrent actor publish sessions
+    public const int BuildNumber = 1586;   // actor-host M4: harden auto-refresh identity, watch retention and transient errors
 
     /// <summary>
     /// Which set of release notes is current. Raise it when a release has something new to say: the window
@@ -445,6 +445,11 @@ public sealed class Plugin : IDalamudPlugin
         // Before the window system, and unconditionally: Dalamud stops calling a CLOSED window's Draw, which would strand an import.
         statusWindow.TickImport();
         PollDevCommand();
+        if (config.PluginEnabled)
+        {
+            try { actorHostPublisher.AutoRefreshTick(); }
+            catch (Exception ex) { Log.Error(ex, "[Proteus] actor-host auto-refresh tick failed"); }
+        }
         liveMesh.Draw();
         // Before the windows: the Studio tab reads this frame's stroke from it.
         liveBrush.Update();
