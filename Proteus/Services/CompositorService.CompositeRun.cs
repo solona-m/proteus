@@ -1498,6 +1498,7 @@ public partial class CompositorService
         // The filter is part of the decode-cache key, so it must be warmed with the one the build will request.
         private void WarmBg(string path, int w, int h, ResampleFilter filter = ResampleFilter.Auto)
         {
+            if (actorSkinOnly) return;
             var warmKey = $"{path}|{w}x{h}|{filter}";
             if (!prefetchIssued.TryAdd(warmKey, 0)) return;
             _ = Task.Run(async () =>

@@ -36,7 +36,7 @@ public sealed class Plugin : IDalamudPlugin
 #endif
 
     /// <summary>Hand-maintained; bump it for in-game testing. <see cref="BuildStamp"/> is the one that can't go stale.</summary>
-    public const int BuildNumber = 1601;   // actor-host: live worn marker + local actor-host result in original Bindings/footer UI
+    public const int BuildNumber = 1602;   // actor-host: original Skin+Gear composite paths and live binding-set watch
 
     /// <summary>
     /// Which set of release notes is current. Raise it when a release has something new to say: the window
@@ -208,9 +208,10 @@ public sealed class Plugin : IDalamudPlugin
                                               pluginInterface, framework, log);
         actorScopeProbe = new ActorScopeProbe(ObjectTable, penumbra, glamourer, discovery, gearBindings);
         actorMarker = new ActorMarkerExperiment(ObjectTable, penumbra, glamourer, textureLoader, gearBindings, log);
-        actorHostPreflight = new ActorHostPreflight(ObjectTable, penumbra, glamourer, gearBindings, discovery);
-        actorHostComposer = new ActorHostComposer(penumbra, textureLoader, discovery, uvRemap, config, log);
-        actorHostPublisher = new ActorHostPublisher(ObjectTable, penumbra, actorHostPreflight, actorHostComposer, log, glamourer);
+        actorHostPreflight = new ActorHostPreflight(ObjectTable, penumbra, glamourer, gearBindings, discovery, config);
+        actorHostComposer = new ActorHostComposer(penumbra, textureLoader, discovery, uvRemap, config, log, compositor);
+        actorHostPublisher = new ActorHostPublisher(ObjectTable, penumbra, actorHostPreflight, actorHostComposer, log, glamourer,
+            gearBindings);
         actorHostAutoManager = new ActorHostAutoManager(ObjectTable, penumbra, glamourer, gearBindings, actorHostPreflight,
             actorHostPublisher, compositor, config, log);
         editRouter = new OverlayEditRouter(presets, designBindings, gearBindings);

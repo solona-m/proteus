@@ -44,16 +44,16 @@ public static class ActorHostPlanner
                     needsUnmirroredShell: false,
                     toeCapWanted: false,
                     geometryWanted: geometryWanted);
-                var rendered = promoted ? OverlayLayer.Gear : descriptor.Layer;
+                // Same fallback as the local RouteOverlays: a Gear layer naming a surface no shell can be cut from is
+                // demoted to skin paint instead of being silently dropped or blocking the whole look.
+                var demoted = descriptor.Layer == OverlayLayer.Gear && !canShell;
+                var rendered = promoted ? OverlayLayer.Gear : demoted ? OverlayLayer.Skin : descriptor.Layer;
                 var shader = promoted
                     ? RenderModeInference.PromotedShader(descriptor, overlay.ColorTableRows)
-                    : descriptor.ShaderPackage;
+                    : demoted ? OverlayDescriptor.SkinShader : descriptor.ShaderPackage;
 
                 planned.Add(new ActorHostPlannedOverlay(
                     entry.Entry, overlay, descriptor.Layer, rendered, promoted, geometryWanted, canShell, shader, aboveGear));
-
-                if (descriptor.Layer == OverlayLayer.Gear && !canShell)
-                    blockers.Add($"{entry.Entry.ModDirectory}: Gear overlay names a material no shell can be cut from");
             }
         }
 

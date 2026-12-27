@@ -312,6 +312,10 @@ public partial class CompositorService
 
     private string? ResolveUpstreamCore(string gamePath, bool bookkeeping = false)
     {
+        // An actor-host skin pass resolves every base through the actor's own captured resource map. This scope is
+        // AsyncLocal, so the local player's upstream cache and the old local route are never consulted or mutated.
+        if (_actorSkinBaseScope.Value is { } actorScope) return actorScope.Resolve(gamePath);
+
         var disk = penumbra.ResolvePlayer(gamePath);
 
         // The Studio's preview stands in for the mod's own file (#186): the file behind it is the upstream, and a preview is

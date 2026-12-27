@@ -27,15 +27,18 @@ public sealed class ActorHostPreflight
     private readonly GlamourerBridge glamourer;
     private readonly GearBindingService gearBindings;
     private readonly SidecarDiscoveryService discovery;
+    private readonly Configuration config;
 
     public ActorHostPreflight(IObjectTable objects, PenumbraBridge penumbra, GlamourerBridge glamourer,
-                              GearBindingService gearBindings, SidecarDiscoveryService discovery)
+                              GearBindingService gearBindings, SidecarDiscoveryService discovery,
+                              Configuration config)
     {
         this.objects = objects;
         this.penumbra = penumbra;
         this.glamourer = glamourer;
         this.gearBindings = gearBindings;
         this.discovery = discovery;
+        this.config = config;
     }
 
     /// <summary>
@@ -242,6 +245,69 @@ public sealed class ActorHostPreflight
         return errors;
     }
 
+    /// <summary>Stack rank of one overlay in the original local route's bottom→top order: mod-wide stack index, group
+    /// order, then the per-group stack index (configuration defaults when the wearer has not restacked it).</summary>
+    private (int ModStack, int GroupOrder, int Stack) Rank(OverlayEntry entry, ResolvedOverlay overlay) => (
+        config.ModStackIndexOf(entry.ModDirectory, overlay.OptionGroup ?? "", overlay.Option ?? ""),
+        overlay.GroupOrder,
+        config.StackIndexOf(entry.ModDirectory, overlay.OptionGroup ?? "", overlay.Option ?? ""));
+
+    /// <summary>
+    /// Resolve the actor's bound mods from its own collection in the same order and with the same per-mod AboveGear rule
+    /// as the original local route: entries by Penumbra priority, then each overlay in its resolved order; a Skin layer
+    /// stacked above the deepest Gear overlay of the same mod is marked for promotion. Read-only; one definition shared
+    /// by the diagnostic plan and the real composer.
+    /// </summary>
+    private List<ActorHostResolvedEntry> ResolveBoundEntries(ActorHostContext ctx, out List<OverlayEntry> entries,
+        out List<OverlayEntry> boundEntries, out string? error)
+    {
+        entries = [];
+        boundEntries = [];
+        var resolved = new List<ActorHostResolvedEntry>();
+        error = null;
+        try { entries = discovery.DiscoverAll(ctx.CollectionId); }
+        catch (Exception ex)
+        {
+            error = $"DiscoverAll({ctx.CollectionId:D}) failed: {ex.GetType().Name}: {ex.Message}";
+            return resolved;
+        }
+
+        var boundSet = ctx.BoundModDirectories.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        boundEntries = entries.Where(e => boundSet.Contains(e.ModDirectory))
+            .OrderBy(e => e.Priority)
+            .ToList();
+        foreach (var entry in boundEntries)
+        {
+            try
+            {
+                var overlays = discovery.ResolveActiveOverlays(entry, ctx.CollectionId);
+                if (!entry.Enabled || overlays.Count == 0) continue;
+
+                var ranks = overlays.Select(o => Rank(entry, o)).ToList();
+                (int, int, int)? lowestGear = null;
+                for (var i = 0; i < overlays.Count; i++)
+                {
+                    if (overlays[i].Descriptor.Layer != OverlayLayer.Gear) continue;
+                    if (lowestGear == null || ranks[i].CompareTo(lowestGear.Value) > 0) lowestGear = ranks[i];
+                }
+                HashSet<int>? aboveGear = null;
+                if (lowestGear is { } lowest)
+                {
+                    aboveGear = new HashSet<int>();
+                    for (var i = 0; i < overlays.Count; i++)
+                        if (ranks[i].CompareTo(lowest) < 0) aboveGear.Add(i);
+                }
+                resolved.Add(new ActorHostResolvedEntry(entry, overlays, aboveGear));
+            }
+            catch (Exception ex)
+            {
+                error = $"ResolveActiveOverlays failed for {entry.ModDirectory}: {ex.GetType().Name}: {ex.Message}";
+                return resolved;
+            }
+        }
+        return resolved;
+    }
+
     /// <summary>
     /// Resolve only the actor's bound mods from its original collection and run the planner with existing + planned
     /// hosts. Read-only; shared by the diagnostic plan and the B2 dry-run composer.
@@ -249,32 +315,8 @@ public sealed class ActorHostPreflight
     public ActorHostPlan? BuildPlannedPlan(ActorHostContext ctx, out List<OverlayEntry> entries,
         out List<ActorHostResolvedEntry> resolved, out string? error)
     {
-        entries = [];
-        resolved = [];
-        error = null;
-        try { entries = discovery.DiscoverAll(ctx.CollectionId); }
-        catch (Exception ex)
-        {
-            error = $"DiscoverAll({ctx.CollectionId:D}) failed: {ex.GetType().Name}: {ex.Message}";
-            return null;
-        }
-
-        var boundSet = ctx.BoundModDirectories.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in entries.Where(e => boundSet.Contains(e.ModDirectory)).OrderBy(e => e.ModDirectory, StringComparer.OrdinalIgnoreCase))
-        {
-            try
-            {
-                var overlays = discovery.ResolveActiveOverlays(entry, ctx.CollectionId);
-                if (entry.Enabled && overlays.Count > 0)
-                    resolved.Add(new ActorHostResolvedEntry(entry, overlays));
-            }
-            catch (Exception ex)
-            {
-                error = $"ResolveActiveOverlays failed for {entry.ModDirectory}: {ex.GetType().Name}: {ex.Message}";
-                return null;
-            }
-        }
-
+        resolved = ResolveBoundEntries(ctx, out entries, out _, out error);
+        if (error != null) return null;
         var hosts = ExistingHostCandidates(ctx).Concat(PlannedHostCandidates(ctx)).ToList();
         return ActorHostPlanner.Plan(ctx, resolved, hosts);
     }
@@ -312,29 +354,17 @@ public sealed class ActorHostPreflight
                 + $"topVariants=[{string.Join(", ", topVariant.Select(v => $"{v.SetId}/v{v.Variant}"))}] e6252Materials={e6252Materials.Count}");
         foreach (var m in e6252Materials) lines.Add($"actorplan: e6252-material={m}");
 
-        List<OverlayEntry> entries;
-        try { entries = discovery.DiscoverAll(ctx.CollectionId); }
-        catch (Exception ex)
+        var resolved = ResolveBoundEntries(ctx, out _, out var boundEntries, out var resolveError);
+        if (resolveError != null)
         {
-            lines.Add($"actorplan: DiscoverAll({ctx.CollectionId:D}) failed: {ex.GetType().Name}: {ex.Message}");
+            lines.Add($"actorplan: {resolveError}");
             return lines;
         }
-        var boundSet = ctx.BoundModDirectories.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var boundEntries = entries.Where(e => boundSet.Contains(e.ModDirectory)).OrderBy(e => e.ModDirectory, StringComparer.OrdinalIgnoreCase).ToList();
-        var resolved = new List<ActorHostResolvedEntry>();
         foreach (var entry in boundEntries)
         {
-            List<ResolvedOverlay> overlays;
-            try { overlays = discovery.ResolveActiveOverlays(entry, ctx.CollectionId); }
-            catch (Exception ex)
-            {
-                lines.Add($"actorplan: resolve failed for {entry.ModDirectory}: {ex.GetType().Name}: {ex.Message}");
-                continue;
-            }
-            lines.Add($"actorplan: bound-mod={entry.ModDirectory} enabled={entry.Enabled} overlays={overlays.Count} "
-                    + $"options=[{string.Join("; ", overlays.Select(o => $"{o.OptionGroup}/{o.Option}"))}]");
-            if (entry.Enabled && overlays.Count > 0)
-                resolved.Add(new ActorHostResolvedEntry(entry, overlays));
+            var active = resolved.FirstOrDefault(r => ReferenceEquals(r.Entry, entry));
+            lines.Add($"actorplan: bound-mod={entry.ModDirectory} enabled={entry.Enabled} overlays={active?.Overlays.Count ?? 0} "
+                    + $"options=[{string.Join("; ", (active?.Overlays ?? []).Select(o => $"{o.OptionGroup}/{o.Option}"))}]");
         }
 
         var existingHosts = ExistingHostCandidates(ctx);

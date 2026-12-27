@@ -22,9 +22,11 @@ public sealed class ActorHostComposer : IActorHostComposer
     private readonly UVRemapService uvRemap;
     private readonly Configuration config;
     private readonly IPluginLog log;
+    private readonly CompositorService compositor;
 
     public ActorHostComposer(PenumbraBridge penumbra, TextureLoader textureLoader, SidecarDiscoveryService discovery,
-                             UVRemapService uvRemap, Configuration config, IPluginLog log)
+                             UVRemapService uvRemap, Configuration config, IPluginLog log,
+                             CompositorService compositor)
     {
         this.penumbra = penumbra;
         this.textureLoader = textureLoader;
@@ -32,6 +34,7 @@ public sealed class ActorHostComposer : IActorHostComposer
         this.uvRemap = uvRemap;
         this.config = config;
         this.log = log;
+        this.compositor = compositor;
     }
 
     public ActorHostComposeResult Compose(ActorHostContext context, ActorHostPlan plan, string outputRoot)
@@ -43,9 +46,11 @@ public sealed class ActorHostComposer : IActorHostComposer
         if (!Path.IsPathRooted(outputRoot))
             throw new ArgumentException("actor output root must be absolute", nameof(outputRoot));
 
-        var gearOverlays = PromoteOverlays(plan);
-        if (gearOverlays.Count == 0)
-            throw new InvalidOperationException("actor plan has no Gear/second-skin overlays to compose");
+        var gearPlan = ActorHostOverlayLayout.OrderGearOverlays(plan, config);
+        var gearOverlays = PromoteGearOverlays(gearPlan);
+        var hasSkin = plan.SkinOverlays.Count > 0;
+        if (gearOverlays.Count == 0 && !hasSkin)
+            throw new InvalidOperationException("actor plan has no Skin or Gear overlays to compose");
 
         // Actor-only resolver over the captured resource map. Missing paths return null so the texture loader falls back
         // to the game's own data; an actor build never falls back to the local player's collection.
@@ -66,63 +71,85 @@ public sealed class ActorHostComposer : IActorHostComposer
             return value;
         }
 
-        // Fresh instance per compose: no _upstreamBodies/_shellMemo/output history shared with the local compositor.
-        var actorSkin = new SecondSkinService(penumbra, textureLoader, discovery, uvRemap, config, log,
-            resolveUpstream: ResolveActor, settledUpstream: null, modsRoot: () => penumbra.GetModDirectory(),
-            resolveActorPath: ResolveActor, allowEquipmentPartHosts: true, maskCollectionId: context.CollectionId);
-
         Directory.CreateDirectory(outputRoot);
-        // Keep the `sho` skin part in the shell. Earlier tests without the actor's original meta manipulations made the
-        // shoe model disappear (lost IMC/EQP) and the shell's foot skin looked like bare feet; with meta carried into the
-        // freeze temp mod the shoe model/material draws again, so the shell can cover the foot/ankle skin normally.
-        // hiddenParts stays null here (no EQP hiding in this first slice).
-        var built = actorSkin.Build(
-            context.CharacterCode!,
-            gearOverlays,
-            outputRoot,
-            context.BodyType ?? "bibo",
-            discovery.EffectsLibraryPath(),
-            out var writeFailures,
-            equippedPartModels: context.Models.EquippedParts,
-            equippedAccessories: context.Models.EquippedAccessories,
-            gen2Allowed: modDir => config.OverlaysVanillaFor(modDir),
-            invisibleGlassesSet: null,
-            metModels: context.Models.MetModels,
-            enabledBodyShapes: context.BodyShapes,
-            maskShellMods: null,
-            bareBodyModels: context.Models.BareBodyModels,
-            drawnRaceCode: context.DrawnRaceCode,
-            activeMaterials: context.ActiveMaterialGamePaths,
-            emperorRingVariant: null,
-            invisibleGlassesVariant: null,
-            humanPartModels: context.Models.HumanParts,
-            contentLayers: null,
-            allEntries: null,
-            pristineHumanModels: null,
-            shellTexSize: null,
-            equippedSlotVariants: context.SlotVariants,
-            hiddenParts: null,
-            wearerIsMan: context.WearerIsMan,
-            menMapsReady: false,
-            menAllowed: null,
-            toeCaps: null,
-            settingsOf: ReadActorSettings,
-            accessoryHeld: null,
-            allowCarriers: false);
-        if (built == null)
-            throw new InvalidOperationException("SecondSkinService.Build returned null for the actor context");
-
         var redirects = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (gamePath, rel) in built.Redirects)
-            redirects[gamePath] = Path.IsPathRooted(rel) ? rel : Path.GetFullPath(Path.Combine(outputRoot, rel));
+        var warnings = new List<string>();
+        var manipulations = new List<object>();
+        var manipulationString = string.Empty;
+
+        // Skin layers first, exactly like the local route's CompositeSkin before BuildShells. On an overlay-only look
+        // there is no shell work at all; on a mixed look both sets of redirects land in the same actor temp collection.
+        if (hasSkin)
+        {
+            var skin = compositor.ComposeActorSkin(plan, context.ActiveMaterialGamePaths, context.WearerIsMan,
+                ResolveActor, context.CollectionId, outputRoot);
+            foreach (var (gamePath, file) in skin.Redirects) redirects[gamePath] = file;
+            if (skin.WriteFailures > 0) warnings.Add($"SkinWriteFailures={skin.WriteFailures}");
+            if (skin.MaterialsComposited > 0)
+                log.Information("[Proteus] actor skin composed for #{0}: {1} material(s), {2} redirect(s)",
+                    context.Identity.ObjectIndex, skin.MaterialsComposited, skin.Redirects.Count);
+        }
+
+        if (gearOverlays.Count > 0)
+        {
+            // Fresh instance per compose: no _upstreamBodies/_shellMemo/output history shared with the local compositor.
+            var actorSkin = new SecondSkinService(penumbra, textureLoader, discovery, uvRemap, config, log,
+                resolveUpstream: ResolveActor, settledUpstream: null, modsRoot: () => penumbra.GetModDirectory(),
+                resolveActorPath: ResolveActor, allowEquipmentPartHosts: true, maskCollectionId: context.CollectionId);
+
+            // Keep the `sho` skin part in the shell. Earlier tests without the actor's original meta manipulations made the
+            // shoe model disappear (lost IMC/EQP) and the shell's foot skin looked like bare feet; with meta carried into the
+            // freeze temp mod the shoe model/material draws again, so the shell can cover the foot/ankle skin normally.
+            // hiddenParts stays null here (no EQP hiding in this first slice).
+            var built = actorSkin.Build(
+                context.CharacterCode!,
+                gearOverlays,
+                outputRoot,
+                context.BodyType ?? "bibo",
+                discovery.EffectsLibraryPath(),
+                out var writeFailures,
+                equippedPartModels: context.Models.EquippedParts,
+                equippedAccessories: context.Models.EquippedAccessories,
+                gen2Allowed: modDir => config.OverlaysVanillaFor(modDir),
+                invisibleGlassesSet: null,
+                metModels: context.Models.MetModels,
+                enabledBodyShapes: context.BodyShapes,
+                maskShellMods: null,
+                bareBodyModels: context.Models.BareBodyModels,
+                drawnRaceCode: context.DrawnRaceCode,
+                activeMaterials: context.ActiveMaterialGamePaths,
+                emperorRingVariant: null,
+                invisibleGlassesVariant: null,
+                humanPartModels: context.Models.HumanParts,
+                contentLayers: null,
+                allEntries: null,
+                pristineHumanModels: null,
+                shellTexSize: null,
+                equippedSlotVariants: context.SlotVariants,
+                hiddenParts: null,
+                wearerIsMan: context.WearerIsMan,
+                menMapsReady: false,
+                menAllowed: null,
+                toeCaps: null,
+                settingsOf: ReadActorSettings,
+                accessoryHeld: null,
+                allowCarriers: false);
+            if (built == null)
+                throw new InvalidOperationException("SecondSkinService.Build returned null for the actor context");
+
+            foreach (var (gamePath, rel) in built.Redirects)
+                redirects[gamePath] = Path.IsPathRooted(rel) ? rel : Path.GetFullPath(Path.Combine(outputRoot, rel));
+            if (writeFailures.Count > 0) warnings.Add($"ShellWriteFailures={writeFailures.Count}");
+            manipulations = built.Manipulations.ToList();
+            manipulationString = string.Empty;
+        }
+
         var files = Directory.Exists(outputRoot)
             ? Directory.GetFiles(outputRoot, "*", SearchOption.AllDirectories).OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList()
             : [];
-        var warnings = new List<string>();
-        if (writeFailures.Count > 0) warnings.Add($"ShellWriteFailures={writeFailures.Count}");
-        if (built.Manipulations.Count > 0)
-            warnings.Add($"Manipulations={built.Manipulations.Count}; no encoder in this slice");
-        return new ActorHostComposeResult(outputRoot, redirects, built.Manipulations, string.Empty, files, warnings);
+        if (manipulations.Count > 0)
+            warnings.Add($"Manipulations={manipulations.Count}; no encoder in this slice");
+        return new ActorHostComposeResult(outputRoot, redirects, manipulations, manipulationString, files, warnings);
     }
 
     /// <summary>
@@ -130,9 +157,14 @@ public sealed class ActorHostComposer : IActorHostComposer
     /// metadata object is never mutated), set Layer=Gear and the planned promoted shader. Pure/testable.
     /// </summary>
     public static List<(OverlayEntry Entry, ResolvedOverlay Overlay)> PromoteOverlays(ActorHostPlan plan)
+        => PromoteGearOverlays(plan.ShellOverlays);
+
+    /// <summary>Promote an already shell-ordered list of planned Gear overlays into deep-copied Gear descriptors.</summary>
+    public static List<(OverlayEntry Entry, ResolvedOverlay Overlay)> PromoteGearOverlays(
+        IReadOnlyList<ActorHostPlannedOverlay> gearPlan)
     {
         var result = new List<(OverlayEntry Entry, ResolvedOverlay Overlay)>();
-        foreach (var p in plan.ShellOverlays)
+        foreach (var p in gearPlan)
         {
             var descriptor = JsonSerializer.Deserialize<OverlayDescriptor>(JsonSerializer.Serialize(p.Overlay.Descriptor))!;
             descriptor.Layer = OverlayLayer.Gear;

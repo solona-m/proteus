@@ -38,14 +38,16 @@ public class ActorHostPlannerTests
         "Carrier", "Glasses", "chara/equipment/e5521/model/c0201e5521_met.mdl",
         Append: false, RequiresEqdp: true, Source: "invisible carrier");
 
-    private static OverlayEntry Entry(ProteusMetadata metadata, bool enabled = true)
-        => new("Cosmic Explorer Casual Entourage ver.Proteus", "Cosmic Explorer", 0, enabled, metadata, "/unused/Proteus");
+    private static OverlayEntry Entry(ProteusMetadata metadata, bool enabled = true,
+        string modDirectory = "Cosmic Explorer Casual Entourage ver.Proteus", int priority = 0)
+        => new(modDirectory, "Cosmic Explorer", priority, enabled, metadata, "/unused/Proteus");
 
-    private static ResolvedOverlay Overlay(OverlayLayer layer = OverlayLayer.Skin) => new(
+    private static ResolvedOverlay Overlay(OverlayLayer layer = OverlayLayer.Skin,
+        string material = "chara/human/c1401/obj/body/b0001/material/v0001/mt_c1401b0001_bibo.mtrl") => new(
         new OverlayDescriptor
         {
             Layer = layer,
-            MaterialGamePaths = ["chara/human/c1401/obj/body/b0001/material/v0001/mt_c1401b0001_bibo.mtrl"],
+            MaterialGamePaths = [material],
         },
         [new ColorTableRowPreset { Row = 16, SubRowA = new ColorTableSubRowPreset { Blend = RowBlend.Paint, Opacity = -50 } }],
         "Bodysuit",
@@ -76,13 +78,13 @@ public class ActorHostPlannerTests
     }
 
     [Fact]
-    public void PlainSkin_WithoutGeometry_IsNotPromoted_AndHasNoShellWork()
+    public void PlainSkin_WithoutGeometry_IsNotPromoted_NeedsNoShellHost_AndRemainsComposable()
     {
         var plan = ActorHostPlanner.Plan(Target,
             [new ActorHostResolvedEntry(Entry(new ProteusMetadata()), [Overlay()])],
             [TopAppendHost]);
 
-        Assert.False(plan.Go);
+        Assert.True(plan.Go);
         Assert.False(plan.RequiresShell);
         var p = Assert.Single(plan.Overlays);
         Assert.False(p.Promoted);
@@ -90,7 +92,51 @@ public class ActorHostPlannerTests
         Assert.Equal(OverlayLayer.Skin, p.RenderedLayer);
         Assert.Equal(OverlayDescriptor.SkinShader, p.Shader);
         Assert.Empty(plan.ShellOverlays);
+        Assert.Single(plan.SkinOverlays);
         Assert.Empty(plan.Blockers);
+    }
+
+    [Fact]
+    public void FishnetSkin_AndCosmicGear_StayOnTheirOwnOriginalRoutes_InOnePlan()
+    {
+        var cosmic = new ActorHostResolvedEntry(Entry(CosmicMetadata()), [Overlay()]);
+        var fishnet = new ActorHostResolvedEntry(
+            Entry(new ProteusMetadata(), modDirectory: "Solona's Stockings - for Proteus"),
+            [Overlay()]);
+
+        var plan = ActorHostPlanner.Plan(Target, [cosmic, fishnet], [TopAppendHost]);
+
+        Assert.True(plan.Go);
+        Assert.True(plan.RequiresShell);
+        Assert.Empty(plan.Blockers);
+        var shell = Assert.Single(plan.ShellOverlays);
+        Assert.Equal("Cosmic Explorer Casual Entourage ver.Proteus", shell.Entry.ModDirectory);
+        Assert.Equal(OverlayLayer.Gear, shell.RenderedLayer);
+        var skin = Assert.Single(plan.SkinOverlays);
+        Assert.Equal("Solona's Stockings - for Proteus", skin.Entry.ModDirectory);
+        Assert.Equal(OverlayLayer.Skin, skin.RenderedLayer);
+        Assert.False(skin.Promoted);
+        Assert.Equal(2, plan.Overlays.Count);
+    }
+
+    [Fact]
+    public void GearLayer_OnNonShellableSurface_IsDemotedToSkin_LikeTheLocalRoute()
+    {
+        const string weaponMaterial = "chara/weapon/w2501/obj/body/b0053/material/v0001/mt_w2501b0053_a.mtrl";
+        var plan = ActorHostPlanner.Plan(Target,
+            [new ActorHostResolvedEntry(Entry(new ProteusMetadata()), [Overlay(OverlayLayer.Gear, weaponMaterial)])],
+            [TopAppendHost]);
+
+        Assert.True(plan.Go);
+        Assert.False(plan.RequiresShell);
+        Assert.Empty(plan.ShellOverlays);
+        Assert.Empty(plan.Blockers);
+        var skin = Assert.Single(plan.SkinOverlays);
+        Assert.Equal(OverlayLayer.Gear, skin.SourceLayer);
+        Assert.Equal(OverlayLayer.Skin, skin.RenderedLayer);
+        Assert.False(skin.Promoted);
+        Assert.False(skin.CanShell);
+        Assert.Equal(OverlayDescriptor.SkinShader, skin.Shader);
     }
 
     [Fact]
@@ -348,6 +394,9 @@ public class ActorHostPlannerTests
             var writeFailed = request with { Composition = composition with { Warnings = ["ShellWriteFailures=1"] } };
             Assert.Contains(ActorHostPublisher.ValidationProblems(writeFailed, 10, true, ctx.Identity.GameObjectAddress),
                 e => e.Contains("ShellWriteFailures"));
+            var skinWriteFailed = request with { Composition = composition with { Warnings = ["SkinWriteFailures=1"] } };
+            Assert.Contains(ActorHostPublisher.ValidationProblems(skinWriteFailed, 10, true, ctx.Identity.GameObjectAddress),
+                e => e.Contains("SkinWriteFailures"));
         }
         finally
         {

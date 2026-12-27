@@ -109,13 +109,20 @@ public sealed record ActorHostPlan
     public IReadOnlyList<ActorHostPlannedOverlay> ShellOverlays
         => Overlays.Where(o => o.RenderedLayer == OverlayLayer.Gear).ToList();
 
+    /// <summary>Overlays that stay on the body's own material and are composited into its skin textures, exactly as the
+    /// original local route routes non-Gear layers to <c>byMaterial</c> / <c>CompositeSkin</c>.</summary>
+    public IReadOnlyList<ActorHostPlannedOverlay> SkinOverlays
+        => Overlays.Where(o => o.RenderedLayer == OverlayLayer.Skin).ToList();
+
     public IReadOnlyList<ActorHostCandidate> UsableHosts
         => Hosts.Where(h => h.Append && !h.RequiresEqdp).ToList();
 
     public bool RequiresShell => Overlays.Any(o => o.RenderedLayer == OverlayLayer.Gear);
 
-    /// <summary>Hosts has already been filtered by the planner's policy; Go does not re-apply the append-only filter.</summary>
-    public bool Go => RequiresShell && Hosts.Count > 0 && Blockers.Count == 0;
+    /// <summary>True when at least one enabled overlay resolved and nothing blocks its route. A Skin-only look needs no
+    /// second-skin host; a Gear layer still needs an append host. Hosts has already been filtered by the planner's policy;
+    /// Go does not re-apply the append-only filter.</summary>
+    public bool Go => Overlays.Count > 0 && Blockers.Count == 0 && (!RequiresShell || Hosts.Count > 0);
 }
 
 /// <summary>Output of an isolated actor composition, before publishing; paths are absolute and never the local output root.</summary>
