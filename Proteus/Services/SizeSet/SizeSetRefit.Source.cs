@@ -120,12 +120,36 @@ internal static partial class SizeSetRefit
     /// <summary>
     /// The model a piece goes onto for one of the table's sizes, when cut from a size made on <paramref name="sourceRel"/>.
     /// Its own slot's size; legs following a chest onto the legs that size's chest is worn with — the table's across
-    /// body mods, the source's own family's within one. Null when there are none: Neolithe XS keeps the Small hips.
+    /// body mods, the source's own family's within one. Null when there are none: Neolithe XS has no legs of its own (a
+    /// garment's hem still goes onto the Small ones it is worn with, <see cref="HemRel"/>).
     /// </summary>
     internal static string? TargetRel(bool followsChest, bool across, SupportedBodies.Size size, string sourceRel)
         => !followsChest ? size.Rel
          : across ? size.LegsRel
          : SupportedBodies.FamilyLegs(sourceRel, size.Name);
+
+    /// <summary>
+    /// The legs a chest garment's hem goes onto for one of the table's sizes, when it was made on
+    /// <paramref name="sourceLegsRel"/>: the legs that size's chest is worn with — the table's across body mods, the
+    /// source's own family's within one. Neolithe XS has no legs of its own but is worn with the Small hips
+    /// (<see cref="SupportedBodies.Size.HemLegsRel"/>): across body mods the hem goes onto those, or the source body's
+    /// hips stay in the garment and the skin comes through it. Within Neolithe the hem is already on its hips: null.
+    /// </summary>
+    /// <param name="legsFollow">The outfit's own legs join this size and keep the author's there
+    /// (<see cref="LegsFollow"/>): the hem then stays on them.</param>
+    internal static string? HemRel(bool across, SupportedBodies.Size size, string sourceLegsRel, bool legsFollow)
+        => !across ? SupportedBodies.FamilyLegs(sourceLegsRel, size.Name)
+         : size.LegsRel ?? (legsFollow ? null : size.HemLegsRel);
+
+    /// <summary>
+    /// Whether the outfit has legs sized with this chest: a legs piece of its race in its size group. Such legs keep the
+    /// author's model at a size with no legs of its own, so a hem moved onto that size's hips there would sink into them.
+    /// If Neolithe XS is ever given legs of its own, those legs are refitted too and this must go.
+    /// </summary>
+    internal static bool LegsFollow(Piece chest, IReadOnlyList<Piece> pieces)
+        => chest.Slot == "_top" && chest.Group != null
+           && pieces.Any(p => p.Slot == "_dwn" && p.FollowsChest && p.Race == chest.Race
+                              && string.Equals(p.Group, chest.Group, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// The nearest of <paramref name="items"/>. First, the sizes whose own skin lies more than <see cref="MisfitMm"/>
