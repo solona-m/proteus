@@ -1847,6 +1847,10 @@
     "message": "Letzte Komposition: {0}   gepatchte Texturen: {1}   Mods: {2}",
     "description": ""
   },
+  "Footer.LastActorHost.Fmt": {
+    "message": "Letzte Komposition: {0}   {1}   Ausgaben: {2}",
+    "description": ""
+  },
   "Footer.MinutesAgo.Fmt": {
     "message": "vor {0} Min.",
     "description": ""

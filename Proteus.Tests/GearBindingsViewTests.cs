@@ -301,6 +301,17 @@ public class GearBindingsViewTests
     }
 
     [Fact]
+    [Trait("Plan", "AC-gear-bindings-8")]
+    public void Live_worn_lookup_matches_exact_slot_item_and_ignores_empty_slots()
+    {
+        var worn = new Dictionary<string, ulong>(StringComparer.OrdinalIgnoreCase) { ["Body"] = 52419, ["Feet"] = 0 };
+        Assert.True(GearBindingsView.IsWornIn(worn, new GearKey("Body", 52419)));
+        Assert.False(GearBindingsView.IsWornIn(worn, new GearKey("Body", 52420)));
+        Assert.False(GearBindingsView.IsWornIn(worn, new GearKey("Feet", 0)));
+        Assert.False(GearBindingsView.IsWornIn(null, new GearKey("Body", 52419)));
+    }
+
+    [Fact]
     [Trait("Plan", "AC-gear-bindings-11")]
     [Trait("Plan", "EDGE-gear-bindings-42")]
     public void ColourNotice_prefers_preset_then_gear_then_design()

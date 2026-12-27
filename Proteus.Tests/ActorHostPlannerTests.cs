@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Proteus;
+using Proteus.Gui;
 using Proteus.Interop;
+using Proteus.Localization;
 using Proteus.Services;
 using Proteus.Services.ActorHost;
 using Xunit;
@@ -413,5 +415,20 @@ public class ActorHostPlannerTests
         {
             try { Directory.Delete(dir, recursive: true); } catch { }
         }
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-actor-host-footer")]
+    public void Actor_host_footer_text_keeps_the_original_composite_style_with_actor_and_outputs()
+    {
+        var f = new FooterStrings();
+        var completed = new DateTime(2026, 12, 27, 1, 42, 3, DateTimeKind.Utc);
+        var result = new ActorHostLocalResult(0, "Joel", true, 6, 12, null, completed);
+
+        var seconds = StatusWindow.ActorHostResultText(result, f, completed.AddSeconds(2.5));
+        Assert.Equal(string.Format(f.LastActorHostFmt, string.Format(f.SecondsAgoFmt, "2.5"), "#0 Joel", 12), seconds);
+
+        var minutes = StatusWindow.ActorHostResultText(result, f, completed.AddMinutes(2));
+        Assert.Equal(string.Format(f.LastActorHostFmt, string.Format(f.MinutesAgoFmt, "2"), "#0 Joel", 12), minutes);
     }
 }

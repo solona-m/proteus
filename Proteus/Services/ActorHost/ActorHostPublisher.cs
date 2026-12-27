@@ -71,6 +71,7 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
     private int cancelingLoads;   // canceled background composes still writing; counted as tracked until their task ends
     private long nextAutoRefreshTick;
     private volatile bool localTakeoverActive;
+    private volatile ActorHostLocalResult? lastLocalResult;
 
     public ActorHostPublisher(IObjectTable objects, PenumbraBridge penumbra, ActorHostPreflight preflight,
                               ActorHostComposer composer, IPluginLog log, GlamourerBridge glamourer)
@@ -103,6 +104,16 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
     public bool LocalTakeoverActive => localTakeoverActive;
 
     public void SetLocalTakeoverActive(bool active) => localTakeoverActive = active;
+
+    /// <summary>The local player's last actor-host compose/publish outcome, for the original status footer while
+    /// unified actor-host owns local composition. Null until actor #0 has completed an attempt in this load.</summary>
+    public ActorHostLocalResult? LastLocalResult => lastLocalResult;
+
+    private void NoteLocalResult(ActorHostContext ctx, bool success, int redirects, int files, string? error)
+    {
+        if (ctx.Identity.ObjectIndex != 0) return;
+        lastLocalResult = new ActorHostLocalResult(0, ctx.Identity.Name, success, redirects, files, error, DateTime.UtcNow);
+    }
 
     public List<string> Status()
     {
@@ -401,6 +412,7 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
         if (problems.Count > 0)
         {
             lines.AddRange(["actorpublish: refused before any state change", .. problems]);
+            NoteLocalResult(request.Context, false, 0, 0, string.Join(" | ", problems));
             return null;
         }
         var ctx = request.Context;
@@ -412,6 +424,7 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
         if (originalMeta == null)
         {
             lines.Add("actorpublish: original meta manipulations unavailable; refusing before any state change");
+            NoteLocalResult(ctx, false, 0, 0, "original meta manipulations unavailable");
             return null;
         }
         lines.Add($"actorpublish: original meta manipulations: {(originalMeta == null ? "unavailable" : $"{originalMeta.Length} chars")}");
@@ -427,6 +440,7 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
         if (createEc != PenumbraApiEc.Success || tempId == Guid.Empty)
         {
             lines.Add($"actorpublish: CreateTemporaryCollection -> {createEc}; nothing changed");
+            NoteLocalResult(ctx, false, 0, 0, $"CreateTemporaryCollection -> {createEc}");
             return null;
         }
         var freezes = BuildFreezePaths(ctx.Resources, composition.Redirects.Keys);
@@ -455,6 +469,8 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
         {
             var del = penumbra.DeleteTemporaryCollection(tempId);
             lines.Add($"actorpublish: AssignTemporaryCollection -> {assignEc}; cleanup delete -> {del}; nothing published");
+            NoteLocalResult(ctx, false, composition.Redirects.Count, composition.Files.Count,
+                $"AssignTemporaryCollection -> {assignEc}");
             return null;
         }
         // From here on keep active so a failed cleanup can be retried via '/proteus actorpublish off'.
@@ -466,6 +482,7 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
         {
             lines.Add("actorpublish: freeze temp mod was refused");
             if (RollbackCore(receipt, redraw: true, lines)) DropActiveAndPending(ctx.Identity.ObjectIndex);
+            NoteLocalResult(ctx, false, composition.Redirects.Count, composition.Files.Count, "freeze temp mod was refused");
             return null;
         }
 
@@ -475,6 +492,7 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
         {
             lines.Add("actorpublish: shell temp mod was refused");
             if (RollbackCore(receipt, redraw: true, lines)) DropActiveAndPending(ctx.Identity.ObjectIndex);
+            NoteLocalResult(ctx, false, composition.Redirects.Count, composition.Files.Count, "shell temp mod was refused");
             return null;
         }
 
@@ -484,11 +502,13 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
         {
             lines.Add("actorpublish: RedrawObject returned false; rolling back");
             if (RollbackCore(receipt, redraw: false, lines)) DropActiveAndPending(ctx.Identity.ObjectIndex);
+            NoteLocalResult(ctx, false, composition.Redirects.Count, composition.Files.Count, "RedrawObject returned false");
             return null;
         }
         lines.Add("actorpublish: expected real Cosmic Bodysuit on this actor only; run '/proteus actorpublish off' to restore");
         watches[ctx.Identity.ObjectIndex] = NewWatch(ctx);
         pending.Remove(ctx.Identity.ObjectIndex);
+        NoteLocalResult(ctx, true, composition.Redirects.Count, composition.Files.Count, null);
         return receipt;
     }
 
@@ -813,6 +833,7 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
                 log.Error(outcome.Error, "[Proteus] actorpublish background compose failed for #{0}", idx);
                 TryDeleteDirectory(e.OutputRoot);
                 lines.Add($"actorpublish: background compose failed actor #{idx}: {outcome.Error.GetType().Name}: {outcome.Error.Message}");
+                NoteLocalResult(e.Context, false, 0, 0, $"{outcome.Error.GetType().Name}: {outcome.Error.Message}");
                 continue;
             }
             var composition = outcome.Result!;
@@ -846,6 +867,7 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
             {
                 TryDeleteDirectory(e.OutputRoot);
                 lines.Add($"actorpublish: validation refused background load actor #{idx}: {string.Join(" | ", problems)}");
+                NoteLocalResult(e.Context, false, 0, 0, string.Join(" | ", problems));
                 if (e.FromAutoRefresh && watches.TryGetValue(idx, out var w2))
                     watches[idx] = w2 with { Fingerprint = string.Empty };
                 continue;

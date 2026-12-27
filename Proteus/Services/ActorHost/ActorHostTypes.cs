@@ -157,8 +157,22 @@ public sealed record ActorHostPublishReceipt(
     IReadOnlyList<string> OutputFiles);
 
 /// <summary>
+/// The local player's most recent actor-host compose/publish outcome. Unified actor-host owns local composition while
+/// the old local compositor is suppressed, so the original status footer's <c>CompositorService.LastResult</c> stays
+/// empty; this is what the footer shows instead for actor #0.
+/// </summary>
+public sealed record ActorHostLocalResult(
+    int ActorIndex,
+    string ActorName,
+    bool Success,
+    int Redirects,
+    int Files,
+    string? Error,
+    DateTime CompletedUtc);
+
+/// <summary>
 /// Generalized M2 carrier: create a private collection, freeze the actor's current resolved resources, add the composer's
-/// redirects, redraw only this actor, and later remove exactly what it added. No persistent settings or files.
+ /// redirects, redraw only this actor, and later remove exactly what it added. No persistent settings or files.
 /// </summary>
 public interface IActorHostPublisher
 {

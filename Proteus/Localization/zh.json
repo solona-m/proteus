@@ -1847,6 +1847,10 @@
     "message": "上次合成：{0}   已处理贴图：{1}   模组数：{2}",
     "description": ""
   },
+  "Footer.LastActorHost.Fmt": {
+    "message": "上次合成：{0}   {1}   输出：{2}",
+    "description": ""
+  },
   "Footer.MinutesAgo.Fmt": {
     "message": "{0} 分钟前",
     "description": ""

@@ -28,6 +28,12 @@ internal sealed class GearBindingsSection
 
     private string _filter = "";
     private float _tableWidth;
+    // Read-only "worn" marker while actor-host owns the local player: the old tick is off and has cleared its worn
+    // baseline, so read Glamourer's actual state instead. Throttled, and only while the Bindings tab is drawn.
+    private const long WornRefreshMs = 500;
+    private Dictionary<string, ulong>? _liveWorn;
+    private long _liveWornAt;
+    private bool _liveWornAsked;
 
     // Penumbra's mod list for the rows' names and "missing" marks, asked at most every few seconds (never each frame:
     // a failing IPC logs on every call).
@@ -58,6 +64,17 @@ internal sealed class GearBindingsSection
     private string? _captureFailed;
 
     private const int ModsTooltipRows = 30;
+
+    private Dictionary<string, ulong>? LiveWorn()
+    {
+        long now = Environment.TickCount64;
+        if (_liveWornAsked && now - _liveWornAt < WornRefreshMs) return _liveWorn;
+        _liveWornAsked = true;
+        _liveWornAt = now;
+        // Keep the last successful snapshot if Glamourer is momentarily unreadable; the first read may still be null.
+        if (gear.ReadWornNow() is { } worn) _liveWorn = worn;
+        return _liveWorn;
+    }
 
     internal void Draw()
     {
@@ -92,8 +109,13 @@ internal sealed class GearBindingsSection
         }
 
         bool featureOn = gear.FeatureOn;
-        var rows = GearBindingsView.Rows(bindings, featureOn, gear.IsEquipped, gear.IsOverridesOnly,
-            InstalledMods(), gear.Names, _filter, c, s, gear.ActorHostOwned);
+        bool actorHostOwned = gear.ActorHostOwned;
+        var liveWorn = actorHostOwned ? LiveWorn() : null;
+        Func<GearKey, bool> isWorn = actorHostOwned
+            ? key => GearBindingsView.IsWornIn(liveWorn, key)
+            : gear.IsWorn;
+        var rows = GearBindingsView.Rows(bindings, featureOn, isWorn, gear.IsOverridesOnly,
+            InstalledMods(), gear.Names, _filter, c, s, actorHostOwned);
         if (rows.Count == 0)
         {
             ProteusStyle.DisabledWrapped(string.Format(Strings.Export.NoMatchFmt, _filter));

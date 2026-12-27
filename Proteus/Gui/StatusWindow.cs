@@ -14,6 +14,7 @@ using Dalamud.Interface.Windowing;
 using Proteus.Interop;
 using Proteus.Localization;
 using Proteus.Services;
+using Proteus.Services.ActorHost;
 using StbImageSharp;
 
 namespace Proteus.Gui;
@@ -33,6 +34,7 @@ public class StatusWindow : Window
     public static Proteus.Interop.SceneLightService? SceneLight { get; set; }
 
     private readonly CompositorService compositor;
+    private readonly ActorHostPublisher actorHostPublisher;
     private readonly SidecarDiscoveryService discovery;
     private readonly PenumbraBridge penumbra;
     private readonly Configuration config;
@@ -159,6 +161,7 @@ public class StatusWindow : Window
 
     public StatusWindow(
         CompositorService compositor,
+        ActorHostPublisher actorHostPublisher,
         SidecarDiscoveryService discovery,
         PenumbraBridge penumbra,
         Configuration config,
@@ -188,6 +191,7 @@ public class StatusWindow : Window
         : base($"Proteus  v{typeof(Plugin).Assembly.GetName().Version}###ProteusStatus", ImGuiWindowFlags.AlwaysAutoResize)
     {
         this.compositor     = compositor;
+        this.actorHostPublisher = actorHostPublisher;
         this.discovery      = discovery;
         this.penumbra       = penumbra;
         this.config         = config;
@@ -929,6 +933,26 @@ public class StatusWindow : Window
 
         var f = Strings.Footer;
 
+        // Unified actor-host suppresses the old local compositor, so compositor.LastResult stays empty. Show the local
+        // player's actor-host publish outcome in the same footer instead; without it the original footer would keep
+        // claiming there is no composite result while the actor-host shell is live on screen.
+        if (compositor.ActorHostLocalOwned && actorHostPublisher.LastLocalResult is { } actorResult)
+        {
+            if (!actorResult.Success)
+            {
+                ProteusStyle.Pill(f.PillFailed, ProteusStyle.Bad);
+                ImGui.SameLine();
+                ImGui.TextColored(ProteusStyle.Bad, actorResult.Error ?? f.UnknownError);
+            }
+            else
+            {
+                ProteusStyle.Pill(f.PillOk, ProteusStyle.Ok);
+                ImGui.SameLine();
+                ImGui.TextDisabled(ActorHostResultText(actorResult, f, DateTime.UtcNow));
+            }
+            return;
+        }
+
         var result = compositor.LastResult;
         if (result == null)
         {
@@ -953,6 +977,16 @@ public class StatusWindow : Window
         ProteusStyle.Pill(f.PillOk, ProteusStyle.Ok);
         ImGui.SameLine();
         ImGui.TextDisabled(string.Format(f.LastCompositeFmt, timeStr, result.TexturesPatched, result.OverlayModsUsed));
+    }
+
+    /// <summary>Text after the ok pill for a local actor-host publish, in the original footer's style; pure for tests.</summary>
+    internal static string ActorHostResultText(ActorHostLocalResult r, FooterStrings f, DateTime now)
+    {
+        var elapsed = now - r.CompletedUtc;
+        var timeStr = elapsed.TotalSeconds < 60
+            ? string.Format(f.SecondsAgoFmt, elapsed.TotalSeconds.ToString("F1"))
+            : string.Format(f.MinutesAgoFmt, elapsed.TotalMinutes.ToString("F0"));
+        return string.Format(f.LastActorHostFmt, timeStr, $"#{r.ActorIndex} {r.ActorName}", r.Files);
     }
 
     internal static string? NullIfEmpty(string s) => string.IsNullOrWhiteSpace(s) ? null : s;

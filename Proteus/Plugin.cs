@@ -36,7 +36,7 @@ public sealed class Plugin : IDalamudPlugin
 #endif
 
     /// <summary>Hand-maintained; bump it for in-game testing. <see cref="BuildStamp"/> is the one that can't go stale.</summary>
-    public const int BuildNumber = 1600;   // actor-host: worn body type prefers bibo over vanilla material; Bindings worn marker survives unified takeover
+    public const int BuildNumber = 1601;   // actor-host: live worn marker + local actor-host result in original Bindings/footer UI
 
     /// <summary>
     /// Which set of release notes is current. Raise it when a release has something new to say: the window
@@ -331,7 +331,7 @@ public sealed class Plugin : IDalamudPlugin
         modMoves = new ModMoveService(penumbra, config, presets, designBindings, gearBindings, compositor, hatCompat, hairPort,
                                       autoRefit, log);
 
-        statusWindow = new StatusWindow(compositor, discovery, penumbra, config, designBindings, gearBindings,
+        statusWindow = new StatusWindow(compositor, actorHostPublisher, discovery, penumbra, config, designBindings, gearBindings,
             presets, editRouter, uvMapDl, uvRemap,
             modCreation, onionImport, contentImport, luminisImport, emissiveImport, eyeImport, modExport,
             textureLoader, partsPanel, hatCompat, hairPort, autoRefit, shaderUpgrade, variantRepoint, modMoves,

@@ -1847,6 +1847,10 @@
     "message": "Dernière composition : {0}   textures modifiées : {1}   mods : {2}",
     "description": ""
   },
+  "Footer.LastActorHost.Fmt": {
+    "message": "Dernière composition : {0}   {1}   sorties : {2}",
+    "description": ""
+  },
   "Footer.MinutesAgo.Fmt": {
     "message": "il y a {0} min",
     "description": ""

@@ -55,10 +55,15 @@ public static class GearBindingsView
     public static string PieceLabel(GearKey key, string? stored, ItemNameIndex? names, CommonStrings c, GearBindingsStrings s)
         => string.Format(s.PieceFmt, SlotLabel(key.Slot, c), ItemName(key, stored, names, s));
 
+    /// <summary>Whether a live worn map (e.g. Glamourer's actual state) holds exactly this slot and item.</summary>
+    public static bool IsWornIn(IReadOnlyDictionary<string, ulong>? worn, GearKey key)
+        => worn != null && worn.TryGetValue(key.Slot, out var id) && id != 0 && id == key.ItemId;
+
     /// <summary>
     /// Every binding as a row, in slot order then by name; filtered by item, slot label or mod. While off nothing reads as
     /// worn and Apply/Update are gated off (D30). While actor-host owns the local player the old path is suppressed, but
-    /// the user's gear-binding switch is still on: the worn marker follows raw worn state, while Apply/Update stay gated off.
+    /// the user's gear-binding switch is still on: the caller supplies the live worn predicate (the old tick's baseline
+    /// is cleared when it is off), while Apply/Update stay gated off.
     /// </summary>
     public static List<GearRow> Rows(
         IReadOnlyList<GearBinding> bindings, bool featureOn, Func<GearKey, bool> isWorn, Func<GearKey, bool> coloursOnly,

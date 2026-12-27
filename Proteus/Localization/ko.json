@@ -1847,6 +1847,10 @@
     "message": "마지막 합성: {0}   적용된 텍스처: {1}   모드: {2}",
     "description": ""
   },
+  "Footer.LastActorHost.Fmt": {
+    "message": "마지막 합성: {0}   {1}   출력: {2}",
+    "description": ""
+  },
   "Footer.MinutesAgo.Fmt": {
     "message": "{0}분 전",
     "description": ""

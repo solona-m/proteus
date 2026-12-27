@@ -3181,6 +3181,12 @@ public sealed class FooterStrings
     /// </summary>
     public readonly string LastCompositeFmt = ProteusLoc.Localize("Footer.LastComposite.Fmt",
         "Last composite: {0}   textures patched: {1}   mods: {2}");
+
+    /// <summary>Unified actor-host owns local composition while the old compositor is suppressed; the footer shows the
+    /// local player's actor-host publish outcome in the same place instead of "No composite result yet." {1} is the
+    /// actor label (e.g. #0 Joel) and {2} the number of output files.</summary>
+    public readonly string LastActorHostFmt = ProteusLoc.Localize("Footer.LastActorHost.Fmt",
+        "Last composite: {0}   {1}   outputs: {2}");
 }
 
 /// <summary>

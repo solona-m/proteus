@@ -1847,6 +1847,10 @@
     "message": "Last composite: {0}   textures patched: {1}   mods: {2}",
     "description": "{0} is a relative time, {1} and {2} are counts. The counts are labelled rather than glued to a noun so no plural form is needed."
   },
+  "Footer.LastActorHost.Fmt": {
+    "message": "Last composite: {0}   {1}   outputs: {2}",
+    "description": "{0} is a relative time, {1} is the actor label (e.g. #0 Joel), {2} is the number of output files."
+  },
   "Footer.MinutesAgo.Fmt": {
     "message": "{0}m ago",
     "description": "{0} is an already-formatted number. Very tight space."

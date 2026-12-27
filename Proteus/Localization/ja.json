@@ -1847,6 +1847,10 @@
     "message": "最終合成: {0}   適用テクスチャ数: {1}   MOD数: {2}",
     "description": ""
   },
+  "Footer.LastActorHost.Fmt": {
+    "message": "最終合成: {0}   {1}   出力: {2}",
+    "description": ""
+  },
   "Footer.MinutesAgo.Fmt": {
     "message": "{0}分前",
     "description": ""

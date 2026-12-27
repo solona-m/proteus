@@ -282,15 +282,28 @@ public class GearBindingWiringTests
 
     [Fact]
     [Trait("Plan", "AC-gear-bindings-8")]
-    public void Actor_host_owned_bindings_show_raw_worn_state_but_keep_old_writes_gated()
+    public void Actor_host_owned_bindings_read_live_worn_state_and_keep_old_writes_gated()
     {
         var svc = Service();
-        Assert.Contains("public bool IsEquipped(GearKey key) => tick.IsWorn(key);", svc);
         Assert.Contains("public bool ActorHostOwned => config.PluginEnabled && config.GearBindingEnabled && compositor.ActorHostLocalOwned;", svc);
 
         var section = Source("Gui/GearBindingsSection.cs");
-        Assert.Contains("GearBindingsView.Rows(bindings, featureOn, gear.IsEquipped, gear.IsOverridesOnly,", section);
-        Assert.Contains("_filter, c, s, gear.ActorHostOwned);", section);
+        // The old tick clears its worn baseline when FeatureOn is false, so the read-only marker must read Glamourer live.
+        Assert.Contains("if (gear.ReadWornNow() is { } worn) _liveWorn = worn;", section);
+        Assert.Contains("GearBindingsView.IsWornIn(liveWorn, key)", section);
+        Assert.Contains("GearBindingsView.Rows(bindings, featureOn, isWorn, gear.IsOverridesOnly,", section);
+        Assert.Contains("_filter, c, s, actorHostOwned);", section);
         Assert.Contains("GearBindingPlanner.Gate(featureOn, equipped)", Source("Services/GearBindingsView.cs"));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-actor-host-footer")]
+    public void Original_footer_shows_the_local_actor_host_result_while_actor_host_owns_local()
+    {
+        var window = Source("Gui/StatusWindow.cs");
+        Assert.Contains("compositor.ActorHostLocalOwned && actorHostPublisher.LastLocalResult is { } actorResult", window);
+        Assert.Contains("ActorHostResultText(actorResult, f, DateTime.UtcNow)", window);
+        Assert.Contains("statusWindow = new StatusWindow(compositor, actorHostPublisher, discovery,", Source("Plugin.cs"));
+        Assert.Contains("Footer.LastActorHost.Fmt", Source("Localization/Strings.cs"));
     }
 }

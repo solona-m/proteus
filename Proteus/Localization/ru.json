@@ -1847,6 +1847,10 @@
     "message": "Последняя сборка: {0}   обработано текстур: {1}   модов: {2}",
     "description": ""
   },
+  "Footer.LastActorHost.Fmt": {
+    "message": "Последняя сборка: {0}   {1}   выходных файлов: {2}",
+    "description": ""
+  },
   "Footer.MinutesAgo.Fmt": {
     "message": "{0} мин назад",
     "description": ""
