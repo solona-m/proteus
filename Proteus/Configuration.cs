@@ -80,6 +80,16 @@ public class Configuration : IPluginConfiguration
     public bool PluginEnabled { get; set; } = true;
 
     /// <summary>
+    /// Experimental actor-host spike: the "Actor publish" switch in Modules (experimental). ON lets
+    /// <see cref="Services.ActorHost.ActorHostAutoManager"/> publish eligible NON-LOCAL actors (never the local player and
+    /// never actors in the player's current collection). Persisted in Proteus's own config (default false) so the switch
+    /// is remembered across plugin reloads/restarts; turning the switch off saves false, while turning the in-plugin
+    /// master switch off or unloading Proteus keeps this preference for the next enable. Never a persistent Penumbra
+    /// collection setting.
+    /// </summary>
+    public bool ActorHostAutoPublish { get; set; }
+
+    /// <summary>
     /// How many times the "you are on the old plugin repo URL" notice has been shown; persisted so the cap
     /// (Plugin.MirrorNoticeLimit) holds across restarts.
     /// </summary>

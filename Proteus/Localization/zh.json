@@ -3691,6 +3691,18 @@
     "message": "寄载",
     "description": ""
   },
+  "Settings.Section.Modules": {
+    "message": "模块（实验）",
+    "description": ""
+  },
+  "Modules.ActorPublish.Name": {
+    "message": "角色发布（实验，仅非本机）",
+    "description": ""
+  },
+  "Modules.ActorPublish.Description": {
+    "message": "实验性的 actor 发布开关。开启后只自动发布符合条件的非本机角色；本机玩家以及位于玩家当前合集中的角色始终排除。关闭（或禁用/卸载插件）会回滚全部 actor 发布与监视。开关偏好会跨重载记忆（默认关闭）；取消勾选保存为关闭。只写入内存态临时合集，绝不写 Penumbra 持久设置。",
+    "description": ""
+  },
   "Settings.Section.LightResponse": {
     "message": "对光线敏感的发光",
     "description": ""

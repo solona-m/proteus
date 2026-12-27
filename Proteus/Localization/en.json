@@ -3691,6 +3691,18 @@
     "message": "Hosting",
     "description": "Section heading in Settings: which equipment slot the second skin rides on."
   },
+  "Settings.Section.Modules": {
+    "message": "Modules (experimental)",
+    "description": "Section heading in Settings: manual switches for experimental read-only module blocks."
+  },
+  "Modules.ActorPublish.Name": {
+    "message": "Actor publish (experimental, non-local)",
+    "description": ""
+  },
+  "Modules.ActorPublish.Description": {
+    "message": "Experimental actor-host publish switch. ON automatically publishes eligible non-local actors only; the local player and actors in the player's current collection are always excluded. OFF (or disabling/unloading the plugin) rolls back every actor publish/watch. The switch is remembered across reloads (default OFF); unchecking it saves OFF. Writes only in-memory temporary collections, never persistent Penumbra settings.",
+    "description": ""
+  },
   "Settings.Section.LightResponse": {
     "message": "Light-sensitive glow",
     "description": "Section heading in the Settings tab."

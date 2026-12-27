@@ -33,6 +33,7 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
     private readonly ActorHostPreflight preflight;
     private readonly ActorHostComposer composer;
     private readonly IPluginLog log;
+    private readonly GlamourerBridge glamourer;
     private readonly object gate = new();
     // One independent publish per actor. Each receipt owns its own temp collection, freeze/shell temp mods and output root;
     // actors in different original collections (or even the same one) may be active at once.
@@ -41,23 +42,33 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
     // picks another Bodysuit option in Penumbra) triggers a safe rebuild: roll the temp collection back, let the actor
     // return to its original collection, then capture/plan/compose/publish again. Watches survive a rebuild that yields
     // no overlay (e.g. -Omit-), so selecting an option again can republish automatically.
-    private sealed record WatchEntry(Guid OriginalCollection, nint GameObjectAddress, IReadOnlyList<string> BoundMods, string Fingerprint);
+    private sealed record WatchEntry(Guid OriginalCollection, nint GameObjectAddress, IReadOnlyList<string> BoundMods, string Fingerprint, string GearFingerprint);
     private sealed record PendingRefresh(Guid OriginalCollection, nint GameObjectAddress, long DueAt, int Attempts);
     private readonly Dictionary<int, WatchEntry> watches = new();
     private readonly Dictionary<int, PendingRefresh> pending = new();
     private long nextAutoRefreshTick;
 
     public ActorHostPublisher(IObjectTable objects, PenumbraBridge penumbra, ActorHostPreflight preflight,
-                              ActorHostComposer composer, IPluginLog log)
+                              ActorHostComposer composer, IPluginLog log, GlamourerBridge glamourer)
     {
         this.objects = objects;
         this.penumbra = penumbra;
         this.preflight = preflight;
         this.composer = composer;
         this.log = log;
+        this.glamourer = glamourer;
     }
 
     public bool IsActive { get { lock (gate) return active.Count > 0; } }
+
+    /// <summary>True while this actor has an active shell, a pending rebuild or a watch-only session.</summary>
+    public bool IsTracked(int actorIndex) { lock (gate) return active.ContainsKey(actorIndex) || watches.ContainsKey(actorIndex) || pending.ContainsKey(actorIndex); }
+
+    /// <summary>True while this actor currently has a published shell (not merely a watch-only session).</summary>
+    public bool IsActorActive(int actorIndex) { lock (gate) return active.ContainsKey(actorIndex); }
+
+    /// <summary>Distinct actors currently tracked (active + watch + pending), used by the auto-manager's session cap.</summary>
+    public int TrackedCount { get { lock (gate) return active.Keys.Concat(watches.Keys).Concat(pending.Keys).Distinct().Count(); } }
 
     public List<string> Status()
     {
@@ -94,6 +105,9 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
             if (!context.DrawCollectionVerified || context.DrawCollectionId != context.CollectionId)
                 return [$"actorpublish: #{actorIndex} already draws with {context.DrawCollectionName}({context.DrawCollectionId:D}) "
                       + "instead of its original collection; refusing to replace an existing temp/different assignment"];
+            if (IsBlockedByPlayerCollection(context.CollectionId))
+                return ["actorpublish: the actor's original collection is the local player's current collection "
+                      + "(or cannot be verified); refusing to avoid the old local second-skin conflict"];
             var evidence = ActorHostPreflight.EvidenceProblems(context);
             if (evidence.Count > 0)
                 return ["actorpublish: B1 evidence gate refused; nothing changed", .. evidence];
@@ -343,8 +357,7 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
             return null;
         }
         lines.Add("actorpublish: expected real Cosmic Bodysuit on this actor only; run '/proteus actorpublish off' to restore");
-        watches[ctx.Identity.ObjectIndex] = new WatchEntry(ctx.CollectionId, ctx.Identity.GameObjectAddress,
-            ctx.BoundModDirectories.ToList(), BuildFingerprint(ctx.CollectionId, ctx.BoundModDirectories));
+        watches[ctx.Identity.ObjectIndex] = NewWatch(ctx);
         pending.Remove(ctx.Identity.ObjectIndex);
         return receipt;
     }
@@ -435,15 +448,82 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
 
             var lines = new List<string>();
 
-            // 1) Detect changed original settings for active and watch-only sessions.
+            // 1) Detect actor/collection/gear/settings changes for active and watch-only sessions.
             foreach (var (idx, watch) in watches.ToList())
             {
                 if (pending.ContainsKey(idx)) continue;
-                var fp = BuildFingerprint(watch.OriginalCollection, watch.BoundMods);
-                if (string.Equals(fp, watch.Fingerprint, StringComparison.Ordinal)) continue;
+                var actorAlive = idx >= 0 && idx < objects.Length && objects[idx] is ICharacter ch && ch.IsValid()
+                              && ch.Address == watch.GameObjectAddress;
+                if (!actorAlive)
+                {
+                    if (active.TryGetValue(idx, out var goneReceipt))
+                    {
+                        lines.Add($"actorpublish: auto-refresh #{idx} — actor no longer at the captured address; rolling back");
+                        if (!RollbackCore(goneReceipt, redraw: false, lines))
+                        {
+                            lines.Add($"actorpublish: auto-refresh #{idx} — rollback was not confirmed; keeping the active receipt/watch for retry");
+                            continue;
+                        }
+                        active.Remove(idx);
+                    }
+                    watches.Remove(idx); pending.Remove(idx);
+                    lines.Add($"actorpublish: auto-refresh #{idx} — actor gone/replaced; watch stopped");
+                    continue;
+                }
+                var collNow = penumbra.GetCollectionForObject(idx);
+                if (collNow is not { ObjectValid: true, Id: var collNowId } || collNowId == Guid.Empty)
+                {
+                    // Cannot verify the original collection this tick; do not misread that as a collection change.
+                    continue;
+                }
+                if (IsBlockedByPlayerCollection(watch.OriginalCollection))
+                {
+                    if (active.TryGetValue(idx, out var blockedReceipt))
+                    {
+                        lines.Add($"actorpublish: auto-refresh #{idx} — original collection is now the local player's current collection (or cannot be verified); rolling back");
+                        if (!RollbackCore(blockedReceipt, redraw: true, lines))
+                        {
+                            lines.Add($"actorpublish: auto-refresh #{idx} — rollback was not confirmed; keeping the current shell and watch for retry");
+                            continue;
+                        }
+                        active.Remove(idx);
+                    }
+                    watches.Remove(idx); pending.Remove(idx);
+                    lines.Add($"actorpublish: auto-refresh #{idx} — excluded: original collection is now the player's current collection; watch stopped");
+                    continue;
+                }
+                if (collNowId != watch.OriginalCollection)
+                {
+                    if (active.TryGetValue(idx, out var movedReceipt))
+                    {
+                        lines.Add($"actorpublish: auto-refresh #{idx} — original collection changed; rolling back");
+                        if (!RollbackCore(movedReceipt, redraw: true, lines))
+                        {
+                            lines.Add($"actorpublish: auto-refresh #{idx} — rollback was not confirmed; keeping the current shell and watch for retry");
+                            continue;
+                        }
+                        active.Remove(idx);
+                    }
+                    watches.Remove(idx); pending.Remove(idx);
+                    lines.Add($"actorpublish: auto-refresh #{idx} — original collection changed; watch stopped (auto-manager will rediscover)");
+                    continue;
+                }
+                var gearFp = CurrentGearFingerprint(idx);
+                // If the gear state cannot be read this tick, do not treat that as a change: a persistent null would
+                // otherwise rebuild forever. Settings changes still trigger; the next readable tick compares gear.
+                var gearChanged = gearFp != null && !string.Equals(gearFp, watch.GearFingerprint, StringComparison.Ordinal);
+                var settingsFp = BuildFingerprint(watch.OriginalCollection, watch.BoundMods);
+                var settingsChanged = !string.Equals(settingsFp, watch.Fingerprint, StringComparison.Ordinal);
+                if (!gearChanged && !settingsChanged) continue;
+                var why = (gearChanged, settingsChanged) switch
+                {
+                    (true, true) => "gear+settings",
+                    (true, false) => "gear",
+                    _ => "settings",
+                };
                 if (active.TryGetValue(idx, out var receipt))
                 {
-                    lines.Add($"actorpublish: auto-refresh #{idx} — original bound-mod settings changed; rebuilding");
+                    lines.Add($"actorpublish: auto-refresh #{idx} — original {why} changed; rebuilding");
                     var tempGone = RollbackCore(receipt, redraw: true, lines);
                     if (!tempGone)
                     {
@@ -451,14 +531,14 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
                         continue;
                     }
                     active.Remove(idx);
-                    watches[idx] = watch with { Fingerprint = fp };
+                    watches[idx] = watch with { Fingerprint = settingsFp, GearFingerprint = gearFp ?? watch.GearFingerprint };
                     pending[idx] = new PendingRefresh(watch.OriginalCollection, watch.GameObjectAddress, now + 600, 0);
                     lines.Add($"actorpublish: auto-refresh #{idx} — old shell removed; waiting for the original collection to settle");
                 }
                 else
                 {
-                    lines.Add($"actorpublish: auto-refresh #{idx} — original bound-mod settings changed while shell off; rebuilding");
-                    watches[idx] = watch with { Fingerprint = fp };
+                    lines.Add($"actorpublish: auto-refresh #{idx} — original {why} changed while shell off; rebuilding");
+                    watches[idx] = watch with { Fingerprint = settingsFp, GearFingerprint = gearFp ?? watch.GearFingerprint };
                     pending[idx] = new PendingRefresh(watch.OriginalCollection, watch.GameObjectAddress, now + 100, 0);
                 }
             }
@@ -469,6 +549,13 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
                 var p = pending[idx];
                 if (now < p.DueAt) continue;
                 if (active.ContainsKey(idx)) { pending.Remove(idx); continue; }
+                if (IsBlockedByPlayerCollection(p.OriginalCollection))
+                {
+                    pending.Remove(idx);
+                    watches.Remove(idx);
+                    lines.Add($"actorpublish: auto-refresh #{idx} — excluded: original collection is now the player's current collection (or cannot be verified); pending cancelled");
+                    continue;
+                }
                 var context = preflight.Capture(idx, out var captureError);
                 if (context != null
                     && (context.Identity.GameObjectAddress != p.GameObjectAddress || context.CollectionId != p.OriginalCollection))
@@ -496,8 +583,8 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
                 var evidence = ActorHostPreflight.EvidenceProblems(context);
                 if (evidence.Count > 0)
                 {
-                    lines.Add($"actorpublish: auto-refresh #{idx} — evidence gate failed; shell stays off (watch kept): {string.Join(" | ", evidence)}");
-                    if (watches.TryGetValue(idx, out var ew)) watches[idx] = ew with { Fingerprint = BuildFingerprint(ew.OriginalCollection, ew.BoundMods) };
+                    watches.Remove(idx);
+                    lines.Add($"actorpublish: auto-refresh #{idx} — evidence gate failed; shell stays off, watch stopped (auto-manager will rediscover when eligible): {string.Join(" | ", evidence)}");
                     continue;
                 }
                 var plan = preflight.BuildPlannedPlan(context, out _, out _, out var planError);
@@ -519,9 +606,16 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
                 }
                 if (!plan.Go)
                 {
+                    if (context.BoundModDirectories.Count == 0)
+                    {
+                        watches.Remove(idx);
+                        lines.Add($"actorpublish: auto-refresh #{idx} — no bound mods in the actor's original collection; shell stays off, watch stopped");
+                        continue;
+                    }
                     lines.Add($"actorpublish: auto-refresh #{idx} — original collection now has no enabled overlay; shell stays off (watch kept): "
                             + $"{planError ?? string.Join(" | ", plan?.Blockers ?? ["no plan"])}");
-                    if (watches.TryGetValue(idx, out var nw)) watches[idx] = nw with { Fingerprint = BuildFingerprint(nw.OriginalCollection, nw.BoundMods) };
+                    if (watches.TryGetValue(idx, out var nw))
+                        watches[idx] = nw with { Fingerprint = BuildFingerprint(nw.OriginalCollection, nw.BoundMods), GearFingerprint = GearFingerprint(context.Worn) };
                     continue;
                 }
                 var outputRoot = Path.Combine(Path.GetTempPath(), "ProteusActorScope", "out",
@@ -566,6 +660,42 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
             parts.Add($"{mod}|{v.Enabled}|{v.Priority}|{string.Join(";", opts)}");
         }
         return string.Join("\n", parts);
+    }
+
+    private WatchEntry NewWatch(ActorHostContext ctx)
+        => new(ctx.CollectionId, ctx.Identity.GameObjectAddress, ctx.BoundModDirectories.ToList(),
+            BuildFingerprint(ctx.CollectionId, ctx.BoundModDirectories), GearFingerprint(ctx.Worn));
+
+    /// <summary>Canonical fingerprint of the actor's drawn equipment (non-zero slots only), compared each watch tick so
+    /// a gear change triggers the same safe rollback → settle → capture/plan/compose/publish path as a settings change.</summary>
+    private static string GearFingerprint(IReadOnlyDictionary<string, ulong> worn)
+        => string.Join(";", worn.Where(kv => kv.Value != 0).OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(kv => $"{kv.Key}={kv.Value}"));
+
+    private string? CurrentGearFingerprint(int actorIndex)
+    {
+        try
+        {
+            var state = glamourer.GetObjectState(actorIndex);
+            if (state == null) return null;
+            var worn = GearBindingPlanner.ReadWorn(state, Array.Empty<string>(), Array.Empty<ulong>(), null);
+            return GearFingerprint(worn);
+        }
+        catch { return null; }
+    }
+
+    /// <summary>Fail-closed guard for the local-player collection conflict: an actor drawing in the player's CURRENT
+    /// collection (e.g. YAB while Joel is there) would also be read by the old local second-skin path. Actor-host must
+    /// never publish/watch such an actor. If the local player's collection cannot be verified, treat it as blocked too.
+    /// Manual Begin, the auto-manager and every watch/pending tick use this same predicate.</summary>
+    private bool IsBlockedByPlayerCollection(Guid collection)
+    {
+        try
+        {
+            var local = penumbra.GetCollectionForObject(0);
+            return local is not { ObjectValid: true, Id: var pid } || pid == Guid.Empty || pid == collection;
+        }
+        catch { return true; }
     }
 
     private static byte[]? ReadRawGameFile(string gamePath)

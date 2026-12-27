@@ -1814,6 +1814,8 @@ public sealed class SettingsStrings
 
     public readonly string SecHosting     = ProteusLoc.Localize("Settings.Section.Hosting", "Hosting");
 
+    public readonly string SecModules     = ProteusLoc.Localize("Settings.Section.Modules", "Modules (experimental)");
+
     public readonly string SecLightResponse = ProteusLoc.Localize("Settings.Section.LightResponse", "Light-sensitive glow");
 
     public readonly string ReduceMotion = ProteusLoc.Localize("Settings.ReduceMotion", "Reduce motion") + "###reduceMotion";

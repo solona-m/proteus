@@ -23,6 +23,7 @@ internal sealed class SettingsTab
     private readonly VariantRepointPanel variantRepoint;
     private readonly OldBiboSkinPanel oldBiboSkin;
     private readonly LogExportService logExport;
+    private readonly ModulesPanel modulesPanel;
 
     // Copy Logs: the running export, polled each frame, then the file it wrote or why it could not.
     private Task<string>? _copyLogsTask;
@@ -45,6 +46,7 @@ internal sealed class SettingsTab
         this.hairPort = hairPort;
         this.autoRefit = autoRefit;
         this.logExport = logExport;
+        modulesPanel = new ModulesPanel(config);
     }
 
     /// <summary>The Settings tab, grouped into carded sections.</summary>
@@ -134,6 +136,12 @@ internal sealed class SettingsTab
         ProteusStyle.SectionHeader(s.SecHosting);
         using (ProteusStyle.Card())
             DrawHostingSettings();
+
+        // Experimental actor-host switches; default off, so an untouched install has no actor-host behaviour.
+        ImGui.Spacing();
+        ProteusStyle.SectionHeader(s.SecModules);
+        using (ProteusStyle.Card())
+            modulesPanel.Draw();
 
         ImGui.Spacing();
         ProteusStyle.SectionHeader(s.SecDiagnostics);

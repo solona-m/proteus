@@ -36,7 +36,7 @@ public sealed class Plugin : IDalamudPlugin
 #endif
 
     /// <summary>Hand-maintained; bump it for in-game testing. <see cref="BuildStamp"/> is the one that can't go stale.</summary>
-    public const int BuildNumber = 1586;   // actor-host M4: harden auto-refresh identity, watch retention and transient errors
+    public const int BuildNumber = 1590;   // actor-host M5: remembered actor-publish switch + main-off cleanup + player-collection watch guard
 
     /// <summary>
     /// Which set of release notes is current. Raise it when a release has something new to say: the window
@@ -78,6 +78,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly ActorHostPreflight actorHostPreflight;
     private readonly ActorHostComposer actorHostComposer;
     private readonly ActorHostPublisher actorHostPublisher;
+    private readonly ActorHostAutoManager actorHostAutoManager;
     private readonly OverlayEditRouter editRouter;
     private readonly WindowSystem windowSystem;
     private readonly StatusWindow statusWindow;
@@ -198,7 +199,9 @@ public sealed class Plugin : IDalamudPlugin
         actorMarker = new ActorMarkerExperiment(ObjectTable, penumbra, glamourer, textureLoader, gearBindings, log);
         actorHostPreflight = new ActorHostPreflight(ObjectTable, penumbra, glamourer, gearBindings, discovery);
         actorHostComposer = new ActorHostComposer(penumbra, textureLoader, discovery, uvRemap, config, log);
-        actorHostPublisher = new ActorHostPublisher(ObjectTable, penumbra, actorHostPreflight, actorHostComposer, log);
+        actorHostPublisher = new ActorHostPublisher(ObjectTable, penumbra, actorHostPreflight, actorHostComposer, log, glamourer);
+        actorHostAutoManager = new ActorHostAutoManager(ObjectTable, penumbra, glamourer, gearBindings, actorHostPreflight,
+            actorHostPublisher, config, log);
         editRouter = new OverlayEditRouter(presets, designBindings, gearBindings);
 
         // Proteus's public IPC (docs/contrib-clean-room-spec.md §2, §3).
@@ -450,6 +453,10 @@ public sealed class Plugin : IDalamudPlugin
             try { actorHostPublisher.AutoRefreshTick(); }
             catch (Exception ex) { Log.Error(ex, "[Proteus] actor-host auto-refresh tick failed"); }
         }
+        // Always called, even when the main switch is OFF or the marker is active: when disabled this is what rolls
+        // back active actor publishes/watches; while the marker is active scanning is suppressed but cleanup still runs.
+        try { actorHostAutoManager.Tick(scanAllowed: !actorMarker.IsActive); }
+        catch (Exception ex) { Log.Error(ex, "[Proteus] actor-host auto-manager tick failed"); }
         liveMesh.Draw();
         // Before the windows: the Studio tab reads this frame's stroke from it.
         liveBrush.Update();
@@ -844,6 +851,7 @@ public sealed class Plugin : IDalamudPlugin
 #endif
 
         // Remove any actor-marker temporary collection/redirect before the bridges it calls are disposed.
+        try { actorHostAutoManager.Dispose(); } catch { /* tearing down — never block the unload */ }
         try { actorHostPublisher.Dispose(); } catch { /* tearing down — never block the unload */ }
         try { actorMarker.Dispose(); } catch { /* tearing down — never block the unload */ }
 
