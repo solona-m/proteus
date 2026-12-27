@@ -287,6 +287,52 @@ public sealed class PenumbraGetPlayerMetaManipulations(IDalamudPluginInterface p
     public string Invoke() => Call();
 }
 
+// ── Actor-host spike gates (P37–P41): temporary collections and the per-object temporary settings writer. ──────
+
+/// <summary>P37: creates an empty temporary collection; the tuple's Guid is its identity.</summary>
+public sealed class PenumbraCreateTemporaryCollection(IDalamudPluginInterface pi)
+    : IpcFunc<string, string, (PenumbraApiEc, Guid)>(pi, Label)
+{
+    public const string Label = "Penumbra.CreateTemporaryCollection.V6";
+    public (PenumbraApiEc, Guid) Invoke(string identity, string name) => Call(identity, name);
+}
+
+/// <summary>P38: assign a temporary collection to the actor at one object-table index.</summary>
+public sealed class PenumbraAssignTemporaryCollection(IDalamudPluginInterface pi)
+    : IpcFunc<Guid, int, bool, int>(pi, Label)
+{
+    public const string Label = "Penumbra.AssignTemporaryCollection.V5";
+    public PenumbraApiEc Invoke(Guid collectionId, int actorIndex, bool forceAssignment = true)
+        => (PenumbraApiEc)Call(collectionId, actorIndex, forceAssignment);
+}
+
+/// <summary>P39: delete a temporary collection (unassigns it).</summary>
+public sealed class PenumbraDeleteTemporaryCollection(IDalamudPluginInterface pi)
+    : IpcFunc<Guid, int>(pi, Label)
+{
+    public const string Label = "Penumbra.DeleteTemporaryCollection.V5";
+    public PenumbraApiEc Invoke(Guid collectionId) => (PenumbraApiEc)Call(collectionId);
+}
+
+/// <summary>P40: write one mod's temporary settings into the effective collection of an object-table index.</summary>
+public sealed class PenumbraSetTemporaryModSettingsPlayer(IDalamudPluginInterface pi)
+    : IpcFunc<int, string, string, (bool, bool, int, IReadOnlyDictionary<string, IReadOnlyList<string>>), string, int, int>(pi, Label)
+{
+    public const string Label = "Penumbra.SetTemporaryModSettingsPlayer.V5";
+
+    public PenumbraApiEc Invoke(int objectIndex, string modDirectory, bool inherit, bool enabled, int priority,
+        IReadOnlyDictionary<string, IReadOnlyList<string>> options, string source, int key, string modName = "")
+        => (PenumbraApiEc)Call(objectIndex, modDirectory, modName, (inherit, enabled, priority, options), source, key);
+}
+
+/// <summary>P41: remove every temporary mod setting placed on an object's effective collection with one key.</summary>
+public sealed class PenumbraRemoveAllTemporaryModSettingsPlayer(IDalamudPluginInterface pi)
+    : IpcFunc<int, int, int>(pi, Label)
+{
+    public const string Label = "Penumbra.RemoveAllTemporaryModSettingsPlayer.V5";
+    public PenumbraApiEc Invoke(int objectIndex, int key) => (PenumbraApiEc)Call(objectIndex, key);
+}
+
 // ── Events (§2) ────────────────────────────────────────────────────────────────────────────────
 
 /// <summary>P29: the change crosses as the enum.</summary>

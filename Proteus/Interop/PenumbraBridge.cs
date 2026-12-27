@@ -41,6 +41,11 @@ public partial class PenumbraBridge : IDisposable
     private readonly PenumbraAddTemporaryMod addTemporaryMod;
     private readonly PenumbraRemoveTemporaryMod removeTemporaryMod;
     private readonly PenumbraGetPlayerMetaManipulations getPlayerMetaManipulations;
+    private readonly PenumbraCreateTemporaryCollection createTemporaryCollection;
+    private readonly PenumbraAssignTemporaryCollection assignTemporaryCollection;
+    private readonly PenumbraDeleteTemporaryCollection deleteTemporaryCollection;
+    private readonly PenumbraSetTemporaryModSettingsPlayer setTemporaryModSettingsPlayer;
+    private readonly PenumbraRemoveAllTemporaryModSettingsPlayer removeAllTemporaryModSettingsPlayer;
 
     /// <summary>When this bridge last changed a temporary mod, so Penumbra's echo of it can be dropped.</summary>
     private long lastOwnTemporaryModTick;
@@ -145,6 +150,11 @@ public partial class PenumbraBridge : IDisposable
         addTemporaryMod = new PenumbraAddTemporaryMod(pluginInterface);
         removeTemporaryMod = new PenumbraRemoveTemporaryMod(pluginInterface);
         getPlayerMetaManipulations = new PenumbraGetPlayerMetaManipulations(pluginInterface);
+        createTemporaryCollection = new PenumbraCreateTemporaryCollection(pluginInterface);
+        assignTemporaryCollection = new PenumbraAssignTemporaryCollection(pluginInterface);
+        deleteTemporaryCollection = new PenumbraDeleteTemporaryCollection(pluginInterface);
+        setTemporaryModSettingsPlayer = new PenumbraSetTemporaryModSettingsPlayer(pluginInterface);
+        removeAllTemporaryModSettingsPlayer = new PenumbraRemoveAllTemporaryModSettingsPlayer(pluginInterface);
 
         modSettingChangedSub = new PenumbraModSettingChanged(pluginInterface,
             (change, collId, modDir, inherited) =>
@@ -335,13 +345,20 @@ public partial class PenumbraBridge : IDisposable
     }
 
     /// <summary>The collection Penumbra actually drew a character's draw object with, for the cases where
-    /// <see cref="GetCollectionForObject"/> reports an invalid actor and therefore Default. Framework thread only.</summary>
-    public (Guid Id, string Name)? GetDrawObjectCollection(nint drawObject)
+    /// <see cref="GetCollectionForObject"/> reports an invalid actor and therefore Default. Framework thread only.
+    /// Only trusted when Penumbra attributes the draw object to <paramref name="expectedGameObject"/> itself: for an
+    /// unknown draw object it answers for the last game object it saw (<see cref="PlayerCollectionResolver.Ask"/>).</summary>
+    public (Guid Id, string Name)? GetDrawObjectCollection(nint drawObject, nint expectedGameObject)
     {
-        if (!IsAvailable || drawObject == 0) return null;
+        if (!IsAvailable || drawObject == 0 || expectedGameObject == 0) return null;
         try
         {
             var info = getDrawObjectInfo.Invoke(drawObject);
+            if (info.GameObject != expectedGameObject)
+            {
+                log.Debug("[Proteus] GetDrawObjectInfo did not attribute the draw object to this actor; ignored");
+                return null;
+            }
             return info.Collection.Id == Guid.Empty ? null : info.Collection;
         }
         catch (Exception ex)
@@ -589,6 +606,69 @@ public partial class PenumbraBridge : IDisposable
         catch (Exception ex) { log.Error(ex, "RemoveAllTemporaryModSettings failed"); return PenumbraApiEc.UnknownError; }
     }
 
+    /// <summary>Create an empty temporary collection owned by <paramref name="identity"/>; the id is its handle for
+    /// assignment, temporary settings and cleanup. Actor-host spike.</summary>
+    public (PenumbraApiEc Error, Guid Id) CreateTemporaryCollection(string identity, string name)
+    {
+        if (!IsAvailable) return (PenumbraApiEc.SystemDisposed, Guid.Empty);
+        try { return OnMainThread(() => createTemporaryCollection.Invoke(identity, name), WriteStats); }
+        catch (Exception ex) { log.Error(ex, "CreateTemporaryCollection failed"); return (PenumbraApiEc.UnknownError, Guid.Empty); }
+    }
+
+    /// <summary>Assign a temporary collection to the actor at <paramref name="actorIndex"/>. Actor-host spike.</summary>
+    public PenumbraApiEc AssignTemporaryCollection(Guid collectionId, int actorIndex, bool forceAssignment = true)
+    {
+        if (!IsAvailable) return PenumbraApiEc.SystemDisposed;
+        try { return OnMainThread(() => assignTemporaryCollection.Invoke(collectionId, actorIndex, forceAssignment), WriteStats); }
+        catch (Exception ex) { log.Error(ex, "AssignTemporaryCollection failed"); return PenumbraApiEc.UnknownError; }
+    }
+
+    /// <summary>Delete a temporary collection; this unassigns it from any actor using it. Actor-host spike.</summary>
+    public PenumbraApiEc DeleteTemporaryCollection(Guid collectionId)
+    {
+        if (!IsAvailable) return PenumbraApiEc.SystemDisposed;
+        try { return OnMainThread(() => deleteTemporaryCollection.Invoke(collectionId), WriteStats); }
+        catch (Exception ex) { log.Error(ex, "DeleteTemporaryCollection failed"); return PenumbraApiEc.UnknownError; }
+    }
+
+    /// <summary>
+    /// Write one mod's temporary settings into the effective collection of <paramref name="actorIndex"/> (the actor-host
+    /// spike assigns our temporary collection first). The key identifies all settings this experiment may remove.
+    /// </summary>
+    public PenumbraApiEc SetTemporaryModSettingsPlayer(int actorIndex, string modDirectory, bool enabled, int priority,
+        IReadOnlyDictionary<string, List<string>> options, string source, int key)
+    {
+        if (!IsAvailable) return PenumbraApiEc.SystemDisposed;
+        try
+        {
+            var settings = new Dictionary<string, IReadOnlyList<string>>(options.Count);
+            foreach (var (group, selected) in options) settings[group] = selected;
+            return OnMainThread(() => setTemporaryModSettingsPlayer.Invoke(actorIndex, modDirectory, inherit: false, enabled,
+                priority, settings, source, key), WriteStats);
+        }
+        catch (Exception ex)
+        {
+            log.Error(ex, "SetTemporaryModSettingsPlayer failed for {0}", modDirectory);
+            return PenumbraApiEc.UnknownError;
+        }
+    }
+
+    /// <summary>Remove every temporary setting placed on an actor's effective collection with <paramref name="key"/>.</summary>
+    public PenumbraApiEc RemoveAllTemporaryModSettingsPlayer(int actorIndex, int key)
+    {
+        if (!IsAvailable) return PenumbraApiEc.SystemDisposed;
+        try { return OnMainThread(() => removeAllTemporaryModSettingsPlayer.Invoke(actorIndex, key), WriteStats); }
+        catch (Exception ex) { log.Error(ex, "RemoveAllTemporaryModSettingsPlayer failed"); return PenumbraApiEc.UnknownError; }
+    }
+
+    /// <summary>Redraw one object-table actor. Actor-host spike (the existing helper only redraws index 0).</summary>
+    public bool RedrawObject(int actorIndex)
+    {
+        if (!IsAvailable) return false;
+        try { redrawObject.Invoke(actorIndex, RedrawType.Redraw); return true; }
+        catch (Exception ex) { log.Error(ex, "RedrawObject failed for {0}", actorIndex); return false; }
+    }
+
     /// <summary>
     /// The local player's whole resource tree as resolved file → the game paths it stands in for, or null
     /// when unavailable. Every file type — the design binding needs skeletons and textures as much as models.
@@ -607,6 +687,30 @@ public partial class PenumbraBridge : IDisposable
             return map;
         }
         catch (Exception ex) { log.Warning(ex, "GetGameObjectResourcePaths failed (resource map)"); return null; }
+    }
+
+    /// <summary>
+    /// One actor's loaded resource map: resolved file → the game paths it stands in for. Read-only; framework thread.
+    /// Unlike <see cref="GetActivePlayerResourceMap"/> this takes the object-table index, so it can inspect a
+    /// non-local character's resources before any actor-specific experiment.
+    /// </summary>
+    public Dictionary<string, HashSet<string>>? GetObjectResourceMap(int objectIndex)
+    {
+        if (!IsAvailable || objectIndex < 0 || objectIndex > ushort.MaxValue) return null;
+        try
+        {
+            var results = getGameObjectResourcePaths.Invoke((ushort)objectIndex);
+            if (results == null || results.Length == 0 || results[0] is not { Count: > 0 } dict) return null;
+            var map = new Dictionary<string, HashSet<string>>(dict.Count, StringComparer.OrdinalIgnoreCase);
+            foreach (var (resolved, gamePaths) in dict)
+                map[resolved] = new HashSet<string>(gamePaths ?? [], StringComparer.OrdinalIgnoreCase);
+            return map;
+        }
+        catch (Exception ex)
+        {
+            log.Error(ex, "GetGameObjectResourcePaths failed for object {0}", objectIndex);
+            return null;
+        }
     }
 
     /// <summary>Resolve a game path to the player's current on-disk file (respects all active mods).</summary>

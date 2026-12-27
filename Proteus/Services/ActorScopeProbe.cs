@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Plugin.Services;
@@ -108,7 +109,9 @@ public sealed class ActorScopeProbe
                     }
                 }
                 catch { drawObject = 0; }
-                var drawCollection = drawObject != 0 ? penumbra.GetDrawObjectCollection(drawObject) : null;
+                var drawCollection = drawObject != 0
+                    ? penumbra.GetDrawObjectCollection(drawObject, character.Address)
+                    : null;
 
                 string? gearError = null;
                 Dictionary<string, ulong>? wornMap = null;
@@ -144,6 +147,79 @@ public sealed class ActorScopeProbe
         }
 
         return Format(actors, bindings.Count);
+    }
+
+    /// <summary>
+    /// Read-only M1 preparation: list one actor's loaded resources (actual file → game paths) so a marker redirect can
+    /// target a material/texture the draw object really uses. Writes nothing. Call on the framework thread.
+    /// </summary>
+    public List<string> DescribeResources(int index)
+    {
+        var lines = new List<string>();
+        try
+        {
+            if (index < 0 || index >= objects.Length)
+                return [$"actor-res: object index {index} is out of range (0..{objects.Length - 1})"];
+            if (objects[index] is not ICharacter character || !character.IsValid())
+                return [$"actor-res: #{index} is not a valid ICharacter"];
+
+            var name = "?";
+            var kind = "?";
+            try { name = character.Name.TextValue; } catch { }
+            try { kind = character.ObjectKind.ToString(); } catch { }
+
+            nint drawObject = 0;
+            try
+            {
+                unsafe
+                {
+                    var go = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)character.Address;
+                    drawObject = (nint)go->DrawObject;
+                }
+            }
+            catch { drawObject = 0; }
+
+            var collection = penumbra.GetCollectionForObject(index);
+            var drawCollection = drawObject != 0
+                ? penumbra.GetDrawObjectCollection(drawObject, character.Address)
+                : null;
+            lines.Add($"actor-res: #{index} | name={Clean(name)} | kind={Clean(kind)} | objectValid={collection?.ObjectValid} "
+                    + $"| coll={Clean(collection?.Name ?? "?")}({collection?.Id}) "
+                    + $"| drawColl={(drawCollection is { } d ? $"{Clean(d.Name)}({d.Id})" : "none")} "
+                    + $"| drawObject=0x{drawObject:X}");
+
+            var map = penumbra.GetObjectResourceMap(index);
+            if (map == null)
+            {
+                lines.Add("actor-res: Penumbra.GetGameObjectResourcePaths returned nothing for this actor");
+                return lines;
+            }
+
+            var rows = new List<(string Game, string Actual)>();
+            foreach (var (actual, gamePaths) in map)
+                foreach (var game in gamePaths)
+                    if (!string.IsNullOrWhiteSpace(game)) rows.Add((game, actual));
+
+            var byExt = rows.GroupBy(r => Path.GetExtension(r.Game), StringComparer.OrdinalIgnoreCase)
+                .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase);
+            lines.Add($"actor-res: mapEntries={map.Count} resourceLinks={rows.Count}; "
+                    + string.Join("; ", byExt.Select(g => $"{g.Key}={g.Count()}")));
+
+            foreach (var r in rows
+                .Where(r => r.Game.EndsWith(".tex", StringComparison.OrdinalIgnoreCase)
+                         || r.Game.EndsWith(".mtrl", StringComparison.OrdinalIgnoreCase)
+                         || r.Game.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(r => r.Game, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(r => r.Actual, StringComparer.OrdinalIgnoreCase))
+            {
+                lines.Add($"actor-res: {Path.GetExtension(r.Game).ToLowerInvariant()} | game={Clean(r.Game)} | actual={Clean(r.Actual)}");
+            }
+        }
+        catch (Exception ex)
+        {
+            lines.Add($"actor-res: failed ({ex.GetType().Name}: {ex.Message})");
+        }
+        return lines;
     }
 
     private List<ActorScopeBoundMod> ReadBoundMods(

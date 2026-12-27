@@ -35,7 +35,7 @@ public sealed class Plugin : IDalamudPlugin
 #endif
 
     /// <summary>Hand-maintained; bump it for in-game testing. <see cref="BuildStamp"/> is the one that can't go stale.</summary>
-    public const int BuildNumber = 1567;   // actor-host spike, based on the 1566 modular fork
+    public const int BuildNumber = 1573;   // actor-host spike: marker cleanup/rollback safety hardening
 
     /// <summary>
     /// Which set of release notes is current. Raise it when a release has something new to say: the window
@@ -73,6 +73,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly PresetService presets;
     private readonly GearBindingService gearBindings;
     private readonly ActorScopeProbe actorScopeProbe;
+    private readonly ActorMarkerExperiment actorMarker;
     private readonly OverlayEditRouter editRouter;
     private readonly WindowSystem windowSystem;
     private readonly StatusWindow statusWindow;
@@ -190,6 +191,7 @@ public sealed class Plugin : IDalamudPlugin
         gearBindings = new GearBindingService(penumbra, glamourer, discovery, compositor, designBindings, presets, config,
                                               pluginInterface, framework, log);
         actorScopeProbe = new ActorScopeProbe(ObjectTable, penumbra, glamourer, discovery, gearBindings);
+        actorMarker = new ActorMarkerExperiment(ObjectTable, penumbra, glamourer, textureLoader, gearBindings, log);
         editRouter = new OverlayEditRouter(presets, designBindings, gearBindings);
 
         // Proteus's public IPC (docs/contrib-clean-room-spec.md §2, §3).
@@ -597,6 +599,53 @@ public sealed class Plugin : IDalamudPlugin
             return;
         }
 
+        // "/proteus actorres <index>": read-only resource list for one actor, used to pick a marker target.
+        if (a.Equals("actorres", StringComparison.OrdinalIgnoreCase)
+            || a.StartsWith("actorres ", StringComparison.OrdinalIgnoreCase))
+        {
+            var arg = a.Length > 8 ? a[8..].Trim() : "";
+            if (!int.TryParse(arg, out var objectIndex))
+            {
+                ChatGui.Print("[Proteus] actorres: /proteus actorres <objectIndex>");
+                return;
+            }
+            var lines = actorScopeProbe.DescribeResources(objectIndex);
+            foreach (var l in lines) Log.Information("[Proteus] {0}", l);
+            foreach (var l in lines.Take(8)) ChatGui.Print($"[Proteus] {l}");
+            if (lines.Count > 8) ChatGui.Print($"[Proteus] actor-res: {lines.Count - 8} more line(s) are in the log");
+            return;
+        }
+
+        // "/proteus actormarker on <index> | off | status": M2 memory-only marker experiment, authorized for one target.
+        if (a.Equals("actormarker", StringComparison.OrdinalIgnoreCase)
+            || a.StartsWith("actormarker ", StringComparison.OrdinalIgnoreCase))
+        {
+            var rest = a.Length > 11 ? a[11..].Trim() : "";
+            List<string> lines;
+            if (rest.Equals("on", StringComparison.OrdinalIgnoreCase)
+                || rest.StartsWith("on ", StringComparison.OrdinalIgnoreCase))
+            {
+                var arg = rest.Length > 2 ? rest[2..].Trim() : "";
+                var parts = arg.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+                lines = parts.Length > 0 && int.TryParse(parts[0], out var objectIndex)
+                    ? actorMarker.Start(objectIndex, parts.Length > 1 ? parts[1].Trim() : null)
+                    : ["actormarker: /proteus actormarker on <objectIndex> [gamePath]"];
+            }
+            else if (rest.Equals("off", StringComparison.OrdinalIgnoreCase))
+                lines = actorMarker.Stop();
+            else if (rest.Equals("status", StringComparison.OrdinalIgnoreCase))
+                lines = actorMarker.Status();
+            else
+                lines = ["actormarker: /proteus actormarker on <objectIndex> [gamePath] | off | status"];
+
+            foreach (var l in lines)
+            {
+                Log.Information("[Proteus] {0}", l);
+                ChatGui.Print($"[Proteus] {l}");
+            }
+            return;
+        }
+
 #if PROTEUS_TEST_HARNESS
         // "/proteus harness on|off|status": the QA test harness (dev builds only; English, compiled out of every
         // published build).
@@ -664,6 +713,9 @@ public sealed class Plugin : IDalamudPlugin
         // First, before the compositor and the bridges it calls: a queued after-change then skips.
         try { harness.Dispose(); } catch { /* tearing down — never block the unload */ }
 #endif
+
+        // Remove any actor-marker temporary collection/redirect before the bridges it calls are disposed.
+        try { actorMarker.Dispose(); } catch { /* tearing down — never block the unload */ }
 
         // After the harness (which may still read it), before anything else: the character's own speed is handed back.
         try { characterFreeze.Dispose(); } catch { /* tearing down — never block the unload */ }
