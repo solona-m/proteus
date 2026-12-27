@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 
 namespace Proteus.Services;
+using static Proteus.Services.PenumbraManipulations;
 
 /// <summary>
 /// Which accessories may host the second skin, and in what order: the host policy of <c>HostChooser</c>, apart from
@@ -32,6 +33,15 @@ internal static class ShellHostPolicy
     }
 
     internal enum Kind { Worn, Carrier, ClaimedCarrier }
+
+    /// <summary>
+    /// First actor-slice equipment append host whitelist: a worn e6252 top model only. Local builds never call this
+    /// (HostChooser's allowEquipmentPartHosts defaults false), so the existing local host policy is unchanged.
+    /// </summary>
+    internal static bool IsSupportedEquipmentPartHost(string slot, string? gamePath)
+        => string.Equals(slot, "top", StringComparison.OrdinalIgnoreCase)
+        && gamePath != null
+        && ParseSetId(gamePath, 'e') == 6252;
 
     /// <summary>One host the chooser could use. <paramref name="Role"/> matters for a worn accessory only.</summary>
     internal readonly record struct Candidate(string Slot, Kind Kind, WornRole Role = WornRole.CutSpace);

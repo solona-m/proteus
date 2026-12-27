@@ -233,7 +233,7 @@ public sealed partial class SecondSkinService
     /// </summary>
     internal BodySource BodySourceFor(string gamePath, string outputRoot)
     {
-        var resolved = penumbra.ResolvePlayer(gamePath);
+        var resolved = ResolveGamePath(gamePath);
         bool ours = resolved != null && IsInsideOutputRoot(resolved, outputRoot);
         var kept = UpstreamKeptPath(outputRoot, gamePath);
         bool hasRemembered = _upstreamBodies.TryGetValue(gamePath, out var remembered);

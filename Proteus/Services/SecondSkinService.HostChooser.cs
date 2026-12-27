@@ -15,6 +15,9 @@ public sealed partial class SecondSkinService
         private readonly string equipCode;
         private readonly string wearerCode;
         private readonly IReadOnlyDictionary<string, string>? equipped;
+        private readonly IReadOnlyDictionary<string, string>? equippedParts;
+        private readonly bool allowCarriers;
+        private readonly bool allowEquipmentPartHosts;
         private readonly IReadOnlyList<string>? metModels;
         private readonly int? invisibleGlassesSet;
         private readonly string outputRoot;
@@ -32,7 +35,9 @@ public sealed partial class SecondSkinService
         private List<(HostAccessory Host, string By)> claimedCarriers = null!;
 
         public HostChooser(SecondSkinService service, string cutCode, string equipCode, string wearerCode, IReadOnlyDictionary<string, string>? equipped, IReadOnlyList<string>? metModels, int? invisibleGlassesSet, string outputRoot, IReadOnlySet<string> hostedPackRoots, int? emperorRingVariant, int? invisibleGlassesVariant, bool earringsShown,
-                           IReadOnlySet<string>? hiddenAccessories = null, IReadOnlyDictionary<string, bool?>? heldSlots = null)
+                           IReadOnlySet<string>? hiddenAccessories = null, IReadOnlyDictionary<string, bool?>? heldSlots = null,
+                           IReadOnlyDictionary<string, string>? equippedParts = null, bool allowCarriers = true,
+                           bool allowEquipmentPartHosts = false)
         {
             this.earringsShown = earringsShown;
             hiddenSlots = new HashSet<string>(hiddenAccessories ?? new HashSet<string>(), StringComparer.OrdinalIgnoreCase);
@@ -43,6 +48,9 @@ public sealed partial class SecondSkinService
             this.equipCode = equipCode;
             this.wearerCode = wearerCode;
             this.equipped = equipped;
+            this.equippedParts = equippedParts;
+            this.allowCarriers = allowCarriers;
+            this.allowEquipmentPartHosts = allowEquipmentPartHosts;
             this.metModels = metModels;
             this.invisibleGlassesSet = invisibleGlassesSet;
             this.outputRoot = outputRoot;
@@ -57,6 +65,7 @@ public sealed partial class SecondSkinService
             Begin();
             AddHeadHosts();
             AddAccessoryHosts();
+            AddEquipmentPartHosts();
             AddCarrierHosts();
             return AddFallbackHosts(ref claimedCarriersOut);
         }
@@ -161,8 +170,35 @@ public sealed partial class SecondSkinService
             }
         }
 
+        private void AddEquipmentPartHosts()
+        {
+            // Actor-slice only, and only the explicitly whitelisted e6252 top: the local route never offers equipment-part
+            // hosts, so its behaviour and host order stay unchanged (allowEquipmentPartHosts defaults false).
+            if (!allowEquipmentPartHosts || equippedParts == null) return;
+            foreach (var (slot, path) in equippedParts)
+            {
+                if (!ShellHostPolicy.IsSupportedEquipmentPartHost(slot, path)) continue;
+                if (ConsiderPath(slot, path, "equipment", 'e', "Body") is not { } host) continue;
+                var loadCode = host.ModelPath != null ? PathCharCode(host.ModelPath) : null;
+                var role = ShellHostPolicy.Classify(loadCode, cutCode, wearerCode);
+                service.log.Information("[Proteus] host: {0} (e{1:D4}) equipment-part APPEND candidate — "
+                              + "{2} base material(s), capacity {3}, loads c{4} ({5})",
+                    slot, host.SetId, host.BaseMatCount, SecondSkinWriter.MaxMaterials - host.BaseMatCount,
+                    loadCode ?? "?", role);
+                candidates.Add((host, new ShellHostPolicy.Candidate(slot, ShellHostPolicy.Kind.Worn, role)));
+            }
+        }
+
         private void AddCarrierHosts()
         {
+            // Actor-scoped builds disable carriers: they must never need an EQDP write or a local invisible-carrier item.
+            // Still hand back an empty list: AddFallbackHosts returns claimedCarriersOut directly and later reads it.
+            if (!allowCarriers)
+            {
+                claimedCarriers = new List<(HostAccessory Host, string By)>();
+                return;
+            }
+
             // 3. Invisible "Emperor's New" CARRIERS (replace + EQDP), in every FREE accessory slot — right ring, left ring,
             //    bracelet, necklace, earring. Offered even when step 2 found hosts, as spill capacity. All free slots are
             //    offered, since only a carrier can publish a native surface undeformed. A slot whose invisible piece isn't
@@ -186,7 +222,7 @@ public sealed partial class SecondSkinService
                 foreach (var code in ShellHostPolicy.ClaimProbeCodes(cutCode, equipCode, wearerCode))
                 {
                     var gamePath = $"chara/accessory/a{setId:D4}/model/c{code}a{setId:D4}_{slot}.mdl";
-                    var disk = service.penumbra.ResolvePlayer(gamePath);
+                    var disk = service.ResolveGamePath(gamePath);
                     if (disk == null
                      || string.Equals(disk, gamePath, StringComparison.OrdinalIgnoreCase)   // nothing provides it
                      || IsInsideOutputRoot(disk, outputRoot)                                // our own last publish
@@ -304,7 +340,7 @@ public sealed partial class SecondSkinService
 
             // A host's model path is one WE redirect, so it can resolve back to our own output; merging into that would double
             // the shell every composite. Go through the upstream resolver so a modded append host keeps the player's own file.
-            var disk = service.resolveUpstream?.Invoke(gamePath) ?? service.penumbra.ResolvePlayer(gamePath);
+            var disk = service.resolveUpstream?.Invoke(gamePath) ?? service.ResolveGamePath(gamePath);
             // Defence in depth for a null resolver (tests): appending the shell to itself compounds every run.
             if (disk != null && IsInsideOutputRoot(disk, outputRoot))
             {

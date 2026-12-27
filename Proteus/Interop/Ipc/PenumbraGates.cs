@@ -281,11 +281,19 @@ public sealed class PenumbraRemoveTemporaryMod(IDalamudPluginInterface pi)
 
 /// <summary>P28.</summary>
 public sealed class PenumbraGetPlayerMetaManipulations(IDalamudPluginInterface pi)
-    : IpcFunc<string>(pi, Label)
-{
-    public const string Label = "Penumbra.GetPlayerMetaManipulations";
-    public string Invoke() => Call();
-}
+  : IpcFunc<string>(pi, Label)
+  {
+  public const string Label = "Penumbra.GetPlayerMetaManipulations";
+  public string Invoke() => Call();
+  }
+
+/// <summary>P42: meta manipulations for the collection of one object-table index (V5).</summary>
+public sealed class PenumbraGetMetaManipulations(IDalamudPluginInterface pi)
+  : IpcFunc<int, string>(pi, Label)
+  {
+  public const string Label = "Penumbra.GetMetaManipulations.V5";
+  public string Invoke(int gameObjectIdx) => Call(gameObjectIdx);
+  }
 
 // ── Actor-host spike gates (P37–P41): temporary collections and the per-object temporary settings writer. ──────
 

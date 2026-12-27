@@ -44,6 +44,9 @@ public sealed partial class SecondSkinService
     /// CompositorService.SettledUpstream). Used for body models only.
     /// </summary>
     private readonly Func<string, string?>? settledUpstream;
+    private readonly Func<string, string?>? resolveActorPath;
+    private readonly bool allowEquipmentPartHosts;
+    private readonly Guid? maskCollectionId;
 
     /// <summary>The smallest sheet a shell is ever baked at, and what it stays at unless the art asks for more.</summary>
     internal const int TexSizeFloor = 2048;
@@ -77,7 +80,8 @@ public sealed partial class SecondSkinService
     /// </summary>
     internal static IEnumerable<string?> ShellArtPaths(
         IReadOnlyList<(OverlayEntry Entry, ResolvedOverlay Overlay)> gearOverlays,
-        SidecarDiscoveryService discovery)
+        SidecarDiscoveryService discovery,
+        Guid? maskCollectionId = null)
     {
         foreach (var (entry, overlay) in gearOverlays)
         {
@@ -88,7 +92,10 @@ public sealed partial class SecondSkinService
             if (d.Index   != null) yield return Path.Combine(entry.SidecarRoot, d.Index);
 
             // Already absolute — ResolveActiveMaskAssets resolves against the mod folder itself.
-            foreach (var (maskPath, normalPath, indexPath) in discovery.ResolveActiveMaskAssets(entry))
+            var maskAssets = maskCollectionId is { } id
+                ? discovery.ResolveActiveMaskAssets(entry, id)
+                : discovery.ResolveActiveMaskAssets(entry);
+            foreach (var (maskPath, normalPath, indexPath) in maskAssets)
             {
                 yield return maskPath;
                 yield return normalPath;
@@ -161,7 +168,8 @@ public sealed partial class SecondSkinService
         PenumbraBridge penumbra, TextureLoader textureLoader, SidecarDiscoveryService discovery,
         UVRemapService uvRemap, Configuration config, IPluginLog log,
         Func<string, string?>? resolveUpstream = null, Func<string, string?>? settledUpstream = null,
-        Func<string?>? modsRoot = null)
+        Func<string?>? modsRoot = null, Func<string, string?>? resolveActorPath = null,
+        bool allowEquipmentPartHosts = false, Guid? maskCollectionId = null)
     {
         this.penumbra = penumbra;
         this.textureLoader = textureLoader;
@@ -172,6 +180,9 @@ public sealed partial class SecondSkinService
         this.resolveUpstream = resolveUpstream;
         this.settledUpstream = settledUpstream;
         this.modsRootOf = modsRoot;
+        this.resolveActorPath = resolveActorPath;
+        this.allowEquipmentPartHosts = allowEquipmentPartHosts;
+        this.maskCollectionId = maskCollectionId;
         // Read on first use (AssemblyDir is set after construction), then shared: overlapping shell builds all see one
         // fully loaded list, never a half-filled one.
         authoredCaps = new(() => LoadAuthoredCaps(discovery.AssemblyDir, log),
@@ -180,6 +191,24 @@ public sealed partial class SecondSkinService
 
     /// <summary>Penumbra's mods folder, as the compositor already knows it: no IPC per build.</summary>
     private readonly Func<string?>? modsRootOf;
+
+    /// <summary>
+    /// The on-disk file a game path resolves to for this service's scope: an injected actor resolver for an actor-scoped
+    /// instance, otherwise Penumbra's local-player lookup (unchanged local behaviour). An actor instance must never fall
+    /// back to <see cref="PenumbraBridge.ResolvePlayer"/>: that would read the local player's collection.
+    /// </summary>
+    internal string? ResolveGamePath(string gamePath)
+        => resolveActorPath != null ? resolveActorPath(gamePath) : penumbra.ResolvePlayer(gamePath);
+
+    /// <summary>Mask selections for this service's scope: the injected actor collection when present, otherwise the
+    /// local player's collection (unchanged local behaviour). Never let an actor instance fall back to the player.</summary>
+    internal List<string> ActiveMasksFor(OverlayEntry entry)
+        => maskCollectionId is { } id ? discovery.ResolveActiveMasks(entry, id) : discovery.ResolveActiveMasks(entry);
+
+    internal List<(string MaskPath, string? NormalPath, string? IndexPath)> ActiveMaskAssetsFor(OverlayEntry entry)
+        => maskCollectionId is { } id ? discovery.ResolveActiveMaskAssets(entry, id) : discovery.ResolveActiveMaskAssets(entry);
+
+    internal Guid? MaskCollectionId => maskCollectionId;
 
     /// <summary>
     /// A mod's settings in the player's collection, temporary ones included (what Glamourer sets), for
@@ -1279,9 +1308,11 @@ public sealed partial class SecondSkinService
         Func<string, ShellBodyAtr.ModSettings?>? settingsOf = null,
         // Per carrier slot, whether a real piece is held there (Glamourer, else the draw object), read once at the
         // composite's gate (CarrierDecisions.HeldReal); null = unknown, and the walk decides as before (#145, #160).
-        IReadOnlyDictionary<string, bool?>? accessoryHeld = null)
+        IReadOnlyDictionary<string, bool?>? accessoryHeld = null,
+        // Actor-host spike: false disables carrier/EQDP hosts for an actor-scoped build. The local compositor omits it.
+        bool allowCarriers = true)
     {
-        var build = new ShellSetBuild(this, charCode, gearOverlays, outputRoot, bodyType, effectsFolder, equippedPartModels, equippedAccessories, gen2Allowed, invisibleGlassesSet, metModels, enabledBodyShapes, maskShellMods, bareBodyModels, drawnRaceCode, activeMaterials, emperorRingVariant, invisibleGlassesVariant, humanPartModels, contentLayers, allEntries, pristineHumanModels, shellTexSize, equippedSlotVariants, hiddenParts, accessoryHeld)
+        var build = new ShellSetBuild(this, charCode, gearOverlays, outputRoot, bodyType, effectsFolder, equippedPartModels, equippedAccessories, gen2Allowed, invisibleGlassesSet, metModels, enabledBodyShapes, maskShellMods, bareBodyModels, drawnRaceCode, activeMaterials, emperorRingVariant, invisibleGlassesVariant, humanPartModels, contentLayers, allEntries, pristineHumanModels, shellTexSize, equippedSlotVariants, hiddenParts, accessoryHeld, allowCarriers)
         {
             WearerIsMan = wearerIsMan, MenMapsReady = menMapsReady, MenAllowed = menAllowed, ToeCaps = toeCaps,
             SettingsReader = settingsOf,
@@ -1325,7 +1356,7 @@ public sealed partial class SecondSkinService
         bool maskAdds = true)
     {
         var artPath = d.Diffuse ?? d.Normal ?? d.Mask;
-        var masks = discovery.ResolveActiveMasks(entry);
+        var masks = ActiveMasksFor(entry);
         if (artPath == null && masks.Count == 0)
             return null;   // empty overlay (no art, no masks) — caller drops the shell
 
@@ -1425,7 +1456,7 @@ public sealed partial class SecondSkinService
         byte[]? cov = null;
         // Combine TOP-TERRITORY-WINS, matching CombinedMaskAt: at each pixel the topmost mask with alpha decides the
         // coverage (its grayscale). Bottom masks first so the top one lands last; a black mask in its territory is a hole.
-        var assets = discovery.ResolveActiveMaskAssets(entry);
+        var assets = ActiveMaskAssetsFor(entry);
         for (int mi = assets.Count - 1; mi >= 0; mi--)
         {
             var m = RemapPath(assets[mi].MaskPath, srcType, dstType, w, h);   // masks share the overlay's UV space
@@ -2160,7 +2191,7 @@ public sealed partial class SecondSkinService
             var key = modRoot + '\u0000' + gamePath;
             if (!cache.TryGetValue(key, out var hit))
             {
-                var viaPenumbra = penumbra.ResolvePlayer(gamePath);
+                var viaPenumbra = ResolveGamePath(gamePath);
                 // ResolvePlayer echoes the request back when nothing redirects it, which is not a file.
                 cache[key] = hit =
                     viaPenumbra != null
@@ -2182,7 +2213,7 @@ public sealed partial class SecondSkinService
     /// </summary>
     private string? ContentTextureFile(string modRoot, string gamePath)
     {
-        var viaPenumbra = penumbra.ResolvePlayer(gamePath);
+        var viaPenumbra = ResolveGamePath(gamePath);
         // ResolvePlayer echoes the request back when nothing redirects it, which is not a file.
         if (viaPenumbra != null
             && !string.Equals(viaPenumbra, gamePath, StringComparison.OrdinalIgnoreCase)
@@ -2251,9 +2282,10 @@ public sealed partial class SecondSkinService
         IReadOnlySet<string> hostedPackRoots,
         int? emperorRingVariant, int? invisibleGlassesVariant, bool earringsShown,
         out List<(HostAccessory Host, string By)> claimedCarriersOut,
-        IReadOnlySet<string>? hiddenAccessories = null, IReadOnlyDictionary<string, bool?>? heldSlots = null)
+        IReadOnlySet<string>? hiddenAccessories = null, IReadOnlyDictionary<string, bool?>? heldSlots = null,
+        IReadOnlyDictionary<string, string>? equippedParts = null, bool allowCarriers = true)
     {
-        return new HostChooser(this, cutCode, equipCode, wearerCode, equipped, metModels, invisibleGlassesSet, outputRoot, hostedPackRoots, emperorRingVariant, invisibleGlassesVariant, earringsShown, hiddenAccessories, heldSlots).Run(out claimedCarriersOut);
+        return new HostChooser(this, cutCode, equipCode, wearerCode, equipped, metModels, invisibleGlassesSet, outputRoot, hostedPackRoots, emperorRingVariant, invisibleGlassesVariant, earringsShown, hiddenAccessories, heldSlots, equippedParts, allowCarriers, allowEquipmentPartHosts).Run(out claimedCarriersOut);
     }
 
 }

@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using Proteus;
+using Proteus.Interop;
 using Proteus.Services;
 using Proteus.Services.ActorHost;
 using Xunit;
@@ -153,5 +156,200 @@ public class ActorHostPlannerTests
         Assert.True(p.AboveGear);
         Assert.True(p.Promoted);
         Assert.Equal(OverlayLayer.Gear, p.RenderedLayer);
+    }
+
+    [Fact]
+    public void PlannedE6252Candidate_IsOnlyProposedForAnActualE6252Top()
+    {
+        var withCoat = Target with
+        {
+            Models = new ActorHostModelSet
+            {
+                EquippedParts = new Dictionary<string, string> { ["top"] = "chara/equipment/e6252/model/c0201e6252_top.mdl" },
+            },
+        };
+        var withOther = Target with
+        {
+            Models = new ActorHostModelSet
+            {
+                EquippedParts = new Dictionary<string, string> { ["top"] = "chara/equipment/e6251/model/c0201e6251_top.mdl" },
+            },
+        };
+
+        var one = Assert.Single(ActorHostPreflight.PlannedHostCandidates(withCoat));
+        Assert.Equal("top", one.Slot);
+        Assert.True(one.Append);
+        Assert.False(one.RequiresEqdp);
+        Assert.Equal("chara/equipment/e6252/model/c0201e6252_top.mdl", one.ModelPath);
+        Assert.Empty(ActorHostPreflight.PlannedHostCandidates(withOther));
+    }
+
+    [Fact]
+    public void ExistingHostCandidates_OnlyUseWornAccessoriesAndMet_NoCarrier()
+    {
+        var ctx = Target with
+        {
+            Models = new ActorHostModelSet
+            {
+                EquippedAccessories = new Dictionary<string, string> { ["wrs"] = "chara/equipment/e0001/model/c0201e0001_wrs.mdl" },
+                MetModels = ["chara/equipment/e0002/model/c0201e0002_met.mdl"],
+            },
+        };
+
+        var hosts = ActorHostPreflight.ExistingHostCandidates(ctx);
+
+        Assert.Equal(2, hosts.Count);
+        Assert.Contains(hosts, h => h.Kind == "Accessory" && h.Slot == "wrs");
+        Assert.Contains(hosts, h => h.Kind == "Met" && h.Slot == "met");
+        Assert.All(hosts, h => Assert.True(h.Append && !h.RequiresEqdp));
+    }
+
+    [Fact]
+    public void EquipmentPartHostWhitelist_AcceptsOnlyTheE6252Top()
+    {
+        Assert.True(ShellHostPolicy.IsSupportedEquipmentPartHost("top", "chara/equipment/e6252/model/c0201e6252_top.mdl"));
+        Assert.False(ShellHostPolicy.IsSupportedEquipmentPartHost("dwn", "chara/equipment/e6252/model/c0201e6252_dwn.mdl"));
+        Assert.False(ShellHostPolicy.IsSupportedEquipmentPartHost("top", "chara/equipment/e6251/model/c0201e6251_top.mdl"));
+        Assert.False(ShellHostPolicy.IsSupportedEquipmentPartHost("top", null));
+    }
+
+    [Fact]
+    public void PromoteOverlays_DeepCopiesDescriptor_AndDoesNotMutateThePlan()
+    {
+        var plan = ActorHostPlanner.Plan(Target,
+            [new ActorHostResolvedEntry(Entry(CosmicMetadata()), [Overlay()])],
+            [TopAppendHost]);
+        var originalDescriptor = plan.Overlays.Single().Overlay.Descriptor;
+
+        var gear = ActorHostComposer.PromoteOverlays(plan);
+
+        var pair = Assert.Single(gear);
+        Assert.Equal(OverlayLayer.Gear, pair.Overlay.Descriptor.Layer);
+        Assert.Equal(OverlayDescriptor.DefaultGearShader, pair.Overlay.Descriptor.Shader);
+        Assert.NotSame(originalDescriptor, pair.Overlay.Descriptor);
+        Assert.Equal(OverlayLayer.Skin, originalDescriptor.Layer);
+    }
+
+    [Fact]
+    public void PublisherFreezePaths_ExcludesShellRedirectTargets_AndVanillaPaths()
+    {
+        var map = new Dictionary<string, HashSet<string>>
+        {
+            [@"C:\mods\a\coat.mdl"] = ["chara/equipment/e6252/model/c0201e6252_top.mdl"],
+            [@"C:\mods\b\top_a.mtrl"] = ["chara/equipment/e6252/material/v0001/mt_c0201e6252_top_a.mtrl"],
+            [@"C:\mods\c\face.tex"] = ["chara/human/c1401/obj/face/f0001/texture/c1401f0001_fac_base.tex"],
+            ["chara/vanilla.tex"] = ["chara/vanilla.tex"],
+        };
+
+        var freeze = ActorHostPublisher.BuildFreezePaths(map,
+            ["chara/equipment/e6252/model/c0201e6252_top.mdl", "chara/equipment/e6252/material/v0001/mt_c0201e6252_top_f.mtrl"]);
+
+        Assert.Equal(2, freeze.Count);
+        Assert.False(freeze.ContainsKey("chara/equipment/e6252/model/c0201e6252_top.mdl"));
+        Assert.False(freeze.ContainsKey("chara/vanilla.tex"));
+        Assert.Equal(@"C:\mods\b\top_a.mtrl", freeze["chara/equipment/e6252/material/v0001/mt_c0201e6252_top_a.mtrl"]);
+        Assert.Equal(@"C:\mods\c\face.tex", freeze["chara/human/c1401/obj/face/f0001/texture/c1401f0001_fac_base.tex"]);
+    }
+
+    [Fact]
+    public void PublisherVariantAliases_MapVanillaImcFolderToTheResolvedActualFile()
+    {
+        var actual = Path.Combine(Path.GetTempPath(), "ProteusActorScope-alias-" + Guid.NewGuid().ToString("N") + ".mtrl");
+        File.WriteAllBytes(actual, [0]);
+        try
+        {
+            var ctx = Target with
+            {
+                Models = new ActorHostModelSet
+                {
+                    EquippedParts = new Dictionary<string, string> { ["sho"] = "chara/equipment/e0038/model/c0201e0038_sho.mdl" },
+                },
+                SlotVariants = [new EquippedSlotVariants.Slot("sho", 38, 135)],
+                Resources = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase)
+                {
+                    [actual] = new(StringComparer.OrdinalIgnoreCase)
+                    {
+                        "chara/equipment/e0038/material/v0001/mt_c0201e0038_sho_a.mtrl",
+                    },
+                },
+            };
+
+            var aliases = ActorHostPublisher.BuildVariantAliases(ctx, (_, _) => new ImcEntry(32, 0, 0, 0, 0, 0));
+
+            Assert.Equal(actual, Assert.Single(aliases, kv =>
+                kv.Key == "chara/equipment/e0038/material/v0032/mt_c0201e0038_sho_a.mtrl").Value);
+            Assert.Empty(ActorHostPublisher.BuildVariantAliases(ctx, (_, _) => null));
+        }
+        finally { File.Delete(actual); }
+    }
+
+    [Fact]
+    public void PublisherValidation_RejectsLocalUnknownDrawOutsideRootWriteFailure_AndAcceptsCleanRequest()
+    {
+        var outputRoot = Path.Combine(Path.GetTempPath(), "ProteusActorScope", "out", "publisher-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(outputRoot);
+        try
+        {
+            var modelFile = Path.Combine(outputRoot, "secondskin.mdl");
+            File.WriteAllBytes(modelFile, [0]);
+            var topPath = "chara/equipment/e6252/model/c0201e6252_top.mdl";
+            var ctx = Target with
+            {
+                DrawCollectionId = Target.CollectionId,
+                DrawCollectionVerified = true,
+                Models = new ActorHostModelSet
+                {
+                    EquippedParts = new Dictionary<string, string> { ["top"] = topPath },
+                },
+                SlotVariants = [new EquippedSlotVariants.Slot("top", 6252, 1)],
+                ActiveMaterialGamePaths = new HashSet<string>(["chara/equipment/e6252/material/v0001/mt_c0201e6252_top_a.mtrl"]),
+                Resources = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase)
+                {
+                    [modelFile] = new(StringComparer.OrdinalIgnoreCase) { topPath },
+                },
+            };
+            var plan = ActorHostPlanner.Plan(ctx,
+                [new ActorHostResolvedEntry(Entry(CosmicMetadata()), [Overlay()])], [TopAppendHost]);
+            var composition = new ActorHostComposeResult(outputRoot,
+                new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [topPath] = modelFile },
+                [], string.Empty, [modelFile], []);
+            var request = new ActorHostPublishRequest { Context = ctx, Plan = plan, Composition = composition };
+
+            Assert.Empty(ActorHostPreflight.EvidenceProblems(ctx));
+            Assert.Empty(ActorHostPublisher.ValidationProblems(request, 10, currentValid: true, currentAddress: ctx.Identity.GameObjectAddress));
+
+            var unknownDraw = request with { Context = ctx with { DrawCollectionVerified = false } };
+            Assert.Contains(ActorHostPublisher.ValidationProblems(unknownDraw, 10, true, ctx.Identity.GameObjectAddress),
+                e => e.Contains("draw collection could not be verified"));
+
+            var local = request with { Context = ctx with { Identity = ctx.Identity with { ObjectIndex = 0 } } };
+            Assert.Contains(ActorHostPublisher.ValidationProblems(local, 10, true, ctx.Identity.GameObjectAddress),
+                e => e.Contains("refusing local player"));
+
+            var outsideFile = Path.Combine(Path.GetTempPath(), "ProteusActorScope-publisher-outside-" + Guid.NewGuid().ToString("N") + ".mdl");
+            File.WriteAllBytes(outsideFile, [0]);
+            try
+            {
+                var outside = request with
+                {
+                    Composition = composition with
+                    {
+                        Redirects = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [topPath] = outsideFile },
+                        Files = [outsideFile],
+                    },
+                };
+                Assert.Contains(ActorHostPublisher.ValidationProblems(outside, 10, true, ctx.Identity.GameObjectAddress),
+                    e => e.Contains("outside the actor output root"));
+            }
+            finally { File.Delete(outsideFile); }
+
+            var writeFailed = request with { Composition = composition with { Warnings = ["ShellWriteFailures=1"] } };
+            Assert.Contains(ActorHostPublisher.ValidationProblems(writeFailed, 10, true, ctx.Identity.GameObjectAddress),
+                e => e.Contains("ShellWriteFailures"));
+        }
+        finally
+        {
+            try { Directory.Delete(outputRoot, recursive: true); } catch { }
+        }
     }
 }

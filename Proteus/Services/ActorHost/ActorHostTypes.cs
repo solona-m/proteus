@@ -41,6 +41,9 @@ public sealed record ActorHostContext
     /// another plugin/our temp collection overrides the permanent one. Publishing must refuse to replace a different one.</summary>
     public Guid DrawCollectionId { get; init; }
     public string DrawCollectionName { get; init; } = string.Empty;
+    /// <summary>True only when Penumbra returned a validated draw collection for this actor. An unknown draw collection
+    /// must never be treated as equal to the original collection for publishing.</summary>
+    public bool DrawCollectionVerified { get; init; }
     public string? CharacterCode { get; init; }
     public string? DrawnRaceCode { get; init; }
     public string? BodyType { get; init; }

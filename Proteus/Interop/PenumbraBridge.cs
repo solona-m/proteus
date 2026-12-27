@@ -41,6 +41,7 @@ public partial class PenumbraBridge : IDisposable
     private readonly PenumbraAddTemporaryMod addTemporaryMod;
     private readonly PenumbraRemoveTemporaryMod removeTemporaryMod;
     private readonly PenumbraGetPlayerMetaManipulations getPlayerMetaManipulations;
+    private readonly PenumbraGetMetaManipulations getMetaManipulations;
     private readonly PenumbraCreateTemporaryCollection createTemporaryCollection;
     private readonly PenumbraAssignTemporaryCollection assignTemporaryCollection;
     private readonly PenumbraDeleteTemporaryCollection deleteTemporaryCollection;
@@ -150,6 +151,7 @@ public partial class PenumbraBridge : IDisposable
         addTemporaryMod = new PenumbraAddTemporaryMod(pluginInterface);
         removeTemporaryMod = new PenumbraRemoveTemporaryMod(pluginInterface);
         getPlayerMetaManipulations = new PenumbraGetPlayerMetaManipulations(pluginInterface);
+        getMetaManipulations = new PenumbraGetMetaManipulations(pluginInterface);
         createTemporaryCollection = new PenumbraCreateTemporaryCollection(pluginInterface);
         assignTemporaryCollection = new PenumbraAssignTemporaryCollection(pluginInterface);
         deleteTemporaryCollection = new PenumbraDeleteTemporaryCollection(pluginInterface);
@@ -807,6 +809,18 @@ public partial class PenumbraBridge : IDisposable
     }
 
     /// <summary>
+    /// The meta manipulations (IMC/EQP/etc.) in the collection applying to one object-table index, in Penumbra's own
+    /// encoding, or null when unavailable. Used by the actor publisher to carry the actor's original IMC/EQP state into
+    /// its temporary collection; call on the framework thread before assigning the temporary collection.
+    /// </summary>
+    public string? GetMetaManipulations(int objectIndex)
+    {
+        if (!IsAvailable) return null;
+        try { return getMetaManipulations.Invoke(objectIndex); }
+        catch (Exception ex) { log.Warning(ex, "GetMetaManipulations({0}) failed", objectIndex); return null; }
+    }
+
+    /// <summary>
     /// The FILES the local player's models are actually loaded from, or null when unavailable — the
     /// resolved side of the same map the getters above read the game-path side of.
     /// <para/>
@@ -1017,13 +1031,14 @@ public partial class PenumbraBridge : IDisposable
     /// <see cref="SetPlayerTemporaryMod"/> into a named collection. A caller that will take the mod down later keeps
     /// the collection: the player's can change in between, and removing from the new one leaves the mod on the old.
     /// </summary>
-    public bool SetTemporaryMod(string tag, Guid collection, Dictionary<string, string> paths, int priority)
+    public bool SetTemporaryMod(string tag, Guid collection, Dictionary<string, string> paths, int priority,
+        string manipString = "")
     {
         if (!IsAvailable) return false;
         try
         {
             Interlocked.Exchange(ref lastOwnTemporaryModTick, Environment.TickCount64);   // before: the echo can be synchronous
-            var ec = OnMainThread(() => addTemporaryMod.Invoke(tag, collection, paths, string.Empty, priority), WriteStats);
+            var ec = OnMainThread(() => addTemporaryMod.Invoke(tag, collection, paths, manipString ?? string.Empty, priority), WriteStats);
             if (ec == PenumbraApiEc.Success) return true;
             log.Warning("[Proteus] AddTemporaryMod {0} -> {1}", tag, ec);
             return false;

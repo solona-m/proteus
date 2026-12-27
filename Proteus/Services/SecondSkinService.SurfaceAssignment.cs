@@ -127,7 +127,7 @@ public sealed partial class SecondSkinService
                     // Ours-this-composite first: a face we rewrote into the doubled layout must not have its UVs doubled again.
                     var bytes = build.pristineHumanModels != null && build.pristineHumanModels.TryGetValue(cand, out var kept)
                         ? kept
-                        : build.service.textureLoader.LoadRawFile(build.service.penumbra.ResolvePlayer(cand), cand);
+                        : build.service.textureLoader.LoadRawFile(build.service.ResolveGamePath(cand), cand);
                     if (bytes == null) continue;
                     pickBytes ??= bytes; pick ??= cand;      // first loadable, as the fallback
                     List<string> mats;
@@ -151,7 +151,7 @@ public sealed partial class SecondSkinService
                 if (haveGeom && hPos.Length >= 3)
                     shape = $"{hPos.Length / 3}v/{hTri.Length / 3}t";
 
-                var partShapes = LiveModelState(build.enabledBodyShapes, pick, build.service.penumbra.ResolvePlayer(pick));
+                var partShapes = LiveModelState(build.enabledBodyShapes, pick, build.service.ResolveGamePath(pick));
 
                 // Its own path's race code, with no vote: authored at the character's race, so hosted with no deform.
                 var hCut = PathCharCode(pick) ?? build.charCode;

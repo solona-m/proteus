@@ -77,7 +77,7 @@ public sealed partial class SecondSkinService
                         bool mergeMasks = d.IsMaskShell || !(build.maskShellMods?.Contains(entry.ModDirectory) ?? false);
                         List<(string MaskPath, string? NormalPath, string? IndexPath)>? masks = null;
                         if (mergeMasks && !masksByMod.TryGetValue(entry.ModDirectory, out masks))
-                            masksByMod[entry.ModDirectory] = masks = build.service.discovery.ResolveActiveMaskAssets(entry);
+            masksByMod[entry.ModDirectory] = masks = build.service.ActiveMaskAssetsFor(entry);
 
                         var siblings = d.IsMaskShell
                             ? null

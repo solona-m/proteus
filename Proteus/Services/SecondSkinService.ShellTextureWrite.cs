@@ -125,7 +125,7 @@ public sealed partial class SecondSkinService
             // seed; null when the shell brought real _id art.
             idAuthored = null;
             var mergeTopFirst = mergeMasks
-                ? maskAssets ?? service.discovery.ResolveActiveMaskAssets(entry)
+              ? maskAssets ?? service.ActiveMaskAssetsFor(entry)
                 : new List<(string MaskPath, string? NormalPath, string? IndexPath)>();
             foreach (var (maskPath, maskNormalPath, maskIndexPath) in Enumerable.Reverse(mergeTopFirst))
             {

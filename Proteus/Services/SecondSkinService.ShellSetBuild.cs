@@ -22,6 +22,7 @@ public sealed partial class SecondSkinService
         private string? bodyType;
         private readonly string? effectsFolder;
         private readonly IReadOnlyDictionary<string, string>? equippedPartModels;
+        private readonly bool allowCarriers;
         private readonly IReadOnlyDictionary<string, string>? equippedAccessories;
         private readonly Func<string, bool>? gen2Allowed;
         private readonly int? invisibleGlassesSet;
@@ -138,7 +139,7 @@ public sealed partial class SecondSkinService
         private Dictionary<string, IReadOnlyDictionary<string, List<string>>?> modSelections = new(StringComparer.OrdinalIgnoreCase);
         private Result? result;
 
-        public ShellSetBuild(SecondSkinService service, string charCode, IReadOnlyList<(OverlayEntry Entry, ResolvedOverlay Overlay)> gearOverlays, string outputRoot, string? bodyType, string? effectsFolder, IReadOnlyDictionary<string, string>? equippedPartModels, IReadOnlyDictionary<string, string>? equippedAccessories, Func<string, bool>? gen2Allowed, int? invisibleGlassesSet, IReadOnlyList<string>? metModels, IReadOnlyDictionary<string, HashSet<string>>? enabledBodyShapes, IReadOnlySet<string>? maskShellMods, IReadOnlyDictionary<string, string>? bareBodyModels, string? drawnRaceCode, IReadOnlySet<string>? activeMaterials, int? emperorRingVariant, int? invisibleGlassesVariant, IReadOnlyList<string>? humanPartModels, IReadOnlyList<(OverlayEntry Entry, ResolvedContent Content)>? contentLayers, IReadOnlyList<OverlayEntry>? allEntries, IReadOnlyDictionary<string, byte[]>? pristineHumanModels, int? shellTexSize, IReadOnlyList<EquippedSlotVariants.Slot>? equippedSlotVariants, IReadOnlySet<string>? hiddenParts = null, IReadOnlyDictionary<string, bool?>? accessoryHeld = null)
+        public ShellSetBuild(SecondSkinService service, string charCode, IReadOnlyList<(OverlayEntry Entry, ResolvedOverlay Overlay)> gearOverlays, string outputRoot, string? bodyType, string? effectsFolder, IReadOnlyDictionary<string, string>? equippedPartModels, IReadOnlyDictionary<string, string>? equippedAccessories, Func<string, bool>? gen2Allowed, int? invisibleGlassesSet, IReadOnlyList<string>? metModels, IReadOnlyDictionary<string, HashSet<string>>? enabledBodyShapes, IReadOnlySet<string>? maskShellMods, IReadOnlyDictionary<string, string>? bareBodyModels, string? drawnRaceCode, IReadOnlySet<string>? activeMaterials, int? emperorRingVariant, int? invisibleGlassesVariant, IReadOnlyList<string>? humanPartModels, IReadOnlyList<(OverlayEntry Entry, ResolvedContent Content)>? contentLayers, IReadOnlyList<OverlayEntry>? allEntries, IReadOnlyDictionary<string, byte[]>? pristineHumanModels, int? shellTexSize, IReadOnlyList<EquippedSlotVariants.Slot>? equippedSlotVariants, IReadOnlySet<string>? hiddenParts = null, IReadOnlyDictionary<string, bool?>? accessoryHeld = null, bool allowCarriers = true)
         {
             this.service = service;
             this.charCode = charCode;
@@ -147,6 +148,7 @@ public sealed partial class SecondSkinService
             this.bodyType = bodyType;
             this.effectsFolder = effectsFolder;
             this.equippedPartModels = equippedPartModels;
+            this.allowCarriers = allowCarriers;
             this.equippedAccessories = equippedAccessories;
             this.gen2Allowed = gen2Allowed;
             this.invisibleGlassesSet = invisibleGlassesSet;
@@ -287,7 +289,7 @@ public sealed partial class SecondSkinService
 
             // The sheet size for THIS build, chosen before any art is decoded (every load is keyed on it). Per build, never a field of the service.
             int largestArt = 0;
-            texSize = shellTexSize ?? ChooseTexSize(ShellArtPaths(gearOverlays, service.discovery), out largestArt);
+            texSize = shellTexSize ?? ChooseTexSize(ShellArtPaths(gearOverlays, service.discovery, service.MaskCollectionId), out largestArt);
             // Log anything above the floor; the ordinary floor case stays quiet.
             if (texSize != TexSizeFloor)
                 service.log.Information("[Proteus] second skin: shell textures at {0} (largest art {1}, floor {2}, cap {3})",
@@ -413,7 +415,7 @@ public sealed partial class SecondSkinService
                     // Existence only, without reading the model. ResolvePlayer echoes the game path when nothing redirects it, so a
                     // redirect only counts when it resolves to a different path that is a real file.
                     var probe = $"chara/equipment/e0000/model/c{cand}e0000_top.mdl";
-                    var probeDisk = service.penumbra.ResolvePlayer(probe);
+                    var probeDisk = service.ResolveGamePath(probe);
                     bool modded = probeDisk != null
                                && !string.Equals(probeDisk, probe, StringComparison.OrdinalIgnoreCase)
                                && File.Exists(probeDisk);
@@ -511,7 +513,7 @@ public sealed partial class SecondSkinService
                 // ResolvePlayer only yields a real file for MODDED models; a vanilla piece resolves to the game path, so read
                 // game data then. A PLAIN RESOLVE, deliberately, not resolveUpstream: a body path is contested by several body
                 // mods and the resolver can remember a transient answer mid-rebuild.
-                var bodyDisk = service.penumbra.ResolvePlayer(bodyGamePath);
+                var bodyDisk = service.ResolveGamePath(bodyGamePath);
                 // The body may be one of our own publications (the nipple smooth republishes it). Cutting from it or smoothing it
                 // again would compound, so the upstream is remembered and used; vanilla game data is not a fallback.
                 bool bodyIsOurs = bodyDisk != null && IsInsideOutputRoot(bodyDisk, outputRoot);
@@ -720,7 +722,7 @@ public sealed partial class SecondSkinService
                 {
                     var wholePath = $"chara/human/c{charCode}/obj/body/{bodyId}/model/c{charCode}{bodyId}_top.mdl";
                     // ResolvePlayer echoes the game path when nothing redirects it; only a different path that is a real file is a mod.
-                    var resolved = service.penumbra.ResolvePlayer(wholePath);
+                    var resolved = service.ResolveGamePath(wholePath);
                     var wholeDisk = resolved != null
                                  && !string.Equals(resolved, wholePath, StringComparison.OrdinalIgnoreCase)
                                  && File.Exists(resolved) ? resolved : null;
@@ -1117,7 +1119,7 @@ public sealed partial class SecondSkinService
                 emperorRingVariant, invisibleGlassesVariant, earringsShown: hiddenParts?.Contains("ear") != true,
                 out claimedCarriers,
                 hiddenAccessories: hiddenParts?.Where(EqpVisibility.GatedAccessorySlots.Contains).ToHashSet(StringComparer.OrdinalIgnoreCase),
-                heldSlots: accessoryHeld);
+                heldSlots: accessoryHeld, equippedParts: equippedPartModels, allowCarriers: allowCarriers);
 
             // Which surface each host carries: one model, one path, one EQDP entry, so only layers agreeing on a race code.
             hostSurface = new int[hosts.Count];
@@ -1989,7 +1991,7 @@ public sealed partial class SecondSkinService
                 return ($"v{variant:D4}", variant, source);
 
             var modelPath = h.ModelPath ?? $"chara/{h.Tree}/{h.Prefix}{h.SetId:D4}/model/c0101{h.Prefix}{h.SetId:D4}_{h.Slot}.mdl";
-            var entry = ImcEntrySource.FromGame(p => service.textureLoader.LoadRawFile(service.penumbra.ResolvePlayer(p), p),
+            var entry = ImcEntrySource.FromGame(p => service.textureLoader.LoadRawFile(service.ResolveGamePath(p), p),
                 modelPath, variant);
             // No readable IMC: the variant number itself is the folder for any item whose entry was not repointed.
             int materialId = entry is { MaterialId: > 0 } e ? e.MaterialId : variant;

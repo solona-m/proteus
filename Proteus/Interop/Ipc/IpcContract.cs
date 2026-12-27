@@ -51,6 +51,7 @@ public static class IpcContract
         ("Penumbra", typeof(PenumbraAddTemporaryMod)),
         ("Penumbra", typeof(PenumbraRemoveTemporaryMod)),
         ("Penumbra", typeof(PenumbraGetPlayerMetaManipulations)),
+        ("Penumbra", typeof(PenumbraGetMetaManipulations)),
         ("Penumbra", typeof(PenumbraCreateTemporaryCollection)),
         ("Penumbra", typeof(PenumbraAssignTemporaryCollection)),
         ("Penumbra", typeof(PenumbraDeleteTemporaryCollection)),

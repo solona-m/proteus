@@ -9,6 +9,7 @@ using Dalamud.Plugin.Services;
 using Proteus.Gui;
 using Proteus.Interop;
 using Proteus.Services;
+using Proteus.Services.ActorHost;
 
 namespace Proteus;
 
@@ -35,7 +36,7 @@ public sealed class Plugin : IDalamudPlugin
 #endif
 
     /// <summary>Hand-maintained; bump it for in-game testing. <see cref="BuildStamp"/> is the one that can't go stale.</summary>
-    public const int BuildNumber = 1573;   // actor-host spike: marker cleanup/rollback safety hardening
+    public const int BuildNumber = 1583;   // actor-host B4: refuse publish when original meta manipulations are unavailable
 
     /// <summary>
     /// Which set of release notes is current. Raise it when a release has something new to say: the window
@@ -74,6 +75,9 @@ public sealed class Plugin : IDalamudPlugin
     private readonly GearBindingService gearBindings;
     private readonly ActorScopeProbe actorScopeProbe;
     private readonly ActorMarkerExperiment actorMarker;
+    private readonly ActorHostPreflight actorHostPreflight;
+    private readonly ActorHostComposer actorHostComposer;
+    private readonly ActorHostPublisher actorHostPublisher;
     private readonly OverlayEditRouter editRouter;
     private readonly WindowSystem windowSystem;
     private readonly StatusWindow statusWindow;
@@ -192,6 +196,9 @@ public sealed class Plugin : IDalamudPlugin
                                               pluginInterface, framework, log);
         actorScopeProbe = new ActorScopeProbe(ObjectTable, penumbra, glamourer, discovery, gearBindings);
         actorMarker = new ActorMarkerExperiment(ObjectTable, penumbra, glamourer, textureLoader, gearBindings, log);
+        actorHostPreflight = new ActorHostPreflight(ObjectTable, penumbra, glamourer, gearBindings, discovery);
+        actorHostComposer = new ActorHostComposer(penumbra, textureLoader, discovery, uvRemap, config, log);
+        actorHostPublisher = new ActorHostPublisher(ObjectTable, penumbra, actorHostPreflight, actorHostComposer, log);
         editRouter = new OverlayEditRouter(presets, designBindings, gearBindings);
 
         // Proteus's public IPC (docs/contrib-clean-room-spec.md §2, §3).
@@ -625,6 +632,11 @@ public sealed class Plugin : IDalamudPlugin
             if (rest.Equals("on", StringComparison.OrdinalIgnoreCase)
                 || rest.StartsWith("on ", StringComparison.OrdinalIgnoreCase))
             {
+                if (actorHostPublisher.IsActive)
+                {
+                    ChatGui.Print("[Proteus] actormarker: actorpublish is active; run '/proteus actorpublish off' first");
+                    return;
+                }
                 var arg = rest.Length > 2 ? rest[2..].Trim() : "";
                 var parts = arg.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
                 lines = parts.Length > 0 && int.TryParse(parts[0], out var objectIndex)
@@ -637,6 +649,112 @@ public sealed class Plugin : IDalamudPlugin
                 lines = actorMarker.Status();
             else
                 lines = ["actormarker: /proteus actormarker on <objectIndex> [gamePath] | off | status"];
+
+            foreach (var l in lines)
+            {
+                Log.Information("[Proteus] {0}", l);
+                ChatGui.Print($"[Proteus] {l}");
+            }
+            return;
+        }
+
+        // "/proteus actorplan <index>": B1 read-only preflight for one non-local actor. No temp state, no redraw, no files.
+        if (a.Equals("actorplan", StringComparison.OrdinalIgnoreCase)
+            || a.StartsWith("actorplan ", StringComparison.OrdinalIgnoreCase))
+        {
+            var arg = a.Length > 9 ? a[9..].Trim() : "";
+            if (!int.TryParse(arg, out var actorIndex))
+            {
+                ChatGui.Print("[Proteus] actorplan: /proteus actorplan <objectIndex>");
+                return;
+            }
+            var lines = actorHostPreflight.Run(actorIndex);
+            foreach (var l in lines)
+            {
+                Log.Information("[Proteus] {0}", l);
+                ChatGui.Print($"[Proteus] {l}");
+            }
+            return;
+        }
+
+        // "/proteus actorcompose <index>": B2 dry-run — compose the actor's real shell into an isolated %TEMP% root.
+        // No temporary collection, no temp mod, no redraw, no publish.
+        if (a.Equals("actorcompose", StringComparison.OrdinalIgnoreCase)
+            || a.StartsWith("actorcompose ", StringComparison.OrdinalIgnoreCase))
+        {
+            var arg = a.Length > 12 ? a[12..].Trim() : "";
+            if (!int.TryParse(arg, out var actorIndex))
+            {
+                ChatGui.Print("[Proteus] actorcompose: /proteus actorcompose <objectIndex>");
+                return;
+            }
+            var context = actorHostPreflight.Capture(actorIndex, out var captureError);
+            if (context == null)
+            {
+                ChatGui.Print($"[Proteus] actorcompose: capture refused: {captureError}");
+                return;
+            }
+            var plan = actorHostPreflight.BuildPlannedPlan(context, out _, out _, out var planError);
+            if (plan == null || !plan.Go)
+            {
+                var why = planError ?? string.Join(" | ", plan?.Blockers ?? ["no plan"]);
+                Log.Information("[Proteus] actorcompose: plan not Go: {0}", why);
+                ChatGui.Print($"[Proteus] actorcompose: plan not Go: {why}");
+                return;
+            }
+
+            var outputRoot = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ProteusActorScope", "out",
+                $"actor-{actorIndex}-{DateTime.Now:yyyyMMdd-HHmmss}");
+            try
+            {
+                var result = actorHostComposer.Compose(context, plan, outputRoot);
+                Log.Information("[Proteus] actorcompose: DRY-RUN ONLY — no temp collection, no temp mod, no redraw, no publish");
+                Log.Information("[Proteus] actorcompose: outputRoot={0}; redirects={1}; manipulations={2}; files={3}; warnings=[{4}]",
+                    result.OutputRoot, result.Redirects.Count, result.Manipulations.Count, result.Files.Count,
+                    string.Join(" | ", result.Warnings));
+                var shown = 0;
+                foreach (var (gamePath, file) in result.Redirects.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase))
+                {
+                    Log.Information("[Proteus] actorcompose: redirect {0} -> {1}", gamePath, file);
+                    if (shown++ < 10) ChatGui.Print($"[Proteus] actorcompose: {gamePath} -> {file}");
+                }
+                ChatGui.Print($"[Proteus] actorcompose: dry-run {result.Redirects.Count} redirect(s), "
+                            + $"{result.Manipulations.Count} manipulation(s), {result.Files.Count} file(s); root={result.OutputRoot}");
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "[Proteus] actorcompose failed");
+                ChatGui.Print($"[Proteus] actorcompose failed: {ex.GetType().Name}: {ex.Message} (see log)");
+            }
+            return;
+        }
+
+        // "/proteus actorpublish on <index> | off | status": B3 — compose the real actor look and publish via the
+        // memory-only temp collection (freeze + shell temp mod), or remove exactly those changes again.
+        if (a.Equals("actorpublish", StringComparison.OrdinalIgnoreCase)
+            || a.StartsWith("actorpublish ", StringComparison.OrdinalIgnoreCase))
+        {
+            var rest = a.Length > 12 ? a[12..].Trim() : "";
+            List<string> lines;
+            if (rest.Equals("on", StringComparison.OrdinalIgnoreCase)
+                || rest.StartsWith("on ", StringComparison.OrdinalIgnoreCase))
+            {
+                if (actorMarker.IsActive)
+                {
+                    ChatGui.Print("[Proteus] actorpublish: actormarker is active; run '/proteus actormarker off' first");
+                    return;
+                }
+                var arg = rest.Length > 2 ? rest[2..].Trim() : "";
+                lines = int.TryParse(arg, out var actorIndex)
+                    ? actorHostPublisher.Begin(actorIndex)
+                    : ["actorpublish: /proteus actorpublish on <objectIndex>"];
+            }
+            else if (rest.Equals("off", StringComparison.OrdinalIgnoreCase))
+                lines = actorHostPublisher.End();
+            else if (rest.Equals("status", StringComparison.OrdinalIgnoreCase))
+                lines = actorHostPublisher.Status();
+            else
+                lines = ["actorpublish: /proteus actorpublish on <objectIndex> | off | status"];
 
             foreach (var l in lines)
             {
@@ -715,6 +833,7 @@ public sealed class Plugin : IDalamudPlugin
 #endif
 
         // Remove any actor-marker temporary collection/redirect before the bridges it calls are disposed.
+        try { actorHostPublisher.Dispose(); } catch { /* tearing down — never block the unload */ }
         try { actorMarker.Dispose(); } catch { /* tearing down — never block the unload */ }
 
         // After the harness (which may still read it), before anything else: the character's own speed is handed back.
