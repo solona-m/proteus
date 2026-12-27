@@ -649,7 +649,7 @@ internal static partial class SizeSetRefit
                                                                         readings, bodyFiles, ct)
                           : IsEnd(piece.Slot) ? RunEndsPiece(request, piece, uvRemap, log, progress, runLog, readings, leadSources, ct)
                                               : RunPiece(request, piece, uvRemap, log, progress, runLog, readings, madeOnReadings,
-                                                         leadSources, ct, seamGates, legsPin);
+                                                         leadSources, pieces, ct, seamGates, legsPin);
                 }
                 catch (OperationCanceledException)
                 {
@@ -734,11 +734,12 @@ internal static partial class SizeSetRefit
                        .Select(b => SupportedBodies.Find(b, request.Bodies)?.Dir)
                        .FirstOrDefault(d => d != null) ?? fallback;
 
+    /// <param name="pieces">Every piece of the run, for the legs a chest is worn with (<see cref="LegsFollow"/>).</param>
     private static int RunPiece(Request request, Piece piece, UVRemapService? uvRemap, IPluginLog log,
                                 Action<string> progress, RunLog runLog,
                                 Dictionary<string, AutoRefitDecisions.Pick?> readings,
                                 Dictionary<string, SourceReading> madeOnReadings,
-                                Dictionary<string, string> leadSources, CancellationToken ct,
+                                Dictionary<string, string> leadSources, IReadOnlyList<Piece> pieces, CancellationToken ct,
                                 RefitCore.SeamCache? seamGates = null, LegsPin? legsPin = null)
     {
         var notes = runLog.Notes;
@@ -875,7 +876,7 @@ internal static partial class SizeSetRefit
                 }
                 // Where a candidate goes for this size. Legs following the chest go onto the legs that size's chest is
                 // worn with — across body mods the table's, within one the candidate's own family's; a size with none
-                // (Neolithe XS keeps the Small hips) has nowhere to go from it.
+                // (Neolithe XS) has nowhere to go from it.
                 BodyOption? ToOf(Candidate c)
                     => TargetRel(piece.FollowsChest, Across(c), size, c.Pick!.Option.Rel) is { } rel
                         ? OptionByFile(targetCat.For(piece.Slot), rel)
@@ -1031,7 +1032,11 @@ internal static partial class SizeSetRefit
                 string toLabel = to.Label;
                 if (SourceLegsOf(chosen) is { } sourceLegs)
                 {
-                    string? legsRel = across ? size.LegsRel : SupportedBodies.FamilyLegs(sourceLegs.Rel, size.Name);
+                    bool legsFollow = LegsFollow(piece, option, sourceOption, pieces, redirects);
+                    string? legsRel = HemRel(across, size, sourceLegs.Rel, legsFollow);
+                    if (legsRel == null && legsFollow && HemRel(across, size, sourceLegs.Rel, legsFollow: false) != null)
+                        log.Information("[Proteus] size set: {0} {1}: hips left as they are: its legs keep the author's at "
+                                        + "this size", piece.Label, option);
                     if (legsRel != null && OptionByFile(targetCat.For("_dwn"), legsRel) is { } legsTo
                         && !AutoRefitDecisions.SameFile(chosen.Pick.Dir, sourceLegs, target.Dir, legsTo))
                     {
