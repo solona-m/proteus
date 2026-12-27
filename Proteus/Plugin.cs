@@ -36,7 +36,7 @@ public sealed class Plugin : IDalamudPlugin
 #endif
 
     /// <summary>Hand-maintained; bump it for in-game testing. <see cref="BuildStamp"/> is the one that can't go stale.</summary>
-    public const int BuildNumber = 1597;   // actor-host M6: review hardening (carrier ownership, in-flight gates, loading cancel/revalidation, settle-redraw on master off)
+    public const int BuildNumber = 1599;   // actor-host M6: watch treats own effective temp collection as expected (fallback-assigned actors no longer rollback-loop)
 
     /// <summary>
     /// Which set of release notes is current. Raise it when a release has something new to say: the window

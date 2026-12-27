@@ -633,7 +633,29 @@ public sealed class ActorHostPublisher : IActorHostPublisher, IDisposable
                     lines.Add($"actorpublish: auto-refresh #{idx} — excluded: original collection is now the player's current collection; watch stopped");
                     continue;
                 }
-                if (collNowId != watch.OriginalCollection)
+                // Penumbra's GetCollectionForObject returns the effective collection. Usually that stays the original even
+                // while our temporary collection is drawn, but when the actor had NO permanent individual assignment (e.g.
+                // it fell back to YAB after its old collection was deleted), AssignTemporaryCollection creates one and the
+                // API reports our own temp. That is expected, not a collection move. The original is inaccessible through
+                // this API while the temp is effective; only treat it as changed when the original collection vanished
+                // or when the effective collection is something else (another assignment replaced/removed our temp).
+                var ownTempActive = active.TryGetValue(idx, out var ownTempReceipt)
+                                 && collNowId == ownTempReceipt.TemporaryCollection;
+                bool collectionChanged;
+                if (ownTempActive)
+                {
+                    var originals = penumbra.GetCollections();
+                    collectionChanged = originals != null && !originals.ContainsKey(watch.OriginalCollection);
+                    if (collectionChanged)
+                        lines.Add($"actorpublish: auto-refresh #{idx} — original collection no longer exists while our temp is effective; rolling back");
+                }
+                else
+                {
+                    collectionChanged = collNowId != watch.OriginalCollection;
+                    if (collectionChanged)
+                        lines.Add($"actorpublish: auto-refresh #{idx} — original collection changed: now={collNow?.Name}({collNowId:D}), expected={watch.OriginalCollection:D}");
+                }
+                if (collectionChanged)
                 {
                     if (active.TryGetValue(idx, out var movedReceipt))
                     {
