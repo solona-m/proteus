@@ -3091,6 +3091,10 @@
     "message": "이 크기는 켜졌지만, 오버레이나 설정 때문에 Proteus가 이 부위를 자체 버전으로 표시하고 있습니다.",
     "description": ""
   },
+  "Parts.Wear.RaceModel": {
+    "message": "같은 옵션에 캐릭터 종족이 사용하는 모델이 있어, 이 모델 대신 그 모델을 사용합니다.",
+    "description": ""
+  },
   "Parts.Wear.Refused": {
     "message": "Penumbra가 변경을 받아들이지 않아 이 크기를 켜지 못했습니다.",
     "description": ""

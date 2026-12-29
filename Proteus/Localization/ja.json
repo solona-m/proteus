@@ -3091,6 +3091,10 @@
     "message": "このサイズは有効ですが、オーバーレイや設定のため、Proteusがこの部位を独自の版で表示しています。",
     "description": ""
   },
+  "Parts.Wear.RaceModel": {
+    "message": "同じオプションにキャラクターの種族が使うモデルがあるため、代わりにそちらを使います。",
+    "description": ""
+  },
   "Parts.Wear.Refused": {
     "message": "Penumbraが変更を受け付けなかったため、このサイズは有効になっていません。",
     "description": ""

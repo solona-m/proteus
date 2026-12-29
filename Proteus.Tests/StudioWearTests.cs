@@ -364,7 +364,7 @@ public sealed class StudioWearTests : IDisposable
         game.Shipped = [Top];
         var r = Pick(file: "m.mdl", source: "Cut / Wide", path: MensTop);
         Assert.True(r.Showing);
-        Assert.Equal("equipped", r.Codes[^1]);
+        Assert.Equal(["equipped", "race-model"], r.Codes.TakeLast(2));
     }
 
     [Fact]
@@ -397,6 +397,27 @@ public sealed class StudioWearTests : IDisposable
         var r = Pick(file: "Proteus/content/top.mdl");   // drawn out of Proteus's own mod: the mod publishes no such file
         Assert.Equal(["leave Outfit", "option L", "redraw"], game.Did);
         Assert.Equal("", r.Message);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-body-size-ease-16")]
+    public void An_imported_piece_is_never_refused_for_the_races_the_game_ships()
+    {
+        game.Drawn = [Face];
+        game.Shipped = ["chara/equipment/e6255/model/c0801e6255_top.mdl"];
+        Assert.Equal(["option"], Pick(file: "Proteus/content/top.mdl").Codes);
+        Assert.Contains("option L", game.Did);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-body-size-ease-16")]
+    public void A_weapon_is_not_called_a_hairstyle()
+    {
+        const string weapon = "chara/weapon/w0801/obj/body/b0006/model/w0801b0006.mdl";
+        PenumbraModMeta.WriteFileOptionGroup(root, "Weapon", _ => 0,
+            [new PenumbraModMeta.FileOption("On", new Dictionary<string, string> { [weapon] = "l.mdl" })], 0);
+        game.Ticked = "L";
+        Assert.Empty(Pick(source: "Weapon / On", path: weapon).Codes);
     }
 }
 

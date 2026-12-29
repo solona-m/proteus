@@ -59,8 +59,12 @@ internal sealed class StudioWear(IStudioWearGame game, Dalamud.Plugin.Services.I
         var said = new List<string>();
         var codes = new List<string>();
         void Say(string code, string text) { codes.Add(code); said.Add(text); }
+        bool ownRace = false;
         Result Done(bool showing)
         {
+            if (showing && ownRace)
+                Say("race-model", ProteusLoc.Localize("Parts.Wear.RaceModel",
+                    "The same option has the model your character's race uses, so that one is used instead of this one."));
             log?.Information("[Proteus] Studio: picked {0} ({1}) in {2}: {3}", row.File, row.Source, mod,
                              codes.Count == 0 ? "already on" : string.Join(", ", codes));
             return new Result(string.Join(" ", said), showing, codes);
@@ -82,8 +86,10 @@ internal sealed class StudioWear(IStudioWearGame game, Dalamud.Plugin.Services.I
                 row.Source.Length > 0 ? row.Source : Path.GetFileName(row.File)));
             return Done(false);
         }
+        // An imported pack's piece is drawn from Proteus's own mod: its option can be ticked, the rest says nothing of it.
+        bool published = redirects.Any(r => StudioWearPlan.SamePath(r.GamePath, row.GamePath) && StudioWearPlan.SamePath(r.File, row.File));
         // Another race's model of the piece is the one drawn: that one, when the same option has it; else the pick can't show.
-        if (StudioWearPlan.GearOf(row.GamePath) is { } piece && game.DrawnModels().ToList() is var models
+        if (published && StudioWearPlan.GearOf(row.GamePath) is { } piece && game.DrawnModels().ToList() is var models
             && StudioWearPlan.RaceOf(models) is { } race
             && StudioWearPlan.DrawnInstead(row.GamePath, race, models, game.GameHas) is { } instead && !ChangesRaces(modRoot, piece.Set))
         {
@@ -97,9 +103,8 @@ internal sealed class StudioWear(IStudioWearGame game, Dalamud.Plugin.Services.I
                 return Done(false);
             }
             row = drawnOne[0];
+            ownRace = true;
         }
-        // An imported pack's piece is drawn from Proteus's own mod: its option can be ticked, the rest says nothing of it.
-        bool published = redirects.Any(r => StudioWearPlan.SamePath(r.GamePath, row.GamePath) && StudioWearPlan.SamePath(r.File, row.File));
         bool Showing() => game.Resolve(row.GamePath) is { } drawn && Path.IsPathRooted(drawn)
                           && ModPath.TryResolve(modRoot, row.File, out string file)
                           && PenumbraModMeta.SameFile(Path.GetFullPath(drawn), Path.GetFullPath(file));
@@ -172,6 +177,8 @@ internal sealed class StudioWear(IStudioWearGame game, Dalamud.Plugin.Services.I
         if (worn) return Done(true);
         if (StudioWearPlan.GearOf(row.GamePath) is not { } gear)
         {
+            // A weapon, or anything else no slot of the character's names.
+            if (ContentSlot.Parse(row.GamePath) == null) return Done(true);
             Say("not-worn", ProteusLoc.Localize("Parts.Wear.NotWorn",
                 "This is on, but your character doesn't use this hairstyle, face, tail or ears, so nothing looks different."));
             return Done(true);

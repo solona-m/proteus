@@ -3091,6 +3091,10 @@
     "message": "This size is on, but Proteus is drawing its own version of this piece for your overlays or settings.",
     "description": "Studio status line: the picked size is switched on, but Proteus's own generated model of the same piece is what the game draws."
   },
+  "Parts.Wear.RaceModel": {
+    "message": "The same option has the model your character's race uses, so that one is used instead of this one.",
+    "description": "Studio status line: the picked model is another race's; the model of the character's own race from the same option is used instead."
+  },
   "Parts.Wear.Refused": {
     "message": "Penumbra didn't accept the change, so this size wasn't switched on.",
     "description": "Studio status line: Penumbra refused to change the mod's setting."

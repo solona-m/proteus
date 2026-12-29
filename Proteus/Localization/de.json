@@ -3091,6 +3091,10 @@
     "message": "Diese Größe ist an, aber Proteus zeigt für deine Overlays oder Einstellungen eine eigene Version dieses Teils.",
     "description": ""
   },
+  "Parts.Wear.RaceModel": {
+    "message": "Dieselbe Option enthält das Modell, das das Volk deines Charakters nutzt, daher wird dieses statt des gewählten verwendet.",
+    "description": ""
+  },
   "Parts.Wear.Refused": {
     "message": "Penumbra hat die Änderung nicht angenommen, daher wurde diese Größe nicht eingeschaltet.",
     "description": ""

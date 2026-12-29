@@ -3091,6 +3091,10 @@
     "message": "此尺寸已启用，但由于你的叠加层或设置，Proteus 正在显示此部件的自有版本。",
     "description": ""
   },
+  "Parts.Wear.RaceModel": {
+    "message": "同一选项中包含你的角色种族所用的模型，因此改用该模型。",
+    "description": ""
+  },
   "Parts.Wear.Refused": {
     "message": "Penumbra 未接受此更改，因此未启用此尺寸。",
     "description": ""

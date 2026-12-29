@@ -3091,6 +3091,10 @@
     "message": "Cette taille est activée, mais Proteus affiche sa propre version de cette pièce pour vos overlays ou vos réglages.",
     "description": ""
   },
+  "Parts.Wear.RaceModel": {
+    "message": "La même option contient le modèle utilisé par la race de votre personnage : c'est celui-là qui est utilisé à la place.",
+    "description": ""
+  },
   "Parts.Wear.Refused": {
     "message": "Penumbra n'a pas accepté la modification : cette taille n'a pas été activée.",
     "description": ""
