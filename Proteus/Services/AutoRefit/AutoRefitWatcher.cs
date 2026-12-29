@@ -2122,12 +2122,13 @@ public sealed partial class AutoRefitWatcher : IDisposable
         if (root == null) return false;
         (string, string)? from = source == null ? null : (source.Dir, source.Option.Rel);
         // A size made by hand has the refit's name and is not this refit: an automatic one is saved beside it under a name
-        // of its own (RefitCore.AutomaticName), and looked for there.
+        // of its own (RefitCore.AutomaticName), and looked for there. One made by hand from another file on the same size is
+        // of another garment, asked for or not: it would turn a cropped coat long.
         string free = RefitCore.AutomaticName(BodyRetargetWriter.ReadRecord(root), group, option, savePath);
         if (free != option
             && (!Existing(root, group, option, savePath, from, layers, r.Forced, chestBeneath, chestBeneathDir, end, seam)
-                || (r.Forced && r.ModRoot != null
-                    && !SameGarment(RecordedEntry(root, group, option, savePath), r.Worn.Rel, r.Forced))))
+                || (r.ModRoot != null
+                    && !SameGarment(RecordedEntry(root, group, option, savePath), r.Worn.Rel, forced: true))))
             option = free;
         if (!Existing(root, group, option, savePath, from, layers, r.Forced, chestBeneath, chestBeneathDir, end, seam))
         {

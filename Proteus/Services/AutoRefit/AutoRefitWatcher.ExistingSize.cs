@@ -74,7 +74,7 @@ public sealed partial class AutoRefitWatcher
         var wornSize = record.Options.FirstOrDefault(e => RefitCore.Normal(e.File) == RefitCore.Normal(r.Worn.Rel!)
                                                           && string.Equals(e.GamePath, r.Worn.GamePath, StringComparison.OrdinalIgnoreCase));
         var garment = wornSize == null ? new ExistingSize.Garment(r.Worn.Rel!, source?.Option.Label)
-                    : wornSize.GarmentRel is { } cutFrom ? new ExistingSize.Garment(cutFrom, null) : null;
+                    : wornSize.GarmentRel is { } cutFrom ? new ExistingSize.Garment(cutFrom, ExistingSize.MadeOnLabel(wornSize.From)) : null;
 
         var ticked = OptionsOf(g.Settings, dir);
         var found = ExistingSize.Find(root, record, redirects, new ExistingSize.Query(slot, savePath, chosen, others?.Select(o => o.Slot).ToList())

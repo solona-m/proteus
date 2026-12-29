@@ -218,6 +218,21 @@ public sealed class AutoRefitUndoRowsTests : IDisposable
     }
 
     [Fact]
+    [Trait("Plan", "EDGE-body-size-ease-3")]
+    public void Legs_the_player_ticked_since_are_not_joined_by_the_earlier_ones()
+    {
+        string root = Outfit("Multi", ("Top", [Top]), ("Legs", [Legs]), ("Shorts", [Legs]));
+        Save(root, Items, "Rue — Small", Top, auto: true, from: "Top");
+        Save(root, Items, "Rue — Small", Legs, auto: true, from: "Legs");
+        ticks[Items] = ["Rue — Small", "Shorts"];
+        pref.SwitchedOn.Add(Key(Items));
+        pref.Before[Key(Items)] = ["Top", "Legs"];
+        var plan = Plan(root, Items, Top);
+        var removed = AutoRefitUndo.Undo(root, Top)!.Removed.ToHashSet();
+        Assert.Equal(["Shorts", "Top"], AutoRefitUndo.PutBack(pref, plan, ticks[Items], null, removed).Own);
+    }
+
+    [Fact]
     [Trait("Plan", "EDGE-body-size-ease-27")]
     public void An_option_holding_a_hand_made_piece_too_is_switched_back()
     {

@@ -179,7 +179,8 @@ internal static class AutoRefitUndo
     /// What a group has ticked once the undone pieces are put back. A single-choice group goes back whole. In a
     /// multi-choice one only the undone pieces' options change: theirs go off, what was ticked for them before comes back,
     /// and another piece's size — or anything the player ticked since — stays. A piece sized by the same option goes off
-    /// with it, worn or not, so what was ticked for that one comes back too, unless another size of it stays on.
+    /// with it, worn or not, so what was ticked for that one comes back too, unless another size of it, or one
+    /// ticked for it since, stays on.
     /// </summary>
     /// <param name="now">Ticked before the undo touched the mod, by name: an option taken out moves the ones after it.
     /// Null when it could not be read, which takes what was ticked before.</param>
@@ -190,7 +191,8 @@ internal static class AutoRefitUndo
         var back = before.Where(o => !removed.Contains(o));
         if (!plan.Multi || now == null) return back.ToList();
         var stays = now.Where(o => !plan.Off.Contains(o) && !removed.Contains(o)).ToList();
-        var stillSized = stays.Where(plan.Ours.Contains).SelectMany(o => plan.Models.GetValueOrDefault(o) ?? []).ToList();
+        var stillSized = stays.Where(o => plan.Ours.Contains(o) || !before.Contains(o, StringComparer.OrdinalIgnoreCase))
+                              .SelectMany(o => plan.Models.GetValueOrDefault(o) ?? []).ToList();
         var lost = plan.Pieces.Where(p => now.Contains(p.Key, StringComparer.OrdinalIgnoreCase)).SelectMany(p => p.Value)
                        .Where(p => !stillSized.Any(s => SamePiece(s, p)))
                        .Concat(plan.Undone).ToList();

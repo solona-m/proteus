@@ -198,7 +198,8 @@ public sealed class ExistingSizeTests : IDisposable
     [InlineData("Bibo — Medium", "Medium", false)]            // the cropped coat and the long one, both on Medium
     [InlineData("Medium + Legs A", "Medium", false)]
     [InlineData("Bibo — Medium + Legs A", "Medium", false)]
-    [InlineData("Bibo — Medium", null, false)]                // not known: not sure
+    [Trait("Plan", "EDGE-body-size-ease-21")]
+    [InlineData("Bibo — Medium", null, true)]                 // not known, and nothing says the mod has two
     public void A_size_cut_from_another_garment_is_no_match_and_one_from_another_size_of_it_is(string madeOn, string? wornOn, bool found)
     {
         Save("Rue S", Top, "Small", cutFrom: "author/long_top.mdl", madeOn: madeOn);
@@ -207,6 +208,27 @@ public sealed class ExistingSizeTests : IDisposable
         Assert.Equal(found, Find(Worn("author/cropped_top.mdl")) != null);
         Assert.NotNull(Find(Worn("Author\\long_top.mdl")));
     }
+
+    [Fact]
+    [Trait("Plan", "AC-body-size-ease-8")]
+    public void In_a_mod_known_to_hold_two_garments_only_a_size_of_the_file_worn_will_do()
+    {
+        Save("Rue S", Top, "Small", cutFrom: "author/long_m.mdl");
+        ExistingSize.Query Cropped(string? on) => Top_() with { Worn = new("author/cropped_l.mdl", on) };
+        Assert.NotNull(Find(Cropped("Large")));      // nothing tells it from the long one's L
+        Save("Rue L", Top, "Large", cutFrom: "author/cropped_m.mdl");   // two files on Medium: two garments
+        Assert.Null(Find(Cropped("Large")));
+        Assert.Null(Find(Cropped(null)));
+        Assert.NotNull(Find(Top_() with { Worn = new("author/long_m.mdl", null) }));
+    }
+
+    [Theory]
+    [InlineData("Medium", "Medium")]
+    [InlineData("Medium + Legs A", "Medium")]
+    [InlineData("Bibo+ — Medium", "Medium")]
+    [InlineData("Bibo+ — Medium + Legs A", "Medium")]
+    public void The_size_a_garment_was_made_on_is_read_off_the_record(string from, string label)
+        => Assert.Equal(label, ExistingSize.MadeOnLabel(from));
 
     [Fact]
     [Trait("Plan", "EDGE-body-size-ease-24")]
@@ -307,9 +329,14 @@ public sealed class ExistingSizeTests : IDisposable
     public void A_group_switched_away_from_is_left_and_a_remake_switches_its_own_group_back_too()
     {
         string src = Source("AutoRefitWatcher.ExistingSize.cs");
-        InOrder(src, "private async Task<bool> SwitchToExisting(", "OnlyGroup = r.Untraced?.Group", "if (r.Remake != null)",
+        InOrder(src, "private async Task<bool> SwitchToExisting(",
+                "new ExistingSize.Garment(r.Worn.Rel!, source?.Option.Label)", "ExistingSize.MadeOnLabel(wornSize.From)", "Worn = garment", "OnlyGroup = r.Untraced?.Group", "if (r.Remake != null)",
                 "SwitchBackToSource(", "!r.Forced && ChoseOtherwise(g, root, found.Group)", "await Apply(",
                 "authorSize: !found.Automatic", "Outcome(r, onTarget: true, source, found.File)");
+
+        // One made by hand under the refit's own name is not taken for it when cut from another garment, forced or not.
+        InOrder(Source("AutoRefitWatcher.cs"), "private async Task<bool> LetBeOrPutBack(", "RefitCore.AutomaticName(",
+                "!SameGarment(RecordedEntry(root, group, option, savePath), r.Worn.Rel, forced: true)", "option = free;");
 
         var remake = new AutoRefitDecisions.Remake("Body Retarget/x.mdl", Size, "Rue M", "M", true, ["M"]);
         var both = AutoRefitDecisions.SwitchBacks(remake, ("Body — top", "Rue S", null));
