@@ -194,18 +194,23 @@ internal static class ExistingSize
            && Labels(slot, chosen, null).Contains(e.To, StringComparer.Ordinal);
 
     /// <summary>The other of chest and legs, where worn: switched with the piece by the same option, so it must be in its
-    /// own chosen size there; and one the option leaves out would lose the size it has.</summary>
+    /// own chosen size there; and one the option leaves out would lose the size it has. Pieces are told apart whatever race
+    /// they are for: a size saved for the wearer's own race carries the author's file for the other along.</summary>
     private static bool FitsTheRest(BodyRetargetWriter.Record record, IReadOnlyList<PenumbraModMeta.Redirect> redirects,
                                     string group, BodyRetargetWriter.Entry option, Query q)
     {
         string source = group + " / " + option.Name;
         var served = redirects.Where(r => Same(r.Source, source)).Select(r => r.GamePath.Replace('\\', '/'))
                               .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (q.MustCover.Any(p => !Same(p, q.GamePath) && q.Drawn(p) && !served.Contains(p))) return false;
-        return served.Where(p => !Same(p, q.GamePath) && PairSlot(p) != null && q.Drawn(p))
-                     .All(p => record.Options.Any(e => Same(e.Name, option.Name) && Same(record.GroupOf(e), group)
-                                                       && Same(e.GamePath, p) && IsChosen(e, PairSlot(p)!, q.Chosen)));
+        if (q.MustCover.Any(p => !AutoRefitUndo.SamePiece(p, q.GamePath) && q.Drawn(p) && !served.Any(s => AutoRefitUndo.SamePiece(s, p)))) return false;
+        return served.Where(p => !AutoRefitUndo.SamePiece(p, q.GamePath) && PairSlot(p) != null && q.Drawn(p))
+                     .All(p => EntryOf(record, group, option.Name, p) is { } e && IsChosen(e, PairSlot(p)!, q.Chosen));
     }
+
+    /// <summary>The size an option records for a piece: at its own path, else at the one it was saved at for another race.</summary>
+    private static BodyRetargetWriter.Entry? EntryOf(BodyRetargetWriter.Record record, string group, string option, string gamePath)
+        => record.Options.Where(e => Same(e.Name, option) && Same(record.GroupOf(e), group) && AutoRefitUndo.SamePiece(e.GamePath, gamePath))
+                         .OrderByDescending(e => Same(e.GamePath, gamePath)).FirstOrDefault();
 
     /// <summary>
     /// Whether switching the option on leaves the other worn pieces what the group gives them now. In a single-choice group
@@ -216,9 +221,6 @@ internal static class ExistingSize
     private static bool KeepsTheRest(string modRoot, BodyRetargetWriter.Record record, IReadOnlyList<PenumbraModMeta.Redirect> redirects,
                                      string group, BodyRetargetWriter.Entry option, Query q)
     {
-        BodyRetargetWriter.Entry? In(string name, string path)
-            => record.Options.FirstOrDefault(e => Same(e.Name, name) && Same(record.GroupOf(e), group) && Same(e.GamePath, path));
-
         var served = redirects.Where(r => Same(r.Source, group + " / " + option.Name)).Select(r => r.GamePath).ToList();
         bool single = !RefitCore.IsMulti(modRoot, group);
         foreach (string on in (q.DrawnFrom ?? q.Ticked)(group) ?? [])
@@ -232,8 +234,8 @@ internal static class ExistingSize
                     || !q.Drawn(path)) continue;
                 if (single && !served.Any(p => AutoRefitUndo.SamePiece(p, path))) return false;
                 if (PairSlot(path) is not { } slot) continue;
-                var now = In(on, path);
-                var then = In(option.Name, path);
+                var now = EntryOf(record, group, on, path);
+                var then = EntryOf(record, group, option.Name, path);
                 if (then == null) continue;
                 bool right = now != null && IsChosen(now, slot, q.Chosen);
                 if (right && then.To != now!.To && !then.To.StartsWith(now.To + Joint, StringComparison.Ordinal)) return false;

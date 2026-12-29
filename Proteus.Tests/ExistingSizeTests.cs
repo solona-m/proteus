@@ -331,8 +331,25 @@ public sealed class ExistingSizeTests : IDisposable
     {
         const string drawn = "chara/equipment/e6255/model/c0101e6255_top.mdl";
         PenumbraModMeta.AddFileOptions(root, Size, [new("L", new Dictionary<string, string> { [drawn] = "author/l.mdl" })]);
-        Save("Rue S", Top, "Small");
+        Save("Rue S", Top, "Small", from: "L");     // carries the author's own along
+        Assert.Contains(PenumbraModMeta.ReadAllRedirects(root), r => r.Source == Size + " / Rue S" && r.GamePath == drawn);
         Assert.NotNull(Find(Top_() with { Drawn = p => p == drawn, Ticked = _ => ["L"] }));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-body-size-ease-7")]
+    [Trait("Plan", "EDGE-body-size-ease-8")]
+    public void An_outfit_saved_for_another_race_than_it_is_drawn_in_goes_by_the_sizes_it_records()
+    {
+        string top = Top.Replace("c0201", "c0101"), legs = Legs.Replace("c0201", "c0101");
+        PenumbraModMeta.AddFileOptions(root, Size, [new("L", new Dictionary<string, string> { [top] = "author/l_top.mdl", [legs] = "author/l_dwn.mdl" })]);
+        var q = Top_() with { Drawn = p => p == top || p == legs, Ticked = _ => ["L"], MustCover = [top, legs] };
+        Save("Rue S", Top, "Small", from: "L");
+        Assert.Null(Find(q));                       // the legs still the author's
+        Save("Rue S", Legs, "Legs B", from: "L");
+        Assert.Null(Find(q));
+        Save("Rue S", Legs, "Legs A", from: "L");
+        Assert.NotNull(Find(q));
     }
 
     [Fact]
