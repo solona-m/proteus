@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Plugin.Services;
@@ -61,7 +62,7 @@ public class ConfigSaveSchedulerTwoPhaseTests
 
         public void WaitIdle()
         {
-            var until = DateTime.UtcNow.AddSeconds(10);
+            var until = DateTime.UtcNow.AddSeconds(60);
             while (Saver.Pending && DateTime.UtcNow < until) Thread.Sleep(5);
             Thread.Sleep(20);
         }
@@ -247,9 +248,10 @@ public class ConfigSaveSchedulerTwoPhaseTests
                                    ? Task.FromException(new System.IO.IOException("disk full"))
                                    : Task.CompletedTask;
         rig.Saver.Save("ui");
-        var until = DateTime.UtcNow.AddSeconds(10);
-        while (Volatile.Read(ref calls) < 1 && DateTime.UtcNow < until) Thread.Sleep(5);
-        Thread.Sleep(30);
+        // Until the failure is logged, the writer's last step: with every pool thread busy (the whole suite running) the
+        // write itself has started more than 10 s late.
+        Assert.True(SpinWait.SpinUntil(() => rig.Log.ReceivedCalls().Any(c => c.GetMethodInfo().Name == "Error"),
+                                       TimeSpan.FromSeconds(60)), "the failed write was never logged");
         Assert.True(rig.Saver.Pending);
         rig.Log.Received(1).Error(Arg.Any<Exception>(), Arg.Any<string>(), Arg.Any<object[]>());
 
