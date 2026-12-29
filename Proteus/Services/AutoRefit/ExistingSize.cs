@@ -49,6 +49,9 @@ internal static class ExistingSize
         /// <summary>The author's file worn and the size of the body it was made on, where known; null when the file is not.</summary>
         public Garment? Worn { get; init; }
 
+        /// <summary>A body mod's name by its folder; null when not known.</summary>
+        public Func<string, string?> NameOf { get; init; } = _ => null;
+
         /// <summary>Only this group; null for any.</summary>
         public string? OnlyGroup { get; init; }
 
@@ -56,22 +59,25 @@ internal static class ExistingSize
         public bool Automatic { get; init; }
     }
 
-    /// <summary>A file of the author's: where it is in the mod, and the size it was made on, or null.</summary>
+    /// <summary>A file of the author's: where it is in the mod, and the body and size it was made on (see
+    /// <see cref="MadeOnOf"/>), or null.</summary>
     internal sealed record Garment(string Rel, string? MadeOn);
 
     /// <summary>
     /// Whether a size was cut from the garment worn, in this size or another of it — "Rue S" cut from the author's M is as
-    /// good over their L. Two files made on one body size are two garments, a cropped coat and a long one; and once the
+    /// good over their L. Two files made on one size of one body are two garments, a cropped coat and a long one; and once the
     /// record shows the mod has two for the piece, only the very file worn will do. True when nothing says otherwise: a
-    /// mod's other files of a piece are nearly always its other sizes.
+    /// mod's other files of a piece are nearly always its other sizes, or the same size for another body.
     /// </summary>
-    internal static bool SameGarment(BodyRetargetWriter.Record record, BodyRetargetWriter.Entry e, Garment? worn)
+    /// <param name="nameOf">A body mod's name by its folder; null when it is not known, which says nothing.</param>
+    internal static bool SameGarment(BodyRetargetWriter.Record record, BodyRetargetWriter.Entry e, Garment? worn,
+                                     Func<string, string?> nameOf)
     {
         if (worn == null || e.GarmentRel == null || SameFile(e, worn)) return true;
         return !record.Options.Where(o => o.GarmentRel != null && o.From.Length > 0 && Same(o.GamePath, e.GamePath))
-                              .Select(o => (Rel: RefitCore.Normal(o.GarmentRel!), On: MadeOnLabel(o.From)))
-                              .Append((Rel: RefitCore.Normal(worn.Rel), On: worn.MadeOn ?? ""))
-                              .Where(f => f.On.Length > 0)
+                              .Select(o => (Rel: RefitCore.Normal(o.GarmentRel!), On: MadeOnOf(o.From, nameOf(o.BodyMod))))
+                              .Append((Rel: RefitCore.Normal(worn.Rel), On: worn.MadeOn))
+                              .Where(f => f.On != null)
                               .GroupBy(f => f.On, StringComparer.Ordinal)
                               .Any(size => size.Select(f => f.Rel).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1);
     }
@@ -79,14 +85,17 @@ internal static class ExistingSize
     private static bool SameFile(BodyRetargetWriter.Entry e, Garment? worn)
         => worn != null && e.GarmentRel != null && RefitCore.Normal(e.GarmentRel) == RefitCore.Normal(worn.Rel);
 
-    /// <summary>The size of the piece's own part in a recorded source: "Medium" of "Bibo+ — Medium + Legs A", where the
-    /// body is named only when it changed (see <see cref="RefitCore.LabelFrom"/>) and the piece's own part comes first.</summary>
-    internal static string MadeOnLabel(string from)
+    /// <summary>The body and the size of the piece's own part in a recorded source: "Bibo+ — Medium" of
+    /// "Bibo+ — Medium + Legs A". The body is named there only when it changed (see <see cref="RefitCore.LabelFrom"/>), so
+    /// otherwise it is <paramref name="ontoBody"/>, the one refitted onto: bodies name their sizes alike. Null when the body
+    /// is not known.</summary>
+    internal static string? MadeOnOf(string from, string? ontoBody)
     {
-        int body = from.IndexOf(" — ", StringComparison.Ordinal);
-        string sizes = body < 0 ? from : from[(body + 3)..];
+        int at = from.IndexOf(" — ", StringComparison.Ordinal);
+        string? body = at < 0 ? ontoBody : from[..at];
+        string sizes = at < 0 ? from : from[(at + 3)..];
         int joint = sizes.IndexOf(Joint, StringComparison.Ordinal);
-        return joint < 0 ? sizes : sizes[..joint];
+        return body is { Length: > 0 } && sizes.Length > 0 ? body + " — " + (joint < 0 ? sizes : sizes[..joint]) : null;
     }
 
     /// <summary>The option of a group that is the size chosen, and its file of the piece.</summary>
@@ -113,7 +122,7 @@ internal static class ExistingSize
             if (q.OnlyGroup != null && !Same(group, q.OnlyGroup)) continue;
             if (!Same(e.GamePath, q.GamePath) || !labels.Contains(e.To, StringComparer.Ordinal)) continue;
             if (!Same(e.BodyMod, own) && q.Installed(e.BodyMod)) continue;
-            if (!SameGarment(record, e, q.Worn)) continue;
+            if (!SameGarment(record, e, q.Worn, q.NameOf)) continue;
             // Still what the option publishes, and there, inside the mod.
             if (!Publishes(redirects, group, e.Name, e.GamePath, e.File)) continue;
             if (!ModPath.TryResolve(modRoot, e.File, out string full) || !File.Exists(full)) continue;

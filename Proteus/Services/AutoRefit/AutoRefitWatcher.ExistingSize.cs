@@ -73,8 +73,11 @@ public sealed partial class AutoRefitWatcher
         // A size of the mod's own worn (untraced) stands for what it was itself cut from, as far as its record says.
         var wornSize = record.Options.FirstOrDefault(e => RefitCore.Normal(e.File) == RefitCore.Normal(r.Worn.Rel!)
                                                           && string.Equals(e.GamePath, r.Worn.GamePath, StringComparison.OrdinalIgnoreCase));
-        var garment = wornSize == null ? new ExistingSize.Garment(r.Worn.Rel!, source?.Option.Label)
-                    : wornSize.GarmentRel is { } cutFrom ? new ExistingSize.Garment(cutFrom, ExistingSize.MadeOnLabel(wornSize.From)) : null;
+        string? NameOf(string body) => body == VanillaBodyCatalog.Key ? Strings.Parts.RetargetFromVanilla : state.Find(body)?.Name;
+        string? madeOn = source == null ? null
+            : ExistingSize.MadeOnOf(RefitCore.LabelFrom(NameOf(source.Dir), [source.Option.Label]), null);
+        var garment = wornSize == null ? new ExistingSize.Garment(r.Worn.Rel!, madeOn)
+                    : wornSize.GarmentRel is { } cutFrom ? new ExistingSize.Garment(cutFrom, ExistingSize.MadeOnOf(wornSize.From, NameOf(wornSize.BodyMod))) : null;
 
         var ticked = OptionsOf(g.Settings, dir);
         var found = ExistingSize.Find(root, record, redirects, new ExistingSize.Query(slot, savePath, chosen, others?.Select(o => o.Slot).ToList())
@@ -85,6 +88,7 @@ public sealed partial class AutoRefitWatcher
             Installed = body => state.Find(body) != null,
             SameSkin = file => AuthorSizeCached(root, "", [("size", file)], lead, target, slot, race, state.Version, view) != null,
             Worn = garment,
+            NameOf = NameOf,
             OnlyGroup = r.Untraced?.Group,
             Automatic = r.Untraced != null,
         });

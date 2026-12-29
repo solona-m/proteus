@@ -48,7 +48,7 @@ public sealed class ExistingSizeTests : IDisposable
     private BodyRetargetWriter.Record Record => BodyRetargetWriter.ReadRecord(root)!;
 
     private ExistingSize.Query Top_(params string[]? others)
-        => new("_top", Top, chosen, others) { Drawn = p => p == Top };
+        => new("_top", Top, chosen, others) { Drawn = p => p == Top, NameOf = d => d };
 
     private ExistingSize.Found? Find(ExistingSize.Query q)
         => ExistingSize.Find(root, Record, PenumbraModMeta.ReadAllRedirects(root), q);
@@ -194,10 +194,11 @@ public sealed class ExistingSizeTests : IDisposable
 
     [Theory]
     [Trait("Plan", "AC-body-size-ease-8")]
-    [InlineData("Bibo — Medium", "Large", true)]              // the author's M and L: one coat
-    [InlineData("Bibo — Medium", "Medium", false)]            // the cropped coat and the long one, both on Medium
-    [InlineData("Medium + Legs A", "Medium", false)]
-    [InlineData("Bibo — Medium + Legs A", "Medium", false)]
+    [InlineData("Bibo — Medium", "Bibo — Large", true)]              // the author's M and L: one coat
+    [InlineData("Bibo — Medium", "Bibo — Medium", false)]            // the cropped coat and the long one, both on Medium
+    [InlineData("Medium + Legs A", "Rue — Medium", false)]
+    [InlineData("Medium", "YAB — Medium", true)]              // one garment made for two bodies, their sizes named alike
+    [InlineData("Bibo — Medium + Legs A", "Bibo — Medium", false)]
     [Trait("Plan", "EDGE-body-size-ease-21")]
     [InlineData("Bibo — Medium", null, true)]                 // not known, and nothing says the mod has two
     public void A_size_cut_from_another_garment_is_no_match_and_one_from_another_size_of_it_is(string madeOn, string? wornOn, bool found)
@@ -215,20 +216,33 @@ public sealed class ExistingSizeTests : IDisposable
     {
         Save("Rue S", Top, "Small", cutFrom: "author/long_m.mdl");
         ExistingSize.Query Cropped(string? on) => Top_() with { Worn = new("author/cropped_l.mdl", on) };
-        Assert.NotNull(Find(Cropped("Large")));      // nothing tells it from the long one's L
+        const string large = "Bibo — Large";
+        Assert.NotNull(Find(Cropped(large)));      // nothing tells it from the long one's L
         Save("Rue L", Top, "Large", cutFrom: "author/cropped_m.mdl");   // two files on Medium: two garments
-        Assert.Null(Find(Cropped("Large")));
+        Assert.Null(Find(Cropped(large)));
         Assert.Null(Find(Cropped(null)));
         Assert.NotNull(Find(Top_() with { Worn = new("author/long_m.mdl", null) }));
     }
 
     [Theory]
-    [InlineData("Medium", "Medium")]
-    [InlineData("Medium + Legs A", "Medium")]
-    [InlineData("Bibo+ — Medium", "Medium")]
-    [InlineData("Bibo+ — Medium + Legs A", "Medium")]
-    public void The_size_a_garment_was_made_on_is_read_off_the_record(string from, string label)
-        => Assert.Equal(label, ExistingSize.MadeOnLabel(from));
+    [InlineData("Medium", "Rue+", "Rue+ — Medium")]
+    [InlineData("Medium + Legs A", "Rue+", "Rue+ — Medium")]
+    [InlineData("Bibo+ — Medium", "Rue+", "Bibo+ — Medium")]
+    [InlineData("Bibo+ — Medium + Legs A", null, "Bibo+ — Medium")]
+    [InlineData("Medium", null, null)]                        // on a body gone since: says nothing
+    public void The_size_a_garment_was_made_on_is_read_off_the_record(string from, string? onto, string? madeOn)
+        => Assert.Equal(madeOn, ExistingSize.MadeOnOf(from, onto));
+
+    [Fact]
+    [Trait("Plan", "AC-body-size-ease-7")]
+    public void A_top_shipped_for_two_bodies_whose_sizes_are_named_alike_is_one_garment()
+    {
+        Save("Rue S", Top, "Small", cutFrom: "author/yab_m.mdl", madeOn: "YAB+ — Medium");
+        Save("Rue M", Top, "Medium", cutFrom: "author/rue_m.mdl", madeOn: "Medium");
+        Assert.NotNull(Find(Top_() with { Worn = new("author/yab_l.mdl", "YAB+ — Large") }));
+        Assert.NotNull(Find(Top_() with { Worn = new("author/rue_m.mdl", "Rue — Medium") }));
+        Assert.NotNull(Find(Top_() with { Worn = new("author/loose.mdl", null) }));
+    }
 
     [Fact]
     [Trait("Plan", "EDGE-body-size-ease-24")]
@@ -330,7 +344,8 @@ public sealed class ExistingSizeTests : IDisposable
     {
         string src = Source("AutoRefitWatcher.ExistingSize.cs");
         InOrder(src, "private async Task<bool> SwitchToExisting(",
-                "new ExistingSize.Garment(r.Worn.Rel!, source?.Option.Label)", "ExistingSize.MadeOnLabel(wornSize.From)", "Worn = garment", "OnlyGroup = r.Untraced?.Group", "if (r.Remake != null)",
+                "NameOf(source.Dir), [source.Option.Label]", "new ExistingSize.Garment(r.Worn.Rel!, madeOn)",
+                "MadeOnOf(wornSize.From, NameOf(wornSize.BodyMod))", "Worn = garment", "NameOf = NameOf", "OnlyGroup = r.Untraced?.Group", "if (r.Remake != null)",
                 "SwitchBackToSource(", "!r.Forced && ChoseOtherwise(g, root, found.Group)", "await Apply(",
                 "authorSize: !found.Automatic", "Outcome(r, onTarget: true, source, found.File)");
 
