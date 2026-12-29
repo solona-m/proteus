@@ -3035,6 +3035,54 @@
     "message": "Wie schnell der gemalte Wind beim Malen die Menge erreicht.",
     "description": ""
   },
+  "Parts.Wear.CarrierSlot": {
+    "message": "Diese Größe ist an, aber ein Overlay nutzt diesen Ausrüstungsplatz, daher wurde nichts angelegt.",
+    "description": ""
+  },
+  "Parts.Wear.Equipped.Fmt": {
+    "message": "{0} angelegt, um es zu zeigen.",
+    "description": ""
+  },
+  "Parts.Wear.Held.Fmt": {
+    "message": "{0} hält die Einstellungen dieses Mods fest, daher wurde diese Größe nicht eingeschaltet.",
+    "description": ""
+  },
+  "Parts.Wear.ItemsLoading": {
+    "message": "Die Gegenstände des Spiels werden noch gelesen; wähle es gleich noch einmal, um es anzulegen.",
+    "description": ""
+  },
+  "Parts.Wear.ModOn": {
+    "message": "Dieser Mod war in Penumbra ausgeschaltet und ist jetzt an.",
+    "description": ""
+  },
+  "Parts.Wear.NoItem": {
+    "message": "Diese Größe ist an, aber kein Gegenstand, den dein Charakter tragen kann, nutzt dieses Modell.",
+    "description": ""
+  },
+  "Parts.Wear.NoPenumbra": {
+    "message": "Penumbra ist nicht verfügbar, daher wurde diese Größe nicht eingeschaltet.",
+    "description": ""
+  },
+  "Parts.Wear.NotEquipped.Fmt": {
+    "message": "Diese Größe ist an, aber Glamourer konnte {0} nicht anlegen.",
+    "description": ""
+  },
+  "Parts.Wear.OtherMod.Fmt": {
+    "message": "\"{0}\" ändert dieses Teil auch und hat in Penumbra eine höhere Priorität, daher ist diese Größe nicht zu sehen.",
+    "description": ""
+  },
+  "Parts.Wear.OtherOption": {
+    "message": "Eine andere Option dieses Mods ändert dasselbe Teil, daher ist diese Größe nicht zu sehen.",
+    "description": ""
+  },
+  "Parts.Wear.Refused": {
+    "message": "Penumbra hat die Änderung nicht angenommen, daher wurde diese Größe nicht eingeschaltet.",
+    "description": ""
+  },
+  "Parts.Wear.Unclear.Fmt": {
+    "message": "\"{0}\" lässt sich von hier aus nicht einschalten; wähle es in Penumbra aus.",
+    "description": ""
+  },
   "Parts.Wind.AddsChannel": {
     "message": "Dieses Modell hat noch keinen Windkanal. Er wird beim Speichern des ersten Strichs hinzugefügt.",
     "description": ""

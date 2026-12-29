@@ -3035,6 +3035,54 @@
     "message": "绘制时风量达到设定值的速度。",
     "description": ""
   },
+  "Parts.Wear.CarrierSlot": {
+    "message": "此尺寸已启用，但有叠加层正在使用该装备栏，因此没有穿上任何物品。",
+    "description": ""
+  },
+  "Parts.Wear.Equipped.Fmt": {
+    "message": "已穿上 {0} 以显示效果。",
+    "description": ""
+  },
+  "Parts.Wear.Held.Fmt": {
+    "message": "{0} 正在固定此模组的设置，因此未启用此尺寸。",
+    "description": ""
+  },
+  "Parts.Wear.ItemsLoading": {
+    "message": "仍在读取游戏物品，请稍后再次选择以穿上它。",
+    "description": ""
+  },
+  "Parts.Wear.ModOn": {
+    "message": "此模组在 Penumbra 中原本是关闭的，现已启用。",
+    "description": ""
+  },
+  "Parts.Wear.NoItem": {
+    "message": "此尺寸已启用，但没有你的角色可穿戴的物品使用此模型。",
+    "description": ""
+  },
+  "Parts.Wear.NoPenumbra": {
+    "message": "Penumbra 不可用，因此未启用此尺寸。",
+    "description": ""
+  },
+  "Parts.Wear.NotEquipped.Fmt": {
+    "message": "此尺寸已启用，但 Glamourer 无法穿上 {0}。",
+    "description": ""
+  },
+  "Parts.Wear.OtherMod.Fmt": {
+    "message": "“{0}”也修改了此部件，且在 Penumbra 中优先级更高，因此未显示此尺寸。",
+    "description": ""
+  },
+  "Parts.Wear.OtherOption": {
+    "message": "此模组的另一个选项也修改了同一部件，因此未显示此尺寸。",
+    "description": ""
+  },
+  "Parts.Wear.Refused": {
+    "message": "Penumbra 未接受此更改，因此未启用此尺寸。",
+    "description": ""
+  },
+  "Parts.Wear.Unclear.Fmt": {
+    "message": "无法从这里启用“{0}”，请在 Penumbra 中选择。",
+    "description": ""
+  },
   "Parts.Wind.AddsChannel": {
     "message": "此模型还没有风通道。保存第一笔时会添加。",
     "description": ""

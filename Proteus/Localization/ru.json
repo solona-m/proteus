@@ -3035,6 +3035,54 @@
     "message": "Как быстро нарисованный ветер достигает заданной силы, пока вы рисуете.",
     "description": ""
   },
+  "Parts.Wear.CarrierSlot": {
+    "message": "Этот размер включён, но этот слот снаряжения занят оверлеем, поэтому ничего не надето.",
+    "description": ""
+  },
+  "Parts.Wear.Equipped.Fmt": {
+    "message": "Чтобы показать, надето: {0}.",
+    "description": ""
+  },
+  "Parts.Wear.Held.Fmt": {
+    "message": "{0} удерживает настройки этого мода, поэтому этот размер не включён.",
+    "description": ""
+  },
+  "Parts.Wear.ItemsLoading": {
+    "message": "Предметы игры ещё читаются; выберите его снова через мгновение, чтобы надеть.",
+    "description": ""
+  },
+  "Parts.Wear.ModOn": {
+    "message": "Этот мод был выключен в Penumbra; теперь он включён.",
+    "description": ""
+  },
+  "Parts.Wear.NoItem": {
+    "message": "Этот размер включён, но нет предмета с этой моделью, который может носить ваш персонаж.",
+    "description": ""
+  },
+  "Parts.Wear.NoPenumbra": {
+    "message": "Penumbra недоступна, поэтому этот размер не включён.",
+    "description": ""
+  },
+  "Parts.Wear.NotEquipped.Fmt": {
+    "message": "Этот размер включён, но Glamourer не смог надеть: {0}.",
+    "description": ""
+  },
+  "Parts.Wear.OtherMod.Fmt": {
+    "message": "\"{0}\" тоже меняет эту вещь и имеет более высокий приоритет в Penumbra, поэтому этот размер не виден.",
+    "description": ""
+  },
+  "Parts.Wear.OtherOption": {
+    "message": "Другая опция этого мода меняет ту же вещь, поэтому этот размер не виден.",
+    "description": ""
+  },
+  "Parts.Wear.Refused": {
+    "message": "Penumbra не приняла изменение, поэтому этот размер не включён.",
+    "description": ""
+  },
+  "Parts.Wear.Unclear.Fmt": {
+    "message": "\"{0}\" нельзя включить отсюда; выберите его в Penumbra.",
+    "description": ""
+  },
   "Parts.Wind.AddsChannel": {
     "message": "У этой модели ещё нет канала ветра. Он добавится при сохранении первого мазка.",
     "description": ""

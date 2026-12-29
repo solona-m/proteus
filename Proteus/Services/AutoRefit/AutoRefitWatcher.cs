@@ -195,11 +195,14 @@ public sealed partial class AutoRefitWatcher : IDisposable
     /// the refit it replaces here; null otherwise.</param>
     /// <param name="Untraced">A forced look at a worn size that cannot be remade: <paramref name="Worn"/> is that size
     /// itself, and another of its group may be switched on for it; null otherwise.</param>
+    /// <param name="AskedAt">When it was asked for: a size picked in the Studio since is left (see
+    /// <see cref="LeaveAsChosen"/>).</param>
     private sealed record Request(string Slot, Worn Worn, string? Resolved, string? ModRoot, Guid Collection,
                                  bool Forced = false, IReadOnlyDictionary<string, Beside>? Beside = null,
                                  AutoRefitTargets.AccessoryChosen? Chosen = null, Worn? Walked = null,
                                  PenumbraBridge.ModSettingsSnapshot? ModSettings = null,
-                                 AutoRefitDecisions.Remake? Remake = null, Untraced? Untraced = null);
+                                 AutoRefitDecisions.Remake? Remake = null, Untraced? Untraced = null,
+                                 long AskedAt = 0);
 
     /// <summary>A chest or legs piece worn beside an accessory at the walk: what it is, the file drawn and its mod.</summary>
     private sealed record Beside(Worn Worn, string? Resolved, string? ModRoot);
@@ -400,6 +403,7 @@ public sealed partial class AutoRefitWatcher : IDisposable
     /// <summary>Refit every piece being worn now, as if each had just been put on.</summary>
     public void RunNow()
     {
+        Interlocked.Exchange(ref forcedAt, Environment.TickCount64);
         forceAll = true;
         Interlocked.Exchange(ref walkDueAt, Environment.TickCount64 + 1);
     }
@@ -935,6 +939,13 @@ public sealed partial class AutoRefitWatcher : IDisposable
         var worn = now[slot];
         var (resolved, root, outside) = resolvedOf[slot];
         if (ours.TryGetValue(slot + "|" + worn.GamePath, out long until) && tick < until) return "just-refitted";
+        // Picked in the Studio: the player's choice, whatever size the collection is set to.
+        long asked = all ? Interlocked.Read(ref forcedAt) : tick;
+        if (GivesWayToPick(worn.ModDir, all, asked))
+        {
+            log.Information("[Proteus] auto refit: {0} {1} was picked in the Studio, left as picked", slot, worn.GamePath);
+            return "skipped:StudioPick";
+        }
         // Drawn from the Studio's live preview: the mod's own file standing in, never refitted (#100).
         if (AutoRefitDecisions.DrawnFromPreview(resolved, LiveBrushPreview.IsPreviewFile))
         {
@@ -1034,7 +1045,7 @@ public sealed partial class AutoRefitWatcher : IDisposable
             : (PenumbraBridge.ModSettingsSnapshot?)null;
         Enqueue(new Request(slot, worn, resolved, root, collectionId, all, beside,
                             accessory ? AutoRefitTargets.ChosenOf(pref) : null, Walked: walked,
-                            ModSettings: modSettings, Remake: remake, Untraced: untraced));
+                            ModSettings: modSettings, Remake: remake, Untraced: untraced, AskedAt: asked));
         return "enqueued";
     }
 
@@ -2748,6 +2759,8 @@ public sealed partial class AutoRefitWatcher : IDisposable
 
         var answer = await OnFramework(() =>
         {
+            // Picked in the Studio while this was saving: what was saved stays in the mod, and is not switched on.
+            if (GivesWayToPick(dir, r.Forced, r.AskedAt)) throw new OperationCanceledException("picked in the Studio since");
             // Marked again in this framework step: the registration wait above may have outlived the first mark.
             compositor.ExpectOwnRefitWrite(dir);
             var settings = penumbra.GetModSettings(r.Collection, dir);

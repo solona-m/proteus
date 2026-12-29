@@ -290,6 +290,9 @@ public sealed partial class PartsPanel : IStudioHarness
         return new StudioOpenOutcome(null, models[at].File, snapshot, windowOpened, volume?.EditVersion ?? -1, View());
     }
 
+    object? IStudioHarness.Wear(Func<string, ulong, string?> equip)
+        => WearPicked(equip) is { } r ? new { showing = r.Showing, did = r.Codes, message = r.Message } : null;
+
     StudioSetOutcome IStudioHarness.Set(StudioSetRequest request, StudioSession session)
     {
         HarnessSync();

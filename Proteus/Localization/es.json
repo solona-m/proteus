@@ -3035,6 +3035,54 @@
     "message": "Qué tan rápido el viento pintado alcanza la cantidad mientras pintas.",
     "description": ""
   },
+  "Parts.Wear.CarrierSlot": {
+    "message": "Esta talla está activada, pero una superposición usa ese espacio de equipo, así que no se ha puesto nada.",
+    "description": ""
+  },
+  "Parts.Wear.Equipped.Fmt": {
+    "message": "Te has puesto {0} para mostrarlo.",
+    "description": ""
+  },
+  "Parts.Wear.Held.Fmt": {
+    "message": "{0} mantiene fijados los ajustes de este mod, así que esta talla no se ha activado.",
+    "description": ""
+  },
+  "Parts.Wear.ItemsLoading": {
+    "message": "Aún se están leyendo los objetos del juego; vuelve a elegirlo en un momento para ponértelo.",
+    "description": ""
+  },
+  "Parts.Wear.ModOn": {
+    "message": "Este mod estaba desactivado en Penumbra; ahora está activado.",
+    "description": ""
+  },
+  "Parts.Wear.NoItem": {
+    "message": "Esta talla está activada, pero ningún objeto que tu personaje pueda llevar usa este modelo.",
+    "description": ""
+  },
+  "Parts.Wear.NoPenumbra": {
+    "message": "Penumbra no está disponible, así que esta talla no se ha activado.",
+    "description": ""
+  },
+  "Parts.Wear.NotEquipped.Fmt": {
+    "message": "Esta talla está activada, pero Glamourer no ha podido ponerte {0}.",
+    "description": ""
+  },
+  "Parts.Wear.OtherMod.Fmt": {
+    "message": "\"{0}\" también cambia esta pieza y tiene más prioridad en Penumbra, así que esta talla no se ve.",
+    "description": ""
+  },
+  "Parts.Wear.OtherOption": {
+    "message": "Otra opción de este mod cambia la misma pieza, así que esta talla no se ve.",
+    "description": ""
+  },
+  "Parts.Wear.Refused": {
+    "message": "Penumbra no ha aceptado el cambio, así que esta talla no se ha activado.",
+    "description": ""
+  },
+  "Parts.Wear.Unclear.Fmt": {
+    "message": "\"{0}\" no se puede activar desde aquí; elígelo en Penumbra.",
+    "description": ""
+  },
   "Parts.Wind.AddsChannel": {
     "message": "Este modelo aún no tiene canal de viento. Se añade al guardar el primer trazo.",
     "description": ""

@@ -89,6 +89,7 @@ public sealed partial class AutoRefitWatcher
         var now = ReadWorn(models, penumbra.GetModDirectory(), out var resolvedOf);
         string want = Path.GetFullPath(modRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         long tick = Environment.TickCount64;
+        Interlocked.Exchange(ref forcedAt, tick);
         var outcomes = new List<(string, string, string)>();
         foreach (var (slot, worn) in now)
         {

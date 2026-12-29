@@ -3035,6 +3035,54 @@
     "message": "칠하는 동안 바람이 설정한 양에 도달하는 속도.",
     "description": ""
   },
+  "Parts.Wear.CarrierSlot": {
+    "message": "이 크기는 켜졌지만 오버레이가 그 장비 칸을 쓰고 있어 아무것도 착용하지 않았습니다.",
+    "description": ""
+  },
+  "Parts.Wear.Equipped.Fmt": {
+    "message": "보여 주기 위해 {0}을(를) 착용했습니다.",
+    "description": ""
+  },
+  "Parts.Wear.Held.Fmt": {
+    "message": "{0}이(가) 이 모드의 설정을 고정하고 있어 이 크기를 켜지 못했습니다.",
+    "description": ""
+  },
+  "Parts.Wear.ItemsLoading": {
+    "message": "게임 아이템을 아직 읽는 중입니다. 잠시 후 다시 선택하면 착용합니다.",
+    "description": ""
+  },
+  "Parts.Wear.ModOn": {
+    "message": "이 모드는 Penumbra에서 꺼져 있었으며, 지금 켰습니다.",
+    "description": ""
+  },
+  "Parts.Wear.NoItem": {
+    "message": "이 크기는 켜졌지만, 캐릭터가 착용할 수 있는 아이템 중 이 모델을 쓰는 것이 없습니다.",
+    "description": ""
+  },
+  "Parts.Wear.NoPenumbra": {
+    "message": "Penumbra를 사용할 수 없어 이 크기를 켜지 못했습니다.",
+    "description": ""
+  },
+  "Parts.Wear.NotEquipped.Fmt": {
+    "message": "이 크기는 켜졌지만 Glamourer가 {0}을(를) 착용시키지 못했습니다.",
+    "description": ""
+  },
+  "Parts.Wear.OtherMod.Fmt": {
+    "message": "\"{0}\"도 이 장비를 바꾸며 Penumbra에서 우선순위가 더 높아 이 크기가 보이지 않습니다.",
+    "description": ""
+  },
+  "Parts.Wear.OtherOption": {
+    "message": "이 모드의 다른 옵션이 같은 장비를 바꾸고 있어 이 크기가 보이지 않습니다.",
+    "description": ""
+  },
+  "Parts.Wear.Refused": {
+    "message": "Penumbra가 변경을 받아들이지 않아 이 크기를 켜지 못했습니다.",
+    "description": ""
+  },
+  "Parts.Wear.Unclear.Fmt": {
+    "message": "\"{0}\"은(는) 여기서 켤 수 없습니다. Penumbra에서 선택하세요.",
+    "description": ""
+  },
   "Parts.Wind.AddsChannel": {
     "message": "이 모델에는 아직 바람 채널이 없습니다. 첫 획을 저장할 때 추가됩니다.",
     "description": ""

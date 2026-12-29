@@ -368,6 +368,30 @@ public sealed partial class PartsPanel
     private readonly SizeSetPanel sizeSet;
     private readonly HairPortPanel hairPort;
 
+    /// <summary>Puts a model picked in the list on the character; null until the plugin is up.</summary>
+    private StudioWear? wear;
+    internal void UseWear(StudioWear shared) => wear = shared;
+
+    /// <summary>What the last pick said, so the next one that has nothing to say takes it down.</summary>
+    private string? wearSaid;
+
+    /// <summary>
+    /// Put the open model on the character: the player picked it in the list. Called for that click (and the test harness's
+    /// stand-in for it) alone — never for a model the Studio opens by itself, which must not change what is worn.
+    /// </summary>
+    private StudioWear.Result? WearPicked(Func<string, ulong, string?>? equip = null)
+    {
+        if (wear == null || vanilla != null || modIsLegacy || modelUnreadable || modelIndex < 0 || ModRoot() is not { } root) return null;
+        var result = wear.Put(root, models[modelIndex], equip);
+        if (result.Message.Length > 0)
+        {
+            status = wearSaid = result.Message;
+            statusIsError = !result.Showing;
+        }
+        else if (status != null && status == wearSaid) status = null;
+        return result;
+    }
+
     /// <summary>Share the automatic refit's index of body mods with "every size for other bodies".</summary>
     internal void UseBodyIndex(BodyModIndex shared) => sizeSet.UseBodyIndex(shared);
 
@@ -1784,7 +1808,11 @@ public sealed partial class PartsPanel
                 bool picked;
                 using (ImRaii.PushColor(ImGuiCol.Text, ProteusStyle.Ok, worn))
                     picked = ImGui.Selectable(modelLabels[i] + "##m" + i, i == modelIndex);
-                if (picked && i != modelIndex) SelectModel(i);
+                if (!picked) continue;
+                // The one already open too: its waiting edit is saved, and it is put on.
+                if (i != modelIndex) SelectModel(i);
+                else FlushPending();
+                WearPicked();
             }
             if (!any) ImGui.TextDisabled(Strings.Parts.NoMatches);
             ImGui.EndCombo();

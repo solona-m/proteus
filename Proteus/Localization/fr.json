@@ -3035,6 +3035,54 @@
     "message": "À quelle vitesse le vent peint atteint la quantité pendant que vous peignez.",
     "description": ""
   },
+  "Parts.Wear.CarrierSlot": {
+    "message": "Cette taille est activée, mais une superposition utilise cet emplacement d'équipement : rien n'a été enfilé.",
+    "description": ""
+  },
+  "Parts.Wear.Equipped.Fmt": {
+    "message": "{0} enfilé pour l'afficher.",
+    "description": ""
+  },
+  "Parts.Wear.Held.Fmt": {
+    "message": "{0} verrouille les réglages de ce mod : cette taille n'a pas été activée.",
+    "description": ""
+  },
+  "Parts.Wear.ItemsLoading": {
+    "message": "Lecture des objets du jeu en cours ; choisissez-le à nouveau dans un instant pour l'enfiler.",
+    "description": ""
+  },
+  "Parts.Wear.ModOn": {
+    "message": "Ce mod était désactivé dans Penumbra ; il est maintenant activé.",
+    "description": ""
+  },
+  "Parts.Wear.NoItem": {
+    "message": "Cette taille est activée, mais aucun objet que votre personnage peut porter n'utilise ce modèle.",
+    "description": ""
+  },
+  "Parts.Wear.NoPenumbra": {
+    "message": "Penumbra n'est pas disponible : cette taille n'a pas été activée.",
+    "description": ""
+  },
+  "Parts.Wear.NotEquipped.Fmt": {
+    "message": "Cette taille est activée, mais Glamourer n'a pas pu enfiler {0}.",
+    "description": ""
+  },
+  "Parts.Wear.OtherMod.Fmt": {
+    "message": "\"{0}\" modifie aussi cette pièce et a une priorité plus élevée dans Penumbra : cette taille n'est pas visible.",
+    "description": ""
+  },
+  "Parts.Wear.OtherOption": {
+    "message": "Une autre option de ce mod modifie la même pièce : cette taille n'est pas visible.",
+    "description": ""
+  },
+  "Parts.Wear.Refused": {
+    "message": "Penumbra n'a pas accepté la modification : cette taille n'a pas été activée.",
+    "description": ""
+  },
+  "Parts.Wear.Unclear.Fmt": {
+    "message": "\"{0}\" ne peut pas être activé d'ici ; choisissez-le dans Penumbra.",
+    "description": ""
+  },
   "Parts.Wind.AddsChannel": {
     "message": "Ce modèle n'a pas encore de canal de vent. Il est ajouté à l'enregistrement du premier trait.",
     "description": ""

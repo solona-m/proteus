@@ -81,6 +81,8 @@ Edits the models of **any** mod you have installed, not just Proteus ones, inclu
 
 Pick a mod, then one of its models. The tab opens on the chest piece you're wearing (or your legs if there's none), and mods and models you're wearing are listed first, in green. Clicking a garment on your character opens its mod and model, vanilla or modded. Every list in the tab can be searched: type part of a name to narrow it. When an item ships a separate model per race, each one is named with its race so you can tell them apart.
 
+Picking a model in the list puts it on your character: Proteus switches its option on in Penumbra (and the mod, if it was off) and, when you aren't wearing the piece, equips an item that uses it. If something keeps it from showing, such as another mod with a higher priority, the Studio says so. Picking only a mod changes nothing you wear.
+
 The tools are on the left and the chosen tool's settings beside them, with the model's parts behind a button at the top of the settings: click it to open the part list as a column beside them, pushing the model right so it stays in view. Tick **Show model view** for a third column with the model on the right.
 
 **Vanilla gear** you're wearing is listed too, marked *(vanilla)*. It opens as it is, under every tool, and nothing is saved until you change it: your first change copies it into a mod of its own named after the item, *<Item> — Proteus edit*, and later changes go there too. Delete that mod in Penumbra and it stays gone; opening the piece again doesn't bring it back. With **Body size** chosen, saving a refit makes a mod of its own instead, see [Body size](#body-size).
@@ -149,7 +151,9 @@ A matcap is a picture of a lit sphere; the parts take their colour from it by wh
 
 **Both body mods must be installed in Penumbra**: the one the garment was made for and the one you're refitting it onto. They don't need to be turned on. Proteus measures how far to move each point of the garment by comparing the two bodies' own model files, so it needs both on disk. The size the garment was made for also has to be one of that mod's options.
 
-1. Open the garment's model in the Studio and choose **Body size**. The first time, a few tips show; they come back when they change.
+**Every size for other bodies** comes first and does the whole mod at once, see [below](#every-size-for-other-bodies). To refit a single piece, open **Refit only this piece to a size you pick** under it:
+
+1. Open the garment's model in the Studio, choose **Body size** and open that section. The first time, a few tips show; they come back when they change.
 2. Under **Made for**, pick the body mod the garment was made for, then its size. Proteus guesses the size for you and says how sure it is.
 3. Under **Refit onto**, pick the body mod and one or more sizes. These start on the body you're wearing. Tick several sizes to make them all in one run.
 4. Press **Refit and preview** to see the result on your character. When it looks right, press **Save as a new option** (or **Save *N* sizes as new options**). Nothing is kept until you save.
@@ -183,7 +187,7 @@ Things worth knowing:
 
 ##### Every size for other bodies
 
-Below the one-garment tool, **Every size for other bodies** does a whole mod at once. Tick the body mods you want, press **Add the sizes**, and every size of those bodies is refitted from the author's size nearest it — the outfit's other pieces in that option from the same size — and saved beside the author's own sizes as "Rue S", "YAB Buff L" and so on.
+At the top of **Body size**, **Every size for other bodies** does a whole mod at once. Tick the body mods you want, press **Add the sizes**, and every size of those bodies is refitted from the author's size nearest it — the outfit's other pieces in that option from the same size — and saved beside the author's own sizes as "Rue S", "YAB Buff L" and so on.
 
 - **Use a body's YAS version where it has one** gives Rue, YAB and Tre their Yet Another Skeleton sizes. A piece already weighted to YAS always gets YAS sizes. The Studio's Body size refit follows the same box: a size picked from a body mod that ships its YAS version (LavaBod+'s Yiggle sizes) is refitted onto that version, and every refit puts the cloth on the same bust bones as the skin under it.
 - **Made on** is for a mod Proteus can't read itself, such as one made on an older release of a body (Bibo+ before Dawntrail, say): choose the body it was made on, and the sizes Proteus couldn't place are read on that body. Sizes Proteus reads itself are read the same whatever it says. Leave it as **Find it for me** unless the list of what was left out says it couldn't tell which body a piece was made on. A chest or legs piece without enough skin to tell its sizes by, such as loose trousers, is taken as that body's size its option names give (Small as S, and so on), and **Check in game** says so.
@@ -385,9 +389,10 @@ Things worth knowing:
 - **Also refit the game's own gear** does vanilla pieces too. They have no mod to save into, so each gets a new mod of its own, named after the item and the body, filed under **Proteus Upscales**.
 - **Add my body's piercings to refitted gear**, off by default, brings your body mod's piercings into refitted gear. Nails always come along. Gear already refitted keeps what it was made with: undo and refit what you're wearing to change it.
 - **Keep my body's pubes on refitted gear**, off by default, brings your body mod's pubes into refitted gear, where the gear shows that skin and no cloth covers it. Gear already refitted keeps what it was made with: undo and refit what you're wearing to change it.
-- **Your choices in Penumbra win.** If you pick a mod's **Original** or another size yourself, Proteus leaves it alone. If a mod already ships your size, that option is switched on instead of making a new one.
+- **Your choices in Penumbra win.** If you pick a mod's **Original** or another size yourself, Proteus leaves it alone. If a mod already has your size, whether its author's or one made in the Studio, that option is switched on instead of making a new one.
 - If Proteus can't tell which body a piece was made for, or the piece has no body skin to read, it leaves it as it is and says so in chat. You can still refit it by hand in the Studio.
 - **Undo the refit of what I'm wearing** (hold Ctrl or Shift and click) removes the sizes the automatic refit made for the gear you have on, deletes the mods it made for vanilla gear, and puts back the options you had before. Those pieces won't be refitted again unless you press **Refit what I'm wearing now**. Sizes you made yourself in the Studio stay.
+- **Resized automatically, on you now** lists the refitted pieces you have on, each with its own **Undo** (hold Ctrl or Shift and click), so one piece can go back while the rest keep their size. Pieces sized by the same option go back together, and the tooltip names them.
 - **Forget this collection's body** turns it off for that collection.
 
 ##### Gear shaders

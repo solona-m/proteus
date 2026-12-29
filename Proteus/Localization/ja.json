@@ -3035,6 +3035,54 @@
     "message": "塗っている間に風が設定量に達する速さ。",
     "description": ""
   },
+  "Parts.Wear.CarrierSlot": {
+    "message": "このサイズは有効ですが、オーバーレイがその装備枠を使っているため、何も装備していません。",
+    "description": ""
+  },
+  "Parts.Wear.Equipped.Fmt": {
+    "message": "表示するために {0} を装備しました。",
+    "description": ""
+  },
+  "Parts.Wear.Held.Fmt": {
+    "message": "{0} がこのMODの設定を固定しているため、このサイズは有効になっていません。",
+    "description": ""
+  },
+  "Parts.Wear.ItemsLoading": {
+    "message": "ゲームのアイテムを読み込み中です。少し待ってからもう一度選ぶと装備します。",
+    "description": ""
+  },
+  "Parts.Wear.ModOn": {
+    "message": "このMODはPenumbraで無効でしたが、有効にしました。",
+    "description": ""
+  },
+  "Parts.Wear.NoItem": {
+    "message": "このサイズは有効ですが、キャラクターが装備できるアイテムにこのモデルを使うものがありません。",
+    "description": ""
+  },
+  "Parts.Wear.NoPenumbra": {
+    "message": "Penumbraが利用できないため、このサイズは有効になっていません。",
+    "description": ""
+  },
+  "Parts.Wear.NotEquipped.Fmt": {
+    "message": "このサイズは有効ですが、Glamourerが {0} を装備できませんでした。",
+    "description": ""
+  },
+  "Parts.Wear.OtherMod.Fmt": {
+    "message": "「{0}」も同じ装備を変更しており、Penumbraでの優先度が高いため、このサイズは表示されていません。",
+    "description": ""
+  },
+  "Parts.Wear.OtherOption": {
+    "message": "このMODの別のオプションが同じ装備を変更しているため、このサイズは表示されていません。",
+    "description": ""
+  },
+  "Parts.Wear.Refused": {
+    "message": "Penumbraが変更を受け付けなかったため、このサイズは有効になっていません。",
+    "description": ""
+  },
+  "Parts.Wear.Unclear.Fmt": {
+    "message": "「{0}」はここから有効にできません。Penumbraで選んでください。",
+    "description": ""
+  },
   "Parts.Wind.AddsChannel": {
     "message": "このモデルにはまだ風チャンネルがありません。最初のストロークの保存時に追加されます。",
     "description": ""
