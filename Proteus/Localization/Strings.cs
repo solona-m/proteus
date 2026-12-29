@@ -4159,6 +4159,9 @@ public sealed class PartsStrings
     /// <summary>Shown in a dropdown when its search box matches nothing.</summary>
     public readonly string NoMatches = ProteusLoc.Localize("Parts.NoMatches", "Nothing matches.");
 
+    /// <summary>The header of the Body size tool's section for one size picked by hand.</summary>
+    public readonly string RetargetManual = ProteusLoc.Localize("Parts.Retarget.Manual", "Refit only this piece to a size you pick");
+
     public readonly string RetargetNoModel = ProteusLoc.Localize("Parts.Retarget.NoModel", "Open a model above to refit it.");
 
     public readonly string RetargetFindingBodies = ProteusLoc.Localize("Parts.Retarget.FindingBodies", "Finding body mods…");

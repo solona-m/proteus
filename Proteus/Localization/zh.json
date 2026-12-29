@@ -2735,6 +2735,10 @@
     "message": "这个模组仍使用 Penumbra 的旧格式，Proteus 不会写入。请先在 Penumbra 中启用一次让它自行更新，然后再回来。",
     "description": ""
   },
+  "Parts.Retarget.Manual": {
+    "message": "仅将此部件适配到你选择的尺寸",
+    "description": ""
+  },
   "Parts.StacksWithAuthor.Tip": {
     "message": "模组作者已经为这个部件设置了开关。你添加的开关会叠加在其之上：只有两者都开启时，该部件才会显示。",
     "description": ""

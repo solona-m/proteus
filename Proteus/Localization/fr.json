@@ -2735,6 +2735,10 @@
     "message": "Ce mod utilise encore l'ancien format de Penumbra, dans lequel Proteus n'écrit pas. Activez-le une fois dans Penumbra pour qu'il se mette à jour, puis revenez.",
     "description": ""
   },
+  "Parts.Retarget.Manual": {
+    "message": "Ajuster seulement cette pièce à la taille de votre choix",
+    "description": ""
+  },
   "Parts.StacksWithAuthor.Tip": {
     "message": "L'auteur ou autrice du mod a déjà un interrupteur sur cette pièce. Le vôtre s'y ajoute : la pièce n'apparaît que si les deux sont activés.",
     "description": ""

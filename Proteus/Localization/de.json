@@ -2735,6 +2735,10 @@
     "message": "Dieser Mod liegt noch im alten Penumbra-Format vor, in das Proteus nicht schreibt. Aktiviere ihn einmal in Penumbra, damit er sich selbst aktualisiert, und komm dann zurück.",
     "description": ""
   },
+  "Parts.Retarget.Manual": {
+    "message": "Nur dieses Teil an eine gewählte Größe anpassen",
+    "description": ""
+  },
   "Parts.StacksWithAuthor.Tip": {
     "message": "Die Autorin bzw. der Autor des Mods hat bereits einen Schalter auf diesem Teil. Dein Schalter kommt obendrauf: Das Teil erscheint nur, wenn beide eingeschaltet sind.",
     "description": ""

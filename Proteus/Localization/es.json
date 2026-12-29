@@ -2735,6 +2735,10 @@
     "message": "Este mod todavía usa el formato antiguo de Penumbra, en el que Proteus no escribe. Actívalo una vez en Penumbra para que se actualice solo y vuelve después.",
     "description": ""
   },
+  "Parts.Retarget.Manual": {
+    "message": "Ajustar solo esta pieza a la talla que elijas",
+    "description": ""
+  },
   "Parts.StacksWithAuthor.Tip": {
     "message": "La autora o el autor del mod ya tiene un interruptor en esta pieza. El tuyo se suma al suyo: la pieza solo se muestra cuando ambos están activados.",
     "description": ""

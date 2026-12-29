@@ -65,8 +65,6 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
     /// <param name="Wearer">The character the garment is on, for baking a model of their race when it is drawn from
     /// another's (<see cref="RacialModelBake"/>). Null, or answering null, when there is no character to read.
     /// Framework thread.</param>
-    /// <param name="DrawBeforeSaved">Another section of the tool, drawn above what the mod has saved and the buttons to
-    /// open it in Penumbra or undo — the whole-mod "every size for other bodies". Null for none.</param>
     /// <param name="BeforeSave">Asked before a save writes anything: gets the brush out of the way — its waiting edit saved —
     /// or answers false, having said why, when the save must not run.</param>
     /// <param name="OpenModelAt">The way to open the mod's model published at a game path — the author's own model of a
@@ -77,7 +75,7 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
         Action FlushPending, Func<byte[], bool> PushPreview, Action EndPreview,
         Action<string, bool> SetStatus, Action<string?, Action<string>?> AfterModChange, IReadOnlyCollection<string> Held,
         Func<string, bool, (string Root, string Dir)?>? SaveMod = null, IReadOnlyCollection<string>? KeepShape = null,
-        Func<RacialModelBake.Wearer?>? Wearer = null, Action? DrawBeforeSaved = null,
+        Func<RacialModelBake.Wearer?>? Wearer = null,
         Func<string, Action?>? OpenModelAt = null, Func<bool>? BeforeSave = null)
     {
         /// <summary>
@@ -408,6 +406,14 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
         TakePendingPick(given);
         CrossSexEndOpen = RetargetInputs.CrossSexEndOf(given.GamePath, ChosenRace(given), Offered(given), catalog != null);
 
+        // Closed: what the mod has saved, and its undo, which finishes here too.
+        if (!DrawManualHeader(given))
+        {
+            ConsumeSave(given);
+            DrawSaved(given);
+            return;
+        }
+
         // A garment drawn from another race's model is refitted as a model of the wearer's own, made first. Until it
         // is, nothing below can be offered: every size list is filtered by the race it will have.
         var ctx = Effective(given, out bool baking);
@@ -581,6 +587,17 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
         ImGui.Separator();
         DrawActions(ctx);
         DrawSaved(ctx);
+    }
+
+    /// <summary>The header one size by hand is under, below "every size for other bodies" (see <see cref="BodySizeLayout"/>).</summary>
+    /// <returns>Whether the section is open.</returns>
+    private bool DrawManualHeader(in RetargetContext ctx)
+    {
+        bool hasSizeSet = !ctx.IsVanilla;
+        if (BodySizeLayout.ManualHeldOpen(planned != null, planTask != null && planOf == modelOpened)) ImGui.SetNextItemOpen(true);
+        return ImGui.CollapsingHeader(Strings.Parts.RetargetManual + BodySizeLayout.ManualId(hasSizeSet),
+                                      BodySizeLayout.ManualDefaultOpen(hasSizeSet) ? ImGuiTreeNodeFlags.DefaultOpen
+                                                                                   : ImGuiTreeNodeFlags.None);
     }
 
     // ── a garment drawn from another race's model ───────────────────────────
@@ -1991,7 +2008,6 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
     /// <summary>What this mod already has saved, and the ways to see it in Penumbra or take the last one back.</summary>
     private void DrawSaved(in RetargetContext ctx)
     {
-        ctx.DrawBeforeSaved?.Invoke();
         if (record is not { Options.Count: > 0 } saved) return;
         var ps = Strings.Parts;
 
@@ -2772,6 +2788,13 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
             }
         }
 
+        ConsumeSave(ctx);
+    }
+
+    /// <summary>Take up a finished save or undo. On its own, for an undo from the saved list with the section above it
+    /// closed.</summary>
+    private void ConsumeSave(in RetargetContext ctx)
+    {
         if (saveTask is { IsCompleted: true } st)
         {
             saveTask = null;

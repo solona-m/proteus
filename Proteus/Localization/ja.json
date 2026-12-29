@@ -2735,6 +2735,10 @@
     "message": "このModはPenumbraの古い形式のままで、Proteusは書き込みません。一度Penumbraで有効にして更新させてから、あらためてお試しください。",
     "description": ""
   },
+  "Parts.Retarget.Manual": {
+    "message": "この装備だけを選んだサイズに調整",
+    "description": ""
+  },
   "Parts.StacksWithAuthor.Tip": {
     "message": "このパーツには、Mod作者がすでにスイッチを設定しています。ここで追加するスイッチはその上に重なり、両方がオンのときだけパーツが表示されます。",
     "description": ""

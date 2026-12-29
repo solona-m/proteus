@@ -4051,6 +4051,21 @@ public sealed partial class PartsPanel
         // Its game path stands in for the file a mod's model would be keyed by; the panel only caches against it.
         string rel = vanillaOpen ? vanilla!.Value.GamePath : MeshVolumeService.Rel(models[modelIndex].File);
 
+        // The whole mod at once, first: the easier way, and the one most pieces need. The game's own gear has no mod to add
+        // sizes to.
+        if (root != null && dir != null)
+        {
+            // A waiting brush edit goes in before the run reads the models; the run may then make them again.
+            sizeSet.Draw(root, dir, () => applySizesTask == null && FlushPending(), changed =>
+            {
+                compositor.ExpectOwnModEdit(changed, "the Studio");
+                penumbra.ReloadModDirectory(changed);
+                compositor.RedrawForChangedModel("Studio parts");
+                refreshModelsPending = true;   // the new sizes are models of the mod: list them
+            });
+            ImGui.Spacing();
+        }
+
         retarget.Draw(new BodyRetargetPanel.RetargetContext(
             root, dir, rel, models[modelIndex].GamePath,
             modelLabels[modelIndex], parts, brushBase, redirects,
@@ -4083,21 +4098,7 @@ public sealed partial class PartsPanel
             OpenModelAt: vanillaOpen ? path => () => openGamePathPending = path : path =>
                 SiblingModelIndex(models, models[modelIndex], path) is var at and >= 0
                     ? () => openModelPending = at
-                    : null,
-            // The whole mod at once, below the one-garment tool and above what the mod has saved — so "Open in
-            // Penumbra" sits under it too. The game's own gear has no mod to add sizes to.
-            DrawBeforeSaved: root == null || dir == null ? null : () =>
-            {
-                ImGui.Separator();
-                // A waiting brush edit goes in before the run reads the models; the run may then make them again.
-                sizeSet.Draw(root, dir, () => applySizesTask == null && FlushPending(), changed =>
-                {
-                    compositor.ExpectOwnModEdit(changed, "the Studio");
-                    penumbra.ReloadModDirectory(changed);
-                    compositor.RedrawForChangedModel("Studio parts");
-                    refreshModelsPending = true;   // the new sizes are models of the mod: list them
-                });
-            }));
+                    : null));
     }
 
     /// <summary>The racial deformer, read once — the live brush reads its own the same way.</summary>

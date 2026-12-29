@@ -2735,6 +2735,10 @@
     "message": "이 모드는 아직 Penumbra의 옛 형식이라 Proteus가 기록하지 않습니다. Penumbra에서 한 번 활성화해 스스로 갱신되도록 한 뒤 다시 시도해 주세요.",
     "description": ""
   },
+  "Parts.Retarget.Manual": {
+    "message": "이 장비만 원하는 크기로 맞추기",
+    "description": ""
+  },
   "Parts.StacksWithAuthor.Tip": {
     "message": "이 부위에는 모드 제작자가 이미 스위치를 걸어 두었습니다. 여기서 추가하는 스위치는 그 위에 겹쳐지며, 둘 다 켜져 있을 때만 부위가 보입니다.",
     "description": ""
