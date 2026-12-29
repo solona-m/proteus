@@ -262,7 +262,7 @@ public class ArmedUndoWiringTests
         [
             "**Undo matcaps on this model**", "**Remove the last refit**", "**Undo — restore the original models**",
             "Each has its own **Undo**", "**Undo all** puts back every hairstyle", "puts the author's files back and leaves those pieces alone",
-            "takes Proteus's entries back out and leaves those pieces alone",
+            "takes Proteus's entries back out and leaves those pieces alone", "each with its own **Undo**",
         ];
         foreach (var n in named)
         {
@@ -271,7 +271,7 @@ public class ArmedUndoWiringTests
             Assert.Contains(EnglishMark, line);
         }
         int english = en.Sum(l => Count(l, EnglishMark));
-        Assert.Equal(9, english);
+        Assert.Equal(10, english);
 
         foreach (var (lang, mark) in Marks)
         {

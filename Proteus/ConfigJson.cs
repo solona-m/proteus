@@ -16,5 +16,9 @@ internal static class ConfigJson
         TypeNameHandling = TypeNameHandling.Objects,
     };
 
+    /// <summary>Part of that text read back, with no type handling, as Dalamud's own load does: the plugin is loaded beside
+    /// Dalamud, so a <c>$type</c> of ours looked up by name finds another copy of the type and is refused.</summary>
+    public static T? Read<T>(string json) => JsonConvert.DeserializeObject<T>(json);
+
     public static string Serialize(object config) => JsonConvert.SerializeObject(config, Formatting.Indented, Settings);
 }

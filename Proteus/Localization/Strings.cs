@@ -759,12 +759,29 @@ public sealed class AutoRefitStrings
       + "again. Sizes you made yourself in the Body size tool, and refits of anything you are not wearing, stay.\n\n"
       + "Hold Ctrl or Shift and click.");
 
+    /// <summary>Above the worn pieces, each with an undo of its own.</summary>
+    public readonly string UndoPieces = ProteusLoc.Localize("AutoRefit.UndoPieces", "Resized automatically, on you now:");
+
+    public readonly string UndoPiece = ProteusLoc.Localize("AutoRefit.UndoPiece", "Undo");
+
+    public readonly string UndoPieceTip = ProteusLoc.Localize("AutoRefit.UndoPiece.Tip",
+        "Puts this piece back as it was before the automatic refit, and leaves it that way when you put it on again. "
+      + "Everything else you're wearing keeps its size.\n\nHold Ctrl or Shift and click.");
+
+    /// <summary>{0} the other worn parts ("Legs, Feet") the same option sizes.</summary>
+    public readonly string UndoPieceWithFmt = ProteusLoc.Localize("AutoRefit.UndoPiece.With.Fmt",
+        "The same option also sizes: {0}. That goes back with it.");
+
     public readonly string UndoWorking = ProteusLoc.Localize("AutoRefit.UndoWorking", "Undoing the refit...");
 
     /// <summary>{0} sizes removed, {1} mods deleted.</summary>
     public readonly string UndoDoneFmt = ProteusLoc.Localize("AutoRefit.UndoDone.Fmt",
         "Undone: removed {0} refitted sizes and deleted {1} mods made for the game's own gear. These pieces won't be "
       + "refitted again unless you click \"Refit what I'm wearing now\".");
+
+    public readonly string UndoBack = ProteusLoc.Localize("AutoRefit.UndoBack",
+        "Undone: switched back to the size you had before. These pieces won't be refitted again unless you click "
+      + "\"Refit what I'm wearing now\".");
 
     /// <summary>{0} sizes removed, {1} sizes that could not be removed.</summary>
     public readonly string UndoPartialFmt = ProteusLoc.Localize("AutoRefit.UndoPartial.Fmt",
@@ -4145,6 +4162,9 @@ public sealed class PartsStrings
 
     /// <summary>Shown in a dropdown when its search box matches nothing.</summary>
     public readonly string NoMatches = ProteusLoc.Localize("Parts.NoMatches", "Nothing matches.");
+
+    /// <summary>The header of the Body size tool's section for one size picked by hand.</summary>
+    public readonly string RetargetManual = ProteusLoc.Localize("Parts.Retarget.Manual", "Refit only this piece to a size you pick");
 
     public readonly string RetargetNoModel = ProteusLoc.Localize("Parts.Retarget.NoModel", "Open a model above to refit it.");
 

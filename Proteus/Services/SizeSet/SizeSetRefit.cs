@@ -1130,7 +1130,7 @@ internal static partial class SizeSetRefit
                 string fromLabel = RefitCore.LabelFrom(across ? chosen.Entry.Name : null, [chosen.Pick.Option.Label]);
                 if (!group.Save(target.Dir, fromLabel,
                                 [new BodyRetargetWriter.Refit(option, plan.Model, toLabel, Materials: plan.Materials)], sourceOption,
-                                notes, sourceFilesWin: request.Remake && lead))
+                                notes, sourceFilesWin: request.Remake && lead, garmentRel: chosen.File))
                 {
                     Out(SizeStatus.Failed, Codes.SaveFailed, notes[^1]);
                     continue;
@@ -1285,14 +1285,17 @@ internal static partial class SizeSetRefit
         /// <param name="sourceFilesWin">Made again from another of the author's options: that option's files replace
         /// the ones carried from the old (see <see cref="BodyRetargetWriter.Save"/>).</param>
         /// <param name="manipulations">Metadata the sizes carry: the EQDP (and Est) entries a men's version needs.</param>
+        /// <param name="garmentRel">The author's file the size is cut from, recorded so the automatic refit can trace the
+        /// size back to it. None for a men's version of a women's piece: that file is not served where the size is.</param>
         internal bool Save(string targetDir, string from, List<BodyRetargetWriter.Refit> refits, string? sourceOption,
-                           List<string> notes, bool sourceFilesWin = false, IReadOnlyList<object>? manipulations = null)
+                           List<string> notes, bool sourceFilesWin = false, IReadOnlyList<object>? manipulations = null,
+                           string? garmentRel = null)
         {
             var outcome = BodyRetargetWriter.Save(root, Name, gamePath, targetDir, from, refits,
                                                   piece.Group != null ? sourceOption : null, manipulations,
                                                   fromGame: RefitCore.IsGameGear(root, piece.GamePath),
                                                   sourceFilesWin: sourceFilesWin, onFirstWrite: runLog.Touch,
-                                                  retireBrushTo: retireBrushTo);
+                                                  retireBrushTo: retireBrushTo, garmentRel: garmentRel);
             if (!outcome.Ok)
             {
                 notes.Add(string.Format(Strings.SizeSet.SaveFailedFmt, piece.Label, outcome.Message));

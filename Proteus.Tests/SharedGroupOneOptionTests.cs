@@ -115,7 +115,6 @@ public class SharedGroupOneOptionTests : IDisposable
 
     private static bool IsRefit(string rel) => rel.Replace('\\', '/').StartsWith(BodyRetargetWriter.Subfolder + "/");
 
-    private static readonly IReadOnlySet<string> NoneSwitched = new HashSet<string>();
 
     // ── the merged option ────────────────────────────────────────────────────
 
@@ -237,7 +236,7 @@ public class SharedGroupOneOptionTests : IDisposable
         string root = Gemma();
         Job(root, Dwn, Job(root, Top, "Neolithe"));
 
-        var result = AutoRefitUndo.Undo(root, Top, NoneSwitched)!;
+        var result = AutoRefitUndo.Undo(root, Top)!;
 
         Assert.Equal([Merged], result.Removed);
         Assert.Contains(Top, result.Paths);
@@ -246,7 +245,7 @@ public class SharedGroupOneOptionTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(root, BodyRetargetWriter.Subfolder)), "the refits were left behind");
         Assert.Equal(["Neolithe", "Libelly Shaper", "x"], Options(root).Select(o => o.Name));
         Assert.Null(BodyRetargetWriter.ReadRecord(root));
-        Assert.Null(AutoRefitUndo.Undo(root, Dwn, NoneSwitched));
+        Assert.Null(AutoRefitUndo.Undo(root, Dwn));
     }
 
     [Fact]
@@ -259,7 +258,7 @@ public class SharedGroupOneOptionTests : IDisposable
         Assert.True(BodyRetargetWriter.Save(root, "Chest Size", Top, "neo", "from", [new BodyRetargetWriter.Refit("Neolithe — S", [1], "s")],
                                             "S", auto: true).Ok);
 
-        var result = AutoRefitUndo.Undo(root, Top, NoneSwitched)!;
+        var result = AutoRefitUndo.Undo(root, Top)!;
 
         Assert.DoesNotContain(Glv, result.Paths);
         Assert.Equal([Top], AutoRefitUndo.ToDecline(result.Paths, result.Recorded, [Top, Glv]));
@@ -290,13 +289,13 @@ public class SharedGroupOneOptionTests : IDisposable
 
         // The chest refit it carries is recorded as its own, so undoing the chest takes it with the chest's rival.
         Assert.Contains(BodyRetargetWriter.ReadRecord(root)!.Options, e => e.Name == Merged && e.GamePath == Top);
-        var chest = AutoRefitUndo.Undo(root, Top, NoneSwitched)!;
+        var chest = AutoRefitUndo.Undo(root, Top)!;
         Assert.Equal(new[] { RivalTop, Merged }.Order(StringComparer.Ordinal), chest.Removed.Order(StringComparer.Ordinal));
         Assert.Equal(["Neolithe", "Libelly Shaper", "x", RivalDwn], Options(root).Select(o => o.Name));
         Assert.False(File.Exists(Path.Combine(root, rivalTopFile)), "a chest refit nothing publishes was left behind");
 
         // Undo, then "Refit what I'm wearing now": one Proteus option left.
-        AutoRefitUndo.Undo(root, Dwn, NoneSwitched);
+        AutoRefitUndo.Undo(root, Dwn);
         Assert.False(Directory.Exists(Path.Combine(root, BodyRetargetWriter.Subfolder)));
         Job(root, Dwn, Job(root, Top, "Neolithe"));
         Assert.Equal(["Neolithe", "Libelly Shaper", "x", Merged], Options(root).Select(o => o.Name));
@@ -316,7 +315,7 @@ public class SharedGroupOneOptionTests : IDisposable
         Assert.DoesNotContain(BodyRetargetWriter.ReadRecord(root)!.Options, e => e.Name == Merged && !e.Auto);
         Assert.True(Plan(root, Top, Merged).Paired, "the merged option reads as made by hand");
         // And the automatic undo of the chest leaves the size made by hand.
-        AutoRefitUndo.Undo(root, Top, NoneSwitched);
+        AutoRefitUndo.Undo(root, Top);
         Assert.Contains(Options(root), o => o.Name == "Mine");
     }
 
@@ -332,9 +331,9 @@ public class SharedGroupOneOptionTests : IDisposable
                                             "Auto top", auto: false).Ok);
 
         Assert.DoesNotContain(BodyRetargetWriter.ReadRecord(root)!.Options, e => e.Name == "By hand" && e.Auto);
-        Assert.Equal(["Auto top"], AutoRefitUndo.Undo(root, Top, NoneSwitched)!.Removed);
+        Assert.Equal(["Auto top"], AutoRefitUndo.Undo(root, Top)!.Removed);
         Assert.Contains(Options(root), o => o.Name == "By hand");
-        Assert.Null(AutoRefitUndo.Undo(root, Dwn, NoneSwitched));
+        Assert.Null(AutoRefitUndo.Undo(root, Dwn));
     }
 
     [Fact]
@@ -459,7 +458,7 @@ public class SharedGroupOneOptionTests : IDisposable
         Job(root, Top, "Neolithe");
 
         Assert.Equal(NeoDwn, Option(root, Merged).Files[Dwn]);
-        var result = AutoRefitUndo.Undo(root, Top, NoneSwitched)!;
+        var result = AutoRefitUndo.Undo(root, Top)!;
         Assert.Contains(Dwn, result.Paths);
         Assert.DoesNotContain(Dwn, result.Recorded);
     }
@@ -614,10 +613,10 @@ public class SharedGroupOneOptionTests : IDisposable
         string root = Gemma();
         Job(root, Top, "Neolithe");
 
-        var result = AutoRefitUndo.Undo(root, Top, NoneSwitched)!;
+        var result = AutoRefitUndo.Undo(root, Top)!;
 
         Assert.Contains(Dwn, AutoRefitUndo.ToDecline(result.Paths, result.Recorded, [Top, Dwn]));
-        Assert.Null(AutoRefitUndo.Undo(root, Dwn, NoneSwitched));
+        Assert.Null(AutoRefitUndo.Undo(root, Dwn));
     }
 
     [Fact]

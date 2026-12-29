@@ -84,6 +84,19 @@ internal sealed class FakeStudio(Action<string> fw) : IStudioHarness
         return new StudioOpenOutcome(null, model, "snapshot", show, EditVersion, View());
     }
 
+    /// <summary>What the pick does to the character: the item it equips, and anything else the test wants done.</summary>
+    public (string Slot, ulong Item)? WearEquips;
+    public Action? OnWear;
+    public List<string?> WearAnswers = [];
+
+    public object? Wear(Func<string, ulong, string?> equip)
+    {
+        fw(nameof(Wear));
+        OnWear?.Invoke();
+        if (WearEquips is { } w) WearAnswers.Add(equip(w.Slot, w.Item));
+        return new { showing = true, did = new[] { "option" }, message = "" };
+    }
+
     public StudioSetOutcome Set(StudioSetRequest request, StudioSession session)
     {
         fw(nameof(Set));

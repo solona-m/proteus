@@ -111,6 +111,10 @@
     "message": "Only gear put on from now on is refitted by itself. This does the pieces already on your character.",
     "description": "Tooltip on the button that refits the gear already worn."
   },
+  "AutoRefit.UndoBack": {
+    "message": "Undone: switched back to the size you had before. These pieces won't be refitted again unless you click \"Refit what I'm wearing now\".",
+    "description": "Shown after the undo when no refitted size was removed, only an option the mod already had switched back. The quoted text is the button AutoRefit.RunNow - quote it exactly as that key reads in your language."
+  },
   "AutoRefit.UndoDone.Fmt": {
     "message": "Undone: removed {0} refitted sizes and deleted {1} mods made for the game's own gear. These pieces won't be refitted again unless you click \"Refit what I'm wearing now\".",
     "description": "Shown after the undo. {0} is how many refitted sizes were removed, {1} how many mods made for unmodded gear were deleted. The quoted text is the button AutoRefit.RunNow - quote it exactly as that key reads in your language."
@@ -126,6 +130,22 @@
   "AutoRefit.UndoPartial.Fmt": {
     "message": "Removed {0} refitted sizes, but {1} could not be removed. The log says which and why.",
     "description": "Shown after the undo when some sizes could not be removed. {0} is how many were removed, {1} how many could not be."
+  },
+  "AutoRefit.UndoPiece": {
+    "message": "Undo",
+    "description": "Small button beside one worn piece: undoes the automatic refit of that piece only."
+  },
+  "AutoRefit.UndoPiece.Tip": {
+    "message": "Puts this piece back as it was before the automatic refit, and leaves it that way when you put it on again. Everything else you're wearing keeps its size.\n\nHold Ctrl or Shift and click.",
+    "description": "Tooltip of AutoRefit.UndoPiece."
+  },
+  "AutoRefit.UndoPiece.With.Fmt": {
+    "message": "The same option also sizes: {0}. That goes back with it.",
+    "description": ""
+  },
+  "AutoRefit.UndoPieces": {
+    "message": "Resized automatically, on you now:",
+    "description": "Label above the list of worn pieces the automatic refit resized, each with its own Undo."
   },
   "AutoRefit.UndoWorking": {
     "message": "Undoing the refit...",
@@ -486,6 +506,14 @@
   "Chat.AutoRefit.BodyMissing.Fmt": {
     "message": "[Proteus] The body chosen for automatic refits in this collection, \"{0}\", isn't installed, so nothing is being refitted. Choose another under /proteus > Settings.",
     "description": "Chat line when the body chosen for the collection is no longer installed. {0} is the body mod's folder name. \"/proteus\" is a command and \"Settings\" matches Tab.Settings. Do NOT translate \"Proteus\" or \"/proteus\"."
+  },
+  "Chat.AutoRefit.LeftEdited.Fmt": {
+    "message": "[Proteus] {0} was left as it is: the size it's on was edited after it was made. Undo those edits first, then use \"Refit what I'm wearing now\" again.",
+    "description": "Chat line: a worn piece is on a size that was reshaped by hand, so it is not refitted. {0} is the piece of gear. The quoted button matches AutoRefit.RunNow."
+  },
+  "Chat.AutoRefit.LeftUntraced.Fmt": {
+    "message": "[Proteus] {0} was left as it is: Proteus can't tell which of the mod's files the size it's on was made from. Pick the author's own size in Penumbra, then use \"Refit what I'm wearing now\" again.",
+    "description": "Chat line: a worn piece is on a size whose original file is not known, so it is not refitted. {0} is the piece of gear. The quoted button matches AutoRefit.RunNow."
   },
   "Chat.AutoRefit.PartBodyMissing.Fmt": {
     "message": "[Proteus] The {0} body chosen for automatic refits in this collection, \"{1}\", isn't installed, so {2} wasn't refitted onto it. Choose another under /proteus > Settings.",
@@ -2711,6 +2739,10 @@
     "message": "This mod is still in Penumbra's old layout, which Proteus will not write to. Enable it in Penumbra once so it updates itself, then come back.",
     "description": "Shown when the chosen mod is still in Penumbra's pre-v4 folder layout, which Proteus reads but will not write to."
   },
+  "Parts.Retarget.Manual": {
+    "message": "Refit only this piece to a size you pick",
+    "description": "Header of the collapsible section of the Studio's Body size tool that refits only the open model, below the section that makes every size."
+  },
   "Parts.StacksWithAuthor.Tip": {
     "message": "The mod's author already has a switch on this part. A switch of yours stacks on top: the part shows only when both are on.",
     "description": "Tooltip on a part the mod's author already switches. A switch added here stacks with theirs — the game draws a piece only when all of its attributes are on."
@@ -3006,6 +3038,70 @@
   "Parts.Brush.WindRate.Tip": {
     "message": "How quickly the painted wind reaches the amount while you paint.",
     "description": "Tooltip for the rate slider."
+  },
+  "Parts.Wear.CarrierSlot": {
+    "message": "This size is on, but an overlay is using that gear slot, so nothing was put on.",
+    "description": "Studio status line: the size is switched on, but the slot holds the invisible item an overlay is drawn on, which is not replaced."
+  },
+  "Parts.Wear.Equipped.Fmt": {
+    "message": "Put on {0} to show it.",
+    "description": "Studio status line after picking a model in the list: an item was equipped so the model shows. {0} is the item's name."
+  },
+  "Parts.Wear.Held.Fmt": {
+    "message": "{0} is holding this mod's settings, so this size wasn't switched on.",
+    "description": "Studio status line: the picked model was not switched on because a plugin placed temporary settings on the mod. {0} is that plugin's name."
+  },
+  "Parts.Wear.ItemsLoading": {
+    "message": "Still reading the game's items; pick it again in a moment to put it on.",
+    "description": "Studio status line: the list of the game's items is still being read, so nothing was equipped yet."
+  },
+  "Parts.Wear.ModOn": {
+    "message": "This mod was off in Penumbra; it's on now.",
+    "description": "Studio status line: picking a model switched its mod on in Penumbra."
+  },
+  "Parts.Wear.NoItem": {
+    "message": "This size is on, but no item your character can wear uses this model.",
+    "description": "Studio status line: the picked size is switched on, but there is no item with this model that the character's race and sex can wear."
+  },
+  "Parts.Wear.NoPenumbra": {
+    "message": "Penumbra isn't available, so this size wasn't switched on.",
+    "description": "Studio status line: Penumbra did not answer."
+  },
+  "Parts.Wear.NotEquipped.Fmt": {
+    "message": "This size is on, but Glamourer couldn't put on {0}.",
+    "description": "Studio status line: the size is switched on but the item could not be equipped. {0} is the item's name. Do NOT translate \"Glamourer\"."
+  },
+  "Parts.Wear.NotWorn": {
+    "message": "This is on, but your character doesn't use this hairstyle, face, tail or ears, so nothing looks different.",
+    "description": "Studio status line: a picked hairstyle, face, tail or ear model is switched on, but the character uses another one."
+  },
+  "Parts.Wear.OtherMod.Fmt": {
+    "message": "\"{0}\" also changes this piece and has a higher priority in Penumbra, so this size isn't showing.",
+    "description": "Studio status line: another mod replaces the same model and wins. {0} is that mod's folder name."
+  },
+  "Parts.Wear.OtherOption": {
+    "message": "Another option of this mod changes the same piece, so this size isn't showing.",
+    "description": "Studio status line: another option of the same mod replaces the same model and wins."
+  },
+  "Parts.Wear.OtherRace": {
+    "message": "Your character draws another race's model of this piece, so this one can't show and nothing was changed.",
+    "description": "Studio status line: the picked model is made for a race whose model the character does not draw for this piece; nothing was switched on."
+  },
+  "Parts.Wear.OwnOutput": {
+    "message": "This size is on, but Proteus is drawing its own version of this piece for your overlays or settings.",
+    "description": "Studio status line: the picked size is switched on, but Proteus's own generated model of the same piece is what the game draws."
+  },
+  "Parts.Wear.RaceModel": {
+    "message": "The same option has the model your character's race uses, so that one is used instead of this one.",
+    "description": "Studio status line: the picked model is another race's; the model of the character's own race from the same option is used instead."
+  },
+  "Parts.Wear.Refused": {
+    "message": "Penumbra didn't accept the change, so this size wasn't switched on.",
+    "description": "Studio status line: Penumbra refused to change the mod's setting."
+  },
+  "Parts.Wear.Unclear.Fmt": {
+    "message": "\"{0}\" can't be switched on from here; pick it in Penumbra.",
+    "description": "Studio status line: the option the picked model belongs to can't be switched by Proteus. {0} is \"group / option\"."
   },
   "Parts.Wind.AddsChannel": {
     "message": "This model has no wind channel yet. One is added when the first stroke saves.",

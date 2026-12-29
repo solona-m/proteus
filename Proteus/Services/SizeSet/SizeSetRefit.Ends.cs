@@ -475,7 +475,7 @@ internal static partial class SizeSetRefit
                     log.Information("[Proteus] size set: {0}: skin drawn like {1}", piece.Label, option);
                     ct.ThrowIfCancellationRequested();
                     if (group.Save(target.Dir, fromLabel, [new BodyRetargetWriter.Refit(option, model, KeepEnds.SkinOnlyLabel)],
-                                   sourceOption, notes))
+                                   sourceOption, notes, garmentRel: SourceFileOf(piece, redirects, group.Name, sourceOption)))
                         Out(SizeStatus.Made, null, null, fromLabel, Measures.SkinOnlyEnd, sourceOption);
                     else
                         Out(SizeStatus.Failed, Codes.SaveFailed, notes[^1]);
@@ -590,7 +590,7 @@ internal static partial class SizeSetRefit
                                [new BodyRetargetWriter.Refit(option, plan.Model, to!.Label,
                                                              outfit != null ? OutfitPartners.LayersOf(root, partner!) : null,
                                                              plan.Materials)],
-                               sourceOption, notes))
+                               sourceOption, notes, garmentRel: SourceFileOf(piece, redirects, group.Name, sourceOption)))
                 {
                     Out(SizeStatus.Made, null, null, fromLabel, Measures.Of(plan, folded), sourceOption);
                     if (from.MadeOn is { } placed)

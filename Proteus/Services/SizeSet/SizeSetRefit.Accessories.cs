@@ -423,7 +423,7 @@ internal static partial class SizeSetRefit
                 ct.ThrowIfCancellationRequested();
                 if (group.Save(target.Dir, fromLabel,
                                [new BodyRetargetWriter.Refit(option, plan.Model, to.Label, null, plan.Materials)],
-                               sourceOption, notes))
+                               sourceOption, notes, garmentRel: SourceFileOf(piece, redirects, group.Name, sourceOption)))
                 {
                     Out(SizeStatus.Made, null, null, fromLabel, Measures.Of(plan, folded), sourceOption);
                     if (placedJacket is { } placed)

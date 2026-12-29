@@ -82,6 +82,8 @@ Edita los modelos de **cualquier** mod que tengas instalado, no solo los de Prot
 
 Elige un mod y luego uno de sus modelos. La pestaña se abre en la pieza de torso que llevas puesta (o en las piernas si no hay ninguna), y los mods y modelos que llevas puestos aparecen primero, en verde. Hacer clic en una prenda de tu personaje abre su mod y su modelo, sea vanilla o con mods. Todas las listas de la pestaña se pueden buscar: escribe parte de un nombre para acotarla. Cuando un objeto trae un modelo distinto para cada raza, cada uno lleva el nombre de su raza para que puedas distinguirlos.
 
+Elegir un modelo de la lista se lo pone a tu personaje: Proteus activa su opción en Penumbra (y el mod, si estaba desactivado) y, si no llevas la pieza, equipa un objeto que lo usa. Si algo impide que se vea, como otro mod con más prioridad, el Estudio lo dice. Elegir solo un mod no cambia nada de lo que llevas.
+
 Las herramientas están a la izquierda y los ajustes de la herramienta elegida a su lado, con las piezas del modelo tras un botón en la parte superior de los ajustes: al pulsarlo, la lista de piezas se abre como una columna a su lado y empuja el modelo a la derecha para que siga a la vista. Marca **Mostrar modelo** para tener una tercera columna con el modelo a la derecha.
 
 El **equipo vanilla** que llevas puesto también aparece, marcado como *(vanilla)*. Se abre tal cual con cualquier herramienta, y no se guarda nada hasta que lo cambias: tu primer cambio lo copia a un mod propio con el nombre del objeto, *<Objeto> — Proteus edit*, y los cambios posteriores también van ahí. Si borras ese mod en Penumbra, no vuelve; abrir la pieza de nuevo no lo recrea. Con **Talla del cuerpo** elegida, guardar un reajuste crea en su lugar un mod propio, ver [Talla de cuerpo](#talla-de-cuerpo).
@@ -150,7 +152,9 @@ Un matcap es la imagen de una esfera iluminada; las partes toman su color de ell
 
 **Los dos mods de cuerpo tienen que estar instalados en Penumbra**: aquel para el que se hizo la prenda y aquel sobre el que la reajustas. No hace falta que estén activados. Proteus mide cuánto hay que desplazar cada punto de la prenda comparando los archivos de modelo de ambos cuerpos, así que los necesita los dos en disco. La talla para la que se hizo la prenda también tiene que ser una de las opciones de ese mod.
 
-1. Abre el modelo de la prenda en el Estudio y elige **Talla del cuerpo**. La primera vez aparecen unos consejos; vuelven cuando cambian.
+**Todas las tallas para otros cuerpos** aparece primero y trabaja sobre el mod entero de una vez; consulta [más abajo](#todas-las-tallas-para-otros-cuerpos). Para ajustar una sola pieza, abre debajo **Ajustar solo esta pieza a la talla que elijas**:
+
+1. Abre el modelo de la prenda en el Estudio, elige **Talla del cuerpo** y abre esa sección. La primera vez aparecen unos consejos; vuelven cuando cambian.
 2. En **Hecho para**, elige el mod de cuerpo para el que se hizo la prenda y luego su talla. Proteus adivina la talla por ti y dice cuán seguro está.
 3. En **Ajustar a**, elige el mod de cuerpo y una o más tallas. Empiezan en el cuerpo que llevas puesto. Marca varias tallas para hacerlas todas de una vez.
 4. Pulsa **Ajustar y previsualizar** para ver el resultado sobre tu personaje. Cuando esté bien, pulsa **Guardar como opción nueva** (o **Guardar *N* tallas como opciones nuevas**). No se conserva nada hasta que guardas.
@@ -184,7 +188,7 @@ Conviene saber:
 
 ##### Todas las tallas para otros cuerpos
 
-Debajo de la herramienta para una sola prenda, **Todas las tallas para otros cuerpos** trabaja sobre un mod entero de una vez. Marca los mods de cuerpo que quieras, pulsa **Añadir las tallas**, y cada talla de esos cuerpos se reajusta desde la talla del autor más cercana a ella (las demás piezas del conjunto en esa opción, desde la misma talla) y se guarda junto a las tallas propias del autor como «Rue S», «YAB Buff L», etc.
+En la parte superior de **Talla del cuerpo**, **Todas las tallas para otros cuerpos** trabaja sobre un mod entero de una vez. Marca los mods de cuerpo que quieras, pulsa **Añadir las tallas**, y cada talla de esos cuerpos se reajusta desde la talla del autor más cercana a ella (las demás piezas del conjunto en esa opción, desde la misma talla) y se guarda junto a las tallas propias del autor como «Rue S», «YAB Buff L», etc.
 
 - **Usar la versión YAS de un cuerpo cuando la tenga** da a Rue, YAB y Tre sus tallas de Yet Another Skeleton. Una pieza que ya tiene pesos de YAS recibe siempre tallas YAS. El ajuste de talla del Studio sigue la misma casilla: una talla elegida de un mod de cuerpo que trae su versión YAS (las tallas Yiggle de LavaBod+) se ajusta a esa versión, y cada ajuste pone la tela en los mismos huesos del busto que la piel de debajo.
 - **Hecho para** es para un mod que Proteus no puede identificar por sí mismo, como uno hecho para una versión antigua de un cuerpo (por ejemplo, Bibo+ antes de Dawntrail): elige el cuerpo para el que se hizo, y las tallas que Proteus no pudo ubicar se leen en ese cuerpo. Las tallas que Proteus identifica por sí mismo se leen igual, diga lo que diga. Déjalo en **Detectarlo** salvo que la lista de lo omitido diga que no se pudo saber para qué cuerpo se hizo una pieza. Una pieza de pecho o de piernas sin suficiente piel para distinguir sus tallas, como un pantalón holgado, se toma como la talla de ese cuerpo que indican los nombres de sus opciones (Small como S, etc.), y **Revisar en el juego** lo dice.
@@ -380,9 +384,10 @@ Conviene saber:
 - **Ajustar también el equipo original del juego** reajusta además las piezas vanilla. No tienen un mod en el que guardarse, así que cada una recibe un mod nuevo propio, con el nombre del objeto y del cuerpo, dentro de **Ampliaciones de Proteus**.
 - **Añadir los piercings de mi cuerpo al equipo ajustado** desactivado por defecto, añade los piercings de tu mod de cuerpo al equipo ajustado. Las uñas siempre se incluyen. El equipo ya ajustado conserva lo que tenía: deshaz y vuelve a ajustar lo que llevas puesto para cambiarlo.
 - **Conservar el vello púbico de mi cuerpo en el equipo reajustado** desactivado por defecto, trae el vello púbico de tu mod de cuerpo al equipo reajustado, donde el equipo muestra esa piel y ninguna tela la cubre. El equipo ya reajustado conserva aquello con lo que se hizo.
-- **Tus elecciones en Penumbra mandan.** Si eliges tú mismo la opción **Original** de un mod u otra talla, Proteus lo deja en paz. Si un mod ya trae tu talla, se activa esa opción en lugar de crear una nueva.
+- **Tus elecciones en Penumbra mandan.** Si eliges tú mismo la opción **Original** de un mod u otra talla, Proteus lo deja en paz. Si un mod ya tiene tu talla, sea del autor o creada en el Estudio, se activa esa opción en lugar de crear una nueva.
 - Si Proteus no sabe para qué cuerpo se hizo una pieza, o la pieza no tiene piel de cuerpo que leer, la deja como está y lo dice en el chat. Aún puedes reajustarla a mano en el Estudio.
 - **Deshacer el ajuste de lo que llevo puesto** (mantén Ctrl o Mayús y haz clic) quita las tallas que el ajuste automático creó para el equipo que llevas, borra los mods que creó para el equipo vanilla y devuelve las opciones que tenías antes. Esas piezas no se volverán a reajustar salvo que pulses **Ajustar lo que llevo puesto**. Las tallas que hiciste tú en el Estudio se quedan.
+- **Ajustado automáticamente, lo que llevas ahora** muestra las piezas ajustadas que llevas, cada una con su propio **Deshacer** (mantén Ctrl o Mayús y haz clic), para que una vuelva atrás y las demás conserven su talla. Las piezas cuya talla da la misma opción vuelven juntas, y la descripción las nombra.
 - **Olvidar el cuerpo de esta colección** lo desactiva para esa colección.
 
 ##### Sombreadores del equipo

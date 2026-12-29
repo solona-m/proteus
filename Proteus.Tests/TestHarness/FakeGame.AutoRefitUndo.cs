@@ -16,12 +16,16 @@ internal sealed partial class FakeGame
     /// <summary>The mod roots the undo was run for.</summary>
     public List<string> UndoAsked { get; } = [];
 
+    /// <summary>The slot each undo was asked for; null for the whole mod.</summary>
+    public List<string?> UndoSlots { get; } = [];
+
     public bool IsMadeByProteus(string modRoot) => ProteusMade.Contains(Path.GetFileName(modRoot));
 
     /// <summary>By default takes the one auto refit entry out of the record, as auto refit's Undo does.</summary>
-    public bool RunAutoRefitUndoFor(string modRoot)
+    public bool RunAutoRefitUndoFor(string modRoot, string? slot)
     {
         lock (UndoAsked) UndoAsked.Add(Path.GetFileName(modRoot));
+        lock (UndoSlots) UndoSlots.Add(slot);
         if (!UndoCanStart) return false;
         string record = Path.Combine(modRoot, "Proteus", "bodyretarget.json");
         if (File.Exists(record))

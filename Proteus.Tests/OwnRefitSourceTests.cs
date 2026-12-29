@@ -206,15 +206,19 @@ public class OwnRefitSourceTests : IDisposable
     }
 
     [Theory]
-    [Trait("Plan", "AC-gh122-forced-own-refit-7")]
-    [Trait("Plan", "EDGE-gh122-forced-own-refit-13")]
+    [Trait("Plan", "AC-body-size-ease-11")]
     [InlineData(null)]
     [InlineData("Rue")]
-    public void NotAuto_IsMadeByHand(string? sourceDir)
+    public void A_size_made_by_hand_is_traced_as_an_automatic_one_is(string? sourceDir)
     {
         AuthorSizes();
+        before.Clear();
         Record("Size", inAuthorGroup: true, auto: false, sourceDir: sourceDir);
-        Assert.Equal(Why.MadeByHand, Resolve().Why);
+        Assert.Equal(Why.NoBefore, Resolve().Why);   // the author's file is not recorded, nor what was ticked before
+        Before("Size", "M");
+        var (src, why, _) = Resolve();
+        Assert.Equal(Why.Found, why);
+        Assert.Equal("M", src!.AuthorOption);
     }
 
     [Fact]

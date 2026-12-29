@@ -323,6 +323,27 @@ internal static partial class RefitCore
     internal static string OptionName(string bodyName, IEnumerable<string> targetLabels)
         => $"{bodyName} — {string.Join(" + ", targetLabels)}";
 
+    /// <summary>Whether a size made by hand, or by the size set, of the piece at <paramref name="gamePath"/> is saved as
+    /// <paramref name="option"/> of <paramref name="group"/>.</summary>
+    internal static bool HeldByHand(BodyRetargetWriter.Record record, string group, string option, string gamePath)
+        => record.Options.Any(e => !e.Auto && string.Equals(e.Name, option, StringComparison.OrdinalIgnoreCase)
+                                   && string.Equals(e.GamePath, gamePath, StringComparison.OrdinalIgnoreCase)
+                                   && string.Equals(record.GroupOf(e), group, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// The name an automatic refit of the piece at <paramref name="gamePath"/> is saved under: <paramref name="option"/>,
+    /// or "… (2)", "… (3)" where a size of this piece made by hand has that name — which is never saved over: marked
+    /// automatic, the automatic undo would delete it. By the piece, not the option: in a group sizing an outfit together,
+    /// a name of its own would switch the other pieces' size off.
+    /// </summary>
+    internal static string AutomaticName(BodyRetargetWriter.Record? record, string group, string option, string gamePath)
+    {
+        if (record == null) return option;
+        string name = option;
+        for (int n = 2; HeldByHand(record, group, name, gamePath); n++) name = $"{option} ({n})";
+        return name;
+    }
+
     /// <summary>
     /// The option's name for a refit whose parts may go onto different bodies: with one body, exactly
     /// <see cref="OptionName(string, IEnumerable{string})"/>; with several, each run of parts on one body named by it —
@@ -398,7 +419,7 @@ internal static partial class RefitCore
     /// so switching one on does not switch the other off; otherwise <paramref name="proposed"/>.
     /// <para/>
     /// Joined only where every entry of the option is the automatic refit's (undoing it removes them all — never a size
-    /// made by hand), none is for this game path, the two share a part, and every part the option records went onto the
+    /// made by hand), none is for this game path (but in a numbered one, its own from before), the two share a part, and every part the option records went onto the
     /// size chosen for it now. A top saved onto "XS + legs S" is not joined once legs M is chosen.
     /// </summary>
     /// <param name="chosen">The target body's file chosen now, per slot; a slot with none is left out.</param>
@@ -419,15 +440,18 @@ internal static partial class RefitCore
         if (record == null) return proposed;
         var inGroup = record.Options.Where(e => string.Equals(record.GroupOf(e), group, StringComparison.OrdinalIgnoreCase))
                                     .ToList();
-        // The same refit saved before keeps its own name: Existing decides whether it is put back or made again.
-        if (inGroup.Any(e => string.Equals(e.Name, proposed, StringComparison.OrdinalIgnoreCase))) return proposed;
+        // The same refit saved before keeps its own name: Existing decides whether it is put back or made again. Not where a
+        // size made by hand has the name: the refits beside it are numbered (see AutomaticName), and it goes in with them.
+        var named = inGroup.Where(e => string.Equals(e.Name, proposed, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (named.Count > 0 && named.All(e => e.Auto)) return proposed;
 
         foreach (var option in inGroup.GroupBy(e => e.Name, StringComparer.OrdinalIgnoreCase))
         {
             var entries = option.ToList();
+            bool numbered = named.Count > 0 && option.Key.StartsWith(proposed + " (", StringComparison.OrdinalIgnoreCase);
             if (entries.Any(e => !e.Auto || e.Targets == null
                                  || !chosen.Values.Any(c => string.Equals(c.Dir, e.BodyMod, StringComparison.OrdinalIgnoreCase))
-                                 || string.Equals(e.GamePath, gamePath, StringComparison.OrdinalIgnoreCase)))
+                                 || (!numbered && string.Equals(e.GamePath, gamePath, StringComparison.OrdinalIgnoreCase))))
                 continue;
             // The chest beneath a legs refit, and the hands a glove rode on, are no parts of its own: never joined on.
             var recorded = entries.SelectMany(e => e.Targets!.Where(t => IsOwnPart(t.Key)).Select(t => (Entry: e, t.Key, t.Value)))

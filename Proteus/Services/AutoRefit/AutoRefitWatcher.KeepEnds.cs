@@ -57,13 +57,27 @@ public sealed partial class AutoRefitWatcher
             return;
         }
 
+        var limbTo = j.TargetFor(reading.Limb);
+        (Func<byte[], ModelParts, ModelParts?>, string) limbView = ((b, m) => KeepEnds.Read(slot, m, b)?.LimbView, reading.CacheSlot);
+        if (limbTo != null && WornSizeIsRight(r, j.OwnRecord, reading.Limb, lead, limbTo, j.Targets, j.TargetFor, item)) return;
         // ── the author's own size, compared by the legs (see KeepEnds.ComparesAuthorSizes) ──
         if (KeepEnds.ComparesAuthorSizes(slot) && j.TargetFor(reading.Limb) is { } limbTarget
             && await SwitchToAuthorSize(r, g, item, j.Redirects, j.OwnRecord, j.Route, lead, limbTarget,
                                         reading.Limb, j.Race, j.State.Version,
-                                        ((b, m) => KeepEnds.Read(slot, m, b)?.LimbView, reading.CacheSlot), ct, j.Pair,
+                                        limbView, ct, j.Pair,
                                         j.Targets))
             return;
+
+        // ── a size of its own it cannot be remade from: another of its group, or left ──
+        Task<bool> UseExisting(IReadOnlyList<(string Slot, BodyOption To, BodyModIndex.Entry Body)>? others, AutoRefitDecisions.Pick? madeOn)
+            => limbTo == null ? Task.FromResult(false)
+             : SwitchToExisting(r, g, item, j.Redirects, j.OwnRecord, j.State, lead, limbTo, reading.Limb, j.Race, j.SavePath,
+                                j.Targets, j.TargetFor, others, madeOn, ct, view: limbView);
+        if (r.Untraced != null)
+        {
+            if (!await UseExisting(null, null)) LeftUntraced(r, item);
+            return;
+        }
 
         // ── what it was made on, read from what it reaches ──
         BodySizeCatalog? CatalogOf(string dir) => dir == VanillaBodyCatalog.Key ? j.VanillaCat : j.State.Find(dir)?.Catalog;
@@ -76,6 +90,10 @@ public sealed partial class AutoRefitWatcher
         // ── what to do with it, decided before anything is worked out ──
         // The arms or legs judged on their own body; the hands or feet ride on theirs (see AutoRefitTargets.TargetFor).
         var decision = KeepEnds.Decide(found, reading, j.Bones, j.Race, lead.Dir, CatalogOf, j.TargetFor);
+        // A size the mod already has, before it is left for want of a reading, and before it is refitted; a redraw of its
+        // skin alone goes by its hands or feet, which no such size records.
+        if (decision is KeepEnds.LeftAsIs && await UseExisting(null, null)) return;
+        if (decision is KeepEnds.Refit known && await UseExisting([], known.Source)) return;
         switch (decision)
         {
             case KeepEnds.LeftAsIs { Why: KeepEnds.Route.NoSkin }:
@@ -173,7 +191,15 @@ public sealed partial class AutoRefitWatcher
             : KeepEnds.SkinOnlyOption(savedFor.Name);
         // Shipped in an option that sizes the chest and the legs together: into the one option their refits share, a
         // redraw of its skin alone too — an option of its own would switch them off.
-        if (j.Pair is { Plan: { Paired: true, Option: { } shared } })
+        // Before that, into the size the mod already had, switched on for the chest or legs.
+        bool intoExisting = false;
+        if (root != null && RefitCore.IsSharedSingleGroup(j.Redirects, j.OwnRecord, group, RefitCore.SingleGroups(root))
+            && SwitchedOnToJoin(r, g, root, group, j.SavePath, j.OwnRecord, j.Targets, j.TargetFor) is { } on)
+        {
+            option = on;
+            intoExisting = true;
+        }
+        else if (j.Pair is { Plan: { Paired: true, Option: { } shared } })
             option = shared;
         // Sized together with the chest or legs in one of the author's single-choice groups: into the option that piece's
         // refit went into, so switching one on does not switch the other off.
@@ -187,7 +213,7 @@ public sealed partial class AutoRefitWatcher
             : null;
         var layers = partner != null ? OutfitPartners.LayersOf(r.ModRoot!, partner) : null;
         if (await LetBeOrPutBack(r, g, root, group, option, j.SavePath, cutFrom, item, savedFor.Name, ct,
-                                 source, layers, end: end))
+                                 source, layers, end: end, intoExisting: intoExisting))
             return;
 
         // ── the refit ──
@@ -205,9 +231,11 @@ public sealed partial class AutoRefitWatcher
                               GameGear(r, j.Redirects, j.OwnRecord),
                               new BodyRetargetWriter.Provenance(source.Dir, source.Option.Rel, targets,
                                                                 AutoRefitTargets.BodiesOf(targetsOn, savedFor.Dir),
-                                                                GarmentRel: r.ModRoot != null ? r.Worn.Rel : null))
+                                                                GarmentRel: r.ModRoot != null ? r.Worn.Rel : null),
+                              intoExisting)
             is not { } saved)
             return;
+        option = saved.Option;
         log.Information("[Proteus] auto refit: {0} {1} onto {2} in {3:F1}s", item, slot, option,
                         j.Clock.Elapsed.TotalSeconds);
         string done = output.Done(SavedIn(g, saved.Root, savedFor));

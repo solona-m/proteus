@@ -408,7 +408,8 @@ internal interface IHarnessGame
     /// Auto refit's Undo for the pieces worn from one mod (see <c>AutoRefitWatcher.RunUndoFor</c>, #122): false when it
     /// could not start (busy, undoing, or a mod Proteus made). Framework thread.
     /// </summary>
-    bool RunAutoRefitUndoFor(string modRoot) => false;
+    /// <param name="slot">Only the piece worn in this slot; null for every piece of the mod.</param>
+    bool RunAutoRefitUndoFor(string modRoot, string? slot) => false;
 
     /// <summary>Whether a mod is one Proteus made for the game's own gear (<c>RefitModService.IsMadeByProteus</c>):
     /// auto refit's Undo deletes such a mod once empty, so the harness's undo route refuses it. Any thread.</summary>

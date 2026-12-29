@@ -47,4 +47,20 @@ public class ConfigJsonTests
         Assert.NotNull(typed);
         Assert.Equal(json, ConfigJson.Serialize(typed!));
     }
+
+    [Fact]
+    [Trait("Plan", "AC-body-size-ease-5")]
+    public void An_auto_refit_preference_reads_back_whole_with_no_type_looked_up()
+    {
+        var pref = new AutoRefitPreference { CollectionName = "Me" };
+        pref.SwitchedOn.Add("Outfit|Size");
+        pref.Before["Outfit|Size"] = ["Small"];
+        string json = ConfigJson.Serialize(pref);
+        Assert.Equal(json, ConfigJson.Serialize(ConfigJson.Read<AutoRefitPreference>(json)!));
+        // A type this process can't find by name, as the game's other copy of the plugin is.
+        string elsewhere = json.Replace("Proteus.AutoRefitPreference, Proteus", "Proteus.AutoRefitPreference, Elsewhere");
+        Assert.Equal(json, ConfigJson.Serialize(ConfigJson.Read<AutoRefitPreference>(elsewhere)!));
+        Assert.Contains("ConfigJson.Read<AutoRefitPreference>(json)",
+                        SourceText.Method("Proteus/TestHarness/GameHarnessAdapter.cs", "public bool RestoreAutoRefitPreference("));
+    }
 }
