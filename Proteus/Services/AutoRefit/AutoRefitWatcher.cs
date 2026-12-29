@@ -483,10 +483,21 @@ public sealed partial class AutoRefitWatcher : IDisposable
                 // The groups that go back, per mod, and the worn pieces going with them, read before the undo edits the
                 // manifest: the piece's refits', and the ones switched to a size the mod already had.
                 var plans = new List<(string Dir, AutoRefitUndo.GroupPlan Plan)>();
+                // A mod whose groups can't be read now is left alone: its size would go and nothing be put back for it.
+                var unread = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var mod in worn.Values.Where(w => w.ModDir != null).GroupBy(w => w.ModDir!, StringComparer.OrdinalIgnoreCase))
-                    foreach (var plan in AutoRefitUndo.PlansFor(Path.Combine(modsRoot, mod.Key), mod.Select(w => w.GamePath).ToList(),
-                                                                was.Pref, g => TicksIn(was.Effective, mod.Key, g)))
-                        plans.Add((mod.Key, plan));
+                {
+                    var unreadGroups = new List<string>();
+                    var modPlans = AutoRefitUndo.PlansFor(Path.Combine(modsRoot, mod.Key), mod.Select(w => w.GamePath).ToList(),
+                                                          was.Pref, g => TicksIn(was.Effective, mod.Key, g), unreadGroups);
+                    if (unreadGroups.Count == 0) plans.AddRange(modPlans.Select(plan => (mod.Key, plan)));
+                    else
+                    {
+                        unread.Add(mod.Key);
+                        log.Warning("[Proteus] auto refit undo: {0} left as it is, [{1}] can't be read", mod.Key,
+                                    string.Join(", ", unreadGroups));
+                    }
+                }
 
                 // Per slot: the piece's automatic refits, on disk — by the piece, whichever size it draws right now. A
                 // piece with only sizes made by hand has nothing of the automatic refit's to take out.
@@ -498,6 +509,7 @@ public sealed partial class AutoRefitWatcher : IDisposable
                         log.Information("[Proteus] auto refit undo: {0} {1} is the game's own, nothing to undo", slot, piece.GamePath);
                         continue;
                     }
+                    if (unread.Contains(dir)) continue;
                     if (AutoRefitUndo.Undo(Path.Combine(modsRoot, dir), piece.GamePath) is { } result)
                     {
                         results.Add((piece, result));
@@ -609,7 +621,7 @@ public sealed partial class AutoRefitWatcher : IDisposable
                     return count;
                 });
 
-                int removed = results.Sum(r => r.Result.Removed.Count), failed = results.Sum(r => r.Result.Failed.Count);
+                int removed = results.Sum(r => r.Result.Removed.Count), failed = results.Sum(r => r.Result.Failed.Count) + unread.Count;
                 int gone = results.Count(r => r.Result.Empty);
                 current = failed > 0
                     ? new View(string.Format(Strings.AutoRefit.UndoPartialFmt, removed, failed), Failed: true)
@@ -1430,7 +1442,8 @@ public sealed partial class AutoRefitWatcher : IDisposable
                     log.Information("[Proteus] auto refit: {0} {1}: its file changed since it was put on ({2} → {3}); "
                                   + "refitting what is drawn now", r.Slot, r.Worn.GamePath, r.Worn.Rel ?? "",
                                     now.Worn.Rel ?? "");
-                    r = r with { Worn = now.Worn, Resolved = now.Resolved, ModRoot = now.Root, Walked = r.Walked ?? r.Worn };
+                    // The author's file now, whatever the size it was queued with could not be traced to.
+                    r = r with { Worn = now.Worn, Resolved = now.Resolved, ModRoot = now.Root, Walked = r.Walked ?? r.Worn, Untraced = null };
                     break;
             }
         }

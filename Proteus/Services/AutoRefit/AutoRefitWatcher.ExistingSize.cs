@@ -83,6 +83,7 @@ public sealed partial class AutoRefitWatcher
         var found = ExistingSize.Find(root, record, redirects, new ExistingSize.Query(slot, savePath, chosen, others?.Select(o => o.Slot).ToList())
         {
             Ticked = group => ticked?.FirstOrDefault(o => string.Equals(o.Key, group, StringComparison.OrdinalIgnoreCase)).Value,
+            DrawnFrom = group => TickedNow(r, g, dir, group),
             Drawn = path => g.Drawn?.Contains(path) != false,
             MustCover = pair is { Plan: { Paired: true } plan } ? plan.PairPaths.Values.ToList() : [],
             Installed = body => state.Find(body) != null,
@@ -149,12 +150,18 @@ public sealed partial class AutoRefitWatcher
                                             Func<string, BodyOption?> targetFor)
     {
         string dir = Path.GetFileName(root);
-        var ticked = OptionsOf(g.Settings, dir)?
-                     .FirstOrDefault(o => string.Equals(o.Key, group, StringComparison.OrdinalIgnoreCase)).Value?.ToList() ?? [];
-        // A remake reads its own option as switched back (see Gather); it is still the one the others are on.
-        if (r.Remake is { } remake && string.Equals(remake.Group, group, StringComparison.OrdinalIgnoreCase)) ticked.Add(remake.OwnOption);
         return ExistingSize.JoinSwitchedOn(record, group, savePath,
                                            g.Preference.AuthorSwitchedOn.GetValueOrDefault(AutoRefitDecisions.GroupKey(dir, group)),
-                                           ticked, ChosenParts(targets, targetFor));
+                                           TickedNow(r, g, dir, group), ChosenParts(targets, targetFor));
+    }
+
+    /// <summary>What a group of the mod has ticked, a remake's own option included: a remake reads it as switched back (see
+    /// <see cref="Gather"/>), and it is still the one the other pieces are on.</summary>
+    private static List<string> TickedNow(Request r, Gathered g, string dir, string group)
+    {
+        var ticked = OptionsOf(g.Settings, dir)?
+                     .FirstOrDefault(o => string.Equals(o.Key, group, StringComparison.OrdinalIgnoreCase)).Value?.ToList() ?? [];
+        if (r.Remake is { } remake && string.Equals(remake.Group, group, StringComparison.OrdinalIgnoreCase)) ticked.Add(remake.OwnOption);
+        return ticked;
     }
 }

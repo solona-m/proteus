@@ -32,6 +32,10 @@ internal static class ExistingSize
         /// <summary>The ticked options of a group; null for none.</summary>
         public Func<string, IReadOnlyCollection<string>?> Ticked { get; init; } = _ => null;
 
+        /// <summary>The options of a group the worn pieces are drawn from, where that is more than <see cref="Ticked"/> says:
+        /// a remake reads its own as switched back.</summary>
+        public Func<string, IReadOnlyCollection<string>?>? DrawnFrom { get; init; }
+
         /// <summary>Whether a model is drawn on the character now.</summary>
         public Func<string, bool> Drawn { get; init; } = _ => true;
 
@@ -126,7 +130,7 @@ internal static class ExistingSize
             // Still what the option publishes, and there, inside the mod.
             if (!Publishes(redirects, group, e.Name, e.GamePath, e.File)) continue;
             if (!ModPath.TryResolve(modRoot, e.File, out string full) || !File.Exists(full)) continue;
-            if (!FitsTheRest(record, redirects, group, e, q)) continue;
+            if (!FitsTheRest(record, redirects, group, e, q) || !KeepsTheRest(modRoot, record, redirects, group, e, q)) continue;
             if (!Same(e.BodyMod, own) && !q.SameSkin(e.File)) continue;
             found.Add((new Found(group, e.Name, e.File, e.Auto), SameFile(e, q.Worn),
                        q.Ticked(group)?.Contains(e.Name, StringComparer.OrdinalIgnoreCase) == true,
@@ -201,6 +205,41 @@ internal static class ExistingSize
         return served.Where(p => !Same(p, q.GamePath) && PairSlot(p) != null && q.Drawn(p))
                      .All(p => record.Options.Any(e => Same(e.Name, option.Name) && Same(record.GroupOf(e), group)
                                                        && Same(e.GamePath, p) && IsChosen(e, PairSlot(p)!, q.Chosen)));
+    }
+
+    /// <summary>
+    /// Whether switching the option on leaves the worn chest and legs as the group has them now, where that is right: a glove
+    /// goes on after the top, whose own refit it must not switch off again — for a size naming less than the one on
+    /// ("Small" for "Small + Legs A"), for one cut from another garment, or, in a single-choice group, for none.
+    /// </summary>
+    private static bool KeepsTheRest(string modRoot, BodyRetargetWriter.Record record, IReadOnlyList<PenumbraModMeta.Redirect> redirects,
+                                     string group, BodyRetargetWriter.Entry option, Query q)
+    {
+        BodyRetargetWriter.Entry? In(string name, string path)
+            => record.Options.FirstOrDefault(e => Same(e.Name, name) && Same(record.GroupOf(e), group) && Same(e.GamePath, path));
+
+        foreach (string on in (q.DrawnFrom ?? q.Ticked)(group) ?? [])
+        {
+            if (Same(on, option.Name)) continue;
+            foreach (var r in redirects.Where(r => Same(r.Source, group + " / " + on)))
+            {
+                string path = r.GamePath.Replace('\\', '/');
+                if (Same(path, q.GamePath) || PairSlot(path) is not { } slot || !q.Drawn(path)) continue;
+                var now = In(on, path);
+                var then = In(option.Name, path);
+                bool right = now != null && IsChosen(now, slot, q.Chosen);
+                if (then == null)
+                {
+                    if (right && !RefitCore.IsMulti(modRoot, group)) return false;
+                    continue;
+                }
+                if (right && then.To != now!.To && !then.To.StartsWith(now.To + Joint, StringComparison.Ordinal)) return false;
+                var garment = now == null ? new Garment(r.File, null)
+                            : now.GarmentRel is { } cutFrom ? new Garment(cutFrom, MadeOnOf(now.From, q.NameOf(now.BodyMod))) : null;
+                if (!SameGarment(record, then, garment, q.NameOf)) return false;
+            }
+        }
+        return true;
     }
 
     private static bool Publishes(IReadOnlyList<PenumbraModMeta.Redirect> redirects, string group, string option,

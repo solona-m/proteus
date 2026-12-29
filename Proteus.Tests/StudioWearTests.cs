@@ -268,6 +268,19 @@ public sealed class StudioWearTests : IDisposable
     }
 
     [Fact]
+    [Trait("Plan", "EDGE-body-size-ease-14")]
+    public void A_mod_that_cannot_be_read_is_left_and_said()
+    {
+        game.On = false;
+        File.WriteAllText(Path.Combine(root, PenumbraModMeta.MetaFile), "{ half written");
+        var r = Pick();
+        Assert.False(r.Showing);
+        Assert.Equal(["unreadable"], r.Codes);
+        Assert.NotEqual("", r.Message);
+        Assert.Equal(["leave Outfit"], game.Did);
+    }
+
+    [Fact]
     [Trait("Plan", "EDGE-body-size-ease-15")]
     public void Another_mod_that_wins_is_named_and_nothing_is_equipped()
     {

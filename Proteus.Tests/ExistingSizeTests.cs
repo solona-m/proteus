@@ -256,6 +256,81 @@ public sealed class ExistingSizeTests : IDisposable
         Assert.NotNull(Find(Top_() with { Worn = new("author/other.mdl", null) }));   // its record does not say: as before
     }
 
+    // ── a glove goes on after the top ───────────────────────────────────────
+
+    private const string Glove = "chara/equipment/e6255/model/c0201e6255_glv.mdl";
+
+    private ExistingSize.Query Glove_(params string[] on)
+        => new("_top", Glove, chosen, []) { Drawn = p => p is Top or Glove, NameOf = d => d, Ticked = g => g == Size ? on : null };
+
+    [Fact]
+    [Trait("Plan", "AC-body-size-ease-8")]
+    [Trait("Plan", "EDGE-body-size-ease-22")]
+    public void A_glove_never_switches_the_tops_refit_to_a_size_naming_less()
+    {
+        Save("Rue S", Top, "Small");
+        Save("Rue S", Glove, "Small");
+        Save("Rue — Small + Legs A", Top, "Small + Legs A", auto: true);
+        Assert.Equal("Rue S", Find(Glove_("M"))!.Option);                     // the top still on the author's
+        Assert.Null(Find(Glove_("Rue — Small + Legs A")));
+        // The remake's own option reads as switched back; the top is on it all the same.
+        Assert.Null(Find(Glove_("M") with { DrawnFrom = _ => ["M", "Rue — Small + Legs A"] }));
+
+        Save("Rue S", Top, "Small + Legs A");
+        Assert.NotNull(Find(Glove_("Rue — Small + Legs A")));                 // the same size: nothing lost
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-body-size-ease-8")]
+    public void A_glove_never_switches_the_top_to_another_garment()
+    {
+        Save("Rue S", Top, "Small", cutFrom: "author/cropped_m.mdl");
+        Save("Rue S", Glove, "Small", cutFrom: "author/glove_m.mdl");
+        Save("Rue — Small", Top, "Small", auto: true, cutFrom: "author/long_m.mdl");
+        var q = Glove_("Rue — Small") with { Worn = new("author/glove_m.mdl", "Bibo — Medium") };
+        Assert.Null(Find(q));
+        Assert.NotNull(Find(q with { Ticked = _ => ["Rue S"] }));
+        // The top on the author's own file: the record knows of two garments, and this is not the one the size was cut from.
+        PenumbraModMeta.AddFileOptions(root, Size, [new("Long", new Dictionary<string, string> { [Top] = "author/long_l.mdl" })]);
+        Assert.Null(Find(q with { Ticked = _ => ["Long"] }));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-body-size-ease-8")]
+    public void A_glove_never_switches_the_tops_refit_off_for_a_size_without_the_top()
+    {
+        Save("Rue S", Glove, "Small");
+        Save("Rue — Small", Top, "Small", auto: true);
+        Assert.Null(Find(Glove_("Rue — Small")));
+        Assert.NotNull(Find(Glove_("Rue — Small") with { Drawn = p => p == Glove }));   // the top not worn
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-body-size-ease-29")]
+    public void A_glove_joins_the_tops_numbered_refit_and_not_the_size_made_by_hand()
+    {
+        BodyRetargetWriter.Entry E(string name, string path, bool auto) => new()
+        {
+            Group = Size, InAuthorGroup = true, Name = name, GamePath = path, BodyMod = "rue", Auto = auto,
+            Targets = new() { ["_top"] = "s.mdl" },
+        };
+        var to = new Dictionary<string, string> { ["_top"] = "s.mdl" };
+        string Join(params BodyRetargetWriter.Entry[] options)
+            => RefitCore.JoinOption(new BodyRetargetWriter.Record { Options = [.. options] }, Size, Glove, "rue", to, to, "Rue — Small");
+
+        var byHand = E("Rue — Small", Top, false);
+        var refit = E("Rue — Small (2)", Top, true);
+        Assert.Equal("Rue — Small (2)", Join(byHand, refit));
+        Assert.Equal("Rue — Small (2)", Join(byHand, refit, E("Rue — Small (2)", Glove, true)));   // and stays there
+        Assert.Equal("Rue — Small", Join(byHand));
+        Assert.Equal("Rue — Small", Join(E("Rue — Small", Glove, true), refit));                   // its own from before
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-body-size-ease-21")]
+    public void A_piece_back_on_the_authors_file_is_no_longer_untraced()
+        => InOrder(Source("AutoRefitWatcher.cs"), "case AutoRefitDecisions.Reread.Retarget:", "Untraced = null", "break;");
+
     // ── the size worn is already right ──────────────────────────────────────
 
     [Theory]
@@ -345,7 +420,7 @@ public sealed class ExistingSizeTests : IDisposable
         string src = Source("AutoRefitWatcher.ExistingSize.cs");
         InOrder(src, "private async Task<bool> SwitchToExisting(",
                 "NameOf(source.Dir), [source.Option.Label]", "new ExistingSize.Garment(r.Worn.Rel!, madeOn)",
-                "MadeOnOf(wornSize.From, NameOf(wornSize.BodyMod))", "Worn = garment", "NameOf = NameOf", "OnlyGroup = r.Untraced?.Group", "if (r.Remake != null)",
+                "MadeOnOf(wornSize.From, NameOf(wornSize.BodyMod))", "DrawnFrom = group => TickedNow(r, g, dir, group)", "Worn = garment", "NameOf = NameOf", "OnlyGroup = r.Untraced?.Group", "if (r.Remake != null)",
                 "SwitchBackToSource(", "!r.Forced && ChoseOtherwise(g, root, found.Group)", "await Apply(",
                 "authorSize: !found.Automatic", "Outcome(r, onTarget: true, source, found.File)");
 

@@ -283,8 +283,9 @@ internal static class AutoRefitUndo
     /// automatic refits, and those Proteus switched to a size serving one that is on now and was not before. Another
     /// piece's groups are not among them: undoing an outfit's top must not switch the legs back.
     /// </summary>
+    /// <param name="unread">Given the refits' groups that are there but can't be read now, which have no plan.</param>
     internal static List<GroupPlan> PlansFor(string root, IReadOnlyCollection<string> gamePaths, AutoRefitPreference pref,
-                                             Func<string, IReadOnlyCollection<string>?> ticked)
+                                             Func<string, IReadOnlyCollection<string>?> ticked, ICollection<string>? unread = null)
     {
         string prefix = Path.GetFileName(root) + "|";
         var refits = BodyRetargetWriter.ReadRecord(root) is { } record
@@ -297,7 +298,13 @@ internal static class AutoRefitUndo
         foreach (string group in refits.Concat(switched).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             string key = AutoRefitDecisions.GroupKey(Path.GetFileName(root), group);
-            if (PlanGroup(root, group, gamePaths, pref.AuthorSwitchedOn.GetValueOrDefault(key)) is not { } plan) continue;
+            if (PlanGroup(root, group, gamePaths, pref.AuthorSwitchedOn.GetValueOrDefault(key)) is not { } plan)
+            {
+                // Deleted in Penumbra it has nothing to put back; the manifest held or broken, that isn't known.
+                if (PenumbraModMeta.TryReadGroups(root)?.Any(g => string.Equals(g.Name, group, StringComparison.OrdinalIgnoreCase)) != false)
+                    unread?.Add(group);
+                continue;
+            }
             var before = pref.Before.GetValueOrDefault(key);
             bool on = ticked(group)?.Any(o => plan.Off.Contains(o)
                                               && before?.Contains(o, StringComparer.OrdinalIgnoreCase) != true) == true;

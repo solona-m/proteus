@@ -283,6 +283,34 @@ public sealed class AutoRefitUndoRowsTests : IDisposable
 
     [Fact]
     [Trait("Plan", "EDGE-body-size-ease-4")]
+    public void A_mod_that_cannot_be_read_is_told_from_one_whose_group_is_gone()
+    {
+        string root = Outfit("Single", ("M", [Top]));
+        Save(root, Items, "Rue+ — Medium", Top, auto: true);
+        string meta = Path.Combine(root, PenumbraModMeta.MetaFile);
+        List<string> Unread()
+        {
+            var unread = new List<string>();
+            AutoRefitUndo.PlansFor(root, [Top], pref, _ => null, unread);
+            return unread;
+        }
+        Assert.Empty(Unread());
+
+        File.WriteAllText(meta, "{ half written");
+        Assert.Equal([Items], Unread());
+
+        File.WriteAllText(meta, "{ \"FileVersion\": 4, \"Name\": \"Outfit\", \"Groups\": [] }");   // deleted in Penumbra
+        Assert.Empty(Unread());
+
+        // Such a mod keeps its size, and the undo says it isn't done.
+        string src = File.ReadAllText(Path.Combine(Here(), "..", "Proteus", "Services", "AutoRefit", "AutoRefitWatcher.cs"));
+        int skip = src.IndexOf("if (unread.Contains(dir)) continue;", StringComparison.Ordinal);
+        Assert.True(skip > 0 && skip < src.IndexOf("AutoRefitUndo.Undo(", StringComparison.Ordinal));
+        Assert.Contains("Failed.Count) + unread.Count;", src);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-body-size-ease-4")]
     public void The_ticks_are_read_before_the_mod_is_edited()
     {
         string src = File.ReadAllText(Path.Combine(Here(), "..", "Proteus", "Services", "AutoRefit", "AutoRefitWatcher.cs"));

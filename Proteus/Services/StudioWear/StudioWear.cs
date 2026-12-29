@@ -72,9 +72,15 @@ internal sealed class StudioWear(IStudioWearGame game, Dalamud.Plugin.Services.I
         // Before anything changes: a refit of this mod must not take the pick off again.
         game.LeaveAsChosen(mod);
 
-        var redirects = PenumbraModMeta.TryReadAllRedirectsNow(modRoot);
+        // Held or broken, which options change the piece isn't known: nothing is switched on beside them.
+        if (PenumbraModMeta.TryReadAllRedirectsNow(modRoot) is not { } redirects)
+        {
+            Say("unreadable", string.Format(ProteusLoc.Localize("Parts.Wear.Unclear.Fmt",
+                "\"{0}\" can't be switched on from here; pick it in Penumbra."), row.Source));
+            return Done(false);
+        }
         // An imported pack's piece is drawn from Proteus's own mod: its option can be ticked, the rest says nothing of it.
-        bool published = redirects?.Any(r => StudioWearPlan.SamePath(r.GamePath, row.GamePath) && StudioWearPlan.SamePath(r.File, row.File)) == true;
+        bool published = redirects.Any(r => StudioWearPlan.SamePath(r.GamePath, row.GamePath) && StudioWearPlan.SamePath(r.File, row.File));
         bool Showing() => game.Resolve(row.GamePath) is { } drawn && Path.IsPathRooted(drawn)
                           && ModPath.TryResolve(modRoot, row.File, out string file)
                           && PenumbraModMeta.SameFile(Path.GetFullPath(drawn), Path.GetFullPath(file));
@@ -94,7 +100,7 @@ internal sealed class StudioWear(IStudioWearGame game, Dalamud.Plugin.Services.I
             var groups = StudioWearPlan.GroupsOf(PenumbraModMeta.TryReadGroups(modRoot) ?? []);
             var own = BodyRetargetWriter.ReadRecord(modRoot)?.OwnGroups ?? [];
             StudioWearPlan.Switch Plan(IReadOnlyDictionary<string, List<string>>? ticked)
-                => StudioWearPlan.Choose(row, groups, redirects ?? [], own, ticked);
+                => StudioWearPlan.Choose(row, groups, redirects, own, ticked);
 
             // First: a mod is not switched on, with all its other pieces, for an option that cannot be.
             if (Plan(settings?.Options).Unclear)
