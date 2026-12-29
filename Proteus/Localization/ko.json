@@ -111,6 +111,10 @@
     "message": "자동으로 맞추는 것은 앞으로 착용하는 장비뿐입니다. 이 버튼은 캐릭터가 이미 입고 있는 장비를 맞춥니다.",
     "description": ""
   },
+  "AutoRefit.UndoBack": {
+    "message": "되돌렸습니다: 이전에 쓰던 크기로 다시 바꿨습니다. '지금 입고 있는 장비 맞추기'을(를) 누르지 않는 한 이 장비는 다시 맞추지 않습니다.",
+    "description": ""
+  },
   "AutoRefit.UndoDone.Fmt": {
     "message": "되돌렸습니다: 맞춘 크기 {0}개를 제거하고 게임 기본 장비용으로 만든 모드 {1}개를 삭제했습니다. '지금 입고 있는 장비 맞추기'을(를) 누르지 않는 한 이 장비는 다시 맞추지 않습니다.",
     "description": ""
@@ -3067,12 +3071,24 @@
     "message": "이 크기는 켜졌지만 Glamourer가 {0}을(를) 착용시키지 못했습니다.",
     "description": ""
   },
+  "Parts.Wear.NotWorn": {
+    "message": "켜졌지만, 캐릭터가 이 머리 모양, 얼굴, 꼬리 또는 귀를 사용하지 않아 겉모습은 바뀌지 않습니다.",
+    "description": ""
+  },
   "Parts.Wear.OtherMod.Fmt": {
     "message": "\"{0}\"도 이 장비를 바꾸며 Penumbra에서 우선순위가 더 높아 이 크기가 보이지 않습니다.",
     "description": ""
   },
   "Parts.Wear.OtherOption": {
     "message": "이 모드의 다른 옵션이 같은 장비를 바꾸고 있어 이 크기가 보이지 않습니다.",
+    "description": ""
+  },
+  "Parts.Wear.OtherRace": {
+    "message": "캐릭터가 이 장비에 다른 종족의 모델을 사용하므로 이 모델은 표시할 수 없습니다. 아무것도 바꾸지 않았습니다.",
+    "description": ""
+  },
+  "Parts.Wear.OwnOutput": {
+    "message": "이 크기는 켜졌지만, 오버레이나 설정 때문에 Proteus가 이 부위를 자체 버전으로 표시하고 있습니다.",
     "description": ""
   },
   "Parts.Wear.Refused": {

@@ -779,6 +779,10 @@ public sealed class AutoRefitStrings
         "Undone: removed {0} refitted sizes and deleted {1} mods made for the game's own gear. These pieces won't be "
       + "refitted again unless you click \"Refit what I'm wearing now\".");
 
+    public readonly string UndoBack = ProteusLoc.Localize("AutoRefit.UndoBack",
+        "Undone: switched back to the size you had before. These pieces won't be refitted again unless you click "
+      + "\"Refit what I'm wearing now\".");
+
     /// <summary>{0} sizes removed, {1} sizes that could not be removed.</summary>
     public readonly string UndoPartialFmt = ProteusLoc.Localize("AutoRefit.UndoPartial.Fmt",
         "Removed {0} refitted sizes, but {1} could not be removed. The log says which and why.");

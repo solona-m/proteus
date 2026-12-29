@@ -110,6 +110,30 @@ public class StudioWearPlanTests
         Assert.Equal(set, StudioWearPlan.GearOf(path)?.Set ?? 0);
     }
 
+    private const string Mens = "chara/equipment/e6255/model/c0101e6255_top.mdl";
+    private const string Miqote = "chara/equipment/e6255/model/c0801e6255_top.mdl";
+
+    [Theory]
+    [Trait("Plan", "EDGE-body-size-ease-13")]
+    [InlineData("0201", Mens, null, Top, Top)]        // the game has the women's
+    [InlineData("0201", Mens, null, null, null)]      // it has none: the men's is drawn
+    [InlineData("0201", Mens, Top, null, Top)]        // the women's is on the character
+    [InlineData("0201", Mens, Mens, Top, null)]       // the men's is, whatever the game ships
+    [InlineData("0801", Top, null, Miqote, Miqote)]   // the race's own comes before the shared one
+    [InlineData("0801", Top, null, Mens, null)]       // the women's comes before the men's
+    [InlineData("0201", Miqote, null, Top, Top)]      // another race's is never fallen back to
+    public void The_model_drawn_instead_is_the_nearest_of_the_races_own(string race, string picked, string? drawn, string? shipped, string? instead)
+        => Assert.Equal(instead, StudioWearPlan.DrawnInstead(picked, race, drawn == null ? [] : [drawn], p => p == shipped));
+
+    [Fact]
+    [Trait("Plan", "EDGE-body-size-ease-13")]
+    public void The_characters_race_is_read_off_its_face_not_its_gear_or_skin()
+    {
+        Assert.Equal("0801", StudioWearPlan.RaceOf([Top, "chara/human/c0201/obj/body/b0003/model/c0201b0003_top.mdl",
+                                                    "chara/human/c0801/obj/face/f0001/model/c0801f0001_fac.mdl"]));
+        Assert.Null(StudioWearPlan.RaceOf([Top]));
+    }
+
     [Fact]
     [Trait("Plan", "AC-body-size-ease-9")]
     public void Worn_is_told_whatever_races_model_is_drawn()
@@ -170,6 +194,8 @@ public sealed class StudioWearTests : IDisposable
             => OtherMod != null ? Path.Combine(Path.GetDirectoryName(root)!, OtherMod, "x.mdl")
              : (Held ? HeldOn : On) ? Path.Combine(root, (Held ? HeldTicked : Ticked).ToLowerInvariant() + ".mdl") : path;
         public IEnumerable<string> DrawnModels() => Drawn;
+        public HashSet<string> Shipped = [];
+        public bool GameHas(string path) => Shipped.Contains(path);
         public IReadOnlyList<Item>? Items(string label, int set) => Wearing;
         public (int, bool)? Player() => (4, false);
         public bool Carrier;
@@ -292,6 +318,75 @@ public sealed class StudioWearTests : IDisposable
         Assert.Equal("other-mod", r.Codes[^1]);
         Assert.Contains("Louder Coat", r.Message);
         Assert.DoesNotContain(game.Did, d => d.StartsWith("equip"));
+    }
+
+    private const string MensTop = "chara/equipment/e6255/model/c0101e6255_top.mdl";
+    private const string Face = "chara/human/c0801/obj/face/f0001/model/c0801f0001_fac.mdl";
+
+    /// <summary>One more group, "Cut", publishing the men's model, and the women's too when <paramref name="both"/>.</summary>
+    private void MensCut(bool both)
+    {
+        var files = new Dictionary<string, string> { [MensTop] = "m.mdl" };
+        if (both) files[Top] = "l.mdl";
+        PenumbraModMeta.WriteFileOptionGroup(root, "Cut", _ => 0, [new PenumbraModMeta.FileOption("Wide", files)], 0);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-body-size-ease-13")]
+    public void Another_races_model_that_is_not_drawn_changes_nothing_and_says_so()
+    {
+        MensCut(both: false);
+        game.On = false;
+        game.Drawn = [Face];
+        game.Shipped = [Top];
+        var r = Pick(file: "m.mdl", source: "Cut / Wide", path: MensTop);
+        Assert.False(r.Showing);
+        Assert.Equal(["other-race"], r.Codes);
+        Assert.Equal(["leave Outfit"], game.Did);
+        Assert.False(game.On);
+
+        // The mod says itself which races have the model: what the game ships no longer tells.
+        string meta = Path.Combine(root, PenumbraModMeta.MetaFile);
+        var json = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(meta))!;
+        json["DefaultData"] = System.Text.Json.Nodes.JsonNode.Parse(
+            """{"Files":{},"FileSwaps":{},"Manipulations":[{"Type":"Eqdp","Manipulation":{"Entry":0,"Gender":"Female","Race":"Midlander","SetId":6255,"Slot":"Body"}}]}""");
+        File.WriteAllText(meta, json.ToJsonString());
+        Assert.DoesNotContain("other-race", Pick(file: "m.mdl", source: "Cut / Wide", path: MensTop).Codes);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-body-size-ease-13")]
+    public void The_drawn_races_model_of_the_same_option_is_shown_instead()
+    {
+        MensCut(both: true);
+        game.Ticked = "L";
+        game.Drawn = [Face];
+        game.Shipped = [Top];
+        var r = Pick(file: "m.mdl", source: "Cut / Wide", path: MensTop);
+        Assert.True(r.Showing);
+        Assert.Equal("equipped", r.Codes[^1]);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-body-size-ease-15")]
+    public void Proteuss_own_output_is_not_blamed_as_another_mod()
+    {
+        game.OtherMod = SidecarDiscoveryService.ManagedModDir;
+        var r = Pick();
+        Assert.Equal("own-output", r.Codes[^1]);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-body-size-ease-16")]
+    public void Hair_the_character_does_not_have_is_said()
+    {
+        const string hair = "chara/human/c0801/obj/hair/h0001/model/c0801h0001_hir.mdl";
+        PenumbraModMeta.WriteFileOptionGroup(root, "Hair", _ => 0,
+            [new PenumbraModMeta.FileOption("On", new Dictionary<string, string> { [hair] = "l.mdl" })], 0);
+        game.Ticked = "L";
+        Assert.Equal(["not-worn"], Pick(source: "Hair / On", path: hair).Codes);
+        game.Drawn = [hair];
+        Assert.Empty(Pick(source: "Hair / On", path: hair).Codes);
     }
 
     [Fact]

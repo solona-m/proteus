@@ -90,6 +90,7 @@ public sealed partial class AutoRefitWatcher
         string want = Path.GetFullPath(modRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         long tick = Environment.TickCount64;
         Interlocked.Exchange(ref forcedAt, tick);
+        ForgetOutcome();
         var outcomes = new List<(string, string, string)>();
         foreach (var (slot, worn) in now)
         {

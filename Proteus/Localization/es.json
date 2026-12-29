@@ -111,6 +111,10 @@
     "message": "Solo se ajusta por sí solo el equipo que te pongas a partir de ahora. Esto ajusta las piezas que tu personaje ya lleva.",
     "description": ""
   },
+  "AutoRefit.UndoBack": {
+    "message": "Deshecho: se ha vuelto a la talla que tenías antes. Estas piezas no se volverán a ajustar a menos que hagas clic en «Ajustar lo que llevo puesto».",
+    "description": ""
+  },
   "AutoRefit.UndoDone.Fmt": {
     "message": "Deshecho: se quitaron {0} tallas ajustadas y se borraron {1} mods creados para el equipo del juego. Estas piezas no se volverán a ajustar a menos que hagas clic en «Ajustar lo que llevo puesto».",
     "description": ""
@@ -3067,12 +3071,24 @@
     "message": "Esta talla está activada, pero Glamourer no ha podido ponerte {0}.",
     "description": ""
   },
+  "Parts.Wear.NotWorn": {
+    "message": "Está activado, pero tu personaje no usa este peinado, cara, cola u orejas, así que no se nota ningún cambio.",
+    "description": ""
+  },
   "Parts.Wear.OtherMod.Fmt": {
     "message": "\"{0}\" también cambia esta pieza y tiene más prioridad en Penumbra, así que esta talla no se ve.",
     "description": ""
   },
   "Parts.Wear.OtherOption": {
     "message": "Otra opción de este mod cambia la misma pieza, así que esta talla no se ve.",
+    "description": ""
+  },
+  "Parts.Wear.OtherRace": {
+    "message": "Tu personaje usa el modelo de otra raza para esta pieza, así que este no se puede ver y no se ha cambiado nada.",
+    "description": ""
+  },
+  "Parts.Wear.OwnOutput": {
+    "message": "Esta talla está activada, pero Proteus muestra su propia versión de esta pieza por tus overlays o ajustes.",
     "description": ""
   },
   "Parts.Wear.Refused": {

@@ -111,6 +111,10 @@
     "message": "Automatisch angepasst wird nur Ausrüstung, die ab jetzt angelegt wird. Dies passt die Teile an, die dein Charakter bereits trägt.",
     "description": ""
   },
+  "AutoRefit.UndoBack": {
+    "message": "Rückgängig gemacht: Die Größe von vorher ist wieder eingestellt. Diese Teile werden nicht erneut angepasst, außer du klickst auf „Was ich gerade trage anpassen“.",
+    "description": ""
+  },
   "AutoRefit.UndoDone.Fmt": {
     "message": "Rückgängig gemacht: {0} angepasste Größen entfernt und {1} Mods für die Ausrüstung des Spiels gelöscht. Diese Teile werden nicht erneut angepasst, außer du klickst auf „Was ich gerade trage anpassen“.",
     "description": ""
@@ -3067,12 +3071,24 @@
     "message": "Diese Größe ist an, aber Glamourer konnte {0} nicht anlegen.",
     "description": ""
   },
+  "Parts.Wear.NotWorn": {
+    "message": "Das ist an, aber dein Charakter hat diese Frisur, dieses Gesicht, diesen Schweif oder diese Ohren nicht, daher sieht nichts anders aus.",
+    "description": ""
+  },
   "Parts.Wear.OtherMod.Fmt": {
     "message": "\"{0}\" ändert dieses Teil auch und hat in Penumbra eine höhere Priorität, daher ist diese Größe nicht zu sehen.",
     "description": ""
   },
   "Parts.Wear.OtherOption": {
     "message": "Eine andere Option dieses Mods ändert dasselbe Teil, daher ist diese Größe nicht zu sehen.",
+    "description": ""
+  },
+  "Parts.Wear.OtherRace": {
+    "message": "Dein Charakter nutzt für dieses Teil das Modell eines anderen Volkes, daher kann dieses nicht angezeigt werden. Es wurde nichts geändert.",
+    "description": ""
+  },
+  "Parts.Wear.OwnOutput": {
+    "message": "Diese Größe ist an, aber Proteus zeigt für deine Overlays oder Einstellungen eine eigene Version dieses Teils.",
     "description": ""
   },
   "Parts.Wear.Refused": {

@@ -111,6 +111,10 @@
     "message": "Seul l'équipement porté à partir de maintenant est ajusté automatiquement. Ce bouton ajuste les pièces que votre personnage porte déjà.",
     "description": ""
   },
+  "AutoRefit.UndoBack": {
+    "message": "Annulé : la taille que vous aviez avant est de nouveau active. Ces pièces ne seront plus ajustées, sauf si vous cliquez sur « Ajuster ce que je porte maintenant ».",
+    "description": ""
+  },
   "AutoRefit.UndoDone.Fmt": {
     "message": "Annulé : {0} tailles ajustées retirées et {1} mods créés pour l'équipement du jeu supprimés. Ces pièces ne seront plus ajustées, sauf si vous cliquez sur « Ajuster ce que je porte maintenant ».",
     "description": ""
@@ -3067,12 +3071,24 @@
     "message": "Cette taille est activée, mais Glamourer n'a pas pu enfiler {0}.",
     "description": ""
   },
+  "Parts.Wear.NotWorn": {
+    "message": "C'est activé, mais votre personnage n'utilise pas cette coiffure, ce visage, cette queue ou ces oreilles : rien ne change à l'écran.",
+    "description": ""
+  },
   "Parts.Wear.OtherMod.Fmt": {
     "message": "\"{0}\" modifie aussi cette pièce et a une priorité plus élevée dans Penumbra : cette taille n'est pas visible.",
     "description": ""
   },
   "Parts.Wear.OtherOption": {
     "message": "Une autre option de ce mod modifie la même pièce : cette taille n'est pas visible.",
+    "description": ""
+  },
+  "Parts.Wear.OtherRace": {
+    "message": "Votre personnage utilise le modèle d'une autre race pour cette pièce : celui-ci ne peut pas s'afficher et rien n'a été modifié.",
+    "description": ""
+  },
+  "Parts.Wear.OwnOutput": {
+    "message": "Cette taille est activée, mais Proteus affiche sa propre version de cette pièce pour vos overlays ou vos réglages.",
     "description": ""
   },
   "Parts.Wear.Refused": {

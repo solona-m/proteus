@@ -615,10 +615,11 @@ public sealed partial class PartsPanel
             }
 
             DrawExisting();
-            DrawStatus();
-            frame.Mark("existing + status");
+            frame.Mark("existing");
             DrawModelPicker();
-            frame.Mark("model picker");
+            // Under the pickers: what a pick says must not move the list out from under the mouse.
+            DrawStatus();
+            frame.Mark("model picker + status");
             if (modelIndex < 0) return;
         }
 
@@ -1627,7 +1628,7 @@ public sealed partial class PartsPanel
     private string? openGamePathPending;
 
     /// <summary>Whether the game's own data ships a file at a game path, past any mod.</summary>
-    private static bool GameFileExists(string gamePath)
+    internal static bool GameFileExists(string gamePath)
     {
         try { return Plugin.DataManager.FileExists(gamePath); }
         catch (Exception) { return false; }

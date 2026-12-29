@@ -559,7 +559,7 @@ internal sealed class GameHarnessAdapter : IHarnessGame, IDisposable
         {
             string key = collection.ToString("D");
             if (json.Length == 0) config.AutoRefitByCollection.Remove(key);
-            else if (Newtonsoft.Json.JsonConvert.DeserializeObject<AutoRefitPreference>(json, ConfigJson.Settings) is { } pref)
+            else if (ConfigJson.Read<AutoRefitPreference>(json) is { } pref)
                 config.AutoRefitByCollection[key] = pref;
             else return false;
             config.Save();

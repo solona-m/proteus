@@ -404,8 +404,16 @@ public sealed partial class AutoRefitWatcher : IDisposable
     public void RunNow()
     {
         Interlocked.Exchange(ref forcedAt, Environment.TickCount64);
+        ForgetOutcome();
         forceAll = true;
         Interlocked.Exchange(ref walkDueAt, Environment.TickCount64 + 1);
+    }
+
+    /// <summary>Drop what the last refit or undo said ("won't be refitted again"): a piece found right as it is says nothing
+    /// new, and the old line would no longer be true.</summary>
+    private void ForgetOutcome()
+    {
+        if (!current.Busy) current = new View();
     }
 
     /// <summary>How long undo waits for a refit already running to finish before taking things out from under it.</summary>
@@ -627,7 +635,7 @@ public sealed partial class AutoRefitWatcher : IDisposable
                     ? new View(string.Format(Strings.AutoRefit.UndoPartialFmt, removed, failed), Failed: true)
                     : removed == 0 && restored == 0 && plans.Count == 0
                         ? new View(Strings.AutoRefit.UndoNothing)
-                        : new View(string.Format(Strings.AutoRefit.UndoDoneFmt, removed, gone));
+                        : new View(UndoneMessage(removed, gone, restored));
             }
             catch (OperationCanceledException)
             {
@@ -644,6 +652,13 @@ public sealed partial class AutoRefitWatcher : IDisposable
             }
         });
     }
+
+    /// <summary>What an undo that worked says: nothing removed, only a size the mod already had switched back, is its own
+    /// line.</summary>
+    internal static string UndoneMessage(int removed, int gone, int restored)
+        => removed == 0 && gone == 0 && restored > 0
+            ? Strings.AutoRefit.UndoBack
+            : string.Format(Strings.AutoRefit.UndoDoneFmt, removed, gone);
 
     // ── the framework thread ────────────────────────────────────────────────
 

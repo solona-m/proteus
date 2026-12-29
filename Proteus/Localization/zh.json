@@ -111,6 +111,10 @@
     "message": "只有从现在开始穿上的装备才会自动适配。此按钮会适配角色已经穿着的装备。",
     "description": ""
   },
+  "AutoRefit.UndoBack": {
+    "message": "已撤销：已切换回你之前使用的尺寸。除非你点击“适配当前穿着的装备”，否则这些装备不会再被适配。",
+    "description": ""
+  },
   "AutoRefit.UndoDone.Fmt": {
     "message": "已撤销：移除了 {0} 个适配尺寸，并删除了 {1} 个为游戏原版装备创建的 MOD。除非你点击“适配当前穿着的装备”，否则这些装备不会再被适配。",
     "description": ""
@@ -3067,12 +3071,24 @@
     "message": "此尺寸已启用，但 Glamourer 无法穿上 {0}。",
     "description": ""
   },
+  "Parts.Wear.NotWorn": {
+    "message": "已启用，但你的角色没有使用此发型、脸型、尾巴或耳朵，因此外观没有变化。",
+    "description": ""
+  },
   "Parts.Wear.OtherMod.Fmt": {
     "message": "“{0}”也修改了此部件，且在 Penumbra 中优先级更高，因此未显示此尺寸。",
     "description": ""
   },
   "Parts.Wear.OtherOption": {
     "message": "此模组的另一个选项也修改了同一部件，因此未显示此尺寸。",
+    "description": ""
+  },
+  "Parts.Wear.OtherRace": {
+    "message": "你的角色在此部件上使用的是其他种族的模型，因此无法显示此模型，未做任何更改。",
+    "description": ""
+  },
+  "Parts.Wear.OwnOutput": {
+    "message": "此尺寸已启用，但由于你的叠加层或设置，Proteus 正在显示此部件的自有版本。",
     "description": ""
   },
   "Parts.Wear.Refused": {

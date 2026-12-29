@@ -26,6 +26,8 @@ internal interface IStudioWearGame
     /// <summary>The file a game path draws for the player: a path on disk, or the game path itself.</summary>
     string? Resolve(string gamePath);
     IEnumerable<string> DrawnModels();
+    /// <summary>Whether the game itself ships a file at a game path.</summary>
+    bool GameHas(string gamePath);
     /// <summary>The items wearing a model; null while they are still being read.</summary>
     IReadOnlyList<StudioWearPlan.Item>? Items(string slotLabel, int set);
     (int Race, bool Male)? Player();
@@ -79,6 +81,22 @@ internal sealed class StudioWear(IStudioWearGame game, Dalamud.Plugin.Services.I
                 "\"{0}\" can't be switched on from here; pick it in Penumbra."),
                 row.Source.Length > 0 ? row.Source : Path.GetFileName(row.File)));
             return Done(false);
+        }
+        // Another race's model of the piece is the one drawn: that one, when the same option has it; else the pick can't show.
+        if (StudioWearPlan.GearOf(row.GamePath) is { } piece && game.DrawnModels().ToList() is var models
+            && StudioWearPlan.RaceOf(models) is { } race
+            && StudioWearPlan.DrawnInstead(row.GamePath, race, models, game.GameHas) is { } instead && !ChangesRaces(modRoot, piece.Set))
+        {
+            var source = row.Source;
+            var drawnOne = redirects.Where(r => StudioWearPlan.SamePath(r.GamePath, instead)
+                                                && string.Equals(r.Source, source, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (drawnOne.Count == 0)
+            {
+                Say("other-race", ProteusLoc.Localize("Parts.Wear.OtherRace",
+                    "Your character draws another race's model of this piece, so this one can't show and nothing was changed."));
+                return Done(false);
+            }
+            row = drawnOne[0];
         }
         // An imported pack's piece is drawn from Proteus's own mod: its option can be ticked, the rest says nothing of it.
         bool published = redirects.Any(r => StudioWearPlan.SamePath(r.GamePath, row.GamePath) && StudioWearPlan.SamePath(r.File, row.File));
@@ -143,13 +161,21 @@ internal sealed class StudioWear(IStudioWearGame game, Dalamud.Plugin.Services.I
             if (winner == null || string.Equals(winner, mod, StringComparison.OrdinalIgnoreCase))
                 Say("other-option", ProteusLoc.Localize("Parts.Wear.OtherOption",
                     "Another option of this mod changes the same piece, so this size isn't showing."));
+            else if (string.Equals(winner, SidecarDiscoveryService.ManagedModDir, StringComparison.OrdinalIgnoreCase))
+                Say("own-output", ProteusLoc.Localize("Parts.Wear.OwnOutput",
+                    "This size is on, but Proteus is drawing its own version of this piece for your overlays or settings."));
             else
                 Say("other-mod", string.Format(ProteusLoc.Localize("Parts.Wear.OtherMod.Fmt",
                     "\"{0}\" also changes this piece and has a higher priority in Penumbra, so this size isn't showing."), winner));
             return Done(false);
         }
-        // Hair, a face, a tail or ears: nothing to equip.
-        if (worn || StudioWearPlan.GearOf(row.GamePath) is not { } gear) return Done(true);
+        if (worn) return Done(true);
+        if (StudioWearPlan.GearOf(row.GamePath) is not { } gear)
+        {
+            Say("not-worn", ProteusLoc.Localize("Parts.Wear.NotWorn",
+                "This is on, but your character doesn't use this hairstyle, face, tail or ears, so nothing looks different."));
+            return Done(true);
+        }
 
         if (game.CarrierIn(gear.Slot))
         {
@@ -183,6 +209,11 @@ internal sealed class StudioWear(IStudioWearGame game, Dalamud.Plugin.Services.I
         }
     }
 
+    private static bool ChangesRaces(string modRoot, int set)
+        => (PenumbraModMeta.TryReadGroups(modRoot) ?? []).Any(g => StudioWearPlan.ChangesRaces(g.Group, set))
+           || PenumbraModMeta.TryReadDefaultData(modRoot) is { } data
+              && data.Manipulations.OfType<System.Text.Json.JsonElement>().Any(m => StudioWearPlan.ChangesRaces(m, set));
+
     /// <summary>The mod folder a drawn file is in, beside this mod's; null when it is the game's own or elsewhere.</summary>
     private static string? WinnerOf(string modRoot, string? drawn)
         => drawn != null && Path.IsPathRooted(drawn) && Path.GetDirectoryName(modRoot.TrimEnd('/', '\\')) is { } mods
@@ -192,7 +223,7 @@ internal sealed class StudioWear(IStudioWearGame game, Dalamud.Plugin.Services.I
 /// <summary><see cref="IStudioWearGame"/> over the real bridges.</summary>
 internal sealed class StudioWearGame(PenumbraBridge penumbra, GlamourerBridge glamourer, DesignBindingService designs,
                                      CompositorService compositor, AutoRefitWatcher autoRefit, WearableItems items,
-                                     Dalamud.Plugin.Services.IObjectTable objects) : IStudioWearGame
+                                     Dalamud.Plugin.Services.IObjectTable objects, Func<string, bool> gameHas) : IStudioWearGame
 {
     private static bool Ok(PenumbraApiEc? ec) => ec is PenumbraApiEc.Success or PenumbraApiEc.NothingChanged;
 
@@ -209,6 +240,7 @@ internal sealed class StudioWearGame(PenumbraBridge penumbra, GlamourerBridge gl
         => Ok(designs.ChangeHeldOption(c, mod, group, options));
     public string? Resolve(string gamePath) => penumbra.ResolvePlayer(gamePath);
     public IEnumerable<string> DrawnModels() => penumbra.GetActivePlayerModelPaths() ?? [];
+    public bool GameHas(string gamePath) => gameHas(gamePath);
     public IReadOnlyList<StudioWearPlan.Item>? Items(string slotLabel, int set) => items.For(slotLabel, set);
     public (int Race, bool Male)? Player()
         => objects.LocalPlayer is Dalamud.Game.ClientState.Objects.Types.ICharacter { Customize: { Length: > 1 } look }

@@ -89,6 +89,43 @@ internal static class StudioWearPlan
         => ContentSlot.Parse(gamePath) is { } p
            && drawn.Any(d => ContentSlot.Parse(d) is { } w && w.SetTag == p.SetTag && w.Label == p.Label);
 
+    /// <summary>The race code ("0801") of the character drawing these models, by its face or hair: gear and bare skin are
+    /// often another race's. Null when neither is drawn.</summary>
+    internal static string? RaceOf(IEnumerable<string> drawn)
+        => DrawnModelPaths.HumanPartModelsFromModels(drawn.ToHashSet(StringComparer.OrdinalIgnoreCase)) is [var part, ..]
+            ? part.Substring(part.IndexOf("/c", StringComparison.OrdinalIgnoreCase) + 2, 4)
+            : null;
+
+    /// <summary>
+    /// The model of the same piece a character of <paramref name="race"/> draws in place of <paramref name="gamePath"/>: the
+    /// nearest of its fall-through (<see cref="ModelRace.Fallback"/>) the game ships or the character draws. Null when the
+    /// model asked about is the one drawn, or nothing says it isn't.
+    /// </summary>
+    internal static string? DrawnInstead(string gamePath, string race, IReadOnlyCollection<string> drawn, Func<string, bool> gameHas)
+    {
+        if (GearOf(gamePath) == null || ContentSlot.Parse(gamePath) is not { } p || drawn.Any(d => SamePath(d, gamePath))) return null;
+        for (int n = ModelRace.Index(race) ?? 0; n > 0; n = ModelRace.Fallback(n))
+        {
+            string code = $"{n:00}01";
+            if (code == p.RaceCode) return null;
+            string path = gamePath.Replace("/c" + p.RaceCode, "/c" + code, StringComparison.OrdinalIgnoreCase);
+            if (drawn.Any(d => SamePath(d, path)) || gameHas(path)) return path;
+        }
+        return null;
+    }
+
+    /// <summary>Whether a mod's own metadata says which races have a model of the set (an EQDP entry, anywhere in
+    /// <paramref name="json"/>): what the game ships then no longer tells which one is drawn.</summary>
+    internal static bool ChangesRaces(JsonElement json, int set) => json.ValueKind switch
+    {
+        JsonValueKind.Array => json.EnumerateArray().Any(e => ChangesRaces(e, set)),
+        JsonValueKind.Object => json.TryGetProperty("Type", out var type) && type.ValueKind == JsonValueKind.String && type.GetString() == "Eqdp"
+            ? json.TryGetProperty("Manipulation", out var m) && m.ValueKind == JsonValueKind.Object
+              && m.TryGetProperty("SetId", out var id) && id.ToString() == set.ToString()
+            : json.EnumerateObject().Any(e => ChangesRaces(e.Value, set)),
+        _ => false,
+    };
+
     /// <summary>The gear slot (Glamourer's name) and model set a model is worn by; null for hair, a face, a tail or ears.</summary>
     internal static (string Slot, string Label, int Set)? GearOf(string gamePath)
         => ContentSlot.Parse(gamePath) is { Category: > 0 } p && p.SetTag[0] is 'e' or 'a'

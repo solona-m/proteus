@@ -14,6 +14,23 @@ namespace Proteus.Tests;
 /// </summary>
 public sealed class AutoRefitUndoRowsTests : IDisposable
 {
+    [Fact]
+    [Trait("Plan", "AC-body-size-ease-5")]
+    public void Only_switching_back_a_size_the_mod_had_is_not_said_as_nothing_removed()
+    {
+        Assert.Equal(Localization.Strings.AutoRefit.UndoBack, AutoRefitWatcher.UndoneMessage(0, 0, 1));
+        Assert.Contains("1", AutoRefitWatcher.UndoneMessage(1, 0, 1));
+        Assert.NotEqual(Localization.Strings.AutoRefit.UndoBack, AutoRefitWatcher.UndoneMessage(0, 1, 1));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-body-size-ease-5")]
+    public void Asking_for_a_refit_drops_what_the_last_undo_said()
+    {
+        Assert.Contains("ForgetOutcome();", SourceText.Method("Proteus/Services/AutoRefit/AutoRefitWatcher.cs", "public void RunNow()"));
+        Assert.Contains("if (!current.Busy)", SourceText.Method("Proteus/Services/AutoRefit/AutoRefitWatcher.cs", "private void ForgetOutcome()"));
+    }
+
     private const string Top = "chara/equipment/e6255/model/c0201e6255_top.mdl";
     private const string Legs = "chara/equipment/e6255/model/c0201e6255_dwn.mdl";
     private const string Shoes = "chara/equipment/e6255/model/c0201e6255_sho.mdl";

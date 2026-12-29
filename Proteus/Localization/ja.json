@@ -111,6 +111,10 @@
     "message": "自動で調整されるのは、これから身に着ける装備だけです。このボタンは、すでにキャラクターが着ている装備を調整します。",
     "description": ""
   },
+  "AutoRefit.UndoBack": {
+    "message": "元に戻しました：以前のサイズに切り替えました。「今着ている装備を調整」をクリックしない限り、これらの装備は再び調整されません。",
+    "description": ""
+  },
   "AutoRefit.UndoDone.Fmt": {
     "message": "元に戻しました：調整済みサイズを {0} 個削除し、ゲーム本来の装備用に作った MOD を {1} 個削除しました。「今着ている装備を調整」をクリックしない限り、これらの装備は再び調整されません。",
     "description": ""
@@ -3067,12 +3071,24 @@
     "message": "このサイズは有効ですが、Glamourerが {0} を装備できませんでした。",
     "description": ""
   },
+  "Parts.Wear.NotWorn": {
+    "message": "有効になりましたが、キャラクターがこの髪型・顔・尻尾・耳を使っていないため、見た目は変わりません。",
+    "description": ""
+  },
   "Parts.Wear.OtherMod.Fmt": {
     "message": "「{0}」も同じ装備を変更しており、Penumbraでの優先度が高いため、このサイズは表示されていません。",
     "description": ""
   },
   "Parts.Wear.OtherOption": {
     "message": "このMODの別のオプションが同じ装備を変更しているため、このサイズは表示されていません。",
+    "description": ""
+  },
+  "Parts.Wear.OtherRace": {
+    "message": "キャラクターはこの装備に別の種族のモデルを使っているため、このモデルは表示できません。何も変更していません。",
+    "description": ""
+  },
+  "Parts.Wear.OwnOutput": {
+    "message": "このサイズは有効ですが、オーバーレイや設定のため、Proteusがこの部位を独自の版で表示しています。",
     "description": ""
   },
   "Parts.Wear.Refused": {
