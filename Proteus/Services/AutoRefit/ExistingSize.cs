@@ -1,0 +1,183 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+
+namespace Proteus.Services;
+
+/// <summary>
+/// A size a mod already has from the size set or the Body size tool, found instead of making it again: "Rue S" beside the
+/// author's sizes is the size chosen, whatever the automatic refit would have called its own. Told by Proteus's own record
+/// alone — the body, and the very labels of the sizes chosen — never by an option's name, so anything unsure is refitted
+/// as before. Pure but for looking whether a recorded file is there.
+/// </summary>
+internal static class ExistingSize
+{
+    private const string Joint = " + ";
+
+    /// <summary>A size chosen for a part: its body and label, and whether no other size of that body reads the same.</summary>
+    internal sealed record Part(string Dir, string Label, bool Unique);
+
+    /// <summary>The size of a part as <see cref="Part"/>, told apart among the sizes its body has there.</summary>
+    internal static Part PartOf(string dir, BodyOption size, IReadOnlyList<BodyOption> sizes)
+        => new(dir, size.Label, sizes.Count(o => o.Label == size.Label) == 1);
+
+    /// <param name="Slot">The part the piece is sized by: its own, or the legs or arms a shoe or glove reaches.</param>
+    /// <param name="GamePath">The game path a size of the piece is saved at.</param>
+    /// <param name="Chosen">The size each part goes onto.</param>
+    /// <param name="Others">The other parts a refit would change now; null when what the piece reaches is not known.</param>
+    internal sealed record Query(string Slot, string GamePath, IReadOnlyDictionary<string, Part> Chosen,
+                                 IReadOnlyList<string>? Others)
+    {
+        /// <summary>The ticked options of a group; null for none.</summary>
+        public Func<string, IReadOnlyCollection<string>?> Ticked { get; init; } = _ => null;
+
+        /// <summary>Whether a model is drawn on the character now.</summary>
+        public Func<string, bool> Drawn { get; init; } = _ => true;
+
+        /// <summary>Models the option must size as well: the other piece of an option sizing the chest and the legs, worn
+        /// with this one.</summary>
+        public IReadOnlyCollection<string> MustCover { get; init; } = [];
+
+        /// <summary>Whether a body mod is installed.</summary>
+        public Func<string, bool> Installed { get; init; } = _ => true;
+
+        /// <summary>Whether a file's skin is exactly the size chosen for the piece's own part: asked of an option made on a
+        /// body mod that is not installed here, whose labels alone say too little.</summary>
+        public Func<string, bool> SameSkin { get; init; } = _ => false;
+
+        /// <summary>Only this group; null for any.</summary>
+        public string? OnlyGroup { get; init; }
+
+        /// <summary>The automatic refit's own sizes too — it looks its own up by name otherwise.</summary>
+        public bool Automatic { get; init; }
+    }
+
+    /// <summary>The option of a group that is the size chosen, and its file of the piece.</summary>
+    internal sealed record Found(string Group, string Option, string File, bool Automatic);
+
+    /// <summary>
+    /// The option holding the piece in the sizes chosen, or null. Of several: the one ticked, else one in a group of the
+    /// author's, else the newest file, else the last recorded.
+    /// </summary>
+    internal static Found? Find(string modRoot, BodyRetargetWriter.Record? record,
+                                IReadOnlyList<PenumbraModMeta.Redirect> redirects, Query q)
+    {
+        if (record == null) return null;
+        var labels = Labels(q.Slot, q.Chosen, q.Others);
+        if (labels.Count == 0) return null;
+        string own = q.Chosen[q.Slot].Dir;
+
+        var found = new List<(Found Found, bool Ticked, bool Authors, DateTime Written, int Order)>();
+        for (int i = 0; i < record.Options.Count; i++)
+        {
+            var e = record.Options[i];
+            string group = record.GroupOf(e);
+            if (e.Auto && !q.Automatic) continue;
+            if (q.OnlyGroup != null && !Same(group, q.OnlyGroup)) continue;
+            if (!Same(e.GamePath, q.GamePath) || !labels.Contains(e.To, StringComparer.Ordinal)) continue;
+            if (!Same(e.BodyMod, own) && q.Installed(e.BodyMod)) continue;
+            // Still what the option publishes, and there, inside the mod.
+            if (!Publishes(redirects, group, e.Name, e.GamePath, e.File)) continue;
+            if (!ModPath.TryResolve(modRoot, e.File, out string full) || !File.Exists(full)) continue;
+            if (!FitsTheRest(record, redirects, group, e, q)) continue;
+            if (!Same(e.BodyMod, own) && !q.SameSkin(e.File)) continue;
+            found.Add((new Found(group, e.Name, e.File, e.Auto),
+                       q.Ticked(group)?.Contains(e.Name, StringComparer.OrdinalIgnoreCase) == true,
+                       e.InAuthorGroup, File.GetLastWriteTimeUtc(full), i));
+        }
+        return found.OrderByDescending(f => f.Ticked).ThenByDescending(f => f.Authors).ThenByDescending(f => f.Written)
+                    .ThenByDescending(f => f.Order).Select(f => f.Found).FirstOrDefault();
+    }
+
+    /// <summary>
+    /// Whether the size worn is already right: made on the body chosen, its own part's label the size chosen, and every
+    /// other part it names in a size chosen for another part. One naming any other size is not.
+    /// </summary>
+    internal static bool IsRight(BodyRetargetWriter.Entry worn, string slot, IReadOnlyDictionary<string, Part> chosen)
+    {
+        if (!chosen.TryGetValue(slot, out var own) || !own.Unique || !Same(worn.BodyMod, own.Dir)) return false;
+        if (worn.To == own.Label) return true;
+        return worn.To.StartsWith(own.Label + Joint, StringComparison.Ordinal)
+               && MadeOf(worn.To[(own.Label.Length + Joint.Length)..],
+                         chosen.Where(c => c.Key != slot && c.Value.Unique && Same(c.Value.Dir, own.Dir))
+                               .Select(c => c.Value.Label).ToList());
+    }
+
+    /// <summary>
+    /// The option of a group sizing several pieces together that a refit of the piece at <paramref name="gamePath"/> goes
+    /// into: the size the mod already had that was switched on for the chest or legs — a refit in an option of its own would
+    /// switch that size off again. Null unless it is still ticked, every chest and legs size it holds is the one chosen,
+    /// and it holds no size of this piece made by hand.
+    /// </summary>
+    /// <param name="switchedOn">The option Proteus switched on in the group (<see cref="AutoRefitPreference.AuthorSwitchedOn"/>).</param>
+    internal static string? JoinSwitchedOn(BodyRetargetWriter.Record? record, string group, string gamePath, string? switchedOn,
+                                           IReadOnlyCollection<string>? ticked, IReadOnlyDictionary<string, Part> chosen)
+    {
+        if (record == null || switchedOn == null || ticked?.Contains(switchedOn, StringComparer.OrdinalIgnoreCase) != true) return null;
+        var entries = record.Options.Where(e => Same(e.Name, switchedOn) && Same(record.GroupOf(e), group)).ToList();
+        if (entries.Any(e => !e.Auto && Same(e.GamePath, gamePath))) return null;
+        var sized = entries.Where(e => !Same(e.GamePath, gamePath) && PairSlot(e.GamePath) != null).ToList();
+        return sized.Count > 0 && sized.All(e => IsChosen(e, PairSlot(e.GamePath)!, chosen)) ? sized[0].Name : null;
+    }
+
+    /// <summary>The labels a size of the piece may be recorded under: its own and every other part changed with it — or,
+    /// what it reaches unknown, its own alone or with the other of chest and legs. None when one cannot be told apart.</summary>
+    private static List<string> Labels(string slot, IReadOnlyDictionary<string, Part> chosen, IReadOnlyList<string>? others)
+    {
+        if (!chosen.TryGetValue(slot, out var own) || !own.Unique) return [];
+        Part? On(string s) => chosen.TryGetValue(s, out var p) && p.Unique && Same(p.Dir, own.Dir) ? p : null;
+        if (others != null)
+        {
+            var parts = others.Select(On).ToList();
+            return parts.Contains(null) ? [] : [string.Join(Joint, parts.Select(p => p!.Label).Prepend(own.Label))];
+        }
+        var labels = new List<string> { own.Label };
+        string? other = slot == "_top" ? "_dwn" : slot == "_dwn" ? "_top" : null;
+        if (other != null && On(other) is { } with) labels.Add(own.Label + Joint + with.Label);
+        return labels;
+    }
+
+    /// <summary>Whether an entry is a size of <paramref name="slot"/> on the very sizes chosen.</summary>
+    private static bool IsChosen(BodyRetargetWriter.Entry e, string slot, IReadOnlyDictionary<string, Part> chosen)
+        => chosen.TryGetValue(slot, out var part) && Same(e.BodyMod, part.Dir)
+           && Labels(slot, chosen, null).Contains(e.To, StringComparer.Ordinal);
+
+    /// <summary>The other of chest and legs, where worn: switched with the piece by the same option, so it must be in its
+    /// own chosen size there; and one the option leaves out would lose the size it has.</summary>
+    private static bool FitsTheRest(BodyRetargetWriter.Record record, IReadOnlyList<PenumbraModMeta.Redirect> redirects,
+                                    string group, BodyRetargetWriter.Entry option, Query q)
+    {
+        string source = group + " / " + option.Name;
+        var served = redirects.Where(r => Same(r.Source, source)).Select(r => r.GamePath.Replace('\\', '/'))
+                              .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (q.MustCover.Any(p => !Same(p, q.GamePath) && q.Drawn(p) && !served.Contains(p))) return false;
+        return served.Where(p => !Same(p, q.GamePath) && PairSlot(p) != null && q.Drawn(p))
+                     .All(p => record.Options.Any(e => Same(e.Name, option.Name) && Same(record.GroupOf(e), group)
+                                                       && Same(e.GamePath, p) && IsChosen(e, PairSlot(p)!, q.Chosen)));
+    }
+
+    private static bool Publishes(IReadOnlyList<PenumbraModMeta.Redirect> redirects, string group, string option,
+                                  string gamePath, string file)
+        => redirects.Any(r => Same(r.Source, group + " / " + option) && Same(r.GamePath.Replace('\\', '/'), gamePath)
+                              && RefitCore.Normal(r.File) == RefitCore.Normal(file));
+
+    /// <summary>Whether <paramref name="text"/> is some of the labels, joined; each is used once.</summary>
+    private static bool MadeOf(string text, IReadOnlyList<string> labels)
+    {
+        for (int i = 0; i < labels.Count; i++)
+        {
+            if (text == labels[i]) return true;
+            if (text.StartsWith(labels[i] + Joint, StringComparison.Ordinal)
+                && MadeOf(text[(labels[i].Length + Joint.Length)..], labels.Where((_, at) => at != i).ToList()))
+                return true;
+        }
+        return false;
+    }
+
+    private static string? PairSlot(string gamePath)
+        => gamePath.EndsWith("_top.mdl", StringComparison.OrdinalIgnoreCase) ? "_top"
+         : gamePath.EndsWith("_dwn.mdl", StringComparison.OrdinalIgnoreCase) ? "_dwn" : null;
+
+    private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+}

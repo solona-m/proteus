@@ -1,0 +1,289 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using Proteus.Services;
+using Xunit;
+
+namespace Proteus.Tests;
+
+/// <summary>
+/// A size a mod already has, from the size set or made by hand, switched on instead of refitted: when it is the size
+/// chosen, and when it is not sure to be. Over real temp mod folders.
+/// </summary>
+public sealed class ExistingSizeTests : IDisposable
+{
+    private const string Top = "chara/equipment/e6255/model/c0201e6255_top.mdl";
+    private const string Legs = "chara/equipment/e6255/model/c0201e6255_dwn.mdl";
+    private const string Shoes = "chara/equipment/e6255/model/c0201e6255_sho.mdl";
+    private const string Size = "Size";
+
+    private readonly string root = Path.Combine(Path.GetTempPath(), "proteus-existing-" + Guid.NewGuid().ToString("N"), "Outfit");
+    private readonly Dictionary<string, ExistingSize.Part> chosen = new()
+    {
+        ["_top"] = new("Rue", "Small", true),
+        ["_dwn"] = new("Rue", "Legs A", true),
+    };
+
+    public ExistingSizeTests()
+    {
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, PenumbraModMeta.MetaFile), PenumbraModMeta.NewMetaJson("Outfit", "Someone", ""));
+        PenumbraModMeta.WriteFileOptionGroup(root, Size, _ => 0,
+            [new PenumbraModMeta.FileOption("M", new Dictionary<string, string> { [Top] = "author/m_top.mdl", [Legs] = "author/m_dwn.mdl", [Shoes] = "author/m_sho.mdl" })], 0);
+    }
+
+    public void Dispose()
+    {
+        try { Directory.Delete(Path.GetDirectoryName(root)!, recursive: true); } catch { /* best effort */ }
+    }
+
+    private void Save(string option, string gamePath, string to, string group = Size, string body = "Rue", bool auto = false, string? from = null)
+        => Assert.True(BodyRetargetWriter.Save(root, group, gamePath, body, "Bibo — Medium",
+                                               [new BodyRetargetWriter.Refit(option, [1, 2, 3], to)], from, auto: auto).Ok);
+
+    private BodyRetargetWriter.Record Record => BodyRetargetWriter.ReadRecord(root)!;
+
+    private ExistingSize.Query Top_(params string[]? others)
+        => new("_top", Top, chosen, others) { Drawn = p => p == Top };
+
+    private ExistingSize.Found? Find(ExistingSize.Query q)
+        => ExistingSize.Find(root, Record, PenumbraModMeta.ReadAllRedirects(root), q);
+
+    [Fact]
+    [Trait("Plan", "AC-body-size-ease-7")]
+    public void The_size_chosen_is_found_in_the_authors_group_and_in_one_of_proteuss()
+    {
+        Save("Rue S", Top, "Small");
+        Assert.Equal((Size, "Rue S"), (Find(Top_())!.Group, Find(Top_())!.Option));
+
+        chosen["_top"] = new("Rue", "Large", true);
+        Save("Rue — Large", Top, "Large", group: "Body — top");
+        Assert.Equal("Body — top", Find(Top_())!.Group);
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-body-size-ease-7")]
+    public void A_dress_goes_by_every_part_it_changes()
+    {
+        Save("Rue S", Top, "Small + Legs A");
+        Assert.NotNull(Find(Top_("_dwn")));
+        Assert.Null(Find(Top_()));                  // known not to reach the legs: another garment's size
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-body-size-ease-8")]
+    public void Another_body_or_size_or_an_automatic_refit_is_no_match()
+    {
+        Save("a", Top, "Medium");
+        Save("b", Top, "Small", body: "Neolithe");
+        Save("c", Top, "Small + Something");
+        Save("d", Top, "Small", auto: true);        // looked up by its own name
+        Assert.Null(Find(Top_()));
+        Assert.Null(Find(Top_() with { Others = null }));
+        Assert.Equal("d", Find(Top_() with { Automatic = true })!.Option);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-body-size-ease-7")]
+    public void Two_sizes_of_the_body_reading_the_same_are_no_match()
+    {
+        Save("Rue S", Top, "Small");
+        chosen["_top"] = new("Rue", "Small", false);
+        Assert.Null(Find(Top_()));
+
+        BodyOption a = new("Chest", "", "Small", "a.mdl", "p", "_top"), b = a with { Rel = "b.mdl" }, c = a with { Name = "Large" };
+        Assert.False(ExistingSize.PartOf("Rue", a, [a, b, c]).Unique);
+        Assert.True(ExistingSize.PartOf("Rue", c, [a, b, c]).Unique);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-body-size-ease-8")]
+    public void An_option_giving_the_worn_legs_another_size_is_no_match()
+    {
+        Save("Rue S", Top, "Small", from: "M");     // carries the author's legs along
+        Assert.NotNull(Find(Top_()));               // legs not worn
+        var worn = Top_() with { Drawn = _ => true };
+        Assert.Null(Find(worn));
+        Save("Rue S", Legs, "Legs B", from: "M");
+        Assert.Null(Find(worn));
+        Save("Rue S", Legs, "Legs A", from: "M");
+        Assert.NotNull(Find(worn));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-body-size-ease-8")]
+    public void In_a_group_sizing_both_an_option_leaving_out_the_worn_legs_is_no_match()
+    {
+        Save("Rue S", Top, "Small");
+        Assert.Null(Find(Top_() with { Drawn = _ => true, MustCover = [Top, Legs] }));
+        Assert.NotNull(Find(Top_() with { MustCover = [Top, Legs] }));   // not worn: nothing to switch off
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-body-size-ease-9")]
+    public void A_file_gone_or_outside_the_mod_is_no_match()
+    {
+        Save("Rue S", Top, "Small");
+        string file = Find(Top_())!.File;
+        File.Delete(Path.Combine(root, file));
+        Assert.Null(Find(Top_()));
+
+        string outside = Path.Combine(Path.GetDirectoryName(root)!, "outside.mdl");
+        File.WriteAllBytes(outside, [1]);
+        var record = Record;
+        record.Options[0].File = "../outside.mdl";
+        Assert.Null(ExistingSize.Find(root, record, [new(Top, "../outside.mdl", Size + " / Rue S")], Top_()));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-body-size-ease-21")]
+    [Trait("Plan", "EDGE-body-size-ease-22")]
+    public void What_the_piece_reaches_unknown_its_own_size_alone_or_with_the_chosen_legs_will_do()
+    {
+        var unknown = Top_() with { Others = null };
+        Save("Rue S", Top, "Small");
+        Assert.NotNull(Find(unknown));
+        Save("Rue S", Top, "Small + Legs A");
+        Assert.NotNull(Find(unknown));
+        Save("Rue S", Top, "Small + Legs B");       // the hips are not the legs chosen
+        Assert.Null(Find(unknown));
+        Assert.Null(Find(Top_("_dwn")));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-body-size-ease-8")]
+    public void A_part_going_onto_another_body_is_never_matched_by_name()
+    {
+        Save("Rue S", Top, "Small + Legs A");
+        chosen["_dwn"] = new("Neolithe", "Legs A", true);
+        Assert.Null(Find(Top_("_dwn")));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-body-size-ease-8")]
+    public void A_size_made_on_a_body_not_installed_needs_the_very_skin()
+    {
+        Save("Rue S", Top, "Small", body: "Rue 1.0");
+        Assert.Null(Find(Top_() with { SameSkin = _ => true }));                              // installed: another body
+        Assert.Null(Find(Top_() with { Installed = b => b == "Rue" }));
+        Assert.NotNull(Find(Top_() with { Installed = b => b == "Rue", SameSkin = _ => true }));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-body-size-ease-24")]
+    public void Of_several_the_ticked_one_then_the_authors_group_then_the_newest()
+    {
+        Save("Older", Top, "Small");
+        Save("Newer", Top, "Small");
+        Save("Own", Top, "Small", group: "Body — top");
+        void Age(string option, int days) => File.SetLastWriteTimeUtc(
+            Path.Combine(root, Record.Options.Single(e => e.Name == option).File), new DateTime(2026, 1, 1).AddDays(days));
+        Age("Older", 1);
+        Age("Newer", 2);
+        Age("Own", 3);
+
+        Assert.Equal("Newer", Find(Top_())!.Option);
+        Assert.Equal("Own", Find(Top_() with { Ticked = g => g == "Body — top" ? ["Own"] : null })!.Option);
+        Assert.Equal("Older", Find(Top_() with { Ticked = g => g == Size ? ["Older"] : null })!.Option);
+        Assert.Equal("Own", Find(Top_() with { OnlyGroup = "Body — top" })!.Option);
+    }
+
+    // ── the size worn is already right ──────────────────────────────────────
+
+    [Theory]
+    [Trait("Plan", "EDGE-body-size-ease-18")]
+    [InlineData("Small", "Rue", true)]
+    [InlineData("Small + Legs A", "Rue", true)]
+    [InlineData("Small + Legs B", "Rue", false)]
+    [InlineData("Small + Legs A + Legs A", "Rue", false)]
+    [InlineData("Medium", "Rue", false)]
+    [InlineData("Small", "Neolithe", false)]
+    public void A_worn_size_is_right_only_when_every_part_it_names_is_the_size_chosen(string to, string body, bool right)
+        => Assert.Equal(right, ExistingSize.IsRight(new BodyRetargetWriter.Entry { To = to, BodyMod = body }, "_top", chosen));
+
+    // ── a later piece joins the size switched on ────────────────────────────
+
+    [Fact]
+    [Trait("Plan", "EDGE-body-size-ease-29")]
+    public void Boots_are_refitted_into_the_size_switched_on_for_the_legs()
+    {
+        Save("Rue S", Legs, "Legs A", from: "M");
+        string? Join(string? on = "Rue S", params string[] ticked)
+            => ExistingSize.JoinSwitchedOn(Record, Size, Shoes, on, ticked.Length > 0 ? ticked : ["Rue S"], chosen);
+
+        Assert.Equal("Rue S", Join());
+        Assert.Null(Join(on: null));
+        Assert.Null(Join("Rue S", "M"));            // no longer ticked
+        Save("Rue S", Shoes, "Legs A", auto: true); // its own refit there: put back or made again in place
+        Assert.Equal("Rue S", Join());
+        chosen["_dwn"] = new("Rue", "Legs B", true);
+        Assert.Null(Join());                        // another size chosen since
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-body-size-ease-29")]
+    public void A_size_of_the_boots_made_by_hand_is_not_saved_over_by_joining()
+    {
+        Save("Rue S", Legs, "Legs A", from: "M");
+        Save("Rue S", Shoes, "Legs B");
+        Assert.Null(ExistingSize.JoinSwitchedOn(Record, Size, Shoes, "Rue S", ["Rue S"], chosen));
+        // No chest or legs size in it says nothing of the sizes it is for.
+        Save("Only boots", Shoes, "Legs A");
+        Assert.Null(ExistingSize.JoinSwitchedOn(Record, Size, Top, "Only boots", ["Only boots"], chosen));
+    }
+
+    // ── where it is asked ───────────────────────────────────────────────────
+
+    private static string Source(string file, [CallerFilePath] string here = "")
+        => File.ReadAllText(Path.Combine(Path.GetDirectoryName(here)!, "..", "Proteus", "Services", "AutoRefit", file)).Replace("\r", "");
+
+    private static void InOrder(string text, string from, params string[] steps)
+    {
+        int at = text.IndexOf(from, StringComparison.Ordinal);
+        Assert.True(at >= 0, "no " + from);
+        foreach (string step in steps)
+        {
+            int next = text.IndexOf(step, at, StringComparison.Ordinal);
+            Assert.True(next >= 0, $"no {step} after the step before it");
+            at = next + step.Length;
+        }
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-body-size-ease-7")]
+    [Trait("Plan", "AC-body-size-ease-11")]
+    [Trait("Plan", "EDGE-body-size-ease-21")]
+    public void Every_job_looks_for_the_size_before_it_gives_up_and_before_it_refits()
+    {
+        InOrder(Source("AutoRefitWatcher.cs"), "private async Task RunJob(",
+                "WornSizeIsRight(", "await SwitchToAuthorSize(", "if (r.Untraced != null)", "SwitchToExisting(", "LeftUntraced(",
+                "ReadSource(", "SwitchToExisting(", "Chat.AutoRefit.Unsure.Fmt", "if (parts.AlreadyFits)", "SwitchToExisting(",
+                "SwitchedOnToJoin(", "Paired: true", "RefitCore.JoinOption(", "LetBeOrPutBack(");
+        InOrder(Source("AutoRefitWatcher.KeepEnds.cs"), "private async Task RunKeepingEnds(",
+                "WornSizeIsRight(", "await SwitchToAuthorSize(", "SwitchToExisting(", "LeftUntraced(", "KeepEnds.Decide(",
+                "decision is KeepEnds.LeftAsIs && await UseExisting(", "decision is KeepEnds.Refit known && await UseExisting(",
+                "case KeepEnds.LeftAsIs", "SwitchedOnToJoin(", "Paired: true", "LetBeOrPutBack(");
+        InOrder(Source("AutoRefitWatcher.Accessories.cs"), "private async Task RunAccessory(",
+                "sizedPart == null && AccessoryCover.KnownJewellery(", "if (covered.Count == 0)", "await UseExisting(",
+                "if (parts.Refused is", "await UseExisting(", "\"it already fits\"", "await UseExisting(", "SwitchedOnToJoin(",
+                "Chat.AutoRefit.Accessory.Shared.Fmt", "LetBeOrPutBack(");
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-body-size-ease-10")]
+    [Trait("Plan", "EDGE-body-size-ease-26")]
+    public void A_group_switched_away_from_is_left_and_a_remake_switches_its_own_group_back_too()
+    {
+        string src = Source("AutoRefitWatcher.ExistingSize.cs");
+        InOrder(src, "private async Task<bool> SwitchToExisting(", "OnlyGroup = r.Untraced?.Group", "if (r.Remake != null)",
+                "SwitchBackToSource(", "!r.Forced && ChoseOtherwise(g, root, found.Group)", "await Apply(",
+                "authorSize: !found.Automatic", "Outcome(r, onTarget: true, source, found.File)");
+
+        var remake = new AutoRefitDecisions.Remake("Body Retarget/x.mdl", Size, "Rue M", "M", true, ["M"]);
+        var both = AutoRefitDecisions.SwitchBacks(remake, ("Body — top", "Rue S", null));
+        Assert.Equal([("Body — top", "Rue S"), (Size, "M")], both.Select(b => (b.Group, b.Options[0])));
+        Assert.Equal((Size, "Rue S"), AutoRefitDecisions.SwitchBacks(remake, (Size, "Rue S", null)).Select(b => (b.Group, b.Options[0])).Single());
+    }
+}

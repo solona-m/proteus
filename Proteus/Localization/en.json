@@ -503,6 +503,14 @@
     "message": "[Proteus] The body chosen for automatic refits in this collection, \"{0}\", isn't installed, so nothing is being refitted. Choose another under /proteus > Settings.",
     "description": "Chat line when the body chosen for the collection is no longer installed. {0} is the body mod's folder name. \"/proteus\" is a command and \"Settings\" matches Tab.Settings. Do NOT translate \"Proteus\" or \"/proteus\"."
   },
+  "Chat.AutoRefit.LeftEdited.Fmt": {
+    "message": "[Proteus] {0} was left as it is: the size it's on was edited after it was made. Undo those edits first, then use \"Refit what I'm wearing now\" again.",
+    "description": ""
+  },
+  "Chat.AutoRefit.LeftUntraced.Fmt": {
+    "message": "[Proteus] {0} was left as it is: Proteus can't tell which of the mod's files the size it's on was made from. Pick the author's own size in Penumbra, then use \"Refit what I'm wearing now\" again.",
+    "description": ""
+  },
   "Chat.AutoRefit.PartBodyMissing.Fmt": {
     "message": "[Proteus] The {0} body chosen for automatic refits in this collection, \"{1}\", isn't installed, so {2} wasn't refitted onto it. Choose another under /proteus > Settings.",
     "description": "Said when the body mod chosen for ONE part (Chest, Legs, Hands or Feet) in Settings > Body refit is not installed, while the other parts' gear still refits. {0} is the part, {1} the body mod's folder name, {2} the piece of gear. \"/proteus > Settings\" names the Settings tab - use the same words as Chat.AutoRefit.BodyMissing.Fmt."

@@ -503,6 +503,14 @@
     "message": "[Proteus] Der für automatische Anpassungen in dieser Kollektion gewählte Körper „{0}“ ist nicht installiert, daher wird nichts angepasst. Wähle unter /proteus > Einstellungen einen anderen.",
     "description": ""
   },
+  "Chat.AutoRefit.LeftEdited.Fmt": {
+    "message": "[Proteus] {0} bleibt, wie es ist: Die getragene Größe wurde nach dem Erstellen bearbeitet. Mach diese Änderungen zuerst rückgängig und passe dann noch einmal an, was du gerade trägst.",
+    "description": ""
+  },
+  "Chat.AutoRefit.LeftUntraced.Fmt": {
+    "message": "[Proteus] {0} bleibt, wie es ist: Proteus kann nicht erkennen, aus welcher Datei des Mods die getragene Größe gemacht wurde. Wähle in Penumbra die eigene Größe des Autors und passe dann noch einmal an, was du gerade trägst.",
+    "description": ""
+  },
   "Chat.AutoRefit.PartBodyMissing.Fmt": {
     "message": "[Proteus] Der für {0} in dieser Kollektion gewählte Körper „{1}“ ist nicht installiert, daher wurde {2} nicht darauf angepasst. Wähle unter /proteus > Einstellungen einen anderen.",
     "description": ""

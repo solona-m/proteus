@@ -503,6 +503,14 @@
     "message": "[Proteus] 此合集用于自动适配的体型“{0}”未安装，因此不会进行任何适配。请在 /proteus > 设置 中另选一个。",
     "description": ""
   },
+  "Chat.AutoRefit.LeftEdited.Fmt": {
+    "message": "[Proteus] {0} 保持原样：当前尺寸在制作之后被编辑过。请先撤销这些编辑，再重新适配你正穿着的装备。",
+    "description": ""
+  },
+  "Chat.AutoRefit.LeftUntraced.Fmt": {
+    "message": "[Proteus] {0} 保持原样：Proteus 无法判断当前尺寸是用模组的哪个文件制作的。请在 Penumbra 中选择作者自带的尺寸，再重新适配你正穿着的装备。",
+    "description": ""
+  },
   "Chat.AutoRefit.PartBodyMissing.Fmt": {
     "message": "[Proteus] 此合集中为{0}选择的体型“{1}”未安装，因此{2}未适配到该体型。请在 /proteus > 设置 中另选一个。",
     "description": ""

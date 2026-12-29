@@ -42,7 +42,11 @@ public sealed partial class AutoRefitWatcher
         // The body and sizes chosen at the walk: what its cover reading is measured against, and so keyed by, before
         // anything is gathered.
         string walkKey = AccessoryCover.Key(bytes, r.Chosen, race);
-        if (AccessoryCover.KnownJewellery(detections.TryGet(walkKey), SizedWith))
+        // One sized by hand or by the size set is a garment whatever it covers, by the part its options size it with.
+        var sizedPart = ownRecord?.Options.Any(e => !e.Auto && string.Equals(e.GamePath, r.Worn.GamePath, StringComparison.OrdinalIgnoreCase)) == true
+            ? new[] { "_top", "_dwn" }.FirstOrDefault(SizedWith)
+            : null;
+        if (sizedPart == null && AccessoryCover.KnownJewellery(detections.TryGet(walkKey), SizedWith))
         {
             // A remake of jewellery: switched back, never the old refit left on (#122). Apply reads Penumbra itself.
             if (await SwitchBackToSource(r, Path.GetFileName(r.Worn.GamePath), "", "it covers no body", ct)) return;
@@ -95,8 +99,16 @@ public sealed partial class AutoRefitWatcher
         IReadOnlyList<string> covered = cover.Covered(SizedWith);
         log.Information("[Proteus] auto refit: {0} covers {1:P0} of the chest and {2:P0} of the legs (sized with the "
                       + "chest: {3}, the legs: {4})", item, cover.Chest, cover.Legs, SizedWith("_top"), SizedWith("_dwn"));
+        // The size the mod already has for the part, switched on (see ExistingSize); no part it is refitted onto otherwise.
+        Task<bool> UseExisting(string part, BodyOption to, BodyModIndex.Entry on,
+                            IReadOnlyList<(string Slot, BodyOption To, BodyModIndex.Entry Body)>? others, AutoRefitDecisions.Pick? madeOn)
+            => SwitchToExisting(r, g, item, redirects, ownRecord, state, on, to, part, race, r.Worn.GamePath, targets, TargetFor,
+                                others, madeOn, ct);
         if (covered.Count == 0)
         {
+            if (sizedPart != null && TargetFor(sizedPart) is { } sizedTo && targets.Body(sizedPart) is { } sizedOn
+                && await UseExisting(sizedPart, sizedTo, sizedOn, null, null))
+                return;
             if (await SwitchBackToSource(r, item, "", "it covers no body", ct)) return;   // #122
             Say(string.Format(ProteusLoc.Localize("Chat.AutoRefit.Accessory.Jewellery.Fmt",
                     "[Proteus] {0} doesn't cover the body, so it was left as it is."), item));
@@ -190,6 +202,7 @@ public sealed partial class AutoRefitWatcher
                             NameIn(state, pick.Dir), pick.Option.Label, pick.Confidence);
         if (parts.Refused is { } refused)
         {
+            if (await UseExisting(primary, target, lead, null, null)) return;
             log.Information("[Proteus] auto refit: {0} {1} as {2}: no source ({3})", item, r.Slot, primary, refused);
             Say(refused is AccessoryCover.Refusal.Unsure or AccessoryCover.Refusal.OffBody
                     ? string.Format(ProteusLoc.Localize("Chat.AutoRefit.Unsure.Fmt",
@@ -234,6 +247,11 @@ public sealed partial class AutoRefitWatcher
             return;
         }
 
+        if (await UseExisting(primary, target, lead,
+                           covered.Where(s => s != primary && sources.ContainsKey(s)).Select(s => (s, placed[s].To, placed[s].Body)).ToList(),
+                           pickOf))
+            return;
+
         // ── where it goes: sized with other pieces in one of the author's groups, into their refit, or not at all ──
         if (WhereItGoes(r, g, lead, redirects, item) is not { } where) return;
         var (saveRoot, group, cutFrom) = where;
@@ -248,7 +266,8 @@ public sealed partial class AutoRefitWatcher
         string proposed = RefitCore.OptionName(onBodies);
         bool shared = saveRoot != null
                       && RefitCore.IsSharedSingleGroup(redirects, ownRecord, group, RefitCore.SingleGroups(saveRoot));
-        string? sharedOption = AccessoryCover.SharedOption(
+        string? intoExisting = shared ? SwitchedOnToJoin(r, g, saveRoot!, group, r.Worn.GamePath, ownRecord, targets, TargetFor) : null;
+        string? sharedOption = intoExisting ?? AccessoryCover.SharedOption(
             shared, proposed,
             shared ? RefitCore.JoinOption(ownRecord, group, r.Worn.GamePath, chosenFiles, onto, proposed) : proposed,
             shared && Existing(saveRoot!, group, proposed, r.Worn.GamePath));
@@ -280,7 +299,7 @@ public sealed partial class AutoRefitWatcher
         }
         var layers = partner != null ? OutfitPartners.LayersOf(root, partner) : null;
         if (await LetBeOrPutBack(r, g, saveRoot, group, option, r.Worn.GamePath, cutFrom, item, lead.Name, ct, pickOf,
-                                 layers))
+                                 layers, intoExisting: intoExisting != null))
             return;
         var outfit = partner != null ? OutfitPartners.Load(root, partner, Note) : null;
         if (partner != null && outfit == null) layers = null;
@@ -339,7 +358,8 @@ public sealed partial class AutoRefitWatcher
                               fromGame: false,
                               new BodyRetargetWriter.Provenance(pickOf.Dir, pickOf.Option.Rel, onto,
                                                                 AutoRefitTargets.BodiesOf(ontoBodies, lead.Dir),
-                                                                GarmentRel: r.ModRoot != null ? r.Worn.Rel : null))
+                                                                GarmentRel: r.ModRoot != null ? r.Worn.Rel : null),
+                              intoExisting != null)
             is not { } saved)
             return;
         option = saved.Option;

@@ -56,7 +56,7 @@ public class ForcedOwnRefitWiringTests
         Assert.Contains("skip == AutoRefitDecisions.Skip.OwnRefit && all && worn.ModDir != null && root != null", w);
         Before(w, "OwnRefitSource.Resolve(", "worn = worn with { Rel = src.Rel };");
         // ShouldRefit asked again once the walk points at the author's file.
-        Before(w, "worn = worn with { Rel = src.Rel };", "\n            skip = AutoRefitDecisions.ShouldRefit(");
+        Before(w, "worn = worn with { Rel = src.Rel };", "\n                skip = AutoRefitDecisions.ShouldRefit(");
         Assert.Equal(2, Regex.Matches(w, @"AutoRefitDecisions\.ShouldRefit\(").Count);
         Assert.Contains("Stopwatch.StartNew()", w);
         Assert.Contains("traced in {", w);
@@ -186,7 +186,7 @@ public class ForcedOwnRefitWiringTests
     public void QaDocs_ListEveryOwnRefitCode_AndTheUndoRoute_AdrAndAgents()
     {
         string qa = File.ReadAllText(Path.Combine(Dir(), "..", "docs", "agent-rules", "adversarial-qa.md"));
-        foreach (var code in new[] { "made-by-hand", "proteus-mod", "unrecorded", "unreadable", "edited", "no-before", "no-source-option",
+        foreach (var code in new[] { "proteus-mod", "unrecorded", "unreadable", "edited", "no-before", "no-source-option",
                                      "no-author-file", "ambiguous", "unsafe-path" })
             Assert.Contains($"`{code}`", qa);
         Assert.Contains("undo the later edits first", qa);

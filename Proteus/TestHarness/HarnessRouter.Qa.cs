@@ -213,7 +213,7 @@ internal sealed partial class HarnessRouter
 
     private async Task<HarnessResponse> AutoRefitAction(HarnessRequest request)
     {
-        var (body, bad) = JsonBody(request, "enabled", "refitWornNow", "refitWornUndo", "mod", "pubes", "slot");
+        var (body, bad) = JsonBody(request, "enabled", "refitWornNow", "refitWornUndo", "mod", "slot", "pubes");
         if (bad != null) return bad;
         if (body.TryGetProperty("slot", out _) && !body.TryGetProperty("refitWornUndo", out _))
             return HarnessResponse.Error(400, "invalid-field", "slot goes with refitWornUndo");

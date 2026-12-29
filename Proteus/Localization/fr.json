@@ -503,6 +503,14 @@
     "message": "[Proteus] Le corps choisi pour les ajustements automatiques de cette collection, « {0} », n'est pas installé : rien n'est ajusté. Choisissez-en un autre dans /proteus > Paramètres.",
     "description": ""
   },
+  "Chat.AutoRefit.LeftEdited.Fmt": {
+    "message": "[Proteus] {0} reste tel quel : la taille portée a été modifiée après sa création. Annulez d'abord ces modifications, puis relancez l'ajustement de ce que vous portez.",
+    "description": ""
+  },
+  "Chat.AutoRefit.LeftUntraced.Fmt": {
+    "message": "[Proteus] {0} reste tel quel : Proteus ne peut pas savoir à partir de quel fichier du mod la taille portée a été faite. Choisissez dans Penumbra la taille de l'auteur, puis relancez l'ajustement de ce que vous portez.",
+    "description": ""
+  },
   "Chat.AutoRefit.PartBodyMissing.Fmt": {
     "message": "[Proteus] Le corps choisi pour {0} dans cette collection, « {1} », n'est pas installé : {2} n'y a pas été ajusté. Choisissez-en un autre dans /proteus > Paramètres.",
     "description": ""

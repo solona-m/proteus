@@ -193,11 +193,13 @@ public sealed partial class AutoRefitWatcher : IDisposable
     /// be drawn from elsewhere by the time its job starts.</param>
     /// <param name="Remake">A forced remake of a worn own refit (#122): the author's file is in <paramref name="Worn"/>,
     /// the refit it replaces here; null otherwise.</param>
+    /// <param name="Untraced">A forced look at a worn size that cannot be remade: <paramref name="Worn"/> is that size
+    /// itself, and another of its group may be switched on for it; null otherwise.</param>
     private sealed record Request(string Slot, Worn Worn, string? Resolved, string? ModRoot, Guid Collection,
                                  bool Forced = false, IReadOnlyDictionary<string, Beside>? Beside = null,
                                  AutoRefitTargets.AccessoryChosen? Chosen = null, Worn? Walked = null,
                                  PenumbraBridge.ModSettingsSnapshot? ModSettings = null,
-                                 AutoRefitDecisions.Remake? Remake = null);
+                                 AutoRefitDecisions.Remake? Remake = null, Untraced? Untraced = null);
 
     /// <summary>A chest or legs piece worn beside an accessory at the walk: what it is, the file drawn and its mod.</summary>
     private sealed record Beside(Worn Worn, string? Resolved, string? ModRoot);
@@ -946,6 +948,7 @@ public sealed partial class AutoRefitWatcher : IDisposable
         // out-of-date refit is remade, a current one switched back on. Unforced, it is never refitted again.
         AutoRefitDecisions.Remake? remake = null;
         Worn? walked = null;
+        Untraced? untraced = null;
         if (skip == AutoRefitDecisions.Skip.OwnRefit && all && worn.ModDir != null && root != null && worn.Rel != null)
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -959,16 +962,28 @@ public sealed partial class AutoRefitWatcher : IDisposable
                                   + "then refit what is worn", slot, worn.GamePath, feature ?? "");
                 log.Information("[Proteus] auto refit: {0} {1} draws its refit ({2}); left as it is ({3}); traced in {4} ms",
                                 slot, worn.GamePath, worn.Rel, OwnRefitSource.Code(why) + (feature == null ? "" : ": " + feature), traceMs);
-                return "skipped:OwnRefit:" + OwnRefitSource.Code(why);
+                // A size of the chest, legs, shoes or gloves in the record: the author's own size, or another in its group,
+                // may still be the one chosen. An accessory's record does not say which part its size is for.
+                string? group = AutoRefitDecisions.IsAccessory(slot) ? null : GroupOfWorn(root, worn);
+                if (group == null)
+                {
+                    SayUntraced(why, string.Format(Strings.AutoRefit.ItemInModFmt, worn.ModDir, SlotName(slot)));
+                    return "skipped:OwnRefit:" + OwnRefitSource.Code(why);
+                }
+                untraced = new Untraced(group, why);
+                skip = AutoRefitDecisions.Skip.None;
             }
-            log.Information("[Proteus] auto refit: {0} {1} draws its refit {2} ({3}); remaking it from the author's {4} ({5}); "
-                          + "traced in {6} ms", slot, worn.GamePath, src.OwnOption, worn.Rel, src.AuthorOption ?? "default data",
-                            src.Rel, traceMs);
-            remake = AutoRefitDecisions.Remake.From(src, worn.Rel);
-            walked = worn;
-            worn = worn with { Rel = src.Rel };
-            resolved = src.Full;
-            skip = AutoRefitDecisions.ShouldRefit(slot, worn, config.AutoRefitVanilla, outside);
+            else
+            {
+                log.Information("[Proteus] auto refit: {0} {1} draws its refit {2} ({3}); remaking it from the author's {4} ({5}); "
+                              + "traced in {6} ms", slot, worn.GamePath, src.OwnOption, worn.Rel, src.AuthorOption ?? "default data",
+                                src.Rel, traceMs);
+                remake = AutoRefitDecisions.Remake.From(src, worn.Rel);
+                walked = worn;
+                worn = worn with { Rel = src.Rel };
+                resolved = src.Full;
+                skip = AutoRefitDecisions.ShouldRefit(slot, worn, config.AutoRefitVanilla, outside);
+            }
         }
         if (skip != AutoRefitDecisions.Skip.None)
         {
@@ -1019,8 +1034,17 @@ public sealed partial class AutoRefitWatcher : IDisposable
             : (PenumbraBridge.ModSettingsSnapshot?)null;
         Enqueue(new Request(slot, worn, resolved, root, collectionId, all, beside,
                             accessory ? AutoRefitTargets.ChosenOf(pref) : null, Walked: walked,
-                            ModSettings: modSettings, Remake: remake));
+                            ModSettings: modSettings, Remake: remake, Untraced: untraced));
         return "enqueued";
+    }
+
+    /// <summary>The group a worn size of ours is recorded in; null when the record does not name it.</summary>
+    private static string? GroupOfWorn(string root, Worn worn)
+    {
+        var record = BodyRetargetWriter.ReadRecord(root);
+        return record?.Options.FirstOrDefault(e => RefitCore.Normal(e.File) == RefitCore.Normal(worn.Rel!)
+                                                   && string.Equals(e.GamePath, worn.GamePath, StringComparison.OrdinalIgnoreCase))
+               is { } entry ? record.GroupOf(entry) : null;
     }
 
     /// <summary>What each body and accessory slot draws: the mod and file supplying it, or the game's own. Framework
@@ -1540,11 +1564,21 @@ public sealed partial class AutoRefitWatcher : IDisposable
 
         // With the chest and legs on different bodies, whether the author's size is the size chosen depends on which
         // parts the piece reaches: asked once they are read (see below). One body asks it first, as it always did.
+        if (WornSizeIsRight(r, ownRecord, primary, lead, target, targets, TargetFor, item)) return;
         bool mixedParts = !string.Equals(targets.DirOf("_top"), targets.DirOf("_dwn"), StringComparison.OrdinalIgnoreCase);
         if (!mixedParts
             && await SwitchToAuthorSize(r, g, item, redirects, ownRecord, route, lead, target, primary, race,
                                         state.Version, null, ct, together, targets))
             return;
+
+        // ── a size of its own it cannot be remade from: another of its group, or left ──
+        if (r.Untraced != null)
+        {
+            if (!await SwitchToExisting(r, g, item, redirects, ownRecord, state, lead, target, primary, race, savePath, targets,
+                                        TargetFor, null, null, ct, together))
+                LeftUntraced(r, item);
+            return;
+        }
 
         // ── what it was made on, and which other parts of that body it reaches ──
         var (source, otherFrom) = ReadSource(g, state, lead, vanillaCat, bytes, garment, bones, primary, race,
@@ -1562,6 +1596,11 @@ public sealed partial class AutoRefitWatcher : IDisposable
                 return;
         }
 
+        // Not told: a size the mod already has for the body chosen is known by its record all the same.
+        if ((source == null || source.Confidence == Confidence.NoBodyMesh || !AutoRefitDecisions.Proceed(source.Confidence))
+            && await SwitchToExisting(r, g, item, redirects, ownRecord, state, lead, target, primary, race, savePath, targets,
+                                      TargetFor, null, null, ct, together))
+            return;
         if (source is not { } pick)
         {
             Say(string.Format(ProteusLoc.Localize("Chat.AutoRefit.Unsure.Fmt",
@@ -1626,6 +1665,10 @@ public sealed partial class AutoRefitWatcher : IDisposable
             Outcome(r, onTarget: true, pick, r.Worn.Rel);
             return;
         }
+        // The size the mod already has for these very sizes, switched on rather than made again.
+        if (await SwitchToExisting(r, g, item, redirects, ownRecord, state, lead, target, primary, race, savePath, targets,
+                                   TargetFor, parts.Others.Select(o => (o.Slot, o.To, o.Body)).ToList(), pick, ct, together))
+            return;
         var others = parts.Others.Select(o => (o.Slot, o.From, o.To)).ToList();
 
         BodyRetarget.BodyDraw? SourceMask(string slot)
@@ -1662,7 +1705,15 @@ public sealed partial class AutoRefitWatcher : IDisposable
         // left out below still goes into the option joined here.
         string option = OptionFor(others);
         string? joined = null;
-        if (together is { Plan: { Paired: true, Option: { } shared } })
+        // Into the size the mod already had, switched on for the other piece: an option of its own would switch it off.
+        bool intoExisting = false;
+        if (root != null && RefitCore.IsSharedSingleGroup(redirects, ownRecord, group, RefitCore.SingleGroups(root))
+            && SwitchedOnToJoin(r, g, root, group, savePath, ownRecord, targets, TargetFor) is { } on)
+        {
+            option = joined = on;
+            intoExisting = true;
+        }
+        else if (together is { Plan: { Paired: true, Option: { } shared } })
             option = joined = shared;
         else if (root != null && RefitCore.IsSharedSingleGroup(redirects, ownRecord, group, RefitCore.SingleGroups(root))
                  && RefitCore.JoinOption(ownRecord, group, savePath, targets.ChosenFiles(primary, lead, target, parts.Placed),
@@ -1709,7 +1760,7 @@ public sealed partial class AutoRefitWatcher : IDisposable
         }
         if (await LetBeOrPutBack(r, g, root, group, option, savePath, cutFrom, item, lead.Name, ct,
                                  pick, chestBeneath: chestBeneathTo?.Rel, chestBeneathDir: chestDir,
-                                 seam: compareSeam ? (seamKey, true) : null))
+                                 seam: compareSeam ? (seamKey, true) : null, intoExisting: intoExisting))
             return;
 
         // ── the refit ──
@@ -1820,7 +1871,8 @@ public sealed partial class AutoRefitWatcher : IDisposable
                                                                 plan.Report.SeamKept || plan.Report.SeamDropped != null
                                                                     ? RefitCore.RecordedSeam(seamKey, plan.Report.SeamKept)
                                                                     : null,
-                                                                GarmentRel: r.ModRoot != null ? r.Worn.Rel : null))
+                                                                GarmentRel: r.ModRoot != null ? r.Worn.Rel : null),
+                              intoExisting)
             is not { } saved)
             return;
         string savedRoot = saved.Root;
@@ -1872,6 +1924,8 @@ public sealed partial class AutoRefitWatcher : IDisposable
             || RefitCore.SwitchingGroup(redirects, r.Worn.GamePath, ownRecord?.OwnGroups, RefitCore.SingleGroups(r.ModRoot))
                is not { } sizeGroup)
             return false;
+        // Its author's file unknown, only its own group may change: another's switched on would leave this size on too.
+        if (r.Untraced != null && !string.Equals(r.Untraced.Group, sizeGroup, StringComparison.OrdinalIgnoreCase)) return false;
 
         // The author's sizes only: a refit Proteus saved here before is a copy of OURS, put back on — with its save
         // path and other parts checked — by the refit's own "made before" step, and must not be called the author's.
@@ -2038,13 +2092,14 @@ public sealed partial class AutoRefitWatcher : IDisposable
     /// <param name="chestBeneathDir">The body <paramref name="chestBeneath"/> is of; null takes the refit's own.</param>
     /// <param name="end">The hands or feet a glove or shoe rides on now (see <see cref="SameEnd"/>); null for plainly
     /// matched on the arms' or legs' body.</param>
+    /// <param name="intoExisting">The option is a size the mod already had, joined (see <see cref="SwitchedOnToJoin"/>).</param>
     private async Task<bool> LetBeOrPutBack(Request r, Gathered g, string? root, string group, string option,
                                             string savePath, string? cutFrom, string item, string body,
                                             CancellationToken ct, AutoRefitDecisions.Pick? source = null,
                                             IReadOnlyDictionary<string, string>? layers = null,
                                             string? chestBeneath = null, string? chestBeneathDir = null,
                                             (string Key, string Dir, string Rel)? end = null,
-                                            (string? Key, bool Compare)? seam = null)
+                                            (string? Key, bool Compare)? seam = null, bool intoExisting = false)
     {
         if (!r.Forced && root != null && ChoseOtherwise(g, root, group))
         {
@@ -2092,7 +2147,7 @@ public sealed partial class AutoRefitWatcher : IDisposable
         string? alsoOff = r.Remake is { } remake && string.Equals(remake.Group, group, StringComparison.OrdinalIgnoreCase)
             ? remake.OwnOption : null;
         // A size made by hand is switched on, never ours to take out again: undo switches it back (see AuthorSwitchedOn).
-        bool byHand = RecordedEntry(root, group, option, savePath) is { Auto: false };
+        bool byHand = intoExisting || RecordedEntry(root, group, option, savePath) is { Auto: false };
         if (await Apply(r, root, group, option, cutFrom, r.ModRoot == null, ct, authorSize: byHand, alsoOff: alsoOff) is { } offExisting)
         {
             Fail(r, string.Format(ProteusLoc.Localize("Chat.AutoRefit.Failed.Fmt", "[Proteus] Couldn't refit {0}: {1}"),
@@ -2113,12 +2168,13 @@ public sealed partial class AutoRefitWatcher : IDisposable
     /// <param name="fromGame">The garment is the game's own (see <see cref="BodyRetargetWriter.Entry.FromGame"/>).</param>
     /// <param name="provenance">What the refit was made from and onto, for the record (see
     /// <see cref="BodyRetargetWriter.Entry.SourceDir"/>).</param>
+    /// <param name="intoExisting">The option is a size the mod already had, joined: it stays remembered as one.</param>
     /// <returns>The mod it was saved into, the option it was saved as (see <see cref="RefitCore.AutomaticName"/>), with the
     /// save's warning if it had one; null when it failed, which the player has been told.</returns>
     private async Task<(string Root, string Option, string? Warning)?> SaveAndWear(Request r, Gathered g, string? root, string group, string savePath,
                                             BodyModIndex.Entry targetMod, string labelFrom, BodyRetargetWriter.Refit refit,
                                             string? cutFrom, RacialModelBake.Route route, string item, bool fromGame,
-                                            BodyRetargetWriter.Provenance? provenance)
+                                            BodyRetargetWriter.Provenance? provenance, bool intoExisting = false)
     {
         bool isVanilla = r.ModRoot == null;
         if (root == null)
@@ -2151,7 +2207,7 @@ public sealed partial class AutoRefitWatcher : IDisposable
         // Every refit's write into a mod comes through here: the one place the test harness hears of it.
         HarnessNoteRefit(targetMod.Dir);
 
-        if (await Apply(r, root, group, refit.Option, cutFrom, isVanilla, CancellationToken.None,
+        if (await Apply(r, root, group, refit.Option, cutFrom, isVanilla, CancellationToken.None, authorSize: intoExisting,
                         alsoOff: r.Remake is { } remade && string.Equals(remade.Group, group, StringComparison.OrdinalIgnoreCase)
                             ? remade.OwnOption : null) is { } off)
         {
@@ -2802,8 +2858,10 @@ public sealed partial class AutoRefitWatcher : IDisposable
     /// remake (the caller does what it always did); true when the switch-back ran, failed or not.
     /// </summary>
     /// <param name="authorSize">The author's size for the body, when known: (its group, option, the option worn there).</param>
+    /// <param name="file">The file drawn once switched back; null for the author's file the piece is worn from.</param>
     private async Task<bool> SwitchBackToSource(Request r, string item, string body, string why, CancellationToken ct,
-                                                (string Group, string Option, string? WornOption)? authorSize = null)
+                                                (string Group, string Option, string? WornOption)? authorSize = null,
+                                                string? file = null)
     {
         if (r.Remake is not { } remake || r.ModRoot is not { } root) return false;
         // Only while the old refit is still ticked: a path with no reread (an accessory) must never switch back over a
@@ -2833,7 +2891,7 @@ public sealed partial class AutoRefitWatcher : IDisposable
             log.Information("[Proteus] auto refit: {0}: {1} switched back to the author's {2} in {3}: {4}", item,
                             remake.OwnOption, string.Join(", ", sb.Options), sb.Group, why);
         }
-        Outcome(r, onTarget: true, null, r.Worn.Rel);
+        Outcome(r, onTarget: true, null, file ?? r.Worn.Rel);
         if (body.Length > 0) Finished(item, body);   // no "Refitted to :" line when no body is known (jewellery)
         return true;
     }

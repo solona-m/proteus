@@ -503,6 +503,14 @@
     "message": "[Proteus] El cuerpo elegido para los ajustes automáticos de esta colección, «{0}», no está instalado, así que no se ajusta nada. Elige otro en /proteus > Ajustes.",
     "description": ""
   },
+  "Chat.AutoRefit.LeftEdited.Fmt": {
+    "message": "[Proteus] {0} se queda como está: la talla que lleva se editó después de crearse. Deshaz antes esos cambios y vuelve a ajustar lo que llevas puesto.",
+    "description": ""
+  },
+  "Chat.AutoRefit.LeftUntraced.Fmt": {
+    "message": "[Proteus] {0} se queda como está: Proteus no puede saber a partir de qué archivo del mod se hizo la talla que lleva. Elige en Penumbra la talla del propio autor y vuelve a ajustar lo que llevas puesto.",
+    "description": ""
+  },
   "Chat.AutoRefit.PartBodyMissing.Fmt": {
     "message": "[Proteus] El cuerpo elegido para {0} en esta colección, «{1}», no está instalado, así que {2} no se ajustó a él. Elige otro en /proteus > Ajustes.",
     "description": ""
