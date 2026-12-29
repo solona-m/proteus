@@ -74,6 +74,7 @@ public sealed class AutoRefitUndoRowsTests : IDisposable
 
         Assert.Equal([("_top", "Outfit", "Rue+ — Medium"), ("_dwn", "Outfit", "Rue+ — A")], rows.Select(r => (r.Slot, r.ModDir, r.Option)));
         Assert.All(rows, r => Assert.Empty(r.With));
+        Assert.Equal([Top, Legs], rows.Select(r => r.GamePath));   // another model in the slot since is another piece
     }
 
     [Fact]
@@ -189,6 +190,31 @@ public sealed class AutoRefitUndoRowsTests : IDisposable
         Assert.Equal(["Legs"], back.Held);
         Assert.Empty(pref.AuthorSwitchedOn);
         Assert.Empty(pref.HeldBefore);
+    }
+
+    [Theory]
+    [Trait("Plan", "EDGE-body-size-ease-3")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void One_option_sizing_both_in_a_multi_choice_group_gives_both_pieces_their_earlier_options_back(bool legsRefitToo)
+    {
+        string root = Outfit("Multi", ("Top", [Top]), ("Legs", [Legs]), ("Glow", ["chara/x.tex"]));
+        Save(root, Items, "Rue — Small", Top, auto: true, from: "Top");
+        Save(root, Items, "Rue — Small", Legs, auto: true, from: "Legs");
+        if (legsRefitToo) Save(root, Items, "Rue legs", Legs, auto: false, from: "Legs");
+        ticks[Items] = legsRefitToo ? ["Glow", "Rue — Small", "Rue legs"] : ["Glow", "Rue — Small"];
+        pref.SwitchedOn.Add(Key(Items));
+        pref.Before[Key(Items)] = ["Top", "Legs"];
+        pref.HeldBefore[Key(Items)] = ["Legs", "Top"];
+
+        // Planned for the top alone, as when the legs are not worn or only the top's row is clicked.
+        var plan = Plan(root, Items, Top);
+        var removed = AutoRefitUndo.Undo(root, Top)!.Removed.ToHashSet();
+        var back = AutoRefitUndo.PutBack(pref, plan, ticks[Items], ["Rue — Small"], removed);
+
+        // Another size of the legs that stays on is not laid over with the author's.
+        Assert.Equal(legsRefitToo ? ["Glow", "Rue legs", "Top"] : ["Glow", "Top", "Legs"], back.Own);
+        Assert.Equal(["Legs", "Top"], back.Held);
     }
 
     [Fact]

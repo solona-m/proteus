@@ -121,12 +121,14 @@ internal static class AutoRefitUndo
     /// <summary>One group an undo puts back, as its options stood before anything was taken out.</summary>
     /// <param name="Off">Its options that go off: those serving an undone piece that a record or the automatic refit's
     /// own switch says are Proteus's to have put on.</param>
-    /// <param name="Serving">Every option of it serving an undone piece.</param>
+    /// <param name="Undone">The models of the undone pieces.</param>
+    /// <param name="Models">Per option of the group, every game path it publishes.</param>
     /// <param name="Ours">Every option of it that is Proteus's, whichever piece it serves.</param>
     /// <param name="Pieces">Per option of <paramref name="Off"/>, the models it switches with the undone piece: every one
     /// its record names, the chest and the legs where it publishes both, and every one of the author's own size.</param>
     internal sealed record GroupPlan(string Key, string Group, bool Multi, IReadOnlySet<string> Off,
-                                     IReadOnlySet<string> Serving, IReadOnlySet<string> Ours,
+                                     IReadOnlyCollection<string> Undone,
+                                     IReadOnlyDictionary<string, IReadOnlyList<string>> Models, IReadOnlySet<string> Ours,
                                      IReadOnlyDictionary<string, IReadOnlyList<string>> Pieces);
 
     /// <summary>The race a model's file is named for. A refit baked for the wearer's own race is served at another path than
@@ -155,13 +157,13 @@ internal static class AutoRefitUndo
         var ours = entries.Select(e => e.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (authorSwitched != null) ours.Add(authorSwitched);
 
-        var serving = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var published = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
         var off = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var pieces = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
         foreach (var o in options)
         {
+            published[o.Name] = o.Files.Keys.ToList();
             if (!o.Files.Keys.Any(path => gamePaths.Any(g => SamePiece(path, g)))) continue;
-            serving.Add(o.Name);
             if (!ours.Contains(o.Name)) continue;
             off.Add(o.Name);
             var recorded = entries.Where(e => string.Equals(e.Name, o.Name, StringComparison.OrdinalIgnoreCase))
@@ -170,13 +172,14 @@ internal static class AutoRefitUndo
             pieces[o.Name] = recorded.Count == 0 ? models : recorded.Concat(PairIn(models)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         }
         return new GroupPlan(AutoRefitDecisions.GroupKey(Path.GetFileName(root), group), group, RefitCore.IsMulti(root, group),
-                             off, serving, ours, pieces);
+                             off, gamePaths, published, ours, pieces);
     }
 
     /// <summary>
     /// What a group has ticked once the undone pieces are put back. A single-choice group goes back whole. In a
     /// multi-choice one only the undone pieces' options change: theirs go off, what was ticked for them before comes back,
-    /// and another piece's size — or anything the player ticked since — stays.
+    /// and another piece's size — or anything the player ticked since — stays. A piece sized by the same option goes off
+    /// with it, worn or not, so what was ticked for that one comes back too, unless another size of it stays on.
     /// </summary>
     /// <param name="now">Ticked before the undo touched the mod, by name: an option taken out moves the ones after it.
     /// Null when it could not be read, which takes what was ticked before.</param>
@@ -186,8 +189,13 @@ internal static class AutoRefitUndo
     {
         var back = before.Where(o => !removed.Contains(o));
         if (!plan.Multi || now == null) return back.ToList();
-        return now.Where(o => !plan.Off.Contains(o) && !removed.Contains(o))
-                  .Concat(back.Where(plan.Serving.Contains))
+        var stays = now.Where(o => !plan.Off.Contains(o) && !removed.Contains(o)).ToList();
+        var stillSized = stays.Where(plan.Ours.Contains).SelectMany(o => plan.Models.GetValueOrDefault(o) ?? []).ToList();
+        var lost = plan.Pieces.Where(p => now.Contains(p.Key, StringComparer.OrdinalIgnoreCase)).SelectMany(p => p.Value)
+                       .Where(p => !stillSized.Any(s => SamePiece(s, p)))
+                       .Concat(plan.Undone).ToList();
+        return stays.Concat(back.Where(o => plan.Models.TryGetValue(o, out var models)
+                                            && models.Any(m => lost.Any(l => SamePiece(l, m)))))
                   .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
@@ -236,7 +244,8 @@ internal static class AutoRefitUndo
     /// <summary>A worn piece the automatic refit sized, as Settings lists it.</summary>
     /// <param name="Option">The size it is in: the refit's option, or the one of the mod's switched on for it.</param>
     /// <param name="With">The slots of the other worn pieces that go back with it: sized by the same option.</param>
-    internal sealed record Row(string Slot, string ModDir, string Option, IReadOnlyList<string> With);
+    /// <param name="GamePath">The model worn: another of the mod's put on in the slot since is not the piece listed.</param>
+    internal sealed record Row(string Slot, string ModDir, string Option, IReadOnlyList<string> With, string GamePath);
 
     /// <summary>
     /// The worn pieces the undo has something to put back for, in the order given: one with an automatic refit in its mod,
@@ -262,7 +271,7 @@ internal static class AutoRefitUndo
             var with = worn.Where(w => w.Slot != slot && string.Equals(w.ModDir, dir, StringComparison.OrdinalIgnoreCase)
                                        && plan.Pieces[option].Any(p => SamePiece(p, w.GamePath)))
                            .Select(w => w.Slot).ToList();
-            rows.Add(new Row(slot, dir, option, with));
+            rows.Add(new Row(slot, dir, option, with, gamePath));
         }
         return rows;
     }

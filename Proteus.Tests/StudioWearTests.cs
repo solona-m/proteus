@@ -257,6 +257,17 @@ public sealed class StudioWearTests : IDisposable
     }
 
     [Fact]
+    [Trait("Plan", "EDGE-body-size-ease-14")]
+    public void A_mod_that_is_off_stays_off_for_an_option_that_cannot_be_ticked()
+    {
+        game.On = false;
+        var r = Pick(source: "Mix / #2");
+        Assert.Equal(["option-unclear"], r.Codes);
+        Assert.Equal(["leave Outfit"], game.Did);
+        Assert.False(game.On);
+    }
+
+    [Fact]
     [Trait("Plan", "EDGE-body-size-ease-15")]
     public void Another_mod_that_wins_is_named_and_nothing_is_equipped()
     {

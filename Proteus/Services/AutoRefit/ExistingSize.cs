@@ -46,6 +46,9 @@ internal static class ExistingSize
         /// body mod that is not installed here, whose labels alone say too little.</summary>
         public Func<string, bool> SameSkin { get; init; } = _ => false;
 
+        /// <summary>The author's file worn and the size of the body it was made on, where known; null when the file is not.</summary>
+        public Garment? Worn { get; init; }
+
         /// <summary>Only this group; null for any.</summary>
         public string? OnlyGroup { get; init; }
 
@@ -53,12 +56,35 @@ internal static class ExistingSize
         public bool Automatic { get; init; }
     }
 
+    /// <summary>A file of the author's: where it is in the mod, and the size it was made on, or null.</summary>
+    internal sealed record Garment(string Rel, string? MadeOn);
+
+    /// <summary>
+    /// Whether a size was cut from the garment worn, in this size or another of it — "Rue S" cut from the author's M is as
+    /// good over their L. Two files made on one body size are two garments, a cropped coat and a long one, and so are two
+    /// whose sizes are not known. True when the record does not say what the size was cut from.
+    /// </summary>
+    internal static bool SameGarment(BodyRetargetWriter.Entry e, Garment? worn)
+    {
+        if (worn == null || e.GarmentRel == null || SameFile(e, worn)) return true;
+        return worn.MadeOn is { Length: > 0 } on && e.From.Length > 0 && !IsMadeOn(e.From, on);
+    }
+
+    private static bool SameFile(BodyRetargetWriter.Entry e, Garment? worn)
+        => worn != null && e.GarmentRel != null && RefitCore.Normal(e.GarmentRel) == RefitCore.Normal(worn.Rel);
+
+    /// <summary>Whether a recorded source ("Bibo+ — Medium + Legs A", the body's name only where it changed) is of the size
+    /// for the piece's own part, which is named first.</summary>
+    private static bool IsMadeOn(string from, string label)
+        => from == label || from.StartsWith(label + Joint, StringComparison.Ordinal)
+           || from.EndsWith(" — " + label, StringComparison.Ordinal) || from.Contains(" — " + label + Joint, StringComparison.Ordinal);
+
     /// <summary>The option of a group that is the size chosen, and its file of the piece.</summary>
     internal sealed record Found(string Group, string Option, string File, bool Automatic);
 
     /// <summary>
-    /// The option holding the piece in the sizes chosen, or null. Of several: the one ticked, else one in a group of the
-    /// author's, else the newest file, else the last recorded.
+    /// The option holding the piece in the sizes chosen, or null. Of several: the one cut from the very file worn, else the
+    /// one ticked, else one in a group of the author's, else the newest file, else the last recorded.
     /// </summary>
     internal static Found? Find(string modRoot, BodyRetargetWriter.Record? record,
                                 IReadOnlyList<PenumbraModMeta.Redirect> redirects, Query q)
@@ -68,7 +94,7 @@ internal static class ExistingSize
         if (labels.Count == 0) return null;
         string own = q.Chosen[q.Slot].Dir;
 
-        var found = new List<(Found Found, bool Ticked, bool Authors, DateTime Written, int Order)>();
+        var found = new List<(Found Found, bool SameFile, bool Ticked, bool Authors, DateTime Written, int Order)>();
         for (int i = 0; i < record.Options.Count; i++)
         {
             var e = record.Options[i];
@@ -77,17 +103,18 @@ internal static class ExistingSize
             if (q.OnlyGroup != null && !Same(group, q.OnlyGroup)) continue;
             if (!Same(e.GamePath, q.GamePath) || !labels.Contains(e.To, StringComparer.Ordinal)) continue;
             if (!Same(e.BodyMod, own) && q.Installed(e.BodyMod)) continue;
+            if (!SameGarment(e, q.Worn)) continue;
             // Still what the option publishes, and there, inside the mod.
             if (!Publishes(redirects, group, e.Name, e.GamePath, e.File)) continue;
             if (!ModPath.TryResolve(modRoot, e.File, out string full) || !File.Exists(full)) continue;
             if (!FitsTheRest(record, redirects, group, e, q)) continue;
             if (!Same(e.BodyMod, own) && !q.SameSkin(e.File)) continue;
-            found.Add((new Found(group, e.Name, e.File, e.Auto),
+            found.Add((new Found(group, e.Name, e.File, e.Auto), SameFile(e, q.Worn),
                        q.Ticked(group)?.Contains(e.Name, StringComparer.OrdinalIgnoreCase) == true,
                        e.InAuthorGroup, File.GetLastWriteTimeUtc(full), i));
         }
-        return found.OrderByDescending(f => f.Ticked).ThenByDescending(f => f.Authors).ThenByDescending(f => f.Written)
-                    .ThenByDescending(f => f.Order).Select(f => f.Found).FirstOrDefault();
+        return found.OrderByDescending(f => f.SameFile).ThenByDescending(f => f.Ticked).ThenByDescending(f => f.Authors)
+                    .ThenByDescending(f => f.Written).ThenByDescending(f => f.Order).Select(f => f.Found).FirstOrDefault();
     }
 
     /// <summary>

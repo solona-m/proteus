@@ -39,9 +39,11 @@ public sealed class ExistingSizeTests : IDisposable
         try { Directory.Delete(Path.GetDirectoryName(root)!, recursive: true); } catch { /* best effort */ }
     }
 
-    private void Save(string option, string gamePath, string to, string group = Size, string body = "Rue", bool auto = false, string? from = null)
-        => Assert.True(BodyRetargetWriter.Save(root, group, gamePath, body, "Bibo — Medium",
-                                               [new BodyRetargetWriter.Refit(option, [1, 2, 3], to)], from, auto: auto).Ok);
+    private void Save(string option, string gamePath, string to, string group = Size, string body = "Rue", bool auto = false, string? from = null,
+                      string? cutFrom = null, string madeOn = "Bibo — Medium")
+        => Assert.True(BodyRetargetWriter.Save(root, group, gamePath, body, madeOn,
+                                               [new BodyRetargetWriter.Refit(option, [1, 2, 3], to)], from, auto: auto,
+                                               garmentRel: cutFrom).Ok);
 
     private BodyRetargetWriter.Record Record => BodyRetargetWriter.ReadRecord(root)!;
 
@@ -188,6 +190,34 @@ public sealed class ExistingSizeTests : IDisposable
         Assert.Equal("Own", Find(Top_() with { Ticked = g => g == "Body — top" ? ["Own"] : null })!.Option);
         Assert.Equal("Older", Find(Top_() with { Ticked = g => g == Size ? ["Older"] : null })!.Option);
         Assert.Equal("Own", Find(Top_() with { OnlyGroup = "Body — top" })!.Option);
+    }
+
+    [Theory]
+    [Trait("Plan", "AC-body-size-ease-8")]
+    [InlineData("Bibo — Medium", "Large", true)]              // the author's M and L: one coat
+    [InlineData("Bibo — Medium", "Medium", false)]            // the cropped coat and the long one, both on Medium
+    [InlineData("Medium + Legs A", "Medium", false)]
+    [InlineData("Bibo — Medium + Legs A", "Medium", false)]
+    [InlineData("Bibo — Medium", null, false)]                // not known: not sure
+    public void A_size_cut_from_another_garment_is_no_match_and_one_from_another_size_of_it_is(string madeOn, string? wornOn, bool found)
+    {
+        Save("Rue S", Top, "Small", cutFrom: "author/long_top.mdl", madeOn: madeOn);
+        ExistingSize.Query Worn(string rel) => Top_() with { Worn = new(rel, wornOn) };
+
+        Assert.Equal(found, Find(Worn("author/cropped_top.mdl")) != null);
+        Assert.NotNull(Find(Worn("Author\\long_top.mdl")));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-body-size-ease-24")]
+    public void The_size_cut_from_the_very_file_worn_comes_first()
+    {
+        Save("From L", Top, "Small", cutFrom: "author/l_top.mdl", madeOn: "Bibo — Large");
+        Save("From M", Top, "Small", cutFrom: "author/m_top.mdl");
+        var q = Top_() with { Worn = new("author/l_top.mdl", "Large"), Ticked = _ => ["From M"] };
+        Assert.Equal("From L", Find(q)!.Option);
+        Save("Before it was recorded", Top, "Small");
+        Assert.NotNull(Find(Top_() with { Worn = new("author/other.mdl", null) }));   // its record does not say: as before
     }
 
     // ── the size worn is already right ──────────────────────────────────────

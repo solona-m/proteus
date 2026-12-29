@@ -91,6 +91,18 @@ internal sealed class StudioWear(IStudioWearGame game, Dalamud.Plugin.Services.I
                     "{0} is holding this mod's settings, so this size wasn't switched on."), game.HolderOf(collection, mod)));
                 return Done(false);
             }
+            var groups = StudioWearPlan.GroupsOf(PenumbraModMeta.TryReadGroups(modRoot) ?? []);
+            var own = BodyRetargetWriter.ReadRecord(modRoot)?.OwnGroups ?? [];
+            StudioWearPlan.Switch Plan(IReadOnlyDictionary<string, List<string>>? ticked)
+                => StudioWearPlan.Choose(row, groups, redirects ?? [], own, ticked);
+
+            // First: a mod is not switched on, with all its other pieces, for an option that cannot be.
+            if (Plan(settings?.Options).Unclear)
+            {
+                Say("option-unclear", string.Format(ProteusLoc.Localize("Parts.Wear.Unclear.Fmt",
+                    "\"{0}\" can't be switched on from here; pick it in Penumbra."), row.Source));
+                return Done(false);
+            }
             if (!on)
             {
                 if (!game.Enable(collection, mod)) return Refused();
@@ -99,16 +111,7 @@ internal sealed class StudioWear(IStudioWearGame game, Dalamud.Plugin.Services.I
                 settings = game.Settings(collection, mod);
             }
 
-            var groups = StudioWearPlan.GroupsOf(PenumbraModMeta.TryReadGroups(modRoot) ?? []);
-            var own = BodyRetargetWriter.ReadRecord(modRoot)?.OwnGroups ?? [];
-            StudioWearPlan.Switch Plan(IReadOnlyDictionary<string, List<string>>? ticked)
-                => StudioWearPlan.Choose(row, groups, redirects ?? [], own, ticked);
-
-            var plan = Plan(held ? game.TickedBeneath(collection, mod) : settings?.Options);
-            if (plan.Unclear)
-                Say("option-unclear", string.Format(ProteusLoc.Localize("Parts.Wear.Unclear.Fmt",
-                    "\"{0}\" can't be switched on from here; pick it in Penumbra."), row.Source));
-            foreach (var change in plan.Changes)
+            foreach (var change in Plan(held ? game.TickedBeneath(collection, mod) : settings?.Options).Changes)
             {
                 if (!game.SetOption(collection, mod, change.Group, change.Options)) return Refused();
                 switched = true;
@@ -129,16 +132,13 @@ internal sealed class StudioWear(IStudioWearGame game, Dalamud.Plugin.Services.I
 
         if (!Showing())
         {
-            if (!codes.Contains("option-unclear"))
-            {
-                string? winner = WinnerOf(modRoot, game.Resolve(row.GamePath));
-                if (winner == null || string.Equals(winner, mod, StringComparison.OrdinalIgnoreCase))
-                    Say("other-option", ProteusLoc.Localize("Parts.Wear.OtherOption",
-                        "Another option of this mod changes the same piece, so this size isn't showing."));
-                else
-                    Say("other-mod", string.Format(ProteusLoc.Localize("Parts.Wear.OtherMod.Fmt",
-                        "\"{0}\" also changes this piece and has a higher priority in Penumbra, so this size isn't showing."), winner));
-            }
+            string? winner = WinnerOf(modRoot, game.Resolve(row.GamePath));
+            if (winner == null || string.Equals(winner, mod, StringComparison.OrdinalIgnoreCase))
+                Say("other-option", ProteusLoc.Localize("Parts.Wear.OtherOption",
+                    "Another option of this mod changes the same piece, so this size isn't showing."));
+            else
+                Say("other-mod", string.Format(ProteusLoc.Localize("Parts.Wear.OtherMod.Fmt",
+                    "\"{0}\" also changes this piece and has a higher priority in Penumbra, so this size isn't showing."), winner));
             return Done(false);
         }
         // Hair, a face, a tail or ears: nothing to equip.

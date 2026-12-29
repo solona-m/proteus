@@ -79,7 +79,12 @@ public sealed partial class AutoRefitWatcher
         return undoRows;
     }
 
-    /// <summary>Undo the automatic refit of the one piece worn in <paramref name="slot"/> from <paramref name="modDir"/>. Should
-    /// it have come off since it was listed, nothing is undone, and that is said. Framework thread.</summary>
-    internal void UndoWornPiece(string modDir, string slot) => UndoWorn(modDir, slot);
+    /// <summary>Undo the automatic refit of the one piece listed. Should it have come off since, or another model of the mod
+    /// be in its slot, nothing is undone, and that is said. Framework thread.</summary>
+    internal void UndoWornPiece(AutoRefitUndo.Row row)
+    {
+        var worn = ReadWorn(penumbra.GetActivePlayerModelPaths(), penumbra.GetModDirectory(), out _);
+        if (worn.TryGetValue(row.Slot, out var now) && AutoRefitUndo.SamePiece(now.GamePath, row.GamePath)) UndoWorn(row.ModDir, row.Slot);
+        else current = new View(Localization.Strings.AutoRefit.UndoNothing);
+    }
 }

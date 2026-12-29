@@ -195,8 +195,8 @@ internal sealed class AutoRefitPanel(AutoRefitWatcher watcher, PenumbraBridge pe
             ImGui.TableNextColumn();
             using (ImRaii.Disabled(!armed || watcher.Undoing || watcher.Current.Busy))
                 if (ImGui.Button(s.UndoPiece + "##autoRefitUndo" + row.Slot))
-                    watcher.UndoWornPiece(row.ModDir, row.Slot);
-            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(s.UndoPieceTip);
+                    watcher.UndoWornPiece(row);
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(with == null ? s.UndoPieceTip : with + "\n\n" + s.UndoPieceTip);
         }
         ImGui.EndTable();
     }
