@@ -80,11 +80,19 @@ public sealed partial class AutoRefitWatcher
                     : wornSize.GarmentRel is { } cutFrom ? new ExistingSize.Garment(cutFrom, ExistingSize.MadeOnOf(wornSize.From, NameOf(wornSize.BodyMod))) : null;
 
         var ticked = OptionsOf(g.Settings, dir);
+        var drawn = g.Drawn?.Select(AutoRefitUndo.PieceOf).ToHashSet();
+        string? WornIn(string group) => ExistingSize.WornOption(redirects, group, TickedNow(r, g, dir, group), r.Worn.Rel!);
+        // A remake's own option goes off, and what its group reads as switched back to is not on.
+        List<string> GoesOff(string group)
+            => [.. WornIn(group) is { } worn ? [worn] : Array.Empty<string>(),
+                .. r.Remake is { } remake && string.Equals(remake.Group, group, StringComparison.OrdinalIgnoreCase)
+                    ? remake.BackTo.Append(remake.OwnOption) : []];
         var found = ExistingSize.Find(root, record, redirects, new ExistingSize.Query(slot, savePath, chosen, others?.Select(o => o.Slot).ToList())
         {
             Ticked = group => ticked?.FirstOrDefault(o => string.Equals(o.Key, group, StringComparison.OrdinalIgnoreCase)).Value,
             DrawnFrom = group => TickedNow(r, g, dir, group),
-            Drawn = path => g.Drawn?.Contains(path) != false,
+            GoesOff = GoesOff,
+            Drawn = path => drawn?.Contains(AutoRefitUndo.PieceOf(path)) != false,
             MustCover = pair is { Plan: { Paired: true } plan } ? plan.PairPaths.Values.ToList() : [],
             Installed = body => state.Find(body) != null,
             SameSkin = file => AuthorSizeCached(root, "", [("size", file)], lead, target, slot, race, state.Version, view) != null,
@@ -95,7 +103,7 @@ public sealed partial class AutoRefitWatcher
         });
         if (found == null) return false;
 
-        string? wornThere = BodyRetargetWriter.OptionOfFile(redirects, r.Worn.Rel!, found.Group);
+        string? wornThere = WornIn(found.Group);
         if (r.Remake != null)
             return await SwitchBackToSource(r, item, lead.Name, "the mod already has the size chosen", ct,
                                             (found.Group, found.Option, wornThere), found.File);

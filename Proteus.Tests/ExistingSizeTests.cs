@@ -327,6 +327,33 @@ public sealed class ExistingSizeTests : IDisposable
 
     [Fact]
     [Trait("Plan", "EDGE-body-size-ease-8")]
+    public void In_a_multi_choice_group_the_option_that_goes_off_takes_no_worn_piece_with_it()
+    {
+        PenumbraModMeta.AddFileOptions(root, Size,
+            [new("Coat", new Dictionary<string, string> { [Top] = "author/top.mdl" }),
+             new("Coat with gloves", new Dictionary<string, string> { [Top] = "author/top.mdl", [Glove] = "author/glv.mdl" }),
+             new("Gloves", new Dictionary<string, string> { [Glove] = "author/glv.mdl" })]);
+        Save("Rue S", Top, "Small");
+        string meta = Path.Combine(root, PenumbraModMeta.MetaFile);
+        File.WriteAllText(meta, File.ReadAllText(meta).Replace("\"Single\"", "\"Multi\""));
+        Assert.True(RefitCore.IsMulti(root, Size));
+        var redirects = PenumbraModMeta.ReadAllRedirects(root);
+        ExistingSize.Found? With(params string[] on) => Find(Top_() with
+        {
+            Drawn = p => p is Top or Glove, Ticked = _ => on,
+            GoesOff = g => [ExistingSize.WornOption(redirects, g, on, "author/top.mdl")!],
+        });
+
+        // The two coats share a file: the one ticked is the one that goes, not the first.
+        Assert.Equal("Coat with gloves", ExistingSize.WornOption(redirects, Size, ["Coat with gloves"], "Author\\top.mdl"));
+        Assert.Equal("Coat", ExistingSize.WornOption(redirects, Size, [], "author/top.mdl"));
+        Assert.Null(With("Coat with gloves"));
+        Assert.NotNull(With("Coat with gloves", "Gloves"));    // still given by one that stays
+        Assert.NotNull(With("Coat", "Gloves"));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-body-size-ease-8")]
     public void The_piece_drawn_for_another_race_than_it_is_saved_for_is_no_other_piece()
     {
         const string drawn = "chara/equipment/e6255/model/c0101e6255_top.mdl";
@@ -350,6 +377,15 @@ public sealed class ExistingSizeTests : IDisposable
         Assert.Null(Find(q));
         Save("Rue S", Legs, "Legs A", from: "L");
         Assert.NotNull(Find(q));
+
+        // Nothing of the author's carried along: the legs it gives are worn all the same, whichever race they are drawn for.
+        var worn = new[] { top, legs }.Select(AutoRefitUndo.PieceOf).ToHashSet();
+        q = q with { Drawn = p => worn.Contains(AutoRefitUndo.PieceOf(p)) };
+        Save("Rue 2", Top, "Small", group: "Body — both");
+        Save("Rue 2", Legs, "Legs B", group: "Body — both");
+        Assert.Null(Find(q with { OnlyGroup = "Body — both" }));
+        Save("Rue 2", Legs, "Legs A", group: "Body — both");
+        Assert.NotNull(Find(q with { OnlyGroup = "Body — both" }));
     }
 
     [Fact]
@@ -467,7 +503,8 @@ public sealed class ExistingSizeTests : IDisposable
         string src = Source("AutoRefitWatcher.ExistingSize.cs");
         InOrder(src, "private async Task<bool> SwitchToExisting(",
                 "NameOf(source.Dir), [source.Option.Label]", "new ExistingSize.Garment(r.Worn.Rel!, madeOn)",
-                "MadeOnOf(wornSize.From, NameOf(wornSize.BodyMod))", "DrawnFrom = group => TickedNow(r, g, dir, group)", "Worn = garment", "NameOf = NameOf", "OnlyGroup = r.Untraced?.Group", "if (r.Remake != null)",
+                "MadeOnOf(wornSize.From, NameOf(wornSize.BodyMod))", "DrawnFrom = group => TickedNow(r, g, dir, group)", "GoesOff = GoesOff",
+                "drawn?.Contains(AutoRefitUndo.PieceOf(path)) != false", "Worn = garment", "NameOf = NameOf", "OnlyGroup = r.Untraced?.Group", "wornThere = WornIn(found.Group)", "if (r.Remake != null)",
                 "SwitchBackToSource(", "!r.Forced && ChoseOtherwise(g, root, found.Group)", "await Apply(",
                 "authorSize: !found.Automatic", "Outcome(r, onTarget: true, source, found.File)");
 

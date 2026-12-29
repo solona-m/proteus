@@ -36,7 +36,11 @@ internal static class ExistingSize
         /// a remake reads its own as switched back.</summary>
         public Func<string, IReadOnlyCollection<string>?>? DrawnFrom { get; init; }
 
-        /// <summary>Whether a model is drawn on the character now.</summary>
+        /// <summary>The options of a multi-choice group that go off as a size of it goes on (see <see cref="WornOption"/>); in
+        /// a single-choice one they all do.</summary>
+        public Func<string, IReadOnlyCollection<string>> GoesOff { get; init; } = _ => [];
+
+        /// <summary>Whether a model is drawn on the character now, for whichever race.</summary>
         public Func<string, bool> Drawn { get; init; } = _ => true;
 
         /// <summary>Models the option must size as well: the other piece of an option sizing the chest and the legs, worn
@@ -207,24 +211,36 @@ internal static class ExistingSize
                      .All(p => EntryOf(record, group, option.Name, p) is { } e && IsChosen(e, PairSlot(p)!, q.Chosen));
     }
 
+    /// <summary>The option of a group a worn file is drawn from, the ticked ones first: an author's options can share a file.
+    /// In a multi-choice group it is the one the size switched on takes the place of.</summary>
+    internal static string? WornOption(IReadOnlyList<PenumbraModMeta.Redirect> redirects, string group,
+                                       IReadOnlyCollection<string>? ticked, string file)
+        => ticked?.FirstOrDefault(o => redirects.Any(r => Same(r.Source, group + " / " + o)
+                                                          && RefitCore.Normal(r.File) == RefitCore.Normal(file)))
+           ?? BodyRetargetWriter.OptionOfFile(redirects, file, group);
+
     /// <summary>The size an option records for a piece: at its own path, else at the one it was saved at for another race.</summary>
     private static BodyRetargetWriter.Entry? EntryOf(BodyRetargetWriter.Record record, string group, string option, string gamePath)
         => record.Options.Where(e => Same(e.Name, option) && Same(record.GroupOf(e), group) && AutoRefitUndo.SamePiece(e.GamePath, gamePath))
                          .OrderByDescending(e => Same(e.GamePath, gamePath)).FirstOrDefault();
 
     /// <summary>
-    /// Whether switching the option on leaves the other worn pieces what the group gives them now. In a single-choice group
-    /// none may be left out, whichever piece it is: its model would go. And a glove goes on after the top, whose own refit it
+    /// Whether switching the option on leaves the other worn pieces what the group gives them now. None that an option going
+    /// off gives may be left out, whichever piece it is, unless one staying on gives it too: its model would go. And a glove goes on after the top, whose own refit it
     /// must not switch off again for a size naming less than the one on ("Small" for "Small + Legs A"), or for one cut from
     /// another garment.
     /// </summary>
     private static bool KeepsTheRest(string modRoot, BodyRetargetWriter.Record record, IReadOnlyList<PenumbraModMeta.Redirect> redirects,
                                      string group, BodyRetargetWriter.Entry option, Query q)
     {
-        var served = redirects.Where(r => Same(r.Source, group + " / " + option.Name)).Select(r => r.GamePath).ToList();
-        bool single = !RefitCore.IsMulti(modRoot, group);
-        foreach (string on in (q.DrawnFrom ?? q.Ticked)(group) ?? [])
+        var ticked = (q.DrawnFrom ?? q.Ticked)(group) ?? [];
+        var goesOff = RefitCore.IsMulti(modRoot, group) ? q.GoesOff(group) : ticked;
+        var after = ticked.Where(o => !goesOff.Contains(o, StringComparer.OrdinalIgnoreCase)).Append(option.Name)
+                          .Select(o => group + " / " + o).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var served = redirects.Where(r => after.Contains(r.Source)).Select(r => AutoRefitUndo.PieceOf(r.GamePath)).ToHashSet();
+        foreach (string on in ticked)
         {
+            bool off = goesOff.Contains(on, StringComparer.OrdinalIgnoreCase);
             if (Same(on, option.Name)) continue;
             foreach (var r in redirects.Where(r => Same(r.Source, group + " / " + on)))
             {
@@ -232,7 +248,7 @@ internal static class ExistingSize
                 // The piece itself may be saved for another race than the one it is drawn in.
                 if (!path.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase) || AutoRefitUndo.SamePiece(path, q.GamePath)
                     || !q.Drawn(path)) continue;
-                if (single && !served.Any(p => AutoRefitUndo.SamePiece(p, path))) return false;
+                if (off && !served.Contains(AutoRefitUndo.PieceOf(path))) return false;
                 if (PairSlot(path) is not { } slot) continue;
                 var now = EntryOf(record, group, on, path);
                 var then = EntryOf(record, group, option.Name, path);

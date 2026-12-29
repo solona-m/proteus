@@ -137,7 +137,8 @@ internal static class AutoRefitUndo
         @"/c\d{4}(?=[ea]\d{4}_)",
         System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
 
-    private static string PieceOf(string gamePath) => RaceOf.Replace(gamePath.Replace('\\', '/'), "/").ToLowerInvariant();
+    /// <summary>A model's path without its race: what tells one piece of gear from another.</summary>
+    internal static string PieceOf(string gamePath) => RaceOf.Replace(gamePath.Replace('\\', '/'), "/").ToLowerInvariant();
 
     /// <summary>Whether two model paths are one piece of gear, whichever races they are for.</summary>
     internal static bool SamePiece(string a, string b) => PieceOf(a) == PieceOf(b);
