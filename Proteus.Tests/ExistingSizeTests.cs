@@ -306,6 +306,36 @@ public sealed class ExistingSizeTests : IDisposable
     }
 
     [Fact]
+    [Trait("Plan", "EDGE-body-size-ease-8")]
+    public void No_worn_piece_is_left_out_by_the_size_switched_on()
+    {
+        PenumbraModMeta.AddFileOptions(root, Size,
+            [new("With gloves", new Dictionary<string, string> { [Top] = "author/top.mdl", [Glove] = "author/glv.mdl" })]);
+        // The top sized, its option without the gloves worn with it.
+        Save("Rue S", Top, "Small", cutFrom: "author/top.mdl");
+        var top = Top_() with { Drawn = p => p is Top or Glove, Ticked = _ => ["With gloves"], Worn = new("author/top.mdl", null) };
+        Assert.Null(Find(top));
+        Assert.NotNull(Find(top with { Drawn = p => p == Top }));             // no gloves worn
+        Save("Rue S", Top, "Small", from: "With gloves", cutFrom: "author/top.mdl");
+        Assert.NotNull(Find(top));                                            // carried along with it
+
+        // The gloves sized, their option without the top, which is on the author's own size.
+        Save("Rue gloves", Glove, "Small", group: Size);
+        Assert.DoesNotContain("Rue gloves", Find(Glove_("With gloves"))?.Option ?? "");
+        Assert.Equal("Rue gloves", Find(Glove_("With gloves") with { Drawn = p => p == Glove })!.Option);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-body-size-ease-8")]
+    public void The_piece_drawn_for_another_race_than_it_is_saved_for_is_no_other_piece()
+    {
+        const string drawn = "chara/equipment/e6255/model/c0101e6255_top.mdl";
+        PenumbraModMeta.AddFileOptions(root, Size, [new("L", new Dictionary<string, string> { [drawn] = "author/l.mdl" })]);
+        Save("Rue S", Top, "Small");
+        Assert.NotNull(Find(Top_() with { Drawn = p => p == drawn, Ticked = _ => ["L"] }));
+    }
+
+    [Fact]
     [Trait("Plan", "EDGE-body-size-ease-29")]
     public void A_glove_joins_the_tops_numbered_refit_and_not_the_size_made_by_hand()
     {

@@ -76,7 +76,8 @@ internal sealed class StudioWear(IStudioWearGame game, Dalamud.Plugin.Services.I
         if (PenumbraModMeta.TryReadAllRedirectsNow(modRoot) is not { } redirects)
         {
             Say("unreadable", string.Format(ProteusLoc.Localize("Parts.Wear.Unclear.Fmt",
-                "\"{0}\" can't be switched on from here; pick it in Penumbra."), row.Source));
+                "\"{0}\" can't be switched on from here; pick it in Penumbra."),
+                row.Source.Length > 0 ? row.Source : Path.GetFileName(row.File)));
             return Done(false);
         }
         // An imported pack's piece is drawn from Proteus's own mod: its option can be ticked, the rest says nothing of it.

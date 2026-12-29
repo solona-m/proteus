@@ -208,9 +208,10 @@ internal static class ExistingSize
     }
 
     /// <summary>
-    /// Whether switching the option on leaves the worn chest and legs as the group has them now, where that is right: a glove
-    /// goes on after the top, whose own refit it must not switch off again — for a size naming less than the one on
-    /// ("Small" for "Small + Legs A"), for one cut from another garment, or, in a single-choice group, for none.
+    /// Whether switching the option on leaves the other worn pieces what the group gives them now. In a single-choice group
+    /// none may be left out, whichever piece it is: its model would go. And a glove goes on after the top, whose own refit it
+    /// must not switch off again for a size naming less than the one on ("Small" for "Small + Legs A"), or for one cut from
+    /// another garment.
     /// </summary>
     private static bool KeepsTheRest(string modRoot, BodyRetargetWriter.Record record, IReadOnlyList<PenumbraModMeta.Redirect> redirects,
                                      string group, BodyRetargetWriter.Entry option, Query q)
@@ -218,21 +219,23 @@ internal static class ExistingSize
         BodyRetargetWriter.Entry? In(string name, string path)
             => record.Options.FirstOrDefault(e => Same(e.Name, name) && Same(record.GroupOf(e), group) && Same(e.GamePath, path));
 
+        var served = redirects.Where(r => Same(r.Source, group + " / " + option.Name)).Select(r => r.GamePath).ToList();
+        bool single = !RefitCore.IsMulti(modRoot, group);
         foreach (string on in (q.DrawnFrom ?? q.Ticked)(group) ?? [])
         {
             if (Same(on, option.Name)) continue;
             foreach (var r in redirects.Where(r => Same(r.Source, group + " / " + on)))
             {
                 string path = r.GamePath.Replace('\\', '/');
-                if (Same(path, q.GamePath) || PairSlot(path) is not { } slot || !q.Drawn(path)) continue;
+                // The piece itself may be saved for another race than the one it is drawn in.
+                if (!path.EndsWith(".mdl", StringComparison.OrdinalIgnoreCase) || AutoRefitUndo.SamePiece(path, q.GamePath)
+                    || !q.Drawn(path)) continue;
+                if (single && !served.Any(p => AutoRefitUndo.SamePiece(p, path))) return false;
+                if (PairSlot(path) is not { } slot) continue;
                 var now = In(on, path);
                 var then = In(option.Name, path);
+                if (then == null) continue;
                 bool right = now != null && IsChosen(now, slot, q.Chosen);
-                if (then == null)
-                {
-                    if (right && !RefitCore.IsMulti(modRoot, group)) return false;
-                    continue;
-                }
                 if (right && then.To != now!.To && !then.To.StartsWith(now.To + Joint, StringComparison.Ordinal)) return false;
                 var garment = now == null ? new Garment(r.File, null)
                             : now.GarmentRel is { } cutFrom ? new Garment(cutFrom, MadeOnOf(now.From, q.NameOf(now.BodyMod))) : null;

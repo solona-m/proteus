@@ -276,8 +276,9 @@ public sealed class StudioWearTests : IDisposable
         var r = Pick();
         Assert.False(r.Showing);
         Assert.Equal(["unreadable"], r.Codes);
-        Assert.NotEqual("", r.Message);
-        Assert.Equal(["leave Outfit"], game.Did);
+        Assert.Contains("Size / L", r.Message);
+        Assert.Contains("l.mdl", Pick(source: "").Message);       // the mod's default files have no option to name
+        Assert.Equal(["leave Outfit", "leave Outfit"], game.Did);
     }
 
     [Fact]
