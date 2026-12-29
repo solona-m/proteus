@@ -506,7 +506,7 @@ public class AccessoryRefitTests
             Assert.True(AutoRefitWatcher.Existing(root, "Size", "Neo — XS", Jacket, ("bibo", "m.mdl")));
 
             // Undone by the jacket's game path: the joined option goes, both pieces' automatic refits with it.
-            var undone = AutoRefitUndo.Undo(root, Jacket, new HashSet<string>());
+            var undone = AutoRefitUndo.Undo(root, Jacket);
             Assert.NotNull(undone);
             Assert.Equal(["Neo — XS"], undone!.Removed);
         }
@@ -525,7 +525,7 @@ public class AccessoryRefitTests
         {
             Assert.True(BodyRetargetWriter.Save(root, "Size", Jacket, "neo", "Bibo+ — M",
                                                 [new BodyRetargetWriter.Refit("Neo — XS", Model, "XS")], auto: false).Ok);
-            Assert.Null(AutoRefitUndo.Undo(root, Jacket, new HashSet<string>()));
+            Assert.Null(AutoRefitUndo.Undo(root, Jacket));
         }
         finally
         {

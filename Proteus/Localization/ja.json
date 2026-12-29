@@ -127,6 +127,22 @@
     "message": "調整済みサイズを {0} 個削除しましたが、{1} 個は削除できませんでした。どれがなぜ失敗したかはログに記録されています。",
     "description": ""
   },
+  "AutoRefit.UndoPiece": {
+    "message": "元に戻す",
+    "description": ""
+  },
+  "AutoRefit.UndoPiece.Tip": {
+    "message": "この装備を自動調整前の状態に戻し、次に身に着けたときもそのままにします。ほかに身に着けている装備のサイズは変わりません。\n\nCtrl または Shift を押しながらクリックします。",
+    "description": ""
+  },
+  "AutoRefit.UndoPiece.With.Fmt": {
+    "message": "同じオプションが次の部位のサイズも決めています：{0}。一緒に元に戻ります。",
+    "description": ""
+  },
+  "AutoRefit.UndoPieces": {
+    "message": "自動調整された、今身に着けている装備：",
+    "description": ""
+  },
   "AutoRefit.UndoWorking": {
     "message": "調整を元に戻しています...",
     "description": ""

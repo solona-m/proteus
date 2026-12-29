@@ -127,6 +127,22 @@
     "message": "{0} tailles ajustées retirées, mais {1} n'ont pas pu être retirées. Le journal indique lesquelles et pourquoi.",
     "description": ""
   },
+  "AutoRefit.UndoPiece": {
+    "message": "Annuler",
+    "description": ""
+  },
+  "AutoRefit.UndoPiece.Tip": {
+    "message": "Remet cette pièce comme elle était avant l'ajustement automatique, et la laisse ainsi quand vous la remettez. Tout le reste de ce que vous portez garde sa taille.\n\nMaintenez Ctrl ou Maj et cliquez.",
+    "description": ""
+  },
+  "AutoRefit.UndoPiece.With.Fmt": {
+    "message": "La même option donne aussi la taille de : {0}. Cela revient en arrière en même temps.",
+    "description": ""
+  },
+  "AutoRefit.UndoPieces": {
+    "message": "Ajusté automatiquement, porté en ce moment :",
+    "description": ""
+  },
   "AutoRefit.UndoWorking": {
     "message": "Annulation de l'ajustement...",
     "description": ""

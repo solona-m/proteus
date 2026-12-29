@@ -759,6 +759,19 @@ public sealed class AutoRefitStrings
       + "again. Sizes you made yourself in the Body size tool, and refits of anything you are not wearing, stay.\n\n"
       + "Hold Ctrl or Shift and click.");
 
+    /// <summary>Above the worn pieces, each with an undo of its own.</summary>
+    public readonly string UndoPieces = ProteusLoc.Localize("AutoRefit.UndoPieces", "Resized automatically, on you now:");
+
+    public readonly string UndoPiece = ProteusLoc.Localize("AutoRefit.UndoPiece", "Undo");
+
+    public readonly string UndoPieceTip = ProteusLoc.Localize("AutoRefit.UndoPiece.Tip",
+        "Puts this piece back as it was before the automatic refit, and leaves it that way when you put it on again. "
+      + "Everything else you're wearing keeps its size.\n\nHold Ctrl or Shift and click.");
+
+    /// <summary>{0} the other worn parts ("Legs, Feet") the same option sizes.</summary>
+    public readonly string UndoPieceWithFmt = ProteusLoc.Localize("AutoRefit.UndoPiece.With.Fmt",
+        "The same option also sizes: {0}. That goes back with it.");
+
     public readonly string UndoWorking = ProteusLoc.Localize("AutoRefit.UndoWorking", "Undoing the refit...");
 
     /// <summary>{0} sizes removed, {1} mods deleted.</summary>

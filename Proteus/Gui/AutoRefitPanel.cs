@@ -147,6 +147,8 @@ internal sealed class AutoRefitPanel(AutoRefitWatcher watcher, PenumbraBridge pe
                 watcher.UndoWorn();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(s.UndoWornTip);
 
+        DrawWornUndo(armed);
+
         var view = watcher.Current;
         if (view.Busy) ImGui.TextDisabled(watcher.Undoing ? s.UndoWorking : s.Working);
         if (view.Message.Length > 0)
@@ -158,6 +160,45 @@ internal sealed class AutoRefitPanel(AutoRefitWatcher watcher, PenumbraBridge pe
             else
                 ImGui.TextWrapped(view.Message);
         }
+    }
+
+    /// <summary>The worn pieces sized automatically, each with its part, mod and size, and an undo of its own. Nothing is
+    /// drawn while there are none.</summary>
+    private void DrawWornUndo(bool armed)
+    {
+        var s = Strings.AutoRefit;
+        var rows = watcher.WornUndoRows();
+        if (rows.Count == 0) return;
+        ImGui.Spacing();
+        ImGui.TextUnformatted(s.UndoPieces);
+        if (!ImGui.BeginTable("##autoRefitWornUndo", 3, ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.BordersInnerV)) return;
+        ImGui.TableSetupColumn("Part", ImGuiTableColumnFlags.WidthFixed, ProteusStyle.S(70f));
+        ImGui.TableSetupColumn("Piece", ImGuiTableColumnFlags.WidthStretch);
+        ImGui.TableSetupColumn("Undo", ImGuiTableColumnFlags.WidthFixed);
+        foreach (var (mod, row) in rows)
+        {
+            ImGui.TableNextRow();
+            ImGui.TableNextColumn();
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted(PartName(row.Slot));
+            ImGui.TableNextColumn();
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextWrapped(mod);
+            ImGui.TextDisabled(row.Option);
+            // Said before the click, not only in the tip: another worn piece goes back too.
+            string? with = row.With.Count > 0
+                ? string.Format(s.UndoPieceWithFmt, string.Join(", ", row.With.Select(PartName)))
+                : null;
+            if (with != null)
+                using (ImRaii.PushColor(ImGuiCol.Text, ImGui.GetColorU32(ImGuiCol.TextDisabled)))
+                    ImGui.TextWrapped(with);
+            ImGui.TableNextColumn();
+            using (ImRaii.Disabled(!armed || watcher.Undoing || watcher.Current.Busy))
+                if (ImGui.Button(s.UndoPiece + "##autoRefitUndo" + row.Slot))
+                    watcher.UndoWornPiece(row.ModDir, row.Slot);
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(s.UndoPieceTip);
+        }
+        ImGui.EndTable();
     }
 
     private void RefreshIfDue()

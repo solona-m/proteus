@@ -208,6 +208,7 @@ public sealed partial class AutoRefitWatcher
                                                                 GarmentRel: r.ModRoot != null ? r.Worn.Rel : null))
             is not { } saved)
             return;
+        option = saved.Option;
         log.Information("[Proteus] auto refit: {0} {1} onto {2} in {3:F1}s", item, slot, option,
                         j.Clock.Elapsed.TotalSeconds);
         string done = output.Done(SavedIn(g, saved.Root, savedFor));

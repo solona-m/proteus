@@ -127,6 +127,22 @@
     "message": "Se quitaron {0} tallas ajustadas, pero {1} no se pudieron quitar. El registro dice cuáles y por qué.",
     "description": ""
   },
+  "AutoRefit.UndoPiece": {
+    "message": "Deshacer",
+    "description": ""
+  },
+  "AutoRefit.UndoPiece.Tip": {
+    "message": "Deja esta pieza como estaba antes del ajuste automático, y así se queda cuando te la vuelvas a poner. Todo lo demás que llevas puesto conserva su talla.\n\nMantén Ctrl o Mayús y haz clic.",
+    "description": ""
+  },
+  "AutoRefit.UndoPiece.With.Fmt": {
+    "message": "La misma opción también da la talla de: {0}. Eso vuelve atrás a la vez.",
+    "description": ""
+  },
+  "AutoRefit.UndoPieces": {
+    "message": "Ajustado automáticamente, lo que llevas ahora:",
+    "description": ""
+  },
   "AutoRefit.UndoWorking": {
     "message": "Deshaciendo el ajuste...",
     "description": ""

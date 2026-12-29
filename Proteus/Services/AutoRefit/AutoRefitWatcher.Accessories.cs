@@ -342,6 +342,7 @@ public sealed partial class AutoRefitWatcher
                                                                 GarmentRel: r.ModRoot != null ? r.Worn.Rel : null))
             is not { } saved)
             return;
+        option = saved.Option;
         log.Information("[Proteus] auto refit: {0} {1} as {2} onto {3} in {4:F1}s ({5} folded, moved up to {6:F1} mm)",
                         item, r.Slot, primary, option, clock.Elapsed.TotalSeconds, plan.Report.Folded,
                         plan.Report.WorstMove * 1000f);

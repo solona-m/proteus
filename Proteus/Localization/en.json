@@ -127,6 +127,22 @@
     "message": "Removed {0} refitted sizes, but {1} could not be removed. The log says which and why.",
     "description": "Shown after the undo when some sizes could not be removed. {0} is how many were removed, {1} how many could not be."
   },
+  "AutoRefit.UndoPiece": {
+    "message": "Undo",
+    "description": ""
+  },
+  "AutoRefit.UndoPiece.Tip": {
+    "message": "Puts this piece back as it was before the automatic refit, and leaves it that way when you put it on again. Everything else you're wearing keeps its size.\n\nHold Ctrl or Shift and click.",
+    "description": ""
+  },
+  "AutoRefit.UndoPiece.With.Fmt": {
+    "message": "The same option also sizes: {0}. That goes back with it.",
+    "description": ""
+  },
+  "AutoRefit.UndoPieces": {
+    "message": "Resized automatically, on you now:",
+    "description": ""
+  },
   "AutoRefit.UndoWorking": {
     "message": "Undoing the refit...",
     "description": "Status line while the undo is running."

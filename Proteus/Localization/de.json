@@ -127,6 +127,22 @@
     "message": "{0} angepasste Größen entfernt, aber {1} konnten nicht entfernt werden. Im Log steht, welche und warum.",
     "description": ""
   },
+  "AutoRefit.UndoPiece": {
+    "message": "Rückgängig",
+    "description": ""
+  },
+  "AutoRefit.UndoPiece.Tip": {
+    "message": "Setzt dieses Teil auf den Stand vor der automatischen Anpassung zurück und lässt es so, wenn du es wieder anlegst. Alles andere, was du trägst, behält seine Größe.\n\nHalte Strg oder Shift gedrückt und klicke.",
+    "description": ""
+  },
+  "AutoRefit.UndoPiece.With.Fmt": {
+    "message": "Dieselbe Option bestimmt auch die Größe von: {0}. Das wird mit zurückgesetzt.",
+    "description": ""
+  },
+  "AutoRefit.UndoPieces": {
+    "message": "Automatisch angepasst und gerade getragen:",
+    "description": ""
+  },
   "AutoRefit.UndoWorking": {
     "message": "Anpassung wird rückgängig gemacht...",
     "description": ""

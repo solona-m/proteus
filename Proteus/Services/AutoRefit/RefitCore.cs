@@ -323,6 +323,27 @@ internal static partial class RefitCore
     internal static string OptionName(string bodyName, IEnumerable<string> targetLabels)
         => $"{bodyName} — {string.Join(" + ", targetLabels)}";
 
+    /// <summary>Whether a size made by hand, or by the size set, of the piece at <paramref name="gamePath"/> is saved as
+    /// <paramref name="option"/> of <paramref name="group"/>.</summary>
+    internal static bool HeldByHand(BodyRetargetWriter.Record record, string group, string option, string gamePath)
+        => record.Options.Any(e => !e.Auto && string.Equals(e.Name, option, StringComparison.OrdinalIgnoreCase)
+                                   && string.Equals(e.GamePath, gamePath, StringComparison.OrdinalIgnoreCase)
+                                   && string.Equals(record.GroupOf(e), group, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// The name an automatic refit of the piece at <paramref name="gamePath"/> is saved under: <paramref name="option"/>,
+    /// or "… (2)", "… (3)" where a size of this piece made by hand has that name — which is never saved over: marked
+    /// automatic, the automatic undo would delete it. By the piece, not the option: in a group sizing an outfit together,
+    /// a name of its own would switch the other pieces' size off.
+    /// </summary>
+    internal static string AutomaticName(BodyRetargetWriter.Record? record, string group, string option, string gamePath)
+    {
+        if (record == null) return option;
+        string name = option;
+        for (int n = 2; HeldByHand(record, group, name, gamePath); n++) name = $"{option} ({n})";
+        return name;
+    }
+
     /// <summary>
     /// The option's name for a refit whose parts may go onto different bodies: with one body, exactly
     /// <see cref="OptionName(string, IEnumerable{string})"/>; with several, each run of parts on one body named by it —

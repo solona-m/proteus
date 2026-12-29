@@ -386,7 +386,7 @@ public sealed class SweepEFollowupTests : IDisposable
         Assert.Contains("outcome.Warning is { } warning ? outcome.Message + \"\\n\" + warning",
                         Member(Source("Gui/BodyRetargetPanel.cs"), "private void Consume("));
         // Auto refit: in chat before the size is switched on, which can fail, and in the line that stays.
-        string wear = Member(Source("Services/AutoRefit/AutoRefitWatcher.cs"), "private async Task<(string Root, string? Warning)?> SaveAndWear(");
+        string wear = Member(Source("Services/AutoRefit/AutoRefitWatcher.cs"), "private async Task<(string Root, string Option, string? Warning)?> SaveAndWear(");
         Assert.True(At(wear, "Chat(\"[Proteus] \" + warning, problem: true)") < At(wear, "await Apply("));
         foreach (string file in new[] { "AutoRefitWatcher.cs", "AutoRefitWatcher.Accessories.cs", "AutoRefitWatcher.KeepEnds.cs" })
         {

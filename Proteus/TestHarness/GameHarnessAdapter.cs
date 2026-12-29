@@ -534,7 +534,7 @@ internal sealed class GameHarnessAdapter : IHarnessGame, IDisposable
     public IReadOnlyList<(string Slot, string GamePath, string Outcome)>? RunAutoRefitNowFor(string modRoot)
         => autoRefit.RunNowFor(modRoot);
 
-    public bool RunAutoRefitUndoFor(string modRoot) => autoRefit.RunUndoFor(modRoot);
+    public bool RunAutoRefitUndoFor(string modRoot, string? slot) => autoRefit.RunUndoFor(modRoot, slot);
 
     public bool IsMadeByProteus(string modRoot) => RefitModService.IsMadeByProteus(modRoot);
 

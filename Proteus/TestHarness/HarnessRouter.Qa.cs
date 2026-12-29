@@ -213,8 +213,10 @@ internal sealed partial class HarnessRouter
 
     private async Task<HarnessResponse> AutoRefitAction(HarnessRequest request)
     {
-        var (body, bad) = JsonBody(request, "enabled", "refitWornNow", "refitWornUndo", "mod", "pubes");
+        var (body, bad) = JsonBody(request, "enabled", "refitWornNow", "refitWornUndo", "mod", "pubes", "slot");
         if (bad != null) return bad;
+        if (body.TryGetProperty("slot", out _) && !body.TryGetProperty("refitWornUndo", out _))
+            return HarnessResponse.Error(400, "invalid-field", "slot goes with refitWornUndo");
         if (body.TryGetProperty("refitWornUndo", out var undo))
         {
             if (undo.ValueKind != JsonValueKind.True) return HarnessResponse.Error(400, "invalid-field", "refitWornUndo must be true");
@@ -223,7 +225,11 @@ internal sealed partial class HarnessRouter
             string? undoMod = OptionalString(body, "mod", out bad);
             if (bad != null) return bad;
             if (undoMod == null) return HarnessResponse.Error(400, "invalid-field", "mod is required with refitWornUndo");
-            return await RefitWornUndo(undoMod);
+            string? slot = OptionalString(body, "slot", out bad);
+            if (bad != null) return bad;
+            if (slot != null && !AutoRefitDecisions.WornSlots.Contains(slot))
+                return HarnessResponse.Error(400, "invalid-field", "slot must be one of " + string.Join(", ", AutoRefitDecisions.WornSlots));
+            return await RefitWornUndo(undoMod, slot);
         }
         if (body.TryGetProperty("refitWornNow", out var now))
         {
@@ -324,7 +330,7 @@ internal sealed partial class HarnessRouter
     /// never does). The mod's collection setting and the auto refit preference are recorded before the job exists; the
     /// mod is backed up whole by the job.
     /// </summary>
-    private async Task<HarnessResponse> RefitWornUndo(string mod)
+    private async Task<HarnessResponse> RefitWornUndo(string mod, string? slot)
     {
         if (changes.Stopping) return HarnessResponse.Error(503, "harness-stopping", "the test harness is stopping");
         if (!jobs.TryReserve()) return HarnessResponse.Error(409, "busy", "a job is already running");
@@ -349,7 +355,7 @@ internal sealed partial class HarnessRouter
                 var j = new HarnessJob(HarnessJobs.NewJobId(), "auto-refit-undo", dir!);
                 if (!changes.AutoRefitPreference.Begin(coll, j.Id))
                     return (null, null, HarnessResponse.Error(503, "record-failed", "the auto refit preference could not be recorded; nothing was started"));
-                return (j, new AutoRefitUndoJob.Args(dir!, modRoot, coll, before, changes), null);
+                return (j, new AutoRefitUndoJob.Args(dir!, modRoot, coll, before, changes, slot), null);
             });
             if (error != null) return error;
             _ = jobs.Start(job!, x => AutoRefitUndoJob.Run(jobs, x, args!));

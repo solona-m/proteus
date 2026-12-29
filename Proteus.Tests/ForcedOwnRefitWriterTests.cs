@@ -90,7 +90,7 @@ public class ForcedOwnRefitWriterTests : IDisposable
         Assert.True(Save("Rue — M", "size/m/top.mdl").Ok);
         Assert.True(Save("Rue — M", "size/m/top.mdl").Ok);   // remade in place
         // "Undo for what I'm wearing" takes it out through AutoRefitUndo, the remade entry being an automatic one.
-        Assert.NotNull(AutoRefitUndo.Undo(root, GamePath, new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
+        Assert.NotNull(AutoRefitUndo.Undo(root, GamePath));
         Assert.DoesNotContain(BodyRetargetWriter.ReadRecord(root)?.Options ?? [], e => e.Name == "Rue — M");
     }
 

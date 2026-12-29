@@ -423,19 +423,22 @@ public sealed partial class AutoRefitWatcher : IDisposable
     public void UndoWorn() => UndoWorn(null);
 
     /// <inheritdoc cref="UndoWorn()"/>
-    /// <param name="onlyModDir">Only the pieces worn from this mod (the harness's one-mod undo, #122): only their slots
-    /// are cancelled too, so a piece of another mod keeps its queued turn. Null: every worn piece, as the button does.</param>
-    internal void UndoWorn(string? onlyModDir)
+    /// <param name="onlyModDir">Only the pieces worn from this mod (one row's undo, and the harness's one-mod undo, #122):
+    /// only that mod's slots are cancelled too, so a piece of another mod keeps its queued turn. Null: every worn piece, as
+    /// the button does.</param>
+    /// <param name="onlySlot">Of those, only the piece in this slot; another worn piece keeps its size unless one option
+    /// sizes both.</param>
+    internal void UndoWorn(string? onlyModDir, string? onlySlot = null)
     {
         if (disposed || Interlocked.Exchange(ref undoing, 1) != 0) return;
 
         string? modsRoot = penumbra.GetModDirectory();
         var collection = penumbra.GetPlayerCollection();
-        var worn = ReadWorn(penumbra.GetActivePlayerModelPaths(), modsRoot, out _);
-        if (onlyModDir != null)
-            worn = worn.Where(kv => string.Equals(kv.Value.ModDir, onlyModDir, StringComparison.OrdinalIgnoreCase))
-                       .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
-        if (modsRoot is not { Length: > 0 } || collection is not { } c
+        // Every worn piece, for what goes back with the undone ones; and the undone ones.
+        var allWorn = ReadWorn(penumbra.GetActivePlayerModelPaths(), modsRoot, out _);
+        var undone = AutoRefitUndo.SlotsToUndo(allWorn.Select(kv => (kv.Key, kv.Value.ModDir)), onlyModDir, onlySlot);
+        var worn = allWorn.Where(kv => undone.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
+        if (modsRoot is not { Length: > 0 } || collection is not { } c || worn.Count == 0
             || !config.AutoRefitByCollection.TryGetValue(c.Id.ToString("D"), out var pref))
         {
             current = new View(Strings.AutoRefit.UndoNothing);
@@ -443,11 +446,10 @@ public sealed partial class AutoRefitWatcher : IDisposable
             return;
         }
 
-        // Nothing queued for these pieces may run after them: what is worn is about to be put back. Only these: a piece
-        // put on in another slot and not refitted yet keeps its turn.
-        CancelSlots(worn.Keys.ToList());
-        var switchedOn = new HashSet<string>(pref.SwitchedOn, StringComparer.OrdinalIgnoreCase);
-        var authorSwitched = new Dictionary<string, string>(pref.AuthorSwitchedOn, StringComparer.OrdinalIgnoreCase);
+        // Nothing queued for these pieces may run after them: what is worn is about to be put back. Only these mods': a
+        // piece put on in another slot and not refitted yet keeps its turn. Every slot of the mod, whichever is undone:
+        // its other piece's job would read options that are changing.
+        CancelSlots(AutoRefitUndo.SlotsToUndo(allWorn.Select(kv => (kv.Key, kv.Value.ModDir)), onlyModDir, null));
         Task? job;
         lock (queueGate) job = runner;
         current = new View(Strings.AutoRefit.UndoWorking, Busy: true);
@@ -459,10 +461,30 @@ public sealed partial class AutoRefitWatcher : IDisposable
                 // A refit already saving finishes first: undone under its feet, its save would land after the undo.
                 if (job != null) await Task.WhenAny(job, Task.Delay(UndoWaitMs));
 
+                // What is ticked, before any option is taken out: Penumbra keeps a multi-choice group's ticks by position,
+                // so afterwards they name other options.
+                var was = await OnFramework(() =>
+                {
+                    var effective = penumbra.GetCollectionModSettings(c.Id, ignoreTemporary: false);
+                    var underneath = effective != null && worn.Values.Any(w => SettingsOf(effective, w.ModDir) is { Temporary: true })
+                        ? penumbra.GetCollectionModSettings(c.Id, ignoreTemporary: true)
+                        : effective;
+                    return (Pref: pref.Copy(), Effective: effective, Underneath: underneath);
+                });
+                static List<string>? TicksIn(IReadOnlyDictionary<string, PenumbraBridge.ModSettingsSnapshot>? all, string dir, string group)
+                    => OptionsOf(all, dir)?.FirstOrDefault(o => string.Equals(o.Key, group, StringComparison.OrdinalIgnoreCase)).Value;
+
+                // The groups that go back, per mod, and the worn pieces going with them, read before the undo edits the
+                // manifest: the piece's refits', and the ones switched to a size the mod already had.
+                var plans = new List<(string Dir, AutoRefitUndo.GroupPlan Plan)>();
+                foreach (var mod in worn.Values.Where(w => w.ModDir != null).GroupBy(w => w.ModDir!, StringComparer.OrdinalIgnoreCase))
+                    foreach (var plan in AutoRefitUndo.PlansFor(Path.Combine(modsRoot, mod.Key), mod.Select(w => w.GamePath).ToList(),
+                                                                was.Pref, g => TicksIn(was.Effective, mod.Key, g)))
+                        plans.Add((mod.Key, plan));
+
                 // Per slot: the piece's automatic refits, on disk — by the piece, whichever size it draws right now. A
                 // piece with only sizes made by hand has nothing of the automatic refit's to take out.
                 var results = new List<(Worn Worn, AutoRefitUndo.ModResult Result)>();
-                var authorGroups = new List<(Worn Worn, List<string> Keys)>();
                 foreach (var (slot, piece) in worn)
                 {
                     if (piece.ModDir is not { } dir)
@@ -470,13 +492,7 @@ public sealed partial class AutoRefitWatcher : IDisposable
                         log.Information("[Proteus] auto refit undo: {0} {1} is the game's own, nothing to undo", slot, piece.GamePath);
                         continue;
                     }
-                    string root = Path.Combine(modsRoot, dir);
-                    // The author's own size switched on as the size chosen, in a group of THIS piece: nothing to remove,
-                    // only to switch back. Read before the undo edits the manifest.
-                    var mine = AutoRefitUndo.GroupsServing(root, piece.GamePath, authorSwitched.Keys);
-                    if (mine.Count > 0) authorGroups.Add((piece, mine));
-
-                    if (AutoRefitUndo.Undo(root, piece.GamePath, switchedOn) is { } result)
+                    if (AutoRefitUndo.Undo(Path.Combine(modsRoot, dir), piece.GamePath) is { } result)
                     {
                         results.Add((piece, result));
                         log.Information("[Proteus] auto refit undo: {0} {1}: removed [{2}] from {3}{4}{5}", slot, piece.GamePath,
@@ -484,18 +500,19 @@ public sealed partial class AutoRefitWatcher : IDisposable
                                         result.Failed.Count > 0 ? "; failed [" + string.Join("; ", result.Failed) + "]" : "",
                                         result.Empty ? "; mod now empty, deleting" : "");
                     }
-                    else if (mine.Count == 0)
+                    else if (!plans.Any(p => string.Equals(p.Dir, dir, StringComparison.OrdinalIgnoreCase)))
                         log.Information("[Proteus] auto refit undo: {0} {1} in {2} has no automatic refit (drawing {3})", slot,
                                         piece.GamePath, dir, piece.Rel ?? "");
                 }
 
                 await OnFramework(() =>
                 {
-                    foreach (var (_, r) in results)
+                    foreach (var r in results.Select(r => r.Result).Reverse().DistinctBy(r => r.Dir, StringComparer.OrdinalIgnoreCase))
                     {
                         if (r.Empty)
                             log.Information("[Proteus] auto refit undo: deleting {0}: {1}", r.Dir, penumbra.DeleteModDirectory(r.Dir));
-                        else if (r.Removed.Count > 0)
+                        else if (results.Any(o => o.Result.Removed.Count > 0
+                                                  && string.Equals(o.Result.Dir, r.Dir, StringComparison.OrdinalIgnoreCase)))
                         {
                             compositor.ExpectOwnModEdit(r.Dir, "auto refit");
                             penumbra.ReloadModDirectory(r.Dir);
@@ -510,30 +527,28 @@ public sealed partial class AutoRefitWatcher : IDisposable
                 int restored = await OnFramework(() =>
                 {
                     int count = 0;
-                    var groups = results.Where(r => !r.Result.Empty)
-                                        .SelectMany(r => r.Result.Groups.Select(g => AutoRefitDecisions.GroupKey(r.Result.Dir, g)))
-                                        .Concat(authorGroups.SelectMany(a => a.Keys))
-                                        .Distinct(StringComparer.OrdinalIgnoreCase);
+                    var keys = plans.Where(p => !results.Any(r => r.Result.Empty
+                                                                  && string.Equals(r.Result.Dir, p.Dir, StringComparison.OrdinalIgnoreCase)))
+                                    .ToList();
                     // Every mod's settings once for the whole loop, not once per group per call (see Apply).
                     var effective = penumbra.GetCollectionModSettings(c.Id, ignoreTemporary: false);
-                    var keys = groups.ToList();
-                    foreach (string key in keys)
+                    var back = new List<(string Dir, AutoRefitUndo.GroupPlan Plan, AutoRefitUndo.Restored To)>();
+                    foreach (var (dir, plan) in keys)
                     {
-                        // Out of the record of groups switched on, so a refit asked for again records its "before"
-                        // afresh — left in, a second undo of it had nothing to put back. The piece is declined below,
-                        // so the restored selection is not read as the player's choice either.
-                        pref.SwitchedOn.Remove(key);
-                        pref.AuthorSwitchedOn.Remove(key);
+                        var removed = results.Where(r => string.Equals(r.Result.Dir, dir, StringComparison.OrdinalIgnoreCase)
+                                                         && r.Result.Groups.Contains(plan.Group, StringComparer.OrdinalIgnoreCase))
+                                             .SelectMany(r => r.Result.Removed).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                        // A mod still inheriting has no ticks of its own to write back.
+                        var own = SettingsOf(was.Underneath, dir) is { Inherited: false } ? TicksIn(was.Underneath, dir, plan.Group) : null;
+                        // By what the hold had before the edit, as the collection's own.
+                        var held = designs.HeldSelection(c.Id, dir, plan.Group, was.Effective);
+                        back.Add((dir, plan, AutoRefitUndo.PutBack(pref, plan, own, held, removed)));
                     }
-                    foreach (string key in keys)
+                    foreach (var (dir, plan, to) in back)
                     {
-                        int bar = key.IndexOf('|');
-                        string dir = key[..bar], group = key[(bar + 1)..];
-
                         // The collection's own setting, from what it had. A mod that had none — inherited, or never
                         // set — is handed back to inheritance instead, unless another group of it still carries a
                         // refit here: inheriting drops the whole mod's own setting, that refit with it.
-                        bool hadBefore = pref.Before.Remove(key, out var before);
                         bool stillSwitched = pref.SwitchedOn.Any(k => k.StartsWith(dir + "|", StringComparison.OrdinalIgnoreCase));
                         // Per mod: kept while another group of it is still switched, and used by the last one undone.
                         if (!stillSwitched && pref.InheritedBefore.Remove(dir))
@@ -543,22 +558,19 @@ public sealed partial class AutoRefitWatcher : IDisposable
                             if (ec is Penumbra.Api.Enums.PenumbraApiEc.Success or Penumbra.Api.Enums.PenumbraApiEc.NothingChanged)
                                 count++;
                         }
-                        else if (hadBefore)
+                        else if (to.Own != null)
                         {
-                            var ec = penumbra.SetModOption(c.Id, dir, group, before!);
-                            log.Information("[Proteus] auto refit undo: {0} / {1} back to [{2}]: {3}", dir, group,
-                                            string.Join(", ", before!), ec);
+                            var ec = penumbra.SetModOption(c.Id, dir, plan.Group, to.Own);
+                            log.Information("[Proteus] auto refit undo: {0} / {1} back to [{2}]: {3}", dir, plan.Group,
+                                            string.Join(", ", to.Own), ec);
                             if (ec is Penumbra.Api.Enums.PenumbraApiEc.Success or Penumbra.Api.Enums.PenumbraApiEc.NothingChanged)
                                 count++;
                         }
 
                         // A design's hold, from what IT had — whatever the collection's own setting answered: an own
                         // setting already as it was says nothing about the hold, which may still name the refit just
-                        // removed. A refit switched before the hold's own "before" was kept recorded the hold's
-                        // selection as Before, so that stands in.
-                        var heldBefore = pref.HeldBefore.Remove(key, out var hb) ? hb : hadBefore ? before : null;
-                        if (heldBefore != null && designs.HeldSelection(c.Id, dir, group, effective) != null)
-                            ChangeHold(c.Id, dir, group, heldBefore, effective);
+                        // removed.
+                        if (to.Held != null) ChangeHold(c.Id, dir, plan.Group, to.Held, effective);
                     }
 
                     // Remembered, so the piece is not refitted again the next time it goes on. The game's own gear is
@@ -571,12 +583,18 @@ public sealed partial class AutoRefitWatcher : IDisposable
                         if (r.Empty) pref.Declined.Add(new Worn(piece.GamePath, null, null).Key);
                         // The other pieces the options taken out served — the legs of an option sizing the chest and the
                         // legs together, gone with the chest — where worn or refitted: their own undo found nothing.
-                        var wornHere = worn.Values.Where(w => string.Equals(w.ModDir, r.Dir, StringComparison.OrdinalIgnoreCase))
-                                                  .Select(w => w.GamePath);
+                        var wornHere = allWorn.Values.Where(w => string.Equals(w.ModDir, r.Dir, StringComparison.OrdinalIgnoreCase))
+                                                     .Select(w => w.GamePath);
                         foreach (string path in AutoRefitUndo.ToDecline(r.Paths, r.Recorded, wornHere))
                             pref.Declined.Add(new Worn(path, r.Dir, null).Key);
                     }
-                    foreach (var (piece, _) in authorGroups) pref.Declined.Add(piece.Key);
+                    // And a size the mod already had, switched back: the piece undone, and every other it sized.
+                    foreach (var (dir, plan) in keys)
+                    {
+                        var wornHere = allWorn.Values.Where(w => string.Equals(w.ModDir, dir, StringComparison.OrdinalIgnoreCase)).ToList();
+                        foreach (string path in AutoRefitUndo.GoingAlong(plan, TicksIn(was.Effective, dir, plan.Group), wornHere.Select(w => w.GamePath)))
+                            pref.Declined.Add(new Worn(path, dir, null).Key);
+                    }
 
                     config.Save();
                     // The redraw only shows what the undo changed: nothing undone, nothing to show.
@@ -589,7 +607,7 @@ public sealed partial class AutoRefitWatcher : IDisposable
                 int gone = results.Count(r => r.Result.Empty);
                 current = failed > 0
                     ? new View(string.Format(Strings.AutoRefit.UndoPartialFmt, removed, failed), Failed: true)
-                    : removed == 0 && restored == 0 && authorGroups.Count == 0
+                    : removed == 0 && restored == 0 && plans.Count == 0
                         ? new View(Strings.AutoRefit.UndoNothing)
                         : new View(string.Format(Strings.AutoRefit.UndoDoneFmt, removed, gone));
             }
@@ -1806,6 +1824,7 @@ public sealed partial class AutoRefitWatcher : IDisposable
             is not { } saved)
             return;
         string savedRoot = saved.Root;
+        option = saved.Option;
         Outcome(r, onTarget: true, pick, RecordedFile(savedRoot, group, option, savePath));
         log.Information("[Proteus] auto refit: {0} {1} onto {2} in {3:F1}s (moved up to {4:F1} mm)", item, primary,
                         option, clock.Elapsed.TotalSeconds, plan.Report.WorstMove * 1000f);
@@ -2036,6 +2055,14 @@ public sealed partial class AutoRefitWatcher : IDisposable
         }
         if (root == null) return false;
         (string, string)? from = source == null ? null : (source.Dir, source.Option.Rel);
+        // A size made by hand has the refit's name and is not this refit: an automatic one is saved beside it under a name
+        // of its own (RefitCore.AutomaticName), and looked for there.
+        string free = RefitCore.AutomaticName(BodyRetargetWriter.ReadRecord(root), group, option, savePath);
+        if (free != option
+            && (!Existing(root, group, option, savePath, from, layers, r.Forced, chestBeneath, chestBeneathDir, end, seam)
+                || (r.Forced && r.ModRoot != null
+                    && !SameGarment(RecordedEntry(root, group, option, savePath), r.Worn.Rel, r.Forced))))
+            option = free;
         if (!Existing(root, group, option, savePath, from, layers, r.Forced, chestBeneath, chestBeneathDir, end, seam))
         {
             if (seam is { Compare: true } && Existing(root, group, option, savePath, from, layers, r.Forced, chestBeneath,
@@ -2064,7 +2091,9 @@ public sealed partial class AutoRefitWatcher : IDisposable
 
         string? alsoOff = r.Remake is { } remake && string.Equals(remake.Group, group, StringComparison.OrdinalIgnoreCase)
             ? remake.OwnOption : null;
-        if (await Apply(r, root, group, option, cutFrom, r.ModRoot == null, ct, alsoOff: alsoOff) is { } offExisting)
+        // A size made by hand is switched on, never ours to take out again: undo switches it back (see AuthorSwitchedOn).
+        bool byHand = RecordedEntry(root, group, option, savePath) is { Auto: false };
+        if (await Apply(r, root, group, option, cutFrom, r.ModRoot == null, ct, authorSize: byHand, alsoOff: alsoOff) is { } offExisting)
         {
             Fail(r, string.Format(ProteusLoc.Localize("Chat.AutoRefit.Failed.Fmt", "[Proteus] Couldn't refit {0}: {1}"),
                                   item, offExisting));
@@ -2084,9 +2113,9 @@ public sealed partial class AutoRefitWatcher : IDisposable
     /// <param name="fromGame">The garment is the game's own (see <see cref="BodyRetargetWriter.Entry.FromGame"/>).</param>
     /// <param name="provenance">What the refit was made from and onto, for the record (see
     /// <see cref="BodyRetargetWriter.Entry.SourceDir"/>).</param>
-    /// <returns>The mod it was saved into, with the save's warning if it had one; null when it failed, which the player
-    /// has been told.</returns>
-    private async Task<(string Root, string? Warning)?> SaveAndWear(Request r, Gathered g, string? root, string group, string savePath,
+    /// <returns>The mod it was saved into, the option it was saved as (see <see cref="RefitCore.AutomaticName"/>), with the
+    /// save's warning if it had one; null when it failed, which the player has been told.</returns>
+    private async Task<(string Root, string Option, string? Warning)?> SaveAndWear(Request r, Gathered g, string? root, string group, string savePath,
                                             BodyModIndex.Entry targetMod, string labelFrom, BodyRetargetWriter.Refit refit,
                                             string? cutFrom, RacialModelBake.Route route, string item, bool fromGame,
                                             BodyRetargetWriter.Provenance? provenance)
@@ -2105,6 +2134,8 @@ public sealed partial class AutoRefitWatcher : IDisposable
             root = made.Root;
         }
 
+        // Never over a size made by hand.
+        refit = refit with { Option = RefitCore.AutomaticName(BodyRetargetWriter.ReadRecord(root), group, refit.Option, savePath) };
         List<object>? manipulations = route.Eqdp(savePath) is { } eqdp ? [eqdp] : null;
         var outcome = BodyRetargetWriter.Save(root, group, savePath, targetMod.Dir, labelFrom, [refit], cutFrom,
                                               manipulations, auto: true, fromGame: fromGame, provenance: provenance,
@@ -2129,7 +2160,7 @@ public sealed partial class AutoRefitWatcher : IDisposable
                                   off));
             return null;
         }
-        return (root, outcome.Warning);
+        return (root, refit.Option, outcome.Warning);
     }
 
     /// <summary>The target body's file per part a refit goes onto: its own, then each other part's — and the chest

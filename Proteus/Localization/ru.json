@@ -127,6 +127,22 @@
     "message": "Удалено подогнанных размеров — {0}, но удалить не удалось — {1}. Какие и почему, указано в журнале.",
     "description": ""
   },
+  "AutoRefit.UndoPiece": {
+    "message": "Отменить",
+    "description": ""
+  },
+  "AutoRefit.UndoPiece.Tip": {
+    "message": "Возвращает эту вещь к виду до автоматической подгонки и оставляет её такой, когда вы наденете её снова. Размер всего остального, что на вас надето, не меняется.\n\nУдерживайте Ctrl или Shift и щёлкните.",
+    "description": ""
+  },
+  "AutoRefit.UndoPiece.With.Fmt": {
+    "message": "Эта же опция задаёт размер и для: {0}. Он вернётся вместе с ней.",
+    "description": ""
+  },
+  "AutoRefit.UndoPieces": {
+    "message": "Подогнано автоматически и сейчас на вас:",
+    "description": ""
+  },
   "AutoRefit.UndoWorking": {
     "message": "Отмена подгонки...",
     "description": ""

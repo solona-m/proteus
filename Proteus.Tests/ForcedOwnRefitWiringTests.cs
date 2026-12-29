@@ -148,7 +148,7 @@ public class ForcedOwnRefitWiringTests
     public void ApplyCallers_PassAlsoOffUnderARemake()
     {
         Assert.Contains("alsoOff: alsoOff", Method(Watcher, "private async Task<bool> LetBeOrPutBack("));
-        Assert.Contains("alsoOff: r.Remake is { } remade", Method(Watcher, "private async Task<(string Root, string? Warning)?> SaveAndWear("));
+        Assert.Contains("alsoOff: r.Remake is { } remade", Method(Watcher, "private async Task<(string Root, string Option, string? Warning)?> SaveAndWear("));
         Assert.Contains("RefitCore.SelectionFor(multi, option, from, cutFrom, alsoOff)", Method(Watcher, "private async Task<string?> Apply("));
     }
 
@@ -172,8 +172,10 @@ public class ForcedOwnRefitWiringTests
     [Trait("Plan", "EDGE-gh122-forced-own-refit-40")]
     public void UndoWorn_OnlyModDir_FiltersPiecesAndCancelSlots_AndRefusesProteusMade()
     {
-        var undo = Method(Watcher, "internal void UndoWorn(string? onlyModDir)");
-        Before(undo, "if (onlyModDir != null)", "CancelSlots(worn.Keys.ToList());");
+        var undo = Method(Watcher, "internal void UndoWorn(string? onlyModDir, string? onlySlot = null)");
+        Before(undo, "onlyModDir, onlySlot);", "CancelSlots(AutoRefitUndo.SlotsToUndo(");
+        // The mod's other slots are cancelled with the one undone.
+        Assert.Contains("CancelSlots(AutoRefitUndo.SlotsToUndo(allWorn.Select(kv => (kv.Key, kv.Value.ModDir)), onlyModDir, null));", undo);
         Assert.Contains("RefitModService.IsMadeByProteus(modRoot)", Method(Harness, "internal bool RunUndoFor("));
     }
 

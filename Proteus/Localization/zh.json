@@ -127,6 +127,22 @@
     "message": "移除了 {0} 个适配尺寸，但有 {1} 个无法移除。日志中写明了是哪些以及原因。",
     "description": ""
   },
+  "AutoRefit.UndoPiece": {
+    "message": "撤销",
+    "description": ""
+  },
+  "AutoRefit.UndoPiece.Tip": {
+    "message": "将这件装备恢复到自动适配之前的状态，再次穿上时也保持原样。你穿着的其他装备尺寸不变。\n\n按住 Ctrl 或 Shift 并点击。",
+    "description": ""
+  },
+  "AutoRefit.UndoPiece.With.Fmt": {
+    "message": "同一选项还决定以下部位的尺寸：{0}。它们会一起恢复。",
+    "description": ""
+  },
+  "AutoRefit.UndoPieces": {
+    "message": "已自动适配、当前穿着的装备：",
+    "description": ""
+  },
   "AutoRefit.UndoWorking": {
     "message": "正在撤销适配...",
     "description": ""

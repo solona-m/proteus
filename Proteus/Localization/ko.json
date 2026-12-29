@@ -127,6 +127,22 @@
     "message": "맞춘 크기 {0}개를 제거했지만 {1}개는 제거하지 못했습니다. 어떤 것이 왜 실패했는지는 로그에 있습니다.",
     "description": ""
   },
+  "AutoRefit.UndoPiece": {
+    "message": "되돌리기",
+    "description": ""
+  },
+  "AutoRefit.UndoPiece.Tip": {
+    "message": "이 장비를 자동 맞춤 이전 상태로 되돌리고, 다시 착용해도 그대로 둡니다. 착용 중인 다른 장비의 크기는 그대로입니다.\n\nCtrl 또는 Shift를 누른 채 클릭하세요.",
+    "description": ""
+  },
+  "AutoRefit.UndoPiece.With.Fmt": {
+    "message": "같은 옵션이 다음 부위의 크기도 정합니다: {0}. 함께 되돌아갑니다.",
+    "description": ""
+  },
+  "AutoRefit.UndoPieces": {
+    "message": "자동으로 맞춘, 지금 착용 중인 장비:",
+    "description": ""
+  },
   "AutoRefit.UndoWorking": {
     "message": "맞춤을 되돌리는 중...",
     "description": ""

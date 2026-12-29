@@ -2546,13 +2546,19 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
         // The garment's own mod, read with the save rather than in the frame: whether it is the game's garment.
         string? garmentMod = ctx.ModRoot;
         string garmentPath = ctx.GamePath;
+        // Recorded only beside the garment itself: in a mod of its own, the file would name nothing there. Nor a size of
+        // ours opened to be refitted again: that is not the author's.
+        bool ownMod = garmentMod != null && string.Equals(at, garmentMod, StringComparison.OrdinalIgnoreCase)
+                      && !BodyRetargetWriter.IsOwnFile(ctx.ModelRel);
+        string garmentRel = ctx.ModelRel;
         string retired = SizeSetLaunch.RetiredBrushFolder(Plugin.PluginInterface.ConfigDirectory.FullName, at);
         string? cutFrom = BodyRetargetWriter.OptionOfFile(ctx.Redirects, ctx.ModelRel, group);
         selectAfterSave = (group, refits[Math.Clamp(showing, 0, refits.Count - 1)].Option, cutFrom,
                            RefitCore.IsMulti(at, group));
         saveTask = Task.Run(() => new SaveResult(
             BodyRetargetWriter.Save(at, group, path, body, labelFrom, refits, cutFrom, manipulations,
-                                    fromGame: RefitCore.IsGameGear(garmentMod, garmentPath), retireBrushTo: retired),
+                                    fromGame: RefitCore.IsGameGear(garmentMod, garmentPath), retireBrushTo: retired,
+                                    garmentRel: ownMod ? garmentRel : null),
             BodyRetargetWriter.ReadRecord(at)));
     }
 
