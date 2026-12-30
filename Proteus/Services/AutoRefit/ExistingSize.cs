@@ -60,6 +60,13 @@ internal static class ExistingSize
         /// <summary>A body mod's name by its folder; null when not known.</summary>
         public Func<string, string?> NameOf { get; init; } = _ => null;
 
+        /// <summary>Whether an option of a group may be switched on: one that would change a worn piece set to None may not.</summary>
+        public Func<string, string, bool> Allows { get; init; } = (_, _) => true;
+
+        /// <summary>The slots of the worn pieces set to None: no size is chosen for them to be in, and <see cref="Allows"/>
+        /// answers for them.</summary>
+        public IReadOnlyCollection<string> NoneSlots { get; init; } = [];
+
         /// <summary>Only this group; null for any.</summary>
         public string? OnlyGroup { get; init; }
 
@@ -135,6 +142,7 @@ internal static class ExistingSize
             if (!Publishes(redirects, group, e.Name, e.GamePath, e.File)) continue;
             if (!ModPath.TryResolve(modRoot, e.File, out string full) || !File.Exists(full)) continue;
             if (!FitsTheRest(record, redirects, group, e, q) || !KeepsTheRest(modRoot, record, redirects, group, e, q)) continue;
+            if (!q.Allows(group, e.Name)) continue;
             if (!Same(e.BodyMod, own) && !q.SameSkin(e.File)) continue;
             found.Add((new Found(group, e.Name, e.File, e.Auto), SameFile(e, q.Worn),
                        q.Ticked(group)?.Contains(e.Name, StringComparer.OrdinalIgnoreCase) == true,
@@ -198,7 +206,7 @@ internal static class ExistingSize
            && Labels(slot, chosen, null).Contains(e.To, StringComparer.Ordinal);
 
     /// <summary>The other of chest and legs, where worn: switched with the piece by the same option, so it must be in its
-    /// own chosen size there; and one the option leaves out would lose the size it has. Pieces are told apart whatever race
+    /// own chosen size there, unless set to None; and one the option leaves out would lose the size it has. Pieces are told apart whatever race
     /// they are for: a size saved for the wearer's own race carries the author's file for the other along.</summary>
     private static bool FitsTheRest(BodyRetargetWriter.Record record, IReadOnlyList<PenumbraModMeta.Redirect> redirects,
                                     string group, BodyRetargetWriter.Entry option, Query q)
@@ -207,7 +215,8 @@ internal static class ExistingSize
         var served = redirects.Where(r => Same(r.Source, source)).Select(r => r.GamePath.Replace('\\', '/'))
                               .ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (q.MustCover.Any(p => !AutoRefitUndo.SamePiece(p, q.GamePath) && q.Drawn(p) && !served.Any(s => AutoRefitUndo.SamePiece(s, p)))) return false;
-        return served.Where(p => !AutoRefitUndo.SamePiece(p, q.GamePath) && PairSlot(p) != null && q.Drawn(p))
+        return served.Where(p => !AutoRefitUndo.SamePiece(p, q.GamePath) && PairSlot(p) is { } slot
+                                 && !q.NoneSlots.Contains(slot) && q.Drawn(p))
                      .All(p => EntryOf(record, group, option.Name, p) is { } e && IsChosen(e, PairSlot(p)!, q.Chosen));
     }
 

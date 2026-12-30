@@ -197,12 +197,15 @@ public sealed partial class AutoRefitWatcher : IDisposable
     /// itself, and another of its group may be switched on for it; null otherwise.</param>
     /// <param name="AskedAt">When it was asked for: a size picked in the Studio since is left (see
     /// <see cref="LeaveAsChosen"/>).</param>
+    /// <param name="LegsNone">The legs are set to None: an accessory covering nothing else is left without a word.</param>
+    /// <param name="BodyPaths">The body pieces the walk saw, by slot (see <see cref="LookAtNone"/>).</param>
     private sealed record Request(string Slot, Worn Worn, string? Resolved, string? ModRoot, Guid Collection,
                                  bool Forced = false, IReadOnlyDictionary<string, Beside>? Beside = null,
                                  AutoRefitTargets.AccessoryChosen? Chosen = null, Worn? Walked = null,
                                  PenumbraBridge.ModSettingsSnapshot? ModSettings = null,
                                  AutoRefitDecisions.Remake? Remake = null, Untraced? Untraced = null,
-                                 long AskedAt = 0);
+                                 long AskedAt = 0, bool LegsNone = false,
+                                 IReadOnlyDictionary<string, string>? BodyPaths = null);
 
     /// <summary>A chest or legs piece worn beside an accessory at the walk: what it is, the file drawn and its mod.</summary>
     private sealed record Beside(Worn Worn, string? Resolved, string? ModRoot);
@@ -963,6 +966,12 @@ public sealed partial class AutoRefitWatcher : IDisposable
                             Dictionary<string, (string? Resolved, string? Root, bool Outside)> resolvedOf,
                             AutoRefitPreference pref, Guid collectionId, bool all, long tick)
     {
+        // Before anything that speaks or forgets an undo.
+        if (AutoRefitDecisions.LeftByNone(pref, slot))
+        {
+            log.Debug("[Proteus] auto refit: {0} {1} left alone: its part is set to None", slot, now[slot].GamePath);
+            return "skipped:PartNone";
+        }
         var worn = now[slot];
         var (resolved, root, outside) = resolvedOf[slot];
         if (ours.TryGetValue(slot + "|" + worn.GamePath, out long until) && tick < until) return "just-refitted";
@@ -1072,7 +1081,10 @@ public sealed partial class AutoRefitWatcher : IDisposable
             : (PenumbraBridge.ModSettingsSnapshot?)null;
         Enqueue(new Request(slot, worn, resolved, root, collectionId, all, beside,
                             accessory ? AutoRefitTargets.ChosenOf(pref) : null, Walked: walked,
-                            ModSettings: modSettings, Remake: remake, Untraced: untraced, AskedAt: asked));
+                            ModSettings: modSettings, Remake: remake, Untraced: untraced, AskedAt: asked,
+                            LegsNone: pref.IsNone("_dwn"),
+                            BodyPaths: now.Where(w => AutoRefitDecisions.Slots.Contains(w.Key))
+                                          .ToDictionary(w => w.Key, w => w.Value.GamePath, StringComparer.Ordinal)));
         return "enqueued";
     }
 
@@ -2000,6 +2012,16 @@ public sealed partial class AutoRefitWatcher : IDisposable
             authored = both;
         }
 
+        // Never at the cost of a worn piece set to None: this one is refitted instead.
+        var none = await NoneGuardFor(r, r.ModRoot);
+        if (r.Remake is { } ahead
+            && SwitchBackWouldChange(none, r.ModRoot, ahead, (sizeGroup, authored, wornSize)) is { Count: > 0 } keptBack)
+        {
+            log.Information("[Proteus] auto refit: {0}: the author's \"{1}\" would change {2}, set to None; not switched on", item,
+                            authored, string.Join(", ", keptBack));
+            return false;
+        }
+
         // A remake whose author's size is the body's: the group (and the refit's own group, when another) switched back
         // to that size, never the old refit left on (#122).
         if (r.Remake != null)
@@ -2026,6 +2048,13 @@ public sealed partial class AutoRefitWatcher : IDisposable
                             Path.GetFileName(r.ModRoot), sizeGroup);
             Outcome(r, onTarget: false, null);
             return true;
+        }
+        if (WouldChange(none, sizeGroup, ticked => RefitCore.SelectionFor(RefitCore.IsMulti(r.ModRoot, sizeGroup), authored,
+                                                                          ticked, wornSize)) is { Count: > 0 } kept)
+        {
+            log.Information("[Proteus] auto refit: {0}: the author's \"{1}\" would change {2}, set to None; not switched on", item,
+                            authored, string.Join(", ", kept));
+            return false;
         }
         if (await Apply(r, r.ModRoot, sizeGroup, authored, wornSize, false, ct, authorSize: true) is { } offAuthor)
         {
@@ -2148,6 +2177,16 @@ public sealed partial class AutoRefitWatcher : IDisposable
             return true;
         }
         if (root == null) return false;
+        string modRoot = root;
+        string? alsoOff = r.Remake is { } remake && string.Equals(remake.Group, group, StringComparison.OrdinalIgnoreCase)
+            ? remake.OwnOption : null;
+        // Asked before any refit is worked out or saved: left, and said, when it would change a worn piece set to None.
+        async Task<bool> HeldByNone(bool saving)
+            => await NoneGuardFor(r, modRoot) is { } none
+               && LeftForNone(r, Path.GetFileName(modRoot), group, option, none,
+                              WouldChange(none, group, ticked => RefitCore.SelectionFor(RefitCore.IsMulti(modRoot, group), option,
+                                                                                        ticked, cutFrom, alsoOff),
+                                          saving ? (option, cutFrom) : null));
         (string, string)? from = source == null ? null : (source.Dir, source.Option.Rel);
         // A size made by hand has the refit's name and is not this refit: an automatic one is saved beside it under a name
         // of its own (RefitCore.AutomaticName), and looked for there. One made by hand from another file on the same size is
@@ -2165,7 +2204,7 @@ public sealed partial class AutoRefitWatcher : IDisposable
             {
                 log.Information("[Proteus] auto refit: {0}: \"{1}\" was made with another seam held at the waist than "
                               + "now; making it again", item, option);
-                return false;
+                return await HeldByNone(saving: true);
             }
             if (from != null && !Existing(root, group, option, savePath, from) && Existing(root, group, option, savePath))
                 log.Information("[Proteus] auto refit: {0}: \"{1}\" was made from another size; making it again", item,
@@ -2173,7 +2212,7 @@ public sealed partial class AutoRefitWatcher : IDisposable
             else if (Existing(root, group, option, savePath, from))
                 log.Information("[Proteus] auto refit: {0}: \"{1}\" was made for another piece, chest, hands or feet "
                               + "beside it than now; making it again", item, option);
-            return false;
+            return await HeldByNone(saving: true);
         }
         // Forced, a refit made from another of the author's files than the one worn now is made again (#122, ND-5):
         // option names carry only the target, so Cropped's refit would otherwise put Long's back on.
@@ -2181,11 +2220,10 @@ public sealed partial class AutoRefitWatcher : IDisposable
         {
             log.Information("[Proteus] auto refit: {0}: {1} was made from another of the author's files; making it again",
                             item, option);
-            return false;
+            return await HeldByNone(saving: true);
         }
 
-        string? alsoOff = r.Remake is { } remake && string.Equals(remake.Group, group, StringComparison.OrdinalIgnoreCase)
-            ? remake.OwnOption : null;
+        if (await HeldByNone(saving: false)) return true;
         // A size made by hand is switched on, never ours to take out again: undo switches it back (see AuthorSwitchedOn).
         bool byHand = intoExisting || RecordedEntry(root, group, option, savePath) is { Auto: false };
         if (await Apply(r, root, group, option, cutFrom, r.ModRoot == null, ct, authorSize: byHand, alsoOff: alsoOff) is { } offExisting)
@@ -2293,6 +2331,8 @@ public sealed partial class AutoRefitWatcher : IDisposable
         if (!Enabled || disposed) return null;
         if (!config.AutoRefitByCollection.TryGetValue(r.Collection.ToString("D"), out var pref) || !pref.HasAnyBody())
             return null;
+        // Set to None while the piece was queued.
+        if (AutoRefitDecisions.LeftByNone(pref, r.Slot)) return null;
         if (penumbra.GetAllMods() is not { } mods || penumbra.GetModDirectory() is not { } modsRoot) return null;
 
         var settings = penumbra.GetCollectionModSettings(r.Collection, ignoreTemporary: false);
@@ -2771,8 +2811,10 @@ public sealed partial class AutoRefitWatcher : IDisposable
         bool multi = RefitCore.IsMulti(root, group);
         // The batch's own writes: what they set off waits for the batch's end (see CompositorService.ExpectOwnRefitWrite).
         lock (queueGate) batchSwitchedDirs.Add(dir);
+        bool noneSet = false;
         await OnFramework(() =>
         {
+            noneSet = NoneSlots(r).Count > 0;
             compositor.ExpectOwnModEdit(dir, "auto refit");
             compositor.ExpectOwnRefitWrite(dir);
             return penumbra.ReloadModDirectory(dir);
@@ -2786,6 +2828,8 @@ public sealed partial class AutoRefitWatcher : IDisposable
                 await Task.Delay(250, ct);
         }
 
+        // The mod as saved, for the guard below: read here, as it may wait for the file.
+        var redirects = noneSet ? PenumbraModMeta.TryReadAllRedirects(root) : null;
         var answer = await OnFramework(() =>
         {
             // Picked in the Studio while this was saving: what was saved stays in the mod, and is not switched on.
@@ -2812,6 +2856,14 @@ public sealed partial class AutoRefitWatcher : IDisposable
             List<string> Choose(IReadOnlyCollection<string>? from)
                 => switchBackTo != null ? RefitCore.SwitchBackSelection(multi, from, switchBackTo, cutFrom)
                                         : RefitCore.SelectionFor(multi, option, from, cutFrom, alsoOff);
+            // The last look, whatever led here: a worn piece set to None keeps its file. Judged on what is drawn, a
+            // design's hold included. What was saved stays in the mod, not switched on.
+            if (LookAtNone(r, dir, effective) is { } look)
+            {
+                var none = look.Against(redirects);
+                if (LeftForNone(r, dir, group, option, none, none.Changed(group, Choose(none.Ticked(group)))))
+                    throw new OperationCanceledException("it would change a piece set to None");
+            }
             var selection = Choose(ticked);
             var ec = penumbra.SetModOption(r.Collection, dir, group, selection);
             log.Information("[Proteus] auto refit: selected {0} / {1} in {2}: {3}", group, string.Join(", ", selection),
@@ -2920,6 +2972,11 @@ public sealed partial class AutoRefitWatcher : IDisposable
             Outcome(r, onTarget: false, null);
             return true;
         }
+        // Every group before the first is switched: all of them, or none.
+        if (await NoneGuardFor(r, root) is { } none
+            && LeftForNone(r, dir, remake.Group, authorSize?.Option ?? string.Join(", ", remake.BackTo), none,
+                           SwitchBackWouldChange(none, root, remake, authorSize)))
+            return true;
         foreach (var sb in AutoRefitDecisions.SwitchBacks(remake, authorSize))
         {
             if (sb.Options.Count == 0) continue;

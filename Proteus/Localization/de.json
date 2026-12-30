@@ -15,8 +15,16 @@
     "message": "Der Körper, für den die Ausrüstung gemacht wurde, muss in Penumbra installiert sein. Aktiviert sein muss er nicht.",
     "description": ""
   },
+  "AutoRefit.None": {
+    "message": "Keiner",
+    "description": ""
+  },
+  "AutoRefit.NoneEnds": {
+    "message": "Handschuhe und Kleidung auf Accessoire-Plätzen richten sich nach der Brust, Schuhe nach den Beinen: Steht dort „Keiner“, bleiben auch sie, wie sie sind.",
+    "description": ""
+  },
   "AutoRefit.PartsHint": {
-    "message": "Jeder Teil kann seinen eigenen Körper nutzen. Der erste Körper, den du wählst, gilt für jeden Teil, den er hat.",
+    "message": "Jeder Teil kann seinen eigenen Körper nutzen. Der erste Körper, den du wählst, gilt für jeden Teil, den er hat. Wähle „Keiner“, damit die Kleidung dieses Teils bleibt, wie sie ist.",
     "description": ""
   },
   "AutoRefit.Matched.Fmt": {
@@ -513,6 +521,10 @@
   },
   "Chat.AutoRefit.LeftEdited.Fmt": {
     "message": "[Proteus] {0} bleibt, wie es ist: Die getragene Größe wurde nach dem Erstellen bearbeitet. Mach diese Änderungen zuerst rückgängig und passe dann noch einmal an, was du gerade trägst.",
+    "description": ""
+  },
+  "Chat.AutoRefit.HeldByNone.Fmt": {
+    "message": "[Proteus] {0} bleibt, wie es ist: Das Anpassen würde auch {1} ändern, und dort steht „Keiner“. Mach die Anpassung rückgängig und nutze dann „Was ich gerade trage anpassen“, um es einzeln anzupassen.",
     "description": ""
   },
   "Chat.AutoRefit.LeftUntraced.Fmt": {

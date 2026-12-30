@@ -87,6 +87,7 @@ public sealed partial class AutoRefitWatcher
             => [.. WornIn(group) is { } worn ? [worn] : Array.Empty<string>(),
                 .. r.Remake is { } remake && string.Equals(remake.Group, group, StringComparison.OrdinalIgnoreCase)
                     ? remake.BackTo.Append(remake.OwnOption) : []];
+        var none = await NoneGuardFor(r, root);
         var found = ExistingSize.Find(root, record, redirects, new ExistingSize.Query(slot, savePath, chosen, others?.Select(o => o.Slot).ToList())
         {
             Ticked = group => ticked?.FirstOrDefault(o => string.Equals(o.Key, group, StringComparison.OrdinalIgnoreCase)).Value,
@@ -98,6 +99,11 @@ public sealed partial class AutoRefitWatcher
             SameSkin = file => AuthorSizeCached(root, "", [("size", file)], lead, target, slot, race, state.Version, view) != null,
             Worn = garment,
             NameOf = NameOf,
+            NoneSlots = none?.Slots ?? [],
+            Allows = (group, option) => (r.Remake is { } remake
+                ? SwitchBackWouldChange(none, root, remake, (group, option, WornIn(group)))
+                : WouldChange(none, group, ticks => RefitCore.SelectionFor(RefitCore.IsMulti(root, group), option, ticks,
+                                                                           WornIn(group)))).Count == 0,
             OnlyGroup = r.Untraced?.Group,
             Automatic = r.Untraced != null,
         });

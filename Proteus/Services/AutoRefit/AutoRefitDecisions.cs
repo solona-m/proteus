@@ -220,7 +220,8 @@ internal static class AutoRefitDecisions
     /// too (see <see cref="AutoRefitTargets.IsRue"/>): a Rue part beside another body's keeps its own pick, and the refit
     /// leaves a part across that line out of a garment's (<see cref="AutoRefitTargets.TargetFor"/>,
     /// <see cref="AutoRefitTargets.CoveredAcrossRue"/>), which Settings says (<see cref="AutoRefitTargets.RueSides"/>).
-    /// "Forget this collection's body" and one pick still put one body on every part.
+    /// "Forget this collection's body" and one pick still put one body on every part. A part set to None is filled only
+    /// by a body picked for itself.
     /// </summary>
     /// <param name="race">The player's race; null while it cannot be told, when sizes wait for it.</param>
     /// <param name="canReadWorn">The collection is the one the player wears, so what is worn in it can be read.</param>
@@ -234,6 +235,7 @@ internal static class AutoRefitDecisions
             foreach (string part in Slots)
             {
                 if (body.Catalog.For(part, race).Count == 0) continue;
+                if (part != slot && pref.IsNone(part)) continue;   // the player's choice, not a part still to fill
                 pref.SetBody(part, body.Dir);
                 pref.SetSize(part, null);
                 if (part is not ("_top" or "_dwn")) continue;
@@ -253,6 +255,13 @@ internal static class AutoRefitDecisions
         if (slot is "_top" or "_dwn" && canReadWorn) pref.PendingFill[slot] = false;
         return prefilled;
     }
+
+    /// <summary>
+    /// Whether a piece worn in <paramref name="slot"/> is left alone because of a part set to None: its own, or the one it
+    /// is sized by — the chest for gloves and for gear on accessory slots, the legs for shoes.
+    /// </summary>
+    internal static bool LeftByNone(AutoRefitPreference pref, string slot)
+        => pref.IsNone(slot) || pref.IsNone(AutoRefitTargets.LeadSlot(slot)) || (IsAccessory(slot) && pref.IsNone("_top"));
 
     /// <summary>
     /// Fill the parts waiting for a size (<see cref="AutoRefitPreference.PendingFill"/>) from what the character wears in

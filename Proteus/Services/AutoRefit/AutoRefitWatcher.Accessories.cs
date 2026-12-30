@@ -48,6 +48,15 @@ public sealed partial class AutoRefitWatcher
             : null;
         if (sizedPart == null && AccessoryCover.KnownJewellery(detections.TryGet(walkKey), SizedWith))
         {
+            // It may be a garment of the legs, which are set to None: nothing is done or said. Nor when a part was set to
+            // None while it was queued, which only a remake can still act on.
+            if (r.LegsNone || (r.Remake != null && await OnFramework(() => PreferenceOf(r.Collection) is { } now
+                                   && (now.IsNone("_dwn") || AutoRefitDecisions.LeftByNone(now, r.Slot)))))
+            {
+                log.Debug("[Proteus] auto refit: {0} {1} covers too little of the body, and a part is set to None; left as it is",
+                          r.Slot, r.Worn.GamePath);
+                return;
+            }
             // A remake of jewellery: switched back, never the old refit left on (#122). Apply reads Penumbra itself.
             if (await SwitchBackToSource(r, Path.GetFileName(r.Worn.GamePath), "", "it covers no body", ct)) return;
             log.Debug("[Proteus] auto refit: {0} {1} covers too little of the body (read before), left as it is in {2} ms",
@@ -109,6 +118,12 @@ public sealed partial class AutoRefitWatcher
             if (sizedPart != null && TargetFor(sizedPart) is { } sizedTo && targets.Body(sizedPart) is { } sizedOn
                 && await UseExisting(sizedPart, sizedTo, sizedOn, null, null))
                 return;
+            if (g.Preference.IsNone("_dwn"))   // as above
+            {
+                log.Information("[Proteus] auto refit: {0} covers too little of the chest, and the legs are set to None; left as "
+                              + "it is", item);
+                return;
+            }
             if (await SwitchBackToSource(r, item, "", "it covers no body", ct)) return;   // #122
             Say(string.Format(ProteusLoc.Localize("Chat.AutoRefit.Accessory.Jewellery.Fmt",
                     "[Proteus] {0} doesn't cover the body, so it was left as it is."), item));

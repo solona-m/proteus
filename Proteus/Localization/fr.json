@@ -15,8 +15,16 @@
     "message": "Le corps pour lequel l'équipement a été fait doit être installé dans Penumbra. Il n'a pas besoin d'être activé.",
     "description": ""
   },
+  "AutoRefit.None": {
+    "message": "Aucun",
+    "description": ""
+  },
+  "AutoRefit.NoneEnds": {
+    "message": "Les gants et les vêtements placés sur des emplacements d'accessoires suivent la poitrine, et les chaussures les jambes : si vous y mettez « Aucun », ils restent aussi tels quels.",
+    "description": ""
+  },
   "AutoRefit.PartsHint": {
-    "message": "Chaque partie peut utiliser son propre corps. Le premier corps choisi sert pour toutes les parties qu'il possède.",
+    "message": "Chaque partie peut utiliser son propre corps. Le premier corps choisi sert pour toutes les parties qu'il possède. Choisissez « Aucun » pour laisser tels quels les vêtements de cette partie.",
     "description": ""
   },
   "AutoRefit.Matched.Fmt": {
@@ -513,6 +521,10 @@
   },
   "Chat.AutoRefit.LeftEdited.Fmt": {
     "message": "[Proteus] {0} reste tel quel : la taille portée a été modifiée après sa création. Annulez d'abord ces modifications, puis relancez l'ajustement de ce que vous portez.",
+    "description": ""
+  },
+  "Chat.AutoRefit.HeldByNone.Fmt": {
+    "message": "[Proteus] {0} reste tel quel : l'ajuster changerait aussi {1}, réglé sur « Aucun ». Annulez son ajustement, puis utilisez « Ajuster ce que je porte maintenant » pour l'ajuster séparément.",
     "description": ""
   },
   "Chat.AutoRefit.LeftUntraced.Fmt": {
