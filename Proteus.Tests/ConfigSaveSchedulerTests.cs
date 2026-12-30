@@ -417,6 +417,7 @@ public class ConfigSaveSchedulerTests
         live.HeldBefore["m|g"] = ["b"];
         live.InheritedBefore.Add("m");
         live.Declined.Add("p|m");
+        live.NotRefitted.Add("_glv");
 
         var copy = live.Copy();
         Assert.Equal(JsonConvert.SerializeObject(live), JsonConvert.SerializeObject(copy));
@@ -426,7 +427,7 @@ public class ConfigSaveSchedulerTests
         Assert.Same(live.Hands, copy.Hands);
         Assert.Same(live.Feet, copy.Feet);
         // A member added later fails here until it is copied in Copy() and filled on `live` above.
-        Assert.True(typeof(AutoRefitPreference).GetProperties().Length == 17,
+        Assert.True(typeof(AutoRefitPreference).GetProperties().Length == 18,
                     "AutoRefitPreference gained a member: copy it in Copy(), then fill it here and update this count");
 
         live.SwitchedOn.Add("x");
@@ -436,6 +437,7 @@ public class ConfigSaveSchedulerTests
         live.InheritedBefore.Add("x");
         live.Declined.Add("x");
         live.PendingFill["x"] = false;
+        live.NotRefitted.Add("x");
         Assert.DoesNotContain("\"x\"", JsonConvert.SerializeObject(copy));
         Assert.Contains("M|G", copy.SwitchedOn);   // case-insensitive, as the live sets
         Assert.True(copy.AuthorSwitchedOn.ContainsKey("M|G"));
