@@ -12,7 +12,7 @@
     "description": ""
   },
   "AutoRefit.OriginalBody": {
-    "message": "必须在 Penumbra 中安装装备原本适配的体型 Mod，但无需启用。",
+    "message": "装备原本适配的体型 MOD 必须已安装在 Penumbra 中，但无需启用。",
     "description": ""
   },
   "AutoRefit.PartsHint": {
