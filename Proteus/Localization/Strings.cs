@@ -684,6 +684,10 @@ public sealed class AutoRefitStrings
 
     public readonly string Size = ProteusLoc.Localize("AutoRefit.Size", "Size");
 
+    /// <summary>Highlighted in Settings and in the Studio's Body size tool.</summary>
+    public readonly string OriginalBody = ProteusLoc.Localize("AutoRefit.OriginalBody",
+        "The body the gear was made for must be installed in Penumbra. It doesn't have to be enabled.");
+
     public readonly string PartsHint = ProteusLoc.Localize("AutoRefit.PartsHint",
         "Each part can use its own body. The first body you pick is used for every part it has.");
 
