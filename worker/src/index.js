@@ -34,6 +34,8 @@ const MILIEU_REPO = 'milieu';
 // zips, plus its README page and icon from the repo's `main` branch (the release line: its first listing was stable).
 // Before it went public its builds lived in the unlisted bucket below, and those old zips stay there.
 const CUE_CUMBER_REPO = 'PicklesPlayback';
+// Hebe (solona-m/hebe), own prefix like Cue-cumber: its plugin zips, plus its README page and icon from `main`.
+const HEBE_REPO = 'hebe';
 // Unlisted plugins: builds of private plugins, kept in the UNLISTED R2 bucket (not GitHub, so nothing is public) and
 // served only under /u/<UNLISTED_KEY>/, where UNLISTED_KEY is a worker secret (32 hex). The key is a shared
 // secret, not authentication: anyone given the repo.json URL can install. Object keys: `repo.json`, `README.md`
@@ -99,7 +101,7 @@ async function serveUnlisted(request, env, key, file, wantsHtml) {
 // Stable releases tag `v2608.309.0.0`, testing builds tag `testing-309`.
 //
 // Each entry carries the repo its paths resolve against, because the mirror fronts several repos (Proteus,
-// Camera Tools, Pickles Playlist Editor, Milieu, Cue-cumber).
+// Camera Tools, Pickles Playlist Editor, Milieu, Cue-cumber, Hebe).
 // Proteus's paths are the bare `/<tag>/<file>` forms and MUST stay that way: ProteusAssets.BaseUrls
 // builds them as `MirrorBase + tag + "/"` in every shipped build, so adding a prefix to them would
 // break every copy of the plugin already installed. A second plugin therefore gets a prefix segment
@@ -126,6 +128,8 @@ const ROUTES = [
   { rx: /^\/milieu\/(backdrops-v[0-9]{1,6})\/([a-z0-9]{1,40}\.atex)$/, repo: MILIEU_REPO },
   // Cue-cumber: release zips only.
   { rx: /^\/cue-cumber\/(v[0-9][0-9.]{0,30}|testing-[0-9]{1,10})\/(latest\.zip)$/, repo: CUE_CUMBER_REPO },
+  // Hebe: release zips only.
+  { rx: /^\/hebe\/(v[0-9][0-9.]{0,30}|testing-[0-9]{1,10})\/(latest\.zip)$/, repo: HEBE_REPO },
 ];
 
 const YEAR = 31536000;
@@ -274,6 +278,23 @@ const STATIC_PROXIES = {
     ttl: 86400,
   },
 
+  // Hebe's user README and icon, from the hebe repo's `main` branch, the release line. English only, and its links must
+  // stay ABSOLUTE, as above (that repo's ReadmeTests.Readme_LinksAreAbsolute pins it).
+  '/hebe/README.md': {
+    origin: `https://raw.githubusercontent.com/${OWNER}/${HEBE_REPO}/main/README.md`,
+    type: 'text/markdown; charset=utf-8',
+    ttl: 900,
+    markdown: true,
+    docPath: 'README.md',
+    title: 'Hebe',
+    icon: '/hebe/icon.png',
+  },
+  '/hebe/icon.png': {
+    origin: `https://raw.githubusercontent.com/${OWNER}/${HEBE_REPO}/main/Hebe/images/icon.png`,
+    type: 'image/png',
+    ttl: 86400,
+  },
+
   // One pinned path per shipped language, `/ja/README.md` and friends, including `/en/README.md`.
   // These are the paths the switcher links to and the ones every translated README's own links
   // resolve to. They are PINNED: whatever the browser's Accept-Language says, the path decides, so a
@@ -303,6 +324,8 @@ const STATIC_ALIASES = {
   '/milieu/': '/milieu/README.md',
   '/cue-cumber': '/cue-cumber/README.md',
   '/cue-cumber/': '/cue-cumber/README.md',
+  '/hebe': '/hebe/README.md',
+  '/hebe/': '/hebe/README.md',
   ...Object.fromEntries(LANGS.flatMap(({ code }) =>
     [[`/${code}`, mirrorPathFor(code)], [`/${code}/`, mirrorPathFor(code)]])),
 };

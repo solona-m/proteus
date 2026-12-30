@@ -94,6 +94,7 @@ console.log('no static file shadows a Worker path:');
     '/', '/README.md', '/TROUBLESHOOTING.md', '/For%20Creators.md', '/TERMS.md', '/icon.png',
     '/milieu', '/milieu/', '/milieu/README.md', '/milieu/icon.png',
     '/cue-cumber', '/cue-cumber/', '/cue-cumber/README.md', '/cue-cumber/icon.png', '/cue-cumber/v2612.125.0.0/latest.zip',
+    '/hebe', '/hebe/', '/hebe/README.md', '/hebe/icon.png', '/hebe/testing-1/latest.zip',
     ...LANGS.flatMap(({ code }) => [`/${code}`, `/${code}/`, mirrorPathFor(code)]),
     '/uvmaps-v1/bibo_to_gen3_transfer.tif', '/effects-v2/sky.jpeg', '/matcaps-v3/Gem.1.png',
     '/v2611.1839.0.0/latest.zip', '/testing-309/latest.zip', '/camera-tools/v2609.12.0.0/latest.zip',

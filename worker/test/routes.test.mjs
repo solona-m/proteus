@@ -68,6 +68,7 @@ const CAM = 'https://github.com/solona-m/camera-tools-ffxiv/releases/download';
 const PKL = 'https://github.com/solona-m/Pickles-Playlist-Editor/releases/download';
 const MIL = 'https://github.com/solona-m/milieu/releases/download';
 const CUE = 'https://github.com/solona-m/PicklesPlayback/releases/download';
+const HEBE = 'https://github.com/solona-m/hebe/releases/download';
 const stripEpoch = (u) => (u ?? '').replace(/\?e=\d+$/, '');
 
 console.log('accepted paths:');
@@ -139,6 +140,25 @@ await check('cue-cumber longest v tag', `/cue-cumber/v${'1'.repeat(31)}/latest.z
 await check('cue-cumber rejects over-long v tag', `/cue-cumber/v${'1'.repeat(32)}/latest.zip`, 404, null);
 await check('milieu still routes only to its own repo', '/milieu/v2612.125.0.0/latest.zip', 200, `${MIL}/v2612.125.0.0/latest.zip`);
 await check('pickles does not serve cue-cumber zips', '/pickles/v2612.125.0.0/latest.zip', 404, null);
+
+// Hebe's zips, and everything else under its prefix.
+console.log('hebe (sixth origin repo, solona-m/hebe):');
+await check('hebe stable zip', '/hebe/v2612.8.0.0/latest.zip', 200, `${HEBE}/v2612.8.0.0/latest.zip`);
+await check('hebe testing zip', '/hebe/testing-1/latest.zip', 200, `${HEBE}/testing-1/latest.zip`);
+for (const [name, path] of [['other files', '/hebe/v1.0/payload.exe'], ['bad tag', '/hebe/random/latest.zip'], ['prefix alone', '/hebe/latest.zip'],
+  ['nesting', '/hebe/v1.0/sub/latest.zip'], ['asset tags', '/hebe/uvmaps-v1/x.tif'], ['over-long testing tag', '/hebe/testing-12345678901/latest.zip'],
+  ['over-long v tag', `/hebe/v${'1'.repeat(32)}/latest.zip`], ['traversal', '/hebe/v1.0/../../etc/passwd'], ['encoded traversal', '/hebe/%2e%2e/latest.zip'],
+  ['encoded slash', '/hebe/v1.0%2Flatest.zip'], ['nested encoded traversal', '/hebe/..%2f..%2fx/latest.zip']]) await check(`hebe rejects ${name}`, path, 404, null);
+await check('cue-cumber still routes only to its own repo', '/cue-cumber/testing-2/latest.zip', 200, `${CUE}/testing-2/latest.zip`);
+for (const [path, origin, type] of [['/hebe', 'main/README.md', 'text/markdown'], ['/hebe/', 'main/README.md', 'text/markdown'],
+  ['/hebe/README.md', 'main/README.md', 'text/markdown'], ['/hebe/icon.png', 'main/Hebe/images/icon.png', 'image/png']]) {
+  store.clear();
+  fetched = [];
+  const res = await worker.fetch(new Request('https://dl.example.com' + path), {}, ctx);
+  const ok = res.status === 200 && fetched[0] === `https://raw.githubusercontent.com/solona-m/hebe/${origin}` && res.headers.get('content-type')?.startsWith(type);
+  if (ok) { pass++; console.log(`  ok   ${path} comes from hebe's main`); }
+  else { fail++; console.log(`  FAIL ${path}: ${res.status} ${fetched[0]} ${res.headers.get('content-type')}`); }
+}
 
 // Unlisted plugins come from R2 under the secret key, never from GitHub.
 const KEY = '0123456789abcdef0123456789abcdef';
