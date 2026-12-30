@@ -15,8 +15,16 @@
     "message": "장비가 제작된 체형 모드가 Penumbra에 설치되어 있어야 합니다. 활성화할 필요는 없습니다.",
     "description": ""
   },
+  "AutoRefit.None": {
+    "message": "없음",
+    "description": ""
+  },
+  "AutoRefit.NoneEnds": {
+    "message": "장갑과 액세서리 칸의 옷은 가슴을, 신발은 다리를 따릅니다. 그 부위를 '없음'으로 두면 이들도 그대로 둡니다.",
+    "description": ""
+  },
   "AutoRefit.PartsHint": {
-    "message": "부위마다 다른 몸을 쓸 수 있습니다. 처음 고른 몸은 그 몸에 있는 모든 부위에 쓰입니다.",
+    "message": "부위마다 다른 몸을 쓸 수 있습니다. 처음 고른 몸은 그 몸에 있는 모든 부위에 쓰입니다. '없음'을 고르면 그 부위의 장비를 그대로 둡니다.",
     "description": ""
   },
   "AutoRefit.Matched.Fmt": {
@@ -513,6 +521,10 @@
   },
   "Chat.AutoRefit.LeftEdited.Fmt": {
     "message": "[Proteus] {0}은(는) 그대로 두었습니다. 지금 크기는 만든 뒤에 편집되었습니다. 먼저 그 편집을 되돌린 다음 착용 중인 장비를 다시 맞추세요.",
+    "description": ""
+  },
+  "Chat.AutoRefit.HeldByNone.Fmt": {
+    "message": "[Proteus] {0}은(는) 그대로 두었습니다. 맞추면 '없음'으로 설정한 {1}도 바뀝니다. 맞춤을 되돌린 다음 '지금 입고 있는 장비 맞추기'를 눌러 따로 맞추세요.",
     "description": ""
   },
   "Chat.AutoRefit.LeftUntraced.Fmt": {

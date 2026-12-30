@@ -700,9 +700,28 @@ public class AutoRefitPreference
     /// <summary>Any part has a body of its own: the legacy body stops applying.</summary>
     private bool PerPart => ChestBody.Length > 0 || LegsBody.Length > 0 || HandsBody.Length > 0 || FeetBody.Length > 0;
 
+    /// <summary>
+    /// Parts set to None: gear worn in the slot is left as it is. Not the same as a part with no body chosen, which the
+    /// first body picked fills. An older build ignores this and reads the part as having no body. Set through
+    /// <see cref="SetNone"/>. OrdinalIgnoreCase, populated in place.
+    /// </summary>
+    public HashSet<string> NotRefitted { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Whether <paramref name="slot"/> is set to None (see <see cref="NotRefitted"/>).</summary>
+    public bool IsNone(string slot) => NotRefitted.Contains(slot);
+
+    /// <summary>Set <paramref name="slot"/> to None: no body, no size, until a body is picked for it.</summary>
+    public void SetNone(string slot)
+    {
+        if (!Parts.Contains(slot)) return;
+        SetBody(slot, "");
+        SetSize(slot, null);
+        NotRefitted.Add(slot);
+    }
+
     /// <summary>The body mod <paramref name="slot"/> is refitted onto; empty for none.</summary>
     public string BodyOf(string slot)
-        => !PerPart ? LegacyBodyDir : slot switch
+        => IsNone(slot) ? "" : !PerPart ? LegacyBodyDir : slot switch
         {
             "_top" => ChestBody,
             "_dwn" => LegsBody,
@@ -712,7 +731,7 @@ public class AutoRefitPreference
         };
 
     /// <summary>Some part has a body to refit onto.</summary>
-    public bool HasAnyBody() => PerPart || LegacyBodyDir.Length > 0;
+    public bool HasAnyBody() => Parts.Any(p => BodyOf(p).Length > 0);
 
     /// <summary>The size remembered for <paramref name="slot"/>; null for none, which for hands and feet is matched.</summary>
     public BodySizeRef? SizeOf(string slot) => slot switch
@@ -741,7 +760,7 @@ public class AutoRefitPreference
     /// <summary>
     /// Refit <paramref name="slot"/> onto body <paramref name="dir"/>. A preference from before each part had its own
     /// body has its one body copied to every part first, so the others keep it; <see cref="LegacyBodyDir"/> then follows
-    /// the chest's body, else the first part's, for an older build.
+    /// the chest's body, else the first part's, for an older build. A body picked ends None.
     /// </summary>
     public void SetBody(string slot, string dir)
     {
@@ -755,7 +774,9 @@ public class AutoRefitPreference
             case "_sho": FeetBody = dir; break;
             default: return;
         }
-        LegacyBodyDir = ChestBody.Length > 0 ? ChestBody : Parts.Select(BodyOf).FirstOrDefault(d => d.Length > 0) ?? "";
+        if (dir.Length > 0) NotRefitted.Remove(slot);
+        // From the fields, not BodyOf: that falls back to the old legacy body once the last part has none.
+        LegacyBodyDir = new[] { ChestBody, LegsBody, HandsBody, FeetBody }.FirstOrDefault(d => d.Length > 0) ?? "";
     }
 
     /// <summary>
@@ -825,6 +846,7 @@ public class AutoRefitPreference
         Hands            = Hands,
         Feet             = Feet,
         PendingFill      = new(PendingFill, StringComparer.OrdinalIgnoreCase),
+        NotRefitted      = new(NotRefitted, StringComparer.OrdinalIgnoreCase),
         SwitchedOn       = new(SwitchedOn, StringComparer.OrdinalIgnoreCase),
         AuthorSwitchedOn = new(AuthorSwitchedOn, StringComparer.OrdinalIgnoreCase),
         Before           = CopyLists(Before),

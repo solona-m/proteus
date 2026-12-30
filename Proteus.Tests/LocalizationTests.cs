@@ -1674,6 +1674,47 @@ public sealed partial class LocalizationTests
         Assert.Contains("Rue", step);
     }
 
+    /// <summary>"None" for a part in Settings > Body refit: each language's own words.</summary>
+    [Theory]
+    [MemberData(nameof(Translations))]
+    [Trait("Plan", "AC-refit-part-none-10")]
+    public void RefitPartNone_strings_are_translated_not_copied(string lang)
+    {
+        var en = Load(Source);
+        var tr = Load(lang);
+        foreach (string key in new[] { "AutoRefit.None", "AutoRefit.NoneEnds", "AutoRefit.PartsHint", "Chat.AutoRefit.HeldByNone.Fmt" })
+        {
+            Assert.True(tr.ContainsKey(key), $"[{lang}] has no {key}");
+            Assert.NotEqual(en[key].Message, tr[key].Message);
+        }
+    }
+
+    /// <summary>The texts that send the player to None name it as the list does.</summary>
+    [Theory]
+    [MemberData(nameof(AllLocales))]
+    [Trait("Plan", "AC-refit-part-none-10")]
+    public void Readme_step_names_none(string lang)
+    {
+        var strings = Load(lang);
+        string none = strings["AutoRefit.None"].Message;
+        string readme = SourceText.Read(lang == Source ? "README.md" : $"docs/README.{lang}.md");
+        string step = readme.Split('\n').Single(l => l.StartsWith("3. ", StringComparison.Ordinal)
+                                                     && l.Contains("**" + strings["AutoRefit.Size"].Message + "**", StringComparison.Ordinal));
+        Assert.Contains("**" + none + "**", step);
+        foreach (string key in new[] { "AutoRefit.NoneEnds", "AutoRefit.PartsHint", "Chat.AutoRefit.HeldByNone.Fmt" })
+            Assert.Contains(none, strings[key].Message);
+    }
+
+    [Theory]
+    [MemberData(nameof(AllLocales))]
+    [Trait("Plan", "AC-refit-part-none-10")]
+    [Trait("Plan", "EDGE-refit-part-none-28")]
+    public void HeldByNone_quotes_the_refit_now_label(string lang)
+    {
+        var strings = Load(lang);
+        Assert.Contains(strings["AutoRefit.RunNow"].Message, strings["Chat.AutoRefit.HeldByNone.Fmt"].Message);
+    }
+
     private static readonly string[] PerPartBodyKeys =
     [
         "Parts.Retarget.PartBody.Same.Fmt", "Parts.Retarget.PartBody.Tip", "Parts.Retarget.PartBody.NotYet.Fmt",

@@ -689,7 +689,13 @@ public sealed class AutoRefitStrings
         "The body the gear was made for must be installed in Penumbra. It doesn't have to be enabled.");
 
     public readonly string PartsHint = ProteusLoc.Localize("AutoRefit.PartsHint",
-        "Each part can use its own body. The first body you pick is used for every part it has.");
+        "Each part can use its own body. The first body you pick is used for every part it has. Pick None to leave that part's gear as it is.");
+
+    /// <summary>A part's gear left as it is: stands in the Body list for "no body".</summary>
+    public readonly string None = ProteusLoc.Localize("AutoRefit.None", "None");
+
+    public readonly string NoneEnds = ProteusLoc.Localize("AutoRefit.NoneEnds",
+        "Gloves and gear on accessory slots go by the chest, and shoes by the legs: with None there, they're left as they are too.");
 
     /// <summary>{0} is the size hands or feet follow the chest or legs to.</summary>
     public readonly string MatchedFmt = ProteusLoc.Localize("AutoRefit.Matched.Fmt", "Matched ({0})");

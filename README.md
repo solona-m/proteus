@@ -381,7 +381,7 @@ Refits chest, legs, hands and feet gear to your body by itself, the moment you p
 
 1. Tick **Refit gear to my body as I put it on**.
 2. Pick a **Collection**. Each Penumbra collection has its own choice, and it starts on the one you're using now.
-3. For each part — Chest, Legs, Hands and Feet — pick a **Body** mod and a **Size**. The first body you pick is filled in for every part it has, with the size you're wearing in it (or else its first size). Hands and feet follow the chest or legs size unless you pick one. Each part keeps the body you pick for it, but gear isn't refitted across a Rue body and another one: it's refitted on its own part's side only. **Forget this collection's body** and one pick put one body on every part.
+3. For each part — Chest, Legs, Hands and Feet — pick a **Body** mod and a **Size**. The first body you pick is filled in for every part it has, with the size you're wearing in it (or else its first size). Hands and feet follow the chest or legs size unless you pick one. Each part keeps the body you pick for it, but gear isn't refitted across a Rue body and another one: it's refitted on its own part's side only. **Forget this collection's body** and one pick put one body on every part. Pick **None** for a part whose gear should stay as it is.
 4. Gear you put on from now on is refitted. For what you're already wearing, press **Refit what I'm wearing now**.
 
 Things worth knowing:

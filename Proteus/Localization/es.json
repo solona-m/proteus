@@ -15,8 +15,16 @@
     "message": "El cuerpo para el que se hizo el equipo debe estar instalado en Penumbra. No hace falta que esté activado.",
     "description": ""
   },
+  "AutoRefit.None": {
+    "message": "Ninguno",
+    "description": ""
+  },
+  "AutoRefit.NoneEnds": {
+    "message": "Los guantes y la ropa en ranuras de accesorios siguen al pecho, y los zapatos a las piernas: si ahí eliges «Ninguno», también se quedan como están.",
+    "description": ""
+  },
   "AutoRefit.PartsHint": {
-    "message": "Cada parte puede usar su propio cuerpo. El primer cuerpo que elijas se usa para todas las partes que tenga.",
+    "message": "Cada parte puede usar su propio cuerpo. El primer cuerpo que elijas se usa para todas las partes que tenga. Elige «Ninguno» para dejar la ropa de esa parte como está.",
     "description": ""
   },
   "AutoRefit.Matched.Fmt": {
@@ -513,6 +521,10 @@
   },
   "Chat.AutoRefit.LeftEdited.Fmt": {
     "message": "[Proteus] {0} se queda como está: la talla que lleva se editó después de crearse. Deshaz antes esos cambios y vuelve a ajustar lo que llevas puesto.",
+    "description": ""
+  },
+  "Chat.AutoRefit.HeldByNone.Fmt": {
+    "message": "[Proteus] {0} se queda como está: ajustarlo cambiaría también {1}, que está en «Ninguno». Deshaz su ajuste y usa «Ajustar lo que llevo puesto» para ajustarlo por separado.",
     "description": ""
   },
   "Chat.AutoRefit.LeftUntraced.Fmt": {

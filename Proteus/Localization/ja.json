@@ -15,8 +15,16 @@
     "message": "装備の元になった体型 Mod を Penumbra にインストールしておく必要があります。有効にする必要はありません。",
     "description": ""
   },
+  "AutoRefit.None": {
+    "message": "なし",
+    "description": ""
+  },
+  "AutoRefit.NoneEnds": {
+    "message": "手袋とアクセサリー枠の服は胸に、靴は脚に合わせます。そこを「なし」にすると、それらもそのままになります。",
+    "description": ""
+  },
   "AutoRefit.PartsHint": {
-    "message": "部位ごとに別の体を使えます。最初に選んだ体は、その体にあるすべての部位に使われます。",
+    "message": "部位ごとに別の体を使えます。最初に選んだ体は、その体にあるすべての部位に使われます。「なし」を選ぶと、その部位の装備はそのままになります。",
     "description": ""
   },
   "AutoRefit.Matched.Fmt": {
@@ -513,6 +521,10 @@
   },
   "Chat.AutoRefit.LeftEdited.Fmt": {
     "message": "[Proteus] {0} はそのままにしました。今のサイズは作成後に編集されています。先にその編集を元に戻してから、もう一度、着用中の装備を調整してください。",
+    "description": ""
+  },
+  "Chat.AutoRefit.HeldByNone.Fmt": {
+    "message": "[Proteus] {0} はそのままにしました。調整すると、「なし」に設定した {1} も変わってしまいます。調整を元に戻してから「今着ている装備を調整」を使うと、単独で調整できます。",
     "description": ""
   },
   "Chat.AutoRefit.LeftUntraced.Fmt": {

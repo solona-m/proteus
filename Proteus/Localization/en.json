@@ -15,8 +15,16 @@
     "message": "The body the gear was made for must be installed in Penumbra. It doesn't have to be enabled.",
     "description": "Highlighted line above the body choices in Settings > Body refit and in the Studio's Body size tool. The body mod the gear's author made it for has to be installed, but may be switched off in Penumbra. \"Penumbra\" is never translated."
   },
+  "AutoRefit.None": {
+    "message": "None",
+    "description": "First entry of a part's Body list in Settings > Body refit, and what the row then shows: gear worn in that slot is not refitted. Stands for \"no body\"."
+  },
+  "AutoRefit.NoneEnds": {
+    "message": "Gloves and gear on accessory slots go by the chest, and shoes by the legs: with None there, they're left as they are too.",
+    "description": "Shown under the parts table while Chest or Legs is set to None and gloves, shoes or accessory-slot gear is left because of it."
+  },
   "AutoRefit.PartsHint": {
-    "message": "Each part can use its own body. The first body you pick is used for every part it has.",
+    "message": "Each part can use its own body. The first body you pick is used for every part it has. Pick None to leave that part's gear as it is.",
     "description": "Hint above the Body refit parts table: each body part can be refitted to a different body mod."
   },
   "AutoRefit.Matched.Fmt": {
@@ -514,6 +522,10 @@
   "Chat.AutoRefit.LeftEdited.Fmt": {
     "message": "[Proteus] {0} was left as it is: the size it's on was edited after it was made. Undo those edits first, then use \"Refit what I'm wearing now\" again.",
     "description": "Chat line: a worn piece is on a size that was reshaped by hand, so it is not refitted. {0} is the piece of gear. The quoted button matches AutoRefit.RunNow."
+  },
+  "Chat.AutoRefit.HeldByNone.Fmt": {
+    "message": "[Proteus] {0} was left as it is: refitting it would change your {1}, which is set to None. Undo its refit, then use \"Refit what I'm wearing now\" to size it on its own.",
+    "description": "{0} is the mod and its part, {1} the part or parts set to None that share the refit. Quote AutoRefit.RunNow's label word for word."
   },
   "Chat.AutoRefit.LeftUntraced.Fmt": {
     "message": "[Proteus] {0} was left as it is: Proteus can't tell which of the mod's files the size it's on was made from. Pick the author's own size in Penumbra, then use \"Refit what I'm wearing now\" again.",

@@ -60,6 +60,9 @@ internal static class ExistingSize
         /// <summary>A body mod's name by its folder; null when not known.</summary>
         public Func<string, string?> NameOf { get; init; } = _ => null;
 
+        /// <summary>Whether an option of a group may be switched on: one that would change a worn piece set to None may not.</summary>
+        public Func<string, string, bool> Allows { get; init; } = (_, _) => true;
+
         /// <summary>Only this group; null for any.</summary>
         public string? OnlyGroup { get; init; }
 
@@ -135,6 +138,7 @@ internal static class ExistingSize
             if (!Publishes(redirects, group, e.Name, e.GamePath, e.File)) continue;
             if (!ModPath.TryResolve(modRoot, e.File, out string full) || !File.Exists(full)) continue;
             if (!FitsTheRest(record, redirects, group, e, q) || !KeepsTheRest(modRoot, record, redirects, group, e, q)) continue;
+            if (!q.Allows(group, e.Name)) continue;
             if (!Same(e.BodyMod, own) && !q.SameSkin(e.File)) continue;
             found.Add((new Found(group, e.Name, e.File, e.Auto), SameFile(e, q.Worn),
                        q.Ticked(group)?.Contains(e.Name, StringComparer.OrdinalIgnoreCase) == true,
