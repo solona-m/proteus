@@ -155,14 +155,15 @@ public sealed class RefitPartNoneGuardTests : IDisposable
 
     // ── a size the mod already has ───────────────────────────────────────────
 
-    private ExistingSize.Found? FindLegs(NoneGuard guard, string savePath = Legs, string slot = "_dwn")
+    private ExistingSize.Found? FindLegs(NoneGuard guard, string savePath = Legs, string slot = "_dwn", bool ask = true)
         => ExistingSize.Find(root, BodyRetargetWriter.ReadRecord(root), Redirects,
                              new ExistingSize.Query(slot, savePath, new Dictionary<string, ExistingSize.Part> { [slot] = new("Rue", "A", true) }, null)
                              {
                                  Ticked = guard.Ticked,
                                  Drawn = _ => true,
                                  NameOf = d => d,
-                                 Allows = (group, option) => guard.Changed(group, [option]).Count == 0,
+                                 NoneSlots = guard.Slots,
+                                 Allows = (group, option) => !ask || guard.Changed(group, [option]).Count == 0,
                              });
 
     private void ByHand(string option, string gamePath, string cutFrom)
@@ -186,16 +187,10 @@ public sealed class RefitPartNoneGuardTests : IDisposable
         Assert.Null(FindLegs(guard, piece, slot));
         ByHand("Good", piece, "M");
         guard = Guard(["M"], Worn(none, plain.Single(f => f.Item1 == none).Item2));
-        // Chest and legs are also held to the size chosen, as before (FitsTheRest): only gloves and shoes are the guard's alone.
-        Assert.Empty(guard.Changed(Size, ["Good"]));
-        Assert.NotEmpty(guard.Changed(Size, ["Bad"]));
-        if (none is Gloves or Shoes)
-        {
-            Assert.Equal("Good", FindLegs(guard, piece, slot)?.Option);
-            File.Delete(Path.Combine(root, BodyRetargetWriter.ReadRecord(root)!.Options.Single(e => e.Name == "Good").File));
-            Assert.Null(FindLegs(guard, piece, slot));
-            Assert.Equal("Bad", FindLegs(Guard(["M"]), piece, slot)?.Option);   // held back by the None piece alone
-        }
+        Assert.Equal("Good", FindLegs(guard, piece, slot)?.Option);
+        File.Delete(Path.Combine(root, BodyRetargetWriter.ReadRecord(root)!.Options.Single(e => e.Name == "Good").File));
+        Assert.Null(FindLegs(guard, piece, slot));
+        Assert.Equal("Bad", FindLegs(guard, piece, slot, ask: false)?.Option);   // held back by the guard alone
     }
 
     [Fact]
@@ -301,10 +296,23 @@ public sealed class RefitPartNoneGuardTests : IDisposable
         Outfit();
         Assert.Empty(Guard(["M"]).Changed(Size, ["L"]));
         // No part None: the look stops there, and no redirects are read.
-        string look = SourceText.Method(Looking, "private NoneLook? LookAtNone(");
-        Assert.True(look.IndexOf("IsNone", StringComparison.Ordinal) < look.IndexOf("GetActivePlayerModelPaths", StringComparison.Ordinal));
-        string build = SourceText.Method(Looking, "private async Task<NoneGuard?> NoneGuardFor(");
-        Assert.True(build.IndexOf("return null;", StringComparison.Ordinal) < build.IndexOf("TryReadAllRedirects(", StringComparison.Ordinal));
+        InOrder(SourceText.Method(Looking, "private NoneLook? LookAtNone("), "NoneSlots(r);", "if (none.Count == 0) return null;",
+                "GetActivePlayerModelPaths(", "GetCollectionModSettings(");
+        InOrder(SourceText.Method(Looking, "private async Task<NoneGuard?> NoneGuardFor("), "is not { } look) return null;",
+                "TryReadAllRedirects(");
+        InOrder(SourceText.Method(Watcher, "private async Task<string?> Apply("), "noneSet = NoneSlots(r).Count > 0;",
+                "noneSet ? PenumbraModMeta.TryReadAllRedirects(root) : null;");
+    }
+
+    private static void InOrder(string text, params string[] parts)
+    {
+        int from = 0;
+        foreach (string part in parts)
+        {
+            int at = text.IndexOf(part, from, StringComparison.Ordinal);
+            Assert.True(at >= 0, $"\"{part}\" is missing or out of order");
+            from = at + part.Length;
+        }
     }
 
     // ── where it is asked ────────────────────────────────────────────────────
@@ -317,16 +325,6 @@ public sealed class RefitPartNoneGuardTests : IDisposable
     [Trait("Plan", "EDGE-refit-part-none-32")]
     public void The_guard_is_asked_before_every_save_and_switch()
     {
-        void InOrder(string text, params string[] parts)
-        {
-            int from = 0;
-            foreach (string part in parts)
-            {
-                int at = text.IndexOf(part, from, StringComparison.Ordinal);
-                Assert.True(at >= 0, $"\"{part}\" is missing or out of order");
-                from = at + part.Length;
-            }
-        }
         InOrder(SourceText.Method(Watcher, "private async Task<string?> Apply("), "TryReadAllRedirects(root)", "GivesWayToPick(",
                 "LookAtNone(", "LeftForNone(", ".Changed(", "throw new OperationCanceledException(", "penumbra.SetModOption(");
         InOrder(SourceText.Method(Watcher, "private async Task<bool> SwitchToAuthorSize("), "authored = both;", "WouldChange(", "return false;",
@@ -361,6 +359,8 @@ public sealed class RefitPartNoneGuardTests : IDisposable
         string look = SourceText.Method(Looking, "private NoneLook? LookAtNone(");
         Assert.Contains("HasBodySlotModel(models)", look);
         Assert.Contains("r.BodyPaths", look);
+        // Drawn from a copy of ours or a live preview: marked so, never taken for another mod's.
+        InOrder(look, "ManagedModDir", "Unsure: modsRoot == null || ours", "LiveBrushPreview.IsPreviewFile");
         Assert.Contains("BodyPaths:", SourceText.Method(Watcher, "private string WalkSlot("));
     }
 }

@@ -35,7 +35,7 @@ public sealed partial class AutoRefitWatcher
     private NoneLook? LookAtNone(Request r, string dir,
                                  IReadOnlyDictionary<string, PenumbraBridge.ModSettingsSnapshot>? effective = null)
     {
-        var none = NoneSlots(r);   // IsNone: asked first, so nothing is read for everyone else
+        var none = NoneSlots(r);   // first, so nothing is read for everyone else
         if (none.Count == 0) return null;
 
         var models = penumbra.GetActivePlayerModelPaths();

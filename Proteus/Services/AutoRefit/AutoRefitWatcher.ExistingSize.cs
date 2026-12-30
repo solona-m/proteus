@@ -99,6 +99,7 @@ public sealed partial class AutoRefitWatcher
             SameSkin = file => AuthorSizeCached(root, "", [("size", file)], lead, target, slot, race, state.Version, view) != null,
             Worn = garment,
             NameOf = NameOf,
+            NoneSlots = none?.Slots ?? [],
             Allows = (group, option) => (r.Remake is { } remake
                 ? SwitchBackWouldChange(none, root, remake, (group, option, WornIn(group)))
                 : WouldChange(none, group, ticks => RefitCore.SelectionFor(RefitCore.IsMulti(root, group), option, ticks,

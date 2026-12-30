@@ -23,6 +23,9 @@ internal sealed class NoneGuard(IReadOnlyList<PenumbraModMeta.Redirect>? redirec
     /// <summary>The mod could not be read, so every None piece counts as changed.</summary>
     public bool Unreadable => redirects == null;
 
+    /// <summary>The slots of the pieces kept.</summary>
+    public IReadOnlyCollection<string> Slots => pieces.Select(p => p.Slot).ToList();
+
     public IReadOnlyCollection<string>? Ticked(string group) => ticked(group);
 
     /// <summary>The slots of the None pieces that <paramref name="group"/> with <paramref name="after"/> ticked would
