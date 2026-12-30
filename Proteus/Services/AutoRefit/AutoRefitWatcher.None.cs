@@ -17,9 +17,7 @@ public sealed partial class AutoRefitWatcher
     {
         /// <param name="redirects">What the mod publishes; null when it could not be read.</param>
         public NoneGuard Against(IReadOnlyList<PenumbraModMeta.Redirect>? redirects)
-            => new(redirects,
-                   group => Options?.FirstOrDefault(o => string.Equals(o.Key, group, StringComparison.OrdinalIgnoreCase)).Value,
-                   Pieces);
+            => NoneGuard.Over(redirects, Options, Pieces);
     }
 
     /// <summary>The parts set to None beside the piece being refitted. Framework thread.</summary>
@@ -52,13 +50,19 @@ public sealed partial class AutoRefitWatcher
             bool ours = string.Equals(piece.ModDir, SidecarDiscoveryService.ManagedModDir, StringComparison.OrdinalIgnoreCase);
             pieces.Add(new NoneGuard.Piece(slot, gamePath,
                                            string.Equals(piece.ModDir, dir, StringComparison.OrdinalIgnoreCase) ? piece.Rel : null,
-                                           Unsure: modsRoot == null || ours
+                                           Unsure: modsRoot == null || resolved == null || ours
                                                    || AutoRefitDecisions.DrawnFromPreview(resolved, LiveBrushPreview.IsPreviewFile)));
         }
         if (pieces.Count == 0) return null;
         effective ??= penumbra.GetCollectionModSettings(r.Collection, ignoreTemporary: false);
-        return new NoneLook(OptionsOf(effective, dir), pieces);
+        return new NoneLook(TickedIn(effective, dir), pieces);
     }
+
+    /// <summary>What a mod has ticked; null only when Penumbra gave no answer. A mod the collection has no settings for,
+    /// as one just made for the game's own gear, has nothing ticked.</summary>
+    internal static IReadOnlyDictionary<string, List<string>>? TickedIn(
+        IReadOnlyDictionary<string, PenumbraBridge.ModSettingsSnapshot>? effective, string dir)
+        => effective == null ? null : OptionsOf(effective, dir) ?? new Dictionary<string, List<string>>();
 
     /// <summary>The guard over a mod as it stands, or null when there is no None piece to keep. On a worker: reading the
     /// mod may wait for it.</summary>

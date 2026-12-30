@@ -378,6 +378,12 @@ public class RefitPartNoneTests
         => InOrder(SourceText.Method(Watcher, "private Gathered? Gather("), "HasAnyBody()", "LeftByNone(pref, r.Slot)", "return null;",
                    "penumbra.GetAllMods()");
 
+    [Fact]
+    [Trait("Plan", "EDGE-refit-part-none-7")]
+    public void Jewellery_queued_before_none_was_picked_is_not_switched_back()
+        => InOrder(SourceText.Method(Accessories, "private async Task RunAccessory("), "KnownJewellery(", "r.Remake != null",
+                   "PreferenceOf(r.Collection)", "now.IsNone(\"_dwn\")", "LeftByNone(now, r.Slot)", "return;", "SwitchBackToSource(");
+
     // ── accessories, with the legs None ──────────────────────────────────────
 
     [Fact]
@@ -393,7 +399,7 @@ public class RefitPartNoneTests
     public void Legs_none_leaves_quietly_at_both_exits()
     {
         string run = SourceText.Method(Accessories, "private async Task RunAccessory(");
-        InOrder(run, "KnownJewellery(", "if (r.LegsNone)", "return;", "SwitchBackToSource(", "covered.Count == 0", "await UseExisting(",
+        InOrder(run, "KnownJewellery(", "if (r.LegsNone", "return;", "SwitchBackToSource(", "covered.Count == 0", "await UseExisting(",
                 "if (g.Preference.IsNone(\"_dwn\"))", "return;", "SwitchBackToSource(", "Chat.AutoRefit.Accessory.Jewellery.Fmt");
         Assert.Contains("LegsNone: pref.IsNone(\"_dwn\")", SourceText.Method(Watcher, "private string WalkSlot("));
     }

@@ -48,10 +48,12 @@ public sealed partial class AutoRefitWatcher
             : null;
         if (sizedPart == null && AccessoryCover.KnownJewellery(detections.TryGet(walkKey), SizedWith))
         {
-            // It may be a garment of the legs, which are set to None: nothing is done or said.
-            if (r.LegsNone)
+            // It may be a garment of the legs, which are set to None: nothing is done or said. Nor when a part was set to
+            // None while it was queued, which only a remake can still act on.
+            if (r.LegsNone || (r.Remake != null && await OnFramework(() => PreferenceOf(r.Collection) is { } now
+                                   && (now.IsNone("_dwn") || AutoRefitDecisions.LeftByNone(now, r.Slot)))))
             {
-                log.Debug("[Proteus] auto refit: {0} {1} covers too little of the chest, and the legs are set to None; left as it is",
+                log.Debug("[Proteus] auto refit: {0} {1} covers too little of the body, and a part is set to None; left as it is",
                           r.Slot, r.Worn.GamePath);
                 return;
             }

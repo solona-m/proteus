@@ -17,10 +17,19 @@ internal sealed class NoneGuard(IReadOnlyList<PenumbraModMeta.Redirect>? redirec
 {
     /// <param name="GamePath">The model the character draws in the slot.</param>
     /// <param name="File">The mod's own file it is drawn from; null when that is not in this mod.</param>
-    /// <param name="Unsure">Drawn from a copy of Proteus's own, so which file of the mod is behind it can't be told.</param>
+    /// <param name="Unsure">Which file of the mod is behind it can't be told: drawn from a copy of Proteus's own, or no
+    /// file on disk was named for it.</param>
     internal sealed record Piece(string Slot, string GamePath, string? File, bool Unsure = false);
 
-    /// <summary>The mod could not be read, so every None piece counts as changed.</summary>
+    /// <param name="options">What the mod's groups have ticked; null when Penumbra gave no answer, which counts as a mod
+    /// that could not be read. A group missing from it has nothing ticked.</param>
+    public static NoneGuard Over(IReadOnlyList<PenumbraModMeta.Redirect>? redirects,
+                                 IReadOnlyDictionary<string, List<string>>? options, IReadOnlyList<Piece> pieces)
+        => new(options == null ? null : redirects,
+               group => options?.FirstOrDefault(o => string.Equals(o.Key, group, StringComparison.OrdinalIgnoreCase)).Value,
+               pieces);
+
+    /// <summary>The mod or its settings could not be read, so every None piece counts as changed.</summary>
     public bool Unreadable => redirects == null;
 
     /// <summary>The slots of the pieces kept.</summary>

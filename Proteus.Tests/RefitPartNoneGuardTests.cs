@@ -271,6 +271,36 @@ public sealed class RefitPartNoneGuardTests : IDisposable
     }
 
     [Fact]
+    [Trait("Plan", "EDGE-refit-part-none-32")]
+    public void No_answer_from_penumbra_counts_as_a_change()
+    {
+        Author(Option("M", (Top, "a/m_top.mdl"), (Legs, "a/m_dwn.mdl")), Option("NoTop", (Legs, "a/n_dwn.mdl")),
+               Option("L", (Top, "a/l_top.mdl"), (Legs, "a/l_dwn.mdl")));
+        NoneGuard Over(Dictionary<string, List<string>>? options, NoneGuard.Piece chest) => NoneGuard.Over(Redirects, options, [chest]);
+        var ticked = new Dictionary<string, List<string>> { ["size"] = ["M"] };   // group names in any case
+        var drawn = Worn(Top, "a/m_top.mdl");
+
+        // The settings could not be read: also an option without the piece is refused.
+        Assert.Equal(["_top"], Over(null, drawn).Changed(Size, ["NoTop"]));
+        Assert.True(Over(null, drawn).Unreadable);
+        Assert.Equal(["_top"], Over(ticked, drawn).Changed(Size, ["NoTop"]));
+        Assert.Empty(Over(ticked, drawn).Changed(Size, ["M"]));
+        // Read, with nothing ticked in the group: not the same as no answer.
+        var none = Over([], Worn(Top, null));
+        Assert.False(none.Unreadable);
+        // A mod just made for the game's own gear has no settings yet: nothing ticked, so its refit goes on.
+        Assert.Null(AutoRefitWatcher.TickedIn(null, "New"));
+        Assert.Empty(AutoRefitWatcher.TickedIn(new Dictionary<string, Proteus.Interop.PenumbraBridge.ModSettingsSnapshot>(), "New")!);
+        Assert.Contains("new NoneLook(TickedIn(effective, dir), pieces)", SourceText.Read(Looking));
+        Assert.Empty(none.Changed(Size, ["NoTop"]));
+
+        // The file drawn could not be told: never taken for another mod's.
+        Assert.Equal(["_top"], Over(ticked, Worn(Top, null, unsure: true)).Changed(Size, ["L"]));
+        InOrder(SourceText.Method(Looking, "private NoneLook? LookAtNone("), "Unsure: modsRoot == null || resolved == null");
+        Assert.Contains("NoneGuard.Over(redirects, Options, Pieces)", SourceText.Read(Looking));
+    }
+
+    [Fact]
     [Trait("Plan", "EDGE-refit-part-none-33")]
     public void Starting_to_supply_a_none_piece_is_a_change()
     {
@@ -360,7 +390,7 @@ public sealed class RefitPartNoneGuardTests : IDisposable
         Assert.Contains("HasBodySlotModel(models)", look);
         Assert.Contains("r.BodyPaths", look);
         // Drawn from a copy of ours or a live preview: marked so, never taken for another mod's.
-        InOrder(look, "ManagedModDir", "Unsure: modsRoot == null || ours", "LiveBrushPreview.IsPreviewFile");
+        InOrder(look, "ManagedModDir", "Unsure: modsRoot == null || resolved == null || ours", "LiveBrushPreview.IsPreviewFile");
         Assert.Contains("BodyPaths:", SourceText.Method(Watcher, "private string WalkSlot("));
     }
 }
