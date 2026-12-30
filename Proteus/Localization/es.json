@@ -11,6 +11,10 @@
     "message": "Talla",
     "description": ""
   },
+  "AutoRefit.OriginalBody": {
+    "message": "El cuerpo para el que se hizo el equipo debe estar instalado en Penumbra. No hace falta que esté activado.",
+    "description": ""
+  },
   "AutoRefit.PartsHint": {
     "message": "Cada parte puede usar su propio cuerpo. El primer cuerpo que elijas se usa para todas las partes que tenga.",
     "description": ""

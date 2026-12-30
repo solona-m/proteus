@@ -325,6 +325,7 @@ internal sealed class AutoRefitPanel(AutoRefitWatcher watcher, PenumbraBridge pe
     private void DrawParts(IReadOnlyList<BodyModIndex.Entry>? bodies, AutoRefitPreference? pref, string key, Guid collection)
     {
         var s = Strings.AutoRefit;
+        ProteusStyle.WarnWrapped(s.OriginalBody);
         ImGui.TextWrapped(s.PartsHint);
         var rows = Rows(pref, watcher.Index.Find, race);
         if (ImGui.BeginTable("##autoRefitParts", 3, ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.BordersInnerV))

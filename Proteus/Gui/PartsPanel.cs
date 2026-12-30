@@ -4084,6 +4084,9 @@ public sealed partial class PartsPanel
         // sizes to.
         if (root != null && dir != null)
         {
+            // For both sections below. Not for the game's own gear, which was made for no body mod.
+            ProteusStyle.WarnWrapped(Strings.AutoRefit.OriginalBody);
+            ImGui.Spacing();
             // A waiting brush edit goes in before the run reads the models; the run may then make them again.
             sizeSet.Draw(root, dir, () => applySizesTask == null && FlushPending(), changed =>
             {

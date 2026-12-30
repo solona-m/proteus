@@ -11,6 +11,10 @@
     "message": "サイズ",
     "description": ""
   },
+  "AutoRefit.OriginalBody": {
+    "message": "装備の元になった体型 Mod を Penumbra にインストールしておく必要があります。有効にする必要はありません。",
+    "description": ""
+  },
   "AutoRefit.PartsHint": {
     "message": "部位ごとに別の体を使えます。最初に選んだ体は、その体にあるすべての部位に使われます。",
     "description": ""

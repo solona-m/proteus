@@ -11,6 +11,10 @@
     "message": "尺寸",
     "description": ""
   },
+  "AutoRefit.OriginalBody": {
+    "message": "必须在 Penumbra 中安装装备原本适配的体型 Mod，但无需启用。",
+    "description": ""
+  },
   "AutoRefit.PartsHint": {
     "message": "每个部位都可以使用各自的身体。你选的第一个身体会用于它拥有的所有部位。",
     "description": ""

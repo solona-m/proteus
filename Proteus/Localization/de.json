@@ -11,6 +11,10 @@
     "message": "Größe",
     "description": ""
   },
+  "AutoRefit.OriginalBody": {
+    "message": "Der Körper, für den die Ausrüstung gemacht wurde, muss in Penumbra installiert sein. Aktiviert sein muss er nicht.",
+    "description": ""
+  },
   "AutoRefit.PartsHint": {
     "message": "Jeder Teil kann seinen eigenen Körper nutzen. Der erste Körper, den du wählst, gilt für jeden Teil, den er hat.",
     "description": ""

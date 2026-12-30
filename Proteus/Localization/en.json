@@ -11,6 +11,10 @@
     "message": "Size",
     "description": "Header of the parts table's size column in Settings > Body refit."
   },
+  "AutoRefit.OriginalBody": {
+    "message": "The body the gear was made for must be installed in Penumbra. It doesn't have to be enabled.",
+    "description": "Highlighted line above the body choices in Settings > Body refit and in the Studio's Body size tool. The body mod the gear's author made it for has to be installed, but may be switched off in Penumbra. \"Penumbra\" is never translated."
+  },
   "AutoRefit.PartsHint": {
     "message": "Each part can use its own body. The first body you pick is used for every part it has.",
     "description": "Hint above the Body refit parts table: each body part can be refitted to a different body mod."
