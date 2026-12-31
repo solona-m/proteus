@@ -711,16 +711,41 @@ internal sealed partial class HarnessChanges(IHarnessGame game, SessionNames nam
     };
 
     /// <summary>Open a mod's model in the Studio once the gate and the folder check passed. One session at a time.</summary>
-    public ChangeResult StudioOpen(string modDir, string model, bool show)
+    /// <param name="wear">Then put it on the character, as the player's click in the model list does. The mod's setting and
+    /// the slot are recorded first, and go back at put-back; a mod something holds is refused, as a hold is not recorded.</param>
+    public ChangeResult StudioOpen(string modDir, string model, bool show, bool wear = false)
     {
         if (game.Studio is not { } port) return ChangeResult.Fail(503, "studio-unavailable", "the Studio is not available");
         if (studio != null)
             return ChangeResult.Fail(409, "put-back-first", $"a Studio session on {studio.ModDir} is recorded; put back first");
+        Guid collection = default;
+        var before = PermanentSetting.Inherits;
+        bool hadRecord = Bindings.HasRecord;
+        if (wear)
+        {
+            if (game.PlayerCollection() is not { } c)
+                return ChangeResult.Fail(503, "penumbra-unavailable", "Penumbra is not available");
+            collection = c;
+            if (game.QueryHold(c, modDir) is not { Present: false })
+                return ChangeResult.Fail(409, "held", $"a temporary setting holds {modDir}, or it could not be read; wear records none");
+            if (Bindings.BeginExternalPermanent(c, modDir, out before) is { } unrecorded) return unrecorded;
+        }
         var o = port.Open(modDir, model, show);
-        if (o.Refused is { } r) return ChangeResult.Fail(r.Status, r.Code, r.Message);
+        if (o.Refused is { } r)
+        {
+            if (wear && !hadRecord && gear.Count == 0) Bindings.ResetUnusedRecord();
+            return ChangeResult.Fail(r.Status, r.Code, r.Message);
+        }
         studio = new StudioSession(modDir, o.File!, o.Snapshot!, o.WindowOpened) { EditVersion = o.EditVersion };
         log?.Information("[Proteus] test harness: opened {0} in the Studio ({1})", studio.File, modDir);
-        return ChangeResult.Ok(WithSession(o.State));
+        if (!wear) return ChangeResult.Ok(WithSession(o.State));
+
+        object? wore;
+        try { wore = port.Wear((slot, item) => Equip(slot, item, null) is { Status: not 200 } refused ? refused.Code ?? "refused" : null); }
+        finally { Bindings.NoteExternalPermanent(collection, modDir, before); }
+        var state = WithSession(port.View());
+        state["wear"] = wore;
+        return ChangeResult.Ok(state);
     }
 
     /// <summary>Set the Studio's controls for the session's model.</summary>

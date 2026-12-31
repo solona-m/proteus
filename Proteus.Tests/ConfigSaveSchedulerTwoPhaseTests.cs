@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Plugin.Services;
@@ -61,7 +62,7 @@ public class ConfigSaveSchedulerTwoPhaseTests
 
         public void WaitIdle()
         {
-            var until = DateTime.UtcNow.AddSeconds(10);
+            var until = DateTime.UtcNow.AddSeconds(60);
             while (Saver.Pending && DateTime.UtcNow < until) Thread.Sleep(5);
             Thread.Sleep(20);
         }
@@ -97,7 +98,7 @@ public class ConfigSaveSchedulerTwoPhaseTests
 
         // One Warning (the first slow half), the other half at Debug: both named apart.
         var halves = new List<string>();
-        var until = DateTime.UtcNow.AddSeconds(10);
+        var until = DateTime.UtcNow.AddSeconds(60);
         while (DateTime.UtcNow < until)
         {
             halves.Clear();
@@ -142,7 +143,7 @@ public class ConfigSaveSchedulerTwoPhaseTests
         var started = new ManualResetEventSlim();
         rig.PersistBody = async _ => { started.Set(); await release.Task.ConfigureAwait(false); };
         rig.Saver.Save("ui");
-        Assert.True(started.Wait(TimeSpan.FromSeconds(10)));
+        Assert.True(started.Wait(TimeSpan.FromSeconds(60)));
 
         var unload = new Thread(rig.Saver.FlushAndClose) { IsBackground = true };
         unload.Start();
@@ -153,7 +154,7 @@ public class ConfigSaveSchedulerTwoPhaseTests
         Assert.Equal(0, rig.SyncSaves);
 
         release.SetResult();
-        Assert.True(unload.Join(TimeSpan.FromSeconds(10)));
+        Assert.True(unload.Join(TimeSpan.FromSeconds(60)));
         Assert.Equal(["bg:json1", "sync"], rig.Order);
     }
 
@@ -182,7 +183,7 @@ public class ConfigSaveSchedulerTwoPhaseTests
             done = true;
         }) { IsBackground = true };
         t.Start();
-        Assert.True(t.Join(TimeSpan.FromSeconds(10)), "unload deadlocked on a single-threaded context");
+        Assert.True(t.Join(TimeSpan.FromSeconds(60)), "unload deadlocked on a single-threaded context");
         Assert.True(done);
         Assert.Equal(1, rig.SyncSaves);
     }
@@ -216,20 +217,20 @@ public class ConfigSaveSchedulerTwoPhaseTests
         var rig = new Rig();
         var inSerialize = new ManualResetEventSlim();
         var release = new ManualResetEventSlim();
-        rig.SerializeBody = () => { inSerialize.Set(); release.Wait(TimeSpan.FromSeconds(10)); };
+        rig.SerializeBody = () => { inSerialize.Set(); release.Wait(TimeSpan.FromSeconds(60)); };
         var save = new Thread(() => rig.Saver.Save("ui")) { IsBackground = true };
         save.Start();
-        Assert.True(inSerialize.Wait(TimeSpan.FromSeconds(10)));
+        Assert.True(inSerialize.Wait(TimeSpan.FromSeconds(60)));
 
         // Unload starts while the serialise holds the gate: it closes the writer, then waits for the gate.
         var unload = new Thread(rig.Saver.FlushAndClose) { IsBackground = true };
         unload.Start();
         // Until unload is blocked on the gate the save holds: it has closed the writer by then.
-        var until = DateTime.UtcNow.AddSeconds(10);
+        var until = DateTime.UtcNow.AddSeconds(60);
         while ((unload.ThreadState & ThreadState.WaitSleepJoin) == 0 && DateTime.UtcNow < until) Thread.Yield();
         release.Set();
-        Assert.True(save.Join(TimeSpan.FromSeconds(10)));
-        Assert.True(unload.Join(TimeSpan.FromSeconds(10)));
+        Assert.True(save.Join(TimeSpan.FromSeconds(60)));
+        Assert.True(unload.Join(TimeSpan.FromSeconds(60)));
         Thread.Sleep(50);
 
         Assert.Empty(rig.Persisted);              // the serialised text was never issued
@@ -247,8 +248,10 @@ public class ConfigSaveSchedulerTwoPhaseTests
                                    ? Task.FromException(new System.IO.IOException("disk full"))
                                    : Task.CompletedTask;
         rig.Saver.Save("ui");
-        var until = DateTime.UtcNow.AddSeconds(10);
-        while (Volatile.Read(ref calls) < 1 && DateTime.UtcNow < until) Thread.Sleep(5);
+        // Until the failure is logged: with every pool thread busy (the whole suite running) the write itself has started
+        // more than 10 s late. Then a moment for the writer to stop: while it runs, Pending is true anyway.
+        Assert.True(SpinWait.SpinUntil(() => rig.Log.ReceivedCalls().Any(c => c.GetMethodInfo().Name == "Error"),
+                                       TimeSpan.FromSeconds(60)), "the failed write was never logged");
         Thread.Sleep(30);
         Assert.True(rig.Saver.Pending);
         rig.Log.Received(1).Error(Arg.Any<Exception>(), Arg.Any<string>(), Arg.Any<object[]>());
@@ -277,7 +280,7 @@ public class ConfigSaveSchedulerTwoPhaseTests
             if (Interlocked.Increment(ref n) == 1) { firstStarted.Set(); await release.Task.ConfigureAwait(false); }
         };
         rig.Saver.Save("ui");   // json1, held in flight
-        Assert.True(firstStarted.Wait(TimeSpan.FromSeconds(10)));
+        Assert.True(firstStarted.Wait(TimeSpan.FromSeconds(60)));
         rig.Saver.Save("ui");   // json2, queued
         rig.Saver.Save("ui");   // json3, replaces json2
         release.SetResult();
@@ -303,17 +306,17 @@ public class ConfigSaveSchedulerTwoPhaseTests
             else { secondStarted.Set(); await second.Task.ConfigureAwait(false); }
         };
         rig.Saver.Save("ui");
-        Assert.True(firstStarted.Wait(TimeSpan.FromSeconds(10)));
+        Assert.True(firstStarted.Wait(TimeSpan.FromSeconds(60)));
         rig.Saver.Save("ui");
         first.SetResult();
-        Assert.True(secondStarted.Wait(TimeSpan.FromSeconds(10)));
+        Assert.True(secondStarted.Wait(TimeSpan.FromSeconds(60)));
 
         var unload = new Thread(rig.Saver.FlushAndClose) { IsBackground = true };
         unload.Start();
         Thread.Sleep(50);
         Assert.Equal(0, rig.SyncSaves);   // still waiting on the second (newest) write
         second.SetResult();
-        Assert.True(unload.Join(TimeSpan.FromSeconds(10)));
+        Assert.True(unload.Join(TimeSpan.FromSeconds(60)));
         Assert.Equal(["bg:json1", "bg:json2", "sync"], rig.Order);
     }
 }

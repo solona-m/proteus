@@ -684,8 +684,18 @@ public sealed class AutoRefitStrings
 
     public readonly string Size = ProteusLoc.Localize("AutoRefit.Size", "Size");
 
+    /// <summary>Highlighted in Settings and in the Studio's Body size tool.</summary>
+    public readonly string OriginalBody = ProteusLoc.Localize("AutoRefit.OriginalBody",
+        "The body the gear was made for must be installed in Penumbra. It doesn't have to be enabled.");
+
     public readonly string PartsHint = ProteusLoc.Localize("AutoRefit.PartsHint",
-        "Each part can use its own body. The first body you pick is used for every part it has.");
+        "Each part can use its own body. The first body you pick is used for every part it has. Pick None to leave that part's gear as it is.");
+
+    /// <summary>A part's gear left as it is: stands in the Body list for "no body".</summary>
+    public readonly string None = ProteusLoc.Localize("AutoRefit.None", "None");
+
+    public readonly string NoneEnds = ProteusLoc.Localize("AutoRefit.NoneEnds",
+        "Gloves and gear on accessory slots go by the chest, and shoes by the legs: with None there, they're left as they are too.");
 
     /// <summary>{0} is the size hands or feet follow the chest or legs to.</summary>
     public readonly string MatchedFmt = ProteusLoc.Localize("AutoRefit.Matched.Fmt", "Matched ({0})");
@@ -759,12 +769,29 @@ public sealed class AutoRefitStrings
       + "again. Sizes you made yourself in the Body size tool, and refits of anything you are not wearing, stay.\n\n"
       + "Hold Ctrl or Shift and click.");
 
+    /// <summary>Above the worn pieces, each with an undo of its own.</summary>
+    public readonly string UndoPieces = ProteusLoc.Localize("AutoRefit.UndoPieces", "Resized automatically, on you now:");
+
+    public readonly string UndoPiece = ProteusLoc.Localize("AutoRefit.UndoPiece", "Undo");
+
+    public readonly string UndoPieceTip = ProteusLoc.Localize("AutoRefit.UndoPiece.Tip",
+        "Puts this piece back as it was before the automatic refit, and leaves it that way when you put it on again. "
+      + "Everything else you're wearing keeps its size.\n\nHold Ctrl or Shift and click.");
+
+    /// <summary>{0} the other worn parts ("Legs, Feet") the same option sizes.</summary>
+    public readonly string UndoPieceWithFmt = ProteusLoc.Localize("AutoRefit.UndoPiece.With.Fmt",
+        "The same option also sizes: {0}. That goes back with it.");
+
     public readonly string UndoWorking = ProteusLoc.Localize("AutoRefit.UndoWorking", "Undoing the refit...");
 
     /// <summary>{0} sizes removed, {1} mods deleted.</summary>
     public readonly string UndoDoneFmt = ProteusLoc.Localize("AutoRefit.UndoDone.Fmt",
         "Undone: removed {0} refitted sizes and deleted {1} mods made for the game's own gear. These pieces won't be "
       + "refitted again unless you click \"Refit what I'm wearing now\".");
+
+    public readonly string UndoBack = ProteusLoc.Localize("AutoRefit.UndoBack",
+        "Undone: switched back to the size you had before. These pieces won't be refitted again unless you click "
+      + "\"Refit what I'm wearing now\".");
 
     /// <summary>{0} sizes removed, {1} sizes that could not be removed.</summary>
     public readonly string UndoPartialFmt = ProteusLoc.Localize("AutoRefit.UndoPartial.Fmt",
@@ -4145,6 +4172,9 @@ public sealed class PartsStrings
 
     /// <summary>Shown in a dropdown when its search box matches nothing.</summary>
     public readonly string NoMatches = ProteusLoc.Localize("Parts.NoMatches", "Nothing matches.");
+
+    /// <summary>The header of the Body size tool's section for one size picked by hand.</summary>
+    public readonly string RetargetManual = ProteusLoc.Localize("Parts.Retarget.Manual", "Refit only this piece to a size you pick");
 
     public readonly string RetargetNoModel = ProteusLoc.Localize("Parts.Retarget.NoModel", "Open a model above to refit it.");
 

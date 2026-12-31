@@ -11,8 +11,20 @@
     "message": "尺寸",
     "description": ""
   },
+  "AutoRefit.OriginalBody": {
+    "message": "装备原本适配的体型 MOD 必须已安装在 Penumbra 中，但无需启用。",
+    "description": ""
+  },
+  "AutoRefit.None": {
+    "message": "无",
+    "description": ""
+  },
+  "AutoRefit.NoneEnds": {
+    "message": "手套和饰品栏位上的服装跟随胸部，鞋子跟随腿部：如果那里选了“无”，它们也会保持原样。",
+    "description": ""
+  },
   "AutoRefit.PartsHint": {
-    "message": "每个部位都可以使用各自的身体。你选的第一个身体会用于它拥有的所有部位。",
+    "message": "每个部位都可以使用各自的身体。你选的第一个身体会用于它拥有的所有部位。选择“无”可让该部位的装备保持原样。",
     "description": ""
   },
   "AutoRefit.Matched.Fmt": {
@@ -111,6 +123,10 @@
     "message": "只有从现在开始穿上的装备才会自动适配。此按钮会适配角色已经穿着的装备。",
     "description": ""
   },
+  "AutoRefit.UndoBack": {
+    "message": "已撤销：已切换回你之前使用的尺寸。除非你点击“适配当前穿着的装备”，否则这些装备不会再被适配。",
+    "description": ""
+  },
   "AutoRefit.UndoDone.Fmt": {
     "message": "已撤销：移除了 {0} 个适配尺寸，并删除了 {1} 个为游戏原版装备创建的 MOD。除非你点击“适配当前穿着的装备”，否则这些装备不会再被适配。",
     "description": ""
@@ -125,6 +141,22 @@
   },
   "AutoRefit.UndoPartial.Fmt": {
     "message": "移除了 {0} 个适配尺寸，但有 {1} 个无法移除。日志中写明了是哪些以及原因。",
+    "description": ""
+  },
+  "AutoRefit.UndoPiece": {
+    "message": "撤销",
+    "description": ""
+  },
+  "AutoRefit.UndoPiece.Tip": {
+    "message": "将这件装备恢复到自动适配之前的状态，再次穿上时也保持原样。你穿着的其他装备尺寸不变。\n\n按住 Ctrl 或 Shift 并点击。",
+    "description": ""
+  },
+  "AutoRefit.UndoPiece.With.Fmt": {
+    "message": "同一选项还决定以下部位的尺寸：{0}。它们会一起恢复。",
+    "description": ""
+  },
+  "AutoRefit.UndoPieces": {
+    "message": "已自动适配、当前穿着的装备：",
     "description": ""
   },
   "AutoRefit.UndoWorking": {
@@ -485,6 +517,18 @@
   },
   "Chat.AutoRefit.BodyMissing.Fmt": {
     "message": "[Proteus] 此合集用于自动适配的体型“{0}”未安装，因此不会进行任何适配。请在 /proteus > 设置 中另选一个。",
+    "description": ""
+  },
+  "Chat.AutoRefit.LeftEdited.Fmt": {
+    "message": "[Proteus] {0} 保持原样：当前尺寸在制作之后被编辑过。请先撤销这些编辑，再重新适配你正穿着的装备。",
+    "description": ""
+  },
+  "Chat.AutoRefit.HeldByNone.Fmt": {
+    "message": "[Proteus] {0} 保持原样：适配它会同时改变设为“无”的 {1}。请先撤销它的适配，再使用“适配当前穿着的装备”单独适配。",
+    "description": ""
+  },
+  "Chat.AutoRefit.LeftUntraced.Fmt": {
+    "message": "[Proteus] {0} 保持原样：Proteus 无法判断当前尺寸是用模组的哪个文件制作的。请在 Penumbra 中选择作者自带的尺寸，再重新适配你正穿着的装备。",
     "description": ""
   },
   "Chat.AutoRefit.PartBodyMissing.Fmt": {
@@ -2711,6 +2755,10 @@
     "message": "这个模组仍使用 Penumbra 的旧格式，Proteus 不会写入。请先在 Penumbra 中启用一次让它自行更新，然后再回来。",
     "description": ""
   },
+  "Parts.Retarget.Manual": {
+    "message": "仅将此部件适配到你选择的尺寸",
+    "description": ""
+  },
   "Parts.StacksWithAuthor.Tip": {
     "message": "模组作者已经为这个部件设置了开关。你添加的开关会叠加在其之上：只有两者都开启时，该部件才会显示。",
     "description": ""
@@ -3005,6 +3053,70 @@
   },
   "Parts.Brush.WindRate.Tip": {
     "message": "绘制时风量达到设定值的速度。",
+    "description": ""
+  },
+  "Parts.Wear.CarrierSlot": {
+    "message": "此尺寸已启用，但有叠加层正在使用该装备栏，因此没有穿上任何物品。",
+    "description": ""
+  },
+  "Parts.Wear.Equipped.Fmt": {
+    "message": "已穿上 {0} 以显示效果。",
+    "description": ""
+  },
+  "Parts.Wear.Held.Fmt": {
+    "message": "{0} 正在固定此模组的设置，因此未启用此尺寸。",
+    "description": ""
+  },
+  "Parts.Wear.ItemsLoading": {
+    "message": "仍在读取游戏物品，请稍后再次选择以穿上它。",
+    "description": ""
+  },
+  "Parts.Wear.ModOn": {
+    "message": "此模组在 Penumbra 中原本是关闭的，现已启用。",
+    "description": ""
+  },
+  "Parts.Wear.NoItem": {
+    "message": "此尺寸已启用，但没有你的角色可穿戴的物品使用此模型。",
+    "description": ""
+  },
+  "Parts.Wear.NoPenumbra": {
+    "message": "Penumbra 不可用，因此未启用此尺寸。",
+    "description": ""
+  },
+  "Parts.Wear.NotEquipped.Fmt": {
+    "message": "此尺寸已启用，但 Glamourer 无法穿上 {0}。",
+    "description": ""
+  },
+  "Parts.Wear.NotWorn": {
+    "message": "已启用，但你的角色没有使用此发型、脸型、尾巴或耳朵，因此外观没有变化。",
+    "description": ""
+  },
+  "Parts.Wear.OtherMod.Fmt": {
+    "message": "“{0}”也修改了此部件，且在 Penumbra 中优先级更高，因此未显示此尺寸。",
+    "description": ""
+  },
+  "Parts.Wear.OtherOption": {
+    "message": "此模组的另一个选项也修改了同一部件，因此未显示此尺寸。",
+    "description": ""
+  },
+  "Parts.Wear.OtherRace": {
+    "message": "你的角色在此部件上使用的是其他种族的模型，因此无法显示此模型，未做任何更改。",
+    "description": ""
+  },
+  "Parts.Wear.OwnOutput": {
+    "message": "此尺寸已启用，但由于你的叠加层或设置，Proteus 正在显示此部件的自有版本。",
+    "description": ""
+  },
+  "Parts.Wear.RaceModel": {
+    "message": "同一选项中包含你的角色种族所用的模型，因此改用该模型。",
+    "description": ""
+  },
+  "Parts.Wear.Refused": {
+    "message": "Penumbra 未接受此更改，因此未启用此尺寸。",
+    "description": ""
+  },
+  "Parts.Wear.Unclear.Fmt": {
+    "message": "无法从这里启用“{0}”，请在 Penumbra 中选择。",
     "description": ""
   },
   "Parts.Wind.AddsChannel": {

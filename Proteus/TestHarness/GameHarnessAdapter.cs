@@ -534,7 +534,7 @@ internal sealed class GameHarnessAdapter : IHarnessGame, IDisposable
     public IReadOnlyList<(string Slot, string GamePath, string Outcome)>? RunAutoRefitNowFor(string modRoot)
         => autoRefit.RunNowFor(modRoot);
 
-    public bool RunAutoRefitUndoFor(string modRoot) => autoRefit.RunUndoFor(modRoot);
+    public bool RunAutoRefitUndoFor(string modRoot, string? slot) => autoRefit.RunUndoFor(modRoot, slot);
 
     public bool IsMadeByProteus(string modRoot) => RefitModService.IsMadeByProteus(modRoot);
 
@@ -559,7 +559,7 @@ internal sealed class GameHarnessAdapter : IHarnessGame, IDisposable
         {
             string key = collection.ToString("D");
             if (json.Length == 0) config.AutoRefitByCollection.Remove(key);
-            else if (Newtonsoft.Json.JsonConvert.DeserializeObject<AutoRefitPreference>(json, ConfigJson.Settings) is { } pref)
+            else if (ConfigJson.Read<AutoRefitPreference>(json) is { } pref)
                 config.AutoRefitByCollection[key] = pref;
             else return false;
             config.Save();

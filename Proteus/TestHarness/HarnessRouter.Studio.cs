@@ -40,19 +40,25 @@ internal sealed partial class HarnessRouter
 
     private async Task<HarnessResponse> StudioOpen(HarnessRequest request)
     {
-        var (body, bad) = JsonBody(request, "mod", "model", "show");
+        var (body, bad) = JsonBody(request, "mod", "model", "show", "wear");
         if (bad != null) return bad;
         string? mod = OptionalString(body, "mod", out bad);
         if (bad != null) return bad;
         string? model = OptionalString(body, "model", out bad);
         if (bad != null) return bad;
         if (mod == null || model == null) return HarnessResponse.Error(400, "invalid-field", "mod and model are required");
-        bool show = false;
+        bool show = false, wear = false;
         if (body.TryGetProperty("show", out var s))
         {
             if (s.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
                 return HarnessResponse.Error(400, "invalid-field", "show must be true or false");
             show = s.GetBoolean();
+        }
+        if (body.TryGetProperty("wear", out var w))
+        {
+            if (w.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                return HarnessResponse.Error(400, "invalid-field", "wear must be true or false");
+            wear = w.GetBoolean();
         }
         if (!ModBackup.SafeModDir(mod)) return HarnessResponse.Error(400, "invalid-field", "the mod folder name is not a plain folder name");
 
@@ -61,7 +67,7 @@ internal sealed partial class HarnessRouter
             if (changes.Gate(jobs.Busy, Game.AutoRefit().Busy) is { } refused) return refused;
             var (dir, _, error) = FindMod(mod);
             if (error != null) return error;
-            return changes.StudioOpen(dir!, model, show);
+            return changes.StudioOpen(dir!, model, show, wear);
         });
         return StudioAnswer(result);
     }

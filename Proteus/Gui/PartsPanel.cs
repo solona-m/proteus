@@ -368,6 +368,30 @@ public sealed partial class PartsPanel
     private readonly SizeSetPanel sizeSet;
     private readonly HairPortPanel hairPort;
 
+    /// <summary>Puts a model picked in the list on the character; null until the plugin is up.</summary>
+    private StudioWear? wear;
+    internal void UseWear(StudioWear shared) => wear = shared;
+
+    /// <summary>What the last pick said, so the next one that has nothing to say takes it down.</summary>
+    private string? wearSaid;
+
+    /// <summary>
+    /// Put the open model on the character: the player picked it in the list. Called for that click (and the test harness's
+    /// stand-in for it) alone — never for a model the Studio opens by itself, which must not change what is worn.
+    /// </summary>
+    private StudioWear.Result? WearPicked(Func<string, ulong, string?>? equip = null)
+    {
+        if (wear == null || vanilla != null || modIsLegacy || modelUnreadable || modelIndex < 0 || ModRoot() is not { } root) return null;
+        var result = wear.Put(root, models[modelIndex], equip);
+        if (result.Message.Length > 0)
+        {
+            status = wearSaid = result.Message;
+            statusIsError = !result.Showing;
+        }
+        else if (status != null && status == wearSaid) status = null;
+        return result;
+    }
+
     /// <summary>Share the automatic refit's index of body mods with "every size for other bodies".</summary>
     internal void UseBodyIndex(BodyModIndex shared) => sizeSet.UseBodyIndex(shared);
 
@@ -591,10 +615,11 @@ public sealed partial class PartsPanel
             }
 
             DrawExisting();
-            DrawStatus();
-            frame.Mark("existing + status");
+            frame.Mark("existing");
             DrawModelPicker();
-            frame.Mark("model picker");
+            // Under the pickers: what a pick says must not move the list out from under the mouse.
+            DrawStatus();
+            frame.Mark("model picker + status");
             if (modelIndex < 0) return;
         }
 
@@ -1603,7 +1628,7 @@ public sealed partial class PartsPanel
     private string? openGamePathPending;
 
     /// <summary>Whether the game's own data ships a file at a game path, past any mod.</summary>
-    private static bool GameFileExists(string gamePath)
+    internal static bool GameFileExists(string gamePath)
     {
         try { return Plugin.DataManager.FileExists(gamePath); }
         catch (Exception) { return false; }
@@ -1784,7 +1809,11 @@ public sealed partial class PartsPanel
                 bool picked;
                 using (ImRaii.PushColor(ImGuiCol.Text, ProteusStyle.Ok, worn))
                     picked = ImGui.Selectable(modelLabels[i] + "##m" + i, i == modelIndex);
-                if (picked && i != modelIndex) SelectModel(i);
+                if (!picked) continue;
+                // The one already open too: its waiting edit is saved, and it is put on.
+                if (i != modelIndex) SelectModel(i);
+                else FlushPending();
+                WearPicked();
             }
             if (!any) ImGui.TextDisabled(Strings.Parts.NoMatches);
             ImGui.EndCombo();
@@ -4051,6 +4080,24 @@ public sealed partial class PartsPanel
         // Its game path stands in for the file a mod's model would be keyed by; the panel only caches against it.
         string rel = vanillaOpen ? vanilla!.Value.GamePath : MeshVolumeService.Rel(models[modelIndex].File);
 
+        // The whole mod at once, first: the easier way, and the one most pieces need. The game's own gear has no mod to add
+        // sizes to.
+        if (root != null && dir != null)
+        {
+            // For both sections below. Not for the game's own gear, which was made for no body mod.
+            ProteusStyle.WarnWrapped(Strings.AutoRefit.OriginalBody);
+            ImGui.Spacing();
+            // A waiting brush edit goes in before the run reads the models; the run may then make them again.
+            sizeSet.Draw(root, dir, () => applySizesTask == null && FlushPending(), changed =>
+            {
+                compositor.ExpectOwnModEdit(changed, "the Studio");
+                penumbra.ReloadModDirectory(changed);
+                compositor.RedrawForChangedModel("Studio parts");
+                refreshModelsPending = true;   // the new sizes are models of the mod: list them
+            });
+            ImGui.Spacing();
+        }
+
         retarget.Draw(new BodyRetargetPanel.RetargetContext(
             root, dir, rel, models[modelIndex].GamePath,
             modelLabels[modelIndex], parts, brushBase, redirects,
@@ -4083,21 +4130,7 @@ public sealed partial class PartsPanel
             OpenModelAt: vanillaOpen ? path => () => openGamePathPending = path : path =>
                 SiblingModelIndex(models, models[modelIndex], path) is var at and >= 0
                     ? () => openModelPending = at
-                    : null,
-            // The whole mod at once, below the one-garment tool and above what the mod has saved — so "Open in
-            // Penumbra" sits under it too. The game's own gear has no mod to add sizes to.
-            DrawBeforeSaved: root == null || dir == null ? null : () =>
-            {
-                ImGui.Separator();
-                // A waiting brush edit goes in before the run reads the models; the run may then make them again.
-                sizeSet.Draw(root, dir, () => applySizesTask == null && FlushPending(), changed =>
-                {
-                    compositor.ExpectOwnModEdit(changed, "the Studio");
-                    penumbra.ReloadModDirectory(changed);
-                    compositor.RedrawForChangedModel("Studio parts");
-                    refreshModelsPending = true;   // the new sizes are models of the mod: list them
-                });
-            }));
+                    : null));
     }
 
     /// <summary>The racial deformer, read once — the live brush reads its own the same way.</summary>

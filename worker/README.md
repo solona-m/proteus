@@ -154,6 +154,7 @@ about.
 | `/milieu/v2611.40.0.0/latest.zip`, `/milieu/testing-40/latest.zip` | the same, in `solona-m/milieu` |
 | `/milieu/backdrops-v2/moon.atex` | the same, in `solona-m/milieu` |
 | `/cue-cumber/v2612.125.0.0/latest.zip`, `/cue-cumber/testing-1/latest.zip` | the same, in `solona-m/PicklesPlayback` |
+| `/hebe/v2612.8.0.0/latest.zip`, `/hebe/testing-1/latest.zip` | the same, in `solona-m/hebe` |
 | `/` and `/README.md` | the project README, from `raw.githubusercontent.com` |
 | `/ja`, `/ja/`, `/ja/README.md` (and `en de fr zh ko es ru`) | that language's README — English is the repo root, the rest are `docs/README.<lang>.md` |
 | `/TROUBLESHOOTING.md`, `/For%20Creators.md`, `/TERMS.md` | the docs the README links to (TERMS.md is the Terms of Service) |
@@ -161,6 +162,8 @@ about.
 | `/milieu/icon.png` | Milieu's icon, same branch |
 | `/cue-cumber`, `/cue-cumber/`, `/cue-cumber/README.md` | Cue-cumber's user README, from the PicklesPlayback repo's `main` branch |
 | `/cue-cumber/icon.png` | Cue-cumber's icon, same branch |
+| `/hebe`, `/hebe/`, `/hebe/README.md` | Hebe's user README, from the hebe repo's `main` branch |
+| `/hebe/icon.png` | Hebe's icon, same branch |
 | `/repo.json` | a **static asset** (see below); the worker proxies `solona-m/plugins` `main` only if the asset is missing |
 
 ### repo.json is a static asset
@@ -278,6 +281,12 @@ curl.exe -sI "https://dl.solona.info/cue-cumber/icon.png"                       
 curl.exe -s -o NUL -w "%{http_code}" "https://dl.solona.info/cue-cumber/v1.0/payload.exe"     # 404
 ```
 
+### A sixth origin: Hebe
+
+Hebe's release zips are mirrored under `/hebe/`, resolving against `solona-m/hebe`, with the same tag shapes. Its README
+page (`/hebe`) and icon (`/hebe/icon.png`) come from that repo's `main` branch, so a push to its `test` branch changes
+nothing here. The README's links must stay absolute (that repo's `ReadmeTests.Readme_LinksAreAbsolute` pins it).
+
 ### Documents render for browsers, stay raw for tools
 
 Every document path negotiates on `Accept`:
@@ -330,8 +339,8 @@ structurally from the English source.
 
 Rendering uses `marked`, which does **not** sanitise — raw HTML in the source passes through. The only
 raw HTML in these documents is the `<!--i18n-->` markers, which are stripped before parsing. Every
-document here comes from `solona-m/proteus`, Milieu's README on `solona-m/milieu`'s `test` branch, or Cue-cumber's
-README on `solona-m/PicklesPlayback`'s `main` branch: same owner, no automation that can push to any of them, and anyone who could inject into them can already ship a
+document here comes from `solona-m/proteus`, Milieu's README on `solona-m/milieu`'s `test` branch, or the READMEs of
+Cue-cumber (`solona-m/PicklesPlayback`) and Hebe (`solona-m/hebe`) on their `main` branches: same owner, no automation that can push to any of them, and anyone who could inject into them can already ship a
 plugin listed in the same `repo.json`. So this is a trust argument rather than a safety one. Do not point
 the renderer at markdown from anywhere else without adding a sanitiser.
 

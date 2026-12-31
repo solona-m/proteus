@@ -58,6 +58,17 @@ public sealed class HarnessAutoRefitUndoTests : IDisposable
     }
 
     [Fact]
+    [Trait("Plan", "AC-body-size-ease-5")]
+    public async Task RefitWornUndo_WithASlot_AsksForThatPieceAlone()
+    {
+        Worn();
+        var (status, body) = await fx.Post("/actions/auto-refit", "{\"refitWornUndo\":true,\"mod\":\"Sarelle\",\"slot\":\"_top\"}");
+        Assert.Equal(202, status);
+        await fx.WaitJob(body.GetProperty("job").GetString()!);
+        Assert.Equal(["_top"], fx.Game.UndoSlots);
+    }
+
+    [Fact]
     [Trait("Plan", "EDGE-gh122-forced-own-refit-40")]
     public async Task RefitWornUndo_PutBackRestoresSettingAndPreference()
     {
@@ -113,6 +124,8 @@ public sealed class HarnessAutoRefitUndoTests : IDisposable
     [InlineData("{\"refitWornUndo\":false,\"mod\":\"Sarelle\"}")]
     [InlineData("{\"refitWornUndo\":true}")]
     [InlineData("{\"refitWornUndo\":true,\"mod\":\"Sarelle\",\"enabled\":true}")]
+    [InlineData("{\"refitWornUndo\":true,\"mod\":\"Sarelle\",\"slot\":\"_hat\"}")]
+    [InlineData("{\"refitWornNow\":true,\"mod\":\"Sarelle\",\"slot\":\"_top\"}")]
     public async Task RefitWornUndo_BadFields_400(string json)
     {
         Worn();

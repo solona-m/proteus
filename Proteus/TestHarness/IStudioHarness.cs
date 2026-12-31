@@ -211,6 +211,11 @@ internal interface IStudioHarness
     /// <summary>Open a mod's model as picking it does, keeping the panel as it was. Framework thread.</summary>
     StudioOpenOutcome Open(string modDir, string model, bool show);
 
+    /// <summary>Put the open model on the character, as picking it in the list does. Framework thread.</summary>
+    /// <param name="equip">Equips a slot's item: the session's, which records what was worn; null when it is on, else why not.</param>
+    /// <returns>What it did; null when there was nothing to put on.</returns>
+    object? Wear(System.Func<string, ulong, string?> equip);
+
     /// <summary>Set the controls as each one does — refused (studio-changed) unless the session's model is exactly as the
     /// harness left it. Framework thread.</summary>
     StudioSetOutcome Set(StudioSetRequest request, StudioSession session);

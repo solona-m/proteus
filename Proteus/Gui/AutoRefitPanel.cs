@@ -147,6 +147,8 @@ internal sealed class AutoRefitPanel(AutoRefitWatcher watcher, PenumbraBridge pe
                 watcher.UndoWorn();
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(s.UndoWornTip);
 
+        DrawWornUndo(armed);
+
         var view = watcher.Current;
         if (view.Busy) ImGui.TextDisabled(watcher.Undoing ? s.UndoWorking : s.Working);
         if (view.Message.Length > 0)
@@ -158,6 +160,45 @@ internal sealed class AutoRefitPanel(AutoRefitWatcher watcher, PenumbraBridge pe
             else
                 ImGui.TextWrapped(view.Message);
         }
+    }
+
+    /// <summary>The worn pieces sized automatically, each with its part, mod and size, and an undo of its own. Nothing is
+    /// drawn while there are none.</summary>
+    private void DrawWornUndo(bool armed)
+    {
+        var s = Strings.AutoRefit;
+        var rows = watcher.WornUndoRows();
+        if (rows.Count == 0) return;
+        ImGui.Spacing();
+        ImGui.TextUnformatted(s.UndoPieces);
+        if (!ImGui.BeginTable("##autoRefitWornUndo", 3, ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.BordersInnerV)) return;
+        ImGui.TableSetupColumn("Part", ImGuiTableColumnFlags.WidthFixed, ProteusStyle.S(70f));
+        ImGui.TableSetupColumn("Piece", ImGuiTableColumnFlags.WidthStretch);
+        ImGui.TableSetupColumn("Undo", ImGuiTableColumnFlags.WidthFixed);
+        foreach (var (mod, row) in rows)
+        {
+            ImGui.TableNextRow();
+            ImGui.TableNextColumn();
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted(PartName(row.Slot));
+            ImGui.TableNextColumn();
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextWrapped(mod);
+            ImGui.TextDisabled(row.Option);
+            // Said before the click, not only in the tip: another worn piece goes back too.
+            string? with = row.With.Count > 0
+                ? string.Format(s.UndoPieceWithFmt, string.Join(", ", row.With.Select(PartName)))
+                : null;
+            if (with != null)
+                using (ImRaii.PushColor(ImGuiCol.Text, ImGui.GetColorU32(ImGuiCol.TextDisabled)))
+                    ImGui.TextWrapped(with);
+            ImGui.TableNextColumn();
+            using (ImRaii.Disabled(!armed || watcher.Undoing || watcher.Current.Busy))
+                if (ImGui.Button(s.UndoPiece + "##autoRefitUndo" + row.Slot))
+                    watcher.UndoWornPiece(row);
+            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) ImGui.SetTooltip(with == null ? s.UndoPieceTip : with + "\n\n" + s.UndoPieceTip);
+        }
+        ImGui.EndTable();
     }
 
     private void RefreshIfDue()
@@ -220,6 +261,9 @@ internal sealed class AutoRefitPanel(AutoRefitWatcher watcher, PenumbraBridge pe
     {
         /// <summary>A body is chosen for the part and is not installed.</summary>
         public bool Missing => BodyDir.Length > 0 && Body == null;
+
+        /// <summary>The part is set to None: gear worn there is left as it is.</summary>
+        public bool None { get; init; }
     }
 
     /// <summary>The four rows — chest, legs, hands, feet — each from its own body, for a preference (null for none).</summary>
@@ -232,12 +276,13 @@ internal sealed class AutoRefitPanel(AutoRefitWatcher watcher, PenumbraBridge pe
             var body = targets.Body(slot);
             var options = targets.Options(slot);
             bool noSex = body != null && race != null && options.Count == 0 && body.Catalog.For(slot, null).Count > 0;
-            bool matched = slot is "_glv" or "_sho" && pref?.SizeOf(slot) == null;
+            bool none = pref?.IsNone(slot) == true;
+            bool matched = !none && slot is ("_glv" or "_sho") && pref?.SizeOf(slot) == null;
             var basis = AutoRefitTargets.Basis.Anchor;
             var shown = matched
                 ? targets.Anchor is { } anchor ? AutoRefitTargets.Matched(options, anchor, null, out basis) : null
                 : targets.Chosen(slot);
-            rows.Add(new PartRow(slot, targets.DirOf(slot), body, noSex, options, shown, matched, basis));
+            rows.Add(new PartRow(slot, targets.DirOf(slot), body, noSex, options, shown, matched, basis) { None = none });
         }
         return rows;
     }
@@ -249,6 +294,11 @@ internal sealed class AutoRefitPanel(AutoRefitWatcher watcher, PenumbraBridge pe
     /// <summary>"Refit what I'm wearing now" asks for the feature on, a body for some part, and nothing running.</summary>
     internal static bool CanRunNow(bool enabled, AutoRefitPreference? pref, bool busy)
         => enabled && pref?.HasAnyBody() == true && !busy;
+
+    /// <summary>Whether a part set to None leaves gear of another part, one with a body, as it is too (see
+    /// <see cref="AutoRefitDecisions.LeftByNone"/>), which Settings then says.</summary>
+    internal static bool EndsLeft(AutoRefitPreference? pref)
+        => pref != null && ((pref.IsNone("_top") && pref.HasAnyBody()) || (pref.IsNone("_dwn") && pref.BodyOf("_sho").Length > 0));
 
     /// <summary>
     /// What a size column shows. A matched hand or foot says so, with the size the refit takes — or, where that is the
@@ -284,6 +334,7 @@ internal sealed class AutoRefitPanel(AutoRefitWatcher watcher, PenumbraBridge pe
     private void DrawParts(IReadOnlyList<BodyModIndex.Entry>? bodies, AutoRefitPreference? pref, string key, Guid collection)
     {
         var s = Strings.AutoRefit;
+        ProteusStyle.WarnWrapped(s.OriginalBody);
         ImGui.TextWrapped(s.PartsHint);
         var rows = Rows(pref, watcher.Index.Find, race);
         if (ImGui.BeginTable("##autoRefitParts", 3, ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.BordersInnerV))
@@ -314,6 +365,9 @@ internal sealed class AutoRefitPanel(AutoRefitWatcher watcher, PenumbraBridge pe
 
         if (pref?.HasAnyBody() != true)
             ImGui.TextDisabled(s.NoBodyChosen);
+        if (EndsLeft(pref))
+            using (ImRaii.PushColor(ImGuiCol.Text, ImGui.GetColorU32(ImGuiCol.TextDisabled)))
+                ImGui.TextWrapped(s.NoneEnds);
         if (bodies != null)
             foreach (var row in rows)
             {
@@ -347,12 +401,27 @@ internal sealed class AutoRefitPanel(AutoRefitWatcher watcher, PenumbraBridge pe
         var s = Strings.AutoRefit;
         string id = "##autoRefitBody" + row.Slot;
         ImGui.SetNextItemWidth(-1);
-        string shown = row.BodyDir.Length > 0 ? row.Body?.Name ?? row.BodyDir : s.Choose;
+        string shown = row.None ? s.None : row.BodyDir.Length > 0 ? row.Body?.Name ?? row.BodyDir : s.Choose;
         using var combo = ImRaii.Combo(id, shown, ImGuiComboFlags.HeightLarge);
         if (!combo) return;
 
         // Opening the list looks again, so a body mod installed since appears.
         if (ImGui.IsWindowAppearing()) watcher.RefreshBodies();
+        void Store(AutoRefitPreference chosen)
+        {
+            chosen.CollectionName = collections != null && collections.TryGetValue(collection, out var name) ? name : "";
+            config.AutoRefitByCollection[key] = chosen;
+            config.Save();
+        }
+
+        // Before the list can end early, and never filtered: it needs no body installed.
+        if (ImGui.Selectable(s.None + id, row.None) && !row.None)
+        {
+            var left = pref ?? new AutoRefitPreference();
+            left.SetNone(row.Slot);
+            watcher.NotePrefilled(key, watcher.PrefilledIn(key).Where(p => p != row.Slot).ToList());
+            Store(left);
+        }
         if (bodies == null)
         {
             ImGui.TextDisabled(s.FindingBodies);
@@ -383,9 +452,7 @@ internal sealed class AutoRefitPanel(AutoRefitWatcher watcher, PenumbraBridge pe
             var first = AutoRefitDecisions.ChooseBody(chosen, row.Slot, body, race,
                                                       canReadWorn: collection == currentCollection?.Id);
             if (first.Count > 0) watcher.NotePrefilled(key, first);
-            chosen.CollectionName = collections != null && collections.TryGetValue(collection, out var name) ? name : "";
-            config.AutoRefitByCollection[key] = chosen;
-            config.Save();
+            Store(chosen);
         }
         if (!any) ImGui.TextDisabled(Strings.Parts.NoMatches);
     }

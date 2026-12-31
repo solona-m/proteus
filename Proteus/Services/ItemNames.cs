@@ -79,6 +79,53 @@ public static class ItemNames
     }
 
     /// <summary>
+    /// The items wearing each model, by slot and set, read once on a background task (see <see cref="WearableItems"/>). A
+    /// failure is logged once and leaves it empty.
+    /// </summary>
+    internal static WearableItems Wearable(IDataManager data, IPluginLog? log = null)
+    {
+        var index = new WearableItems();
+        System.Threading.Tasks.Task.Run(() =>
+        {
+            try
+            {
+                var rows = new List<(IReadOnlyList<string> Slots, int Set, StudioWearPlan.Item Item)>();
+                foreach (var r in data.GetExcelSheet<Item>())
+                {
+                    if (r.EquipSlotCategory.RowId == 0 || r.EquipSlotCategory.ValueNullable is not { } c) continue;
+                    var name = r.Name.ExtractText();
+                    if (string.IsNullOrWhiteSpace(name) || r.EquipRestriction.ValueNullable is not { } who) continue;
+                    // 1 is a slot the item fills, −1 one it only blocks: a coat over the legs is a body piece alone.
+                    var slots = new List<string>();
+                    if (c.Head == 1) slots.Add("Head");
+                    if (c.Body == 1) slots.Add("Body");
+                    if (c.Gloves == 1) slots.Add("Hands");
+                    if (c.Legs == 1) slots.Add("Legs");
+                    if (c.Feet == 1) slots.Add("Feet");
+                    if (c.Ears == 1) slots.Add("Earrings");
+                    if (c.Neck == 1) slots.Add("Necklace");
+                    if (c.Wrists == 1) slots.Add("Bracelets");
+                    if (c.FingerR == 1 || c.FingerL == 1) { slots.Add("Right ring"); slots.Add("Left ring"); }
+                    if (slots.Count == 0) continue;
+                    var races = new HashSet<int>();
+                    bool[] may = [who.Hyur, who.Elezen, who.Lalafell, who.Miqote, who.Roegadyn, who.AuRa, who.Hrothgar, who.Viera];
+                    for (int i = 0; i < may.Length; i++)
+                        if (may[i]) races.Add(i + 1);
+                    rows.Add((slots, (int)(r.ModelMain & 0xFFFF),
+                              new StudioWearPlan.Item(r.RowId, (int)(r.ModelMain >> 16 & 0xFFFF), name, races, who.Male, who.Female)));
+                }
+                index.Publish(rows);
+            }
+            catch (Exception ex)
+            {
+                log?.Warning(ex, "[Proteus] items unavailable; a model picked in the Studio is not equipped");
+                index.Publish([]);
+            }
+        });
+        return index;
+    }
+
+    /// <summary>
     /// A <c>facewear model set → name</c> resolver from the game's Glasses sheet (facewear has no Item row), lowest row
     /// winning per set like <see cref="Lookup"/>. Answers null for everything when the sheet cannot be read.
     /// </summary>
@@ -104,6 +151,21 @@ public static class ItemNames
             return static _ => null;
         }
     }
+}
+
+/// <summary>The game's items by the slot (<see cref="ContentSlot"/>'s label) and model set they wear, filled once in the
+/// background; safe to read from any thread.</summary>
+internal sealed class WearableItems
+{
+    private volatile IReadOnlyDictionary<(string Slot, int Set), List<StudioWearPlan.Item>>? map;
+
+    internal void Publish(IEnumerable<(IReadOnlyList<string> Slots, int Set, StudioWearPlan.Item Item)> rows)
+        => map = rows.SelectMany(r => r.Slots.Select(s => (Key: (s, r.Set), r.Item)))
+                     .GroupBy(r => r.Key).ToDictionary(g => g.Key, g => g.Select(r => r.Item).ToList());
+
+    /// <summary>The items wearing a model, none when there is none; null while they are still being read.</summary>
+    internal IReadOnlyList<StudioWearPlan.Item>? For(string slotLabel, int set)
+        => map is { } m ? m.TryGetValue((slotLabel, set), out var items) ? items : [] : null;
 }
 
 /// <summary>Item names by id, filled once in the background (<see cref="ItemNames.ById"/>); safe to read from any thread.</summary>

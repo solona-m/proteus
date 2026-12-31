@@ -11,8 +11,20 @@
     "message": "Talla",
     "description": ""
   },
+  "AutoRefit.OriginalBody": {
+    "message": "El cuerpo para el que se hizo el equipo debe estar instalado en Penumbra. No hace falta que esté activado.",
+    "description": ""
+  },
+  "AutoRefit.None": {
+    "message": "Ninguno",
+    "description": ""
+  },
+  "AutoRefit.NoneEnds": {
+    "message": "Los guantes y la ropa en ranuras de accesorios siguen al pecho, y los zapatos a las piernas: si ahí eliges «Ninguno», también se quedan como están.",
+    "description": ""
+  },
   "AutoRefit.PartsHint": {
-    "message": "Cada parte puede usar su propio cuerpo. El primer cuerpo que elijas se usa para todas las partes que tenga.",
+    "message": "Cada parte puede usar su propio cuerpo. El primer cuerpo que elijas se usa para todas las partes que tenga. Elige «Ninguno» para dejar la ropa de esa parte como está.",
     "description": ""
   },
   "AutoRefit.Matched.Fmt": {
@@ -111,6 +123,10 @@
     "message": "Solo se ajusta por sí solo el equipo que te pongas a partir de ahora. Esto ajusta las piezas que tu personaje ya lleva.",
     "description": ""
   },
+  "AutoRefit.UndoBack": {
+    "message": "Deshecho: se ha vuelto a la talla que tenías antes. Estas piezas no se volverán a ajustar a menos que hagas clic en «Ajustar lo que llevo puesto».",
+    "description": ""
+  },
   "AutoRefit.UndoDone.Fmt": {
     "message": "Deshecho: se quitaron {0} tallas ajustadas y se borraron {1} mods creados para el equipo del juego. Estas piezas no se volverán a ajustar a menos que hagas clic en «Ajustar lo que llevo puesto».",
     "description": ""
@@ -125,6 +141,22 @@
   },
   "AutoRefit.UndoPartial.Fmt": {
     "message": "Se quitaron {0} tallas ajustadas, pero {1} no se pudieron quitar. El registro dice cuáles y por qué.",
+    "description": ""
+  },
+  "AutoRefit.UndoPiece": {
+    "message": "Deshacer",
+    "description": ""
+  },
+  "AutoRefit.UndoPiece.Tip": {
+    "message": "Deja esta pieza como estaba antes del ajuste automático, y así se queda cuando te la vuelvas a poner. Todo lo demás que llevas puesto conserva su talla.\n\nMantén Ctrl o Mayús y haz clic.",
+    "description": ""
+  },
+  "AutoRefit.UndoPiece.With.Fmt": {
+    "message": "La misma opción también da la talla de: {0}. Eso vuelve atrás a la vez.",
+    "description": ""
+  },
+  "AutoRefit.UndoPieces": {
+    "message": "Ajustado automáticamente, lo que llevas ahora:",
     "description": ""
   },
   "AutoRefit.UndoWorking": {
@@ -485,6 +517,18 @@
   },
   "Chat.AutoRefit.BodyMissing.Fmt": {
     "message": "[Proteus] El cuerpo elegido para los ajustes automáticos de esta colección, «{0}», no está instalado, así que no se ajusta nada. Elige otro en /proteus > Ajustes.",
+    "description": ""
+  },
+  "Chat.AutoRefit.LeftEdited.Fmt": {
+    "message": "[Proteus] {0} se queda como está: la talla que lleva se editó después de crearse. Deshaz antes esos cambios y vuelve a ajustar lo que llevas puesto.",
+    "description": ""
+  },
+  "Chat.AutoRefit.HeldByNone.Fmt": {
+    "message": "[Proteus] {0} se queda como está: ajustarlo cambiaría también {1}, que está en «Ninguno». Deshaz su ajuste y usa «Ajustar lo que llevo puesto» para ajustarlo por separado.",
+    "description": ""
+  },
+  "Chat.AutoRefit.LeftUntraced.Fmt": {
+    "message": "[Proteus] {0} se queda como está: Proteus no puede saber a partir de qué archivo del mod se hizo la talla que lleva. Elige en Penumbra la talla del propio autor y vuelve a ajustar lo que llevas puesto.",
     "description": ""
   },
   "Chat.AutoRefit.PartBodyMissing.Fmt": {
@@ -2711,6 +2755,10 @@
     "message": "Este mod todavía usa el formato antiguo de Penumbra, en el que Proteus no escribe. Actívalo una vez en Penumbra para que se actualice solo y vuelve después.",
     "description": ""
   },
+  "Parts.Retarget.Manual": {
+    "message": "Ajustar solo esta pieza a la talla que elijas",
+    "description": ""
+  },
   "Parts.StacksWithAuthor.Tip": {
     "message": "La autora o el autor del mod ya tiene un interruptor en esta pieza. El tuyo se suma al suyo: la pieza solo se muestra cuando ambos están activados.",
     "description": ""
@@ -3005,6 +3053,70 @@
   },
   "Parts.Brush.WindRate.Tip": {
     "message": "Qué tan rápido el viento pintado alcanza la cantidad mientras pintas.",
+    "description": ""
+  },
+  "Parts.Wear.CarrierSlot": {
+    "message": "Esta talla está activada, pero una superposición usa ese espacio de equipo, así que no se ha puesto nada.",
+    "description": ""
+  },
+  "Parts.Wear.Equipped.Fmt": {
+    "message": "Te has puesto {0} para mostrarlo.",
+    "description": ""
+  },
+  "Parts.Wear.Held.Fmt": {
+    "message": "{0} mantiene fijados los ajustes de este mod, así que esta talla no se ha activado.",
+    "description": ""
+  },
+  "Parts.Wear.ItemsLoading": {
+    "message": "Aún se están leyendo los objetos del juego; vuelve a elegirlo en un momento para ponértelo.",
+    "description": ""
+  },
+  "Parts.Wear.ModOn": {
+    "message": "Este mod estaba desactivado en Penumbra; ahora está activado.",
+    "description": ""
+  },
+  "Parts.Wear.NoItem": {
+    "message": "Esta talla está activada, pero ningún objeto que tu personaje pueda llevar usa este modelo.",
+    "description": ""
+  },
+  "Parts.Wear.NoPenumbra": {
+    "message": "Penumbra no está disponible, así que esta talla no se ha activado.",
+    "description": ""
+  },
+  "Parts.Wear.NotEquipped.Fmt": {
+    "message": "Esta talla está activada, pero Glamourer no ha podido ponerte {0}.",
+    "description": ""
+  },
+  "Parts.Wear.NotWorn": {
+    "message": "Está activado, pero tu personaje no usa este peinado, cara, cola u orejas, así que no se nota ningún cambio.",
+    "description": ""
+  },
+  "Parts.Wear.OtherMod.Fmt": {
+    "message": "\"{0}\" también cambia esta pieza y tiene más prioridad en Penumbra, así que esta talla no se ve.",
+    "description": ""
+  },
+  "Parts.Wear.OtherOption": {
+    "message": "Otra opción de este mod cambia la misma pieza, así que esta talla no se ve.",
+    "description": ""
+  },
+  "Parts.Wear.OtherRace": {
+    "message": "Tu personaje usa el modelo de otra raza para esta pieza, así que este no se puede ver y no se ha cambiado nada.",
+    "description": ""
+  },
+  "Parts.Wear.OwnOutput": {
+    "message": "Esta talla está activada, pero Proteus muestra su propia versión de esta pieza por tus overlays o ajustes.",
+    "description": ""
+  },
+  "Parts.Wear.RaceModel": {
+    "message": "La misma opción incluye el modelo que usa la raza de tu personaje, así que se usa ese en lugar de este.",
+    "description": ""
+  },
+  "Parts.Wear.Refused": {
+    "message": "Penumbra no ha aceptado el cambio, así que esta talla no se ha activado.",
+    "description": ""
+  },
+  "Parts.Wear.Unclear.Fmt": {
+    "message": "\"{0}\" no se puede activar desde aquí; elígelo en Penumbra.",
     "description": ""
   },
   "Parts.Wind.AddsChannel": {

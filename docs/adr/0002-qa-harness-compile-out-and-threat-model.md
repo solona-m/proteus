@@ -431,3 +431,14 @@ developer shell that exports `CI=true` silently builds without it — the build
 line and the check command say so. A global `-p:ProteusTestHarness=true` would
 override the switch; no workflow passes one, and the release guard would catch
 it.
+
+**Amendment (2026-12-29, one worn piece, and wearing a Studio pick).** `auto-refit`'s `refitWornUndo`
+also takes `slot`, which narrows the undo of one mod to one worn piece, through the code behind
+that piece's own Undo button; the bounds of the 2026-12-01 worn-refit undo hold unchanged.
+`studio-open` takes `wear`, which does what the player's click in the Studio's model list does:
+it switches the model's option (and mod) on in the player's collection and equips an item that
+wears it. The mod's collection setting is recorded before and put back through the same record
+gear bindings use, and the equip goes through the harness's own `equip`, so the slot is put back
+too. A mod under a temporary setting is refused (409 `held`), as a hold is not recorded. No new
+IPC and no new threat class: both were already within reach of `matcap`'s select and `equip`.
+Compiled out of every CI build like the rest of the harness.

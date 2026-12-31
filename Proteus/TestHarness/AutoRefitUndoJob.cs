@@ -16,7 +16,9 @@ namespace Proteus.TestHarness;
 /// </summary>
 internal static class AutoRefitUndoJob
 {
-    internal sealed record Args(string ModDir, string ModRoot, Guid Collection, PermanentSetting Before, HarnessChanges Changes);
+    /// <param name="Slot">Only the piece worn in this slot, as one row's Undo; null for every piece of the mod.</param>
+    internal sealed record Args(string ModDir, string ModRoot, Guid Collection, PermanentSetting Before, HarnessChanges Changes,
+                                string? Slot = null);
 
     private static readonly TimeSpan Sample = TimeSpan.FromMilliseconds(250);
     private const int QuietLooks = 3;
@@ -80,7 +82,7 @@ internal static class AutoRefitUndoJob
         bool started;
         try
         {
-            started = await jobs.Dispatcher.RunAsync(() => game.RunAutoRefitUndoFor(args.ModRoot), jobs.Timings.FrameworkStart, ct)
+            started = await jobs.Dispatcher.RunAsync(() => game.RunAutoRefitUndoFor(args.ModRoot, args.Slot), jobs.Timings.FrameworkStart, ct)
                                 .ConfigureAwait(false);
         }
         catch (FrameworkTimeoutException)

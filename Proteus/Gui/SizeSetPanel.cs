@@ -38,8 +38,8 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
     /// <summary>
     /// The bodies installed, as the last look found them — the known ones and every other body mod
     /// (<see cref="SupportedBodies.InstalledList"/>); null until one has come back. Looked for each time the section is
-    /// opened — a directory listing per mod, too much for every frame — so a body installed with the section open shows
-    /// once it is closed and opened again. A body not installed is not listed; a tick kept for it waits until it is.
+    /// opened or come back to — a directory listing per mod, too much for every frame — so a body installed with the section
+    /// open shows once it is closed and opened again. A body not installed is not listed; a tick kept for it waits until it is.
     /// </summary>
     private IReadOnlyList<SupportedBodies.Listed>? listed;
     /// <summary>The body mods that look read, for working out which listed bodies fit the open mod's pieces.</summary>
@@ -47,6 +47,7 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
     private Task<(IReadOnlyList<SupportedBodies.Listed> Listed, IReadOnlyList<BodyModIndex.Entry> Entries,
                   List<(string Dir, string Name)> Bodies)>? scanning;
     private bool wasOpen;
+    private int lastDrawn;
 
     /// <summary>The installed body mods, as the last look found them: what "Made on" offers.</summary>
     private List<(string Dir, string Name)> bodyMods = [];
@@ -98,10 +99,13 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
         var s = Strings.SizeSet;
         Consume();
 
-        bool open = ImGui.CollapsingHeader(s.Header);
-        // On opening; and again while there is still no answer — Penumbra not ready yet, or a look that failed — so the
+        bool open = ImGui.CollapsingHeader(s.Header, ImGuiTreeNodeFlags.DefaultOpen);
+        int frame = ImGui.GetFrameCount();
+        bool opened = BodySizeLayout.JustOpened(open, wasOpen, lastDrawn, frame);
+        lastDrawn = frame;
+        // On opening, or coming back to the tool; and again while there is still no answer — Penumbra not ready yet, or a look that failed — so the
         // bodies are not left unchoosable until the section is closed and opened again.
-        if (open && (!wasOpen || (listed == null && Environment.TickCount64 - scanTriedAt > ScanRetryMs))) Scan();
+        if (open && (opened || (listed == null && Environment.TickCount64 - scanTriedAt > ScanRetryMs))) Scan();
         wasOpen = open;
         if (!open) return;
         if (scanning is { IsCompleted: true } scan)

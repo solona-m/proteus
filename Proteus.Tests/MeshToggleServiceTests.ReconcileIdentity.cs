@@ -237,7 +237,9 @@ public partial class MeshToggleServiceTests
         var modelFile = Path.Combine(mod.Root, ModelRel.Replace('/', Path.DirectorySeparatorChar));
 
         var hold = new FileStream(modelFile, FileMode.Open, FileAccess.Read, FileShare.Read);
-        using var release = new Timer(_ => hold.Dispose(), null, 150, Timeout.Infinite);
+        // A thread of its own: with every pool thread busy in a full run, a timer fired after the retries were over.
+        var release = new Thread(() => { Thread.Sleep(150); hold.Dispose(); }) { IsBackground = true };
+        release.Start();
         try
         {
             // Write's own cleanup waits (waitIfHeld: true, the default).
@@ -245,7 +247,7 @@ public partial class MeshToggleServiceTests
             Assert.Empty(outcome.Retry);
             Assert.Equal([ModelRel], outcome.Files);
         }
-        finally { hold.Dispose(); }
+        finally { release.Join(); hold.Dispose(); }
         Assert.Equal(0u, PartsOf(mod).Parts[0].AttributeMask);
     }
 

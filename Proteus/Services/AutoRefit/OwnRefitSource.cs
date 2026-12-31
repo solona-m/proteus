@@ -13,7 +13,7 @@ namespace Proteus.Services;
 /// </summary>
 internal static class OwnRefitSource
 {
-    internal enum Why { Found, MadeByHand, ProteusMod, Unrecorded, Unreadable, Edited, NoBefore, NoSourceOption, NoAuthorFile, Ambiguous, UnsafePath }
+    internal enum Why { Found, ProteusMod, Unrecorded, Unreadable, Edited, NoBefore, NoSourceOption, NoAuthorFile, Ambiguous, UnsafePath }
 
     /// <param name="Rel">The author's file, as the mod's redirect names it.</param>
     /// <param name="Full">That file on disk, contained in the mod.</param>
@@ -30,7 +30,6 @@ internal static class OwnRefitSource
     internal static string Code(Why why) => why switch
     {
         Why.Found => "found",
-        Why.MadeByHand => "made-by-hand",
         Why.ProteusMod => "proteus-mod",
         Why.Unrecorded => "unrecorded",
         Why.Unreadable => "unreadable",
@@ -47,8 +46,8 @@ internal static class OwnRefitSource
 
     /// <summary>
     /// The author's file the own refit at <paramref name="ownRel"/> (worn at <paramref name="gamePath"/>) was cut from,
-    /// or why it can't be told. In order: never a mod Proteus made; the record's entry for that file, made by the
-    /// automatic refit; no other feature's edit standing in it (<see cref="ModelBackupOrder.EditedBy"/>); the manifest
+    /// or why it can't be told. In order: never a mod Proteus made; the record's entry for that file, whether the
+    /// automatic refit, the size set or a hand made it; no other feature's edit standing in it (<see cref="ModelBackupOrder.EditedBy"/>); the manifest
     /// read whole without waiting; then the file: the entry's <c>GarmentRel</c>, else the option the group had ticked
     /// before the first refit (author group), else the author redirect the mod serves outside Proteus's own groups
     /// (ticked options first, then default data). The file must be served at <paramref name="gamePath"/>, inside the
@@ -72,7 +71,6 @@ internal static class OwnRefitSource
             var entry = record.Options.FirstOrDefault(e => string.Equals(e.GamePath, gamePath, StringComparison.OrdinalIgnoreCase)
                                                            && Normal(e.File) == Normal(ownRel));
             if (entry == null) return (null, Why.Unrecorded, null);
-            if (!entry.Auto) return (null, Why.MadeByHand, null);
             if (ModelBackupOrder.EditedBy(modRoot, ownRel) is { } feature) return (null, Why.Edited, feature);
 
             var redirects = PenumbraModMeta.TryReadAllRedirectsNow(modRoot);

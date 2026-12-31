@@ -650,6 +650,12 @@ internal static partial class SizeSetRefit
                                              && string.Equals(r.Source, source, StringComparison.OrdinalIgnoreCase)).File;
     }
 
+    /// <summary>The author's file a size of <paramref name="piece"/> cut from <paramref name="option"/> was made of, for
+    /// its record: by the manifest, else as the piece lists it; null when neither names it.</summary>
+    private static string? SourceFileOf(Piece piece, IReadOnlyList<PenumbraModMeta.Redirect> redirects, string group, string? option)
+        => (option == null ? null : ResolveOptionFile(redirects, piece.GamePath, group, option))
+           ?? piece.Options.FirstOrDefault(o => string.Equals(o.Option, option, StringComparison.OrdinalIgnoreCase)).File;
+
     /// <summary>Why a candidate is no source for a size: its target is the very size it was made on.</summary>
     internal const string MadeOnIt = "the size it was made on";
 

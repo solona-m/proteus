@@ -11,8 +11,20 @@
     "message": "Größe",
     "description": ""
   },
+  "AutoRefit.OriginalBody": {
+    "message": "Der Körper, für den die Ausrüstung gemacht wurde, muss in Penumbra installiert sein. Aktiviert sein muss er nicht.",
+    "description": ""
+  },
+  "AutoRefit.None": {
+    "message": "Keiner",
+    "description": ""
+  },
+  "AutoRefit.NoneEnds": {
+    "message": "Handschuhe und Kleidung auf Accessoire-Plätzen richten sich nach der Brust, Schuhe nach den Beinen: Steht dort „Keiner“, bleiben auch sie, wie sie sind.",
+    "description": ""
+  },
   "AutoRefit.PartsHint": {
-    "message": "Jeder Teil kann seinen eigenen Körper nutzen. Der erste Körper, den du wählst, gilt für jeden Teil, den er hat.",
+    "message": "Jeder Teil kann seinen eigenen Körper nutzen. Der erste Körper, den du wählst, gilt für jeden Teil, den er hat. Wähle „Keiner“, damit die Kleidung dieses Teils bleibt, wie sie ist.",
     "description": ""
   },
   "AutoRefit.Matched.Fmt": {
@@ -111,6 +123,10 @@
     "message": "Automatisch angepasst wird nur Ausrüstung, die ab jetzt angelegt wird. Dies passt die Teile an, die dein Charakter bereits trägt.",
     "description": ""
   },
+  "AutoRefit.UndoBack": {
+    "message": "Rückgängig gemacht: Die Größe von vorher ist wieder eingestellt. Diese Teile werden nicht erneut angepasst, außer du klickst auf „Was ich gerade trage anpassen“.",
+    "description": ""
+  },
   "AutoRefit.UndoDone.Fmt": {
     "message": "Rückgängig gemacht: {0} angepasste Größen entfernt und {1} Mods für die Ausrüstung des Spiels gelöscht. Diese Teile werden nicht erneut angepasst, außer du klickst auf „Was ich gerade trage anpassen“.",
     "description": ""
@@ -125,6 +141,22 @@
   },
   "AutoRefit.UndoPartial.Fmt": {
     "message": "{0} angepasste Größen entfernt, aber {1} konnten nicht entfernt werden. Im Log steht, welche und warum.",
+    "description": ""
+  },
+  "AutoRefit.UndoPiece": {
+    "message": "Rückgängig",
+    "description": ""
+  },
+  "AutoRefit.UndoPiece.Tip": {
+    "message": "Setzt dieses Teil auf den Stand vor der automatischen Anpassung zurück und lässt es so, wenn du es wieder anlegst. Alles andere, was du trägst, behält seine Größe.\n\nHalte Strg oder Shift gedrückt und klicke.",
+    "description": ""
+  },
+  "AutoRefit.UndoPiece.With.Fmt": {
+    "message": "Dieselbe Option bestimmt auch die Größe von: {0}. Das wird mit zurückgesetzt.",
+    "description": ""
+  },
+  "AutoRefit.UndoPieces": {
+    "message": "Automatisch angepasst und gerade getragen:",
     "description": ""
   },
   "AutoRefit.UndoWorking": {
@@ -485,6 +517,18 @@
   },
   "Chat.AutoRefit.BodyMissing.Fmt": {
     "message": "[Proteus] Der für automatische Anpassungen in dieser Kollektion gewählte Körper „{0}“ ist nicht installiert, daher wird nichts angepasst. Wähle unter /proteus > Einstellungen einen anderen.",
+    "description": ""
+  },
+  "Chat.AutoRefit.LeftEdited.Fmt": {
+    "message": "[Proteus] {0} bleibt, wie es ist: Die getragene Größe wurde nach dem Erstellen bearbeitet. Mach diese Änderungen zuerst rückgängig und passe dann noch einmal an, was du gerade trägst.",
+    "description": ""
+  },
+  "Chat.AutoRefit.HeldByNone.Fmt": {
+    "message": "[Proteus] {0} bleibt, wie es ist: Das Anpassen würde auch {1} ändern, und dort steht „Keiner“. Mach die Anpassung rückgängig und nutze dann „Was ich gerade trage anpassen“, um es einzeln anzupassen.",
+    "description": ""
+  },
+  "Chat.AutoRefit.LeftUntraced.Fmt": {
+    "message": "[Proteus] {0} bleibt, wie es ist: Proteus kann nicht erkennen, aus welcher Datei des Mods die getragene Größe gemacht wurde. Wähle in Penumbra die eigene Größe des Autors und passe dann noch einmal an, was du gerade trägst.",
     "description": ""
   },
   "Chat.AutoRefit.PartBodyMissing.Fmt": {
@@ -2711,6 +2755,10 @@
     "message": "Dieser Mod liegt noch im alten Penumbra-Format vor, in das Proteus nicht schreibt. Aktiviere ihn einmal in Penumbra, damit er sich selbst aktualisiert, und komm dann zurück.",
     "description": ""
   },
+  "Parts.Retarget.Manual": {
+    "message": "Nur dieses Teil an eine gewählte Größe anpassen",
+    "description": ""
+  },
   "Parts.StacksWithAuthor.Tip": {
     "message": "Die Autorin bzw. der Autor des Mods hat bereits einen Schalter auf diesem Teil. Dein Schalter kommt obendrauf: Das Teil erscheint nur, wenn beide eingeschaltet sind.",
     "description": ""
@@ -3005,6 +3053,70 @@
   },
   "Parts.Brush.WindRate.Tip": {
     "message": "Wie schnell der gemalte Wind beim Malen die Menge erreicht.",
+    "description": ""
+  },
+  "Parts.Wear.CarrierSlot": {
+    "message": "Diese Größe ist an, aber ein Overlay nutzt diesen Ausrüstungsplatz, daher wurde nichts angelegt.",
+    "description": ""
+  },
+  "Parts.Wear.Equipped.Fmt": {
+    "message": "{0} angelegt, um es zu zeigen.",
+    "description": ""
+  },
+  "Parts.Wear.Held.Fmt": {
+    "message": "{0} hält die Einstellungen dieses Mods fest, daher wurde diese Größe nicht eingeschaltet.",
+    "description": ""
+  },
+  "Parts.Wear.ItemsLoading": {
+    "message": "Die Gegenstände des Spiels werden noch gelesen; wähle es gleich noch einmal, um es anzulegen.",
+    "description": ""
+  },
+  "Parts.Wear.ModOn": {
+    "message": "Dieser Mod war in Penumbra ausgeschaltet und ist jetzt an.",
+    "description": ""
+  },
+  "Parts.Wear.NoItem": {
+    "message": "Diese Größe ist an, aber kein Gegenstand, den dein Charakter tragen kann, nutzt dieses Modell.",
+    "description": ""
+  },
+  "Parts.Wear.NoPenumbra": {
+    "message": "Penumbra ist nicht verfügbar, daher wurde diese Größe nicht eingeschaltet.",
+    "description": ""
+  },
+  "Parts.Wear.NotEquipped.Fmt": {
+    "message": "Diese Größe ist an, aber Glamourer konnte {0} nicht anlegen.",
+    "description": ""
+  },
+  "Parts.Wear.NotWorn": {
+    "message": "Das ist an, aber dein Charakter hat diese Frisur, dieses Gesicht, diesen Schweif oder diese Ohren nicht, daher sieht nichts anders aus.",
+    "description": ""
+  },
+  "Parts.Wear.OtherMod.Fmt": {
+    "message": "\"{0}\" ändert dieses Teil auch und hat in Penumbra eine höhere Priorität, daher ist diese Größe nicht zu sehen.",
+    "description": ""
+  },
+  "Parts.Wear.OtherOption": {
+    "message": "Eine andere Option dieses Mods ändert dasselbe Teil, daher ist diese Größe nicht zu sehen.",
+    "description": ""
+  },
+  "Parts.Wear.OtherRace": {
+    "message": "Dein Charakter nutzt für dieses Teil das Modell eines anderen Volkes, daher kann dieses nicht angezeigt werden. Es wurde nichts geändert.",
+    "description": ""
+  },
+  "Parts.Wear.OwnOutput": {
+    "message": "Diese Größe ist an, aber Proteus zeigt für deine Overlays oder Einstellungen eine eigene Version dieses Teils.",
+    "description": ""
+  },
+  "Parts.Wear.RaceModel": {
+    "message": "Dieselbe Option enthält das Modell, das das Volk deines Charakters nutzt, daher wird dieses statt des gewählten verwendet.",
+    "description": ""
+  },
+  "Parts.Wear.Refused": {
+    "message": "Penumbra hat die Änderung nicht angenommen, daher wurde diese Größe nicht eingeschaltet.",
+    "description": ""
+  },
+  "Parts.Wear.Unclear.Fmt": {
+    "message": "\"{0}\" lässt sich von hier aus nicht einschalten; wähle es in Penumbra aus.",
     "description": ""
   },
   "Parts.Wind.AddsChannel": {

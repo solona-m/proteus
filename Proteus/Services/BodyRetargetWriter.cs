@@ -523,6 +523,9 @@ internal static class BodyRetargetWriter
     /// </param>
     /// <param name="onFirstWrite">Called once, right after the first file (a material or a model) is written: from then on
     /// the mod differs on disk, even when the save fails afterwards.</param>
+    /// <param name="garmentRel">The author's file the refit was cut from, for a save that records no other provenance — a
+    /// size made by hand or by the size set (see <see cref="Entry.GarmentRel"/>). Alone, because the rest being absent is
+    /// what tells those entries from the automatic refit's (see <see cref="OutfitPartners"/>).</param>
     /// <param name="retireBrushTo">
     /// Where the brush's backups go, outside the mod, when this save replaces files the brush edited: its record of them is
     /// retired with them (<see cref="MeshVolumeService.Retire"/>), so the brush's Undo can never put the old model back
@@ -533,7 +536,7 @@ internal static class BodyRetargetWriter
                                IReadOnlyList<Refit> refits, string? fromOption = null,
                                IReadOnlyList<object>? manipulations = null, bool auto = false, bool fromGame = false,
                                Provenance? provenance = null, bool sourceFilesWin = false, Action? onFirstWrite = null,
-                               string? retireBrushTo = null)
+                               string? retireBrushTo = null, string? garmentRel = null)
     {
         string names = string.Join(", ", refits.Select(r => r.Option));
         // The files this save replaced or deleted, so a batch that fails halfway retires only those.
@@ -604,6 +607,16 @@ internal static class BodyRetargetWriter
                                                "Save the refit to another group."),
                                            groupName, taken.Option));
                 }
+                // Nor does the automatic refit ever save over a size made by hand: marked automatic, it would be the
+                // automatic undo's to delete. Its callers pick a free name first (RefitCore.AutomaticName); this is what
+                // holds should one not. Per piece: a hand-made size of another piece in the option is left as it is.
+                if (auto && ReadRecord(modRoot) is { } made
+                    && refits.FirstOrDefault(r => RefitCore.HeldByHand(made, groupName, r.Option, gamePath)) is { Option: not null } held)
+                    return new Outcome(false, groupName, names, string.Format(
+                                       ProteusLoc.Localize("Parts.Retarget.Save.OptionTaken.Fmt",
+                                           "\"{0}\" already has an option called \"{1}\" of its own. " +
+                                           "Save the refit to another group."),
+                                       groupName, held.Option));
                 // Paths every OTHER option already points at. A refit's file is named after its option, and an option
                 // can be renamed in Penumbra afterwards while its file keeps the old name: the next refit whose option
                 // has that name then wrote over the file the renamed option still points at, and both showed the model
@@ -831,7 +844,7 @@ internal static class BodyRetargetWriter
                     {
                         WriteRecord(modRoot, groupName, true, refit.Option, gamePath, rel, bodyMod, from, refit.To, auto,
                                     provenance,
-                                    fromGame, refit.Layers);
+                                    fromGame, refit.Layers, garmentRel);
                         if (auto) RecordCarried(modRoot, groupName, refit.Option, fromOption, FilesFor(refit, rel));
                     }
                     return Retired(new Outcome(true, groupName, names, refits.Count == 1
@@ -876,7 +889,7 @@ internal static class BodyRetargetWriter
                 {
                     WriteRecord(modRoot, groupName, false, refit.Option, gamePath, rel, bodyMod, from, refit.To, auto,
                                 provenance,
-                                fromGame, refit.Layers);
+                                fromGame, refit.Layers, garmentRel);
                     if (auto) RecordCarried(modRoot, groupName, refit.Option, fromOption, FilesFor(refit, rel));
                 }
 
@@ -1115,7 +1128,7 @@ internal static class BodyRetargetWriter
     private static void WriteRecord(string modRoot, string group, bool inAuthorGroup, string option, string gamePath,
                                     string rel, string bodyMod, string from, string to, bool auto,
                                     Provenance? provenance, bool fromGame,
-                                    IReadOnlyDictionary<string, string>? layers = null)
+                                    IReadOnlyDictionary<string, string>? layers = null, string? garmentRel = null)
     {
         var record = ReadRecord(modRoot) ?? new Record();
         // Entries from before each named its own group take the old top-level one now, before it moves on.
@@ -1136,7 +1149,7 @@ internal static class BodyRetargetWriter
                 : new Dictionary<string, string>(provenance.TargetBodies, StringComparer.Ordinal),
             Layers = layers == null ? null : new Dictionary<string, string>(layers, StringComparer.Ordinal),
             Seam = provenance?.Seam,
-            GarmentRel = SafeGarmentRel(provenance?.GarmentRel),
+            GarmentRel = SafeGarmentRel(provenance?.GarmentRel ?? garmentRel),
         });
         SaveRecord(modRoot, record);
     }

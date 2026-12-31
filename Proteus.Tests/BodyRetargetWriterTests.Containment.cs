@@ -87,7 +87,9 @@ public partial class BodyRetargetWriterTests
     public void SaveDropStaleNeverDeletesHostilePaths(bool auto)
     {
         using var kit = NewRetargetMod(authorGroup: false);
-        Assert.True(BodyRetargetWriter.Save(kit.ModRoot, Group, "Neolithe L", GamePath, [1], "Neolithe", "SFW M", "SFW L").Ok);
+        // The option saved first by the same hand: an automatic save over a size made by hand is refused outright.
+        Assert.True(BodyRetargetWriter.Save(kit.ModRoot, Group, GamePath, "Neolithe", "SFW M",
+                                            [new BodyRetargetWriter.Refit("Neolithe L", [1], "SFW L")], auto: auto).Ok);
         AddFileToOption(kit.ModRoot, Group, "Neolithe L", MaterialPath, kit.ClimbToVictim(BodyRetargetWriter.Subfolder));
 
         var outcome = BodyRetargetWriter.Save(kit.ModRoot, Group, GamePath, "Neolithe", "SFW M",

@@ -50,8 +50,6 @@ public class AutoRefitUndoTests : IDisposable
     private static List<string> Options(string root, string group)
         => (PenumbraModMeta.TryReadFileOptions(root, group) ?? []).Select(o => o.Name).ToList();
 
-    private static readonly IReadOnlySet<string> NoneSwitched = new HashSet<string>();
-
     [Fact]
     public void The_record_says_which_refits_were_automatic()
     {
@@ -71,7 +69,7 @@ public class AutoRefitUndoTests : IDisposable
         Save(root, "Body — top", "Rue+ — Medium", Top, auto: true);
         Save(root, "Body — top", "Rue+ — Large", Top, auto: false);
 
-        var result = AutoRefitUndo.Undo(root, Top, NoneSwitched)!;
+        var result = AutoRefitUndo.Undo(root, Top)!;
 
         Assert.Equal(["Rue+ — Medium"], result.Removed);
         Assert.Equal(["Body — top"], result.Groups);
@@ -88,7 +86,7 @@ public class AutoRefitUndoTests : IDisposable
         Save(root, "Body — top", "Rue+ — Medium", Top, auto: true);
         Save(root, "Body — legs", "Rue+ — A", Legs, auto: true);
 
-        var result = AutoRefitUndo.Undo(root, Top, NoneSwitched)!;
+        var result = AutoRefitUndo.Undo(root, Top)!;
 
         Assert.Equal(["Rue+ — Medium"], result.Removed);
         Assert.Equal([BodyRetargetWriter.OriginalOption, "Rue+ — A"], Options(root, "Body — legs"));
@@ -103,7 +101,7 @@ public class AutoRefitUndoTests : IDisposable
         string root = AuthorMod("Thorn Princess");
         Save(root, "Size", "Neolithe — XS", Top, auto: true);
 
-        var result = AutoRefitUndo.Undo(root, Top, NoneSwitched)!;
+        var result = AutoRefitUndo.Undo(root, Top)!;
 
         Assert.Equal(["Neolithe — XS"], result.Removed);
         Assert.Null(BodyRetargetWriter.ReadRecord(root));
@@ -116,26 +114,41 @@ public class AutoRefitUndoTests : IDisposable
         Save(root, "Body — top", "Rue+ — Medium", Top, auto: false);
         string meta = File.ReadAllText(Path.Combine(root, PenumbraModMeta.MetaFile));
 
-        Assert.Null(AutoRefitUndo.Undo(root, Top, NoneSwitched));
+        Assert.Null(AutoRefitUndo.Undo(root, Top));
         Assert.Equal(meta, File.ReadAllText(Path.Combine(root, PenumbraModMeta.MetaFile)));
     }
 
     [Fact]
-    public void A_refit_from_before_the_mark_goes_when_its_group_was_switched_on_automatically()
+    [Trait("Plan", "AC-body-size-ease-6")]
+    public void A_size_made_by_hand_is_never_taken_out_whatever_its_group_was_switched_to()
     {
-        // Saved before entries said whether they were automatic: the collection's record of groups the automatic
-        // refit switched on is all that tells.
+        // The automatic refit once switched this group on; the size in it is the player's own all the same, and the
+        // refit beside it goes without it.
         string root = AuthorMod("Outfit");
-        Save(root, "Body — top", "Rue+ — Medium", Top, auto: false);
+        Save(root, "Body — top", "Rue S", Top, auto: false);
+        Save(root, "Body — top", "Rue+ — Medium", Top, auto: true);
 
-        var switchedOn = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            AutoRefitDecisions.GroupKey("Outfit", "Body — top"),
-        };
-        var result = AutoRefitUndo.Undo(root, Top, switchedOn)!;
+        Assert.Equal(["Rue+ — Medium"], AutoRefitUndo.Undo(root, Top)!.Removed);
 
-        Assert.Equal(["Rue+ — Medium"], result.Removed);
-        Assert.Null(PenumbraModMeta.TryReadFileOptions(root, "Body — top"));          // its own group, now empty, is gone
+        Assert.Equal([BodyRetargetWriter.OriginalOption, "Rue S"], Options(root, "Body — top"));
+        Assert.Null(AutoRefitUndo.Undo(root, Top));
+        var hand = BodyRetargetWriter.ReadRecord(root)!.Options.Single();
+        Assert.True(File.Exists(Path.Combine(root, hand.File)));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-body-size-ease-27")]
+    public void An_option_holding_a_refit_and_a_size_made_by_hand_is_not_taken_out()
+    {
+        // The legs by hand, the chest by the automatic refit, in one option: taking the option out would delete the legs.
+        string root = AuthorMod("Outfit");
+        Save(root, "Body", "Rue+ — Medium", Legs, auto: false);
+        Save(root, "Body", "Rue+ — Medium", Top, auto: true);
+
+        Assert.Null(AutoRefitUndo.Undo(root, Top));
+
+        Assert.Equal([BodyRetargetWriter.OriginalOption, "Rue+ — Medium"], Options(root, "Body"));
+        Assert.Equal(2, BodyRetargetWriter.ReadRecord(root)!.Options.Count);
     }
 
     [Fact]
@@ -145,7 +158,7 @@ public class AutoRefitUndoTests : IDisposable
         Save(root, "Body — coat", "Rue+ — Medium", Top, auto: true);
         Save(root, "Body — coat", "Rue+ — Medium", Legs, auto: true);
 
-        var result = AutoRefitUndo.Undo(root, Top, NoneSwitched)!;
+        var result = AutoRefitUndo.Undo(root, Top)!;
 
         Assert.Equal(["Rue+ — Medium"], result.Removed);
         Assert.Empty(result.Failed);
@@ -166,9 +179,9 @@ public class AutoRefitUndoTests : IDisposable
         string outfit = AuthorMod("Outfit");                              // somebody else's mod, emptied
         Save(outfit, "Body — top", "Rue+ — Medium", Top, auto: true);
 
-        Assert.True(AutoRefitUndo.Undo(coat, Top, NoneSwitched)!.Empty);
-        Assert.False(AutoRefitUndo.Undo(boots, Top, NoneSwitched)!.Empty);     // the hand-made size keeps it
-        Assert.False(AutoRefitUndo.Undo(outfit, Top, NoneSwitched)!.Empty);    // never ours to delete
+        Assert.True(AutoRefitUndo.Undo(coat, Top)!.Empty);
+        Assert.False(AutoRefitUndo.Undo(boots, Top)!.Empty);     // the hand-made size keeps it
+        Assert.False(AutoRefitUndo.Undo(outfit, Top)!.Empty);    // never ours to delete
     }
 
     [Fact]
@@ -179,13 +192,10 @@ public class AutoRefitUndoTests : IDisposable
         string root = AuthorMod("Outfit");
         Save(root, "Top size", "Rue+ — Medium", Top, auto: true);
         Save(root, "Legs size", "Rue+ — A", Legs, auto: true);
-        var keys = new[]
-        {
-            AutoRefitDecisions.GroupKey("Outfit", "Top size"),
-            AutoRefitDecisions.GroupKey("Outfit", "Legs size"),
-            AutoRefitDecisions.GroupKey("Another mod", "Top size"),
-        };
+        var pref = new AutoRefitPreference();
+        pref.SwitchedOn.UnionWith([AutoRefitDecisions.GroupKey("Outfit", "Top size"), AutoRefitDecisions.GroupKey("Outfit", "Legs size"),
+                                   AutoRefitDecisions.GroupKey("Another mod", "Top size")]);
 
-        Assert.Equal([AutoRefitDecisions.GroupKey("Outfit", "Top size")], AutoRefitUndo.GroupsServing(root, Top, keys));
+        Assert.Equal(["Top size"], AutoRefitUndo.PlansFor(root, [Top], pref, _ => null).Select(p => p.Group));
     }
 }
