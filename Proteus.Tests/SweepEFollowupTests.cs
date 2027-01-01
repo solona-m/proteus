@@ -457,7 +457,7 @@ public sealed class SweepEFollowupTests : IDisposable
         Assert.Contains("BeforeSave: BeforeRefitSave,", panel);
         string before = Member(panel, "private bool BeforeRefitSave(");
         int reset = At(before, "editBeforeRefitSave = false;"), vanilla = At(before, "if (vanilla != null) return true;"),
-            applying = At(before, "if (applySizesTask != null)"), flush = At(before, "if (!FlushPending()) return false;"),
+            applying = At(before, "if (applySizesTask != null || shineJob != null)"), flush = At(before, "if (!FlushPending()) return false;"),
             replaced = At(before, "OpenFileReplaced(root,");
         Assert.True(reset < vanilla && vanilla < applying && applying < flush && flush < replaced);
         Assert.True(At(before, "bool edited = brushChangedAt >= 0;") < flush);
