@@ -249,7 +249,7 @@ public class HairPortCrossSexTests
             R(901, HairPortPanel.State.Stale, skel: true), R(1101, HairPortPanel.State.Ported),
             R(1301, HairPortPanel.State.NoStyle), R(1501, HairPortPanel.State.OtherSexAuthored), R(1701, HairPortPanel.State.Covered),
         };
-        Assert.Equal([401, 601, 301], HairPortPanel.DefaultTicks(rows).Select(r => (int)r).ToArray());
+        Assert.Equal([401, 601, 301], HairPortPanel.DefaultTicks(rows).Keys.Select(r => (int)r).ToArray());
         Assert.True(HairPortPanel.CanTick(R(101, HairPortPanel.State.Open)));
         Assert.All(rows.Where(r => r.Race is 701 or 901 or 1101 or 1301 or 1501 or 1701), r => Assert.False(HairPortPanel.CanTick(r)));
     }

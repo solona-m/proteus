@@ -6395,6 +6395,34 @@
     "message": "髪型 {0} から移植済み — これを移植するとそれが置き換わります",
     "description": ""
   },
+  "HairPort.Studio.WithEars.Fmt": {
+    "message": "{0}（耳あり）",
+    "description": ""
+  },
+  "HairPort.Studio.PortedWithEars": {
+    "message": "耳ありで移植済み — これを移植するとそれが置き換わります",
+    "description": ""
+  },
+  "HairPort.Studio.PortedWithoutEars": {
+    "message": "耳なしで移植済み — これを移植するとそれが置き換わります",
+    "description": ""
+  },
+  "HairPort.Studio.NoEars": {
+    "message": "ゲームの髪型に耳がない",
+    "description": ""
+  },
+  "HairPort.Refused.NoEars.Fmt": {
+    "message": "c{0:D4} のゲームの髪型 {1} には追加できる耳がありません",
+    "description": ""
+  },
+  "HairPort.Refused.EarsUnreadable.Fmt": {
+    "message": "耳に必要な {0} をゲームから読み込めませんでした",
+    "description": ""
+  },
+  "HairPort.Refused.EarsAppend.Fmt": {
+    "message": "ゲームの耳を追加できませんでした：{0}",
+    "description": ""
+  },
   "HairPort.Replaced.Fmt": {
     "message": "c{0:D4}: 髪型 {1} から作った移植を置き換えました。",
     "description": ""

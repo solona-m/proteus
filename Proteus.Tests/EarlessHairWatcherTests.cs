@@ -38,7 +38,8 @@ public partial class EarlessHairWatcherTests
             return Files.GetValueOrDefault(gamePath);
         }
         public PbdFile? Pbd() => HairPortFixtures.Pbd();
-        public byte[]? ReadGame(string gamePath) => Game(Races)(gamePath);
+        public Func<string, byte[]?> Reads { get; set; } = Game(Races);
+        public byte[]? ReadGame(string gamePath) => Reads(gamePath);
         public void Log(string message) => Lines.Add(message);
         public void Announce() => Calls.Add("announce");
         public void Reload(string modDir) => Calls.Add("reload " + modDir);
@@ -102,6 +103,36 @@ public partial class EarlessHairWatcherTests
             Assert.Equal(plugin && penumbra && port, g.Porting);
             Assert.Equal(plugin && penumbra && earless, g.Earless);
         }
+    }
+
+    /// <summary>Ears the player asked for in the Studio stay, whatever the setting says of hair mods' own; and when the
+    /// hairstyle is out of date, putting it on remakes the port with them.</summary>
+    [Theory]
+    [Trait("Plan", "AC-miqote-ears-8")]
+    [Trait("Plan", "AC-miqote-ears-6")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void An_eared_port_is_left_alone_with_the_setting_on(bool stale)
+    {
+        using var s = new Setup(EarsFixtures.Source, HairModelOf(201, Id));
+        s.Host.Reads = EarsFixtures.Game();
+        s.Host.Enabled = true;
+        var plan = Gui.HairPortPanel.PlanByHand(s.ModRoot, EarsFixtures.Source, new Dictionary<ushort, bool> { [801] = true },
+                                                HairPortFixtures.Pbd(), EarsFixtures.Game(), default, null);
+        Assert.Empty(plan.Refused);
+        Assert.True(HairPortWriter.Save(s.ModRoot, plan.Writes, auto: false).Ok);
+        string port = s.Serves()!;
+        s.Reloaded();
+        if (stale) File.WriteAllBytes(Path.Combine(s.ModRoot, "long.mdl"), HairModelOf(201, Id, 0.103f));
+        var before = File.ReadAllBytes(Path.Combine(s.ModRoot, port));
+
+        var view = s.Run();
+        Assert.False(view.Earless, view.Message);
+        Assert.Equal(port, s.Serves());
+        var after = File.ReadAllBytes(Path.Combine(s.ModRoot, port));
+        Assert.Equal(!stale, before.AsSpan().SequenceEqual(after));
+        Assert.Equal(EarsFixtures.GameFur, EarlessHair.DrawnFur(after));
+        Assert.Equal(HairEars.Version, HairPortRecord.Read(s.ModRoot).Ports.Single(p => p.TargetGamePath == Worn).Ears);
     }
 
     [Fact]
