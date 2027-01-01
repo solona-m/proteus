@@ -124,7 +124,14 @@ internal static partial class MeshVolumeService
         {
             if (percent > 0)
             {
-                var made = HairShineTexture.Apply(File.ReadAllBytes(ours ? backup : file), percent, codec);
+                var original = File.ReadAllBytes(ours ? backup : file);
+                HairShineTexture.Result made;
+                try { made = HairShineTexture.Apply(original, percent, codec); }
+                catch (Exception ex)   // the codec's own; the other textures still go on
+                {
+                    Plugin.Log?.Warning(ex, "[Proteus] shine: {0} could not be encoded", rel);
+                    return Stop(ShineProblem.NotWritten);
+                }
                 if (made.Bytes == null)
                     return Stop(made.Refused == HairShineTexture.Refusal.UnsupportedFormat ? ShineProblem.Unsupported : ShineProblem.Unreadable);
                 hash = Convert.ToHexString(SHA256.HashData(made.Bytes));

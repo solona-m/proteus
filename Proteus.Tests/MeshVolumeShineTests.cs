@@ -466,6 +466,24 @@ public sealed class MeshVolumeShineTests : IDisposable
     }
 
     [Fact]
+    [Trait("Plan", "EDGE-hair-flow-brush-55")]
+    public void An_encoder_that_throws_fails_its_own_texture_and_no_other()
+    {
+        var author = Put(Mask, Texture());
+        var packed = Texture();
+        BinaryPrimitives.WriteUInt32LittleEndian(packed.AsSpan(4), 0x6432);   // BC7, so the codec is asked
+        Put(Second, packed);
+        var broken = new HairShineTexture.Codec((_, _, w, h) => new byte[w * h * 4], (_, _, _) => throw new InvalidOperationException("no encoder"));
+
+        var results = SetShine(mod, [Second, Mask], 50, broken);
+        Assert.Equal([new ShineResult(Second, false, ShineProblem.NotWritten), new ShineResult(Mask, true, ShineProblem.None)], results);
+        Assert.Equal(packed, Read(Second));
+        Assert.Equal(Shiny(author, 50), Read(Mask));
+        Assert.Equal([Mask], ReadRecord(mod)!.Files);
+        Assert.False(File.Exists(BackupOf(Second)));
+    }
+
+    [Fact]
     [Trait("Plan", "EDGE-hair-flow-brush-38")]
     public void A_texture_that_cannot_take_shine_is_left_alone()
     {
