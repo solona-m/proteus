@@ -824,7 +824,7 @@ internal static partial class MeshVolumeService
                     "Undo {0} first: it was applied to the same model after the brush was, so putting the "
                   + "brush back now would also undo it."), other.Name), 0);
 
-        int restored = 0, kept = 0, stuck = 0;
+        int restored = 0, kept = 0, stuck = 0, gone = 0;
         var reason = "";
         var rels = record.Files.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         // Every target and backup classified before the first write: one outside the mod is skipped, never touched.
@@ -851,6 +851,15 @@ internal static partial class MeshVolumeService
                         continue;
                     }
                 }
+                // A hair port's own texture, deleted with the port: nothing is left to put back, here or later.
+                if (rel.EndsWith(".tex", StringComparison.OrdinalIgnoreCase) && !File.Exists(where.File)
+                    && rel.StartsWith(HairPortPlan.Folder + "/", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (File.Exists(backup)) File.Delete(backup);
+                    record.Take(rel);
+                    gone++;
+                    continue;
+                }
                 if (!File.Exists(backup)) { reason = rel; continue; }
                 PenumbraModMeta.AtomicWrite(where.File, File.ReadAllBytes(backup));
                 record.Take(rel);
@@ -859,11 +868,11 @@ internal static partial class MeshVolumeService
             catch { reason = rel; }
         }
 
-        if (restored == 0 && kept == 0 && stuck > 0)
+        if (restored == 0 && kept == 0 && gone == 0 && stuck > 0)
             return new Outcome(false, ProteusLoc.Localize("MeshVolume.Revert.TextureStuck",
                 "A hair texture has changed since Shine was set, and its old backup could not be moved aside. Nothing was changed."),
                 0, TexturesStuck: stuck);
-        if (restored == 0 && kept == 0)
+        if (restored == 0 && kept == 0 && gone == 0)
             return new Outcome(false, ProteusLoc.Localize("MeshVolume.Revert.NoBackups",
                 "None of the original files could be found to restore."), 0);
 

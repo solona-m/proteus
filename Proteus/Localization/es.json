@@ -3044,7 +3044,7 @@
     "description": ""
   },
   "Parts.Flow.Shine.Tip": {
-    "message": "Hace todo el pelo más brillante, para que el brillo siga las direcciones que has peinado.\nEl pelo sin direcciones apenas cambia.\nSe guarda en la propia textura del pelo, así que también cambian todas las opciones y peinados de este mod que la comparten.\nCon 0 vuelve la textura del autor; el botón Deshacer de los trazos no lo cambia.",
+    "message": "Hace todo el pelo más brillante, para que el brillo siga las direcciones que has peinado.\nEl pelo sin direcciones apenas cambia. El pelo claro necesita más que el oscuro.\nSe guarda en la propia textura del pelo, así que también cambian todas las opciones y peinados de este mod que la comparten.\nCon 0 vuelve la textura del autor; el botón Deshacer de los trazos no lo cambia.",
     "description": ""
   },
   "Parts.Flow.Shine.Reading": {

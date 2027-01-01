@@ -3044,7 +3044,7 @@
     "description": ""
   },
   "Parts.Flow.Shine.Tip": {
-    "message": "Rend toute la chevelure plus brillante, pour que le reflet suive les directions que vous avez peignées.\nDes cheveux sans directions changent peu.\nC'est enregistré dans la texture même des cheveux : toutes les options et coiffures de ce mod qui la partagent changent aussi.\n0 remet la texture de l'auteur ; le bouton Annuler des coups de pinceau n'y touche pas.",
+    "message": "Rend toute la chevelure plus brillante, pour que le reflet suive les directions que vous avez peignées.\nDes cheveux sans directions changent peu. Les cheveux clairs en demandent plus que les foncés.\nC'est enregistré dans la texture même des cheveux : toutes les options et coiffures de ce mod qui la partagent changent aussi.\n0 remet la texture de l'auteur ; le bouton Annuler des coups de pinceau n'y touche pas.",
     "description": ""
   },
   "Parts.Flow.Shine.Reading": {

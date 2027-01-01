@@ -90,6 +90,40 @@ public sealed class MeshVolumeShineTests : IDisposable
         => Assert.Equal(files.Select(f => At(f)).Order(StringComparer.OrdinalIgnoreCase).Select(Path.GetFullPath),
                         Directory.EnumerateFiles(mod, "*", SearchOption.AllDirectories).Select(Path.GetFullPath).Order(StringComparer.OrdinalIgnoreCase));
 
+    /// <summary>A hair port's own texture goes with the port; what Shine kept of it goes at the next undo, which would
+    /// otherwise never finish.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Undo_drops_a_removed_ports_texture_and_finishes(bool withTheAuthorsMask)
+    {
+        const string ears = "Hair Ports/Option 1a2b3c/chara/human/c0801/obj/hair/h0001/texture/c0801h0001_ears0801.tex";
+        var author = Put(Mask, Texture());
+        Put(ears, Texture(green: 90));
+        if (withTheAuthorsMask) Set(50);
+        Set(50, ears);
+        Directory.Delete(At("Hair Ports"), true);   // what Remove ports does to files nothing names any more
+
+        var undone = Revert(mod);
+        Assert.True(undone.Ok);
+        Assert.Equal(withTheAuthorsMask ? 1 : 0, undone.FilesWritten);
+        Assert.Equal(author, Read(Mask));
+        AssertClean(Mask);
+    }
+
+    /// <summary>Only a port's texture may be given up: an author's file that is missing keeps its backup.</summary>
+    [Fact]
+    public void Undo_never_gives_up_the_backup_of_a_missing_author_texture()
+    {
+        Put(Mask, Texture());
+        Set(50);
+        Directory.Delete(At("chara"), true);
+
+        Assert.False(Revert(mod).Ok);
+        Assert.True(File.Exists(BackupOf(Mask)));
+        Assert.Contains(Mask, ReadRecord(mod)!.Files);
+    }
+
     [Fact]
     [Trait("Plan", "AC-hair-flow-brush-12")]
     public void Setting_twice_equals_setting_once_and_zero_restores_the_exact_file()

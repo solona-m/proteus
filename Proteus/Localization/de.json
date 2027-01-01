@@ -3044,7 +3044,7 @@
     "description": ""
   },
   "Parts.Flow.Shine.Tip": {
-    "message": "Macht die ganzen Haare glänzender, sodass der Glanz den gekämmten Richtungen folgt.\nHaare ohne Richtungen ändern sich kaum.\nEs wird in der Textur der Haare gespeichert, daher ändern sich auch alle Optionen und Frisuren in diesem Mod, die sie mitbenutzen.\n0 stellt die Textur des Autors wieder her; Rückgängig für Pinselstriche ändert daran nichts.",
+    "message": "Macht die ganzen Haare glänzender, sodass der Glanz den gekämmten Richtungen folgt.\nHaare ohne Richtungen ändern sich kaum. Helle Haare brauchen mehr als dunkle.\nEs wird in der Textur der Haare gespeichert, daher ändern sich auch alle Optionen und Frisuren in diesem Mod, die sie mitbenutzen.\n0 stellt die Textur des Autors wieder her; Rückgängig für Pinselstriche ändert daran nichts.",
     "description": ""
   },
   "Parts.Flow.Shine.Reading": {

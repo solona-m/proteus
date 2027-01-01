@@ -3476,7 +3476,7 @@ public sealed class PartsStrings
 
     public readonly string FlowShineTip = ProteusLoc.Localize("Parts.Flow.Shine.Tip",
         "Makes the whole hair glossier, so the highlight follows the directions you combed.\n" +
-        "Hair with no directions changes little.\n" +
+        "Hair with no directions changes little. Pale hair needs more than dark hair.\n" +
         "It is saved in the hair's own texture, so every option and hairstyle in this mod that shares it changes too.\n" +
         "0 puts the author's texture back; the Undo button for strokes doesn't change it.");
 
