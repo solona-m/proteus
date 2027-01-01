@@ -470,6 +470,6 @@ public sealed class SweepEFollowupTests : IDisposable
         int held = At(save, "if (retarget.SavingInto(modDir))");
         Assert.True(held < At(save, "brushChangedAt = Environment.TickCount64;"));
         Assert.True(held < At(save, "if (!volume.Dirty &&") && held < At(save, "MeshVolumeService.Apply("));
-        Assert.Contains("applying || sizeSet.RunningOn(modDir) || retarget.SavingInto(modDir)", panel);
+        Assert.Contains("applying || shineJob != null || sizeSet.RunningOn(modDir) || retarget.SavingInto(modDir)", panel);
     }
 }
