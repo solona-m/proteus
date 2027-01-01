@@ -5984,7 +5984,7 @@
     "description": "The first choice under \"Made on\": Proteus reads the body itself."
   },
   "SizeSet.MadeOn.Tip": {
-    "message": "The body mod this mod was made on. Used only for sizes Proteus can't read itself, such as a mod made on an older release of a body (Bibo+ before Dawntrail, say), or a boot with no skin. Leave it as Find it for me unless Proteus says it couldn't tell.",
+    "message": "The body mod this mod was made on. For its chest and legs it is always used, even with very little skin to go by; only a size whose skin is clearly another body's stays on that one, and Check in game says so. A boot with no skin is sized on it too. Leave it as Find it for me if you don't know.",
     "description": "Tooltip of \"Made on\"."
   },
   "SizeSet.UnreadableMadeOn.Fmt": {
@@ -6022,6 +6022,38 @@
   "SizeSet.MadeOnGiven.Fmt": {
     "message": "{0}: it hasn't enough skin to tell its sizes by and none of its option names gives a size, so it was taken as made on {1}'s {2} size, the one chosen.",
     "description": "{0} is the piece, {1} the body chosen under \"Made on\", {2} the size chosen with it (\"S\", \"WC\"), in the Studio or with the CLI's --made-on-size. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnFromWomens.Fmt": {
+    "message": "{0}: it's the women's model under the men's name, so its men's sizes were made from the women's model, as made on {1}.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\". Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnSameBuild.Fmt": {
+    "message": "{0}: \"{1}\" was made as from {2} instead of {3}: the same build, and more of it matches the new body.",
+    "description": "{0} is the piece, {1} the size made, {2} the body size used, {3} the body size it was read as. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnNoTwin.Fmt": {
+    "message": "{0}: {1} has only women's models for it, and the mod has no women's model beside this one to make it from, so no sizes were made of it.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnOtherShape.Fmt": {
+    "message": "{0}: {1} has only women's models for it, and this men's model is a different shape from the women's one beside it, so no sizes were made of it. Choose the men's body it was made on.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnNoModels.Fmt": {
+    "message": "{0}: {1} has no models for this part of this sex's body, so no sizes were made of it. Check the body chosen under \"Made on\".",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnForced.Fmt": {
+    "message": "{0}: \"{1}\" doesn't show which of {2}'s sizes it was made on, so {3} was used as a best guess.",
+    "description": "{0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnForcedStated.Fmt": {
+    "message": "{0}: \"{1}\" doesn't show which of {2}'s sizes it was made on, so {3} was used.",
+    "description": "The same as SizeSet.MadeOnForced.Fmt, when the size is the one the option's name gives or the one chosen: no guess. {0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size."
+  },
+  "SizeSet.MadeOnForcedOwn.Fmt": {
+    "message": "{0}: \"{2}\" wasn't made, because \"{1}\" was taken as that size. If \"{1}\" doesn't fit it, it was made on another size.",
+    "description": "{0} is the piece, {1} the author's size, {2} the size not made. Said under \"Check in game\"."
   },
   "SizeSet.LeftOut": {
     "message": "Left out:",
@@ -6120,7 +6152,7 @@
     "description": "The first choice of the size: Proteus reads it off the mod's option names."
   },
   "SizeSet.MadeOnSize.Tip": {
-    "message": "The size of that body this mod was made on. Used for every piece of it that has too little skin to read a body off and no size in its option names, such as a leather boot. Other pieces are read as before.",
+    "message": "The size of that body this mod was made on. Used for every piece that doesn't show its size itself and has none of that body's sizes in its option names, such as a leather boot. Every other piece goes by its own skin or its option names.",
     "description": "Tooltip of the size under \"Made on\"."
   },
   "SizeSet.MensGroup": {

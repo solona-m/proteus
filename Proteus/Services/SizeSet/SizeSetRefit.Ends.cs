@@ -22,7 +22,8 @@ internal static partial class SizeSetRefit
     /// What a glove's or shoe's sibling (see <see cref="SiblingPiece"/>) was made on, as the size set reads it: off its own
     /// skin, in the slot and race its own path names, over the body mods given — never the game's own body, which the size
     /// set reads no chest or legs off — and kept in <paramref name="readings"/> for the run, so the sibling's own sizes and
-    /// the glove's are cut from one reading. Null, noted, when it cannot be read: a sibling never fails the glove.
+    /// the glove's are cut from one reading — on the body chosen under "Made on" where those sizes are
+    /// (<see cref="BesideAs"/>). Null, noted, when it cannot be read: a sibling never fails the glove.
     /// </summary>
     /// <param name="request">The run: its mod, and its body mods — <see cref="Request.Bodies"/> only, whatever
     /// <see cref="Request.GameBody"/> offers.</param>
@@ -30,7 +31,8 @@ internal static partial class SizeSetRefit
     internal static AutoRefitDecisions.Pick? SiblingReading(Request request, SiblingPiece.Candidate c, string limb,
                                                            Func<string, string, string> preferred,
                                                            Dictionary<string, AutoRefitDecisions.Pick?> readings,
-                                                           Action<string> note)
+                                                           Action<string> note,
+                                                           Dictionary<string, SourceReading>? madeOnReadings = null)
     {
         string root = request.ModRoot;
         var bodies = request.Bodies.Select(b => (b.Dir, b.Catalog)).ToList();
@@ -40,10 +42,14 @@ internal static partial class SizeSetRefit
         if (readings.TryGetValue(key, out var known))
         {
             note($"its {(limb == "_top" ? "chest" : "legs")} piece {c.File} was read before in this run");
-            return known;
+            return BesideAs(request, c.File, slot, race, prefer, known, madeOnReadings,
+                            () => SiblingPiece.TryOpen(root, c.File, note) is { } again ? (again.Model, again.Bones) : null, note);
         }
         AutoRefitDecisions.Pick? pick = null;
+        (ModelParts, IReadOnlySet<string>)? model = null;
         if (SiblingPiece.TryOpen(root, c.File, note) is { } opened)
+        {
+            model = (opened.Model, opened.Bones);
             try
             {
                 pick = RefitCore.DetectSource(opened.Model, opened.Bones, slot, race, bodies, prefer, request.KnownBody, note);
@@ -52,7 +58,9 @@ internal static partial class SizeSetRefit
             {
                 note($"{c.File} could not be read: {ex.Message}");
             }
-        return readings[key] = pick;
+        }
+        readings[key] = pick;
+        return BesideAs(request, c.File, slot, race, prefer, pick, madeOnReadings, () => model, note);
     }
 
     /// <summary>One of the author's sizes of a shoe or glove, read: what its sizes may be cut from.</summary>
@@ -79,6 +87,7 @@ internal static partial class SizeSetRefit
     private static int RunEndsPiece(Request request, Piece piece, UVRemapService? uvRemap, IPluginLog log,
                                     Action<string> progress, RunLog runLog,
                                     Dictionary<string, AutoRefitDecisions.Pick?> readings,
+                                    Dictionary<string, SourceReading> madeOnReadings,
                                     Dictionary<string, string> leadSources, CancellationToken ct)
     {
         var notes = runLog.Notes;
@@ -121,7 +130,8 @@ internal static partial class SizeSetRefit
         var record = BodyRetargetWriter.ReadRecord(root);
         void Note(string note) => log.Information("[Proteus] size set: {0}: {1}", piece.Label, note);
         AutoRefitDecisions.Pick? ReadSibling(SiblingPiece.Candidate c)
-            => SiblingReading(request, c, limb, (slot, r) => Preferred(request, slot, r, mods[0].Dir), readings, Note);
+            => SiblingReading(request, c, limb, (slot, r) => Preferred(request, slot, r, mods[0].Dir), readings, Note,
+                              madeOnReadings);
         // The game's own body, last, as the automatic refit searches: a shoe or glove made on it shares nothing with any
         // body mod. Never "enabled" — no collection turns it on — so it wins no tie a body mod is in, as there.
         var game = request.GameBody?.Invoke(race) is { IsBody: true } g ? g : null;

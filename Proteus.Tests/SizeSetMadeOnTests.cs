@@ -65,7 +65,7 @@ public class SizeSetMadeOnTests
         Assert.Equal((string.Format(s.NotMadeOnFmt, "Body", "Bibo+"), Codes.NotMadeOn),
                      SizeSetRefit.UnreadableNote("Body", "Bibo+", "Bibo+", false,
                                                  [SizeSetRefit.MadeOnFit.Unclear, SizeSetRefit.MadeOnFit.TooFar], noneParsed: false));
-        Assert.Equal((string.Format(s.NotMadeOnFmt, "Body", "TBSE"), Codes.NotMadeOn),
+        Assert.Equal((string.Format(s.MadeOnNoModelsFmt, "Body", "TBSE"), Codes.NotMadeOn),
                      SizeSetRefit.UnreadableNote("Body", "The Body SE", "TBSE", false, [SizeSetRefit.MadeOnFit.NoSizes], noneParsed: false));
         Assert.Equal((string.Format(s.MadeOnMissingFmt, "Body", "gone"), Codes.NotMadeOn),
                      SizeSetRefit.UnreadableNote("Body", "gone", null, true, [], noneParsed: false));
@@ -182,7 +182,7 @@ public class SizeSetMadeOnTests
         Assert.True(SizeSetRefit.WarnsOtherBody("Bibo+", "_top", Auto(tre, Confidence.Likely)));
         Assert.True(SizeSetRefit.WarnsOtherBody("Bibo+", "_dwn", Auto(tre, Confidence.Guess)));
         Assert.False(SizeSetRefit.WarnsOtherBody(null, "_top", Auto(tre, Confidence.Guess)));
-        Assert.False(SizeSetRefit.WarnsOtherBody("Bibo+", "_top", Auto(tre, Confidence.Exact)));
+        Assert.True(SizeSetRefit.WarnsOtherBody("Bibo+", "_top", Auto(tre, Confidence.Exact)));
         Assert.False(SizeSetRefit.WarnsOtherBody("Bibo+", "_top", Auto("bibo+", Confidence.Guess)));
         Assert.False(SizeSetRefit.WarnsOtherBody("Bibo+", "_top",
                                                  new(new AutoRefitDecisions.Pick("Bibo+", NudeMedium, Confidence.Guess, false), true,
@@ -287,8 +287,8 @@ public class SizeSetMadeOnTests
 
     [Fact]
     [Trait("Plan", "AC-size-set-made-on-9")]
-    public void Made_on_tooltip_says_it_is_only_a_fallback() // [AC-size-set-made-on-9]
-        => Assert.Contains("only for sizes Proteus can't read itself", Strings.SizeSet.MadeOnTip);
+    public void Made_on_tooltip_says_the_choice_is_always_used() // [AC-size-set-made-on-9]
+        => Assert.Contains("always used, even with very little skin", Strings.SizeSet.MadeOnTip);
 
     [Fact]
     [Trait("Plan", "AC-shared-model-womens-sizes-4")]
@@ -389,7 +389,9 @@ public class SizeSetMadeOnTests
     [
         "SizeSet.NothingAdded.SeeLeftOut", "SizeSet.NothingAdded.SeeLog", "SizeSet.MadeOn", "SizeSet.MadeOn.Auto",
         "SizeSet.MadeOn.Tip", "SizeSet.UnreadableMadeOn.Fmt", "SizeSet.NotMadeOn.Fmt", "SizeSet.MadeOnMissing.Fmt",
-        "SizeSet.MadeOnUnclear.Fmt", "SizeSet.MadeOnOtherBody.Fmt",
+        "SizeSet.MadeOnUnclear.Fmt", "SizeSet.MadeOnOtherBody.Fmt", "SizeSet.MadeOnFromWomens.Fmt", "SizeSet.MadeOnSameBuild.Fmt",
+        "SizeSet.MadeOnNoTwin.Fmt", "SizeSet.MadeOnOtherShape.Fmt", "SizeSet.MadeOnNoModels.Fmt",
+        "SizeSet.MadeOnForced.Fmt", "SizeSet.MadeOnForcedStated.Fmt", "SizeSet.MadeOnForcedOwn.Fmt",
     ];
 
     [Fact]

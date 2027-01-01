@@ -155,11 +155,13 @@ internal static partial class SizeSetRefit
 
     /// <summary>
     /// An outfit legs file read as the size set reads a crossed legs piece (<see cref="RunAcrossPiece"/>): over every body
-    /// mod given, the first preferred, cached in the run's <paramref name="readings"/> by the same key — read once a run.
+    /// mod given, the first preferred, cached in the run's <paramref name="readings"/> by the same key — read once a run —
+    /// and on the body chosen under "Made on" where the legs' own sizes are cut from that (<see cref="BesideAs"/>).
     /// </summary>
     internal static AutoRefitDecisions.Pick? ReadOutfitLegs(Request request, string file,
                                                            Dictionary<string, AutoRefitDecisions.Pick?> readings,
-                                                           Action<string> note)
+                                                           Action<string> note,
+                                                           Dictionary<string, SourceReading>? madeOnReadings = null)
     {
         var mods = request.Bodies.Select(b => (b.Dir, b.Catalog)).ToList();
         if (mods.Count == 0) return null;
@@ -168,22 +170,30 @@ internal static partial class SizeSetRefit
         if (readings.TryGetValue(key, out var known))
         {
             note($"its outfit's legs {file} were read before in this run");
-            return known;
+            return BesideAs(request, file, "_dwn", "0201", preferred, known, madeOnReadings, Open, note);
         }
         AutoRefitDecisions.Pick? pick = null;
-        try
+        var model = Open();
+        if (model is { } opened)
+            pick = RefitCore.DetectSource(opened.Garment, opened.Bones, "_dwn", "0201", mods, preferred, request.KnownBody, note);
+        readings[key] = pick;
+        return BesideAs(request, file, "_dwn", "0201", preferred, pick, madeOnReadings, () => model, note);
+
+        (ModelParts Garment, IReadOnlySet<string> Bones)? Open()
         {
-            string path = BodySizeCatalog.ResolveCaseInsensitive(request.ModRoot, file);
-            if (File.Exists(path) && File.ReadAllBytes(path) is { } bytes && ModelPartReader.Read(bytes) is { } legs)
-                pick = RefitCore.DetectSource(legs, new HashSet<string>(SecondSkinWriter.Parse(bytes).BoneNames, StringComparer.Ordinal),
-                                              "_dwn", "0201", mods, preferred, request.KnownBody, note);
+            try
+            {
+                string path = BodySizeCatalog.ResolveCaseInsensitive(request.ModRoot, file);
+                if (File.Exists(path) && File.ReadAllBytes(path) is { } bytes && ModelPartReader.Read(bytes) is { } legs)
+                    return (legs, new HashSet<string>(SecondSkinWriter.Parse(bytes).BoneNames, StringComparer.Ordinal));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException
+                                           or InvalidOperationException or ArgumentException)
+            {
+                note($"its outfit's legs {file} could not be read: {e.Message}");
+            }
+            return null;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException
-                                       or InvalidOperationException or ArgumentException)
-        {
-            note($"its outfit's legs {file} could not be read: {e.Message}");
-        }
-        return readings[key] = pick;
     }
 
     /// <summary>What Check in game says of a men's shoe or glove for the body it was made from: that it was refit as made
@@ -219,7 +229,7 @@ internal static partial class SizeSetRefit
                                     IReadOnlyList<string> mensKeys, UVRemapService uvRemap, IPluginLog log,
                                     Action<string> progress, RunLog runLog, Dictionary<string, string> leadSources,
                                     IReadOnlyList<Piece> pieces, Dictionary<string, AutoRefitDecisions.Pick?> readings,
-                                    CancellationToken ct)
+                                    Dictionary<string, SourceReading> madeOnReadings, CancellationToken ct)
     {
         var notes = runLog.Notes;
         var warnings = runLog.Warnings;
@@ -247,7 +257,7 @@ internal static partial class SizeSetRefit
                 || KeepEnds.Read(slot, garment, bytes) is not { } reading)
                 return null;
             return sources[key] = MadeFrom(request, piece, option, bytes, garment, reading, women, game, Note,
-                                           pieces, readings, out unreadable);
+                                           pieces, readings, madeOnReadings, out unreadable);
         }
 
         var redirects = PenumbraModMeta.ReadAllRedirects(root);
@@ -381,6 +391,7 @@ internal static partial class SizeSetRefit
                                           KeepEnds.Reading reading, IReadOnlyList<BodyModIndex.Entry> women,
                                           BodySizeCatalog? game, Action<string> note,
                                           IReadOnlyList<Piece> pieces, Dictionary<string, AutoRefitDecisions.Pick?> readings,
+                                          Dictionary<string, SourceReading> madeOnReadings,
                                           out (string Reason, string Code)? refused)
     {
         refused = null;
@@ -443,7 +454,7 @@ internal static partial class SizeSetRefit
         {
             BodyModIndex.Entry? WomenOf(string dir)
                 => women.FirstOrDefault(b => string.Equals(b.Dir, dir, StringComparison.OrdinalIgnoreCase));
-            var legsPick = PickOutfitLegs(outfitLegs.Options, file => ReadOutfitLegs(request, file, readings, note),
+            var legsPick = PickOutfitLegs(outfitLegs.Options, file => ReadOutfitLegs(request, file, readings, note, madeOnReadings),
                                           p => WomenOf(p.Dir) is { } w && AcrossEligible(LayoutOf(w.Catalog, p.Option)));
             if (legsPick is { } lp)
             {

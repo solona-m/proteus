@@ -49,11 +49,11 @@ internal static class SizeSetLaunch
                                      string? madeOnSize = null)
     {
         var gameBodies = SizeSetRefit.GameBodies(keys, readGameFile, ends);
-        // A women's mod's men's versions are made for the men's skeleton the player's collection gives (IVCS when
-        // installed), and a shared shoe's women's ones for the women's, asked for here — IPC — once; the game's own when
-        // Penumbra gives nothing.
+        // A women's mod's men's versions, and a men's piece made from the women's model beside it, are made for the men's
+        // skeleton the player's collection gives (IVCS when installed), and a shared shoe's women's ones for the women's,
+        // asked for here — IPC — once; the game's own when Penumbra gives nothing.
         SizeSetRefit.AcrossInputs? across = null;
-        if (keys.Any(k => SizeSetKey.Parse(k) is { Kind: not SizeSetKeyKind.Own, IsKnown: true }))
+        if (SizeSetRefit.NeedsAcross(keys, madeOn))
         {
             var skeletons = new[] { OtherRaceWearer.BaseSkeletonPath(CrossSexRefit.Men),
                                     OtherRaceWearer.BaseSkeletonPath(CrossSexRefit.Women) };

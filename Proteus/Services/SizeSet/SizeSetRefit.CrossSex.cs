@@ -125,7 +125,8 @@ internal static partial class SizeSetRefit
     /// <summary>
     /// The women's pieces that get men's versions: Midlander women's chest and legs (<see cref="CrossSexRefit.Supported"/>)
     /// and shoes and gloves (<see cref="CrossSexRefit.EndsCross"/>), and only those the author made no men's model of —
-    /// that one is sized onto the men's bodies as it is. A men's model that is only the game's own is no piece at all
+    /// that one is sized onto the men's bodies as it is, or, when it is this very women's model under the men's name and
+    /// "Made on" is a women's body, from the women's model (<see cref="RunMadeOnCross"/>). A men's model that is only the game's own is no piece at all
     /// (<see cref="PiecesOf"/>), so it stops nothing — nor a copy of it TexTools packed beside the author's women's design,
     /// an older version of the game's model as often as not.
     /// </summary>
@@ -218,7 +219,8 @@ internal static partial class SizeSetRefit
     /// The men's paths whose author's model can't be used at all, so the women's piece there is crossed after all: the
     /// men's model came to nothing this run (<see cref="MensModelUsable"/>) — tried or not — and no file the author gives
     /// that path can be read as a model (<see cref="AuthorMensRedirectsUnparsable"/>). None with a "Made on"
-    /// body chosen: the author said where the mod was made, and the size set never falls back past that.
+    /// body chosen: the author said where the mod was made, and the size set never falls back past that. (A men's model
+    /// that does read, being the women's under the men's name, is <see cref="RunMadeOnCross"/>'s.)
     /// </summary>
     internal static IReadOnlySet<string> MensModelsUnparsable(IReadOnlyList<Piece> pieces, RunLog runLog, string modRoot,
                                                               string? madeOn,
@@ -610,9 +612,11 @@ internal static partial class SizeSetRefit
         /// gives the legs nothing, or that size may not be crossed.</summary>
         public Ready? InOption(string option)
             => piece.Group != null && ResolveOptionFile(redirects, piece.GamePath, piece.Group, option) is { } file
-               && sources.ByFile(option, file) is { } c
-                ? Prepare(c)
+                ? InFile(option, file)
                 : null;
+
+        /// <summary>The size in <paramref name="file"/>, ready to cross; null when it may not be.</summary>
+        public Ready? InFile(string? option, string file) => sources.ByFile(option, file) is { } c ? Prepare(c) : null;
 
         /// <summary>
         /// The nearest of the sizes that may be crossed to the men's body at <paramref name="targetPath"/>, rigged alike
@@ -787,7 +791,7 @@ internal static partial class SizeSetRefit
             {
                 made += IsEnd(piece.Slot)
                     ? RunAcrossEnd(request, inputs, piece, groupName, mensKeys, uvRemap, log, progress, runLog,
-                                   leadSources, pieces, readings, ct)
+                                   leadSources, pieces, readings, madeOnReadings, ct)
                     : RunAcrossPiece(request, inputs, piece, groupName, mensKeys, uvRemap, log, progress, runLog,
                                      readings, madeOnReadings, leadSources, ct);
             }
@@ -835,6 +839,7 @@ internal static partial class SizeSetRefit
             var (unread, code) = UnreadableNote(piece.Label, request.MadeOn, sources.MadeOnName, sources.MadeOnMissing,
                                                 sources.Fits,
                                                 noneParsed: request.MadeOn == null && PieceFilesUnparsable(root, piece));
+            Note(unread);
             runLog.Note(unread, piece, SizeStatus.Skipped, code, groupName, men: true, gamePath: save);
             return 0;
         }
@@ -951,11 +956,16 @@ internal static partial class SizeSetRefit
             if (c.OtherBody)
                 warnings.Add(string.Format(Strings.SizeSet.MadeOnOtherBodyFmt, piece.Label, c.Name, c.Entry.Name,
                                            sources.MadeOnName ?? request.MadeOn));
+            WarnForced(runLog, piece.Label, c);
             if (c.Trusted != null)
                 AddWarningOnce(runLog, TrustedWarning(piece.Label, sources.MadeOnName ?? request.MadeOn!, c.Trusted));
             // The first piece of an outfit to make an option leads it; legs following the chest never do.
             if (!piece.FollowsChest && c.Option != null) leadSources.TryAdd(leadKey, c.Option);
-            if (OtherVariants(piece, c.File, c.Pick, preferred, readings, madeOnReadings, request.MadeOn) is { Count: > 0 })
+            // With "Made on", by what each counts as for this piece, which the run's shared readings don't say.
+            if ((request.MadeOn == null
+                    ? OtherVariants(piece, c.File, c.Pick, preferred, readings)
+                    : OtherVariants(piece, c.File, c.Pick, preferred, sources.AsRead, sources.AsReadOnMadeOn, request.MadeOn))
+                is { Count: > 0 })
                 warnings.Add(string.Format(Strings.SizeSet.OneVariantFmt, piece.Label, c.Name));
         }
         group.RestoreDefault();
@@ -1008,8 +1018,8 @@ internal static partial class SizeSetRefit
     /// one size (Sheer Elegance's "SFW" and "NSFW"), where a men's body has one size: men get the one it was cut from.
     /// </summary>
     /// <param name="readings">What each of the author's files was read as this run (see <see cref="ReadingKey"/>).</param>
-    /// <param name="madeOnReadings">What the ones those could not place were read as on the <paramref name="madeOn"/>
-    /// body.</param>
+    /// <param name="madeOnReadings">What the others (null in <paramref name="readings"/>) were read as on the
+    /// <paramref name="madeOn"/> body.</param>
     internal static List<string> OtherVariants(Piece piece, string chosenFile, AutoRefitDecisions.Pick chosen,
                                                string preferred, IReadOnlyDictionary<string, AutoRefitDecisions.Pick?> readings,
                                                IReadOnlyDictionary<string, SourceReading>? madeOnReadings = null,

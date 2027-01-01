@@ -5984,7 +5984,7 @@
     "description": ""
   },
   "SizeSet.MadeOn.Tip": {
-    "message": "Мод тела, под который сделан этот мод. Используется только для размеров, которые Proteus не может определить сам, например для мода, сделанного под старую версию тела (скажем, Bibo+ до Dawntrail), или для сапог без кожи тела. Оставьте «Определить автоматически», если Proteus не сообщил, что не смог определить тело.",
+    "message": "Мод тела, под который сделан этот мод. Для торса и ног ваш выбор используется всегда, даже если кожи очень мало; только размер, чья кожа явно от другого тела, остаётся на нём, и «Проверьте в игре» об этом говорит. По нему определяются и размеры сапог без кожи тела. Оставьте «Определить автоматически», если не знаете.",
     "description": ""
   },
   "SizeSet.UnreadableMadeOn.Fmt": {
@@ -6022,6 +6022,38 @@
   "SizeSet.MadeOnGiven.Fmt": {
     "message": "{0}: у него слишком мало кожи, чтобы определить размеры, и ни одно имя его вариантов не называет размер, поэтому он принят как сделанный на выбранный размер {2} тела {1}.",
     "description": ""
+  },
+  "SizeSet.MadeOnFromWomens.Fmt": {
+    "message": "{0}: это женская модель под мужским именем, поэтому мужские размеры созданы из женской модели как сделанной под {1}.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\". Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnSameBuild.Fmt": {
+    "message": "{0}: «{1}» создано как из {2}, а не из {3}: то же телосложение, и оно больше совпадает с новым телом.",
+    "description": "{0} is the piece, {1} the size made, {2} the body size used, {3} the body size it was read as. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnNoTwin.Fmt": {
+    "message": "{0}: у {1} для неё есть только женские модели, а в моде рядом нет женской модели, из которой её можно сделать, поэтому размеры из неё не созданы.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnOtherShape.Fmt": {
+    "message": "{0}: у {1} для неё есть только женские модели, а эта мужская модель отличается по форме от женской рядом, поэтому размеры из неё не созданы. Выберите мужское тело, под которое она сделана.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnNoModels.Fmt": {
+    "message": "{0}: у {1} нет моделей этой части тела для этого пола, поэтому размеры из неё не созданы. Проверьте тело, выбранное в «Сделано под».",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnForced.Fmt": {
+    "message": "{0}: по «{1}» не видно, под какой размер {2} это сделано, поэтому как наиболее вероятный взят {3}.",
+    "description": "{0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnForcedStated.Fmt": {
+    "message": "{0}: по «{1}» не видно, под какой размер {2} это сделано, поэтому взят {3}.",
+    "description": "The same as SizeSet.MadeOnForced.Fmt, when the size is the one the option's name gives or the one chosen: no guess. {0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size."
+  },
+  "SizeSet.MadeOnForcedOwn.Fmt": {
+    "message": "{0}: «{2}» не создан, потому что «{1}» принят за этот размер. Если «{1}» на него не садится, он сделан под другой размер.",
+    "description": "{0} is the piece, {1} the author's size, {2} the size not made. Said under \"Check in game\"."
   },
   "SizeSet.LeftOut": {
     "message": "Пропущено:",
@@ -6113,7 +6145,7 @@
     "message": "По названиям вариантов"
   },
   "SizeSet.MadeOnSize.Tip": {
-    "message": "Размер этого тела, под который сделан мод. Используется для всех вещей, на которых слишком мало кожи, чтобы определить тело, и в названиях вариантов которых нет размера, например для кожаных сапог. Остальные определяются как раньше."
+    "message": "Размер этого тела, под который сделан мод. Используется для всех вещей, по которым самим не видно размера и в названиях вариантов которых нет размеров этого тела, например для кожаных сапог. Остальные определяются по собственной коже или названиям вариантов."
   },
   "SizeSet.MensGroup": {
     "message": "Мужское тело",

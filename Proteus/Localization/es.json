@@ -5984,7 +5984,7 @@
     "description": ""
   },
   "SizeSet.MadeOn.Tip": {
-    "message": "El mod de cuerpo para el que se hizo este mod. Solo se usa para las tallas que Proteus no puede identificar por sí mismo, como un mod hecho para una versión antigua de un cuerpo (por ejemplo, Bibo+ antes de Dawntrail) o una bota sin piel. Déjalo en «Detectarlo» salvo que Proteus diga que no pudo saberlo.",
+    "message": "El mod de cuerpo para el que se hizo este mod. Para el torso y las piernas, lo que elijas se usa siempre, aunque haya muy poca piel; solo una talla cuya piel es claramente la de otro cuerpo se queda en ese, y «Revisar en el juego» lo dice. También se usa para las tallas de una bota sin piel. Déjalo en «Detectarlo» si no lo sabes.",
     "description": ""
   },
   "SizeSet.UnreadableMadeOn.Fmt": {
@@ -6022,6 +6022,38 @@
   "SizeSet.MadeOnGiven.Fmt": {
     "message": "{0}: no tiene piel suficiente para distinguir sus tallas y ningún nombre de sus opciones indica una talla, así que se tomó como hecho sobre la talla {2} de {1}, la elegida.",
     "description": ""
+  },
+  "SizeSet.MadeOnFromWomens.Fmt": {
+    "message": "{0}: es el modelo de mujer con el nombre del de hombre, así que sus tallas de hombre se hicieron a partir del modelo de mujer, como hecho para {1}.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\". Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnSameBuild.Fmt": {
+    "message": "{0}: «{1}» se hizo como a partir de {2} en lugar de {3}: la misma complexión, y coincide más con el cuerpo nuevo.",
+    "description": "{0} is the piece, {1} the size made, {2} the body size used, {3} the body size it was read as. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnNoTwin.Fmt": {
+    "message": "{0}: {1} solo tiene modelos de mujer para ella, y el mod no trae junto a esta un modelo de mujer del que hacerla, así que no se hicieron tallas de ella.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnOtherShape.Fmt": {
+    "message": "{0}: {1} solo tiene modelos de mujer para ella, y este modelo de hombre tiene otra forma que el de mujer que lo acompaña, así que no se hicieron tallas de ella. Elige el cuerpo de hombre para el que se hizo.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnNoModels.Fmt": {
+    "message": "{0}: {1} no tiene modelos para esta parte del cuerpo de este sexo, así que no se hicieron tallas de ella. Revisa el cuerpo elegido en «Hecho para».",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnForced.Fmt": {
+    "message": "{0}: «{1}» no muestra para cuál de las tallas de {2} se hizo, así que se usó {3} como mejor suposición.",
+    "description": "{0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnForcedStated.Fmt": {
+    "message": "{0}: «{1}» no muestra para cuál de las tallas de {2} se hizo, así que se usó {3}.",
+    "description": "The same as SizeSet.MadeOnForced.Fmt, when the size is the one the option's name gives or the one chosen: no guess. {0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size."
+  },
+  "SizeSet.MadeOnForcedOwn.Fmt": {
+    "message": "{0}: no se hizo «{2}», porque «{1}» se tomó como esa talla. Si «{1}» no le queda bien, se hizo para otra talla.",
+    "description": "{0} is the piece, {1} the author's size, {2} the size not made. Said under \"Check in game\"."
   },
   "SizeSet.LeftOut": {
     "message": "Omitidas:",
@@ -6113,7 +6145,7 @@
     "message": "Según los nombres de las opciones"
   },
   "SizeSet.MadeOnSize.Tip": {
-    "message": "La talla de ese cuerpo para la que se hizo este mod. Se usa para todas sus piezas con muy poca piel para reconocer un cuerpo y sin talla en los nombres de sus opciones, como una bota de cuero. Las demás se identifican como antes."
+    "message": "La talla de ese cuerpo para la que se hizo este mod. Se usa para todas las piezas que no muestran su talla por sí mismas y no tienen ninguna talla de ese cuerpo en los nombres de sus opciones, como una bota de cuero. Las demás se guían por su propia piel o por los nombres de sus opciones."
   },
   "SizeSet.MensGroup": {
     "message": "Cuerpo de hombre",

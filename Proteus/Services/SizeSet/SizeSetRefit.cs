@@ -47,8 +47,8 @@ internal static partial class SizeSetRefit
     /// <see cref="Configuration.SizeSetPiercings"/>. Off by default; nails come in either way.</param>
     /// <param name="Across">What a women's piece's men's versions read from the player's collection (see
     /// <c>SizeSetRefit.CrossSex.cs</c>), asked for on the framework thread; null makes none, whatever is ticked.</param>
-    /// <param name="MadeOn">The body mod's folder the author says the chest and legs were made on, for the sizes the
-    /// automatic reading cannot place (see <c>SizeSetRefit.Source.cs</c>); null reads every size automatically. A shoe
+    /// <param name="MadeOn">The body mod's folder the author says the chest and legs were made on: always used, but for
+    /// a size whose skin is plainly another body's (<see cref="UseOf"/>); null reads every size automatically. A shoe
     /// with no skin at all has its own sizes read on it, by where its shaft sits on that body's legs, else by their option
     /// names (see <c>SizeSetRefit.MadeOnEnds.cs</c>); a glove's, and any shoe with skin, never read it — but a glove nothing
     /// else places whose cloth covers its chest, a jacket on the gloves slot, is placed on its chest sizes by name or
@@ -62,9 +62,10 @@ internal static partial class SizeSetRefit
     /// <see cref="Configuration.SizeSetPubes"/>. Off by default.</param>
     /// <param name="MadeOnSize">The size of <paramref name="MadeOn"/> a chest or legs piece — or a skinless shoe, on its
     /// legs (<see cref="EndByName"/>), or a glove-slot or lone wrists-slot jacket, on its chest
-    /// (<see cref="PlaceJacketOnMadeOn"/>, <see cref="WristsMadeOnBody"/>), never a plain glove — was made on, for a piece with too little skin to read and no option name giving a size
-    /// (<see cref="TrustOnOrGiven"/>): the size chosen beside "Made on" in the Studio, or the CLI's --made-on-size. It
-    /// holds for every such piece of the mod. Null for none.</param>
+    /// (<see cref="PlaceJacketOnMadeOn"/>, <see cref="WristsMadeOnBody"/>), never a plain glove — was made on, for a piece
+    /// that doesn't show its size and whose option names give none of that body's (<see cref="TrustOnOrGiven"/>, and
+    /// <see cref="ForcedOn"/> where there is skin but it places none of the piece's sizes): the size chosen beside
+    /// "Made on" in the Studio, or the CLI's --made-on-size. It holds for every such piece of the mod. Null for none.</param>
     /// <param name="Accessories">Size garments modded onto the wrists slot as the chest or legs they cover
     /// (SizeSetRefit.Accessories.cs) — one covering the chest with no chest piece in the mod placed on
     /// <paramref name="MadeOn"/>'s chest as a glove-slot jacket is. The CLI's only, on unless --no-accessories; false in
@@ -632,7 +633,7 @@ internal static partial class SizeSetRefit
         // What each author's file was read as this run, so a glove sized by the top beside it in its option reads that
         // top once — the reading the top's own sizes were cut from.
         var readings = new Dictionary<string, AutoRefitDecisions.Pick?>(StringComparer.Ordinal);
-        // And what the ones it could not place were read as on the "Made on" body.
+        // And what they were read as on the "Made on" body.
         var madeOnReadings = new Dictionary<string, SourceReading>(StringComparer.Ordinal);
         // Which of the author's sizes each option of a group was cut from, by the piece that made it first — the chest,
         // pieces running chests first — so the legs, shoes and gloves joining it are cut from that same size.
@@ -652,8 +653,9 @@ internal static partial class SizeSetRefit
                 try
                 {
                     made += IsAccessory(piece.Slot) ? RunAccessoryPiece(request, piece, pieces, uvRemap, log, progress, runLog,
-                                                                        readings, bodyFiles, ct)
-                          : IsEnd(piece.Slot) ? RunEndsPiece(request, piece, uvRemap, log, progress, runLog, readings, leadSources, ct)
+                                                                        readings, madeOnReadings, bodyFiles, ct)
+                          : IsEnd(piece.Slot) ? RunEndsPiece(request, piece, uvRemap, log, progress, runLog, readings, madeOnReadings,
+                                                                leadSources, ct)
                                               : RunPiece(request, piece, uvRemap, log, progress, runLog, readings, madeOnReadings,
                                                          leadSources, pieces, ct, seamGates, legsPin);
                 }
@@ -676,7 +678,7 @@ internal static partial class SizeSetRefit
         }
         // The women's sizes of the shoes and gloves they borrow from the men's model, apart from the mod's own pieces: never
         // among them, or they would be offered men's versions of themselves.
-        made += RunSharedEnds(request, all, uvRemap, log, progress, runLog, readings, ct);
+        made += RunSharedEnds(request, all, uvRemap, log, progress, runLog, readings, madeOnReadings, ct);
         // The women's chest and legs pieces' men's versions, after every piece's own sizes.
         made += RunAcross(request, pieces, all, uvRemap, log, progress, runLog, ct);
         return made;
@@ -785,9 +787,14 @@ internal static partial class SizeSetRefit
         var sources = new Sources(request, piece, preferred, mods, readings, madeOnReadings, Note, ct);
         if (sources.Primary is not { } primary)
         {
+            // The women's model under the men's name, made on a women's body: its sizes come from the women's model.
+            if (request.MadeOn != null && sources.MadeOnEntry is { } madeOn && CrossesByMadeOn(piece, madeOn.Catalog))
+                return RunMadeOnCross(request, piece, madeOn, uvRemap, log, progress, runLog, readings, madeOnReadings,
+                                      leadSources, ct);
             var (unread, code) = UnreadableNote(piece.Label, request.MadeOn, sources.MadeOnName, sources.MadeOnMissing,
                                                 sources.Fits,
                                                 noneParsed: request.MadeOn == null && PieceFilesUnparsable(root, piece));
+            Note(unread);
             runLog.Note(unread, piece, SizeStatus.Skipped, code, piece.Group ?? piece.GroupName);
             return 0;
         }
@@ -970,6 +977,7 @@ internal static partial class SizeSetRefit
                     if (why == MadeOnIt)
                     {
                         // The author's own model there already fits this size, and the chest's option carries it.
+                        WarnForcedOwn(runLog, piece.Label, option, c!);
                         log.Information("[Proteus] size set: {0}: {1} is the size it was made on", piece.Label, option);
                         Out(SizeStatus.Skipped, Codes.MadeOnIt, "the size it was made on");
                         continue;
@@ -986,6 +994,7 @@ internal static partial class SizeSetRefit
                 {
                     if (sources.Choices.All(c => WhyNot(c) == MadeOnIt))
                     {
+                        foreach (var c in sources.Choices) WarnForcedOwn(runLog, piece.Label, option, c);
                         log.Information("[Proteus] size set: {0}: {1} is the size it was made on", piece.Label, option);
                         Out(SizeStatus.Skipped, Codes.MadeOnIt, "the size it was made on");
                         continue;
@@ -1148,6 +1157,7 @@ internal static partial class SizeSetRefit
                 }
                 Out(SizeStatus.Made, null, null, fromLabel, Measures.Of(plan, folded), sourceOption);
                 WarnOtherBody(chosen);
+                WarnForced(runLog, piece.Label, chosen);
                 if (chosen.Trusted != null)
                     AddWarningOnce(runLog, TrustedWarning(piece.Label, sources.MadeOnName ?? request.MadeOn!,
                                                           chosen.Trusted));

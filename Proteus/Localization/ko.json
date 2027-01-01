@@ -5984,7 +5984,7 @@
     "description": ""
   },
   "SizeSet.MadeOn.Tip": {
-    "message": "이 모드를 만든 바디 모드입니다. Proteus가 스스로 알아볼 수 없는 사이즈에만 쓰입니다. 예를 들어 오래된 릴리스의 바디(Dawntrail 이전의 Bibo+ 등)로 만든 모드나 피부가 없는 부츠가 그렇습니다. Proteus가 알 수 없었다고 하지 않는 한 \"자동으로 찾기\"로 두세요.",
+    "message": "이 모드를 만든 바디 모드입니다. 상의와 하의에는 피부가 거의 없어도 고른 바디를 항상 사용합니다. 피부가 분명히 다른 바디의 것인 사이즈만 그 바디용으로 두며, \"게임에서 확인\"에 그렇게 표시합니다. 피부가 없는 부츠의 사이즈에도 쓰입니다. 모르면 \"자동으로 찾기\"로 두세요.",
     "description": ""
   },
   "SizeSet.UnreadableMadeOn.Fmt": {
@@ -6022,6 +6022,38 @@
   "SizeSet.MadeOnGiven.Fmt": {
     "message": "{0}: 사이즈를 구별할 만큼 피부가 없고 옵션 이름도 사이즈를 나타내지 않아, 선택한 {1}의 {2} 사이즈로 만들어진 것으로 처리했습니다.",
     "description": ""
+  },
+  "SizeSet.MadeOnFromWomens.Fmt": {
+    "message": "{0}: 남성용 이름으로 된 여성용 모델이어서, 남성용 사이즈를 {1}용 여성 모델에서 만들었습니다.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\". Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnSameBuild.Fmt": {
+    "message": "{0}: \"{1}\"은(는) {3} 대신 {2}을(를) 기준으로 만들었습니다. 같은 체격이며 새 바디와 더 많이 일치합니다.",
+    "description": "{0} is the piece, {1} the size made, {2} the body size used, {3} the body size it was read as. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnNoTwin.Fmt": {
+    "message": "{0}: {1}에는 이 부위의 여성용 모델만 있고, 모드에도 바탕으로 쓸 여성용 모델이 함께 없어 사이즈를 만들지 않았습니다.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnOtherShape.Fmt": {
+    "message": "{0}: {1}에는 이 부위의 여성용 모델만 있고, 이 남성용 모델은 함께 있는 여성용 모델과 모양이 달라 사이즈를 만들지 않았습니다. 원본이 된 남성 바디를 고르세요.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnNoModels.Fmt": {
+    "message": "{0}: {1}에는 이 성별의 이 부위 모델이 없어 사이즈를 만들지 않았습니다. \"원본 바디\"에서 고른 바디를 확인하세요.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnForced.Fmt": {
+    "message": "{0}: \"{1}\"은(는) {2}의 어느 사이즈로 만들었는지 알 수 없어, 가장 가까워 보이는 {3}(으)로 간주했습니다.",
+    "description": "{0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnForcedStated.Fmt": {
+    "message": "{0}: \"{1}\"은(는) {2}의 어느 사이즈로 만들었는지 알 수 없어 {3}(으)로 간주했습니다.",
+    "description": "The same as SizeSet.MadeOnForced.Fmt, when the size is the one the option's name gives or the one chosen: no guess. {0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size."
+  },
+  "SizeSet.MadeOnForcedOwn.Fmt": {
+    "message": "{0}: \"{1}\"을(를) 그 사이즈로 간주했기 때문에 \"{2}\"은(는) 만들지 않았습니다. \"{1}\"이(가) 맞지 않으면 다른 사이즈로 만든 것입니다.",
+    "description": "{0} is the piece, {1} the author's size, {2} the size not made. Said under \"Check in game\"."
   },
   "SizeSet.LeftOut": {
     "message": "만들지 않은 것:",
@@ -6113,7 +6145,7 @@
     "message": "옵션 이름에서 찾기"
   },
   "SizeSet.MadeOnSize.Tip": {
-    "message": "이 모드가 만들어진 그 바디의 사이즈입니다. 가죽 부츠처럼 바디를 알아볼 피부가 부족하고 옵션 이름에도 사이즈가 없는 모든 파츠에 쓰입니다. 다른 파츠는 이전처럼 알아봅니다."
+    "message": "이 모드가 만들어진 그 바디의 사이즈입니다. 가죽 부츠처럼 파츠 자체로는 사이즈를 알 수 없고 옵션 이름에도 그 바디의 사이즈가 없는 모든 파츠에 쓰입니다. 다른 파츠는 자체 피부나 옵션 이름으로 알아봅니다."
   },
   "SizeSet.MensGroup": {
     "message": "남성 체형",

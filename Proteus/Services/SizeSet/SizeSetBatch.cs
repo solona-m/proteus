@@ -30,12 +30,12 @@ internal static class SizeSetBatch
     /// <param name="MensSkeleton">A men's base skeleton file the men's versions are made for; null for the game's own.</param>
     /// <param name="ModDirs">The folders under <paramref name="ModsRoot"/> to look for bodies in; null for all of them.
     /// For tests.</param>
-    /// <param name="MadeOn">The body mod's folder under <paramref name="ModsRoot"/> the chest and legs were made on, for the
-    /// sizes the automatic reading cannot place (<see cref="SizeSetRefit.Request.MadeOn"/>); null for none.</param>
-    /// <param name="MadeOnSize">The size of <paramref name="MadeOn"/> a skinless chest, legs or shoe piece, or a glove-slot
-    /// jacket, with no size in its
-    /// option names was made on (<see cref="SizeSetRefit.Request.MadeOnSize"/>), checked by <see cref="MadeOnSize"/>; null
-    /// for none. Unused without <paramref name="MadeOn"/>.</param>
+    /// <param name="MadeOn">The body mod's folder under <paramref name="ModsRoot"/> the chest and legs were made on,
+    /// always used (<see cref="SizeSetRefit.Request.MadeOn"/>); null for none.</param>
+    /// <param name="MadeOnSize">The size of <paramref name="MadeOn"/> a chest or legs piece, a skinless shoe or a
+    /// glove-slot jacket that shows none itself, and has none in its option names, was made on
+    /// (<see cref="SizeSetRefit.Request.MadeOnSize"/>), checked by <see cref="MadeOnSize"/>; null for none. Unused
+    /// without <paramref name="MadeOn"/>.</param>
     /// <param name="Remake">Make again the sizes the mod already has (<see cref="SizeSetRefit.Request.Remake"/>), as the
     /// Studio's "Remake" does; false skips them, and a mod with every size reports it.</param>
     /// <param name="Accessories">Size wrists garments too (<see cref="SizeSetRefit.Request.Accessories"/>).</param>
@@ -337,7 +337,7 @@ internal static class SizeSetBatch
     {
         var gameBodies = SizeSetRefit.GameBodies(keys, inputs.ReadGameFile, inputs.Ends);
         string mensBase = OtherRaceWearer.BaseSkeletonPath(CrossSexRefit.Men);
-        var across = SizeSetRefit.MensKeys(keys).Count > 0
+        var across = SizeSetRefit.NeedsAcross(keys, inputs.MadeOn)
             ? new SizeSetRefit.AcrossInputs(path => inputs.MensSkeleton != null
                                                     && string.Equals(path, mensBase, StringComparison.OrdinalIgnoreCase)
                                                     ? inputs.MensSkeleton : null)

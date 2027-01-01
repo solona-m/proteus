@@ -5984,7 +5984,7 @@
     "description": ""
   },
   "SizeSet.MadeOn.Tip": {
-    "message": "このModが作られたボディMod。Proteusが自分で判別できないサイズにだけ使います。たとえば、古いリリースのボディ（Dawntrail以前のBibo+など）で作られたModや、肌のないブーツです。Proteusが判別できなかったと表示しない限り、「自動で判別」のままにしてください。",
+    "message": "このModが作られたボディMod。胴と脚には、肌がほとんどなくても、選んだボディを必ず使います。肌が明らかに別のボディのものであるサイズだけはそのボディ用のまま扱い、「ゲーム内で確認」にそう表示します。肌のないブーツのサイズにも使います。わからない場合は「自動で判別」のままにしてください。",
     "description": ""
   },
   "SizeSet.UnreadableMadeOn.Fmt": {
@@ -6022,6 +6022,38 @@
   "SizeSet.MadeOnGiven.Fmt": {
     "message": "{0}：サイズを見分けるだけの肌がなく、オプション名もサイズを示していないため、選択された {1} の {2} サイズで作られたものとして扱われました。",
     "description": ""
+  },
+  "SizeSet.MadeOnFromWomens.Fmt": {
+    "message": "{0}：男性用の名前になっていますが中身は女性用モデルのため、男性用サイズは{1}用の女性用モデルから作りました。",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\". Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnSameBuild.Fmt": {
+    "message": "{0}：「{1}」は{3}ではなく{2}を元に作りました。同じ体格で、新しいボディと一致する部分がより多いためです。",
+    "description": "{0} is the piece, {1} the size made, {2} the body size used, {3} the body size it was read as. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnNoTwin.Fmt": {
+    "message": "{0}：{1}にはこの部位の女性用モデルしかなく、MODにも元にできる女性用モデルが一緒に入っていないため、サイズを作りませんでした。",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnOtherShape.Fmt": {
+    "message": "{0}：{1}にはこの部位の女性用モデルしかなく、この男性用モデルは一緒に入っている女性用モデルと形が違うため、サイズを作りませんでした。元になった男性のボディを選んでください。",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnNoModels.Fmt": {
+    "message": "{0}：{1}にはこの性別のこの部位のモデルがないため、サイズを作りませんでした。「元のボディ」で選んだボディを確認してください。",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnForced.Fmt": {
+    "message": "{0}：「{1}」は{2}のどのサイズ用か判別できないため、最も近いと思われる{3}として扱いました。",
+    "description": "{0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnForcedStated.Fmt": {
+    "message": "{0}：「{1}」は{2}のどのサイズ用か判別できないため、{3}として扱いました。",
+    "description": "The same as SizeSet.MadeOnForced.Fmt, when the size is the one the option's name gives or the one chosen: no guess. {0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size."
+  },
+  "SizeSet.MadeOnForcedOwn.Fmt": {
+    "message": "{0}：「{1}」をそのサイズとして扱ったため、「{2}」は作りませんでした。「{1}」が合わない場合は、別のサイズ用に作られています。",
+    "description": "{0} is the piece, {1} the author's size, {2} the size not made. Said under \"Check in game\"."
   },
   "SizeSet.LeftOut": {
     "message": "作成しなかったもの：",
@@ -6113,7 +6145,7 @@
     "message": "オプション名から判別"
   },
   "SizeSet.MadeOnSize.Tip": {
-    "message": "このModが作られた、そのボディのサイズ。革のブーツのように、ボディを見分けるだけの肌がなく、オプション名にもサイズがないパーツすべてに使われます。ほかのパーツはこれまでどおり判別されます。"
+    "message": "このModが作られた、そのボディのサイズ。革のブーツのように、パーツ自体からサイズがわからず、オプション名にもそのボディのサイズがないパーツすべてに使われます。ほかのパーツは、自身の肌かオプション名で判別されます。"
   },
   "SizeSet.MensGroup": {
     "message": "男性の体",

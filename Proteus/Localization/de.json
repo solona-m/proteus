@@ -5984,7 +5984,7 @@
     "description": ""
   },
   "SizeSet.MadeOn.Tip": {
-    "message": "Der Körper-Mod, für den dieser Mod gemacht wurde. Wird nur für Größen verwendet, die Proteus nicht selbst erkennen kann, etwa bei einem Mod für eine ältere Version eines Körpers (zum Beispiel Bibo+ vor Dawntrail) oder einem Stiefel ohne Haut. Lass es auf „Selbst erkennen“, außer Proteus meldet, dass es den Körper nicht erkennen konnte.",
+    "message": "Der Körper-Mod, für den dieser Mod gemacht wurde. Für Brust und Beine gilt: Deine Wahl wird immer verwendet, auch wenn kaum Haut vorhanden ist; nur eine Größe, deren Haut eindeutig zu einem anderen Körper gehört, bleibt bei diesem, und „Im Spiel prüfen“ sagt das. Auch die Größen eines Stiefels ohne Haut werden danach bestimmt. Lass es auf „Selbst erkennen“, wenn du es nicht weißt.",
     "description": ""
   },
   "SizeSet.UnreadableMadeOn.Fmt": {
@@ -6022,6 +6022,38 @@
   "SizeSet.MadeOnGiven.Fmt": {
     "message": "{0}: Es hat zu wenig Haut, um seine Größen zu erkennen, und keiner seiner Optionsnamen nennt eine Größe; daher wurde es als auf der gewählten Größe {2} von {1} gemacht behandelt.",
     "description": ""
+  },
+  "SizeSet.MadeOnFromWomens.Fmt": {
+    "message": "{0}: Es ist das Frauenmodell unter dem Männernamen, daher wurden seine Männergrößen aus dem Frauenmodell erstellt, als für {1} gemacht.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\". Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnSameBuild.Fmt": {
+    "message": "{0}: „{1}“ wurde wie aus {2} statt {3} erstellt: gleicher Körperbau, und mehr davon passt zum neuen Körper.",
+    "description": "{0} is the piece, {1} the size made, {2} the body size used, {3} the body size it was read as. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnNoTwin.Fmt": {
+    "message": "{0}: {1} hat dafür nur Frauenmodelle, und die Mod enthält daneben kein Frauenmodell, aus dem es erstellt werden könnte, daher wurden keine Größen davon erstellt.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnOtherShape.Fmt": {
+    "message": "{0}: {1} hat dafür nur Frauenmodelle, und dieses Männermodell hat eine andere Form als das Frauenmodell daneben, daher wurden keine Größen davon erstellt. Wähle den Männerkörper, für den es gemacht wurde.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnNoModels.Fmt": {
+    "message": "{0}: {1} hat keine Modelle für diesen Teil des Körpers dieses Geschlechts, daher wurden keine Größen davon erstellt. Prüfe den unter „Gemacht für“ gewählten Körper.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnForced.Fmt": {
+    "message": "{0}: „{1}“ lässt nicht erkennen, für welche Größe von {2} es gemacht wurde, daher wurde {3} als beste Schätzung verwendet.",
+    "description": "{0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnForcedStated.Fmt": {
+    "message": "{0}: „{1}“ lässt nicht erkennen, für welche Größe von {2} es gemacht wurde, daher wurde {3} verwendet.",
+    "description": "The same as SizeSet.MadeOnForced.Fmt, when the size is the one the option's name gives or the one chosen: no guess. {0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size."
+  },
+  "SizeSet.MadeOnForcedOwn.Fmt": {
+    "message": "{0}: „{2}“ wurde nicht erstellt, weil „{1}“ als diese Größe behandelt wurde. Wenn „{1}“ nicht darauf passt, wurde es für eine andere Größe gemacht.",
+    "description": "{0} is the piece, {1} the author's size, {2} the size not made. Said under \"Check in game\"."
   },
   "SizeSet.LeftOut": {
     "message": "Ausgelassen:",
@@ -6113,7 +6145,7 @@
     "message": "Aus den Optionsnamen"
   },
   "SizeSet.MadeOnSize.Tip": {
-    "message": "Die Größe dieses Körpers, für die der Mod gemacht wurde. Gilt für jedes Teil, das zu wenig Haut hat, um einen Körper daran zu erkennen, und keine Größe in seinen Optionsnamen nennt, etwa einen Lederstiefel. Andere Teile werden wie bisher erkannt."
+    "message": "Die Größe dieses Körpers, für die der Mod gemacht wurde. Gilt für jedes Teil, das seine Größe nicht selbst erkennen lässt und in seinen Optionsnamen keine Größe dieses Körpers nennt, etwa einen Lederstiefel. Alle anderen Teile richten sich nach ihrer eigenen Haut oder ihren Optionsnamen."
   },
   "SizeSet.MensGroup": {
     "message": "Männerkörper",

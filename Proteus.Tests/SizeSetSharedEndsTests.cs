@@ -201,12 +201,12 @@ public sealed class SizeSetSharedEndsTests : IDisposable
     private (int Made, SizeSetRefit.RunLog Log) Run(string root, string[] keys, BodyModIndex.Entry bibo, string? size = "M",
                                                     Func<string, byte[]?>? game = null, Action<string>? progress = null,
                                                     CancellationToken ct = default, BodyModIndex.Entry? also = null,
-                                                    bool remake = false)
+                                                    bool remake = false, string? madeOn = "Bibo+")
     {
         var log = Substitute.For<IPluginLog>();
         var runLog = new SizeSetRefit.RunLog();
         int count = SizeSetRefit.Run(new SizeSetRefit.Request(root, keys, Yas: false, Remake: remake, also == null ? [bibo] : [bibo, also], game ?? Game(),
-                                                              Across: new SizeSetRefit.AcrossInputs(_ => null), MadeOn: "Bibo+",
+                                                              Across: new SizeSetRefit.AcrossInputs(_ => null), MadeOn: madeOn,
                                                               MadeOnSize: size),
                                      runLog, new UVRemapService(log, "."), log, progress ?? (_ => { }), ct);
         return (count, runLog);
@@ -748,6 +748,46 @@ public sealed class SizeSetSharedEndsTests : IDisposable
                 Assert.Equal(File.ReadAllBytes(BodySizeCatalog.ResolveCaseInsensitive(plain, file)),
                              File.ReadAllBytes(BodySizeCatalog.ResolveCaseInsensitive(both, file)));
         }
+    }
+
+    private static string Outcomes(SizeSetRefit.RunLog log, string path)
+        => string.Join(", ", log.Sizes.Where(s => s.GamePath == path).Select(s => $"{s.Option} {s.Status}"));
+
+    [Fact]
+    [Trait("Plan", "AC-made-on-always-11")]
+    [Trait("Plan", "EDGE-made-on-always-30")]
+    public void A_borrowed_boot_follows_legs_the_choice_moved() // [AC-made-on-always-11] [EDGE-made-on-always-30]
+    {
+        // A copy of Bibo+ M, its top three rings its own: too few points to keep the legs on it against the choice.
+        string copy = Folder();
+        byte[] Legs(params SyntheticModel.SurfaceMesh[] more)
+            => SyntheticModel.BuildSurface([], [Tube(BiboSkin, 0.055f, 0.06f, 0.84f), Tube(BiboSkin, 0.057f, 0.86f, 0.9f), .. more]);
+        Put(copy, "legs.mdl", Legs());
+        var fork = new BodyModIndex.Entry("Copy", "Copy", new BodySizeCatalog(copy,
+            [new BodyOption("Size", "", "Only", "legs.mdl", "chara/equipment/e0000/model/c0201e0000_dwn.mdl", "_dwn")]));
+        SizeSetRefit.RunLog Boots(string? madeOn)
+        {
+            string root = Mod(Files(), Group("Size", "Single", ("Gold", Files((WDwn, "legs.mdl"), (Sho, "boot.mdl")))));
+            Put(root, "legs.mdl", Legs(Tube("/mt_c0201e6000_dwn_a.mtrl", 0.058f, 0.5f, 0.84f)));
+            Put(root, "boot.mdl", Boot());
+            return Run(root, ["bibo@men"], Bibo(), size: null, also: fork, madeOn: madeOn).Log;
+        }
+        // Read by itself the boot is the copy's, so Bibo+'s M is made of it too; on Bibo+ it is M itself.
+        Assert.Equal("Bibo S Made, Bibo M Made, Bibo L Made", Outcomes(Boots(null), WSho));
+        Assert.Equal("Bibo S Made, Bibo M Skipped, Bibo L Made", Outcomes(Boots("Bibo+"), WSho));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-made-on-always-11")]
+    [Trait("Plan", "EDGE-made-on-always-31")]
+    public void A_borrowed_boot_and_legs_that_show_no_size_both_take_the_one_chosen() // [AC-made-on-always-11] [EDGE-made-on-always-31]
+    {
+        string root = Mod(Files(), Group("Size", "Single", ("Gold", Files((WDwn, "legs.mdl"), (Sho, "boot.mdl")))));
+        Put(root, "legs.mdl", SyntheticModel.BuildSurface([], Tube("/mt_c0201e6000_dwn_a.mtrl", 0.07f, 0.4f, 0.9f)));
+        Put(root, "boot.mdl", Boot());
+        var log = Run(root, ["bibo", "bibo@men"], Bibo()).Log;
+        Assert.Equal("Bibo S Made, Bibo M Skipped, Bibo L Made", Outcomes(log, WDwn));
+        Assert.Equal("Bibo S Made, Bibo M Skipped, Bibo L Made", Outcomes(log, WSho));
     }
 
     [Fact]

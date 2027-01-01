@@ -5984,7 +5984,7 @@
     "description": ""
   },
   "SizeSet.MadeOn.Tip": {
-    "message": "此模组所基于的体型模组。只用于 Proteus 自己无法判断的尺码，例如基于旧版体型（比如 Dawntrail 之前的 Bibo+）制作的模组，或没有皮肤的靴子。除非 Proteus 提示无法判断，否则请保持“自动判断”。",
+    "message": "此模组所基于的体型模组。对于上衣和腿部，即使皮肤很少，也始终使用你选择的体型；只有皮肤明显属于另一体型的尺码才保留在那个体型上，“请在游戏中检查”会说明这一点。没有皮肤的靴子也按它确定尺码。如果不知道，请保持“自动判断”。",
     "description": ""
   },
   "SizeSet.UnreadableMadeOn.Fmt": {
@@ -6022,6 +6022,38 @@
   "SizeSet.MadeOnGiven.Fmt": {
     "message": "{0}：皮肤太少，无法分辨其尺码，且其选项名称都没有给出尺码，因此视为基于所选的 {1} 的 {2} 尺码制作。",
     "description": ""
+  },
+  "SizeSet.MadeOnFromWomens.Fmt": {
+    "message": "{0}：它其实是以男性名称提供的女性模型，因此男性尺码是用女性模型按基于 {1} 制作的。",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\". Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnSameBuild.Fmt": {
+    "message": "{0}：“{1}”是按 {2} 而不是 {3} 制作的：体型相同，且与新身体吻合的部分更多。",
+    "description": "{0} is the piece, {1} the size made, {2} the body size used, {3} the body size it was read as. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnNoTwin.Fmt": {
+    "message": "{0}：{1} 对该部位只有女性模型，而模组中也没有可用来制作它的女性模型，因此没有制作它的尺码。",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnOtherShape.Fmt": {
+    "message": "{0}：{1} 对该部位只有女性模型，而这个男性模型与旁边的女性模型形状不同，因此没有制作它的尺码。请选择它制作时所用的男性体型。",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnNoModels.Fmt": {
+    "message": "{0}：{1} 没有该性别这一部位的模型，因此没有制作它的尺码。请检查“制作所用体型”中选择的体型。",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnForced.Fmt": {
+    "message": "{0}：无法从“{1}”看出它基于 {2} 的哪个尺码制作，因此按最可能的 {3} 处理。",
+    "description": "{0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnForcedStated.Fmt": {
+    "message": "{0}：无法从“{1}”看出它基于 {2} 的哪个尺码制作，因此按 {3} 处理。",
+    "description": "The same as SizeSet.MadeOnForced.Fmt, when the size is the one the option's name gives or the one chosen: no guess. {0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size."
+  },
+  "SizeSet.MadeOnForcedOwn.Fmt": {
+    "message": "{0}：未制作“{2}”，因为“{1}”被当作该尺码。如果“{1}”并不合身，说明它是按其他尺码制作的。",
+    "description": "{0} is the piece, {1} the author's size, {2} the size not made. Said under \"Check in game\"."
   },
   "SizeSet.LeftOut": {
     "message": "未制作：",
@@ -6113,7 +6145,7 @@
     "message": "根据选项名称判断"
   },
   "SizeSet.MadeOnSize.Tip": {
-    "message": "此模组所基于的该体型的尺码。用于所有皮肤太少、无法判断体型，且选项名称中没有尺码的部件，例如皮靴。其他部件仍按原来的方式判断。"
+    "message": "此模组所基于的该体型的尺码。用于所有自身看不出尺码，且选项名称中没有该体型尺码的部件，例如皮靴。其他部件按自身皮肤或选项名称判断。"
   },
   "SizeSet.MensGroup": {
     "message": "男性身体",

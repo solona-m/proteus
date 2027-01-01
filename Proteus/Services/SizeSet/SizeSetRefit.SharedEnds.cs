@@ -151,9 +151,12 @@ internal static partial class SizeSetRefit
 
     /// <summary>The women's sizes of every shared shoe and glove, for the bodies ticked "for women". Nothing without one.</summary>
     /// <param name="all">Every piece of the mod (<see cref="ReadPieces"/>).</param>
+    /// <param name="madeOnReadings">The run's readings on the "Made on" body: a boot beside women's legs follows the body
+    /// those legs' sizes are cut from.</param>
     private static int RunSharedEnds(Request request, IReadOnlyList<Piece> all, UVRemapService? uvRemap, IPluginLog log,
                                      Action<string> progress, RunLog runLog,
-                                     Dictionary<string, AutoRefitDecisions.Pick?> readings, CancellationToken ct)
+                                     Dictionary<string, AutoRefitDecisions.Pick?> readings,
+                                     Dictionary<string, SourceReading> madeOnReadings, CancellationToken ct)
     {
         var keys = SizeSetKey.Bodies(request.Keys, SizeSetKeyKind.ForWomen);
         if (keys.Count == 0 || !request.Ends) return 0;
@@ -189,7 +192,7 @@ internal static partial class SizeSetRefit
                 }
                 var (bake, warnings) = BakeShared(request, inputs, drawn, piece, group, log, runLog, ct);
                 if (bake == null) continue;
-                int saved = RunEndsPiece(womens, piece with { Shared = bake }, uvRemap, log, progress, runLog, readings,
+                int saved = RunEndsPiece(womens, piece with { Shared = bake }, uvRemap, log, progress, runLog, readings, madeOnReadings,
                                          new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase), ct);
                 made += saved;
                 if (saved > 0)

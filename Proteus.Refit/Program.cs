@@ -90,17 +90,20 @@ internal static class Program
         Proteus.Refit --size-set <unpacked mod folder> --bodies <key>[,<key>...]|all
                       --mods-root <Penumbra mod folder> --game <FFXIV game\sqpack> --uvmaps <Proteus plugin dir>
                       [--men] [--no-ends] [--no-accessories] [--skeleton <men's base .sklb>] [--report <file.json>]
-                      [--made-on <body mod folder under --mods-root>]   (the body the chest and legs were made on,
-                       for the sizes it cannot read itself: an older release of a body; a chest or legs piece
+                      [--made-on <body mod folder under --mods-root>]   (the body the chest and legs were made on:
+                       always used, but for a size whose skin is clearly another body's; a chest or legs piece
                        without enough skin to tell its sizes by is placed on that body's size its option names give
-                       (Small as S, and so on); a skinless shoe's own sizes are read there by where its shaft
+                       (Small as S, and so on), else --made-on-size's, else on the nearest or its M as a best guess;
+                       where options share a file whose skin is there but unclear, their names count only when they
+                       name the same size; a men's piece that is the women's model is made from that when the body
+                       has only women's; a skinless shoe's own sizes are read there by where its shaft
                        sits on that body's legs, else by their option names; a glove-slot piece whose cloth covers
                        the chest (a jacket on the gloves slot) that can't be read otherwise is placed on that body's
                        chest size its option names give, else --made-on-size's, and sized as a chest piece; and a
                        skinless shoe's or glove's men's version is read there first)
                       [--made-on-size <size>]   (with --made-on: the size of that body a chest or legs piece, or such a
-                       glove-slot jacket, was made on, used only when the piece hasn't enough skin to tell its sizes by
-                       and none of its option names gives a size: S, M, L, or WC as the body names them; a skinless
+                       glove-slot jacket, was made on, used when the piece's own skin doesn't tell its size and it has
+                       none of that body's sizes in its option names: S, M, L, or WC as the body names them; a skinless
                        shoe placed on that body's legs too; never for plain gloves)
                       [--remake]   (make again the sizes the mod already has, as the Studio's "Remake" does; without
                        it they are skipped, and a mod with every size reports so)
