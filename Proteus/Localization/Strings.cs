@@ -548,9 +548,13 @@ public sealed class SizeSetStrings
     public readonly string MadeOnForcedFmt = ProteusLoc.Localize("SizeSet.MadeOnForced.Fmt",
         "{0}: \"{1}\" doesn't show which of {2}'s sizes it was made on, so {3} was used as a best guess.");
 
+    /// <summary>The same, when the size is the one its option name gives or the one chosen: no guess.</summary>
+    public readonly string MadeOnForcedStatedFmt = ProteusLoc.Localize("SizeSet.MadeOnForcedStated.Fmt",
+        "{0}: \"{1}\" doesn't show which of {2}'s sizes it was made on, so {3} was used.");
+
     /// <summary>{0} is the piece, {1} the author's size, {2} the size not made. Said under "Check in game".</summary>
     public readonly string MadeOnForcedOwnFmt = ProteusLoc.Localize("SizeSet.MadeOnForcedOwn.Fmt",
-        "{0}: \"{2}\" wasn't made, because \"{1}\" was taken as that size as a best guess. If \"{1}\" doesn't fit it, the guess was wrong.");
+        "{0}: \"{2}\" wasn't made, because \"{1}\" was taken as that size. If \"{1}\" doesn't fit it, it was made on another size.");
 
     public readonly string LeftOut = ProteusLoc.Localize("SizeSet.LeftOut", "Left out:");
 

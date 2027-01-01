@@ -6039,8 +6039,12 @@
     "message": "{0}: „{1}“ lässt nicht erkennen, für welche Größe von {2} es gemacht wurde, daher wurde {3} als beste Schätzung verwendet.",
     "description": "{0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size. Said under \"Check in game\"."
   },
+  "SizeSet.MadeOnForcedStated.Fmt": {
+    "message": "{0}: „{1}“ lässt nicht erkennen, für welche Größe von {2} es gemacht wurde, daher wurde {3} verwendet.",
+    "description": "The same as SizeSet.MadeOnForced.Fmt, when the size is the one the option's name gives or the one chosen: no guess. {0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size."
+  },
   "SizeSet.MadeOnForcedOwn.Fmt": {
-    "message": "{0}: „{2}“ wurde nicht erstellt, weil „{1}“ als beste Schätzung für diese Größe gehalten wurde. Wenn „{1}“ nicht darauf passt, war die Schätzung falsch.",
+    "message": "{0}: „{2}“ wurde nicht erstellt, weil „{1}“ als diese Größe behandelt wurde. Wenn „{1}“ nicht darauf passt, wurde es für eine andere Größe gemacht.",
     "description": "{0} is the piece, {1} the author's size, {2} the size not made. Said under \"Check in game\"."
   },
   "SizeSet.LeftOut": {

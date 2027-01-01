@@ -298,7 +298,7 @@ public class SizeSetMadeOnTests
         "SizeSet.MadeOn.Tip", "SizeSet.UnreadableMadeOn.Fmt", "SizeSet.NotMadeOn.Fmt", "SizeSet.MadeOnMissing.Fmt",
         "SizeSet.MadeOnUnclear.Fmt", "SizeSet.MadeOnOtherBody.Fmt", "SizeSet.MadeOnFromWomens.Fmt", "SizeSet.MadeOnSameBuild.Fmt",
         "SizeSet.MadeOnNoTwin.Fmt", "SizeSet.MadeOnOtherShape.Fmt", "SizeSet.MadeOnNoModels.Fmt",
-        "SizeSet.MadeOnForced.Fmt", "SizeSet.MadeOnForcedOwn.Fmt",
+        "SizeSet.MadeOnForced.Fmt", "SizeSet.MadeOnForcedStated.Fmt", "SizeSet.MadeOnForcedOwn.Fmt",
     ];
 
     [Fact]

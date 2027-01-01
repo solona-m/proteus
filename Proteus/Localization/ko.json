@@ -6039,8 +6039,12 @@
     "message": "{0}: \"{1}\"은(는) {2}의 어느 사이즈로 만들었는지 알 수 없어, 가장 가까워 보이는 {3}(으)로 간주했습니다.",
     "description": "{0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size. Said under \"Check in game\"."
   },
+  "SizeSet.MadeOnForcedStated.Fmt": {
+    "message": "{0}: \"{1}\"은(는) {2}의 어느 사이즈로 만들었는지 알 수 없어 {3}(으)로 간주했습니다.",
+    "description": "The same as SizeSet.MadeOnForced.Fmt, when the size is the one the option's name gives or the one chosen: no guess. {0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size."
+  },
   "SizeSet.MadeOnForcedOwn.Fmt": {
-    "message": "{0}: \"{1}\"을(를) 가장 가까워 보이는 그 사이즈로 간주했기 때문에 \"{2}\"은(는) 만들지 않았습니다. \"{1}\"이(가) 맞지 않으면 추측이 틀린 것입니다.",
+    "message": "{0}: \"{1}\"을(를) 그 사이즈로 간주했기 때문에 \"{2}\"은(는) 만들지 않았습니다. \"{1}\"이(가) 맞지 않으면 다른 사이즈로 만든 것입니다.",
     "description": "{0} is the piece, {1} the author's size, {2} the size not made. Said under \"Check in game\"."
   },
   "SizeSet.LeftOut": {

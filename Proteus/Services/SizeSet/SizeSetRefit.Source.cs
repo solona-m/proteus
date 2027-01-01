@@ -398,8 +398,9 @@ internal static partial class SizeSetRefit
     /// <summary>
     /// Whether a size whose reading on the "Made on" body came to <paramref name="fit"/> is placed there by its name: only
     /// when the garment itself has nothing to say — no skin (<see cref="Confidence.NoBodyMesh"/>), or too little even for
-    /// the cloth (<see cref="Confidence.TooLittle"/>). Skin that disagrees with the body is never overruled, nor a body
-    /// whose files could not be read.
+    /// the cloth (<see cref="Confidence.TooLittle"/>). Skin that disagrees with the body is not overruled here, nor a body
+    /// whose files could not be read; only when nothing of the piece could be placed does a name, or the size chosen, go
+    /// before such skin (<see cref="ForcedOn"/>).
     /// </summary>
     internal static bool Trusts(Confidence confidence, MadeOnFit fit)
         => fit == MadeOnFit.NoEvidence && confidence is Confidence.NoBodyMesh or Confidence.TooLittle;
@@ -840,9 +841,10 @@ internal static partial class SizeSetRefit
         /// it is said under "Check in game".</summary>
         public bool OtherBody { get; set; }
 
-        /// <summary>Put on the "Made on" body by best guess, the piece having no size that could be placed there
-        /// (<see cref="Sources"/>). Never the author's own size of it, and said under "Check in game".</summary>
-        public bool Forced { get; set; }
+        /// <summary>How it was put on the "Made on" body, the piece having no size that could be placed there
+        /// (<see cref="ForcedOn"/>); null when it was read or placed. Never the author's own size of it, and said under
+        /// "Check in game".</summary>
+        public ForcedBy? Forced { get; set; }
 
         /// <summary>Placed on the "Made on" body by its option name, too bare of skin to read (KAN-6); else null.</summary>
         public TrustedSize? Trusted { get; set; }
@@ -904,6 +906,8 @@ internal static partial class SizeSetRefit
         private bool nothingPlaced;
         // Every option name of the piece: none giving a size lets --made-on-size place it (TrustOnOrGiven).
         private readonly IReadOnlyList<string?> pieceOptions;
+        // The names of every author's option giving a file (NamesGiving); asked only for one that is forced.
+        private readonly Func<string, IReadOnlyList<string>> namesGiving;
 
         /// <summary>The ones a size chooses among, in the author's order.</summary>
         public List<Candidate> Choices { get; } = [];
@@ -931,12 +935,17 @@ internal static partial class SizeSetRefit
 
         /// <param name="madeOnReadings">What sizes were read as on the "Made on" body this run (see
         /// <see cref="SourceReading"/>), beside the automatic <paramref name="readings"/>.</param>
+        /// <param name="namesGiving">The option names a file goes by, where the piece's own group is not all there is to
+        /// ask (a women's model standing for a men's); null asks that.</param>
         public Sources(Request request, Piece piece, string preferred,
                        IReadOnlyList<(string Dir, BodySizeCatalog Catalog)> mods,
                        Dictionary<string, AutoRefitDecisions.Pick?> readings,
-                       Dictionary<string, SourceReading> madeOnReadings, Action<string> note, CancellationToken ct)
+                       Dictionary<string, SourceReading> madeOnReadings, Action<string> note, CancellationToken ct,
+                       Func<string, IReadOnlyList<string>>? namesGiving = null)
         {
             this.request = request;
+            this.namesGiving = namesGiving ?? (file => NamesGiving(PenumbraModMeta.ReadAllRedirects(request.ModRoot), piece,
+                                                                   OurNames(request.ModRoot, piece.Group), file));
             root = request.ModRoot;
             slot = piece.Slot;
             race = piece.Race;
@@ -1014,30 +1023,32 @@ internal static partial class SizeSetRefit
         }
 
         /// <summary>
-        /// A file put on the "Made on" body by best guess: on the size it lies nearest, else the body's M, else its first.
-        /// Once per file.
+        /// A file put on the "Made on" body though its skin did not place it (<see cref="ForcedOn"/>). Once per file.
         /// </summary>
         private Candidate Force(string key)
         {
             var (c, read) = setAside[key];
             var body = madeOn!;
-            BodyOption on;
-            string how;
-            if (read.Nearest is { } nearest) (on, how) = (nearest.Option, $"the nearest, {nearest.Rms * 1000f:F2} mm");
-            else
+            var forced = ForcedOn(namesGiving(c.File), request.MadeOnSize, read,
+                                  SupportedBodies.MadeOnTable(body, followsChest ? "_top" : slot, race, c.Yas), body.Catalog,
+                                  slot, race, followsChest);
+            string by = forced.By switch
             {
-                var table = SupportedBodies.MadeOnTable(body, followsChest ? "_top" : slot, race, c.Yas);
-                if (TrustOn("M", table, body.Catalog, slot, race, followsChest).Trusted is { } middle)
-                {
-                    (on, how) = (middle.On, "its M");
-                    (c.SourceLegs, c.LegsRead) = (middle.Legs, true);
-                }
-                else (on, how) = (body.Catalog.For(slot, race)[0], "its first");
+                ForcedBy.Name => "by its name",
+                ForcedBy.Chosen => "by the size chosen",
+                _ => "by best guess",
+            };
+            note($"{c.Name}: none of the piece's sizes could be placed on {body.Name}; put there {by} as {forced.On.Label} ({forced.How})");
+            if (forced.TableLegs)
+            {
+                (c.SourceLegs, c.LegsRead) = (forced.Legs, true);
+                if (slot == "_top" && request.LegsFrom != null)
+                    note($"{c.Name}: --legs-from not applied: nothing to read its hem by, its hem's legs are the table's"
+                         + $" ({forced.Legs?.Label ?? "none"})");
             }
-            note($"{c.Name}: none of the piece's sizes could be placed on {body.Name}; put there by best guess as {on.Label} ({how})");
-            var pick = new AutoRefitDecisions.Pick(body.Dir, on, Confidence.Guess, read.NearestByCloth);
+            var pick = new AutoRefitDecisions.Pick(body.Dir, forced.On, Confidence.Guess, read.NearestByCloth);
             Place(c, read with { Pick = pick });
-            c.Forced = true;
+            c.Forced = forced.By;
             AsReadOnMadeOn[ReadingKey(c.File, slot, race, preferred, body.Dir)] = read with { Pick = pick };
             return byFile[key] = c;
         }
@@ -1145,17 +1156,93 @@ internal static partial class SizeSetRefit
                 .ThenBy(a => a.Order)
                 .First().Key;
 
-    /// <summary>"Check in game" for a size cut from one put on the "Made on" body by best guess.</summary>
-    private static void WarnForced(RunLog runLog, string piece, Candidate c)
+    /// <summary>What a size was put on the "Made on" body by, when its skin did not place it there.</summary>
+    internal enum ForcedBy
     {
-        if (c.Forced)
-            AddWarningOnce(runLog, string.Format(Strings.SizeSet.MadeOnForcedFmt, piece, c.Option ?? piece, c.Entry.Name, c.Pick!.Option.Label));
+        /// <summary>The nearest size, the body's M, or its first.</summary>
+        Guess,
+        /// <summary>The size every option giving its file names.</summary>
+        Name,
+        /// <summary>The size chosen beside the body (<see cref="Request.MadeOnSize"/>).</summary>
+        Chosen,
     }
 
-    /// <summary>And for a size not made because that guess put the author's own there: a wrong guess hides a size.</summary>
+    /// <summary>Where a size is put (<see cref="ForcedOn"/>).</summary>
+    /// <param name="Legs">With <paramref name="TableLegs"/>, the legs a chest's hem sits on; null leaves the hips.</param>
+    /// <param name="TableLegs">Its hem's legs are the table's, the garment having nothing to read them by.</param>
+    /// <param name="How">For the log.</param>
+    internal readonly record struct Forcing(BodyOption On, BodyOption? Legs, bool TableLegs, ForcedBy By, string How);
+
+    /// <summary>
+    /// Which size of the "Made on" body a file is put on when no size of its piece could be placed: the one its option
+    /// names say, then the one chosen, both being somebody's word where its skin had none to take; then the one its skin
+    /// lies nearest, the body's M, and its first.
+    /// </summary>
+    /// <param name="names">Every author's option giving the file. They count only when all say one size: a file Small and
+    /// Large share says neither.</param>
+    /// <param name="table">The body's sizes for the piece; the chest's for legs following one (<see cref="TrustOn"/>).</param>
+    internal static Forcing ForcedOn(IReadOnlyList<string> names, string? madeOnSize, SourceReading read,
+                                     SupportedBodies.Body? table, BodySizeCatalog madeOn, string slot, string race,
+                                     bool followsChest)
+    {
+        TrustedSize? Named(string? name) => TrustOn(name, table, madeOn, slot, race, followsChest).Trusted;
+        bool bare = ByName(read) || read.Nearest == null;
+        Forcing On(TrustedSize size, ForcedBy by, string how) => new(size.On, bare ? size.Legs : null, bare, by, how);
+
+        var said = names.Select(Named).ToList();
+        if (said.Count > 0 && said[0] is { } first
+            && said.All(s => s != null && RefitCore.Normal(s.On.Rel) == RefitCore.Normal(first.On.Rel)))
+            return On(first, ForcedBy.Name, string.Join(", ", names.Select(n => $"\"{n}\"")));
+        if (madeOnSize != null && Named(madeOnSize) is { } chosen) return On(chosen, ForcedBy.Chosen, madeOnSize);
+        if (read.Nearest is { } nearest)
+            return new(nearest.Option, null, false, ForcedBy.Guess, $"the nearest, {nearest.Rms * 1000f:F2} mm");
+        return Named("M") is { } middle ? On(middle, ForcedBy.Guess, "its M")
+                                        : new(madeOn.For(slot, race)[0], null, false, ForcedBy.Guess, "its first");
+    }
+
+    /// <summary>
+    /// The names of every author's option of the piece's group giving it <paramref name="file"/>:
+    /// <see cref="PiecesOf"/> lists a file options share once, under the first. None for a piece in no group.
+    /// </summary>
+    /// <param name="ours">Our own options in the group: one made for the chest carries the author's legs along.</param>
+    internal static IReadOnlyList<string> NamesGiving(IReadOnlyList<PenumbraModMeta.Redirect> redirects, Piece piece,
+                                                      IReadOnlySet<string> ours, string file)
+    {
+        if (piece.Group is not { } group) return [];
+        string at = group + " / ", want = RefitCore.Normal(file), path = RefitCore.Normal(piece.GamePath);
+        return redirects.Where(r => RefitCore.Normal(r.GamePath) == path && RefitCore.Normal(r.File) == want
+                                    && r.Source.StartsWith(at, StringComparison.OrdinalIgnoreCase))
+                        .Select(r => r.Source[at.Length..])
+                        .Where(n => !ours.Contains(n))
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToList();
+    }
+
+    /// <summary>The options of a group our record says we made.</summary>
+    private static HashSet<string> OurNames(string modRoot, string? group)
+    {
+        var record = BodyRetargetWriter.ReadRecord(modRoot);
+        return new HashSet<string>(record?.Options.Where(e => string.Equals(record.GroupOf(e), group, StringComparison.OrdinalIgnoreCase))
+                                                  .Select(e => e.Name) ?? [],
+                                   StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>"Check in game" for a size cut from one put on the "Made on" body though its skin did not place it: called
+    /// a guess only when it was one.</summary>
+    private static void WarnForced(RunLog runLog, string piece, Candidate c)
+    {
+        if (c.Forced is { } by)
+            AddWarningOnce(runLog, ForcedWarning(by, piece, c.Option ?? piece, c.Entry.Name, c.Pick!.Option.Label));
+    }
+
+    internal static string ForcedWarning(ForcedBy by, string piece, string option, string madeOnName, string size)
+        => string.Format(by == ForcedBy.Guess ? Strings.SizeSet.MadeOnForcedFmt : Strings.SizeSet.MadeOnForcedStatedFmt,
+                         piece, option, madeOnName, size);
+
+    /// <summary>And for a size not made because that put the author's own there: a wrong one hides a size.</summary>
     private static void WarnForcedOwn(RunLog runLog, string piece, string option, Candidate c)
     {
-        if (c.Forced)
+        if (c.Forced != null)
             AddWarningOnce(runLog, string.Format(Strings.SizeSet.MadeOnForcedOwnFmt, piece, c.Option ?? piece, option));
     }
 

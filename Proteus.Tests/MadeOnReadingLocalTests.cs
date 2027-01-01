@@ -151,13 +151,15 @@ public class MadeOnReadingLocalTests(ITestOutputHelper output)
         }
     }
 
-    /// <summary>The size set keeps the Small skirt as a source, read as fix pubes — with an author's Made on too, which
-    /// a reading that can proceed pre-empts, as builds before made-on-reading did (EDGE-33).</summary>
+    /// <summary>The size set keeps the Small skirt as a source, read as fix pubes (EDGE-33) — and, with Bibo+ chosen under
+    /// Made on, as Bibo+'s own Small: fix pubes is a copy of Bibo+ with little of the skirt's skin to itself, and a copy
+    /// loses to the body chosen (made-on-always).</summary>
     [LocalDataTheory(LocalData.Mods, LocalData.GeometricMod, LocalData.FixPubesMod, LocalData.GameData, LocalData.UvMaps)]
     [InlineData(null)]
     [InlineData("Bibo+")]
     [Trait("Plan", "AC-made-on-reading-7")]
     [Trait("Plan", "EDGE-made-on-reading-33")]
+    [Trait("Plan", "EDGE-made-on-always-9")]
     public void Geometrics_size_set_keeps_its_small_skirt_as_a_source(string? madeOn)
     {
         List<string> Run(bool noWholeRead)
@@ -176,26 +178,25 @@ public class MadeOnReadingLocalTests(ITestOutputHelper output)
             var lines = plugin.ReceivedCalls().Select(c => c.GetArguments())
                               .Where(a => a.FirstOrDefault() is string && a.Skip(1).FirstOrDefault() is object[])
                               .Select(a => string.Format((string)a[0]!, (object[])a[1]!)).Concat(log.Notes).ToList();
-            foreach (var l in lines.Where(l => l.Contains("made on", StringComparison.Ordinal))) output.WriteLine(l);
+            foreach (var l in lines.Where(l => l.Contains("made on", StringComparison.Ordinal)
+                                               || l.Contains("Small", StringComparison.Ordinal))) output.WriteLine(l);
             return lines;
         }
 
-        // The primary option's line ("… from Small made on fix pubes / … (Guess)") or, under Made on, the per-option note
-        // ("Small: read as made on fix pubes (Guess), …"): either says Small was read as the copy and sized from it.
-        static bool SmallFromFixPubes(string l) => l.Contains("from Small made on fix pubes / ", StringComparison.Ordinal)
-                                                   || l.Contains("Small: read as made on fix pubes (", StringComparison.Ordinal);
-        // Without Made on only the primary option's reading is logged, so the run without the whole read (where Medium,
-        // read as the copy at 74.6%, is the primary) says nothing of Small: compared with A under Made on only.
-        foreach (bool noWholeRead in madeOn == null ? new[] { false } : new[] { false, true })
+        if (madeOn == null)
+        {
+            var lines = Run(false);
+            var line = lines.First(l => l.Contains("from Small made on fix pubes / ", StringComparison.Ordinal));
+            Assert.DoesNotContain("(Ambiguous)", line, StringComparison.Ordinal);
+            return;
+        }
+        foreach (bool noWholeRead in new[] { false, true })
         {
             var lines = Run(noWholeRead);
-            var line = lines.First(SmallFromFixPubes);
-            Assert.DoesNotContain("(Ambiguous)", line, StringComparison.Ordinal);
-            Assert.DoesNotContain(lines, l => l.Contains("Small", StringComparison.OrdinalIgnoreCase)
-                                              && l.Contains("made on Bibo+ / ", StringComparison.Ordinal) && l.Contains("(Ambiguous)"));
-            if (madeOn != null)
-                Assert.Contains(lines, l => l.Contains("read as made on fix pubes", StringComparison.Ordinal)
-                                            && l.Contains("not on the body chosen under Made on", StringComparison.Ordinal));
+            Assert.Contains(lines, l => l.Contains("Legs", StringComparison.Ordinal)
+                                        && l.Contains("Small read on Bibo+: Type A - Small", StringComparison.Ordinal)
+                                        && !l.Contains("not taken", StringComparison.Ordinal));
+            Assert.DoesNotContain(lines, l => l.Contains("Small: read as made on fix pubes", StringComparison.Ordinal));
         }
     }
 

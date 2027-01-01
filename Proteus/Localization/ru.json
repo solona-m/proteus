@@ -6039,8 +6039,12 @@
     "message": "{0}: по «{1}» не видно, под какой размер {2} это сделано, поэтому как наиболее вероятный взят {3}.",
     "description": "{0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size. Said under \"Check in game\"."
   },
+  "SizeSet.MadeOnForcedStated.Fmt": {
+    "message": "{0}: по «{1}» не видно, под какой размер {2} это сделано, поэтому взят {3}.",
+    "description": "The same as SizeSet.MadeOnForced.Fmt, when the size is the one the option's name gives or the one chosen: no guess. {0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size."
+  },
   "SizeSet.MadeOnForcedOwn.Fmt": {
-    "message": "{0}: «{2}» не создан, потому что «{1}» принят за этот размер как наиболее вероятный. Если «{1}» на него не садится, предположение неверно.",
+    "message": "{0}: «{2}» не создан, потому что «{1}» принят за этот размер. Если «{1}» на него не садится, он сделан под другой размер.",
     "description": "{0} is the piece, {1} the author's size, {2} the size not made. Said under \"Check in game\"."
   },
   "SizeSet.LeftOut": {

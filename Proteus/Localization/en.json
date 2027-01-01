@@ -6039,8 +6039,12 @@
     "message": "{0}: \"{1}\" doesn't show which of {2}'s sizes it was made on, so {3} was used as a best guess.",
     "description": "{0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size. Said under \"Check in game\"."
   },
+  "SizeSet.MadeOnForcedStated.Fmt": {
+    "message": "{0}: \"{1}\" doesn't show which of {2}'s sizes it was made on, so {3} was used.",
+    "description": "The same as SizeSet.MadeOnForced.Fmt, when the size is the one the option's name gives or the one chosen: no guess. {0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size."
+  },
   "SizeSet.MadeOnForcedOwn.Fmt": {
-    "message": "{0}: \"{2}\" wasn't made, because \"{1}\" was taken as that size as a best guess. If \"{1}\" doesn't fit it, the guess was wrong.",
+    "message": "{0}: \"{2}\" wasn't made, because \"{1}\" was taken as that size. If \"{1}\" doesn't fit it, it was made on another size.",
     "description": "{0} is the piece, {1} the author's size, {2} the size not made. Said under \"Check in game\"."
   },
   "SizeSet.LeftOut": {

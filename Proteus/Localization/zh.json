@@ -6039,8 +6039,12 @@
     "message": "{0}：无法从“{1}”看出它基于 {2} 的哪个尺码制作，因此按最可能的 {3} 处理。",
     "description": "{0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size. Said under \"Check in game\"."
   },
+  "SizeSet.MadeOnForcedStated.Fmt": {
+    "message": "{0}：无法从“{1}”看出它基于 {2} 的哪个尺码制作，因此按 {3} 处理。",
+    "description": "The same as SizeSet.MadeOnForced.Fmt, when the size is the one the option's name gives or the one chosen: no guess. {0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size."
+  },
   "SizeSet.MadeOnForcedOwn.Fmt": {
-    "message": "{0}：未制作“{2}”，因为“{1}”被当作最可能的该尺码。如果“{1}”并不合身，说明判断有误。",
+    "message": "{0}：未制作“{2}”，因为“{1}”被当作该尺码。如果“{1}”并不合身，说明它是按其他尺码制作的。",
     "description": "{0} is the piece, {1} the author's size, {2} the size not made. Said under \"Check in game\"."
   },
   "SizeSet.LeftOut": {

@@ -6039,8 +6039,12 @@
     "message": "{0}: «{1}» no muestra para cuál de las tallas de {2} se hizo, así que se usó {3} como mejor suposición.",
     "description": "{0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size. Said under \"Check in game\"."
   },
+  "SizeSet.MadeOnForcedStated.Fmt": {
+    "message": "{0}: «{1}» no muestra para cuál de las tallas de {2} se hizo, así que se usó {3}.",
+    "description": "The same as SizeSet.MadeOnForced.Fmt, when the size is the one the option's name gives or the one chosen: no guess. {0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size."
+  },
   "SizeSet.MadeOnForcedOwn.Fmt": {
-    "message": "{0}: no se hizo «{2}», porque «{1}» se tomó como esa talla como mejor suposición. Si «{1}» no le queda bien, la suposición era errónea.",
+    "message": "{0}: no se hizo «{2}», porque «{1}» se tomó como esa talla. Si «{1}» no le queda bien, se hizo para otra talla.",
     "description": "{0} is the piece, {1} the author's size, {2} the size not made. Said under \"Check in game\"."
   },
   "SizeSet.LeftOut": {

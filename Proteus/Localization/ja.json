@@ -6039,8 +6039,12 @@
     "message": "{0}：「{1}」は{2}のどのサイズ用か判別できないため、最も近いと思われる{3}として扱いました。",
     "description": "{0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size. Said under \"Check in game\"."
   },
+  "SizeSet.MadeOnForcedStated.Fmt": {
+    "message": "{0}：「{1}」は{2}のどのサイズ用か判別できないため、{3}として扱いました。",
+    "description": "The same as SizeSet.MadeOnForced.Fmt, when the size is the one the option's name gives or the one chosen: no guess. {0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size."
+  },
   "SizeSet.MadeOnForcedOwn.Fmt": {
-    "message": "{0}：「{1}」を最も近いと思われるそのサイズとして扱ったため、「{2}」は作りませんでした。「{1}」が合わない場合、その推測は誤りです。",
+    "message": "{0}：「{1}」をそのサイズとして扱ったため、「{2}」は作りませんでした。「{1}」が合わない場合は、別のサイズ用に作られています。",
     "description": "{0} is the piece, {1} the author's size, {2} the size not made. Said under \"Check in game\"."
   },
   "SizeSet.LeftOut": {

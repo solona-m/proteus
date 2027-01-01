@@ -93,6 +93,21 @@ internal static partial class SizeSetRefit
         => ResolveOptionFile(redirects, piece.GamePath, group, leadOption) is { } file
            && twinOfFile.TryGetValue(RefitCore.Normal(file), out var twin) ? twin : null;
 
+    /// <summary>
+    /// The option names a women's model goes by (<see cref="NamesGiving"/>): of those giving it, and of those whose men's
+    /// it stands for — one in the mod's default files stands for every men's size that is a copy of it.
+    /// </summary>
+    internal static IReadOnlyList<string> TwinNames(IReadOnlyList<PenumbraModMeta.Redirect> redirects, Piece mens, Piece womens,
+                                                    IReadOnlyDictionary<string, string> twinOfFile, IReadOnlySet<string> ours,
+                                                    string twin)
+    {
+        string want = RefitCore.Normal(twin);
+        return NamesGiving(redirects, womens, ours, twin)
+               .Concat(twinOfFile.Where(t => RefitCore.Normal(t.Value) == want)
+                                 .SelectMany(t => NamesGiving(redirects, mens, ours, t.Key)))
+               .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
     /// <summary>One crossing tried: the made-for option, and what came of it.</summary>
     internal readonly record struct Attempt<T>(BodyOption MadeFor, T Result, bool Ok, double Coverage);
 
@@ -173,7 +188,8 @@ internal static partial class SizeSetRefit
             Options = twins,
         };
         var mods = request.Bodies.Select(b => (b.Dir, b.Catalog)).ToList();
-        var sources = new Sources(request, womens, madeOn.Dir, mods, readings, madeOnReadings, Note, ct);
+        var sources = new Sources(request, womens, madeOn.Dir, mods, readings, madeOnReadings, Note, ct,
+                                  file => TwinNames(redirects, piece, womens, twinOfFile, OurNames(root, piece.Group), file));
         if (sources.Primary is not { } primary)
         {
             var (unread, code) = UnreadableNote(piece.Label, request.MadeOn, sources.MadeOnName, sources.MadeOnMissing,

@@ -62,6 +62,10 @@ public class MadeOnAlwaysBesideTests
     [Fact]
     [Trait("Plan", "AC-made-on-always-8")]
     public void The_cli_help_says_the_body_is_always_used() // [AC-made-on-always-8]
-        => Assert.Contains("always used, but for a size whose skin is clearly another body's",
-                           CrossSexRefitTests.Source("Proteus.Refit/Program.cs"));
+    {
+        string usage = System.Text.RegularExpressions.Regex.Replace(CrossSexRefitTests.Source("Proteus.Refit/Program.cs"), @"\s+", " ");
+        Assert.Contains("always used, but for a size whose skin is clearly another body's", usage);
+        Assert.Contains("else --made-on-size's, else on the nearest or its M as a best guess", usage);
+        Assert.Contains("none of that body's sizes in its option names", usage);
+    }
 }
