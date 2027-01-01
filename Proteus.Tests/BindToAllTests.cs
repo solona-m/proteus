@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using Proteus.Interop;
 using Proteus.Services;
 using Xunit;
 
@@ -168,15 +169,28 @@ public class BindToAllTests
     }
 
     [Theory]
-    [InlineData(false, 5, 5, BindAllBlock.NoCollection)]
-    [InlineData(false, 0, 0, BindAllBlock.NoCollection)]
-    [InlineData(true, 0, 0, BindAllBlock.Nothing)]
-    [InlineData(true, 1, 0, BindAllBlock.None)]
-    [InlineData(true, 0, 1, BindAllBlock.None)]
+    [InlineData(false, false, 5, 5, BindAllBlock.NoCollection)]
+    [InlineData(false, true, 0, 0, BindAllBlock.NoCollection)]
+    [InlineData(true, true, 5, 5, BindAllBlock.Restoring)]
+    [InlineData(true, false, 0, 0, BindAllBlock.Nothing)]
+    [InlineData(true, false, 1, 0, BindAllBlock.None)]
+    [InlineData(true, false, 0, 1, BindAllBlock.None)]
     [Trait("Plan", "AC-bind-to-all-6")]
     [Trait("Edge", "EDGE-bind-to-all-19")]
-    public void Block_matrix(bool collection, int designs, int gear, object expected)
-        => Assert.Equal((BindAllBlock)expected, BindToAll.Block(collection, designs, gear));
+    public void Block_matrix(bool collection, bool restoring, int designs, int gear, object expected)
+        => Assert.Equal((BindAllBlock)expected, BindToAll.Block(collection, restoring, designs, gear));
+
+    [Fact]
+    [Trait("Plan", "EDGE-bind-to-all-1")]
+    public void A_mod_never_configured_is_off_and_only_a_failed_read_is_no_answer()
+    {
+        var ok = new PenumbraBridge.ModSettingsSnapshot(true, 4, new() { ["G1"] = ["a"] }, false, false);
+        Assert.Equal(ok, BindToAll.LiveState(new(PenumbraBridge.SettingsReadKind.Ok, ok)));
+        Assert.Null(BindToAll.LiveState(new(PenumbraBridge.SettingsReadKind.Failed, null)));
+        var none = BindToAll.LiveState(new(PenumbraBridge.SettingsReadKind.None, null));
+        Assert.Equal((false, 0), (none!.Value.Enabled, none.Value.Priority));
+        Assert.Empty(none.Value.Options);
+    }
 
     [Fact]
     [Trait("Plan", "AC-bind-to-all-5")]
@@ -222,12 +236,13 @@ public class BindToAllTests
         public readonly List<string> Calls = [];
         public int Errors;
         public Func<ProteusModBinding?> Capture = () => Record();
+        public Func<bool> Changes = () => true;
         public Func<bool> Copy = () => true;
         public Func<BindAllPart> Designs = () => new(3, true);
         public Func<BindAllPart> Gear = () => new(2, true);
 
         public BindAllResult Run() => BindToAll.Run(
-            () => { Calls.Add("capture"); return Capture(); }, _ => { Calls.Add("copy"); return Copy(); },
+            () => { Calls.Add("capture"); return Capture(); }, _ => Changes(), () => { Calls.Add("copy"); return Copy(); },
             _ => { Calls.Add("designs"); return Designs(); }, _ => { Calls.Add("gear"); return Gear(); }, _ => Errors++);
     }
 
@@ -260,6 +275,10 @@ public class BindToAllTests
         ok.Run();
         Assert.Equal(["capture", "copy", "designs", "gear"], ok.Calls);
 
+        var same = new RunRig { Changes = () => false };   // nothing would change: the copies from the last real one stay
+        Assert.Equal(BindAllOutcome.Saved, same.Run().Outcome);
+        Assert.Equal(["capture", "designs", "gear"], same.Calls);
+
         foreach (var copy in new Func<bool>[] { () => false, () => throw new IOException() })
         {
             var r = new RunRig { Copy = copy };
@@ -280,9 +299,9 @@ public class BindToAllTests
 
     // ── A repeat click, over the real gear file ─────────────────────────────────
 
-    /// <summary>What <c>GearBindingService.KeepBindAllCopy</c> and <c>SetModInAll</c> do, without the service.</summary>
+    /// <summary>What the gear half of <c>GearBindingService</c> does, without the service.</summary>
     private static BindAllResult Click(GearBindingStore store, GearBindingFile file, ProteusModBinding record) => BindToAll.Run(
-        () => record, r => !store.ModDiffers(r) || file.KeepBindAllCopy(), _ => new(0, true),
+        () => record, store.ModDiffers, file.KeepBindAllCopy, _ => new(0, true),
         r =>
         {
             var put = store.ReplaceMod(r);

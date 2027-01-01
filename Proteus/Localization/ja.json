@@ -2579,6 +2579,10 @@
     "message": "このMODを保存できる紐付けがまだありません。",
     "description": ""
   },
+  "Mods.BindAll.Restoring.Tip": {
+    "message": "Proteusが見た目を復元しています。少し待ってからもう一度お試しください。",
+    "description": ""
+  },
   "Mods.BindAll.SaveFailed.Fmt": {
     "message": "{0} の一部をディスクに書き込めませんでした。次の保存時にもう一度試します。詳細はログにあります。",
     "description": ""

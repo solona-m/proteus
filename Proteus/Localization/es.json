@@ -2579,6 +2579,10 @@
     "message": "Todavía no hay ningún vínculo en el que guardar este mod.",
     "description": ""
   },
+  "Mods.BindAll.Restoring.Tip": {
+    "message": "Proteus todavía está restaurando tu aspecto. Inténtalo de nuevo en un momento.",
+    "description": ""
+  },
   "Mods.BindAll.SaveFailed.Fmt": {
     "message": "No todo lo de {0} se escribió en el disco. Proteus lo intentará de nuevo la próxima vez que guarde. Los detalles están en el registro.",
     "description": ""

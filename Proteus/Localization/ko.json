@@ -2579,6 +2579,10 @@
     "message": "이 모드를 저장할 연결이 아직 없습니다.",
     "description": ""
   },
+  "Mods.BindAll.Restoring.Tip": {
+    "message": "Proteus가 아직 외형을 복원하고 있습니다. 잠시 후 다시 시도하세요.",
+    "description": ""
+  },
   "Mods.BindAll.SaveFailed.Fmt": {
     "message": "{0}의 일부가 디스크에 기록되지 않았습니다. 다음에 저장할 때 다시 시도합니다. 자세한 내용은 로그에 있습니다.",
     "description": ""

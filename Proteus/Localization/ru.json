@@ -2579,6 +2579,10 @@
     "message": "Пока нет ни одной привязки, в которую можно сохранить этот мод.",
     "description": ""
   },
+  "Mods.BindAll.Restoring.Tip": {
+    "message": "Proteus ещё восстанавливает ваш образ. Попробуйте чуть позже.",
+    "description": ""
+  },
   "Mods.BindAll.SaveFailed.Fmt": {
     "message": "Не всё для {0} записано на диск. Proteus попробует ещё раз при следующем сохранении. Подробности — в журнале.",
     "description": ""

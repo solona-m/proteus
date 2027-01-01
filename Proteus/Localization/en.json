@@ -2569,19 +2569,23 @@
   },
   "Mods.BindAll.CopyFailed.Fmt": {
     "message": "Nothing was saved for {0}: Proteus couldn't copy your bindings file first.",
-    "description": "Line under the Mods table after Bind to All: nothing was changed, because the safety copy of the bindings file could not be made. {0} is the mod's name."
+    "description": "Line above the Mods table after Bind to All: nothing was changed, because the safety copy of the bindings file could not be made. {0} is the mod's name."
   },
   "Mods.BindAll.Done.Fmt": {
     "message": "Saved {0}. Design bindings: {1}. Gear bindings: {2}.",
-    "description": "Line under the Mods table after Bind to All. {0} is the mod's name, {1} how many design bindings now hold it, {2} how many gear bindings. Reuse your words for Bindings.Design.Header and Bindings.Gear.Header."
+    "description": "Line above the Mods table after Bind to All. {0} is the mod's name, {1} how many design bindings now hold it, {2} how many gear bindings. Reuse your words for Bindings.Design.Header and Bindings.Gear.Header."
   },
   "Mods.BindAll.Nothing.Tip": {
     "message": "There is no binding to save this mod into yet.",
     "description": "Tooltip on the greyed-out Bind to All button when no binding exists that it could save into."
   },
+  "Mods.BindAll.Restoring.Tip": {
+    "message": "Proteus is still restoring your look. Try again in a moment.",
+    "description": "Tooltip on the greyed-out Bind to All button for a few seconds after login or a plugin reload, while the saved look is put back."
+  },
   "Mods.BindAll.SaveFailed.Fmt": {
     "message": "Not everything for {0} was written to disk. Proteus tries again at the next save. Details are in the log.",
-    "description": "Line under the Mods table after Bind to All: a bindings file could not be written. {0} is the mod's name."
+    "description": "Line above the Mods table after Bind to All: a bindings file could not be written. {0} is the mod's name."
   },
   "Mods.BindAll.Tip.Fmt": {
     "message": "Save this mod as it is now (on or off, priority, options and colors)\ninto your bindings, replacing what they hold for it.\nDesign bindings: {0}. Gear bindings that bring this mod: {1}.\nNothing on screen changes. There is no undo.",
@@ -2589,7 +2593,7 @@
   },
   "Mods.BindAll.Unreadable.Fmt": {
     "message": "Penumbra didn't answer for {0}, so nothing was saved. Try again.",
-    "description": "Line under the Mods table after Bind to All: Penumbra gave no answer for the mod, so nothing was saved. {0} is the mod's name; \"Penumbra\" is a product name."
+    "description": "Line above the Mods table after Bind to All: Penumbra gave no answer for the mod, so nothing was saved. {0} is the mod's name; \"Penumbra\" is a product name."
   },
   "Mods.Col.Colors": {
     "message": "Colors",

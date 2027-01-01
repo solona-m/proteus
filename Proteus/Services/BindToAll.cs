@@ -2,11 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using Proteus.Interop;
 
 namespace Proteus.Services;
 
 /// <summary>Why a Mods row's Bind to All can't be clicked.</summary>
-internal enum BindAllBlock { None, NoCollection, Nothing }
+internal enum BindAllBlock { None, NoCollection, Restoring, Nothing }
 
 internal enum BindAllOutcome { Saved, Unreadable, CopyFailed, SaveFailed }
 
@@ -28,10 +29,22 @@ internal static class BindToAll
     /// <summary>Added to a bindings file's name for the copy made before the last use. Proteus never reads it.</summary>
     internal const string CopySuffix = ".before-bind-to-all.bak";
 
-    public static BindAllBlock Block(bool hasCollection, int designs, int gear)
+    /// <param name="restoring">The login or reload restore hasn't decided yet: the design's colours aren't live, so a capture
+    /// now would save the mod without them.</param>
+    public static BindAllBlock Block(bool hasCollection, bool restoring, int designs, int gear)
         => !hasCollection ? BindAllBlock.NoCollection
+         : restoring ? BindAllBlock.Restoring
          : designs + gear == 0 ? BindAllBlock.Nothing
          : BindAllBlock.None;
+
+    /// <summary>The mod's settings from a read, or null when Penumbra didn't answer. A mod the collection never configured is
+    /// off, as its row shows it.</summary>
+    public static PenumbraBridge.ModSettingsSnapshot? LiveState(PenumbraBridge.SettingsRead read) => read.Kind switch
+    {
+        PenumbraBridge.SettingsReadKind.Ok   => read.Settings,
+        PenumbraBridge.SettingsReadKind.None => new(false, 0, new Dictionary<string, List<string>>(), false, false),
+        _                                    => null,
+    };
 
     /// <summary>How many saved gear bindings bring each mod. A test-harness session binding isn't saved, so isn't counted.</summary>
     public static Dictionary<string, int> GearCounts(IEnumerable<GearBinding> bindings)
@@ -120,7 +133,9 @@ internal static class BindToAll
     /// Capture, copy the files aside, then write both stores. Nothing is written without a capture or a copy; once writing
     /// starts the two stores are independent, and one that throws counts as holding nothing and not saved.
     /// </summary>
-    public static BindAllResult Run(Func<ProteusModBinding?> capture, Func<ProteusModBinding, bool> keepCopies,
+    /// <param name="changes">Whether either store would change. Both files are copied when one would, so the two copies are
+    /// always from the same moment and can be put back together; neither is when the click changes nothing.</param>
+    public static BindAllResult Run(Func<ProteusModBinding?> capture, Func<ProteusModBinding, bool> changes, Func<bool> keepCopies,
         Func<ProteusModBinding, BindAllPart> designs, Func<ProteusModBinding, BindAllPart> gear, Action<Exception> log)
     {
         T Try<T>(Func<T> f, T failed)
@@ -130,7 +145,7 @@ internal static class BindToAll
         }
 
         if (Try(capture, null) is not { } record) return new(BindAllOutcome.Unreadable, 0, 0);
-        if (!Try(() => keepCopies(record), false)) return new(BindAllOutcome.CopyFailed, 0, 0);
+        if (!Try(() => !changes(record) || keepCopies(), false)) return new(BindAllOutcome.CopyFailed, 0, 0);
 
         var d = Try(() => designs(record), new BindAllPart(0, false));
         var g = Try(() => gear(record), new BindAllPart(0, false));

@@ -1271,6 +1271,9 @@ public sealed class ModsStrings
     public readonly string BindAllNothingTip = ProteusLoc.Localize("Mods.BindAll.Nothing.Tip",
         "There is no binding to save this mod into yet.");
 
+    public readonly string BindAllRestoringTip = ProteusLoc.Localize("Mods.BindAll.Restoring.Tip",
+        "Proteus is still restoring your look. Try again in a moment.");
+
     /// <summary>{0} is the mod's name; {1} and {2} the design and gear bindings saved.</summary>
     public readonly string BindAllDoneFmt = ProteusLoc.Localize("Mods.BindAll.Done.Fmt",
         "Saved {0}. Design bindings: {1}. Gear bindings: {2}.");

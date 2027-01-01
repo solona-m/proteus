@@ -81,8 +81,8 @@ public class BindToAllWiringTests
         InOrder(DesignSet(), "if (put.Count == 0) return new BindAllPart(0, true);", "if (put.Changed || file.Missed)", "var saved = Save();",
             "file.Flush(PendingJsonFile.FrameworkRetries)");
         InOrder(GearSet(), "if (put.Count == 0) return new BindAllPart(0, true);", "put.Changed ? file.SaveNow(store) : file.CatchUp(store)");
-        Assert.Contains("!BindToAll.DesignsDiffer(store, record, modName) || file.KeepCopy(", Designs());
-        Assert.Contains("!store.ModDiffers(record) || file.KeepBindAllCopy()", Gear());
+        Assert.Contains("lock (gate) return BindToAll.DesignsDiffer(store, record, modName);", Designs());
+        Assert.Contains("internal bool BindAllChanges(ProteusModBinding record) => store.ModDiffers(record);", Gear());
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public class BindToAllWiringTests
     public void The_capture_is_strict_and_one_read()
     {
         var body = Method(Designs(), "public ProteusModBinding? TryCaptureMod(");
-        Assert.Contains("read.Kind != PenumbraBridge.SettingsReadKind.Ok || read.Settings is not { } live) return null;", body);
+        Assert.Contains("if (BindToAll.LiveState(penumbra.ReadModSettings(collId, entry.ModDirectory)) is not { } live) return null;", body);
         Assert.Single(Regex.Matches(body, @"penumbra\.ReadModSettings\("));
         Assert.DoesNotContain("GetModSettings(", body);
         Assert.DoesNotContain("entry.Enabled", body);
@@ -139,9 +139,10 @@ public class BindToAllWiringTests
     {
         var tab = Source("Gui/ModsTab.cs");
         var draw = Method(tab, "internal void DrawModsTab()");
-        InOrder(draw, "BindToAll.Block(collId.HasValue, designCount, gearCount)",
+        InOrder(draw, "BindToAll.Block(collId.HasValue, designBindings.BootRestoreArmed, designCount, gearCount)",
             "ProteusStyle.ArmedButton(ms.BindAllBtn, string.Format(ms.BindAllTipFmt, designCount, gearCount),",
-            "block != BindAllBlock.None,", "block == BindAllBlock.NoCollection ? Strings.Presets.NoCollection : ms.BindAllNothingTip))",
+            "block != BindAllBlock.None,", "BindAllBlock.NoCollection => Strings.Presets.NoCollection,",
+            "BindAllBlock.Restoring    => ms.BindAllRestoringTip,", "_                         => ms.BindAllNothingTip,",
             "toBindAll = entry;", "ImGui.EndTable();", "if (toBindAll != null) BindModToAll(toBindAll);");
         Assert.Contains("ImGui.BeginTable(\"##mods4\", 6,", draw);
         Assert.Equal(6, Regex.Matches(draw, @"ImGui\.TableSetupColumn\(").Count);
@@ -154,7 +155,8 @@ public class BindToAllWiringTests
     public void The_click_captures_copies_both_files_and_writes_both_stores()
         => InOrder(Method(Source("Gui/ModsTab.cs"), "private void BindModToAll("), "BindToAll.Run(",
             "() => designBindings.TryCaptureMod(dir),",
-            "r => designBindings.KeepBindAllCopy(r, name) && gearBindings.KeepBindAllCopy(r),",
+            "r => designBindings.BindAllChanges(r, name) || gearBindings.BindAllChanges(r),",
+            "() => designBindings.KeepBindAllCopy() && gearBindings.KeepBindAllCopy(),",
             "r => designBindings.SetModInAll(r, name),",
             "gearBindings.SetModInAll,");
 
@@ -166,6 +168,8 @@ public class BindToAllWiringTests
         var run = Method(Source("Gui/ModsTab.cs"), "private void BindModToAll(");
         InOrder(run, "try", "BindToAll.Run(", "catch (Exception ex)", "new BindAllResult(BindAllOutcome.SaveFailed, 0, 0)",
             "_bindAllNotice = new BindAllNotice(text, result.Outcome != BindAllOutcome.Saved");
-        Assert.Contains("if (bound.Failed) ProteusStyle.WarnWrapped(bound.Text);", Source("Gui/ModsTab.cs"));
+        // Above the rows and above the no-match return, so a long or filtered list can't hide it.
+        InOrder(Method(Source("Gui/ModsTab.cs"), "internal void DrawModsTab()"), "if (bound.Failed) ProteusStyle.WarnWrapped(bound.Text);",
+            "if (visible.Count == 0)", "ImGui.BeginTable(\"##mods4\"");
     }
 }

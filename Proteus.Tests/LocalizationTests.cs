@@ -171,7 +171,7 @@ public sealed partial class LocalizationTests
         var en = Load(Source);
         var tr = Load(lang);
         var keys = en.Keys.Where(k => k.StartsWith("Mods.BindAll.", StringComparison.Ordinal)).ToList();
-        Assert.Equal(7, keys.Count);
+        Assert.Equal(8, keys.Count);
         foreach (string key in keys)
         {
             Assert.NotEqual(en[key].Message, tr[key].Message);

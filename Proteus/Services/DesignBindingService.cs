@@ -570,8 +570,7 @@ public partial class DesignBindingService : IDisposable
         if (penumbra.GetPlayerCollectionId() is not { } collId) return null;
         var entry = discovery.DiscoverAll().FirstOrDefault(e => string.Equals(e.ModDirectory, modDir, StringComparison.OrdinalIgnoreCase));
         if (entry == null) return null;
-        var read = penumbra.ReadModSettings(collId, entry.ModDirectory);
-        if (read.Kind != PenumbraBridge.SettingsReadKind.Ok || read.Settings is not { } live) return null;
+        if (BindToAll.LiveState(penumbra.ReadModSettings(collId, entry.ModDirectory)) is not { } live) return null;
 
         int priority = heldTemporary.ContainsKey(modDir) && HeldNowCore(collId, out _, out _).TryGetValue(modDir, out var held)
             ? held.Priority
@@ -579,12 +578,14 @@ public partial class DesignBindingService : IDisposable
         return CaptureMod(entry, live.Enabled, priority, live.Options.ToDictionary(kv => kv.Key, kv => new List<string>(kv.Value)));
     }
 
-    /// <summary>Copy the bindings file aside when <see cref="SetModInAll"/> would change it. False when the copy failed.</summary>
-    internal bool KeepBindAllCopy(ProteusModBinding record, string modName)
+    /// <summary>Whether <see cref="SetModInAll"/> would change a binding.</summary>
+    internal bool BindAllChanges(ProteusModBinding record, string modName)
     {
-        lock (gate)
-            return !BindToAll.DesignsDiffer(store, record, modName) || file.KeepCopy(storePath + BindToAll.CopySuffix);
+        lock (gate) return BindToAll.DesignsDiffer(store, record, modName);
     }
+
+    /// <summary>Copy the bindings file as it is on disk aside. False when the copy failed.</summary>
+    internal bool KeepBindAllCopy() => file.KeepCopy(storePath + BindToAll.CopySuffix);
 
     /// <summary>
     /// Put one mod's record into every design binding and save, whether or not design bindings are on. Saves only: no

@@ -51,7 +51,7 @@ internal sealed class ModsTab
     // Width the table last occupied, held in the no-match state so the auto-resizing window doesn't snap narrow while typing.
     private float _modsTableWidth;
 
-    // What the last Bind to All did, shown under the table for a while. Replaced whole: set on the framework thread.
+    // What the last Bind to All did, shown above the table for a while. Replaced whole: set on the framework thread.
     private sealed record BindAllNotice(string Text, bool Failed, long Until);
     private const int BindAllNoticeMs = 10000;
     private volatile BindAllNotice? _bindAllNotice;
@@ -87,6 +87,13 @@ internal sealed class ModsTab
             // Fixed scaled width: a fill-width item in an auto-resizing window feeds the auto-fit loop.
             ImGui.SetNextItemWidth(ProteusStyle.S(240f));
             ImGui.InputTextWithHint("##modFilter", Strings.Export.FilterHint, ref _modFilter, 64);
+
+            // Above the rows: below them a long list puts it out of sight.
+            if (_bindAllNotice is { } bound && Environment.TickCount64 < bound.Until)
+            {
+                if (bound.Failed) ProteusStyle.WarnWrapped(bound.Text);
+                else              ProteusStyle.DisabledWrapped(bound.Text);
+            }
 
             // Filter before sorting. Rows are keyed by ModDirectory, never index, so dropping rows can't misroute a click or drag.
             var visible = _modFilter.Length == 0 ? mods : mods.Where(MatchesModFilter).ToList();
@@ -239,12 +246,17 @@ internal sealed class ModsTab
                 // Overwrites saved bindings with no undo, so it takes Ctrl or Shift like every other one-way button.
                 ImGui.TableNextColumn();
                 int gearCount = gearCounts.GetValueOrDefault(entry.ModDirectory);
-                var block = BindToAll.Block(collId.HasValue, designCount, gearCount);
+                var block = BindToAll.Block(collId.HasValue, designBindings.BootRestoreArmed, designCount, gearCount);
                 using (ImRaii.PushId($"bindall_{entry.ModDirectory}"))
                 {
                     if (ProteusStyle.ArmedButton(ms.BindAllBtn, string.Format(ms.BindAllTipFmt, designCount, gearCount),
                             block != BindAllBlock.None,
-                            block == BindAllBlock.NoCollection ? Strings.Presets.NoCollection : ms.BindAllNothingTip))
+                            block switch
+                            {
+                                BindAllBlock.NoCollection => Strings.Presets.NoCollection,
+                                BindAllBlock.Restoring    => ms.BindAllRestoringTip,
+                                _                         => ms.BindAllNothingTip,
+                            }))
                         toBindAll = entry;
                 }
             }
@@ -254,11 +266,6 @@ internal sealed class ModsTab
             _modsTableWidth = ImGui.GetItemRectSize().X;
 
             if (toBindAll != null) BindModToAll(toBindAll);
-            if (_bindAllNotice is { } bound && Environment.TickCount64 < bound.Until)
-            {
-                if (bound.Failed) ProteusStyle.WarnWrapped(bound.Text);
-                else              ProteusStyle.DisabledWrapped(bound.Text);
-            }
         }
     }
 
@@ -276,7 +283,8 @@ internal sealed class ModsTab
             {
                 result = BindToAll.Run(
                     () => designBindings.TryCaptureMod(dir),
-                    r => designBindings.KeepBindAllCopy(r, name) && gearBindings.KeepBindAllCopy(r),
+                    r => designBindings.BindAllChanges(r, name) || gearBindings.BindAllChanges(r),
+                    () => designBindings.KeepBindAllCopy() && gearBindings.KeepBindAllCopy(),
                     r => designBindings.SetModInAll(r, name),
                     gearBindings.SetModInAll,
                     ex => Plugin.Log.Error(ex, "[Proteus] bind to all failed for {0}", dir));

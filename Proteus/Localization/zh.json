@@ -2579,6 +2579,10 @@
     "message": "还没有可以保存此模组的绑定。",
     "description": ""
   },
+  "Mods.BindAll.Restoring.Tip": {
+    "message": "Proteus 仍在恢复你的外观。请稍后再试。",
+    "description": ""
+  },
   "Mods.BindAll.SaveFailed.Fmt": {
     "message": "{0} 的内容没有全部写入磁盘。Proteus 会在下次保存时重试。详情见日志。",
     "description": ""
