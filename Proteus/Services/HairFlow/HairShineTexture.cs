@@ -41,7 +41,8 @@ internal static class HairShineTexture
     internal readonly record struct Result(byte[]? Bytes, int Levels, int LevelsInFile, Refusal Refused);
 
     private const uint Bgra8 = 0x1450, Bgrx8 = 0x1451, Bc3 = 0x3431, Bc7 = 0x6432;
-    private const int HeaderSize = 80, MaxLevels = 13, MaxSide = 8192;
+    internal const int HeaderSize = 80;
+    private const int MaxLevels = 13, MaxSide = 8192;
     private const uint Texture2D = 0x00800000;
 
     /// <summary>Green is not lowered past this: a mirror-smooth strand glitters instead of shining.</summary>
@@ -68,7 +69,7 @@ internal static class HairShineTexture
     /// <summary>The author's mask at <paramref name="percent"/> shine.</summary>
     internal static Result Apply(byte[] original, int percent, Codec codec)
     {
-        var (levels, listed, refused) = Levels(original);
+        var (levels, listed, refused) = Levels(original, original.Length);
         if (refused != Refusal.None) return new Result(null, 0, listed, refused);
         if (percent <= 0) return new Result((byte[])original.Clone(), 0, listed, Refusal.None);
 
@@ -105,25 +106,26 @@ internal static class HairShineTexture
     }
 
     /// <summary>Why a mask can't take shine, and how many pixels it holds, read from its header and length alone.</summary>
-    internal static (Refusal Refused, bool Compressed, long Pixels) Check(byte[] tex)
+    /// <param name="head">The file's first <see cref="HeaderSize"/> bytes.</param>
+    internal static (Refusal Refused, bool Compressed, long Pixels) Check(ReadOnlySpan<byte> head, long length)
     {
-        var (levels, _, refused) = Levels(tex);
+        var (levels, _, refused) = Levels(head, length);
         if (refused != Refusal.None) return (refused, false, 0);
         long pixels = 0;
         foreach (var level in levels) pixels += (long)level.Width * level.Height;
-        return (Refusal.None, IsCompressed(BinaryPrimitives.ReadUInt32LittleEndian(tex.AsSpan(4))), pixels);
+        return (Refusal.None, IsCompressed(BinaryPrimitives.ReadUInt32LittleEndian(head[4..])), pixels);
     }
 
     /// <summary>
     /// Where the mip levels are. Some tools write the offsets an uncompressed texture would have, pointing past the end of
     /// the file, over levels that are all there one after another: those are found by their packed place instead.
     /// </summary>
-    private static (List<Level> Levels, int Listed, Refusal Refused) Levels(byte[] tex)
+    private static (List<Level> Levels, int Listed, Refusal Refused) Levels(ReadOnlySpan<byte> tex, long length)
     {
-        if (tex.Length < HeaderSize) return ([], 0, Refusal.NotATexture);
-        uint attributes = BinaryPrimitives.ReadUInt32LittleEndian(tex), format = BinaryPrimitives.ReadUInt32LittleEndian(tex.AsSpan(4));
-        int width = BinaryPrimitives.ReadUInt16LittleEndian(tex.AsSpan(8)), height = BinaryPrimitives.ReadUInt16LittleEndian(tex.AsSpan(10));
-        int depth = BinaryPrimitives.ReadUInt16LittleEndian(tex.AsSpan(12)), listed = Math.Max(1, tex[14] & 0x7F);
+        if (tex.Length < HeaderSize || length < HeaderSize) return ([], 0, Refusal.NotATexture);
+        uint attributes = BinaryPrimitives.ReadUInt32LittleEndian(tex), format = BinaryPrimitives.ReadUInt32LittleEndian(tex[4..]);
+        int width = BinaryPrimitives.ReadUInt16LittleEndian(tex[8..]), height = BinaryPrimitives.ReadUInt16LittleEndian(tex[10..]);
+        int depth = BinaryPrimitives.ReadUInt16LittleEndian(tex[12..]), listed = Math.Max(1, tex[14] & 0x7F);
         if ((attributes & Texture2D) == 0 || depth > 1 || tex[15] > 1 || width == 0 || height == 0 || listed > MaxLevels)
             return ([], listed, Refusal.NotATexture);
         if (format is not (Bgra8 or Bgrx8 or Bc3 or Bc7)) return ([], listed, Refusal.UnsupportedFormat);
@@ -136,15 +138,15 @@ internal static class HairShineTexture
         {
             int w = Math.Max(1, width >> i), h = Math.Max(1, height >> i);
             int size = (int)TextureLoader.Mip0ByteSize(format, w, h);
-            long at = BinaryPrimitives.ReadUInt32LittleEndian(tex.AsSpan(28 + i * 4));
-            bool sound = at >= HeaderSize && at + size <= tex.Length && (stored.Count == 0 || at >= stored[^1].Offset + stored[^1].Size);
+            long at = BinaryPrimitives.ReadUInt32LittleEndian(tex[(28 + i * 4)..]);
+            bool sound = at >= HeaderSize && at + size <= length && (stored.Count == 0 || at >= stored[^1].Offset + stored[^1].Size);
             if (i == 0)
             {
                 if (!sound) return ([], listed, Refusal.Damaged);
                 next = at;
             }
             if (sound) stored.Add(new Level((int)at, size, w, h));
-            packing &= next + size <= tex.Length;
+            packing &= next + size <= length;
             if (packing) packed.Add(new Level((int)next, size, w, h));
             next += size;
         }
