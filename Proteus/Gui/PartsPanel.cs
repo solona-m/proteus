@@ -476,6 +476,7 @@ public sealed partial class PartsPanel
     public void Refresh()
     {
         mods = null;
+        ForgetShine(newModel: false);
         reconcilePending = true;
         userRefresh = true;
     }
@@ -764,7 +765,11 @@ public sealed partial class PartsPanel
             }
         }
 
-        if (tool == Tool.Flow) EnsureFlow();
+        if (tool == Tool.Flow)
+        {
+            EnsureFlow();
+            EnsureShine();
+        }
         frame.Mark("arm live brush");
         PumpMove();
         PumpBrush();
@@ -1021,6 +1026,7 @@ public sealed partial class PartsPanel
     {
         // Torn down with an accessory still being written: its output is rolled back rather than registered later.
         if (!refreshGame && accessoryJob != null) accessoryCancelled = true;
+        if (!refreshGame) shineTornDown = true;   // a texture being written is finished or not begun; nothing follows it
         FinishMove(refreshGame);   // a drag cut off by leaving still counts, and still undoes
         FlushPending(refreshGame);
         EndLivePreview(refreshGame);
@@ -1244,7 +1250,7 @@ public sealed partial class PartsPanel
     private void HandleUndoShortcut()
     {
         bool pressed = undoKey.Poll();   // every frame — see HeldKey
-        if (!pressed || !PaintTool || volume is not { CanUndo: true } vol || Editing) return;
+        if (!pressed || !PaintTool || volume is not { CanUndo: true } vol || Editing || UndoRunning) return;
         var io = ImGui.GetIO();
         if (!io.KeyCtrl || !ShortcutsHaveTheKeyboard()) return;
 
@@ -1577,9 +1583,9 @@ public sealed partial class PartsPanel
     {
         editBeforeRefitSave = false;
         if (vanilla != null) return true;
-        if (applySizesTask != null)
+        if (applySizesTask != null || shineJob != null)
         {
-            status = Strings.Parts.BrushApplySizesRunning;
+            status = applySizesTask != null ? Strings.Parts.BrushApplySizesRunning : Strings.Parts.FlowShineWorking;
             statusIsError = true;
             return false;
         }
@@ -1910,6 +1916,7 @@ public sealed partial class PartsPanel
         // A pending edit belongs to the model being replaced, so the waiting flag is dropped even if its save fails.
         FinishMove();
         FlushPending();
+        ForgetShine(newModel: true);
         reopenModelPending = false;
         EndLivePreview(refreshGame: true);
         brushChangedAt = -1;
@@ -2516,7 +2523,7 @@ public sealed partial class PartsPanel
     /// </summary>
     private void PumpMove()
     {
-        if (volume == null || !PartTool) return;
+        if (volume == null || !PartTool || UndoRunning) return;
         int frame = tool switch
         {
             Tool.Move   => moveGizmo.Frame,
@@ -3387,7 +3394,7 @@ public sealed partial class PartsPanel
         // stale across a tool or view change and lost a press, or took a held button for one.
         bool pressed = Surface.Painting && !sawPainting;
         sawPainting = Surface.Painting;
-        if (volume == null || !PaintTool) return;
+        if (volume == null || !PaintTool || UndoRunning) return;
         var surface = Surface;
 
         if (tool == Tool.Grab)
@@ -3675,7 +3682,7 @@ public sealed partial class PartsPanel
             if (OtherSizes().Count > 0)
             {
                 bool applying = applySizesTask != null;
-                using (ImRaii.Disabled(!vol.Dirty || applying || sizeSet.RunningOn(modDir) || retarget.SavingInto(modDir)))
+                using (ImRaii.Disabled(!vol.Dirty || applying || shineJob != null || sizeSet.RunningOn(modDir) || retarget.SavingInto(modDir)))
                     if (ImGui.Button(ps.BrushApplySizes, FullWidth())) ApplyToOtherSizes();
                 ProteusStyle.ReasonTooltip(ps.BrushApplySizesTip);
                 if (applying) ImGui.TextDisabled(ps.BrushApplySizesRunning);
@@ -3683,7 +3690,7 @@ public sealed partial class PartsPanel
 
             // Not under an open drag or stroke, which holds snapshots from before the undo and would put back what it
             // took away; Ctrl+Z waits the same way (see Editing).
-            bool open = vol.Moving || vol.Grabbing || vol.StrokeOpen;
+            bool open = vol.Moving || vol.Grabbing || vol.StrokeOpen || UndoRunning;
             using (ImRaii.Disabled(!vol.CanUndo || open))
                 if (ImGui.Button(PartTool ? ps.MoveUndo : ps.BrushUndo, FullWidth()))
                 { vol.Undo(); AfterBrushEdit(); SaveBrush(); }
@@ -3707,8 +3714,10 @@ public sealed partial class PartsPanel
             {
                 ImGui.Spacing();
                 if (ProteusStyle.ArmedButton(ps.BrushRevert, ps.BrushRevertTip,
-                                             blocked: sizeSet.RunningOn(modDir) || retarget.SavingInto(modDir),
-                                             blockedTip: ps.RetargetWorking, size: FullWidth())) RevertBrush();
+                                             blocked: shineJob != null || sizeSet.RunningOn(modDir) || retarget.SavingInto(modDir),
+                                             blockedTip: shineJob != null ? ps.FlowShineWorking : ps.RetargetWorking,
+                                             size: FullWidth())) RevertBrush();
+                if (UndoRunning) ImGui.TextDisabled(ps.FlowShineUndoing);
             }
         }
     }
@@ -3735,6 +3744,12 @@ public sealed partial class PartsPanel
         {
             brushChangedAt = Environment.TickCount64;
             log.Debug("[Proteus] brush: {0} not saved while a refit is being saved into the mod", rel);
+            return;
+        }
+        // Nor onto files an undo is putting back.
+        if (UndoRunning)
+        {
+            brushChangedAt = Environment.TickCount64;
             return;
         }
 
@@ -3877,17 +3892,19 @@ public sealed partial class PartsPanel
     {
         // Not beside a size set or a refit's save making these files: the old backup could land on a model just made
         // again (#182, #249).
-        if (sizeSet.RunningOn(modDir) || retarget.SavingInto(modDir) || ModRoot() is not { } root) return;
+        if (shineJob != null || Editing || sizeSet.RunningOn(modDir) || retarget.SavingInto(modDir)
+            || modDir is not { } dir || ModRoot() is not { } root) return;
         brushChangedAt = -1;   // an edit waiting to save must not land on top of the restore
         lastSave = null;
         knownFile = null;
         EndLivePreview(refreshGame: false);   // the redraw below replaces it with the restored file
 
-        var result = MeshVolumeService.Revert(root);
-        statusIsError = !result.Ok;
-        status = result.Ok
-            ? string.Format(Strings.Parts.BrushRevertedFmt, result.FilesWritten)
-            : result.Message;
+        if (MeshVolumeService.HasTextures(root))
+        {
+            StartUndoJob(root, dir);
+            return;
+        }
+        (status, statusIsError) = HairFlowPolicy.UndoStatus(MeshVolumeService.Revert(root));
 
         AfterModChange(root);   // redraws, so the character drops the cached brushed model
     }
@@ -3940,7 +3957,7 @@ public sealed partial class PartsPanel
     private void ApplyToOtherSizes()
     {
         // Nor while a size set or a refit's save is making the very files this would write.
-        if (applySizesTask != null || sizeSet.RunningOn(modDir) || retarget.SavingInto(modDir)) return;
+        if (applySizesTask != null || shineJob != null || sizeSet.RunningOn(modDir) || retarget.SavingInto(modDir)) return;
         if (volume == null || parts == null || modDir == null || ModRoot() is not { } root) return;
         FlushPending();   // the open model is saved first, so every size in the mod agrees
         // The open model was made again: the edit on screen is of the old one, and has no business on the other sizes.
@@ -4074,6 +4091,8 @@ public sealed partial class PartsPanel
     private void DrawRetarget()
     {
         var ps = Strings.Parts;
+        // Every way this tool writes into the mod, its undo and the hair ports included, waits for a hair texture job.
+        using var held = ImRaii.Disabled(shineJob != null);
         retarget.DrawGuide();
         bool vanillaOpen = vanilla != null;
         if (parts == null || brushBase == null || modelIndex < 0 || modelIndex >= models.Count
@@ -4119,7 +4138,7 @@ public sealed partial class PartsPanel
             ProteusStyle.WarnWrapped(Strings.AutoRefit.OriginalBody);
             ImGui.Spacing();
             // A waiting brush edit goes in before the run reads the models; the run may then make them again.
-            sizeSet.Draw(root, dir, () => applySizesTask == null && FlushPending(), changed =>
+            sizeSet.Draw(root, dir, () => applySizesTask == null && shineJob == null && FlushPending(), changed =>
             {
                 compositor.ExpectOwnModEdit(changed, "the Studio");
                 penumbra.ReloadModDirectory(changed);
@@ -4472,6 +4491,12 @@ public sealed partial class PartsPanel
     private void Revert()
     {
         if (ModRoot() is not { } root) return;
+        if (shineJob != null)
+        {
+            status = Strings.Parts.WriteBusy;
+            statusIsError = true;
+            return;
+        }
 
         // Same reason as Commit: a pending brush edit flushed after the restore would put the switches back.
         // If the save fails, nothing is restored.

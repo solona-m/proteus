@@ -3035,6 +3035,82 @@
     "message": "no room for strand directions on {0}",
     "description": ""
   },
+  "Parts.Flow.Shine": {
+    "message": "Shine",
+    "description": "Slider: how glossy the whole hair is. 0 is the author's own look."
+  },
+  "Parts.Flow.Shine.Tip": {
+    "message": "Makes the whole hair glossier, so the highlight follows the directions you combed.\nHair with no directions changes little.\nIt is saved in the hair's own texture, so every option and hairstyle in this mod that shares it changes too.\n0 puts the author's texture back; the Undo button for strokes doesn't change it.",
+    "description": "Tooltip on the Shine slider."
+  },
+  "Parts.Flow.Shine.Reading": {
+    "message": "Looking up this hair's textures…",
+    "description": "Under the Shine slider while the hair's textures are looked up."
+  },
+  "Parts.Flow.Shine.Working": {
+    "message": "Setting shine…",
+    "description": "Shown while Shine is being applied."
+  },
+  "Parts.Flow.Shine.Undoing": {
+    "message": "Putting the author's files back…",
+    "description": "Shown while Undo saved changes puts textures back."
+  },
+  "Parts.Flow.Shine.Busy": {
+    "message": "Something else is still being saved into this mod. Shine can be set once it's done.",
+    "description": "Why the Shine slider is off: another job is writing into the mod."
+  },
+  "Parts.Flow.Shine.NotHair": {
+    "message": "Shine only works on parts that use the hair shader.",
+    "description": "Why the Shine slider is off."
+  },
+  "Parts.Flow.Shine.NoMask": {
+    "message": "This hair's material has no texture that sets its shine.",
+    "description": "Why the Shine slider is off."
+  },
+  "Parts.Flow.Shine.NotInMod": {
+    "message": "This hair's shine comes from a texture that isn't in this mod, so it can't be changed here.",
+    "description": "Why the Shine slider is off."
+  },
+  "Parts.Flow.Shine.OtherUse": {
+    "message": "This hair's shine texture is also used for something else in this mod, which changing it would spoil.",
+    "description": "Why the Shine slider is off."
+  },
+  "Parts.Flow.Shine.Unsupported": {
+    "message": "This hair's shine texture is in a format that can't be changed here.",
+    "description": "Why the Shine slider is off."
+  },
+  "Parts.Flow.Shine.NoEncoder": {
+    "message": "This hair's textures are too large to compress on this PC, because Proteus's fast compressor didn't load.",
+    "description": "Why the Shine slider is off: the fast texture compressor could not be loaded on this PC."
+  },
+  "Parts.Flow.Shine.SomeLeft.Fmt": {
+    "message": "{0} of this hair's textures can't take shine and will stay as they are.",
+    "description": "{0} is a count of texture files."
+  },
+  "Parts.Flow.Shine.Set.Fmt": {
+    "message": "Shine set to {0}%.",
+    "description": "{0} is a number from 1 to 100; the percent sign follows it."
+  },
+  "Parts.Flow.Shine.Restored": {
+    "message": "The hair has its author's own shine again.",
+    "description": "After setting Shine to 0."
+  },
+  "Parts.Flow.Shine.NoBackup.Fmt": {
+    "message": "The author's copy of {0} is missing, so its shine wasn't changed. Reinstall the mod to get it back.",
+    "description": "{0} is a file path in the mod."
+  },
+  "Parts.Flow.Shine.Changed.Fmt": {
+    "message": "{0} changed while its shine was being set, so it was left alone. Set it again.",
+    "description": "{0} is a file path in the mod."
+  },
+  "Parts.Flow.Shine.Stuck.Fmt": {
+    "message": "{0} was updated since its shine was set, and the old copy couldn't be moved aside. Close any program using the mod's files and try again.",
+    "description": "{0} is a file path in the mod."
+  },
+  "Parts.Flow.Shine.Failed.Fmt": {
+    "message": "The shine of {0} couldn't be changed. Close any program using the mod's files and try again.",
+    "description": "{0} is a file path in the mod."
+  },
   "Parts.Tool.Move": {
     "message": "Move",
     "description": "Tool button in the Studio side panel."
@@ -3424,12 +3500,20 @@
     "description": "Button that puts every brushed model in the mod back."
   },
   "Parts.Brush.Revert.Tip": {
-    "message": "Puts every model the brush has changed in this mod back exactly as its\nauthor made it.",
+    "message": "Puts every model the brush has changed in this mod, and every hair texture\nShine has changed, back exactly as its author made it.",
     "description": "Tooltip for the button. Keep the line breaks; the tooltip is not wrapped."
   },
   "Parts.Brush.Reverted.Fmt": {
-    "message": "{0} model(s) put back as the author made them.",
+    "message": "{0} file(s) put back as the author made them.",
     "description": "Shown after undoing saved brush changes. {0} is a count of model files."
+  },
+  "Parts.Brush.Revert.Kept.Fmt": {
+    "message": "{0} hair texture(s) changed since Shine was set, and were left as they are.",
+    "description": "{0} is a count of texture files."
+  },
+  "Parts.Brush.Revert.Stuck.Fmt": {
+    "message": "The old copies of {0} changed hair texture(s) couldn't be moved aside. Close any program using the mod's files and undo again.",
+    "description": "{0} is a count of texture files."
   },
   "Parts.Brush.Revert.Arm.Tip": {
     "message": "Hold Ctrl or Shift and click.",
@@ -3531,8 +3615,12 @@
     "message": "Undo {0} first: it was applied to the same model after the brush was, so putting the brush back now would also undo it.",
     "description": "Refusal when another feature edited the same model afterwards. {0} names that feature."
   },
+  "MeshVolume.Revert.TextureStuck": {
+    "message": "A hair texture has changed since Shine was set, and its old backup could not be moved aside. Nothing was changed.",
+    "description": "Refusal of Undo saved changes."
+  },
   "MeshVolume.Revert.NoBackups": {
-    "message": "None of the original models could be found to restore.",
+    "message": "None of the original files could be found to restore.",
     "description": "Refusal when the original models cannot be found."
   },
   "MeshVolume.Feature.Toggles": {

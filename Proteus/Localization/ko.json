@@ -3035,6 +3035,82 @@
     "message": "{0}에는 머릿결 방향을 저장할 공간이 없습니다",
     "description": ""
   },
+  "Parts.Flow.Shine": {
+    "message": "윤기",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Tip": {
+    "message": "머리 전체를 더 윤기 있게 만들어, 빗은 방향을 따라 하이라이트가 나타나게 합니다.\n방향이 없는 머리는 거의 달라지지 않습니다.\n머리의 텍스처 자체에 저장되므로, 이 모드에서 그 텍스처를 함께 쓰는 옵션과 헤어스타일도 모두 바뀝니다.\n0으로 두면 제작자의 텍스처로 돌아갑니다. 붓질용 되돌리기로는 바뀌지 않습니다.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Reading": {
+    "message": "이 머리의 텍스처를 찾는 중…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Working": {
+    "message": "윤기를 적용하는 중…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Undoing": {
+    "message": "제작자의 파일로 되돌리는 중…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Busy": {
+    "message": "이 모드에 다른 내용을 저장하는 중입니다. 끝나면 윤기를 설정할 수 있습니다.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NotHair": {
+    "message": "윤기는 헤어 셰이더를 쓰는 부위에만 적용됩니다.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoMask": {
+    "message": "이 머리의 재질에는 윤기를 정하는 텍스처가 없습니다.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NotInMod": {
+    "message": "이 머리의 윤기는 이 모드에 없는 텍스처에서 나오므로 여기서 바꿀 수 없습니다.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.OtherUse": {
+    "message": "이 머리의 윤기 텍스처는 이 모드의 다른 곳에도 쓰이며, 바꾸면 그쪽이 망가집니다.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Unsupported": {
+    "message": "이 머리의 윤기 텍스처는 여기서 바꿀 수 없는 형식입니다.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoEncoder": {
+    "message": "Proteus의 고속 압축기를 불러오지 못해, 이 PC에서는 이 머리의 텍스처가 너무 커서 압축할 수 없습니다.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.SomeLeft.Fmt": {
+    "message": "이 머리의 텍스처 중 {0}개는 윤기를 줄 수 없어 그대로 남습니다.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Set.Fmt": {
+    "message": "윤기를 {0}%로 설정했습니다.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Restored": {
+    "message": "머리가 제작자가 만든 윤기로 돌아왔습니다.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoBackup.Fmt": {
+    "message": "{0}의 제작자 사본이 없어 윤기를 바꾸지 않았습니다. 모드를 다시 설치하면 되찾을 수 있습니다.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Changed.Fmt": {
+    "message": "윤기를 설정하는 동안 {0}이(가) 바뀌어 그대로 두었습니다. 다시 설정하세요.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Stuck.Fmt": {
+    "message": "{0}은(는) 윤기를 설정한 뒤 업데이트되었고, 이전 사본을 옮기지 못했습니다. 모드 파일을 사용 중인 프로그램을 닫고 다시 시도하세요.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Failed.Fmt": {
+    "message": "{0}의 윤기를 바꾸지 못했습니다. 모드 파일을 사용 중인 프로그램을 닫고 다시 시도하세요.",
+    "description": ""
+  },
   "Parts.Tool.Move": {
     "message": "이동",
     "description": ""
@@ -3424,11 +3500,19 @@
     "description": ""
   },
   "Parts.Brush.Revert.Tip": {
-    "message": "이 모드에서 붓이 바꿔 놓은 모든 모델을 제작자가 만든 상태로\n정확하게 되돌립니다.",
+    "message": "이 모드에서 붓이 바꿔 놓은 모든 모델과 윤기로 바뀐 머리 텍스처를\n제작자가 만든 상태로 정확하게 되돌립니다.",
     "description": ""
   },
   "Parts.Brush.Reverted.Fmt": {
-    "message": "모델 {0}개를 제작자가 만들었던 상태로 되돌렸습니다.",
+    "message": "파일 {0}개를 제작자가 만들었던 상태로 되돌렸습니다.",
+    "description": ""
+  },
+  "Parts.Brush.Revert.Kept.Fmt": {
+    "message": "윤기를 설정한 뒤 바뀐 머리 텍스처 {0}개는 그대로 두었습니다.",
+    "description": ""
+  },
+  "Parts.Brush.Revert.Stuck.Fmt": {
+    "message": "바뀐 머리 텍스처 {0}개의 이전 사본을 옮기지 못했습니다. 모드 파일을 사용 중인 프로그램을 닫고 다시 되돌리세요.",
     "description": ""
   },
   "Parts.Brush.Revert.Arm.Tip": {
@@ -3531,8 +3615,12 @@
     "message": "먼저 {0}을 되돌리십시오. 붓 다음에 같은 모델에 적용되었으므로, 지금 붓을 되돌리면 그것도 함께 사라집니다.",
     "description": ""
   },
+  "MeshVolume.Revert.TextureStuck": {
+    "message": "윤기를 설정한 뒤 머리 텍스처가 바뀌었고, 이전 백업을 옮기지 못했습니다. 아무것도 바꾸지 않았습니다.",
+    "description": ""
+  },
   "MeshVolume.Revert.NoBackups": {
-    "message": "되돌릴 원본 모델을 하나도 찾지 못했습니다.",
+    "message": "되돌릴 원본 파일을 하나도 찾지 못했습니다.",
     "description": ""
   },
   "MeshVolume.Feature.Toggles": {

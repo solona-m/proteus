@@ -770,6 +770,10 @@ internal static partial class MeshVolumeService
 
     public static int PatchedCount(string modRoot) => ReadRecord(modRoot)?.Files.Count ?? 0;
 
+    /// <summary>A texture is among the files the record would put back: too much to read and write in one frame.</summary>
+    internal static bool HasTextures(string modRoot)
+        => ReadRecord(modRoot)?.Files.Any(f => f.EndsWith(".tex", StringComparison.OrdinalIgnoreCase)) == true;
+
     public static bool IsPatched(string modRoot, string rel)
         => ReadRecord(modRoot)?.Files.Contains(Rel(rel), StringComparer.OrdinalIgnoreCase) == true;
 
@@ -861,7 +865,7 @@ internal static partial class MeshVolumeService
                 0, TexturesStuck: stuck);
         if (restored == 0 && kept == 0)
             return new Outcome(false, ProteusLoc.Localize("MeshVolume.Revert.NoBackups",
-                "None of the original models could be found to restore."), 0);
+                "None of the original files could be found to restore."), 0);
 
         // The record goes only when it has nothing left to describe, and the backups go LAST — a throw
         // between the two would otherwise leave a record naming backups that no longer exist.

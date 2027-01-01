@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using Proteus.Gui;
 using Proteus.Localization;
 using Xunit;
 
@@ -68,6 +69,96 @@ public class PartsPanelFlowTests
         var flow = Source("PartsPanel.Flow.cs");
         Assert.Contains("HairFlowPolicy.StrokeFor(ImGui.GetIO().KeyCtrl)", Method(flow, "private void PumpFlow("));
         Assert.Contains("HairFlowPolicy.Notes(flowAnswers, flowStored)", Method(flow, "private void DrawFlowSettings("));
+    }
+
+    private static string Shine => Source("PartsPanel.Shine.cs");
+
+    [Fact]
+    [Trait("Plan", "AC-hair-flow-brush-11")]
+    public void Shine_applies_on_release_and_redraws_without_reopening_the_model()
+    {
+        var draw = Method(Shine, "private void DrawShine(");
+        Assert.True(draw.IndexOf("IsItemDeactivatedAfterEdit()", StringComparison.Ordinal) < draw.IndexOf("StartShine(chosen)", StringComparison.Ordinal));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(draw, @"StartShine\("));
+        Assert.Contains("DrawShine();", Method(Source("PartsPanel.Flow.cs"), "private void DrawFlowSettings("));
+        // Slow work is never on the frame.
+        Assert.Contains("Task.Run(() => MeshVolumeService.SetShine(", Method(Shine, "private HairFlowPolicy.ShineBlock StartShine("));
+        var finish = Method(Shine, "private void FinishShine(");
+        Assert.True(finish.IndexOf("penumbra.ReloadModDirectory(job.ModDir);", StringComparison.Ordinal)
+                    < finish.IndexOf("compositor.RedrawForChangedModel(", StringComparison.Ordinal));
+        foreach (var never in new[] { "AfterModChange", "SelectModel", "AfterBrushWritten" }) Assert.DoesNotContain(never, finish);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-hair-flow-brush-68")]
+    public void A_stroke_waiting_to_save_survives_a_finished_set()
+    {
+        foreach (var method in new[] { Method(Shine, "private void FinishShine("), Method(Shine, "private HairFlowPolicy.ShineBlock StartShine(") })
+            foreach (var never in new[] { "brushChangedAt", "lastSave", "knownFile", "FlushPending" }) Assert.DoesNotContain(never, method);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-hair-flow-brush-44")]
+    public void A_finished_job_reloads_its_own_mod_and_leaves_another_models_slider()
+    {
+        // A set: its own mod by name whatever is open, and the open model never reopened.
+        Assert.Equal(new PartsPanel.ShineAfter(false, true, true), PartsPanel.AfterShineJob(PartsPanel.ShineKind.Set, wrote: true, sameMod: true));
+        Assert.Equal(new PartsPanel.ShineAfter(false, true, false), PartsPanel.AfterShineJob(PartsPanel.ShineKind.Set, wrote: true, sameMod: false));
+        Assert.Equal(new PartsPanel.ShineAfter(false, false, true), PartsPanel.AfterShineJob(PartsPanel.ShineKind.Set, wrote: false, sameMod: true));
+        // An undo: the open mod read again, whichever of its models is open; another mod's panel left alone.
+        Assert.Equal(new PartsPanel.ShineAfter(true, false, false), PartsPanel.AfterShineJob(PartsPanel.ShineKind.Undo, wrote: true, sameMod: true));
+        Assert.Equal(new PartsPanel.ShineAfter(false, true, false), PartsPanel.AfterShineJob(PartsPanel.ShineKind.Undo, wrote: true, sameMod: false));
+        Assert.Equal(new PartsPanel.ShineAfter(false, false, false), PartsPanel.AfterShineJob(PartsPanel.ShineKind.Undo, wrote: false, sameMod: false));
+
+        Assert.Contains("if (job.ModelKey == ViewportKey && !statusIsError) shineShown = job.Percent;", Method(Shine, "private void FinishShine("));
+        Assert.Contains("penumbra.ReloadModDirectory(job.ModDir);", Method(Shine, "private void FinishUndoJob("));
+        // A reading begun for another model, or before a job, never lands.
+        Assert.Contains("if (shineReading?.Id != id) return;", Method(Shine, "private void EnsureShine("));
+        Assert.Contains("ForgetShine(newModel: true);", Method(Source("PartsPanel.cs"), "private void ResetForNewModel("));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-hair-flow-brush-45")]
+    public void Shine_and_every_other_writer_wait_for_each_other()
+    {
+        var panel = Source("PartsPanel.cs");
+        foreach (var signature in new[] { "private bool BeforeRefitSave(", "private void RevertBrush(", "private void ApplyToOtherSizes(", "private void Revert(",
+                                          "private void DrawRetarget(", "private void DrawEditActions(" })
+            Assert.Contains("shineJob != null", Method(panel, signature));
+        Assert.Contains("applySizesTask == null && shineJob == null && FlushPending()", panel);
+        Assert.Contains("blocked: shineJob != null", Method(panel, "private void DrawEditActions("));
+        var matcaps = Source("PartsPanel.Matcaps.cs");
+        Assert.Contains("shineJob != null", Method(matcaps, "private void StartMatcapApply("));
+        Assert.Contains("shineJob != null", Method(matcaps, "private void StartMatcapUndo("));
+        Assert.Contains("shineJob != null", Method(Source("PartsPanel.Accessory.cs"), "private AccessoryBlock CurrentAccessoryBlock("));
+        Assert.Contains("shineJob != null);", Source("PartsPanel.Reconcile.cs"));
+        // The other way round.
+        var block = Method(Shine, "private HairFlowPolicy.ShineBlock ShineBlockNow(");
+        foreach (var other in new[] { "JobsRunning", "sizeSet.RunningOn(modDir)", "retarget.SavingInto(modDir)", "copyAwaitingEnable" }) Assert.Contains(other, block);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-hair-flow-brush-57")]
+    public void Undo_is_a_job_when_any_texture_is_recorded()
+    {
+        var revert = Method(Source("PartsPanel.cs"), "private void RevertBrush(");
+        int asks = revert.IndexOf("MeshVolumeService.HasTextures(root)", StringComparison.Ordinal);
+        Assert.True(asks >= 0 && asks < revert.IndexOf("MeshVolumeService.Revert(root)", StringComparison.Ordinal));
+        Assert.Contains("StartUndoJob(root, dir);", revert);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-hair-flow-brush-60")]
+    public void Strokes_and_saves_wait_for_an_undo_job()
+    {
+        var panel = Source("PartsPanel.cs");
+        foreach (var signature in new[] { "private void PumpBrush(", "private void PumpMove(", "private void HandleUndoShortcut(", "private void SaveBrush(", "private void DrawEditActions(" })
+            Assert.Contains("UndoRunning", Method(panel, signature));
+        Assert.Contains("!UndoRunning", Method(Source("PartsPanel.Flow.cs"), "private void DrawFlowSettings("));
+        // It can't begin under an open stroke, and what slipped in while it ran is dropped before the model is read again.
+        Assert.Contains("Editing", Method(panel, "private void RevertBrush("));
+        var finish = Method(Shine, "private void FinishUndoJob(");
+        Assert.True(finish.IndexOf("brushChangedAt = -1;", StringComparison.Ordinal) < finish.IndexOf("AfterModChange(job.Root);", StringComparison.Ordinal));
     }
 
     [Fact]

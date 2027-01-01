@@ -69,6 +69,22 @@ internal sealed record StudioFlowRequest(string Part, int Count);
 /// <summary>What <c>GET /studio/flow</c> found: refused, or its answer body.</summary>
 internal sealed record StudioFlowOutcome(StudioRefusal? Refused, object? Body);
 
+/// <summary>What starting <c>studio-shine</c> did: refused, or started the panel's job <see cref="Run"/>.</summary>
+internal sealed record StudioShineStart(StudioRefusal? Refused, int Run);
+
+/// <summary>That job's state: still writing, or done with <see cref="Result"/>.</summary>
+internal sealed record StudioShineStatus(bool Running, StudioShineResult? Result);
+
+/// <summary>A texture <c>studio-shine</c> did not set, mod-relative, and why.</summary>
+internal sealed record StudioShineSkip(string File, string Reason);
+
+/// <summary>A finished set.</summary>
+/// <param name="Files">The textures the session has changed and the record still names, hashed after this set.</param>
+/// <param name="Left">The hair's textures the tool leaves alone.</param>
+/// <param name="Failed">The textures this set could not write.</param>
+internal sealed record StudioShineResult(int Percent, IReadOnlyList<StudioFile> Files, IReadOnlyList<StudioShineSkip> Left,
+                                         IReadOnlyList<StudioShineSkip> Failed, string? Error);
+
 /// <summary>The Matcaps tool's click preview, already validated: tick <see cref="Parts"/> and click an image or a library
 /// option, or <see cref="End"/> the preview.</summary>
 internal sealed record StudioMatcapPreviewRequest(IReadOnlyList<string> Parts, string? Image, bool Pack, string? Library,
@@ -252,6 +268,13 @@ internal interface IStudioHarness
     /// <summary>Run one stroke of the Hair flow tool (or its Set from UVs) through the tool's own code, and save it —
     /// refused (studio-changed) as <see cref="Drag"/> is. Framework thread.</summary>
     StudioCombOutcome Comb(StudioCombRequest request, StudioSession session);
+
+    /// <summary>Set the Hair flow tool's Shine through the tool's own job, as letting go of the slider does — refused
+    /// (studio-changed) as <see cref="Drag"/> is. Framework thread.</summary>
+    StudioShineStart StartShine(int percent, StudioSession session);
+
+    /// <summary>The state of Shine job <paramref name="run"/>; null when it is not this panel's latest. Framework thread.</summary>
+    StudioShineStatus? ShineStatus(int run, StudioSession session);
 
     /// <summary>A part's strand directions as the open edit has them. Framework thread. Reads only.</summary>
     StudioFlowOutcome Flow(StudioFlowRequest request);

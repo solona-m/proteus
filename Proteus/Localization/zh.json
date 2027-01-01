@@ -3035,6 +3035,82 @@
     "message": "{0} 没有空间存放发丝走向",
     "description": ""
   },
+  "Parts.Flow.Shine": {
+    "message": "光泽",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Tip": {
+    "message": "让整个头发更有光泽，使高光沿着你梳理的走向。\n没有走向的头发变化很小。\n它保存在头发自己的贴图里，因此这个模组中共用该贴图的所有选项和发型都会一起改变。\n设为 0 可恢复作者的贴图；笔画的撤销按钮不会影响它。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Reading": {
+    "message": "正在查找这头发的贴图…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Working": {
+    "message": "正在设置光泽…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Undoing": {
+    "message": "正在恢复作者的文件…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Busy": {
+    "message": "还有其他内容正在保存到这个模组，完成后即可设置光泽。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NotHair": {
+    "message": "光泽只对使用头发着色器的部件有效。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoMask": {
+    "message": "这头发的材质没有决定光泽的贴图。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NotInMod": {
+    "message": "这头发的光泽来自不在此模组中的贴图，无法在这里修改。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.OtherUse": {
+    "message": "这头发的光泽贴图在此模组中还有其他用途，修改会破坏那部分。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Unsupported": {
+    "message": "这头发的光泽贴图格式无法在这里修改。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoEncoder": {
+    "message": "Proteus 的快速压缩组件未能加载，这头发的贴图太大，无法在这台电脑上压缩。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.SomeLeft.Fmt": {
+    "message": "这头发有 {0} 张贴图无法设置光泽，将保持原样。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Set.Fmt": {
+    "message": "光泽已设为 {0}%。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Restored": {
+    "message": "头发已恢复作者原本的光泽。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoBackup.Fmt": {
+    "message": "找不到 {0} 的作者原件，因此未更改其光泽。重新安装模组即可找回。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Changed.Fmt": {
+    "message": "{0} 在设置光泽时发生了变化，因此未改动。请重新设置。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Stuck.Fmt": {
+    "message": "{0} 在设置光泽后已更新，旧副本无法移开。请关闭正在使用该模组文件的程序后重试。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Failed.Fmt": {
+    "message": "无法更改 {0} 的光泽。请关闭正在使用该模组文件的程序后重试。",
+    "description": ""
+  },
   "Parts.Tool.Move": {
     "message": "移动",
     "description": ""
@@ -3424,11 +3500,19 @@
     "description": ""
   },
   "Parts.Brush.Revert.Tip": {
-    "message": "把笔刷在这个模组中修改过的每个模型，完全恢复为作者制作时的样子。",
+    "message": "把笔刷在这个模组中修改过的每个模型，以及光泽修改过的每张头发贴图，\n完全恢复为作者制作时的样子。",
     "description": ""
   },
   "Parts.Brush.Reverted.Fmt": {
-    "message": "已将 {0} 个模型恢复为作者制作时的样子。",
+    "message": "已将 {0} 个文件恢复为作者制作时的样子。",
+    "description": ""
+  },
+  "Parts.Brush.Revert.Kept.Fmt": {
+    "message": "有 {0} 张头发贴图在设置光泽后发生了变化，已保持原样。",
+    "description": ""
+  },
+  "Parts.Brush.Revert.Stuck.Fmt": {
+    "message": "有 {0} 张已变化的头发贴图的旧副本无法移开。请关闭正在使用该模组文件的程序后再次撤销。",
     "description": ""
   },
   "Parts.Brush.Revert.Arm.Tip": {
@@ -3531,8 +3615,12 @@
     "message": "请先撤销{0}：它是在笔刷之后应用到同一个模型上的，现在撤销笔刷会连带把它一起撤销。",
     "description": ""
   },
+  "MeshVolume.Revert.TextureStuck": {
+    "message": "头发贴图在设置光泽后发生了变化，旧备份无法移开。未做任何更改。",
+    "description": ""
+  },
   "MeshVolume.Revert.NoBackups": {
-    "message": "找不到任何可供恢复的原始模型。",
+    "message": "找不到任何可供恢复的原始文件。",
     "description": ""
   },
   "MeshVolume.Feature.Toggles": {

@@ -23,7 +23,56 @@ public sealed partial class PartsPanel
         otherMeshes = flowAnswers.Count(a => a.Value != HairFlowMeshes.Answer.Combable),
         withoutElement = flowAnswers.Count(a => a.Value == HairFlowMeshes.Answer.Combable && !flowStored.Contains(a.Key)),
         set = vol.FlowSetCount,
+        shine = new
+        {
+            percent = shineShown, files = shineView?.Found.Files ?? [], busy = shineJob != null,
+            note = ShineBlockNow() is var b && b == HairFlowPolicy.ShineBlock.None ? null : b.ToString(),
+        },
     };
+
+    private (int Run, int Percent, HashSet<string> Before, IReadOnlyList<HairShineFiles.Left> Left)? shineStarted;
+    private (int Run, IReadOnlyList<MeshVolumeService.ShineResult> Results, string? Error)? shineDone;
+
+    partial void ShineDone(HairShineJob job, IReadOnlyList<MeshVolumeService.ShineResult> results, string? error)
+        => shineDone = (job.Run, results, error);
+
+    StudioShineStart IStudioHarness.StartShine(int percent, StudioSession session)
+    {
+        HarnessSync();
+        static StudioShineStart Refuse(int status, string code, string message) => new(new StudioRefusal(status, code, message), 0);
+        if (parts == null || HarnessRoot(session.ModDir) is not { } root) return Refuse(409, "studio-changed", "no model is open");
+        if (shineJob != null) return Refuse(409, "studio-busy", "the Studio is still writing hair textures");
+        if (Touched(session, root) is { } touched)
+            return Refuse(409, "studio-changed", $"the model or its files changed since the harness last left them ({touched}); put back");
+        if (EditPending()) return Refuse(409, "studio-busy", "the Studio has an edit under way or not saved yet");
+        if (tool != Tool.Flow) return Refuse(409, "wrong-tool", $"the Studio's tool is {tool}; set the tool to flow first");
+
+        var left = shineView?.Found.Left ?? [];
+        var before = RecordFiles(root);
+        var block = StartShine(percent);
+        if (block != HairFlowPolicy.ShineBlock.None)
+            return Refuse(409, block switch
+            {
+                HairFlowPolicy.ShineBlock.NotHair => "not-hair",
+                HairFlowPolicy.ShineBlock.Reading or HairFlowPolicy.ShineBlock.Working or HairFlowPolicy.ShineBlock.Busy => "studio-busy",
+                _ => "no-mask",
+            }, HairFlowPolicy.ShineReason(block) ?? "the Studio is still writing hair textures");
+        shineStarted = (shineRun, percent, before, left);
+        return new StudioShineStart(null, shineRun);
+    }
+
+    StudioShineStatus? IStudioHarness.ShineStatus(int run, StudioSession session)
+    {
+        if (run == 0 || run != shineRun || shineStarted is not { } started || started.Run != run) return null;
+        if (shineJob != null || shineDone is not { } done || done.Run != run || HarnessRoot(session.ModDir) is not { } root)
+            return new StudioShineStatus(true, null);
+        return new StudioShineStatus(false, new StudioShineResult(
+            started.Percent, SessionFiles(root, started.Before, session),
+            [.. started.Left.Select(l => new StudioShineSkip(l.Rel, l.Why.ToString()))],
+            [.. done.Results.Where(r => r.Problem != MeshVolumeService.ShineProblem.None)
+                            .Select(r => new StudioShineSkip(r.Rel, r.Problem.ToString()))],
+            done.Error));
+    }
 
     StudioCombOutcome IStudioHarness.Comb(StudioCombRequest request, StudioSession session)
     {

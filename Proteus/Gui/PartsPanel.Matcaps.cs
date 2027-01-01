@@ -335,7 +335,7 @@ public sealed partial class PartsPanel
             else { PushMatcapPreview(pending.Gen, pending.Key, pending.Built); return; }
         }
 
-        bool busy = matcapJob is { IsCompleted: false } || preview.Busy || matcapBuild is { IsCompleted: false };
+        bool busy = matcapJob is { IsCompleted: false } || shineJob != null || preview.Busy || matcapBuild is { IsCompleted: false };
         switch (matcapPreview.Next(now.Key, now.Blocked, busy))
         {
             case MatcapPreviewState.Step.Build:
@@ -539,7 +539,7 @@ public sealed partial class PartsPanel
         matcapPanel.Draw(new MatcapPanel.Context
         {
             Penumbra = penumbra.IsAvailable,
-            Busy = matcapJob is { IsCompleted: false },
+            Busy = matcapJob is { IsCompleted: false } || shineJob != null,
             Ticked = chosen,
             MaterialRoom = room,
             Images = matcapImages,
@@ -616,7 +616,7 @@ public sealed partial class PartsPanel
     private void StartMatcapApply(MatcapChoice choice, bool confirmEnable)
     {
         matcapError = null;
-        if (matcapJob is { IsCompleted: false } || parts == null || modelIndex < 0) return;
+        if (matcapJob is { IsCompleted: false } || shineJob != null || parts == null || modelIndex < 0) return;
         // A pending brush stroke rewrites the whole model from its opening bytes: save it first, or stop.
         if (!FlushPending()) return;   // the save says why in the status line
         // Made again on disk: the ticked parts are the old model's, and would land on other parts of the new one.
@@ -727,7 +727,7 @@ public sealed partial class PartsPanel
     private void StartMatcapUndo(bool forget)
     {
         matcapError = null;
-        if (matcapJob is { IsCompleted: false } || ModRoot() is not { } root || modelIndex < 0) return;
+        if (matcapJob is { IsCompleted: false } || shineJob != null || ModRoot() is not { } root || modelIndex < 0) return;
         if (!FlushPending()) return;
         TakeDownMatcapPreviewForJob();
         var rel = models[modelIndex].File;

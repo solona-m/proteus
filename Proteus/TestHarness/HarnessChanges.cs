@@ -814,6 +814,25 @@ internal sealed partial class HarnessChanges(IHarnessGame game, SessionNames nam
         return ChangeResult.Ok(answer);
     }
 
+    /// <summary>Start the Hair flow tool's Shine job on the session's model. Null run on a refusal.</summary>
+    public (ChangeResult? Refused, int Run) StudioShine(int percent)
+    {
+        if (SessionRefusal() is { } refused) return (refused, 0);
+        var o = game.Studio!.StartShine(percent, studio!);
+        if (o.Refused is { } r) return (ChangeResult.Fail(r.Status, r.Code, r.Message), 0);
+        log?.Information("[Proteus] test harness: set the hair's shine to {0}% in {1}", percent, studio!.ModDir);
+        return (null, o.Run);
+    }
+
+    /// <summary>How that job stands. Once it is done, what it wrote is recorded for put-back in the same framework call.</summary>
+    internal StudioShineStatus? StudioShineStatus(int run)
+    {
+        if (game.Studio is not { } port || studio is not { } session) return null;
+        var status = port.ShineStatus(run, session);
+        if (status?.Result is { } result) session.Record(result.Files, session.EditVersion);   // the model itself is as it was
+        return status;
+    }
+
     /// <summary>The Matcaps tool's click preview on the session's model: a Penumbra temporary mod, never a mod write.</summary>
     public ChangeResult StudioMatcapPreview(StudioMatcapPreviewRequest request)
     {

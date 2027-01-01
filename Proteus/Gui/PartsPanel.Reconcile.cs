@@ -44,14 +44,14 @@ public sealed partial class PartsPanel
 
     internal static bool IsReconcileEvent(ModSettingChange change) => change == ModSettingChange.Edited;
 
-    /// <summary>A Studio job writing into the open mod in the background: a size set, a matcap, an accessory save, or
-    /// a refit Penumbra is still registering.</summary>
-    internal static bool JobsBlock(bool sizes, bool matcap, bool accessory, bool refitPending)
-        => sizes || matcap || accessory || refitPending;
+    /// <summary>A Studio job writing into the open mod in the background: a size set, a matcap, an accessory save, a refit
+    /// Penumbra is still registering, or a hair's shine or its undo.</summary>
+    internal static bool JobsBlock(bool sizes, bool matcap, bool accessory, bool refitPending, bool shine)
+        => sizes || matcap || accessory || refitPending || shine;
 
     private bool JobsRunning
         => JobsBlock(applySizesTask != null, matcapJob != null, accessoryJob != null,
-                     modDir != null && refitMods.IsPendingFor(modDir));
+                     modDir != null && refitMods.IsPendingFor(modDir), shineJob != null);
 
     /// <summary>Whether an automatic pass may write into the open mod now.</summary>
     internal static bool ReconcileMayRun(bool modOpen, bool legacy, bool vanillaOpen, bool copyRegistering, bool jobs,

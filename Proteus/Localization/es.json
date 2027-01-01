@@ -3035,6 +3035,82 @@
     "message": "sin espacio para direcciones en {0}",
     "description": ""
   },
+  "Parts.Flow.Shine": {
+    "message": "Brillo",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Tip": {
+    "message": "Hace todo el pelo más brillante, para que el brillo siga las direcciones que has peinado.\nEl pelo sin direcciones apenas cambia.\nSe guarda en la propia textura del pelo, así que también cambian todas las opciones y peinados de este mod que la comparten.\nCon 0 vuelve la textura del autor; el botón Deshacer de los trazos no lo cambia.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Reading": {
+    "message": "Buscando las texturas de este pelo…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Working": {
+    "message": "Aplicando el brillo…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Undoing": {
+    "message": "Devolviendo los archivos del autor…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Busy": {
+    "message": "Todavía se está guardando otra cosa en este mod. Podrás ajustar el brillo cuando termine.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NotHair": {
+    "message": "El brillo solo funciona en piezas que usan el shader de pelo.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoMask": {
+    "message": "El material de este pelo no tiene ninguna textura que defina su brillo.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NotInMod": {
+    "message": "El brillo de este pelo viene de una textura que no está en este mod, así que aquí no se puede cambiar.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.OtherUse": {
+    "message": "La textura de brillo de este pelo también se usa para otra cosa en este mod, y cambiarla la estropearía.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Unsupported": {
+    "message": "La textura de brillo de este pelo está en un formato que aquí no se puede cambiar.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoEncoder": {
+    "message": "Las texturas de este pelo son demasiado grandes para comprimirlas en este PC, porque el compresor rápido de Proteus no se cargó.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.SomeLeft.Fmt": {
+    "message": "{0} textura(s) de este pelo no admiten brillo y se quedarán como están.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Set.Fmt": {
+    "message": "Brillo ajustado al {0} %.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Restored": {
+    "message": "El pelo vuelve a tener el brillo de su autor.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoBackup.Fmt": {
+    "message": "Falta la copia del autor de {0}, así que no se cambió su brillo. Reinstala el mod para recuperarla.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Changed.Fmt": {
+    "message": "{0} cambió mientras se ajustaba su brillo, así que no se tocó. Ajústalo otra vez.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Stuck.Fmt": {
+    "message": "{0} se actualizó después de ajustar su brillo y no se pudo apartar la copia antigua. Cierra los programas que usen los archivos del mod e inténtalo de nuevo.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Failed.Fmt": {
+    "message": "No se pudo cambiar el brillo de {0}. Cierra los programas que usen los archivos del mod e inténtalo de nuevo.",
+    "description": ""
+  },
   "Parts.Tool.Move": {
     "message": "Mover",
     "description": ""
@@ -3424,11 +3500,19 @@
     "description": ""
   },
   "Parts.Brush.Revert.Tip": {
-    "message": "Devuelve cada modelo que el pincel ha cambiado en este mod exactamente\ncomo lo hizo su autor.",
+    "message": "Devuelve cada modelo que el pincel ha cambiado en este mod, y cada textura\nde pelo que el brillo ha cambiado, exactamente como lo hizo su autor.",
     "description": ""
   },
   "Parts.Brush.Reverted.Fmt": {
-    "message": "{0} modelo(s) devueltos tal como los hizo el autor.",
+    "message": "{0} archivo(s) devueltos tal como los hizo el autor.",
+    "description": ""
+  },
+  "Parts.Brush.Revert.Kept.Fmt": {
+    "message": "{0} textura(s) de pelo cambiaron después de ajustar el brillo y se dejaron como están.",
+    "description": ""
+  },
+  "Parts.Brush.Revert.Stuck.Fmt": {
+    "message": "No se pudieron apartar las copias antiguas de {0} textura(s) de pelo cambiadas. Cierra los programas que usen los archivos del mod y deshaz de nuevo.",
     "description": ""
   },
   "Parts.Brush.Revert.Arm.Tip": {
@@ -3531,8 +3615,12 @@
     "message": "Deshaz primero {0}: se aplicó al mismo modelo después del pincel, así que deshacer el pincel ahora también lo desharia.",
     "description": ""
   },
+  "MeshVolume.Revert.TextureStuck": {
+    "message": "Una textura de pelo cambió después de ajustar el brillo y no se pudo apartar su copia antigua. No se cambió nada.",
+    "description": ""
+  },
   "MeshVolume.Revert.NoBackups": {
-    "message": "No se encontró ninguno de los modelos originales para restaurar.",
+    "message": "No se encontró ninguno de los archivos originales para restaurar.",
     "description": ""
   },
   "MeshVolume.Feature.Toggles": {

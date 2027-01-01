@@ -57,13 +57,15 @@ public class PartsPanelReconcileTests
     [Fact]
     [Trait("Plan", "AC-ghost-part-switches-11")]
     [Trait("Plan", "EDGE-ghost-part-switches-29")]
+    [Trait("Plan", "EDGE-hair-flow-brush-45")]
     public void ReconcileMayRun_and_JobsBlock_truth_tables()
     {
-        Assert.False(PartsPanel.JobsBlock(false, false, false, false));
-        Assert.True(PartsPanel.JobsBlock(true, false, false, false));
-        Assert.True(PartsPanel.JobsBlock(false, true, false, false));
-        Assert.True(PartsPanel.JobsBlock(false, false, true, false));
-        Assert.True(PartsPanel.JobsBlock(false, false, false, true));
+        Assert.False(PartsPanel.JobsBlock(false, false, false, false, false));
+        Assert.True(PartsPanel.JobsBlock(true, false, false, false, false));
+        Assert.True(PartsPanel.JobsBlock(false, true, false, false, false));
+        Assert.True(PartsPanel.JobsBlock(false, false, true, false, false));
+        Assert.True(PartsPanel.JobsBlock(false, false, false, true, false));
+        Assert.True(PartsPanel.JobsBlock(false, false, false, false, true));
 
         Assert.True(PartsPanel.ReconcileMayRun(true, false, false, false, false, false));
         Assert.False(PartsPanel.ReconcileMayRun(false, false, false, false, false, false));   // no mod open

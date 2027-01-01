@@ -72,6 +72,12 @@ internal static class HarnessStudio
          : unknownLabel != null ? new StudioRefusal(404, "unknown-part", $"no part {unknownLabel} in the open model")
          : null;
 
+    /// <summary>A <c>studio-shine</c> body: <c>percent</c>, a whole number from 0 to 100.</summary>
+    internal static (int? Percent, string? Error) ParseShine(JsonElement body)
+        => body.TryGetProperty("percent", out var p) && p.ValueKind == JsonValueKind.Number && p.TryGetInt32(out int percent)
+           && percent is >= 0 and <= 100
+            ? (percent, null) : (null, "percent must be a whole number from 0 to 100");
+
     /// <summary>
     /// A <c>studio-accessory</c> body: <c>parts</c> a non-empty array of distinct part labels, <c>name</c> an optional
     /// string up to <see cref="MaxAccessoryName"/> characters. Fields outside those are refused by the router before this.

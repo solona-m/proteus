@@ -471,6 +471,68 @@ public class HarnessStudioRouteTests : IDisposable
         Assert.Equal([0, 2, 4], HarnessStudio.Spread([0, 1, 2, 3, 4, 5], 3));
     }
 
+    [Fact]
+    [Trait("Plan", "AC-hair-flow-brush-17")]
+    public async Task Shine_sets_reads_back_and_is_put_back()
+    {
+        await Open();
+        studio.ShineResult = new StudioShineResult(60, [new StudioFile("chara/hair_m.tex", "CC")],
+                                                   [new StudioShineSkip("chara/hair_n.tex", "OtherUse")], [], null);
+        int version = f.Changes.StudioSessionNow!.EditVersion;
+        var (status, body) = await f.Post("/actions/studio-shine", """{"percent":60}""");
+        Assert.Equal(202, status);
+        var job = await f.WaitJob(body.GetProperty("job").GetString()!);
+        Assert.Equal("studio-shine", job.GetProperty("kind").GetString());
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, job.GetProperty("error").ValueKind);
+        var result = job.GetProperty("result");
+        Assert.Equal(60, result.GetProperty("percent").GetInt32());
+        Assert.Equal("OtherUse", result.GetProperty("left")[0].GetProperty("reason").GetString());
+        Assert.Equal([60], studio.Shines);
+
+        // Recorded before the job ends, so put-back takes the texture out again; the model's own edit is as it was.
+        Assert.Equal("CC", f.Changes.StudioSessionNow.Files["chara/hair_m.tex"]);
+        Assert.Equal(version, f.Changes.StudioSessionNow.EditVersion);
+        await f.Post("/actions/put-back", "{}");
+        Assert.Equal("CC", Assert.Single(studio.Ended).Files["chara/hair_m.tex"]);
+    }
+
+    [Theory]
+    [Trait("Plan", "EDGE-hair-flow-brush-50")]
+    [InlineData("""{}""")]
+    [InlineData("""{"percent":-1}""")]
+    [InlineData("""{"percent":101}""")]
+    [InlineData("""{"percent":50.5}""")]
+    [InlineData("""{"percent":"50"}""")]
+    [InlineData("""{"percent":50,"file":"x.tex"}""")]
+    public async Task Shine_refuses_bad_input_before_changing_anything(string json)
+    {
+        await Open();
+        var (status, body) = await f.Post("/actions/studio-shine", json);
+        Assert.Equal((400, "invalid-field"), (status, Code(body)));
+        Assert.Empty(studio.Shines);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-hair-flow-brush-50")]
+    public async Task Shine_refusals_free_the_job_and_a_failed_texture_fails_it()
+    {
+        Assert.Equal("no-studio-session", Code((await f.Post("/actions/studio-shine", """{"percent":50}""")).Body));
+        await Open();
+        foreach (var code in new[] { "wrong-tool", "not-hair", "no-mask", "studio-busy" })
+        {
+            studio.ShineRefusal = new StudioRefusal(409, code, "no");
+            Assert.Equal(code, Code((await f.Post("/actions/studio-shine", """{"percent":50}""")).Body));
+        }
+        Assert.Empty(f.Changes.StudioSessionNow!.Files);
+
+        studio.ShineRefusal = null;
+        studio.ShineResult = new StudioShineResult(50, [], [], [new StudioShineSkip("chara/hair_m.tex", "BackupMissing")], null);
+        var (_, body) = await f.Post("/actions/studio-shine", """{"percent":50}""");
+        var job = await f.WaitJob(body.GetProperty("job").GetString()!);
+        Assert.Equal("write-failed", job.GetProperty("error").GetProperty("code").GetString());
+        Assert.Equal("BackupMissing", job.GetProperty("result").GetProperty("failed")[0].GetProperty("reason").GetString());
+    }
+
     // ── put back ────────────────────────────────────────────────────────────
 
     [Fact]

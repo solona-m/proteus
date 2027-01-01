@@ -158,10 +158,12 @@ public sealed partial class PartsPanel
         if (ImGui.Checkbox(ps.FlowLines, ref flowLines)) viewport.Recolour();
         if (ImGui.IsItemHovered()) ImGui.SetTooltip(ps.FlowLinesTip);
 
-        bool can = volume is { FlowReady: true, StrokeOpen: false } && flowAnswers.Values.Contains(HairFlowMeshes.Answer.Combable);
+        bool can = !UndoRunning && volume is { FlowReady: true, StrokeOpen: false } && flowAnswers.Values.Contains(HairFlowMeshes.Answer.Combable);
         using (ImRaii.Disabled(!can))
             if (ImGui.Button(ps.FlowFromUv, FullWidth()) && volume is { } vol) FlowFromUv(vol);
         ProteusStyle.ReasonTooltip(ps.FlowFromUvTip);
+
+        DrawShine();
     }
 
     /// <summary>Another size's directions and answers, for carrying the combing to it. Any thread.</summary>

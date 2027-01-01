@@ -3035,6 +3035,82 @@
     "message": "pas de place pour les directions sur {0}",
     "description": ""
   },
+  "Parts.Flow.Shine": {
+    "message": "Brillance",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Tip": {
+    "message": "Rend toute la chevelure plus brillante, pour que le reflet suive les directions que vous avez peignées.\nDes cheveux sans directions changent peu.\nC'est enregistré dans la texture même des cheveux : toutes les options et coiffures de ce mod qui la partagent changent aussi.\n0 remet la texture de l'auteur ; le bouton Annuler des coups de pinceau n'y touche pas.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Reading": {
+    "message": "Recherche des textures de ces cheveux…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Working": {
+    "message": "Application de la brillance…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Undoing": {
+    "message": "Remise en place des fichiers de l'auteur…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Busy": {
+    "message": "Autre chose est encore en cours d'enregistrement dans ce mod. La brillance sera réglable ensuite.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NotHair": {
+    "message": "La brillance n'agit que sur les pièces qui utilisent le shader des cheveux.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoMask": {
+    "message": "Le matériau de ces cheveux n'a pas de texture qui règle leur brillance.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NotInMod": {
+    "message": "La brillance de ces cheveux vient d'une texture absente de ce mod : elle ne peut pas être changée ici.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.OtherUse": {
+    "message": "La texture de brillance de ces cheveux sert aussi à autre chose dans ce mod, que la modifier abîmerait.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Unsupported": {
+    "message": "La texture de brillance de ces cheveux est dans un format non modifiable ici.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoEncoder": {
+    "message": "Les textures de ces cheveux sont trop grandes pour être compressées sur ce PC, car le compresseur rapide de Proteus ne s'est pas chargé.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.SomeLeft.Fmt": {
+    "message": "{0} texture(s) de ces cheveux ne peuvent pas recevoir de brillance et resteront telles quelles.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Set.Fmt": {
+    "message": "Brillance réglée sur {0} %.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Restored": {
+    "message": "Les cheveux ont retrouvé la brillance de l'auteur.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoBackup.Fmt": {
+    "message": "La copie de l'auteur de {0} est introuvable : sa brillance n'a pas été changée. Réinstallez le mod pour la récupérer.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Changed.Fmt": {
+    "message": "{0} a changé pendant le réglage et n'a pas été touché. Réglez la brillance à nouveau.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Stuck.Fmt": {
+    "message": "{0} a été mis à jour depuis le réglage de sa brillance, et l'ancienne copie n'a pas pu être mise de côté. Fermez tout programme utilisant les fichiers du mod et réessayez.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Failed.Fmt": {
+    "message": "La brillance de {0} n'a pas pu être changée. Fermez tout programme utilisant les fichiers du mod et réessayez.",
+    "description": ""
+  },
   "Parts.Tool.Move": {
     "message": "Déplacer",
     "description": ""
@@ -3424,11 +3500,19 @@
     "description": ""
   },
   "Parts.Brush.Revert.Tip": {
-    "message": "Remet chaque modèle que le pinceau a modifié dans ce mod exactement comme\nson auteur l'avait fait.",
+    "message": "Remet chaque modèle que le pinceau a modifié dans ce mod, et chaque texture\nde cheveux modifiée par la brillance, exactement comme son auteur l'avait fait.",
     "description": ""
   },
   "Parts.Brush.Reverted.Fmt": {
-    "message": "{0} modèle(s) remis comme l'auteur les avait faits.",
+    "message": "{0} fichier(s) remis comme l'auteur les avait faits.",
+    "description": ""
+  },
+  "Parts.Brush.Revert.Kept.Fmt": {
+    "message": "{0} texture(s) de cheveux ont changé depuis le réglage de la brillance et sont restées telles quelles.",
+    "description": ""
+  },
+  "Parts.Brush.Revert.Stuck.Fmt": {
+    "message": "Les anciennes copies de {0} texture(s) de cheveux modifiées n'ont pas pu être mises de côté. Fermez tout programme utilisant les fichiers du mod et annulez à nouveau.",
     "description": ""
   },
   "Parts.Brush.Revert.Arm.Tip": {
@@ -3531,8 +3615,12 @@
     "message": "Annulez d'abord {0} : appliqué au même modèle après le pinceau, remettre le pinceau maintenant l'annulerait aussi.",
     "description": ""
   },
+  "MeshVolume.Revert.TextureStuck": {
+    "message": "Une texture de cheveux a changé depuis le réglage de la brillance, et son ancienne sauvegarde n'a pas pu être mise de côté. Rien n'a été modifié.",
+    "description": ""
+  },
   "MeshVolume.Revert.NoBackups": {
-    "message": "Aucun des modèles d'origine n'a pu être retrouvé pour être restauré.",
+    "message": "Aucun des fichiers d'origine n'a pu être retrouvé pour être restauré.",
     "description": ""
   },
   "MeshVolume.Feature.Toggles": {

@@ -146,6 +146,26 @@ internal sealed class FakeStudio(Action<string> fw) : IStudioHarness
              : new StudioFlowOutcome(null, new { part = request.Part, sample = new[] { new { vertex = 7, flow = new[] { 0f, 1f, 0f }, stored = true, set = true } } });
     }
 
+    public List<int> Shines = [];
+    public StudioRefusal? ShineRefusal;
+    public int ShineRun;
+    /// <summary>What <see cref="ShineStatus"/> answers for the latest run: null result while "running".</summary>
+    public StudioShineResult? ShineResult;
+
+    public StudioShineStart StartShine(int percent, StudioSession session)
+    {
+        fw(nameof(StartShine));
+        if (ShineRefusal != null) return new StudioShineStart(ShineRefusal, 0);
+        Shines.Add(percent);
+        return new StudioShineStart(null, ++ShineRun);
+    }
+
+    public StudioShineStatus? ShineStatus(int run, StudioSession session)
+    {
+        fw(nameof(ShineStatus));
+        return run != ShineRun || run == 0 ? null : new StudioShineStatus(ShineResult == null, ShineResult);
+    }
+
     public StudioPutBack EndSession(StudioSession session, bool refreshGame)
     {
         fw(nameof(EndSession));

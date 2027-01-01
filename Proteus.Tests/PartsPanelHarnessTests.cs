@@ -104,6 +104,24 @@ public class PartsPanelHarnessTests
     }
 
     [Fact]
+    [Trait("Plan", "AC-hair-flow-brush-17")]
+    public void Shine_runs_the_tools_own_job_and_records_its_files()
+    {
+        var src = File.ReadAllText(Path.Combine(Gui(), "PartsPanel.Harness.Flow.cs"));
+        var start = Method(src, "StudioShineStart IStudioHarness.StartShine(");
+        Assert.True(Index(start, "Touched(session, root)") < Index(start, "StartShine(percent)"));
+        Assert.DoesNotContain("SetShine(", src);
+        Assert.Contains("SessionFiles(root, started.Before, session)", Method(src, "StudioShineStatus? IStudioHarness.ShineStatus("));
+
+        // Textures are hashed afresh only at put-back, which waits for a running job.
+        var h = Harness();
+        Assert.Contains("if (atPutBack) harnessTextureHashes.Clear();", Method(h, "StudioFacts HarnessFacts("));
+        Assert.Contains("ApplyingSizes: applySizesTask != null || shineJob != null", h);
+        Assert.Single(Regex.Matches(h, @"HarnessFacts\(session, root, atPutBack: true\)"));
+        Assert.Contains("HarnessFacts(session, root, atPutBack: true)", Method(h, "StudioPutBack IStudioHarness.EndSession("));
+    }
+
+    [Fact]
     [Trait("Plan", "AC-move-all-parts-15")]
     [Trait("Plan", "EDGE-move-all-parts-36")]
     [Trait("Plan", "EDGE-move-all-parts-39")]
@@ -112,7 +130,7 @@ public class PartsPanelHarnessTests
         var h = Harness();
         var end = Method(h, "StudioPutBack IStudioHarness.EndSession(");
         // Gathered, planned and acted on in this one call.
-        Assert.True(Index(end, "HarnessFacts(session, root)") < Index(end, "HarnessStudio.PlanPutBack("));
+        Assert.True(Index(end, "HarnessFacts(session, root, atPutBack: true)") < Index(end, "HarnessStudio.PlanPutBack("));
         Assert.Contains("ReloadAfterRevert(session.ModDir, root, plan.ReloadByName)", end);
         Assert.True(Index(end, "HarnessStudio.PlanPutBack(") < Index(end, "MeshVolumeService.Revert("));
         Assert.Contains("if (plan.Files == \"changed\")", end);
