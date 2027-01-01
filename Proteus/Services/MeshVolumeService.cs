@@ -109,8 +109,10 @@ internal static partial class MeshVolumeService
     /// <param name="WindMeshesRefused">Meshes wind could not be written to because the wind channel could not
     /// be added — every declaration slot used, or a vertex record already at the format's size limit.</param>
     /// <param name="FlowMeshesRefused">Meshes whose combed directions were left out: the file has no room for them.</param>
+    /// <param name="TexturesKept">An undo's: hair masks left as they are, because they changed since Shine was set.</param>
+    /// <param name="TexturesStuck">An undo's: of those, how many it couldn't settle, and stay recorded.</param>
     public sealed record Outcome(bool Ok, string Message, int FilesWritten, int UnmappedSpares = 0,
-                                 int WindMeshesRefused = 0, int FlowMeshesRefused = 0);
+                                 int WindMeshesRefused = 0, int FlowMeshesRefused = 0, int TexturesKept = 0, int TexturesStuck = 0);
 
     /// <summary>The bytes of one edited model, plus what the caller needs to warn about.</summary>
     /// <param name="UnmappedSpares">As <see cref="Outcome"/>'s: distinct spares, not the slots naming them.</param>
@@ -818,7 +820,7 @@ internal static partial class MeshVolumeService
                     "Undo {0} first: it was applied to the same model after the brush was, so putting the "
                   + "brush back now would also undo it."), other.Name), 0);
 
-        int restored = 0;
+        int restored = 0, kept = 0, stuck = 0;
         var reason = "";
         var rels = record.Files.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         // Every target and backup classified before the first write: one outside the mod is skipped, never touched.
@@ -830,9 +832,22 @@ internal static partial class MeshVolumeService
         {
             if (!at.TryGetValue(rel, out var where)) { reason = rel; continue; }
             var backup = where.Backup;
-            if (!File.Exists(backup)) { reason = rel; continue; }
             try
             {
+                // A mask updated since Shine was set is the author's: the old copy is moved out of the way, never put back
+                // over it. Before the restores, as the backup folder goes after the last one.
+                if (rel.EndsWith(".tex", StringComparison.OrdinalIgnoreCase) && File.Exists(where.File))
+                {
+                    PenumbraModMeta.ClearTempsOf(where.File);
+                    if (JudgeShine(record, rel, where.File, backup).State == ShineState.Changed)
+                    {
+                        if (!SetAside(modRoot, rel, backup)) { stuck++; continue; }
+                        record.Take(rel);
+                        kept++;
+                        continue;
+                    }
+                }
+                if (!File.Exists(backup)) { reason = rel; continue; }
                 PenumbraModMeta.AtomicWrite(where.File, File.ReadAllBytes(backup));
                 record.Take(rel);
                 restored++;
@@ -840,7 +855,11 @@ internal static partial class MeshVolumeService
             catch { reason = rel; }
         }
 
-        if (restored == 0)
+        if (restored == 0 && kept == 0 && stuck > 0)
+            return new Outcome(false, ProteusLoc.Localize("MeshVolume.Revert.TextureStuck",
+                "A hair texture has changed since Shine was set, and its old backup could not be moved aside. Nothing was changed."),
+                0, TexturesStuck: stuck);
+        if (restored == 0 && kept == 0)
             return new Outcome(false, ProteusLoc.Localize("MeshVolume.Revert.NoBackups",
                 "None of the original models could be found to restore."), 0);
 
@@ -860,7 +879,7 @@ internal static partial class MeshVolumeService
         ModelBackupOrder.ForgetUndone(modRoot, BackupSubdir);
 
         _ = reason;
-        return new Outcome(true, "", restored);
+        return new Outcome(true, "", restored, TexturesKept: kept, TexturesStuck: stuck);
     }
 
     /// <summary>Copy the author's file aside, ONCE — a second pass must not overwrite the pristine copy.</summary>
