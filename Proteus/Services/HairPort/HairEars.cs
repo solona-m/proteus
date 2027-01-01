@@ -20,8 +20,9 @@ namespace Proteus.Services;
 internal static class HairEars
 {
     /// <summary>Raised whenever the ears would come out differently, so eared ports — and only those — are made again.
-    /// What a port's record says it was made with (<see cref="HairPortRecord.Entry.Ears"/>).</summary>
-    public const int Version = 1;
+    /// What a port's record says it was made with (<see cref="HairPortRecord.Entry.Ears"/>). 2: tagged, so an option of
+    /// the mod can hide them (<see cref="HairEarsSwitch"/>).</summary>
+    public const int Version = 2;
 
     private const string ExtraBonePrefix = "j_ex_";
     private const string HeadBone = "j_kao";
@@ -77,6 +78,9 @@ internal static class HairEars
                                                  .Where(b => b.StartsWith(ExtraBonePrefix, StringComparison.Ordinal) || !have.Contains(b)))
                 model = ModelAttributeWriter.RenameBone(model, bone, HeadBone);
 
+            // Always, whether or not the mod has the switch: the plain line asked for later then needs no new model.
+            model = ModelAttributeWriter.AddAttribute(model, HairEarsSwitch.Attribute(race, id), Submeshes(model));
+
             return Files(race, id, materials, readGame, out refusal) is { } files ? new Donor(model, files) : null;
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IndexOutOfRangeException or IOException)
@@ -84,6 +88,13 @@ internal static class HairEars
             refusal = CantAdd(ex.Message);
             return null;
         }
+    }
+
+    private static List<(int Mesh, int Submesh)> Submeshes(byte[] model)
+    {
+        var src = SecondSkinWriter.Parse(model);
+        return Enumerable.Range(0, src.MeshCount)
+            .SelectMany(m => Enumerable.Range(0, BitConverter.ToUInt16(model, src.MeshStart + m * 36 + 12)).Select(s => (m, s))).ToList();
     }
 
     /// <summary>

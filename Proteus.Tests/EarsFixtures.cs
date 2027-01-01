@@ -85,10 +85,26 @@ internal static class EarsFixtures
         return mod;
     }
 
-    /// <summary>The Port button: Miqo'te, with or without ears.</summary>
+    /// <summary>The Miqo'te port in exactly this form, whatever the mod has: what the builder makes of one. The Port button
+    /// only ever adds a form (<see cref="Ask"/>).</summary>
     public static HairPortBuilder.Plan Plan(Mod mod, bool ears, Func<string, byte[]?>? game = null, string? source = null)
-        => HairPortPanel.PlanByHand(mod.Root, source ?? Source, new Dictionary<ushort, bool> { [Miqo] = ears }, Pbd(),
+        => HairPortBuilder.Build(mod.Root, source ?? Source, [Miqo], Pbd(), game ?? Game(), withSharers: false,
+                                 ears: new Dictionary<ushort, bool> { [Miqo] = ears });
+
+    /// <summary>The Port button: Miqo'te, with these of its lines ticked.</summary>
+    public static HairPortBuilder.Plan Ask(Mod mod, HairLines lines, Func<string, byte[]?>? game = null, string? source = null)
+        => HairPortPanel.PlanByHand(mod.Root, source ?? Source, new Dictionary<ushort, HairLines> { [Miqo] = lines }, Pbd(),
                                     game ?? Game(), default, null);
+
+    /// <summary>The Port button pressed: planned and saved as the panel does.</summary>
+    public static HairPortWriter.Outcome Press(Mod mod, HairLines lines, Func<string, byte[]?>? game = null, string? source = null)
+    {
+        var plan = Ask(mod, lines, game, source);
+        Assert.Empty(plan.Refused);
+        var saved = HairPortPanel.SaveByHand(mod.Root, plan, null);
+        Assert.True(saved.Ok, saved.Message);
+        return saved;
+    }
 
     public static void Port(Mod mod, bool ears, Func<string, byte[]?>? game = null, string? source = null)
     {

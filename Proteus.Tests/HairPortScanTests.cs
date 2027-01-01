@@ -746,6 +746,23 @@ public partial class HairPortScanTests
         Assert.Equal("", s.Run([7], force: true).Rows.Single().Message);
     }
 
+    /// <summary>The ears' switch can't be brought in line after a remake: the port is fitted, and the log says so.</summary>
+    [Fact]
+    [Trait("Plan", "EDGE-hair-ears-toggle-9")]
+    public void A_switch_error_on_the_automatic_path_is_logged()
+    {
+        using var s = new Setup();
+        var root = s.DefaultDataMod("Floof", 7);
+        // Entries an older build left behind, with no eared port: due to go at the next save.
+        File.WriteAllText(Path.Combine(root, "meta.json"), File.ReadAllText(Path.Combine(root, "meta.json")).Replace("\"Groups\":[]",
+            "\"Groups\":[{\"Name\":\"Ears\",\"Type\":\"Single\",\"Options\":[{\"Name\":\"On\",\"Files\":{},\"Manipulations\":[{\"Type\":\"Atr\","
+          + "\"Manipulation\":{\"Slot\":\"Hair\",\"Attribute\":\"atrx_proteus_ears_c0801h0007\",\"Entry\":true}}]}]}]"));
+        HairEarsSwitch.BeforeWrite = () => throw new IOException("held open");
+        try { Assert.Equal(HairPortScan.RowState.Fitted, s.Run([7]).Rows.Single().State); }
+        finally { HairEarsSwitch.BeforeWrite = null; }
+        Assert.Contains(s.Host.Lines, l => l.Contains("held open"));
+    }
+
     /// <summary>
     /// Every port a save wrote, sharers included, remembers what it warned of — and one that warned of nothing forgets
     /// an earlier port's warning; a race not written, or a port that only took an old skeleton out, keeps what it had.

@@ -179,7 +179,7 @@ public class HairEarsTests
             (201, 101, new() { ["j_kao"] = System.Numerics.Matrix4x4.Identity }),
             (701, 101, new() { ["j_kao"] = System.Numerics.Matrix4x4.Identity }),
             (801, 201, new() { ["j_kao"] = System.Numerics.Matrix4x4.CreateTranslation(Offset(801)) })]));
-        HairPortBuilder.Plan Of(bool ears) => HairPortPanel.PlanByHand(mod.Root, man, new Dictionary<ushort, bool> { [Miqo] = ears },
+        HairPortBuilder.Plan Of(bool ears) => HairPortPanel.PlanByHand(mod.Root, man, new Dictionary<ushort, HairLines> { [Miqo] = ears ? HairLines.Ears : HairLines.Plain },
                                                                        pbd, Game(game), default, null);
         var asked = Of(true);
         Assert.Empty(asked.Refused);
@@ -268,8 +268,8 @@ public class HairEarsTests
         mod.Put("short.mdl", HairModelOf(201, Id, 0.105f));
 
         var ticks = HairPortPanel.DefaultTicks(Rows(mod));
-        Assert.True(ticks[Miqo]);
-        var plan = HairPortPanel.PlanByHand(mod.Root, Source, new Dictionary<ushort, bool> { [Miqo] = ticks[Miqo] }, Pbd(), Game(), default, null);
+        Assert.Equal(HairLines.Ears, ticks[Miqo]);
+        var plan = Ask(mod, ticks[Miqo]);
         Assert.True(HairPortWriter.Save(mod.Root, plan.Writes, auto: false).Ok);
         Assert.All(new[] { "Long", "Short" }, o => Assert.Equal(HairEars.Version, Entry(mod, o).Ears));
         Assert.Equal(HairPortPanel.State.Ported, Rows(mod).Single(r => r.Ears && r.Race == Miqo).State);
@@ -283,7 +283,7 @@ public class HairEarsTests
         Port(mod, ears: true);
         var old = Entry(mod).Materials.Values.ToList();
         mod.Put("long.mdl", EaredSource(201));
-        Assert.False(HairPortPanel.DefaultTicks(Rows(mod))[Miqo]);
+        Assert.Equal(HairLines.Plain, HairPortPanel.DefaultTicks(Rows(mod))[Miqo]);
         Port(mod, ears: false);
         Assert.Equal(0, Entry(mod).Ears);
         Assert.Equal(EarlessHair.DrawnFur(EaredSource(201)), EarlessHair.DrawnFur(mod.Get(Entry(mod).File)));
@@ -395,7 +395,7 @@ public class HairEarsTests
     {
         using var mod = HairMod();
         Port(mod, ears: true);
-        var plan = HairPortPanel.PlanByHand(mod.Root, Source, new Dictionary<ushort, bool> { [401] = false }, Pbd(), Game(), default, null);
+        var plan = HairPortPanel.PlanByHand(mod.Root, Source, new Dictionary<ushort, HairLines> { [401] = HairLines.Plain }, Pbd(), Game(), default, null);
         Assert.Empty(plan.Refused);
         Assert.True(HairPortWriter.Save(mod.Root, plan.Writes, auto: false).Ok);
         Assert.True(HairPortWriter.Undo(mod.Root, e => e.TargetGamePath.Contains("c0401"), decline: false).Ok);
@@ -664,6 +664,7 @@ public class HairEarsTests
     /// <summary>A hat leaves the ears alone — cut nor pressed — and judges an author's mask as it did without them.</summary>
     [Theory]
     [Trait("Plan", "EDGE-miqote-ears-18")]
+    [Trait("Plan", "EDGE-hair-ears-toggle-21")]
     [InlineData(1f, true, false)]      // the whole hair tagged, down the sides of the head: harmful
     [InlineData(-0.8f, false, false)]  // only the crown, which the hat covers
     [InlineData(-0.8f, false, true)]   // and with a hat shape of the author's

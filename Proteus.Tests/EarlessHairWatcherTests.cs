@@ -117,7 +117,7 @@ public partial class EarlessHairWatcherTests
         using var s = new Setup(EarsFixtures.Source, HairModelOf(201, Id));
         s.Host.Reads = EarsFixtures.Game();
         s.Host.Enabled = true;
-        var plan = Gui.HairPortPanel.PlanByHand(s.ModRoot, EarsFixtures.Source, new Dictionary<ushort, bool> { [801] = true },
+        var plan = Gui.HairPortPanel.PlanByHand(s.ModRoot, EarsFixtures.Source, new Dictionary<ushort, HairLines> { [801] = HairLines.Ears },
                                                 HairPortFixtures.Pbd(), EarsFixtures.Game(), default, null);
         Assert.Empty(plan.Refused);
         Assert.True(HairPortWriter.Save(s.ModRoot, plan.Writes, auto: false).Ok);

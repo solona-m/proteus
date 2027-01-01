@@ -303,12 +303,12 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
     }
 
     /// <summary>
-    /// The Studio's Port (<c>races</c>, those also in <c>ears</c> on their line "with ears", or its default ticks) or Remove ports (<c>remove: true</c>) for a mod's hairstyle,
+    /// The Studio's Port (<c>races</c>, those also in <c>ears</c> on their line "with ears" and those in <c>both</c> on both, or its default ticks) or Remove ports (<c>remove: true</c>) for a mod's hairstyle,
     /// as a job, after a backup.
     /// </summary>
     private async Task<HarnessResponse> HairPortAction(HarnessRequest request)
     {
-        var (body, bad) = JsonBody(request, "mod", "hair", "races", "ears", "remove");
+        var (body, bad) = JsonBody(request, "mod", "hair", "races", "ears", "both", "remove");
         if (bad != null) return bad;
         string? mod = OptionalString(body, "mod", out bad);
         if (bad != null) return bad;
@@ -322,14 +322,20 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
             (races, var error) = ParseRaces(racesValue);
             if (races == null) return HarnessResponse.Error(400, "invalid-field", error!);
         }
-        List<ushort> ears = [];
-        if (body.TryGetProperty("ears", out var earsValue))
+        var lines = races?.ToDictionary(r => r, _ => HairLines.Plain);
+        foreach (var (field, line) in new[] { ("ears", HairLines.Ears), ("both", HairLines.Both) })
         {
-            var (list, error) = ParseRaces(earsValue, "ears");
+            if (!body.TryGetProperty(field, out var value)) continue;
+            var (list, error) = ParseRaces(value, field);
             if (list == null) return HarnessResponse.Error(400, "invalid-field", error!);
-            if (list.FirstOrDefault(r => !HairPortBaker.HasEars(r) || races?.Contains(r) != true) is > 0 and var bare)
-                return HarnessResponse.Error(400, "invalid-field", $"ears: c{bare:D4} must be a Miqo'te race that is also in races");
-            ears = list;
+            foreach (ushort r in list)
+            {
+                if (!HairPortBaker.HasEars(r) || lines?.ContainsKey(r) != true)
+                    return HarnessResponse.Error(400, "invalid-field", $"{field}: c{r:D4} must be a Miqo'te race that is also in races");
+                if (lines[r] != HairLines.Plain)
+                    return HarnessResponse.Error(400, "invalid-field", $"{field}: c{r:D4} is in ears already; give one or the other");
+                lines[r] = line;
+            }
         }
         bool remove = false;
         if (body.TryGetProperty("remove", out var removeValue))
@@ -348,7 +354,7 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
             string modRoot = Path.Combine(mods!.ModsRoot, dir!);
             if (HairBusy("hair-port", modRoot) is { } busy) return busy;
             var job = new HarnessJob(HarnessJobs.NewJobId(), remove ? "hair-remove" : "hair-port", dir!);
-            var args = new HairPortJob.Args(dir!, modRoot, hair, races?.ToDictionary(r => r, ears.Contains), remove);
+            var args = new HairPortJob.Args(dir!, modRoot, hair, lines, remove);
             _ = jobs.Start(job, j => HairPortJob.Run(jobs, j, args));
             started = true;
             return HarnessResponse.Json(202, new { job = job.Id, modDir = dir, state = "queued" });

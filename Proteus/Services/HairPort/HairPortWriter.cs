@@ -12,8 +12,10 @@ namespace Proteus.Services;
 /// <para/>
 /// A port is published from the SAME place as the hairstyle it was made from — the author's option, or the default
 /// data — as one more redirect beside theirs, never as a group of ours: that is what makes it follow the author's option
-/// switches, and why no group is ever added, moved or reordered (Penumbra keeps settings by group position). Undo takes
+/// switches, and why none of their groups is ever moved or reordered (Penumbra keeps settings by group position). Undo takes
 /// out only the redirects Proteus added, and only while they still name Proteus's file, then the files nothing names.
+/// The one group of ours holds no file: the switch for the ears of ports asked for both ways, appended at the end and
+/// written last, once the ports are in (<see cref="HairEarsSwitch"/>).
 /// </summary>
 internal static class HairPortWriter
 {
@@ -70,9 +72,13 @@ internal static class HairPortWriter
     /// planned from).</param>
     /// <param name="Also">For an Undo, the ports of build 1430's shared sets it took along beyond what was asked for
     /// (target game paths; <see cref="Join.Folder"/>), which its message names.</param>
+    /// <param name="Switch">What became of the ears' switch; null when it needed nothing.</param>
     public sealed record Outcome(bool Ok, string Message, int Count, IReadOnlyList<PortWrite>? Saved = null,
-                                 IReadOnlyList<string>? Also = null)
+                                 IReadOnlyList<string>? Also = null, HairEarsSwitch.Result? Switch = null)
     {
+        /// <summary>Whether the mod was changed, and must be reloaded.</summary>
+        public bool Changed => Count > 0 || Switch?.Written == true;
+
         public IReadOnlyList<PortWrite> SavedWrites => Saved ?? [];
     }
 
@@ -92,9 +98,12 @@ internal static class HairPortWriter
     /// leaves nothing behind — least of all a redirect to a file that is gone.
     /// </summary>
     /// <param name="auto">Made on equip, not asked for in Studio.</param>
-    public static Outcome Save(string modRoot, IReadOnlyList<PortWrite> writes, bool auto)
+    /// <param name="switches">Targets to give the ears' switch (<see cref="HairPortBuilder.Plan.Switches"/>), ported by
+    /// <paramref name="writes"/> or before. A switch that can't be written is no failed save: the ports stay.</param>
+    public static Outcome Save(string modRoot, IReadOnlyList<PortWrite> writes, bool auto, IReadOnlyList<string>? switches = null)
     {
-        if (writes.Count == 0) return new Outcome(true, "", 0, []);
+        switches ??= [];
+        if (writes.Count == 0 && switches.Count == 0) return new Outcome(true, "", 0, []);
         lock (ModManifestLock.Gate)
         {
             if (PenumbraModMeta.IsLegacyFolder(modRoot))
@@ -104,6 +113,7 @@ internal static class HairPortWriter
 
             var record = HairPortRecord.Read(modRoot);
             if (record.Unreadable) return new Outcome(false, HairPortRecord.UnreadableMessage, 0);
+            var ears = HairEarsSwitch.Look(owners, record);
             var plan = new List<(PortWrite Write, HairPortPlan.Owner Owner, string File, HairPortRecord.Entry? Was)>();
             foreach (var w in writes)
             {
@@ -283,9 +293,10 @@ internal static class HairPortWriter
                 // A port made now ends an undo of its target; a strip is no port made, and leaves the undo remembered.
                 if (!w.Stripped) record.Declined.RemoveAll(d => d == HairPortPlan.DeclineKey(e.TargetGamePath));
             }
-            HairPortRecord.Write(modRoot, record);
+            if (entries.Count > 0) HairPortRecord.Write(modRoot, record);
             if (dropped) DeleteUnnamed(modRoot);
-            return new Outcome(true, "", entries.Count, plan.Select(p => p.Write).ToList());
+            return new Outcome(true, "", entries.Count, plan.Select(p => p.Write).ToList(),
+                               Switch: HairEarsSwitch.Sync(modRoot, record, ears, switches));
         }
     }
 
@@ -417,6 +428,7 @@ internal static class HairPortWriter
 
             var record = HairPortRecord.Read(modRoot);
             if (record.Unreadable) return new Outcome(false, HairPortRecord.UnreadableMessage, 0);
+            var ears = HairEarsSwitch.Look(owners, record);
             var picked = record.Ports.Where(which).ToList();
             if (picked.Count == 0)
                 return new Outcome(false, ProteusLoc.Localize("HairPort.Undo.Nothing", "There are no hair ports here to undo."), 0);
@@ -499,7 +511,10 @@ internal static class HairPortWriter
             HairPortRecord.Write(modRoot, record);
             var also = gone.Where(e => how[e] == Join.Folder).Select(e => e.TargetGamePath).ToList();
             string message = also.Count == 0 ? blocked : JoinText(blocked, AlsoMessage(also));
-            return removed == 0 ? new Outcome(false, blocked, 0) : new Outcome(true, message, removed, Also: also);
+            if (removed == 0) return new Outcome(false, blocked, 0);
+            var switched = HairEarsSwitch.Sync(modRoot, record, ears, []);
+            if (switched?.Error is { } unwritten) message = JoinText(message, HairEarsSwitch.Failed(unwritten));
+            return new Outcome(true, message, removed, Also: also, Switch: switched);
         }
     }
 
