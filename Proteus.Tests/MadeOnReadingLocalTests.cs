@@ -298,7 +298,8 @@ public class MadeOnReadingLocalTests(ITestOutputHelper output)
         Assert.Null(RefitCore.DetectSource(garment, bones, "_top", "0201", mods, Neolithe, _ => true, notes.Add));
         Assert.DoesNotContain(notes, n => n.StartsWith("read whole", StringComparison.Ordinal));
 
-        // The size set, told it was made on AB Body: FreyjaAF Large is read, and refused as too far off; without it,
+        // The size set, told it was made on AB Body: FreyjaAF Large is read, too far off to be sure, and
+        // put there by best guess, that body being always used (made-on-always); without it,
         // it says it couldn't tell.
         var bodies = SizeSetBatch.ScanBodies(LocalData.Path(LocalData.Mods));
         SizeSetRefit.RunLog SizeSet(string? madeOn, out List<string> lines)
@@ -313,7 +314,8 @@ public class MadeOnReadingLocalTests(ITestOutputHelper output)
             return log;
         }
         var told = SizeSet("[Cry] AB Body [Body][DT] v2.0.9", out var toldLines);
-        Assert.Contains(told.Sizes, s => s.Slot == "_top" && s.ReasonCode == SizeSetRefit.Codes.NotMadeOn);
+        Assert.DoesNotContain(told.Sizes, s => s.Slot == "_top" && s.ReasonCode == SizeSetRefit.Codes.NotMadeOn);
+        Assert.Contains(toldLines, l => l.Contains("put there by best guess", StringComparison.Ordinal));
         Assert.Contains(toldLines, l => l.Contains("FreyjaAF - Large (Likely", StringComparison.Ordinal)
                                         && l.Contains("not taken (TooFar)", StringComparison.Ordinal));
         var untold = SizeSet(null, out _);

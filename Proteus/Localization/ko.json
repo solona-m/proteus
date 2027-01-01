@@ -5976,7 +5976,7 @@
     "description": ""
   },
   "SizeSet.MadeOn.Tip": {
-    "message": "이 모드의 상의와 하의를 만든 바디 모드입니다. Proteus가 스스로 알아볼 수 없는 사이즈에만 쓰입니다. 예를 들어 오래된 릴리스의 바디(Dawntrail 이전의 Bibo+ 등)로 만든 모드가 그렇습니다. Proteus가 알 수 없었다고 하지 않는 한 \"자동으로 찾기\"로 두세요.",
+    "message": "이 모드의 상의와 하의를 만든 바디 모드입니다. 피부가 거의 없어도 고른 바디를 항상 사용합니다. 피부가 다른 바디와 정확히 일치하는 사이즈만 그 바디용으로 두며, \"게임에서 확인\"에 그렇게 표시합니다. 모르면 \"자동으로 찾기\"로 두세요.",
     "description": ""
   },
   "SizeSet.UnreadableMadeOn.Fmt": {
@@ -6034,6 +6034,14 @@
   "SizeSet.MadeOnNoModels.Fmt": {
     "message": "{0}: {1}에는 이 성별의 이 부위 모델이 없어 사이즈를 만들지 않았습니다. \"원본 바디\"에서 고른 바디를 확인하세요.",
     "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnForced.Fmt": {
+    "message": "{0}: \"{1}\"은(는) {2}의 어느 사이즈로 만들었는지 알 수 없어, 가장 가까워 보이는 {3}(으)로 간주했습니다.",
+    "description": "{0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnForcedOwn.Fmt": {
+    "message": "{0}: \"{1}\"을(를) 가장 가까워 보이는 그 사이즈로 간주했기 때문에 \"{2}\"은(는) 만들지 않았습니다. \"{1}\"이(가) 맞지 않으면 추측이 틀린 것입니다.",
+    "description": "{0} is the piece, {1} the author's size, {2} the size not made. Said under \"Check in game\"."
   },
   "SizeSet.LeftOut": {
     "message": "만들지 않은 것:",

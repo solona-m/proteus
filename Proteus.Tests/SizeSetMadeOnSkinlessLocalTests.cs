@@ -241,7 +241,7 @@ public class SizeSetMadeOnSkinlessLocalTests(ITestOutputHelper output, DanceRun 
     [Trait("Plan", "EDGE-kan-6-skinless-made-on-3")]
     [Trait("Speed", "Slow")]
     [Trait("Suite", "Diagnostic")]
-    public void Tutting_pants_with_unnamed_sizes_are_left_out_and_said_so() // [AC-kan-6-skinless-made-on-5] [EDGE-kan-6-skinless-made-on-3]
+    public void Tutting_pants_with_unnamed_sizes_are_made_by_best_guess() // [AC-kan-6-skinless-made-on-5] [EDGE-kan-6-skinless-made-on-3]
     {
         string copy = Data.UnpackedPack(Data.DancePack);
         try
@@ -263,10 +263,9 @@ public class SizeSetMadeOnSkinlessLocalTests(ITestOutputHelper output, DanceRun 
             var (_, log) = Data.Batch(copy, ["rue"], men: false, [Data.Bibo, Data.Rue], readGame: readGame,
                                       madeOn: Data.Folder(Data.Bibo));
             Print(log);
-            string note = string.Format(Strings.SizeSet.MadeOnNoSizeNameFmt, pants.Label, bibo);
-            var left = Assert.Single(log.Sizes, s => Is(s, Pants));
-            Assert.Equal((SizeSetRefit.Codes.NotMadeOn, note), (left.ReasonCode, left.Reason));
-            Assert.Contains(note, log.Notes);
+            // The body chosen is always used (made-on-always): no name says the size, so the best guess does.
+            Assert.DoesNotContain(string.Format(Strings.SizeSet.MadeOnNoSizeNameFmt, pants.Label, bibo), log.Notes);
+            Assert.Contains(log.Sizes, s => Is(s, Pants) && s.Body == "rue" && s.Status == SizeStatus.Made);
             Assert.Contains(log.Sizes, s => Is(s, Top) && s.Body == "rue" && s.Status == SizeStatus.Made);
         }
         finally { Data.Delete(copy); }

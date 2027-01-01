@@ -5976,7 +5976,7 @@
     "description": ""
   },
   "SizeSet.MadeOn.Tip": {
-    "message": "Der Körper-Mod, für den Brust und Beine dieses Mods gemacht wurden. Wird nur für Größen verwendet, die Proteus nicht selbst erkennen kann, etwa bei einem Mod für eine ältere Version eines Körpers (zum Beispiel Bibo+ vor Dawntrail). Lass es auf „Selbst erkennen“, außer Proteus meldet, dass es den Körper nicht erkennen konnte.",
+    "message": "Der Körper-Mod, für den Brust und Beine dieses Mods gemacht wurden. Deine Wahl wird immer verwendet, auch wenn kaum Haut vorhanden ist; nur eine Größe, deren Haut genau zu einem anderen Körper passt, bleibt bei diesem, und „Im Spiel prüfen“ sagt das. Lass es auf „Selbst erkennen“, wenn du es nicht weißt.",
     "description": ""
   },
   "SizeSet.UnreadableMadeOn.Fmt": {
@@ -6034,6 +6034,14 @@
   "SizeSet.MadeOnNoModels.Fmt": {
     "message": "{0}: {1} hat keine Modelle für diesen Teil des Körpers dieses Geschlechts, daher wurden keine Größen davon erstellt. Prüfe den unter „Gemacht für“ gewählten Körper.",
     "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnForced.Fmt": {
+    "message": "{0}: „{1}“ lässt nicht erkennen, für welche Größe von {2} es gemacht wurde, daher wurde {3} als beste Schätzung verwendet.",
+    "description": "{0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnForcedOwn.Fmt": {
+    "message": "{0}: „{2}“ wurde nicht erstellt, weil „{1}“ als beste Schätzung für diese Größe gehalten wurde. Wenn „{1}“ nicht darauf passt, war die Schätzung falsch.",
+    "description": "{0} is the piece, {1} the author's size, {2} the size not made. Said under \"Check in game\"."
   },
   "SizeSet.LeftOut": {
     "message": "Ausgelassen:",

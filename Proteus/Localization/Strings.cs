@@ -478,9 +478,7 @@ public sealed class SizeSetStrings
     public readonly string MadeOnAuto = ProteusLoc.Localize("SizeSet.MadeOn.Auto", "Find it for me");
 
     public readonly string MadeOnTip = ProteusLoc.Localize("SizeSet.MadeOn.Tip",
-        "The body mod this mod's chest and legs were made on. Used only for sizes Proteus can't read itself, such as a "
-      + "mod made on an older release of a body (Bibo+ before Dawntrail, say). Leave it as Find it for me unless Proteus "
-      + "says it couldn't tell.");
+        "The body mod this mod's chest and legs were made on. What you choose is always used, even with very little skin to go by; only a size whose skin exactly matches another body stays on that one, and Check in game says so. Leave it as Find it for me if you don't know.");
 
     /// <summary>{0} is the piece.</summary>
     public readonly string UnreadableMadeOnFmt = ProteusLoc.Localize("SizeSet.UnreadableMadeOn.Fmt",
@@ -545,6 +543,14 @@ public sealed class SizeSetStrings
     /// <summary>{0} is the piece, {1} the body chosen under "Made on".</summary>
     public readonly string MadeOnNoModelsFmt = ProteusLoc.Localize("SizeSet.MadeOnNoModels.Fmt",
         "{0}: {1} has no models for this part of this sex's body, so no sizes were made of it. Check the body chosen under \"Made on\".");
+
+    /// <summary>{0} is the piece, {1} the author's size, {2} the body chosen under "Made on", {3} that body's size. Said under "Check in game".</summary>
+    public readonly string MadeOnForcedFmt = ProteusLoc.Localize("SizeSet.MadeOnForced.Fmt",
+        "{0}: \"{1}\" doesn't show which of {2}'s sizes it was made on, so {3} was used as a best guess.");
+
+    /// <summary>{0} is the piece, {1} the author's size, {2} the size not made. Said under "Check in game".</summary>
+    public readonly string MadeOnForcedOwnFmt = ProteusLoc.Localize("SizeSet.MadeOnForcedOwn.Fmt",
+        "{0}: \"{2}\" wasn't made, because \"{1}\" was taken as that size as a best guess. If \"{1}\" doesn't fit it, the guess was wrong.");
 
     public readonly string LeftOut = ProteusLoc.Localize("SizeSet.LeftOut", "Left out:");
 

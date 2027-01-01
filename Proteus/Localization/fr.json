@@ -5976,7 +5976,7 @@
     "description": ""
   },
   "SizeSet.MadeOn.Tip": {
-    "message": "Le mod de corps pour lequel le torse et les jambes de ce mod ont été faits. Utilisé seulement pour les tailles que Proteus ne sait pas reconnaître lui-même, comme un mod fait pour une ancienne version d'un corps (Bibo+ d'avant Dawntrail, par exemple). Laissez « Détecter » sauf si Proteus indique qu'il n'a pas pu le savoir.",
+    "message": "Le mod de corps pour lequel le torse et les jambes de ce mod ont été faits. Votre choix est toujours utilisé, même s'il y a très peu de peau ; seule une taille dont la peau correspond exactement à un autre corps reste sur celui-ci, et « À vérifier en jeu » le dit. Laissez « Détecter » si vous ne savez pas.",
     "description": ""
   },
   "SizeSet.UnreadableMadeOn.Fmt": {
@@ -6034,6 +6034,14 @@
   "SizeSet.MadeOnNoModels.Fmt": {
     "message": "{0} : {1} n'a pas de modèle pour cette partie du corps de ce sexe, donc aucune taille n'en a été faite. Vérifiez le corps choisi sous « Fait pour ».",
     "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnForced.Fmt": {
+    "message": "{0} : « {1} » ne montre pas pour laquelle des tailles de {2} il a été fait, donc {3} a été utilisée comme meilleure estimation.",
+    "description": "{0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnForcedOwn.Fmt": {
+    "message": "{0} : « {2} » n'a pas été fait, car « {1} » a été pris pour cette taille comme meilleure estimation. Si « {1} » ne lui va pas, l'estimation était fausse.",
+    "description": "{0} is the piece, {1} the author's size, {2} the size not made. Said under \"Check in game\"."
   },
   "SizeSet.LeftOut": {
     "message": "Laissées de côté :",

@@ -322,7 +322,7 @@ public class SizeSetMadeOnLocalTests(ITestOutputHelper output, ObliqueRun obliqu
             => log.Sizes.Any(s => s.Status == SizeStatus.Made && s.GamePath.Equals(gamePath, StringComparison.OrdinalIgnoreCase));
 
         // As measured: on Neolithe 9 of Oblique's 10 tops are taken (XLarge Tummy unclear), and its Small legs and Small
-        // Tummy legs; on Rosaline 3 tops, and no legs at all.
+        // Tummy legs; on Rosaline 3 tops, and no legs at all, so one is put there by best guess (made-on-always).
         var (neolithe, neoTop, neoLegs) = Run(Data.Neolithe);
         Assert.Equal((9, 1), neoTop);
         Assert.Equal((2, 4), neoLegs);
@@ -333,13 +333,11 @@ public class SizeSetMadeOnLocalTests(ITestOutputHelper output, ObliqueRun obliqu
         Assert.Equal((3, 7), rosTop);
         Assert.Equal((0, 6), rosLegs);
         Assert.True(Made(rosaline, ObliqueTop));
-        Assert.False(Made(rosaline, ObliqueLegs));
+        Assert.True(Made(rosaline, ObliqueLegs));
         string name = SizeSetBatch.ScanBodies(LocalData.Path(LocalData.Mods), [Data.Folder(Data.Rosaline)])[0].Name;
-        Assert.Contains(rosaline.Sizes, s => s.GamePath.Equals(ObliqueLegs, StringComparison.OrdinalIgnoreCase)
-                                             && s.ReasonCode == SizeSetRefit.Codes.NotMadeOn);
-        Assert.Contains(rosaline.Notes, n => n == string.Format(Strings.SizeSet.MadeOnUnclearFmt,
-                                                                rosaline.Sizes.First(s => s.ReasonCode == SizeSetRefit.Codes.NotMadeOn).Piece,
-                                                                name));
+        Assert.DoesNotContain(rosaline.Sizes, s => s.ReasonCode == SizeSetRefit.Codes.NotMadeOn);
+        string guessed = string.Format(Strings.SizeSet.MadeOnForcedFmt, "|", "|", name, "|").Split('|')[2];
+        Assert.Contains(rosaline.Warnings, w => w.Contains(guessed, StringComparison.Ordinal));
     }
 
     [LocalDataFact(Data.ObliquePack, Data.Bibo, LocalData.GameData, LocalData.UvMaps)]

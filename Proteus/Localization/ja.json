@@ -5976,7 +5976,7 @@
     "description": ""
   },
   "SizeSet.MadeOn.Tip": {
-    "message": "このModの胴と脚が作られたボディMod。Proteusが自分で判別できないサイズにだけ使います。たとえば、古いリリースのボディ（Dawntrail以前のBibo+など）で作られたModです。Proteusが判別できなかったと表示しない限り、「自動で判別」のままにしてください。",
+    "message": "このModの胴と脚が作られたボディMod。肌がほとんどなくても、選んだボディを必ず使います。肌が別のボディとぴったり一致するサイズだけはそのボディ用のまま扱い、「ゲーム内で確認」にそう表示します。わからない場合は「自動で判別」のままにしてください。",
     "description": ""
   },
   "SizeSet.UnreadableMadeOn.Fmt": {
@@ -6034,6 +6034,14 @@
   "SizeSet.MadeOnNoModels.Fmt": {
     "message": "{0}：{1}にはこの性別のこの部位のモデルがないため、サイズを作りませんでした。「元のボディ」で選んだボディを確認してください。",
     "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnForced.Fmt": {
+    "message": "{0}：「{1}」は{2}のどのサイズ用か判別できないため、最も近いと思われる{3}として扱いました。",
+    "description": "{0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnForcedOwn.Fmt": {
+    "message": "{0}：「{1}」を最も近いと思われるそのサイズとして扱ったため、「{2}」は作りませんでした。「{1}」が合わない場合、その推測は誤りです。",
+    "description": "{0} is the piece, {1} the author's size, {2} the size not made. Said under \"Check in game\"."
   },
   "SizeSet.LeftOut": {
     "message": "作成しなかったもの：",

@@ -140,7 +140,8 @@ internal static partial class SizeSetRefit
 
     private static int RunAccessoryPiece(Request request, Piece piece, IReadOnlyList<Piece> pieces, UVRemapService? uvRemap,
                                          IPluginLog log, Action<string> progress, RunLog runLog,
-                                         Dictionary<string, AutoRefitDecisions.Pick?> readings, BodyFiles bodyFiles,
+                                         Dictionary<string, AutoRefitDecisions.Pick?> readings,
+                                         Dictionary<string, SourceReading> madeOnReadings, BodyFiles bodyFiles,
                                          CancellationToken ct)
     {
         var notes = runLog.Notes;
@@ -224,7 +225,8 @@ internal static partial class SizeSetRefit
         {
             if (sources.TryGetValue(part, out var known)) return known;
             AutoRefitDecisions.Pick? Read(SiblingPiece.Candidate c)
-                => SiblingReading(request, c, part, (slot, r) => Preferred(request, slot, r, first), readings, Note);
+                => SiblingReading(request, c, part, (slot, r) => Preferred(request, slot, r, first), readings, Note,
+                                  madeOnReadings);
             var siblings = SiblingPiece.Find(redirects, record, file, part, race, Note);
             var found = AccessorySource(siblings, () => OutfitPiece(pieces, piece, part), Read, SlotName(part), Note);
             if (found == null && WristsMadeOnBody(request, piece, pieces, part, siblings.Count) is { } madeOnBody)

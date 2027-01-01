@@ -772,7 +772,7 @@ internal static partial class SizeSetRefit
             {
                 made += IsEnd(piece.Slot)
                     ? RunAcrossEnd(request, inputs, piece, groupName, mensKeys, uvRemap, log, progress, runLog,
-                                   leadSources, pieces, readings, ct)
+                                   leadSources, pieces, readings, madeOnReadings, ct)
                     : RunAcrossPiece(request, inputs, piece, groupName, mensKeys, uvRemap, log, progress, runLog,
                                      readings, madeOnReadings, leadSources, ct);
             }
@@ -937,11 +937,16 @@ internal static partial class SizeSetRefit
             if (c.OtherBody)
                 warnings.Add(string.Format(Strings.SizeSet.MadeOnOtherBodyFmt, piece.Label, c.Name, c.Entry.Name,
                                            sources.MadeOnName ?? request.MadeOn));
+            WarnForced(runLog, piece.Label, c);
             if (c.Trusted != null)
                 AddWarningOnce(runLog, TrustedWarning(piece.Label, sources.MadeOnName ?? request.MadeOn!, c.Trusted));
             // The first piece of an outfit to make an option leads it; legs following the chest never do.
             if (!piece.FollowsChest && c.Option != null) leadSources.TryAdd(leadKey, c.Option);
-            if (OtherVariants(piece, c.File, c.Pick, preferred, readings, madeOnReadings, request.MadeOn) is { Count: > 0 })
+            // With "Made on", by what each counts as for this piece, which the run's shared readings don't say.
+            if ((request.MadeOn == null
+                    ? OtherVariants(piece, c.File, c.Pick, preferred, readings)
+                    : OtherVariants(piece, c.File, c.Pick, preferred, sources.AsRead, sources.AsReadOnMadeOn, request.MadeOn))
+                is { Count: > 0 })
                 warnings.Add(string.Format(Strings.SizeSet.OneVariantFmt, piece.Label, c.Name));
         }
         group.RestoreDefault();

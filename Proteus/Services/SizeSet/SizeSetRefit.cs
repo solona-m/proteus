@@ -47,8 +47,8 @@ internal static partial class SizeSetRefit
     /// <see cref="Configuration.SizeSetPiercings"/>. Off by default; nails come in either way.</param>
     /// <param name="Across">What a women's piece's men's versions read from the player's collection (see
     /// <c>SizeSetRefit.CrossSex.cs</c>), asked for on the framework thread; null makes none, whatever is ticked.</param>
-    /// <param name="MadeOn">The body mod's folder the author says the chest and legs were made on, for the sizes the
-    /// automatic reading cannot place (see <c>SizeSetRefit.Source.cs</c>); null reads every size automatically. A shoe
+    /// <param name="MadeOn">The body mod's folder the author says the chest and legs were made on: always used, but for
+    /// a size lying exactly on another body (<see cref="UseOf"/>); null reads every size automatically. A shoe
     /// with no skin at all has its own sizes read on it, by where its shaft sits on that body's legs, else by their option
     /// names (see <c>SizeSetRefit.MadeOnEnds.cs</c>); a glove's, and any shoe with skin, never read it — but a glove nothing
     /// else places whose cloth covers its chest, a jacket on the gloves slot, is placed on its chest sizes by name or
@@ -626,7 +626,7 @@ internal static partial class SizeSetRefit
         // What each author's file was read as this run, so a glove sized by the top beside it in its option reads that
         // top once — the reading the top's own sizes were cut from.
         var readings = new Dictionary<string, AutoRefitDecisions.Pick?>(StringComparer.Ordinal);
-        // And what the ones it could not place were read as on the "Made on" body.
+        // And what they were read as on the "Made on" body.
         var madeOnReadings = new Dictionary<string, SourceReading>(StringComparer.Ordinal);
         // Which of the author's sizes each option of a group was cut from, by the piece that made it first — the chest,
         // pieces running chests first — so the legs, shoes and gloves joining it are cut from that same size.
@@ -646,8 +646,9 @@ internal static partial class SizeSetRefit
                 try
                 {
                     made += IsAccessory(piece.Slot) ? RunAccessoryPiece(request, piece, pieces, uvRemap, log, progress, runLog,
-                                                                        readings, bodyFiles, ct)
-                          : IsEnd(piece.Slot) ? RunEndsPiece(request, piece, uvRemap, log, progress, runLog, readings, leadSources, ct)
+                                                                        readings, madeOnReadings, bodyFiles, ct)
+                          : IsEnd(piece.Slot) ? RunEndsPiece(request, piece, uvRemap, log, progress, runLog, readings, madeOnReadings,
+                                                                leadSources, ct)
                                               : RunPiece(request, piece, uvRemap, log, progress, runLog, readings, madeOnReadings,
                                                          leadSources, pieces, ct, seamGates, legsPin);
                 }
@@ -964,6 +965,7 @@ internal static partial class SizeSetRefit
                     if (why == MadeOnIt)
                     {
                         // The author's own model there already fits this size, and the chest's option carries it.
+                        WarnForcedOwn(runLog, piece.Label, option, c!);
                         log.Information("[Proteus] size set: {0}: {1} is the size it was made on", piece.Label, option);
                         Out(SizeStatus.Skipped, Codes.MadeOnIt, "the size it was made on");
                         continue;
@@ -980,6 +982,7 @@ internal static partial class SizeSetRefit
                 {
                     if (sources.Choices.All(c => WhyNot(c) == MadeOnIt))
                     {
+                        foreach (var c in sources.Choices) WarnForcedOwn(runLog, piece.Label, option, c);
                         log.Information("[Proteus] size set: {0}: {1} is the size it was made on", piece.Label, option);
                         Out(SizeStatus.Skipped, Codes.MadeOnIt, "the size it was made on");
                         continue;
@@ -1142,6 +1145,7 @@ internal static partial class SizeSetRefit
                 }
                 Out(SizeStatus.Made, null, null, fromLabel, Measures.Of(plan, folded), sourceOption);
                 WarnOtherBody(chosen);
+                WarnForced(runLog, piece.Label, chosen);
                 if (chosen.Trusted != null)
                     AddWarningOnce(runLog, TrustedWarning(piece.Label, sources.MadeOnName ?? request.MadeOn!,
                                                           chosen.Trusted));

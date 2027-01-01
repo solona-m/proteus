@@ -30,8 +30,8 @@ internal static class SizeSetBatch
     /// <param name="MensSkeleton">A men's base skeleton file the men's versions are made for; null for the game's own.</param>
     /// <param name="ModDirs">The folders under <paramref name="ModsRoot"/> to look for bodies in; null for all of them.
     /// For tests.</param>
-    /// <param name="MadeOn">The body mod's folder under <paramref name="ModsRoot"/> the chest and legs were made on, for the
-    /// sizes the automatic reading cannot place (<see cref="SizeSetRefit.Request.MadeOn"/>); null for none.</param>
+    /// <param name="MadeOn">The body mod's folder under <paramref name="ModsRoot"/> the chest and legs were made on,
+    /// always used (<see cref="SizeSetRefit.Request.MadeOn"/>); null for none.</param>
     /// <param name="MadeOnSize">The size of <paramref name="MadeOn"/> a skinless chest, legs or shoe piece, or a glove-slot
     /// jacket, with no size in its
     /// option names was made on (<see cref="SizeSetRefit.Request.MadeOnSize"/>), checked by <see cref="MadeOnSize"/>; null

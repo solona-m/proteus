@@ -314,7 +314,11 @@ internal static partial class SizeSetRefit
         return (left.MinBy(i => items[i].D.Order), "author order", 0f);
     }
 
-    // ── "Made on": the body the author says the mod was made on, for the sizes the automatic reading cannot place ──
+    // ── "Made on": the body the author says the mod was made on ──
+    //
+    // It is always used (UseOf): over whatever the automatic reading found, but for a size lying exactly on another body
+    // where the one chosen explains it no better, and never given up for too little skin — a piece none of whose sizes can
+    // be placed has its best one put there all the same (Sources.Force).
     //
     // Oblique, made on Bibo+ before Dawntrail, shares 1.2% of its skin points exactly with today's Bibo+ and at most 4.7%
     // with any body (YAS Tre): below the 5% a body family needs, the automatic reading places none of its sizes, and
@@ -511,25 +515,76 @@ internal static partial class SizeSetRefit
     }
 
     /// <summary>
-    /// What one of the author's files was read as when the automatic reading could not place it: on the "Made on" body
-    /// (<see cref="ReadByMadeOn"/>), with that reading's verdict. Kept for the run like an automatic reading, so a file
+    /// What one of the author's files was read as: automatically, or on the "Made on" body (<see cref="ReadByMadeOn"/>),
+    /// with that reading's verdict. What hangs on the file alone is kept for the run (<see cref="SkinReading"/>), so a file
     /// read twice is answered alike.
     /// </summary>
     /// <param name="Pick">The size it was read as; null when the reading was not taken.</param>
     /// <param name="Fit">The verdict; null when the "Made on" body is not installed.</param>
     /// <param name="Trusted">Placed by its name, its garment having too little skin to read (KAN-6); else null.</param>
     internal sealed record SourceReading(AutoRefitDecisions.Pick? Pick, bool ReadByMadeOn, MadeOnFit? Fit,
-                                         TrustedSize? Trusted = null);
+                                         TrustedSize? Trusted = null)
+    {
+        /// <summary>The size of the "Made on" body it lies nearest, taken or not; null when nothing on it says.</summary>
+        public BodySizeMatch.Score? Nearest { get; init; }
+
+        /// <summary><see cref="Nearest"/> was read off the cloth, whose score is no skin's.</summary>
+        public bool NearestByCloth { get; init; }
+
+        /// <summary>How far its skin lies off <see cref="Nearest"/> (<see cref="OwnSkinFit"/>).</summary>
+        public float? NearestOff { get; init; }
+
+        /// <summary>It has too little skin to read, as the ranking put it: only its option's name can place it.</summary>
+        public string? Bare { get; init; }
+
+        /// <summary>How many of its skin points only the body the automatic reading found explains
+        /// (<see cref="BodySizeMatch.ExactOnlyOn"/>); 0 when that reading was not Exact on another body.</summary>
+        public int OwnPoints { get; init; }
+    }
+
+    /// <summary>Which answer a size's source is taken from (<see cref="UseOf"/>).</summary>
+    internal enum SourceUse
+    {
+        /// <summary>The automatic reading's.</summary>
+        Automatic,
+        /// <summary>The body chosen under "Made on", read or placed by name there.</summary>
+        Pick,
+        /// <summary>The body chosen, which could not say which of its sizes: put there by best guess when the piece has no
+        /// other, else left out.</summary>
+        SetAside,
+        /// <summary>Neither.</summary>
+        Nothing,
+    }
+
+    /// <summary>
+    /// Whether a size is taken as the automatic reading found it or as the body chosen under "Made on" says: the one rule
+    /// every reader of a chest or legs source asks. The body chosen wins, except over
+    /// <list type="bullet">
+    /// <item>a reading on that very body;</item>
+    /// <item>an Exact one on another body with at least <see cref="BodySizeMatch.MinEvidence"/> points the chosen body
+    /// does not explain: a mod carrying sizes for several bodies, whose own YAB size is no Bibo one;</item>
+    /// <item>any usable one when the chosen body has no model of the part, or is not installed: it can say nothing.</item>
+    /// </list>
+    /// </summary>
+    /// <param name="onPick">The size on the body chosen; asked for only when it matters.</param>
+    internal static SourceUse UseOf(AutoRefitDecisions.Pick? auto, string? madeOn, Func<SourceReading> onPick)
+    {
+        bool usable = auto != null && AutoRefitDecisions.Proceed(auto.Confidence);
+        if (madeOn == null) return usable ? SourceUse.Automatic : SourceUse.Nothing;
+        if (usable && string.Equals(auto!.Dir, madeOn, StringComparison.OrdinalIgnoreCase)) return SourceUse.Automatic;
+        var read = onPick();
+        if (read.Fit is null or MadeOnFit.NoSizes) return usable ? SourceUse.Automatic : SourceUse.Nothing;
+        if (usable && auto!.Confidence == Confidence.Exact && read.OwnPoints >= BodySizeMatch.MinEvidence) return SourceUse.Automatic;
+        return read.Pick != null ? SourceUse.Pick : SourceUse.SetAside;
+    }
 
     /// <summary>
     /// Whether a chest or legs size read automatically is said under "Check in game" once a size is cut from it: with
-    /// "Made on" set, read below Exact on another body mod than the one chosen. It stays read so — "Made on" only places
-    /// what the automatic reading cannot — but the author said otherwise. Never for shoes and gloves, always read
-    /// automatically.
+    /// "Made on" set, kept on another body mod than the one chosen (<see cref="UseOf"/>), Exact or not — the author said
+    /// otherwise. Never for shoes and gloves, always read automatically.
     /// </summary>
     internal static bool WarnsOtherBody(string? madeOn, string slot, SourceReading reading)
         => madeOn != null && !IsEnd(slot) && !reading.ReadByMadeOn && reading.Pick is { } pick
-           && pick.Confidence != Confidence.Exact
            && !string.Equals(pick.Dir, madeOn, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
@@ -573,16 +628,66 @@ internal static partial class SizeSetRefit
         => piece.Options.Count > 0 && piece.Options.All(o => Unparsable(modRoot, o.File));
 
     /// <summary>
+    /// One of the author's files as the "Made on" body alone answers it, read once a run: all that hangs on the file, and
+    /// nothing of its option — a file too bare to read (<see cref="SourceReading.Bare"/>) is placed by name per piece.
+    /// </summary>
+    /// <param name="auto">The automatic reading of the same file, by the same <paramref name="preferred"/>.</param>
+    /// <param name="open">The file's model and bones; asked for only when it was not read before. Null can't be read.</param>
+    private static SourceReading? SkinReading(Request request, BodyModIndex.Entry body, string file, string slot, string race,
+                                              string preferred, AutoRefitDecisions.Pick? auto,
+                                              Dictionary<string, SourceReading> madeOnReadings,
+                                              Func<(ModelParts Garment, IReadOnlySet<string> Bones)?> open, string name,
+                                              Action<string> note)
+    {
+        string key = ReadingKey(file, slot, race, preferred, body.Dir);
+        if (madeOnReadings.TryGetValue(key, out var known))
+        {
+            note($"{file} was read on the Made on body before in this run");
+            return known;
+        }
+        if (open() is not { } model) return null;
+        var read = ReadOn(model.Garment, model.Bones, slot, race, body, name, note);
+        if (auto is { Confidence: Confidence.Exact } && !string.Equals(auto.Dir, body.Dir, StringComparison.OrdinalIgnoreCase)
+            && request.Bodies.FirstOrDefault(b => string.Equals(b.Dir, auto.Dir, StringComparison.OrdinalIgnoreCase)) is { } other)
+        {
+            read = read with
+            {
+                OwnPoints = BodySizeMatch.ExactOnlyOn(model.Garment, other.Catalog.PathOf(auto.Option),
+                                                      read.Nearest is { } on ? body.Catalog.PathOf(on.Option) : null),
+            };
+            note($"{name}: {read.OwnPoints} of its skin points lie exactly on {other.Name} and not on {body.Name}");
+        }
+        return madeOnReadings[key] = read;
+    }
+
+    /// <summary>
+    /// What a chest or legs piece counts as made on for the shoe, glove or wrists piece beside it: what its own sizes are
+    /// cut from. The body chosen under "Made on" when its skin reads there over a usable automatic reading, at Guess — else
+    /// the automatic reading, as ever (one placed by name, or by guess, says nothing of the limb).
+    /// </summary>
+    /// <param name="madeOnReadings">The run's readings on the "Made on" body; null leaves the automatic one.</param>
+    private static AutoRefitDecisions.Pick? BesideAs(Request request, string file, string slot, string race, string preferred,
+                                                     AutoRefitDecisions.Pick? auto,
+                                                     Dictionary<string, SourceReading>? madeOnReadings,
+                                                     Func<(ModelParts Garment, IReadOnlySet<string> Bones)?> open,
+                                                     Action<string> note)
+    {
+        if (madeOnReadings == null || auto == null || !AutoRefitDecisions.Proceed(auto.Confidence)
+            || request.MadeOn is not { } dir
+            || request.Bodies.FirstOrDefault(b => string.Equals(b.Dir, dir, StringComparison.OrdinalIgnoreCase)) is not { } body)
+            return auto;
+        SourceReading? read = null;
+        var use = UseOf(auto, dir, () => read = SkinReading(request, body, file, slot, race, preferred, auto, madeOnReadings,
+                                                            open, file, note) ?? new SourceReading(null, true, null));
+        return use == SourceUse.Pick ? read!.Pick! with { Confidence = Confidence.Guess } : auto;
+    }
+
+    /// <summary>
     /// One of the author's sizes ranked among the "Made on" body's sizes of its slot and race, and judged
     /// (<see cref="JudgeMadeOn"/>). Every reading is logged, with the runner-up of a taken Ambiguous one.
     /// </summary>
-    /// <param name="option">The author's option, which names the size a garment too bare to read is placed on.</param>
-    /// <param name="yas">The garment is rigged for YAS: the table it is placed on by name is the body's YAS one.</param>
-    /// <param name="followsChest">Legs following a chest: named by the chest group (see <see cref="TrustOn"/>).</param>
     private static SourceReading ReadOn(ModelParts garment, IReadOnlySet<string> bones, string slot, string race,
-                                        BodyModIndex.Entry body, Vector3[] skinProbes, string name, Action<string> note,
-                                        string? option, bool yas, bool followsChest, IReadOnlyList<string?> pieceOptions,
-                                        string? madeOnSize)
+                                        BodyModIndex.Entry body, string name, Action<string> note)
     {
         var options = body.Catalog.For(slot, race);
         if (options.Count == 0)
@@ -591,12 +696,18 @@ internal static partial class SizeSetRefit
             return new SourceReading(null, true, MadeOnFit.NoSizes);
         }
         var ranking = BodySizeMatch.Rank(garment, options, body.Catalog.PathOf, bones);
-        float? own = ranking.Best is { } top ? OwnSkinFit(skinProbes, body.Catalog.PathOf(top.Option)) : null;
+        float? own = ranking.Best is { } top
+            ? OwnSkinFit(BodySizeMatch.NearProbePoints(BodySizeMatch.SkinPoints(garment)), body.Catalog.PathOf(top.Option)) : null;
         var fit = JudgeMadeOn(options.Count, ranking, own);
+        var read = new SourceReading(null, true, fit)
+        {
+            // A score at the reach is one of nothing near it.
+            Nearest = ranking.Best is { } n && n.Rms < BodySizeMatch.Reach ? n : null,
+            NearestByCloth = ranking.FromCloth,
+            NearestOff = own,
+        };
         // Nothing on the garment to read it by: the author's name for the size says which of the body's it is (KAN-6).
-        if (Trusts(ranking.Confidence, fit))
-            return PlaceByName(body, slot, race, name, note, option, yas, followsChest, ranking.Confidence.ToString(),
-                               pieceOptions, madeOnSize);
+        if (Trusts(ranking.Confidence, fit)) return read with { Bare = ranking.Confidence.ToString() };
         string said = ranking.Best is { } b
             ? $"{b.Option.Label} ({ranking.Confidence}{(ranking.FromCloth ? ", from the cloth" : "")}, rms {b.Rms * 1000f:F2} mm"
               + (own is { } o ? $", own body {o * 1000f:F1} mm" : "") + ")"
@@ -605,9 +716,8 @@ internal static partial class SizeSetRefit
             said += $", runner-up {ranking.Scores[1].Option.Label} {ranking.Scores[1].Rms * 1000f:F2} mm";
         note($"{name} read on {body.Name}: {said}" + (fit == MadeOnFit.Taken ? "" : $"; not taken ({fit})"));
         return fit == MadeOnFit.Taken
-            ? new SourceReading(new AutoRefitDecisions.Pick(body.Dir, ranking.Best!.Value.Option, ranking.Confidence,
-                                                            ranking.FromCloth), true, fit)
-            : new SourceReading(null, true, fit);
+            ? read with { Pick = new AutoRefitDecisions.Pick(body.Dir, ranking.Best!.Value.Option, ranking.Confidence, ranking.FromCloth) }
+            : read;
     }
 
     /// <summary>
@@ -708,15 +818,19 @@ internal static partial class SizeSetRefit
         public BodyModIndex.Entry Entry { get; set; } = null!;
         public string SourcePath { get; set; } = "";
 
-        /// <summary>Read on the body chosen under "Made on", the automatic reading having placed it nowhere.</summary>
+        /// <summary>Read or placed on the body chosen under "Made on", not automatically.</summary>
         public bool ReadByMadeOn { get; set; }
 
         /// <summary>How much further than the best of its kind its own skin may lie (<see cref="Misfits{T}"/>).</summary>
         public float MisfitMm { get; set; } = SizeSetRefit.MisfitMm;
 
-        /// <summary>Read automatically, below Exact, on another body than the one chosen under "Made on"
-        /// (<see cref="WarnsOtherBody"/>): a size cut from it is said under "Check in game".</summary>
+        /// <summary>Kept on another body than the one chosen under "Made on" (<see cref="WarnsOtherBody"/>): a size cut from
+        /// it is said under "Check in game".</summary>
         public bool OtherBody { get; set; }
+
+        /// <summary>Put on the "Made on" body by best guess, the piece having no size that could be placed there
+        /// (<see cref="Sources"/>). Never the author's own size of it, and said under "Check in game".</summary>
+        public bool Forced { get; set; }
 
         /// <summary>Placed on the "Made on" body by its option name, too bare of skin to read (KAN-6); else null.</summary>
         public TrustedSize? Trusted { get; set; }
@@ -772,6 +886,10 @@ internal static partial class SizeSetRefit
         private readonly BodyModIndex.Entry? madeOn;
         private readonly Action<string> note;
         private readonly Dictionary<string, Candidate?> byFile = new(StringComparer.Ordinal);
+        // The files the body chosen under "Made on" could not place a size of, and whether nothing of the piece was placed:
+        // then the best of them is, and any other a follower's lead asks for.
+        private readonly Dictionary<string, (Candidate Of, SourceReading Read)> setAside = new(StringComparer.Ordinal);
+        private bool nothingPlaced;
         // Every option name of the piece: none giving a size lets --made-on-size place it (TrustOnOrGiven).
         private readonly IReadOnlyList<string?> pieceOptions;
 
@@ -784,6 +902,11 @@ internal static partial class SizeSetRefit
 
         /// <summary>The verdicts of the sizes read on the "Made on" body: what a piece with none read is told.</summary>
         public List<MadeOnFit> Fits { get; } = [];
+
+        /// <summary>What each file of this piece counts as, for <see cref="OtherVariants"/>: the automatic reading where it
+        /// is taken, null where the "Made on" body's is instead, and then that one.</summary>
+        public Dictionary<string, AutoRefitDecisions.Pick?> AsRead { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, SourceReading> AsReadOnMadeOn { get; } = new(StringComparer.Ordinal);
 
         /// <summary>A size needed "Made on", and the body chosen there is not installed.</summary>
         public bool MadeOnMissing { get; private set; }
@@ -860,13 +983,63 @@ internal static partial class SizeSetRefit
                 }
                 Choices.Add(c);
             }
+            if (Primary == null && setAside.Count > 0)
+            {
+                nothingPlaced = true;
+                string best = BestAside(setAside.Select(a => (a.Key, a.Value.Read, a.Value.Of.Order)));
+                Choices.Add(Primary = Force(best));
+            }
             note($"{Choices.Count} of the author's {piece.Options.Count} sizes read as sources in {clock.ElapsedMilliseconds} ms"
                  + (unread > 0 ? $"; {unread} more left unread" : ""));
         }
 
         /// <summary>The option giving <paramref name="file"/>, read now if it was not: a follower's lead chose it.</summary>
         public Candidate? ByFile(string? option, string file)
-            => byFile.TryGetValue(RefitCore.Normal(file), out var c) ? c : Read(option, file, int.MaxValue);
+        {
+            string key = RefitCore.Normal(file);
+            var c = byFile.TryGetValue(key, out var known) ? known : Read(option, file, int.MaxValue);
+            return c == null && nothingPlaced && setAside.ContainsKey(key) ? Force(key) : c;
+        }
+
+        /// <summary>
+        /// A file put on the "Made on" body by best guess: on the size it lies nearest, else the body's M, else its first.
+        /// Once per file.
+        /// </summary>
+        private Candidate Force(string key)
+        {
+            var (c, read) = setAside[key];
+            var body = madeOn!;
+            BodyOption on;
+            string how;
+            if (read.Nearest is { } nearest) (on, how) = (nearest.Option, $"the nearest, {nearest.Rms * 1000f:F2} mm");
+            else
+            {
+                var table = SupportedBodies.MadeOnTable(body, followsChest ? "_top" : slot, race, c.Yas);
+                if (TrustOn("M", table, body.Catalog, slot, race, followsChest).Trusted is { } middle)
+                {
+                    (on, how) = (middle.On, "its M");
+                    (c.SourceLegs, c.LegsRead) = (middle.Legs, true);
+                }
+                else (on, how) = (body.Catalog.For(slot, race)[0], "its first");
+            }
+            note($"{c.Name}: none of the piece's sizes could be placed on {body.Name}; put there by best guess as {on.Label} ({how})");
+            var pick = new AutoRefitDecisions.Pick(body.Dir, on, Confidence.Guess, read.NearestByCloth);
+            Place(c, read with { Pick = pick });
+            c.Forced = true;
+            AsReadOnMadeOn[ReadingKey(c.File, slot, race, preferred, body.Dir)] = read with { Pick = pick };
+            return byFile[key] = c;
+        }
+
+        /// <summary>A size's source, as it was read or placed.</summary>
+        private void Place(Candidate c, SourceReading read)
+        {
+            c.Pick = read.Pick!;
+            c.Entry = request.Bodies.First(b => string.Equals(b.Dir, c.Pick.Dir, StringComparison.OrdinalIgnoreCase));
+            c.SourcePath = c.Entry.Catalog.PathOf(c.Pick.Option);
+            c.ReadByMadeOn = read.ReadByMadeOn;
+            c.MisfitMm = read.ReadByMadeOn ? MadeOnMisfitMm(slot) : SizeSetRefit.MisfitMm;
+            c.OtherBody = WarnsOtherBody(request.MadeOn, slot, read);
+        }
 
         private Candidate? Read(string? option, string file, int order)
         {
@@ -889,22 +1062,20 @@ internal static partial class SizeSetRefit
                         else
                             readings[reading] = pick = RefitCore.DetectSource(garment, bones, slot, race, mods, preferred,
                                                                               request.KnownBody, note);
-                        var read = new SourceReading(pick, false, null);
-                        // Only what the automatic reading cannot place is read on the "Made on" body: a size it places
-                        // is read the same whatever the author chose.
-                        if (request.MadeOn != null && (pick == null || !AutoRefitDecisions.Proceed(pick.Confidence)))
-                            read = ReadMadeOn(c, file);
+                        var (asked, on) = (c, (SourceReading?)null);
+                        var use = UseOf(pick, request.MadeOn, () => on = ReadMadeOn(asked, file, pick));
+                        var read = use == SourceUse.Automatic ? new SourceReading(pick, false, null)
+                                                              : on ?? new SourceReading(null, false, null);
+                        AsRead[reading] = use == SourceUse.Automatic ? pick : null;
+                        if (on != null && use != SourceUse.Automatic)
+                            AsReadOnMadeOn[ReadingKey(file, slot, race, preferred, request.MadeOn)] = on;
                         if (read.Fit is { } fit) Fits.Add(fit);
-                        if (read.Pick is not { } took || (!read.ReadByMadeOn && !AutoRefitDecisions.Proceed(took.Confidence)))
+                        if (use == SourceUse.SetAside) setAside[key] = (c, read);
+                        if (use is SourceUse.SetAside or SourceUse.Nothing)
                             c = null;
                         else
                         {
-                            c.Pick = took;
-                            c.Entry = request.Bodies.First(b => string.Equals(b.Dir, took.Dir, StringComparison.OrdinalIgnoreCase));
-                            c.SourcePath = c.Entry.Catalog.PathOf(took.Option);
-                            c.ReadByMadeOn = read.ReadByMadeOn;
-                            c.MisfitMm = read.ReadByMadeOn ? MadeOnMisfitMm(slot) : MisfitMm;
-                            c.OtherBody = WarnsOtherBody(request.MadeOn, slot, read);
+                            Place(c, read);
                             // Placed by name: its hem's legs are the table's, the garment having nothing to read them by.
                             if (read.Trusted is { } trusted)
                             {
@@ -915,7 +1086,7 @@ internal static partial class SizeSetRefit
                                          + $" ({trusted.Legs?.Label ?? "none"})");
                             }
                             if (c.OtherBody)
-                                note($"{c.Name}: read as made on {c.Entry.Name} ({took.Confidence}), not on the body chosen "
+                                note($"{c.Name}: read as made on {c.Entry.Name} ({c.Pick!.Confidence}), not on the body chosen "
                                      + "under Made on; sized from it as read");
                         }
                     }
@@ -929,30 +1100,50 @@ internal static partial class SizeSetRefit
             return byFile[key] = c;
         }
 
-        /// <summary>A file the automatic reading could not place, read on the "Made on" body — once a run.</summary>
-        private SourceReading ReadMadeOn(Candidate c, string file)
+        /// <summary>A file on the "Made on" body: read by its skin, once a run, or placed by this piece's own option name —
+        /// one file can be both a follower and a piece of its own (Equinox's legs).</summary>
+        private SourceReading ReadMadeOn(Candidate c, string file, AutoRefitDecisions.Pick? auto)
         {
-            string key = ReadingKey(file, slot, race, preferred, request.MadeOn);
-            if (madeOnReadings.TryGetValue(key, out var known))
-            {
-                note($"{file} was read on the Made on body before in this run");
-                if (known.Fit == null) MadeOnMissing = true;
-                // Too bare to read, whoever reads it; but where it goes by name depends on this piece's option and on
-                // whether it follows a chest (one file can be both a follower and a piece of its own: Equinox's legs).
-                if (ByName(known) && madeOn != null)
-                    return PlaceByName(madeOn, slot, race, c.Name, note, c.Option, c.Yas, followsChest, "read before",
-                                       pieceOptions, request.MadeOnSize);
-                return known;
-            }
             if (madeOn == null)
             {
                 MadeOnMissing = true;
                 note($"{c.Name}: \"{request.MadeOn}\", chosen under Made on, is not installed");
-                return madeOnReadings[key] = new SourceReading(null, true, null);
+                return new SourceReading(null, true, null);
             }
-            return madeOnReadings[key] = ReadOn(c.Garment, c.Bones, slot, race, madeOn, c.SkinProbes, c.Name, note,
-                                                c.Option, c.Yas, followsChest, pieceOptions, request.MadeOnSize);
+            var read = SkinReading(request, madeOn, file, slot, race, preferred, auto, madeOnReadings,
+                                   () => (c.Garment, c.Bones), c.Name, note)!;
+            return read.Bare is { } bare
+                ? PlaceByName(madeOn, slot, race, c.Name, note, c.Option, c.Yas, followsChest, bare, pieceOptions,
+                              request.MadeOnSize) with { Nearest = read.Nearest, NearestByCloth = read.NearestByCloth,
+                                                         NearestOff = read.NearestOff, OwnPoints = read.OwnPoints }
+                : read;
         }
+    }
+
+    /// <summary>
+    /// Which of a piece's files is put on the "Made on" body when none could be placed: the one whose skin lies nearest one
+    /// of its sizes, then the least far off it, then the author's first. One read off its cloth comes after any read off its
+    /// skin, and one nothing says anything of last.
+    /// </summary>
+    internal static string BestAside(IEnumerable<(string Key, SourceReading Read, int Order)> aside)
+        => aside.OrderBy(a => a.Read.Nearest == null ? 2 : a.Read.NearestByCloth ? 1 : 0)
+                .ThenBy(a => a.Read.Nearest?.Rms ?? 0f)
+                .ThenBy(a => a.Read.NearestOff ?? float.MaxValue)
+                .ThenBy(a => a.Order)
+                .First().Key;
+
+    /// <summary>"Check in game" for a size cut from one put on the "Made on" body by best guess.</summary>
+    private static void WarnForced(RunLog runLog, string piece, Candidate c)
+    {
+        if (c.Forced)
+            AddWarningOnce(runLog, string.Format(Strings.SizeSet.MadeOnForcedFmt, piece, c.Option ?? piece, c.Entry.Name, c.Pick!.Option.Label));
+    }
+
+    /// <summary>And for a size not made because that guess put the author's own there: a wrong guess hides a size.</summary>
+    private static void WarnForcedOwn(RunLog runLog, string piece, string option, Candidate c)
+    {
+        if (c.Forced)
+            AddWarningOnce(runLog, string.Format(Strings.SizeSet.MadeOnForcedOwnFmt, piece, c.Option ?? piece, option));
     }
 
     /// <summary>How a candidate's distance reads in the log, in millimetres.</summary>

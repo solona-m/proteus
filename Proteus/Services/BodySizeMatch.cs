@@ -625,6 +625,20 @@ internal static class BodySizeMatch
     }
 
     /// <summary>
+    /// How many of the garment's skin points (<see cref="AllSkinPoints"/>) lie exactly on the body at
+    /// <paramref name="path"/> and not exactly on the one at <paramref name="other"/>: what only the first explains. Points,
+    /// never a difference of counts — two bodies can hold as many of them, and different ones. Every point of the first
+    /// when there is no other.
+    /// </summary>
+    internal static int ExactOnlyOn(ModelParts garment, string path, string? other)
+    {
+        if (Load(path) is not { } body) return 0;
+        var not = other == null ? null : Load(other);
+        return AllSkinPoints(garment).Select(p => MeshMath.PositionKey(BodyRetarget.ToVec(p), BodyRetarget.SnapPerMetre))
+                                     .Count(k => body.Snap.Contains(k) && not?.Snap.Contains(k) != true);
+    }
+
+    /// <summary>
     /// At most <paramref name="max"/> of <paramref name="all"/>: every k-th, not a random sample, so the answer does not
     /// change between two runs on the same files. The list itself when it is short enough.
     /// </summary>

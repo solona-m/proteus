@@ -284,6 +284,7 @@ internal static partial class SizeSetRefit
                 if (c.OtherBody)
                     AddWarningOnce(runLog, string.Format(Strings.SizeSet.MadeOnOtherBodyFmt, piece.Label, c.Name, c.Entry.Name,
                                                          madeOn.Name));
+                WarnForced(runLog, piece.Label, c);
                 if (c.Trusted != null)
                     AddWarningOnce(runLog, TrustedWarning(piece.Label, madeOn.Name, c.Trusted));
             }

@@ -182,7 +182,7 @@ public class SizeSetMadeOnTests
         Assert.True(SizeSetRefit.WarnsOtherBody("Bibo+", "_top", Auto(tre, Confidence.Likely)));
         Assert.True(SizeSetRefit.WarnsOtherBody("Bibo+", "_dwn", Auto(tre, Confidence.Guess)));
         Assert.False(SizeSetRefit.WarnsOtherBody(null, "_top", Auto(tre, Confidence.Guess)));
-        Assert.False(SizeSetRefit.WarnsOtherBody("Bibo+", "_top", Auto(tre, Confidence.Exact)));
+        Assert.True(SizeSetRefit.WarnsOtherBody("Bibo+", "_top", Auto(tre, Confidence.Exact)));
         Assert.False(SizeSetRefit.WarnsOtherBody("Bibo+", "_top", Auto("bibo+", Confidence.Guess)));
         Assert.False(SizeSetRefit.WarnsOtherBody("Bibo+", "_top",
                                                  new(new AutoRefitDecisions.Pick("Bibo+", NudeMedium, Confidence.Guess, false), true,
@@ -287,8 +287,8 @@ public class SizeSetMadeOnTests
 
     [Fact]
     [Trait("Plan", "AC-size-set-made-on-9")]
-    public void Made_on_tooltip_says_it_is_only_a_fallback() // [AC-size-set-made-on-9]
-        => Assert.Contains("only for sizes Proteus can't read itself", Strings.SizeSet.MadeOnTip);
+    public void Made_on_tooltip_says_the_choice_is_always_used() // [AC-size-set-made-on-9]
+        => Assert.Contains("always used, even with very little skin", Strings.SizeSet.MadeOnTip);
 
     // ── the strings ───────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -298,6 +298,7 @@ public class SizeSetMadeOnTests
         "SizeSet.MadeOn.Tip", "SizeSet.UnreadableMadeOn.Fmt", "SizeSet.NotMadeOn.Fmt", "SizeSet.MadeOnMissing.Fmt",
         "SizeSet.MadeOnUnclear.Fmt", "SizeSet.MadeOnOtherBody.Fmt", "SizeSet.MadeOnFromWomens.Fmt", "SizeSet.MadeOnSameBuild.Fmt",
         "SizeSet.MadeOnNoTwin.Fmt", "SizeSet.MadeOnOtherShape.Fmt", "SizeSet.MadeOnNoModels.Fmt",
+        "SizeSet.MadeOnForced.Fmt", "SizeSet.MadeOnForcedOwn.Fmt",
     ];
 
     [Fact]

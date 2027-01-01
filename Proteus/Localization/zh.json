@@ -5976,7 +5976,7 @@
     "description": ""
   },
   "SizeSet.MadeOn.Tip": {
-    "message": "此模组的上衣和腿部所基于的体型模组。只用于 Proteus 自己无法判断的尺码，例如基于旧版体型（比如 Dawntrail 之前的 Bibo+）制作的模组。除非 Proteus 提示无法判断，否则请保持“自动判断”。",
+    "message": "此模组的上衣和腿部所基于的体型模组。即使皮肤很少，也始终使用你选择的体型；只有皮肤与另一体型完全吻合的尺码才保留在那个体型上，“请在游戏中检查”会说明这一点。如果不知道，请保持“自动判断”。",
     "description": ""
   },
   "SizeSet.UnreadableMadeOn.Fmt": {
@@ -6034,6 +6034,14 @@
   "SizeSet.MadeOnNoModels.Fmt": {
     "message": "{0}：{1} 没有该性别这一部位的模型，因此没有制作它的尺码。请检查“制作所用体型”中选择的体型。",
     "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnForced.Fmt": {
+    "message": "{0}：无法从“{1}”看出它基于 {2} 的哪个尺码制作，因此按最可能的 {3} 处理。",
+    "description": "{0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnForcedOwn.Fmt": {
+    "message": "{0}：未制作“{2}”，因为“{1}”被当作最可能的该尺码。如果“{1}”并不合身，说明判断有误。",
+    "description": "{0} is the piece, {1} the author's size, {2} the size not made. Said under \"Check in game\"."
   },
   "SizeSet.LeftOut": {
     "message": "未制作：",

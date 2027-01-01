@@ -90,10 +90,11 @@ internal static class Program
         Proteus.Refit --size-set <unpacked mod folder> --bodies <key>[,<key>...]|all
                       --mods-root <Penumbra mod folder> --game <FFXIV game\sqpack> --uvmaps <Proteus plugin dir>
                       [--men] [--no-ends] [--no-accessories] [--skeleton <men's base .sklb>] [--report <file.json>]
-                      [--made-on <body mod folder under --mods-root>]   (the body the chest and legs were made on,
-                       for the sizes it cannot read itself: an older release of a body; a chest or legs piece
+                      [--made-on <body mod folder under --mods-root>]   (the body the chest and legs were made on:
+                       always used, but for a size whose skin exactly matches another body; a chest or legs piece
                        without enough skin to tell its sizes by is placed on that body's size its option names give
-                       (Small as S, and so on); a skinless shoe's own sizes are read there by where its shaft
+                       (Small as S, and so on), else on the nearest or its M as a best guess; a men's piece that
+                       is the women's model is made from that when the body has only women's; a skinless shoe's own sizes are read there by where its shaft
                        sits on that body's legs, else by their option names; a glove-slot piece whose cloth covers
                        the chest (a jacket on the gloves slot) that can't be read otherwise is placed on that body's
                        chest size its option names give, else --made-on-size's, and sized as a chest piece; and a
