@@ -548,7 +548,7 @@ public class SizeSetMadeOnLocalTests(ITestOutputHelper output, ObliqueRun obliqu
     [Trait("Plan", "EDGE-size-set-made-on-20")]
     [Trait("Speed", "Slow")]
     [Trait("Suite", "Diagnostic")]
-    public void Made_on_is_only_a_fallback_for_This_Old_Thing() // [AC-size-set-made-on-6] [AC-size-set-made-on-10] [EDGE-size-set-made-on-20]
+    public void This_Old_Things_own_sizes_stay_theirs_whatever_is_chosen() // [AC-size-set-made-on-6] [AC-size-set-made-on-10] [EDGE-size-set-made-on-20]
     {
         string[] bodies = [Data.Neolithe, Data.Rue, Data.Bibo, Data.Rosaline];
         var readGame = Data.Game();
@@ -595,14 +595,13 @@ public class SizeSetMadeOnLocalTests(ITestOutputHelper output, ObliqueRun obliqu
         static List<string> Outcomes(SizeSetRefit.RunLog log)
             => log.Sizes.Select(s => $"{s.GamePath}|{s.Option}|{s.Status}|{s.CutFrom}|{s.From}").ToList();
 
-        // Any "Made on" reads every size as before, none of them on the body chosen: only what cannot be read falls back.
+        // Any "Made on" leaves every size as before: each one's skin is plainly the body's it reads on (made-on-always).
         // The inexact ones read on another body than the one chosen are said, once per option a size was cut from.
         var (plain, _, _) = Run(null);
         foreach (string madeOn in new[] { Data.Neolithe, Data.Bibo })
         {
             var (run, said, again) = Run(Data.Folder(madeOn));
             Assert.Equal(Outcomes(plain), Outcomes(run));
-            Assert.DoesNotContain(" read on ", said, StringComparison.Ordinal);
             string name = installed.First(b => b.Dir == Data.Folder(madeOn)).Name;
             var expected = run.Sizes.Where(s => s.Status == SizeStatus.Made && s.CutFrom != null
                                                 && s.Slot is "_top" or "_dwn"
