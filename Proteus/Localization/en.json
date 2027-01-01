@@ -2569,11 +2569,11 @@
   },
   "Mods.BindAll.CopyFailed.Fmt": {
     "message": "Nothing was saved for {0}: Proteus couldn't copy your bindings file first.",
-    "description": "Line above the Mods table after Bind to All: nothing was changed, because the safety copy of the bindings file could not be made. {0} is the mod's name."
+    "description": "Line beside the Mods tab's search box after Bind to All, cut short with an ellipsis when it doesn't fit: nothing was changed, because the safety copy of the bindings file could not be made. {0} is the mod's name."
   },
   "Mods.BindAll.Done.Fmt": {
     "message": "Saved {0}. Design bindings: {1}. Gear bindings: {2}.",
-    "description": "Line above the Mods table after Bind to All. {0} is the mod's name, {1} how many design bindings now hold it, {2} how many gear bindings. Reuse your words for Bindings.Design.Header and Bindings.Gear.Header."
+    "description": "Line beside the Mods tab's search box after Bind to All, cut short with an ellipsis when it doesn't fit. {0} is the mod's name, {1} how many design bindings now hold it, {2} how many gear bindings. Reuse your words for Bindings.Design.Header and Bindings.Gear.Header."
   },
   "Mods.BindAll.Nothing.Tip": {
     "message": "There is no binding to save this mod into yet.",
@@ -2585,7 +2585,7 @@
   },
   "Mods.BindAll.SaveFailed.Fmt": {
     "message": "Not everything for {0} was written to disk. Proteus tries again at the next save. Details are in the log.",
-    "description": "Line above the Mods table after Bind to All: a bindings file could not be written. {0} is the mod's name."
+    "description": "Line beside the Mods tab's search box after Bind to All, cut short with an ellipsis when it doesn't fit: a bindings file could not be written. {0} is the mod's name."
   },
   "Mods.BindAll.Tip.Fmt": {
     "message": "Save this mod as it is now (on or off, priority, options and colors)\ninto your bindings, replacing what they hold for it.\nDesign bindings: {0}. Gear bindings that bring this mod: {1}.\nNothing on screen changes. There is no undo.",
@@ -2593,7 +2593,7 @@
   },
   "Mods.BindAll.Unreadable.Fmt": {
     "message": "Penumbra didn't answer for {0}, so nothing was saved. Try again.",
-    "description": "Line above the Mods table after Bind to All: Penumbra gave no answer for the mod, so nothing was saved. {0} is the mod's name; \"Penumbra\" is a product name."
+    "description": "Line beside the Mods tab's search box after Bind to All, cut short with an ellipsis when it doesn't fit: Penumbra gave no answer for the mod, so nothing was saved. {0} is the mod's name; \"Penumbra\" is a product name."
   },
   "Mods.Col.Colors": {
     "message": "Colors",

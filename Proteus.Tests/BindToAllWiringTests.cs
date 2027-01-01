@@ -83,6 +83,9 @@ public class BindToAllWiringTests
         InOrder(GearSet(), "if (put.Count == 0) return new BindAllPart(0, true);", "put.Changed ? file.SaveNow(store) : file.CatchUp(store)");
         Assert.Contains("lock (gate) return BindToAll.DesignsDiffer(store, record, modName);", Designs());
         Assert.Contains("internal bool BindAllChanges(ProteusModBinding record) => store.ModDiffers(record);", Gear());
+        Assert.Contains("internal bool KeepBindAllCopy() => file.KeepCopy(storePath + BindToAll.CopySuffix);", Designs());
+        Assert.Contains("internal bool KeepBindAllCopy() => file.KeepBindAllCopy();", Gear());
+        InOrder(Method(Designs(), "private void Load()"), "catch (Exception ex)", "store = new();", "file.Unread = true;");
     }
 
     [Fact]
@@ -139,7 +142,8 @@ public class BindToAllWiringTests
     {
         var tab = Source("Gui/ModsTab.cs");
         var draw = Method(tab, "internal void DrawModsTab()");
-        InOrder(draw, "BindToAll.Block(collId.HasValue, designBindings.BootRestoreArmed, designCount, gearCount)",
+        InOrder(draw, "BindToAll.Block(collId.HasValue,",
+            "designBindings.BootRestoreArmed || (gearCount > 0 && gearBindings.Restoring), designCount, gearCount)",
             "ProteusStyle.ArmedButton(ms.BindAllBtn, string.Format(ms.BindAllTipFmt, designCount, gearCount),",
             "block != BindAllBlock.None,", "BindAllBlock.NoCollection => Strings.Presets.NoCollection,",
             "BindAllBlock.Restoring    => ms.BindAllRestoringTip,", "_                         => ms.BindAllNothingTip,",
@@ -168,8 +172,10 @@ public class BindToAllWiringTests
         var run = Method(Source("Gui/ModsTab.cs"), "private void BindModToAll(");
         InOrder(run, "try", "BindToAll.Run(", "catch (Exception ex)", "new BindAllResult(BindAllOutcome.SaveFailed, 0, 0)",
             "_bindAllNotice = new BindAllNotice(text, result.Outcome != BindAllOutcome.Saved");
-        // Above the rows and above the no-match return, so a long or filtered list can't hide it.
-        InOrder(Method(Source("Gui/ModsTab.cs"), "internal void DrawModsTab()"), "if (bound.Failed) ProteusStyle.WarnWrapped(bound.Text);",
+        // On the search box's own line: it can't move a row, and a long or filtered list can't hide it.
+        InOrder(Method(Source("Gui/ModsTab.cs"), "internal void DrawModsTab()"), "ImGui.InputTextWithHint(\"##modFilter\"",
+            "_bindAllNotice is { } bound", "ImGui.SameLine();", "ImGui.TextUnformatted(shown);", "ImGui.SetTooltip(bound.Text);",
             "if (visible.Count == 0)", "ImGui.BeginTable(\"##mods4\"");
+        Assert.Contains("internal bool Restoring => glamourer.IsAvailable && tick.Baselining;", Gear());
     }
 }

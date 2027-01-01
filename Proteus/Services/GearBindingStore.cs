@@ -253,7 +253,7 @@ public sealed class GearBindingFile
     public GearBindingStore Load()
     {
         var store = GearBindingStore.Load(path, log, out var refused);
-        keepRefused = refused;
+        keepRefused = file.Unread = refused;
         return store;
     }
 

@@ -203,6 +203,9 @@ public sealed partial class GearBindingService : IDisposable, IGearTickHost
     public bool ApplyNow(GearKey key)
         => GearBindingActions.ApplyNow(engine, FeatureOn, tick.IsWorn(key), key);
 
+    /// <summary>The worn pieces' colours are still being put back. Never without Glamourer, whose answer that waits for.</summary>
+    internal bool Restoring => glamourer.IsAvailable && tick.Baselining;
+
     /// <summary>Whether <see cref="SetModInAll"/> would change a saved binding.</summary>
     internal bool BindAllChanges(ProteusModBinding record) => store.ModDiffers(record);
 

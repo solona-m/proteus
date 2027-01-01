@@ -51,7 +51,7 @@ internal sealed class ModsTab
     // Width the table last occupied, held in the no-match state so the auto-resizing window doesn't snap narrow while typing.
     private float _modsTableWidth;
 
-    // What the last Bind to All did, shown above the table for a while. Replaced whole: set on the framework thread.
+    // What the last Bind to All did, shown beside the search box for a while. Replaced whole: set on the framework thread.
     private sealed record BindAllNotice(string Text, bool Failed, long Until);
     private const int BindAllNoticeMs = 10000;
     private volatile BindAllNotice? _bindAllNotice;
@@ -88,11 +88,16 @@ internal sealed class ModsTab
             ImGui.SetNextItemWidth(ProteusStyle.S(240f));
             ImGui.InputTextWithHint("##modFilter", Strings.Export.FilterHint, ref _modFilter, 64);
 
-            // Above the rows: below them a long list puts it out of sight.
+            // Beside the search box: a line of its own would move the rows under a cursor about to click the next button, and
+            // below the rows a long list puts it out of sight. Shortened to the width left, whole in its tooltip.
             if (_bindAllNotice is { } bound && Environment.TickCount64 < bound.Until)
             {
-                if (bound.Failed) ProteusStyle.WarnWrapped(bound.Text);
-                else              ProteusStyle.DisabledWrapped(bound.Text);
+                ImGui.SameLine();
+                ImGui.AlignTextToFramePadding();
+                var shown = ProteusStyle.Ellipsize(bound.Text, ImGui.GetContentRegionAvail().X);
+                using (ImRaii.PushColor(ImGuiCol.Text, bound.Failed ? ProteusStyle.Warn : ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled]))
+                    ImGui.TextUnformatted(shown);
+                if (shown != bound.Text && ImGui.IsItemHovered()) ImGui.SetTooltip(bound.Text);
             }
 
             // Filter before sorting. Rows are keyed by ModDirectory, never index, so dropping rows can't misroute a click or drag.
@@ -246,7 +251,8 @@ internal sealed class ModsTab
                 // Overwrites saved bindings with no undo, so it takes Ctrl or Shift like every other one-way button.
                 ImGui.TableNextColumn();
                 int gearCount = gearCounts.GetValueOrDefault(entry.ModDirectory);
-                var block = BindToAll.Block(collId.HasValue, designBindings.BootRestoreArmed, designCount, gearCount);
+                var block = BindToAll.Block(collId.HasValue,
+                    designBindings.BootRestoreArmed || (gearCount > 0 && gearBindings.Restoring), designCount, gearCount);
                 using (ImRaii.PushId($"bindall_{entry.ModDirectory}"))
                 {
                     if (ProteusStyle.ArmedButton(ms.BindAllBtn, string.Format(ms.BindAllTipFmt, designCount, gearCount),

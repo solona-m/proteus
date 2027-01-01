@@ -165,6 +165,40 @@ public class PendingJsonFileTests
     }
 
     [Fact]
+    [Trait("Plan", "EDGE-bind-to-all-20")]
+    public void A_file_that_could_not_be_loaded_never_replaces_the_good_copy()
+    {
+        using var r = new Rig();
+        r.File.Now("good");
+        Assert.True(r.File.KeepCopy(r.Copy));
+        File.WriteAllText(r.Path, "damaged");
+        r.File.Unread = true;
+        Assert.True(r.File.KeepCopy(r.Copy));
+        Assert.Equal(("good", "damaged"), (File.ReadAllText(r.Copy), r.Text));
+
+        Assert.True(r.File.Now("new"));   // the file is this store again
+        Assert.False(r.File.Unread);
+        Assert.True(r.File.KeepCopy(r.Copy));
+        Assert.Equal("new", File.ReadAllText(r.Copy));
+    }
+
+    [Theory]
+    [InlineData("{ not json")]
+    [InlineData("{\"Version\": 9999, \"Bindings\": []}")]
+    [Trait("Plan", "EDGE-bind-to-all-20")]
+    public void A_refused_gear_file_never_replaces_the_good_copy(string onDisk)
+    {
+        using var dir = TempDir.New();
+        var path = Path.Combine(dir.Path, "gear_bindings.json");
+        File.WriteAllText(path, onDisk);
+        File.WriteAllText(path + BindToAll.CopySuffix, "good");
+        var file = new GearBindingFile(path, null);
+        file.Load();
+        Assert.True(file.KeepBindAllCopy());
+        Assert.Equal(("good", onDisk), (File.ReadAllText(path + BindToAll.CopySuffix), File.ReadAllText(path)));
+    }
+
+    [Fact]
     [Trait("Plan", "EDGE-bind-to-all-27")]
     public void KeepCopy_after_a_failed_save_copies_the_disk_not_the_owed_text()
     {

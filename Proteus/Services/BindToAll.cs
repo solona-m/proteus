@@ -29,8 +29,8 @@ internal static class BindToAll
     /// <summary>Added to a bindings file's name for the copy made before the last use. Proteus never reads it.</summary>
     internal const string CopySuffix = ".before-bind-to-all.bak";
 
-    /// <param name="restoring">The login or reload restore hasn't decided yet: the design's colours aren't live, so a capture
-    /// now would save the mod without them.</param>
+    /// <param name="restoring">The colours a design or a worn piece gives the mod aren't back yet after a login or reload, so a
+    /// capture now would save it without them.</param>
     public static BindAllBlock Block(bool hasCollection, bool restoring, int designs, int gear)
         => !hasCollection ? BindAllBlock.NoCollection
          : restoring ? BindAllBlock.Restoring
@@ -133,8 +133,8 @@ internal static class BindToAll
     /// Capture, copy the files aside, then write both stores. Nothing is written without a capture or a copy; once writing
     /// starts the two stores are independent, and one that throws counts as holding nothing and not saved.
     /// </summary>
-    /// <param name="changes">Whether either store would change. Both files are copied when one would, so the two copies are
-    /// always from the same moment and can be put back together; neither is when the click changes nothing.</param>
+    /// <param name="changes">Whether either store would change. Both files are copied when one would, so the two copies belong
+    /// to the same click and can be put back together; neither is when the click changes nothing.</param>
     public static BindAllResult Run(Func<ProteusModBinding?> capture, Func<ProteusModBinding, bool> changes, Func<bool> keepCopies,
         Func<ProteusModBinding, BindAllPart> designs, Func<ProteusModBinding, BindAllPart> gear, Action<Exception> log)
     {

@@ -3158,6 +3158,7 @@ public partial class DesignBindingService : IDisposable
         {
             log.Warning(ex, "[Proteus] Failed to load design bindings; starting empty.");
             store = new();
+            file.Unread = true;
         }
     }
 

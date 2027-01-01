@@ -19,11 +19,15 @@ internal sealed class PendingJsonFile(string path, Action<string, Exception> fai
 
     private readonly object writeGate = new();
     private string? owed;
-    private volatile bool missed;
+    private volatile bool missed, unread;
 
     /// <summary>The last save had no snapshot: the store could not be serialized, so the disk is behind it and nothing here
     /// can be written for it. Ends with the next snapshot.</summary>
     public bool Missed => missed;
+
+    /// <summary>The file on disk could not be loaded: it isn't this store, and may be damaged, so <see cref="KeepCopy"/> leaves
+    /// it alone and the copy from before stays. Ends when a save has replaced the file.</summary>
+    public bool Unread { get => unread; set => unread = value; }
 
     /// <summary>Write on a background task. Null (the store could not be serialized) writes nothing: <see cref="Missed"/>.</summary>
     public void Later(string? json)
@@ -53,6 +57,7 @@ internal sealed class PendingJsonFile(string path, Action<string, Exception> fai
             if (beforeWrite?.Invoke() == false) return false;
             try { PenumbraModMeta.AtomicWrite(path, json, maxRetries); }
             catch (Exception ex) { failed("save", ex); return false; }
+            unread = false;
             // Only this snapshot is done: a newer one set meanwhile stays owed, and its own flush writes it.
             Interlocked.CompareExchange(ref owed, null, json);
             return true;
@@ -61,7 +66,8 @@ internal sealed class PendingJsonFile(string path, Action<string, Exception> fai
 
     /// <summary>
     /// Copy the file as it is on disk to <paramref name="copyPath"/>, replacing the copy there; a failed copy leaves that one
-    /// whole. An owed save is not written first. True when the copy is made, or there is no file to copy.
+    /// whole. An owed save is not written first. True when the copy is made, or there is nothing to copy: no file, or one that
+    /// is <see cref="Unread"/>.
     /// </summary>
     public bool KeepCopy(string copyPath)
     {
@@ -70,7 +76,7 @@ internal sealed class PendingJsonFile(string path, Action<string, Exception> fai
             var tmp = copyPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
-                if (!File.Exists(path)) return true;
+                if (unread || !File.Exists(path)) return true;
                 File.Copy(path, tmp);
                 File.Move(tmp, copyPath, overwrite: true);
                 return true;
