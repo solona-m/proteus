@@ -133,9 +133,10 @@ public partial class UVRemapService
     /// caller tells the twins apart by position; wrong for art, which would come out symmetric.
     /// <paramref name="reach"/> is how many map pixels a uv off every island may search for the nearest one (see
     /// <see cref="UvLookupReach"/>); a small reach asks whether the uv is ON the layout's sheet at all.
+    /// <paramref name="remember"/> off keeps no answers: for a caller that asks about points along an edge, hardly any twice.
     /// </summary>
     public UvConversion? UvConverter(string? from, string? to, bool unmirror = false, bool fold = false,
-                                     int reach = UvLookupReach)
+                                     int reach = UvLookupReach, bool remember = true)
     {
         if (from == null || to == null) return null;
         if (string.Equals(from, to, StringComparison.OrdinalIgnoreCase)) return null;
@@ -157,10 +158,16 @@ public partial class UVRemapService
             if (map == null) return null;
         }
 
+        var how = (Map: map, FromMirrored: fromMirrored, ToMirrored: toMirrored, Unmirror: unmirror, Fold: fold, Reach: reach);
+        if (!remember) return (u, v, side) => Convert((u, v, side), how);
+
         // Memoized: the same UVs repeat bit-for-bit across per-layer rebuilds, and a miss walks up to
         // UvLookupReach rings. The side is part of the key, since un-mirroring gives one UV two answers.
         var memo = new System.Collections.Concurrent.ConcurrentDictionary<(float U, float V, int Side), (float U, float V)?>();
-        return (u, v, side) => memo.GetOrAdd((u, v, unmirror ? side : 0), static (key, s) =>
+        return (u, v, side) => memo.GetOrAdd((u, v, unmirror ? side : 0), Convert, how);
+
+        static (float U, float V)? Convert((float U, float V, int Side) key,
+            (TransferMap? Map, bool FromMirrored, bool ToMirrored, bool Unmirror, bool Fold, int Reach) s)
         {
             var (u, v, side) = key;
             // A -X vertex reads the other half of the sheet; unknown (0) takes the +X branch.
@@ -178,7 +185,7 @@ public partial class UVRemapService
                 u = (u - 0.5f) * 2f;
             }
             return (u, v);
-        }, (Map: map, FromMirrored: fromMirrored, ToMirrored: toMirrored, Unmirror: unmirror, Fold: fold, Reach: reach));
+        }
     }
 
     /// <summary>
