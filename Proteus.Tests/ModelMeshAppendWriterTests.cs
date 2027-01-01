@@ -225,6 +225,10 @@ public class ModelMeshAppendWriterTests
         Assert.NotNull(ModelMeshAppendWriter.Append(
             SyntheticModel.Build([.. Enumerable.Range(0, 30).Select(i => $"atr_{i}")], Plain(HostA)), Ears()));
 
+        // Past 32, even when the ears' own names are among them: no bit is left to say so.
+        Refuses(SyntheticModel.Build([.. Enumerable.Range(0, 32).Select(i => $"atr_{i}"), .. SecondSkinWriter.Parse(Ears()).AttrNames],
+                                     Plain(HostA)), Ears(), ModelMaterialWriter.CodeLayout);
+
         Refuses(SyntheticModel.Build([], Plain(EarMat)), Ears(), ModelMaterialWriter.CodeLayout);
 
         var terrain = Host();

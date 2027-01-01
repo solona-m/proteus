@@ -79,6 +79,8 @@ internal static class ModelMeshAppendWriter
         // ── names: what the host has, then what the donor's meshes need on top ──
         // Read and written as Latin-1, which keeps every byte: a name that is not plain ASCII comes out as it went in.
         var attrs = Names(src.AttrStart, src.AttrNames.Length);
+        if (attrs.Count > ModelAttributeWriter.MaxAttributes)
+            throw Layout($"it declares {attrs.Count} attributes, more than a submesh mask can hold");
         var mats = Names(src.MatOffStart, matCount);
         var bones = Names(src.MatOffStart + matCount * 4, boneCount);
         var addedBoxes = new List<byte[]>();

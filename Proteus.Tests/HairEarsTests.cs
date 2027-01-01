@@ -552,14 +552,59 @@ public class HairEarsTests
         Assert.Empty(HairPortRecord.Read(mod.Root).Ports);
     }
 
+    /// <summary>A switch to the other form that fails before the option is written leaves the port as it was: the model, and
+    /// every redirect and file it draws with.</summary>
+    [Theory]
+    [Trait("Plan", "EDGE-miqote-ears-19")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_failed_switch_leaves_the_port_as_it_was(bool eared)
+    {
+        using var mod = HairMod();
+        Port(mod, eared);
+        var before = Tree(mod);
+        before.Remove("meta.json");
+        var redirects = mod.Owner("Cut", "Long").Files.OrderBy(f => f.Key).ToList();
+        var writes = Plan(mod, !eared).Writes;
+        HairPortWriter.BeforeMerge = _ => throw new IOException("boom");
+        try { Assert.False(HairPortWriter.Save(mod.Root, writes, auto: false).Ok); }
+        finally { HairPortWriter.BeforeMerge = null; }
+
+        var after = Tree(mod);
+        after.Remove("meta.json");
+        Assert.Equal(before, after);
+        Assert.Equal(redirects, mod.Owner("Cut", "Long").Files.OrderBy(f => f.Key));
+        Assert.Equal(eared ? HairEars.Version : 0, Entry(mod).Ears);
+        Assert.Contains(Miqo, Plan(mod, eared).Current);
+        Port(mod, !eared);   // and it can be switched once the disk lets it
+    }
+
+    /// <summary>Of two options, the one written before the failure is taken out whole; the other keeps its old port.</summary>
+    [Fact]
+    [Trait("Plan", "EDGE-miqote-ears-19")]
+    public void A_switch_failing_between_options_leaves_no_port_without_its_material()
+    {
+        using var mod = HairMod(["Long", "Short"]);
+        Port(mod, ears: false);
+        var writes = Plan(mod, ears: true).Writes;
+        HairPortWriter.BeforeMerge = n => { if (n == 1) throw new IOException("boom"); };
+        try { Assert.False(HairPortWriter.Save(mod.Root, writes, auto: false).Ok); }
+        finally { HairPortWriter.BeforeMerge = null; }
+        var left = Assert.Single(HairPortRecord.Read(mod.Root).Ports);
+        Assert.Equal(0, left.Ears);
+        Assert.Equal(0, EarlessHair.DrawnFur(mod.Get(left.File)));
+        Assert.DoesNotContain(mod.Owners.SelectMany(o => o.Files.Keys), HairMaterialPath.IsEarsName);
+    }
+
     // ── hats ────────────────────────────────────────────────────────────────
 
     /// <summary>A hat leaves the ears alone — cut nor pressed — and judges an author's mask as it did without them.</summary>
     [Theory]
     [Trait("Plan", "EDGE-miqote-ears-18")]
-    [InlineData(1f, true)]      // the whole hair tagged, down the sides of the head: harmful
-    [InlineData(-0.8f, false)]  // only the crown, which the hat covers
-    public void Appended_ears_are_spared_by_a_hat(float untaggedAbove, bool harmful)
+    [InlineData(1f, true, false)]      // the whole hair tagged, down the sides of the head: harmful
+    [InlineData(-0.8f, false, false)]  // only the crown, which the hat covers
+    [InlineData(-0.8f, false, true)]   // and with a hat shape of the author's
+    public void Appended_ears_are_spared_by_a_hat(float untaggedAbove, bool harmful, bool hatShape)
     {
         var centre = Head + Offset(Miqo);
         var cap = Sphere("/mt_c0801h0130_hir_a.mtrl", centre, 0.1f, [("j_kao", 1f)]);
@@ -572,7 +617,14 @@ public class HairEarsTests
             (Enumerable.Range(i, 3).All(k => cap.Positions[all[k]].Y - centre.Y > cut) ? tagged : rest).AddRange(all[i..(i + 3)]);
         var host = SyntheticModel.BuildSurface([HatCompatService.ScalpAttribute],
             cap with { Submeshes = rest.Count > 0 ? [(1u, tagged.ToArray()), (0u, rest.ToArray())] : [(1u, tagged.ToArray())] });
+        if (hatShape)
+        {
+            var moved = HatCompatSolve.Solve(host, ModelPartReader.Read(host)!, HeadModel(Miqo), raceCode: "0801").Moved;
+            Assert.NotEmpty(moved);
+            host = ModelAttributeWriter.AddShape(host, HatCompatService.HatShape, moved, out _);
+        }
         var eared = HairEars.AddTo(host, HairEars.Take(Miqo, Id, Game(), out _)!, out var why)!;
+        Assert.Equal(hatShape, ModelAttributeWriter.DeclaresShape(eared, HatCompatService.HatShape));
         Assert.Equal("", why);
 
         bool Over(byte[] mdl) => HatCompatSolve.MeasureScalpTagging(mdl, HeadModel(Miqo), "0801")!.Value.HarmfulShare > HatCompatSolve.InheritedTagShare;

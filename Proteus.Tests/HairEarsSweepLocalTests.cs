@@ -69,7 +69,8 @@ public sealed class HairEarsSweepLocalTests(ITestOutputHelper o)
             if (HairPortPlan.ReadOwners(root) is not { } owners) continue;
             foreach (var rel in owners.SelectMany(w => w.Files)
                                       .Where(f => HairPortPlan.Parse(f.Key) is { } at && !HairPortBaker.HasEars(at.Race))
-                                      .Select(f => f.Value).Distinct(StringComparer.OrdinalIgnoreCase).Take(3))
+                                      .Select(f => f.Value).Distinct(StringComparer.OrdinalIgnoreCase)
+                                      .Where((rel, i) => i < 3 || IsV5(root, rel)))
             {
                 byte[] hair;
                 try { hair = File.ReadAllBytes(Path.Combine(root, rel.Replace('/', Path.DirectorySeparatorChar))); }
@@ -95,6 +96,18 @@ public sealed class HairEarsSweepLocalTests(ITestOutputHelper o)
         o.WriteLine($"{all} hair models: {old} of version 5, {shaped} with shape keys, {refused.Count} refused\n{string.Join("\n", refused)}");
         Assert.True(old > 0, "no version 5 hair installed");
         Assert.True(refused.Count * 20 <= all, string.Join("\n", refused));
+    }
+
+    /// <summary>Whether the file is an old model, read from its first bytes alone: every one of those is tried.</summary>
+    private static bool IsV5(string root, string rel)
+    {
+        try
+        {
+            using var file = File.OpenRead(Path.Combine(root, rel.Replace('/', Path.DirectorySeparatorChar)));
+            var version = new byte[4];
+            return file.Read(version) == 4 && BitConverter.ToUInt32(version) == SyntheticModel.V5;
+        }
+        catch (IOException) { return false; }
     }
 
     /// <summary>The Midlander's own hairstyle of that number, bent onto the race; null when there is none to bend.</summary>
