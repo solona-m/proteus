@@ -476,7 +476,7 @@ public class BodyModIndexTests : IDisposable
         Assert.Null(RefitCore.OwnGroupAt(null, up, MensBoot, ["Old"]));
 
         // The author's group first, in both refits: only where a name would be made up is the record asked.
-        string where = SourceText.Method(SourceText.Read("Proteus/Services/AutoRefit/AutoRefitWatcher.cs"),
+        string where = SourceText.Method("Proteus/Services/AutoRefit/AutoRefitWatcher.cs",
                                          "private (string? Root, string Group, string? CutFrom)? WhereItGoes(");
         int author = where.IndexOf("RefitCore.SwitchingGroup(", StringComparison.Ordinal);
         int ours = where.IndexOf("?? RefitCore.OwnGroupAt(", StringComparison.Ordinal);
