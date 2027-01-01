@@ -494,6 +494,11 @@ public class PenumbraModMetaTests
         PenumbraModMeta.AtomicWrite(tmp.File("x.json"), "{}");
         Assert.Equal("{}", File.ReadAllText(tmp.File("x.json")));
         Assert.Empty(Directory.EnumerateFiles(tmp.Path, "*.tmp"));
+
+        // A write that fails after the temp was created (here: nothing to write; for real, a full disk).
+        Assert.ThrowsAny<Exception>(() => PenumbraModMeta.AtomicWrite(tmp.File("x.json"), (byte[])null!));
+        Assert.Equal("{}", File.ReadAllText(tmp.File("x.json")));
+        Assert.Empty(Directory.EnumerateFiles(tmp.Path, "*.tmp"));
     }
 
     // ── Option groups ────────────────────────────────────────────────────────

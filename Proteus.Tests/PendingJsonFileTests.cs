@@ -63,6 +63,61 @@ public class PendingJsonFileTests
     }
 
     [Fact]
+    [Trait("Plan", "EDGE-bind-to-all-17")]
+    public void A_snapshot_set_during_a_write_stays_owed()
+    {
+        using var dir = TempDir.New();
+        var path = Path.Combine(dir.Path, "store.json");
+        PendingJsonFile? file = null;
+        int writes = 0;
+        // Called once "one" has been read and before it is written: "two" is set then, and its own write (the second) is
+        // refused, so "two" is owed while "one" goes to disk.
+        file = new PendingJsonFile(path, (_, _) => { }, () =>
+        {
+            int write = ++writes;
+            if (write == 1) Assert.False(file!.Now("two"));
+            return write != 2;
+        });
+        Assert.True(file.Now("one"));
+        Assert.Equal("one", File.ReadAllText(path));
+        Assert.True(file.Flush());
+        Assert.Equal("two", File.ReadAllText(path));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-bind-to-all-16")]
+    public void A_store_that_could_not_be_serialized_is_missed_until_the_next_snapshot()
+    {
+        using var r = new Rig();
+        r.File.Now("old");
+        Assert.False(r.File.Now(null));
+        Assert.True(r.File.Missed);
+        Assert.Equal("old", r.Text);
+        Assert.True(r.File.Now("new"));
+        Assert.False(r.File.Missed);
+        r.File.Later(null);
+        Assert.True(r.File.Missed);
+        Assert.Equal("new", r.Text);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-bind-to-all-16")]
+    [Trait("Edge", "EDGE-bind-to-all-28")]
+    public void A_gear_store_that_could_not_be_serialized_is_saved_by_the_next_click()
+    {
+        using var dir = TempDir.New();
+        var file = new GearBindingFile(Path.Combine(dir.Path, "gear_bindings.json"), null);
+        var store = new GearBindingStore();
+        store.Set(new GearBinding { Slot = "Legs", ItemId = 1, Mods = [GearRig.Mod("M", true, 1)] });
+        store.All[0].Mods[0].Gear.Top = new GearSettingsPreset { ScrollSpeedX = float.NaN };   // JSON has no NaN: it throws
+        Assert.False(file.SaveNow(store));
+        Assert.False(file.CatchUp(store));             // still can't: never reported as saved
+        store.All[0].Mods[0].Gear.Top = null;
+        Assert.True(file.CatchUp(store));
+        Assert.Single(GearBindingStore.Load(file.Path, null).All[0].Mods);
+    }
+
+    [Fact]
     [Trait("Plan", "EDGE-bind-to-all-16")]
     public void Refusing_before_write_keeps_the_save_owed()
     {

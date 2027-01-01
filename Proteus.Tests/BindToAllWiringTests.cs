@@ -78,9 +78,9 @@ public class BindToAllWiringTests
     [Trait("Edge", "EDGE-bind-to-all-28")]
     public void Nothing_to_change_saves_and_copies_nothing()
     {
-        InOrder(DesignSet(), "if (put.Count == 0) return new BindAllPart(0, true);", "if (put.Changed)", "var saved = Save();",
+        InOrder(DesignSet(), "if (put.Count == 0) return new BindAllPart(0, true);", "if (put.Changed || file.Missed)", "var saved = Save();",
             "file.Flush(PendingJsonFile.FrameworkRetries)");
-        InOrder(GearSet(), "if (put.Count == 0) return new BindAllPart(0, true);", "put.Changed ? file.SaveNow(store) : file.FlushNow()");
+        InOrder(GearSet(), "if (put.Count == 0) return new BindAllPart(0, true);", "put.Changed ? file.SaveNow(store) : file.CatchUp(store)");
         Assert.Contains("!BindToAll.DesignsDiffer(store, record, modName) || file.KeepCopy(", Designs());
         Assert.Contains("!store.ModDiffers(record) || file.KeepBindAllCopy()", Gear());
     }
@@ -107,10 +107,24 @@ public class BindToAllWiringTests
     {
         var file = Source("Services/PendingJsonFile.cs");
         Assert.Contains("internal const int FrameworkRetries = 2;", file);
-        Assert.Contains("return Flush(FrameworkRetries);", Method(file, "public bool Now("));
+        Assert.Contains("public bool Now(string? json) => Owe(json) && Flush(FrameworkRetries);", file);
         Assert.Contains("Task.Run(() => Flush());", Method(file, "public void Later("));
-        Assert.Contains("private bool Save() => Serialized() is { } json && file.Now(json);", Designs());
-        Assert.Contains("=> Serialized(store) is { } json && file.Now(json);", Source("Services/GearBindingStore.cs"));
+        Assert.Contains("private bool Save() => file.Now(Serialized());", Designs());
+        Assert.Contains("public bool SaveNow(GearBindingStore store) => file.Now(Serialized(store));", Source("Services/GearBindingStore.cs"));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-bind-to-all-16")]
+    public void A_serialization_failure_is_caught_and_reaches_the_file_as_null()
+    {
+        foreach (var (source, signature) in new[]
+                 {
+                     (Designs(), "private string? Serialized()"),
+                     (Source("Services/GearBindingStore.cs"), "private string? Serialized(GearBindingStore store)"),
+                 })
+            InOrder(Method(source, signature), "try { return ", "catch (Exception ex)", "return null;");
+        Assert.Contains("file.Later(Serialized());", Designs());
+        Assert.Contains("file.Later(Serialized(store));", Source("Services/GearBindingStore.cs"));
     }
 
     [Fact]
@@ -120,17 +134,29 @@ public class BindToAllWiringTests
 
     [Fact]
     [Trait("Plan", "AC-bind-to-all-5")]
+    [Trait("Also", "AC-bind-to-all-6")]
     public void The_row_button_is_armed_and_runs_after_the_table_on_the_framework_thread()
     {
         var tab = Source("Gui/ModsTab.cs");
         var draw = Method(tab, "internal void DrawModsTab()");
         InOrder(draw, "BindToAll.Block(collId.HasValue, designCount, gearCount)",
-            "ProteusStyle.ArmedButton(ms.BindAllBtn, string.Format(ms.BindAllTipFmt, designCount, gearCount)",
+            "ProteusStyle.ArmedButton(ms.BindAllBtn, string.Format(ms.BindAllTipFmt, designCount, gearCount),",
+            "block != BindAllBlock.None,", "block == BindAllBlock.NoCollection ? Strings.Presets.NoCollection : ms.BindAllNothingTip))",
             "toBindAll = entry;", "ImGui.EndTable();", "if (toBindAll != null) BindModToAll(toBindAll);");
         Assert.Contains("ImGui.BeginTable(\"##mods4\", 6,", draw);
         Assert.Equal(6, Regex.Matches(draw, @"ImGui\.TableSetupColumn\(").Count);
         Assert.Contains("Plugin.Framework.RunOnFrameworkThread(", Method(tab, "private void BindModToAll("));
     }
+
+    [Fact]
+    [Trait("Plan", "AC-bind-to-all-10")]
+    [Trait("Also", "AC-bind-to-all-1, AC-bind-to-all-2")]
+    public void The_click_captures_copies_both_files_and_writes_both_stores()
+        => InOrder(Method(Source("Gui/ModsTab.cs"), "private void BindModToAll("), "BindToAll.Run(",
+            "() => designBindings.TryCaptureMod(dir),",
+            "r => designBindings.KeepBindAllCopy(r, name) && gearBindings.KeepBindAllCopy(r),",
+            "r => designBindings.SetModInAll(r, name),",
+            "gearBindings.SetModInAll,");
 
     [Fact]
     [Trait("Plan", "AC-bind-to-all-7")]

@@ -19,19 +19,28 @@ internal sealed class PendingJsonFile(string path, Action<string, Exception> fai
 
     private readonly object writeGate = new();
     private string? owed;
+    private volatile bool missed;
 
-    /// <summary>Write on a background task.</summary>
-    public void Later(string json)
+    /// <summary>The last save had no snapshot: the store could not be serialized, so the disk is behind it and nothing here
+    /// can be written for it. Ends with the next snapshot.</summary>
+    public bool Missed => missed;
+
+    /// <summary>Write on a background task. Null (the store could not be serialized) writes nothing: <see cref="Missed"/>.</summary>
+    public void Later(string? json)
     {
-        Interlocked.Exchange(ref owed, json);
-        Task.Run(() => Flush());
+        if (Owe(json)) Task.Run(() => Flush());
     }
 
-    /// <summary>Write before returning, within <see cref="FrameworkRetries"/>. False when it is not on disk; it stays owed.</summary>
-    public bool Now(string json)
+    /// <summary>Write before returning, within <see cref="FrameworkRetries"/>. False when it is not on disk: a snapshot stays
+    /// owed, and null is <see cref="Missed"/>.</summary>
+    public bool Now(string? json) => Owe(json) && Flush(FrameworkRetries);
+
+    private bool Owe(string? json)
     {
+        missed = json == null;
+        if (json == null) return false;
         Interlocked.Exchange(ref owed, json);
-        return Flush(FrameworkRetries);
+        return true;
     }
 
     /// <summary>Write a snapshot still owed. True when there was none, or it is now on disk.</summary>

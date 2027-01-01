@@ -599,7 +599,7 @@ public partial class DesignBindingService : IDisposable
         {
             var put = BindToAll.PutInDesigns(store, record, modName);
             if (put.Count == 0) return new BindAllPart(0, true);
-            if (put.Changed)
+            if (put.Changed || file.Missed)
             {
                 var saved = Save();
                 part = new BindAllPart(put.Count, saved);
@@ -3166,7 +3166,7 @@ public partial class DesignBindingService : IDisposable
     /// </summary>
     private void SaveDeferred()
     {
-        if (Serialized() is { } json) file.Later(json);
+        file.Later(Serialized());
     }
 
     /// <summary>
@@ -3199,8 +3199,8 @@ public partial class DesignBindingService : IDisposable
                 oldDir, newDir, records, look ? ", live override moved" : "", held ? ", temporary hold moved" : "");
     }
 
-    /// <summary>Serialize and write now (the caller holds <c>gate</c>). False when it isn't on disk: the save stays owed.</summary>
-    private bool Save() => Serialized() is { } json && file.Now(json);
+    /// <summary>Serialize and write now (the caller holds <c>gate</c>). False when it isn't on disk.</summary>
+    private bool Save() => file.Now(Serialized());
 
     private string? Serialized()
     {

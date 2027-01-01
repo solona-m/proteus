@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
@@ -147,6 +148,64 @@ public class BindToAllGearTests
 
         Assert.Equal((false, 8), (r.M().Enabled, r.M().Priority));   // off, and the player's settings are not written over
         Assert.Equal(["c"], Opt(r.M(), "G1"));
+    }
+
+    [Theory]
+    //          kind                  written original turnsOff bringsOn live   adopts
+    [InlineData(ClaimKind.Explicit,   false,  false,   false,   true,    true,  true)]
+    [InlineData(ClaimKind.Explicit,   false,  true,    true,    true,    true,  true)]    // first seen on, already worn: origin unknown
+    [InlineData(ClaimKind.Explicit,   false,  true,    false,   true,    true,  false)]   // known to be on before the piece
+    [InlineData(ClaimKind.Explicit,   true,   false,   false,   true,    true,  false)]   // already goes off with it
+    [InlineData(ClaimKind.Explicit,   false,  false,   false,   false,   true,  false)]
+    [InlineData(ClaimKind.Explicit,   false,  false,   false,   true,    false, false)]
+    [InlineData(ClaimKind.Implicit,   false,  false,   false,   true,    true,  false)]
+    [Trait("Plan", "EDGE-bind-to-all-10")]
+    public void RebindAdopts_truth_table(ClaimKind kind, bool written, bool original, bool turnsOff, bool bringsOn, bool liveOn, bool adopts)
+    {
+        static ModSettingState State(bool on) => ModSettingState.Unset with { Enabled = on };
+        var entry = new LedgerEntry(State(original), State(written), new HashSet<string>(), Shorts, kind, Guid.Empty, turnsOff);
+        Assert.Equal(adopts, GearBindingPlanner.RebindAdopts(entry, bringsOn, State(liveOn)));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-bind-to-all-10")]
+    public void Seen_on_at_load_then_off_by_another_piece_ends_off()
+    {
+        var r = new GearRig().WithM();
+        r.Port.Set("M", true, 1, ("G1", ["a"]));
+        r.Bind(Shorts, Mod("M", true, 1, ("G1", ["a"])));
+        r.Engine.Republish([Shorts]);          // worn at load, M already on
+        r.Bind(Boots, Mod("M", false, 1));
+        r.On(Boots);                           // the boots have it off
+        var e = r.Engine.Ledger["M"];
+        Assert.Equal((Boots, true, true, false), (e.Owner, e.TurnsOff, e.Original.Enabled, e.Written.Enabled));
+        r.PlayerSets("M", s => s.Enabled = true);
+
+        r.Engine.RebindMod(Now(r), live: true);
+        r.Off(Boots);
+        r.Off(Shorts);
+        Assert.False(r.M().Enabled);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-bind-to-all-10")]
+    public void A_record_from_another_collection_is_not_adopted()
+    {
+        var r = new GearRig().WithM();
+        r.Bind(Shorts, Mod("M", false, 5));
+        r.On(Shorts);
+        var old = r.Engine.Ledger["M"];
+        r.Port.Coll = Guid.NewGuid();
+        r.PlayerSets("M", s => s.Enabled = true);
+
+        r.Engine.RebindMod(Now(r), live: true);
+
+        // A fresh record for the collection in use, which knows nothing of the old one's "before".
+        var e = r.Engine.Ledger["M"];
+        Assert.NotEqual(old.Collection, e.Collection);
+        Assert.Equal((r.Port.Coll, true), (e.Collection, e.Original.Enabled));
+        r.Off(Shorts);
+        Assert.False(r.M().Enabled);
     }
 
     [Fact]

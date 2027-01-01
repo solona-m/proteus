@@ -264,14 +264,16 @@ public sealed class GearBindingFile
     /// <summary>Serialize now, write on a background task.</summary>
     public void SaveDeferred(GearBindingStore store)
     {
-        if (Serialized(store) is { } json) file.Later(json);
+        file.Later(Serialized(store));
     }
 
-    /// <summary>Serialize and write now. False when it isn't on disk: the save stays owed.</summary>
-    public bool SaveNow(GearBindingStore store) => Serialized(store) is { } json && file.Now(json);
+    /// <summary>Serialize and write now. False when it isn't on disk.</summary>
+    public bool SaveNow(GearBindingStore store) => file.Now(Serialized(store));
 
-    /// <summary>Write a save still owed within the framework thread's wait. False when it still isn't on disk.</summary>
-    internal bool FlushNow() => file.Flush(PendingJsonFile.FrameworkRetries);
+    /// <summary>The store has nothing new, but an earlier save may have failed: write what is owed, within the framework
+    /// thread's wait. False when the disk is still behind.</summary>
+    internal bool CatchUp(GearBindingStore store)
+        => file.Missed ? SaveNow(store) : file.Flush(PendingJsonFile.FrameworkRetries);
 
     /// <summary>Copy the file as it is on disk aside (<see cref="BindToAll.CopySuffix"/>). False when that failed.</summary>
     internal bool KeepBindAllCopy() => file.KeepCopy(path + BindToAll.CopySuffix);

@@ -212,7 +212,7 @@ public sealed partial class GearBindingService : IDisposable, IGearTickHost
     {
         var put = engine.RebindMod(record, live: FeatureOn);
         if (put.Count == 0) return new BindAllPart(0, true);
-        bool saved = put.Changed ? file.SaveNow(store) : file.FlushNow();   // unchanged: a failed save may still be owed
+        bool saved = put.Changed ? file.SaveNow(store) : file.CatchUp(store);
         log.Information("[Proteus] bind to all: {0} put into {1} gear binding(s){2}", record.ModDirectory, put.Count,
             saved ? "" : "; not written to disk yet");
         return new BindAllPart(put.Count, saved);

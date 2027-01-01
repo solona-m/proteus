@@ -286,7 +286,7 @@ public class BindToAllTests
         r =>
         {
             var put = store.ReplaceMod(r);
-            return new(put.Count, put.Changed ? file.SaveNow(store) : file.FlushNow());
+            return new(put.Count, put.Changed ? file.SaveNow(store) : file.CatchUp(store));
         }, _ => { });
 
     [Fact]
