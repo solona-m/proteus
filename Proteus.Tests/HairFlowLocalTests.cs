@@ -1,0 +1,118 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.Concurrent;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+using System.Threading.Tasks;
+using Proteus.Services;
+using Proteus.Services.HairFlow;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Proteus.Tests;
+
+/// <summary>Hair directions on the game's own hair and on installed hair mods. Only ever read.</summary>
+public class HairFlowLocalTests(ITestOutputHelper o)
+{
+    /// <summary>Half the cores: these run beside other tests.</summary>
+    private static readonly ParallelOptions Shared = new() { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) };
+
+    /// <summary>The stored directions are taken out before the seed is made, and only compared with afterwards.</summary>
+    [LocalDataFact(LocalData.GameData)]
+    [Trait("Plan", "AC-hair-flow-brush-3")]
+    public void Seed_predicts_vanilla_directions_it_cannot_see()
+    {
+        var game = new Lumina.GameData(LocalData.Path(LocalData.GameData));
+        var models = new List<byte[]>();
+        foreach (var race in new[] { "0101", "0201", "0801", "1401", "1801" })
+            for (int h = 1; h <= 300; h++)
+                if ($"chara/human/c{race}/obj/hair/h{h:D4}/model/c{race}h{h:D4}_hir.mdl" is var path && game.FileExists(path))
+                    models.Add(game.GetFile(path)!.Data);
+        Assert.True(models.Count > 100, $"only {models.Count} hairs");
+
+        var each = new ConcurrentBag<(long Points, long Right, double Aligned)>();
+        Parallel.ForEach(models, Shared, mdl =>
+        {
+            var stored = SyntheticHair.Read(mdl).Data.Stored;
+            var (_, data, seed) = SyntheticHair.Read(SyntheticHair.Stripped(mdl));
+            Assert.Empty(data.MeshesWithElement);
+            long points = 0, right = 0;
+            double aligned = 0;
+            for (int v = 0; v < seed.Length; v++)
+            {
+                Assert.Equal(1f, seed[v].Length(), 1e-3f);
+                if (stored[v] == Vector3.Zero) continue;
+                float d = Vector3.Dot(stored[v], seed[v]);
+                points++;
+                aligned += d;
+                if (d > 0) right++;
+            }
+            each.Add((points, right, aligned));
+        });
+        double n = each.Sum(e => e.Points), sign = each.Sum(e => e.Right) / n, mean = each.Sum(e => e.Aligned) / n;
+        o.WriteLine($"{models.Count} hairs, {n} points: right way round {sign:P1}, mean signed alignment {mean:F3}");
+        Assert.True(sign >= 0.85, $"right sign on {sign:P1}");
+        Assert.True(mean >= 0.63, $"mean alignment {mean:F3}");
+    }
+
+    [LocalDataFact(LocalData.Mods)]
+    [Trait("Plan", "AC-hair-flow-brush-4")]
+    public void Installed_modded_hair_gains_directions_and_reads_back()
+    {
+        var files = InstalledHair().OrderBy(f => f, StringComparer.Ordinal).ToList();
+        // A spread of them, every time the same.
+        int step = Math.Max(1, files.Count / 60);
+        int added = 0, refused = 0, read = 0;
+        Parallel.ForEach(files.Where((_, i) => i % step == 0), Shared, file =>
+        {
+            var before = File.ReadAllBytes(file);
+            if (ModelPartReader.Read(before) is not { } was) return;
+            var (_, data, seed) = SyntheticHair.Read(before);
+            var all = Enumerable.Repeat(true, data.Count).ToArray();
+            var after = HairFlowWriter.Write(before, data, data.Spans.Select(s => s.Mesh).ToHashSet(), all, seed, seed, out var report);
+            System.Threading.Interlocked.Add(ref added, report.MeshesAdded);
+            System.Threading.Interlocked.Add(ref refused, report.MeshesRefused);
+            System.Threading.Interlocked.Increment(ref read);
+
+            var now = ModelPartReader.Read(after)!;
+            Assert.Equal(was.Positions, now.Positions);
+            Assert.Equal(was.Normals, now.Normals);
+            Assert.Equal(was.Wind, now.Wind);
+            Assert.Equal(was.Parts.SelectMany(p => p.Triangles), now.Parts.SelectMany(p => p.Triangles));
+            var back = HairFlowData.Read(after, now);
+            Assert.Equal(data.Uv, back.Uv);
+            AssertOtherElementsSame(before, after);
+            if (report.MeshesRefused > 0) return;
+            for (int v = 0; v < seed.Length; v++)
+                if (Vector3.Distance(back.Stored[v], seed[v]) > 0.02f) Assert.Fail($"{file}: vertex {v} holds {back.Stored[v]}, not {seed[v]}");
+        });
+        o.WriteLine($"{read} of {files.Count} hairs: {added} meshes gained directions, {refused} refused");
+        Assert.True(added > 0, "no hair without directions was among them");
+    }
+
+    /// <summary>Every element but the direction holds the same bytes for every vertex: colours and skinning included.</summary>
+    private static void AssertOtherElementsSame(byte[] before, byte[] after)
+    {
+        var (was, now) = (SecondSkinWriter.Parse(before), SecondSkinWriter.Parse(after));
+        int end = Math.Min(was.Lod0MeshIndex + was.Lod0MeshCount, was.MeshCount);
+        for (int m = was.Lod0MeshIndex; m < end; m++)
+        {
+            int mo = was.MeshStart + m * 36, count = BitConverter.ToUInt16(before, mo);
+            foreach (var e in was.Decls[m].Where(e => !HairFlowData.IsFlow(e)))
+            {
+                var f = now.Decls[m].Single(x => (x.Usage, x.UsageIndex, x.Stream, x.Type) == (e.Usage, e.UsageIndex, e.Stream, e.Type));
+                int size = e.Type switch { 0 or 5 or 6 or 8 or 9 or 13 or 16 => 4, 1 or 7 or 10 or 14 or 17 => 8, 2 => 12, _ => 16 };
+                int a = was.Vb + BitConverter.ToInt32(before, mo + 20 + e.Stream * 4) + e.Offset;
+                int b = now.Vb + BitConverter.ToInt32(after, mo + 20 + e.Stream * 4) + f.Offset;
+                for (int k = 0; k < count; k++)
+                    if (!before.AsSpan(a + k * before[mo + 32 + e.Stream], size).SequenceEqual(after.AsSpan(b + k * after[mo + 32 + e.Stream], size)))
+                        Assert.Fail($"mesh {m} usage {e.Usage}.{e.UsageIndex} vertex {k} changed");
+            }
+        }
+    }
+
+    private static IEnumerable<string> InstalledHair()
+        => Directory.EnumerateFiles(LocalData.Path(LocalData.Mods), "*_hir.mdl",
+                                    new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true });
+}
