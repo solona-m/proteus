@@ -157,7 +157,7 @@ public class SkinSeamPlanTests
                                                  .WaitAsync(TimeSpan.FromSeconds(20));
         Assert.Equal(SkinSeamPlan.Complex32.None, r.Turn[9]);
         Assert.DoesNotContain(r.Added, a => a.Of == 9);
-        Assert.Equal(Vs.Length - 1, r.Added.Count);                              // the other rows' corners as ever
+        Assert.Equal([14, 19], r.Added.Select(a => a.Of).Order());               // row 0's corner is only in a triangle with the lost one
         Assert.All(r.Turn, t => Assert.True(float.IsFinite(t.Cos) && float.IsFinite(t.Sin)));
     }
 
