@@ -3023,6 +3023,10 @@
     "message": "No se pudieron leer las direcciones del pelo de este modelo: {0}",
     "description": ""
   },
+  "Parts.Flow.Reading": {
+    "message": "Leyendo las direcciones de este pelo…",
+    "description": ""
+  },
   "Parts.Flow.Combed.Fmt": {
     "message": "{0} puntos peinados",
     "description": ""

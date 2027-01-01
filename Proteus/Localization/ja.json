@@ -3023,6 +3023,10 @@
     "message": "このモデルの毛の向きを読み取れませんでした：{0}",
     "description": ""
   },
+  "Parts.Flow.Reading": {
+    "message": "この髪の毛の向きを読み取っています…",
+    "description": ""
+  },
   "Parts.Flow.Combed.Fmt": {
     "message": "{0} 点をとかしました",
     "description": ""

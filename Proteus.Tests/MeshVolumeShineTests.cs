@@ -466,7 +466,7 @@ public sealed class MeshVolumeShineTests : IDisposable
     }
 
     [Fact]
-    [Trait("Plan", "EDGE-hair-flow-brush-55")]
+    [Trait("Plan", "EDGE-hair-flow-brush-43")]
     public void An_encoder_that_throws_fails_its_own_texture_and_no_other()
     {
         var author = Put(Mask, Texture());

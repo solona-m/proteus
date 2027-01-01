@@ -5,8 +5,8 @@ using System.Threading.Tasks;
 namespace Proteus.TestHarness;
 
 /// <summary>
-/// The <c>studio-shine</c> job (plan hair-flow-brush): waits for the Hair flow tool's own Shine job it started, records
-/// the textures it wrote with the session so put-back restores them, and reports it.
+/// The <c>studio-shine</c> job (plan hair-flow-brush): waits for the Hair flow tool's own Shine job the route started
+/// and reports it. The panel records the textures with the session when its job ends, so giving up here loses nothing.
 /// </summary>
 internal static class StudioShineJob
 {

@@ -270,7 +270,8 @@ internal interface IStudioHarness
     StudioCombOutcome Comb(StudioCombRequest request, StudioSession session);
 
     /// <summary>Set the Hair flow tool's Shine through the tool's own job, as letting go of the slider does — refused
-    /// (studio-changed) as <see cref="Drag"/> is. Framework thread.</summary>
+    /// (studio-changed) as <see cref="Drag"/> is. What it wrote is recorded in <paramref name="session"/> when it ends, whether
+    /// or not anyone asks for its status. Framework thread.</summary>
     StudioShineStart StartShine(int percent, StudioSession session);
 
     /// <summary>The state of Shine job <paramref name="run"/>; null when it is not this panel's latest. Framework thread.</summary>

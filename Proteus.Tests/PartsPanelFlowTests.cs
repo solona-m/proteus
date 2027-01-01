@@ -4,6 +4,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using Proteus.Gui;
 using Proteus.Localization;
+using Proteus.Services;
 using Xunit;
 
 namespace Proteus.Tests;
@@ -69,6 +70,30 @@ public class PartsPanelFlowTests
         var flow = Source("PartsPanel.Flow.cs");
         Assert.Contains("HairFlowPolicy.StrokeFor(ImGui.GetIO().KeyCtrl)", Method(flow, "private void PumpFlow("));
         Assert.Contains("HairFlowPolicy.Notes(flowAnswers, flowStored)", Method(flow, "private void DrawFlowSettings("));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-hair-flow-brush-28")]
+    public void A_read_for_a_closed_model_is_dropped()
+    {
+        var parts = ModelPartReader.Read(SyntheticHair.Build(new SyntheticHair.HairMesh([SyntheticHair.Strip(System.Numerics.Vector3.UnitY, System.Numerics.Vector3.Zero, System.Numerics.Vector3.UnitZ)])))!;
+        MeshVolumeSolve mine = new(parts), other = new(parts);
+        Assert.True(PartsPanel.FlowReadLands(mine, false, mine, (mine, false)));
+        Assert.False(PartsPanel.FlowReadLands(mine, false, null, (mine, false)));     // closed
+        Assert.False(PartsPanel.FlowReadLands(mine, false, other, (other, false)));   // another opened
+        Assert.False(PartsPanel.FlowReadLands(mine, false, other, (mine, false)));    // another opened, not asked for yet
+        Assert.False(PartsPanel.FlowReadLands(mine, false, mine, (mine, true)));      // wind since: a newer reading is on its way
+
+        // The slow work is in the task, and what it gives is taken up only once it is known to be wanted.
+        var ensure = Method(Source("PartsPanel.Flow.cs"), "private void EnsureFlow(");
+        int task = ensure.IndexOf("Task.Run(", StringComparison.Ordinal), lands = ensure.IndexOf("if (!FlowReadLands(", StringComparison.Ordinal);
+        foreach (var slow in new[] { "HairFlowData.Read(", "PrepareFlow(", "HairFlowMeshes.Judge(" })
+        {
+            int at = ensure.IndexOf(slow, StringComparison.Ordinal);
+            Assert.True(at > task && at < lands, slow);
+        }
+        Assert.True(lands < ensure.IndexOf("vol.UseFlow(", StringComparison.Ordinal));
+        Assert.Contains("ps.FlowReading", Method(Source("PartsPanel.Flow.cs"), "private void DrawFlowSettings("));
     }
 
     private static string Shine => Source("PartsPanel.Shine.cs");

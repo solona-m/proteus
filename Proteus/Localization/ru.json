@@ -3023,6 +3023,10 @@
     "message": "Не удалось прочитать направления волос этой модели: {0}",
     "description": ""
   },
+  "Parts.Flow.Reading": {
+    "message": "Чтение направлений этих волос…",
+    "description": ""
+  },
   "Parts.Flow.Combed.Fmt": {
     "message": "Расчёсано точек: {0}",
     "description": ""

@@ -3023,6 +3023,10 @@
     "message": "이 모델의 머릿결 방향을 읽지 못했습니다: {0}",
     "description": ""
   },
+  "Parts.Flow.Reading": {
+    "message": "이 머리의 머릿결 방향을 읽는 중…",
+    "description": ""
+  },
   "Parts.Flow.Combed.Fmt": {
     "message": "{0}개 점을 빗음",
     "description": ""

@@ -3715,7 +3715,7 @@ public sealed partial class PartsPanel
                 ImGui.Spacing();
                 if (ProteusStyle.ArmedButton(ps.BrushRevert, ps.BrushRevertTip,
                                              blocked: shineJob != null || sizeSet.RunningOn(modDir) || retarget.SavingInto(modDir),
-                                             blockedTip: shineJob != null ? ps.FlowShineWorking : ps.RetargetWorking,
+                                             blockedTip: UndoRunning ? ps.FlowShineUndoing : shineJob != null ? ps.FlowShineWorking : ps.RetargetWorking,
                                              size: FullWidth())) RevertBrush();
                 if (UndoRunning) ImGui.TextDisabled(ps.FlowShineUndoing);
             }

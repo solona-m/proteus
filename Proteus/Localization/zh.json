@@ -3023,6 +3023,10 @@
     "message": "无法读取此模型的发丝走向：{0}",
     "description": ""
   },
+  "Parts.Flow.Reading": {
+    "message": "正在读取这头发的发丝走向…",
+    "description": ""
+  },
   "Parts.Flow.Combed.Fmt": {
     "message": "已梳理 {0} 个点",
     "description": ""

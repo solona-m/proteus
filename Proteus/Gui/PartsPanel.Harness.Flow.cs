@@ -30,11 +30,23 @@ public sealed partial class PartsPanel
         },
     };
 
-    private (int Run, int Percent, HashSet<string> Before, IReadOnlyList<HairShineFiles.Left> Left)? shineStarted;
-    private (int Run, IReadOnlyList<MeshVolumeService.ShineResult> Results, string? Error)? shineDone;
+    private (int Run, int Percent, HashSet<string> Before, IReadOnlyList<HairShineFiles.Left> Left, StudioSession Session)? shineStarted;
+    private (int Run, StudioShineResult Result)? shineDone;
 
+    /// <summary>A set the harness started has ended: what it wrote is recorded for put-back here, in the frame it ended, so a
+    /// route that stopped waiting leaves nothing unrecorded.</summary>
     partial void ShineDone(HairShineJob job, IReadOnlyList<MeshVolumeService.ShineResult> results, string? error)
-        => shineDone = (job.Run, results, error);
+    {
+        if (shineStarted is not { } started || started.Run != job.Run) return;   // the player's own
+        var files = SessionFiles(job.Root, started.Before, started.Session);
+        started.Session.Record(files, started.Session.EditVersion);   // the model itself is as it was
+        shineDone = (job.Run, new StudioShineResult(
+            started.Percent, files,
+            [.. started.Left.Select(l => new StudioShineSkip(l.Rel, l.Why.ToString()))],
+            [.. results.Where(r => r.Problem != MeshVolumeService.ShineProblem.None)
+                       .Select(r => new StudioShineSkip(r.Rel, r.Problem.ToString()))],
+            error));
+    }
 
     StudioShineStart IStudioHarness.StartShine(int percent, StudioSession session)
     {
@@ -57,21 +69,14 @@ public sealed partial class PartsPanel
                 HairFlowPolicy.ShineBlock.Reading or HairFlowPolicy.ShineBlock.Working or HairFlowPolicy.ShineBlock.Busy => "studio-busy",
                 _ => "no-mask",
             }, HairFlowPolicy.ShineReason(block) ?? "the Studio is still writing hair textures");
-        shineStarted = (shineRun, percent, before, left);
+        shineStarted = (shineRun, percent, before, left, session);
         return new StudioShineStart(null, shineRun);
     }
 
     StudioShineStatus? IStudioHarness.ShineStatus(int run, StudioSession session)
     {
-        if (run == 0 || run != shineRun || shineStarted is not { } started || started.Run != run) return null;
-        if (shineJob != null || shineDone is not { } done || done.Run != run || HarnessRoot(session.ModDir) is not { } root)
-            return new StudioShineStatus(true, null);
-        return new StudioShineStatus(false, new StudioShineResult(
-            started.Percent, SessionFiles(root, started.Before, session),
-            [.. started.Left.Select(l => new StudioShineSkip(l.Rel, l.Why.ToString()))],
-            [.. done.Results.Where(r => r.Problem != MeshVolumeService.ShineProblem.None)
-                            .Select(r => new StudioShineSkip(r.Rel, r.Problem.ToString()))],
-            done.Error));
+        if (run == 0 || run != shineRun || shineStarted?.Run != run) return null;
+        return shineDone is { } done && done.Run == run ? new StudioShineStatus(false, done.Result) : new StudioShineStatus(true, null);
     }
 
     StudioCombOutcome IStudioHarness.Comb(StudioCombRequest request, StudioSession session)
@@ -86,6 +91,7 @@ public sealed partial class PartsPanel
         if (Touched(session, root) is { } touched)
             return Refuse(409, "studio-changed", $"the model or its files changed since the harness last left them ({touched}); put back");
         if (tool != Tool.Flow) return Refuse(409, "wrong-tool", $"the Studio's tool is {tool}; set the tool to flow first");
+        if (FlowReading) return Refuse(409, "studio-busy", "the hair's directions are still being read; wait for flow.ready");
         if (!vol.FlowReady || !flowAnswers.Values.Contains(HairFlowMeshes.Answer.Combable))
             return Refuse(409, "not-hair", flowError ?? "no part of the open model can be combed");
         if (request.Kind == "screen" && showModelView)
@@ -169,6 +175,7 @@ public sealed partial class PartsPanel
         HarnessSync();
         static StudioFlowOutcome Refuse(int status, string code, string message) => new(new StudioRefusal(status, code, message), null);
         if (parts is not { } model || volume is not { } vol) return Refuse(409, "studio-changed", "no model is open");
+        if (FlowReading && tool == Tool.Flow) return Refuse(409, "studio-busy", "the hair's directions are still being read; wait for flow.ready");
         if (!vol.FlowReady) return Refuse(409, "wrong-tool", flowError ?? "the directions are read when the tool is set to flow");
         if (model.Parts.FirstOrDefault(p => p.Label == request.Part) is not { } part)
             return Refuse(404, "unknown-part", $"no part {request.Part} in the open model");

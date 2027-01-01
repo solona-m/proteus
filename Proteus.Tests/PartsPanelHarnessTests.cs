@@ -111,7 +111,16 @@ public class PartsPanelHarnessTests
         var start = Method(src, "StudioShineStart IStudioHarness.StartShine(");
         Assert.True(Index(start, "Touched(session, root)") < Index(start, "StartShine(percent)"));
         Assert.DoesNotContain("SetShine(", src);
-        Assert.Contains("SessionFiles(root, started.Before, session)", Method(src, "StudioShineStatus? IStudioHarness.ShineStatus("));
+        // Recorded when the job ends, not when someone asks: a route that gave up waiting leaves nothing unrecorded.
+        var done = Method(src, "partial void ShineDone(");
+        Assert.Contains("SessionFiles(job.Root, started.Before, started.Session)", done);
+        Assert.Contains("started.Session.Record(files, started.Session.EditVersion);", done);
+        // The comb and the read wait for the directions.
+        foreach (var route in new[] { "StudioCombOutcome IStudioHarness.Comb(", "StudioFlowOutcome IStudioHarness.Flow(" })
+        {
+            var method = Method(src, route);
+            Assert.True(Index(method, "if (FlowReading") < Index(method, "!vol.FlowReady"));
+        }
 
         // Textures are hashed afresh only at put-back, which waits for a running job.
         var h = Harness();

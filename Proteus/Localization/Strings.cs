@@ -3450,6 +3450,9 @@ public sealed class PartsStrings
     public readonly string FlowUnreadableFmt = ProteusLoc.Localize("Parts.Flow.Unreadable.Fmt",
         "This model's strand directions couldn't be read: {0}");
 
+    public readonly string FlowReading = ProteusLoc.Localize("Parts.Flow.Reading",
+        "Reading this hair's strand directions…");
+
     /// <summary>{0} is how many points of the hair were combed.</summary>
     public readonly string FlowCombedFmt = ProteusLoc.Localize("Parts.Flow.Combed.Fmt", "{0} points combed");
 

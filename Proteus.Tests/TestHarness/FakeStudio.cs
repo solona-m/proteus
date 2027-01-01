@@ -163,6 +163,7 @@ internal sealed class FakeStudio(Action<string> fw) : IStudioHarness
     public StudioShineStatus? ShineStatus(int run, StudioSession session)
     {
         fw(nameof(ShineStatus));
+        if (ShineResult is { } done) session.Record(done.Files, session.EditVersion);   // as the panel does when its job ends
         return run != ShineRun || run == 0 ? null : new StudioShineStatus(ShineResult == null, ShineResult);
     }
 

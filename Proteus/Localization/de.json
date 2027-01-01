@@ -3023,6 +3023,10 @@
     "message": "Die Haarrichtungen dieses Modells konnten nicht gelesen werden: {0}",
     "description": ""
   },
+  "Parts.Flow.Reading": {
+    "message": "Die Haarrichtungen werden gelesen…",
+    "description": ""
+  },
   "Parts.Flow.Combed.Fmt": {
     "message": "{0} Punkte gekämmt",
     "description": ""

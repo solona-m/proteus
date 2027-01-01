@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
 using Proteus.Localization;
@@ -31,16 +32,20 @@ public sealed partial class PartsPanel
     /// <summary>Why the open model's directions could not be read, or null.</summary>
     private string? flowError;
 
+    /// <summary>The open model's directions are still being read: nothing can be combed yet.</summary>
+    private bool FlowReading => volume is { FlowReady: false } && flowError == null;
+
     /// <summary>
     /// Read the open model's directions once, and judge its meshes again when wind comes into or out of the edit: both are
-    /// stored in the same room. The densest hair installed here (121,000 points) takes a frame of about a fifth of a second.
+    /// stored in the same room. On a worker: the densest hair installed here (121,000 points) takes about a fifth of a second.
     /// </summary>
     private void EnsureFlow()
     {
-        if (volume is not { } vol || parts == null || brushBase == null) return;
-        if (flowReadFor is { } read && ReferenceEquals(read.Solve, vol) && read.Wind == vol.WindEdited) return;
+        if (volume is not { } vol || parts is not { } model || brushBase is not { } bytes) return;
+        bool wind = vol.WindEdited;
+        if (flowReadFor is { } read && ReferenceEquals(read.Solve, vol) && read.Wind == wind) return;
         bool first = flowReadFor?.Solve != vol;
-        flowReadFor = (vol, vol.WindEdited);   // set first: a model that can't be read is not tried again every frame
+        flowReadFor = (vol, wind);   // set first: a model that can't be read is not tried again every frame
         if (first)
         {
             flowAnswers = new Dictionary<int, HairFlowMeshes.Answer>();
@@ -48,20 +53,33 @@ public sealed partial class PartsPanel
             flowError = null;
         }
         else if (flowError != null) return;
-        try
-        {
-            var data = HairFlowData.Read(brushBase, parts);
-            flowAnswers = HairFlowMeshes.Judge(brushBase, parts.MeshSpans, FlowMaterials(), vol.WindEdited);
-            flowStored = data.MeshesWithElement.ToHashSet();
-            vol.UseFlow(data, flowAnswers);
-            viewport.GeometryChanged();
-        }
-        catch (Exception ex)
-        {
-            flowError = ex.Message;
-            log.Warning(ex, "[Proteus] hair flow: could not read the directions of {0}", models[modelIndex].File);
-        }
+
+        var isHair = FlowMaterials();
+        var file = models[modelIndex].File;
+        bool ready = vol.FlowReady;   // then only the judging is due
+        Task.Run(() => (Start: ready ? null : vol.PrepareFlow(HairFlowData.Read(bytes, model)),
+                        Answers: HairFlowMeshes.Judge(bytes, model.MeshSpans, isHair, wind)))
+            .ContinueWith(t => Plugin.Framework.RunOnFrameworkThread(() =>
+            {
+                // Another model since, or wind came or went: a reading for that is on its way.
+                if (!FlowReadLands(vol, wind, volume, flowReadFor)) return;
+                if (t.Exception is { } failed)
+                {
+                    flowError = failed.GetBaseException().Message;
+                    log.Warning(failed, "[Proteus] hair flow: could not read the directions of {0}", file);
+                    return;
+                }
+                flowAnswers = t.Result.Answers;
+                if (t.Result.Start is { } start) vol.UseFlow(start, flowAnswers);
+                else vol.JudgeFlow(flowAnswers);
+                flowStored = vol.FlowData!.MeshesWithElement.ToHashSet();
+                viewport.GeometryChanged();
+            }));
     }
+
+    /// <summary>Whether a finished reading is still the one wanted: for the model open now, with wind as it is now.</summary>
+    internal static bool FlowReadLands(MeshVolumeSolve readFor, bool wind, MeshVolumeSolve? open, (MeshVolumeSolve Solve, bool Wind)? wanted)
+        => ReferenceEquals(readFor, open) && wanted is { } w && ReferenceEquals(w.Solve, readFor) && w.Wind == wind;
 
     /// <summary>Which of the open model's materials are drawn with the hair shader.</summary>
     private Func<string, bool> FlowMaterials()
@@ -139,6 +157,7 @@ public sealed partial class PartsPanel
         ImGui.PushTextWrapPos(0);
         ImGui.TextDisabled(ps.FlowHelp);
         if (flowError is { } error) ImGui.TextColored(ProteusStyle.Warn, string.Format(ps.FlowUnreadableFmt, error));
+        else if (FlowReading) ImGui.TextDisabled(ps.FlowReading);
         else if (volume is { FlowReady: true })
             foreach (var note in HairFlowPolicy.Notes(flowAnswers, flowStored))
             {

@@ -3023,6 +3023,10 @@
     "message": "This model's strand directions couldn't be read: {0}",
     "description": ""
   },
+  "Parts.Flow.Reading": {
+    "message": "Reading this hair's strand directions…",
+    "description": "Under the Hair flow tool's settings while an opened hair's strand directions are read."
+  },
   "Parts.Flow.Combed.Fmt": {
     "message": "{0} points combed",
     "description": ""
@@ -3505,7 +3509,7 @@
   },
   "Parts.Brush.Reverted.Fmt": {
     "message": "{0} file(s) put back as the author made them.",
-    "description": "Shown after undoing saved brush changes. {0} is a count of model files."
+    "description": "Shown after undoing saved brush changes. {0} is a count of files: models, materials and hair textures."
   },
   "Parts.Brush.Revert.Kept.Fmt": {
     "message": "{0} hair texture(s) changed since Shine was set, and were left as they are.",

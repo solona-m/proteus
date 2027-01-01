@@ -824,14 +824,9 @@ internal sealed partial class HarnessChanges(IHarnessGame game, SessionNames nam
         return (null, o.Run);
     }
 
-    /// <summary>How that job stands. Once it is done, what it wrote is recorded for put-back in the same framework call.</summary>
+    /// <summary>How that job stands. The panel records what it wrote for put-back when it ends, asked or not.</summary>
     internal StudioShineStatus? StudioShineStatus(int run)
-    {
-        if (game.Studio is not { } port || studio is not { } session) return null;
-        var status = port.ShineStatus(run, session);
-        if (status?.Result is { } result) session.Record(result.Files, session.EditVersion);   // the model itself is as it was
-        return status;
-    }
+        => game.Studio is { } port && studio is { } session ? port.ShineStatus(run, session) : null;
 
     /// <summary>The Matcaps tool's click preview on the session's model: a Penumbra temporary mod, never a mod write.</summary>
     public ChangeResult StudioMatcapPreview(StudioMatcapPreviewRequest request)

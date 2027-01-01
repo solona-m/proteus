@@ -62,35 +62,60 @@ internal sealed partial class MeshVolumeSolve
     HairFlowEdit? IMeshEdit.Flow
         => FlowEdited ? new HairFlowEdit(flowData!, flowMeshes, flowSet, flowNow, flowSeed) : null;
 
+    /// <summary>The directions read, or null before <see cref="UseFlow(FlowStart, IReadOnlyDictionary{int, HairFlowMeshes.Answer})"/>.</summary>
+    public HairFlowData? FlowData => flowData;
+
+    /// <summary>What taking up a model's directions needs worked out first.</summary>
+    /// <param name="Initial">What each vertex shows before it is combed.</param>
+    /// <param name="Verts">See <see cref="flowVerts"/>.</param>
+    internal sealed record FlowStart(HairFlowData Data, Vector3[] Seed, Vector3[] Initial, int[][] Verts);
+
+    /// <summary>The slow part of taking up a model's directions. Any thread: it reads only what is fixed once the solve is
+    /// built, and changes nothing.</summary>
+    /// <param name="data">Read from the model this solve was built over.</param>
+    public FlowStart PrepareFlow(HairFlowData data)
+    {
+        if (data.Count != basePos.Length) throw new ArgumentException("another model's directions", nameof(data));
+        var seed = data.Seed(basePos.Select(V).ToArray(), baseNrm.Select(V).ToArray());
+        // A mesh that stores none shows what it would be given; an empty spot among stored ones stays empty.
+        var initial = (Vector3[])data.Stored.Clone();
+        foreach (var span in data.Spans)
+            if (!data.MeshesWithElement.Contains(span.Mesh))
+                Array.Copy(seed, span.BaseVertex, initial, span.BaseVertex, span.Count);
+        // A shape key's spare takes its base vertex's direction when it is written.
+        var verts = new int[nodeCount][];
+        Array.Fill(verts, []);
+        foreach (var node in Enumerable.Range(0, data.Count).Where(v => data.SpareOf[v] < 0).GroupBy(v => nodeOf[v]))
+            verts[node.Key] = node.ToArray();
+        return new FlowStart(data, seed, initial, verts);
+    }
+
+    /// <inheritdoc cref="UseFlow(FlowStart, IReadOnlyDictionary{int, HairFlowMeshes.Answer})"/>
+    public void UseFlow(HairFlowData data, IReadOnlyDictionary<int, HairFlowMeshes.Answer> answers) => UseFlow(PrepareFlow(data), answers);
+
     /// <summary>
     /// Give the brush the model's directions. Called again for the same model it only takes the new <paramref name="answers"/>;
     /// what was combed stays.
     /// </summary>
-    /// <param name="data">Read from the model this solve was built over.</param>
-    public void UseFlow(HairFlowData data, IReadOnlyDictionary<int, HairFlowMeshes.Answer> answers)
+    public void UseFlow(FlowStart start, IReadOnlyDictionary<int, HairFlowMeshes.Answer> answers)
     {
-        if (data.Count != basePos.Length) throw new ArgumentException("another model's directions", nameof(data));
         if (flowData == null)
         {
-            flowData = data;
-            flowSeed = data.Seed(basePos.Select(V).ToArray(), baseNrm.Select(V).ToArray());
-            // A mesh that stores none shows what it would be given; an empty spot among stored ones stays empty.
-            flowInitial = (Vector3[])data.Stored.Clone();
-            foreach (var span in data.Spans)
-                if (!data.MeshesWithElement.Contains(span.Mesh))
-                    Array.Copy(flowSeed, span.BaseVertex, flowInitial, span.BaseVertex, span.Count);
+            var data = flowData = start.Data;
+            (flowSeed, flowInitial, flowVerts) = (start.Seed, start.Initial, start.Verts);
             flowNow = (Vector3[])flowInitial.Clone();
             flowSet = new bool[data.Count];
             flowNormals = new View(data.Count, v => V(vertNrm[v]) is var n && n != Vector3.Zero ? n : V(nodeNormal[nodeOf[v]]));
             flowPositions = new View(data.Count, v => V(nodeAt[nodeOf[v]]) + V(nodeDelta[nodeOf[v]]));
             flowOpen = new bool[data.Count];
-            // A shape key's spare takes its base vertex's direction when it is written.
-            flowVerts = new int[nodeCount][];
-            Array.Fill(flowVerts, []);
-            foreach (var node in Enumerable.Range(0, data.Count).Where(v => data.SpareOf[v] < 0).GroupBy(v => nodeOf[v]))
-                flowVerts[node.Key] = node.ToArray();
         }
+        JudgeFlow(answers);
+    }
 
+    /// <summary>Take new answers to which meshes can be combed; what was combed stays.</summary>
+    public void JudgeFlow(IReadOnlyDictionary<int, HairFlowMeshes.Answer> answers)
+    {
+        if (flowData is not { } data) return;
         flowMeshes = answers.Where(a => a.Value == HairFlowMeshes.Answer.Combable).Select(a => a.Key).ToHashSet();
         foreach (var span in data.Spans)
             for (int v = span.BaseVertex; v < span.BaseVertex + span.Count; v++)

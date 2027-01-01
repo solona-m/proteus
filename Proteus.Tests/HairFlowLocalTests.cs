@@ -153,7 +153,12 @@ public class HairFlowLocalTests(ITestOutputHelper o)
         o.WriteLine($"{parts.Positions.Length / 3} vertices. Reading {Median(() => data = HairFlowData.Read(mdl, parts)):F0} ms");
         var answers = HairFlowMeshes.Judge(mdl, parts.MeshSpans, MeshVolumeSolve.IsHairMaterial, false);
         o.WriteLine($"Judging {Median(() => HairFlowMeshes.Judge(mdl, parts.MeshSpans, MeshVolumeSolve.IsHairMaterial, false)):F0} ms");
-        o.WriteLine($"Taking them up {Median(() => new MeshVolumeSolve(parts).UseFlow(data, answers)) - Median(() => new MeshVolumeSolve(parts)):F0} ms");
+        MeshVolumeSolve.FlowStart start = null!;
+        o.WriteLine($"Preparing them {Median(() => start = solve.PrepareFlow(data)):F0} ms, on the worker as the two above");
+        var fresh = new Stack<MeshVolumeSolve>(Enumerable.Range(0, 5).Select(_ => new MeshVolumeSolve(parts)));
+        double frame = Median(() => fresh.Pop().UseFlow(start, answers));
+        o.WriteLine($"Taking them up, on the frame: {frame:F0} ms");
+        Assert.True(frame <= 50, $"{frame:F0} ms of a frame");
         solve.UseFlow(data, answers);
         var centre = HairFlowData.Vectors(parts.Positions)[solve.Spans[0].BaseVertex];
         foreach (float radius in new[] { 0.015f, 0.05f, 0.3f })
