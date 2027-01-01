@@ -187,6 +187,91 @@ public class HairFlowLocalTests(ITestOutputHelper o)
     }
 
     /// <summary>
+    /// Real masks at full shine through the real codec: the smallest, middle and largest of each format and kind of
+    /// offset table. Blue and alpha may only move by what re-encoding costs.
+    /// </summary>
+    [LocalDataFact(LocalData.Mods)]
+    [Trait("Plan", "AC-hair-flow-brush-13")]
+    [Trait("Speed", "Slow")]
+    public void Installed_hair_masks_take_shine()
+    {
+        var all = new List<(string File, long Length, uint Format, string Kind)>();
+        foreach (var file in Directory.EnumerateFiles(LocalData.Path(LocalData.Mods), "*_hir*.tex",
+                     new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true }))
+        {
+            string name = Path.GetFileNameWithoutExtension(file).ToLowerInvariant();
+            if (!name.EndsWith("_s") && !name.EndsWith("_m") && !name.EndsWith("_mask") && !name.Contains("_mask_")) continue;
+            var head = new byte[80];
+            using var s = File.OpenRead(file);
+            if (s.Length < 80 || s.Read(head) != 80) continue;
+            uint format = BitConverter.ToUInt32(head, 4);
+            int w = BitConverter.ToUInt16(head, 8), h = BitConverter.ToUInt16(head, 10), mips = Math.Max(1, head[14] & 0x7F);
+            if (format is not (0x1450 or 0x3431 or 0x6432) || mips > 13) continue;
+            long packed = BitConverter.ToUInt32(head, 28), prev = 0;
+            bool sound = true;
+            for (int i = 0; i < mips; i++)
+            {
+                long size = TextureLoader.Mip0ByteSize(format, Math.Max(1, w >> i), Math.Max(1, h >> i));
+                long at = BitConverter.ToUInt32(head, 28 + i * 4);
+                sound &= at >= Math.Max(80, prev) && at + size <= s.Length;
+                prev = at + size;
+                packed += size;
+            }
+            all.Add((file, s.Length, format, sound ? "sound" : packed <= s.Length ? "wrong offsets" : "cut short"));
+        }
+        var sample = all.GroupBy(f => (f.Format, f.Kind)).SelectMany(g => g.OrderBy(f => f.Length).ThenBy(f => f.File, StringComparer.Ordinal)
+                            .Where((_, i) => i == 0 || i == g.Count() / 2 || i == g.Count() - 1)).Distinct().ToList();
+        o.WriteLine($"{all.Count} masks: " + string.Join(", ", all.GroupBy(f => $"{f.Format:x} {f.Kind}").Select(g => $"{g.Key} {g.Count()}")));
+        Assert.Equal([0x1450u, 0x3431u, 0x6432u], sample.Select(f => f.Format).Distinct().Order());
+        Assert.Contains(sample, f => f.Kind == "wrong offsets");
+
+        var loader = new TextureLoader(NSubstitute.Substitute.For<Dalamud.Plugin.Services.IDataManager>(),
+                                       NSubstitute.Substitute.For<Dalamud.Plugin.Services.IPluginLog>());
+        var codec = HairShineTexture.CodecOf(loader);
+        var failures = new List<string>();
+        foreach (var f in sample)
+        {
+            var was = File.ReadAllBytes(f.File);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var result = HairShineTexture.Apply(was, 100, codec);
+            clock.Stop();
+            string name = $"{f.Format:x} {f.Kind} {BitConverter.ToUInt16(was, 8)}x{BitConverter.ToUInt16(was, 10)} {f.Length / 1e6:F1} MB";
+            if (result.Bytes is not { } now) { failures.Add($"{name}: {result.Refused} {f.File}"); continue; }
+            Assert.Equal(was.Length, now.Length);
+            if (f.Kind != "cut short") Assert.Equal(result.LevelsInFile, result.Levels);
+            else Assert.InRange(result.Levels, 2, result.LevelsInFile - 1);
+
+            // The largest level, as the game would read it.
+            int w = BitConverter.ToUInt16(was, 8), h = BitConverter.ToUInt16(was, 10), at = (int)BitConverter.ToUInt32(was, 28);
+            byte[] Pixels(byte[] tex)
+            {
+                uint format = BitConverter.ToUInt32(tex, 4);
+                var level = tex.AsSpan(at, (int)TextureLoader.Mip0ByteSize(format, w, h)).ToArray();
+                return format == 0x1450 ? level : codec.Decode(format, level, (w + 3) / 4 * 4, (h + 3) / 4 * 4)!;
+            }
+            byte[] a = Pixels(was), b = Pixels(now);
+            bool raw = f.Format == 0x1450;
+            (int P99, int Max) Error(int channel)
+            {
+                var counts = new long[256];
+                for (int p = channel; p < a.Length; p += 4) counts[Math.Abs(a[p] - b[p])]++;
+                long total = counts.Sum(), seen = 0;
+                int p99 = 0;
+                while ((seen += counts[p99]) < total * 0.99) p99++;
+                return (p99, Array.FindLastIndex(counts, c => c > 0));
+            }
+            var (blue, alpha) = (Error(raw ? 0 : 2), Error(3));
+            double Mean(byte[] px, int channel) { long sum = 0; for (int p = channel; p < px.Length; p += 4) sum += px[p]; return sum * 4.0 / px.Length; }
+            int red = raw ? 2 : 0;
+            o.WriteLine($"{name}: {result.Levels}/{result.LevelsInFile} levels, {clock.ElapsedMilliseconds} ms; blue p99 {blue.P99} max {blue.Max}, " +
+                        $"alpha p99 {alpha.P99} max {alpha.Max}; green {Mean(a, 1):F0} to {Mean(b, 1):F0}, red {Mean(a, red):F0} to {Mean(b, red):F0}");
+            // Measured over all 97 compressed masks installed here: blue at most 3, alpha at most 11 (one file; 9 in the rest).
+            if (blue.P99 > (raw ? 0 : 4) || alpha.P99 > (raw ? 0 : 12)) failures.Add($"{name}: blue p99 {blue.P99}, alpha p99 {alpha.P99} {f.File}");
+        }
+        Assert.Empty(failures);
+    }
+
+    /// <summary>
     /// A tool, not a check: a .pmp in the temp folder holding one worn hair three ways, for looking at in game. Without
     /// directions, with the ones guessed from its UVs, and with those turned a quarter turn: the control, which has to look
     /// different or the comparison shows nothing.
