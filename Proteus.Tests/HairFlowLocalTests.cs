@@ -93,6 +93,78 @@ public class HairFlowLocalTests(ITestOutputHelper o)
         Assert.True(added > 0, "no hair without directions was among them");
     }
 
+    /// <summary>The installed hair whose vertices fill the buffer most, without directions of its own.</summary>
+    private static (string File, byte[] Mdl) Fullest()
+    {
+        var best = InstalledHair().Select(f => (File: f, Size: VertexBytes(f))).OrderByDescending(f => f.Size).ThenBy(f => f.File, StringComparer.Ordinal).First();
+        return (best.File, File.ReadAllBytes(best.File));
+
+        static uint VertexBytes(string file)
+        {
+            using var s = File.OpenRead(file);
+            var head = new byte[44];
+            return s.ReadAtLeast(head, 44, throwOnEndOfStream: false) == 44 ? BitConverter.ToUInt32(head, 40) : 0;
+        }
+    }
+
+    [LocalDataFact(LocalData.Mods)]
+    [Trait("Plan", "EDGE-hair-flow-brush-27")]
+    public void Hair_near_the_buffer_limit()
+    {
+        var (file, mdl) = Fullest();
+        var (parts, data, _) = SyntheticHair.Read(mdl);
+        o.WriteLine($"{Path.GetFileName(file)}: {BitConverter.ToUInt32(mdl, 40)} bytes, {data.Count} vertices, {data.Spans.Count} meshes, directions on {data.MeshesWithElement.Count}");
+        foreach (bool wind in new[] { false, true })
+        {
+            var answers = HairFlowMeshes.Judge(mdl, parts.MeshSpans, MeshVolumeSolve.IsHairMaterial, wind);
+            o.WriteLine($"wind {wind}: {string.Join(", ", answers.OrderBy(a => a.Key).Select(a => a.Value))}");
+            var solve = new MeshVolumeSolve(parts);
+            solve.UseFlow(data, HairFlowMeshes.Judge(mdl, parts.MeshSpans, MeshVolumeSolve.IsHairMaterial, false));
+            if (wind) { solve.PaintWind(new(0f, 1.5f, 0f), 1f, 1f, 1f); solve.EndStroke(wind: true); }
+            solve.FlowFromUv();
+            var written = MeshVolumeService.Inflate(mdl, solve);
+            o.WriteLine($"  {written.Flow}, {BitConverter.ToUInt32(written.Model, 40)} bytes");
+            Assert.True(BitConverter.ToUInt32(written.Model, 40) <= HairFlowWriter.MaxVertexBuffer);
+            Assert.Equal(answers.Count(a => a.Value == HairFlowMeshes.Answer.NoRoom), written.Flow!.Value.MeshesRefused);
+            var back = ModelPartReader.Read(written.Model)!;
+            Assert.Equal(parts.Positions, back.Positions);
+            Assert.Equal(answers.Where(a => a.Value == HairFlowMeshes.Answer.Combable).Select(a => a.Key).Order(),
+                         HairFlowData.Read(written.Model, back).MeshesWithElement.Order());
+        }
+    }
+
+    /// <summary>Prints what opening the tool and one smoothing dab cost on the fullest hair: what the thread and the dabs a
+    /// frame were chosen by.</summary>
+    [LocalDataFact(LocalData.Mods)]
+    [Trait("Plan", "EDGE-hair-flow-brush-28")]
+    public void Opening_and_smoothing_the_densest_hair_is_measured()
+    {
+        var mdl = Fullest().Mdl;
+        var parts = ModelPartReader.Read(mdl)!;
+        double Median(Action a) => Enumerable.Range(0, 5).Select(_ =>
+        {
+            var w = System.Diagnostics.Stopwatch.StartNew();
+            a();
+            return w.Elapsed.TotalMilliseconds;
+        }).Order().ElementAt(2);
+
+        HairFlowData data = null!;
+        var solve = new MeshVolumeSolve(parts);
+        o.WriteLine($"{parts.Positions.Length / 3} vertices. Reading {Median(() => data = HairFlowData.Read(mdl, parts)):F0} ms");
+        var answers = HairFlowMeshes.Judge(mdl, parts.MeshSpans, MeshVolumeSolve.IsHairMaterial, false);
+        o.WriteLine($"Judging {Median(() => HairFlowMeshes.Judge(mdl, parts.MeshSpans, MeshVolumeSolve.IsHairMaterial, false)):F0} ms");
+        o.WriteLine($"Taking them up {Median(() => new MeshVolumeSolve(parts).UseFlow(data, answers)) - Median(() => new MeshVolumeSolve(parts)):F0} ms");
+        solve.UseFlow(data, answers);
+        var centre = HairFlowData.Vectors(parts.Positions)[solve.Spans[0].BaseVertex];
+        foreach (float radius in new[] { 0.015f, 0.05f, 0.3f })
+        {
+            int reached = 0;
+            double smooth = Median(() => reached = solve.SmoothFlow(centre, radius, 0.5f));
+            double comb = Median(() => solve.CombFlow(centre, radius, -Vector3.UnitY, Vector3.UnitZ, 0.1f));
+            o.WriteLine($"{radius * 1000:F0} mm, {reached} points: a smoothing dab {smooth:F1} ms, a combing one {comb:F1} ms");
+        }
+    }
+
     /// <summary>Every element but the direction holds the same bytes for every vertex: colours and skinning included.</summary>
     private static void AssertOtherElementsSame(byte[] before, byte[] after)
     {

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using Proteus.Services.HairFlow;
 
 namespace Proteus.Services;
 
@@ -36,8 +37,9 @@ internal static class BrushTransfer
     /// brushes already went further — painted under a raised limit that was then lowered — so a carried edit is never
     /// clipped short of what it is on the model it was painted on.</param>
     /// <param name="SkinMoved">The brushed model's skin was moved, so the other size's skin takes the move too.</param>
+    /// <param name="Flow">The hair directions and which vertices were combed; null when none were.</param>
     public sealed record Edit(Vector3[] Delta, float[] Weight, float[] Wind, bool WindPainted, float MeanEdge, Vector3[] Moved,
-                              float MaxDisplacement, bool SkinMoved = false)
+                              float MaxDisplacement, bool SkinMoved = false, (Vector3[] Direction, bool[] Set)? Flow = null)
     {
         /// <summary>Snapshot <paramref name="solve"/>, built over a model of <paramref name="vertexCount"/> vertices.</summary>
         public static Edit From(MeshVolumeSolve solve, int vertexCount)
@@ -58,7 +60,10 @@ internal static class BrushTransfer
                 // The brushes' share only, the one the import caps.
                 limit = MathF.Max(limit, (delta[v] - moved[v]).Length());
             }
-            return new Edit(delta, weight, wind, solve.WindEdited, solve.MeanEdge, moved, limit, solve.SkinEdited);
+            (Vector3[], bool[])? flow = !solve.FlowEdited ? null
+                : (Enumerable.Range(0, vertexCount).Select(solve.FlowAt).ToArray(),
+                   Enumerable.Range(0, vertexCount).Select(solve.FlowSetAt).ToArray());
+            return new Edit(delta, weight, wind, solve.WindEdited, solve.MeanEdge, moved, limit, solve.SkinEdited, flow);
         }
     }
 
@@ -72,7 +77,10 @@ internal static class BrushTransfer
 
     /// <inheritdoc cref="Transfer(MeshVolumeSolve, ModelParts, ModelParts)"/>
     /// <param name="edit">The edit, snapshotted — see <see cref="Edit"/>.</param>
-    public static MeshVolumeSolve Transfer(Edit edit, ModelParts sourceModel, ModelParts target)
+    /// <param name="targetFlow">The other size's own directions and which of its meshes can be combed; without it none are
+    /// carried.</param>
+    public static MeshVolumeSolve Transfer(Edit edit, ModelParts sourceModel, ModelParts target,
+                                           (HairFlowData Data, IReadOnlyDictionary<int, HairFlowMeshes.Answer> Answers)? targetFlow = null)
     {
         var src = new Surface(sourceModel, edit.MeanEdge, edit.SkinMoved);
         // Before ImportEdit, which caps what it imports.
@@ -88,6 +96,7 @@ internal static class BrushTransfer
         }
 
         var samples = new (Vector3 Delta, float Weight, float Wind, Vector3 Moved)?[vc];
+        var directions = edit.Flow != null && targetFlow != null ? new Vector3?[vc] : null;
         for (int v = 0; v < vc; v++)
         {
             var p = new Vector3(target.Positions[v * 3], target.Positions[v * 3 + 1], target.Positions[v * 3 + 2]);
@@ -104,12 +113,32 @@ internal static class BrushTransfer
             // size whose waist sits a little off the other's must not read the moved skin inside it and open a gap.
             if (skin) delta = moved + (delta - moved) * solve.SeamWeightAt(v);
             samples[v] = (delta, weight, windAt, moved);
+            if (directions != null && !skin) directions[v] = Direction(edit.Flow!.Value, (a, u), (b, w1), (c, w2));
         }
 
         solve.ImportEdit(samples, edit.WindPainted);
+        if (directions != null)
+        {
+            solve.UseFlow(targetFlow!.Value.Data, targetFlow.Value.Answers);
+            solve.ImportFlow(directions);
+        }
         // This size's cloth sampled the brushed size's, which rode that size's skin: held off this size's own skin.
         if (edit.SkinMoved) solve.GuardImportedRiders(SkinFollow.Bind(solve.FollowInputs));
         return solve;
+    }
+
+    /// <summary>The combed direction at a point of a triangle, or null where its nearest corner was not combed. Corners that
+    /// point against that one are left out: averaged, they would cancel.</summary>
+    private static Vector3? Direction((Vector3[] Direction, bool[] Set) flow, params ReadOnlySpan<(int Vertex, float Share)> corners)
+    {
+        var near = corners[0];
+        foreach (var c in corners)
+            if (c.Share > near.Share) near = c;
+        if (!flow.Set[near.Vertex]) return null;
+        var sum = Vector3.Zero;
+        foreach (var (v, share) in corners)
+            if (flow.Set[v] && Vector3.Dot(flow.Direction[v], flow.Direction[near.Vertex]) > 0f) sum += flow.Direction[v] * share;
+        return sum == Vector3.Zero ? flow.Direction[near.Vertex] : sum;
     }
 
     /// <summary>The brushed model's cloth triangles, bucketed by material and by space for nearest-point queries; and,

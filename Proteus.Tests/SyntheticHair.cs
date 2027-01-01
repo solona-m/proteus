@@ -55,6 +55,14 @@ internal static class SyntheticHair
         static byte B(float v) => (byte)Math.Round((v + 1f) * 127.5f);
     }
 
+    /// <summary>A direction as it reads back from the three bytes it is stored in.</summary>
+    internal static Vector3 AsStored(Vector3 v)
+    {
+        static float Back(float x) => (float)Math.Round((x + 1f) * 127.5f) / 255f * 2f - 1f;
+        var d = new Vector3(Back(v.X), Back(v.Y), Back(v.Z));
+        return d / d.Length();
+    }
+
     private static SyntheticModel.SurfaceMesh Surface(HairMesh mesh)
     {
         var (pos, nrm, uv, tri) = (new List<Vector3>(), new List<Vector3>(), new List<Vector2>(), new List<int>());

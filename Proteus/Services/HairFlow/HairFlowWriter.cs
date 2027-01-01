@@ -80,6 +80,19 @@ internal static class HairFlowWriter
     }
 
     /// <summary>
+    /// <paramref name="mdl"/> with a brush's combed directions in it. Room is asked for again on the bytes as they are now and
+    /// for every mesh the brush may comb, so wind added in the same edit leaves out the same meshes whatever was combed first.
+    /// </summary>
+    internal static byte[] Write(byte[] mdl, HairFlowEdit edit, out Report report)
+    {
+        var allowed = RoomFor(mdl, edit.Meshes).Where(r => r.Value is Room.Stores or Room.Fits).Select(r => r.Key).ToHashSet();
+        int left = edit.Data.Spans.Count(s => !allowed.Contains(s.Mesh) && edit.Set.AsSpan(s.BaseVertex, s.Count).Contains(true));
+        var o = Write(mdl, edit.Data, allowed, edit.Set, edit.Direction, edit.Seed, out report);
+        report = report with { MeshesRefused = report.MeshesRefused + left };
+        return o;
+    }
+
+    /// <summary>
     /// The model with every combed vertex's direction written. Never writes into the input.
     /// </summary>
     /// <param name="data">Read from the same model, before or after an edit that kept its vertices in order.</param>

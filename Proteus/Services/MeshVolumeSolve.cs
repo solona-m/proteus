@@ -18,7 +18,7 @@ internal sealed partial class MeshVolumeSolve : IMeshEdit
     /// Bump when the geometry this produces changes, so an older build's edit is redone from the author's backup.
     /// Same contract as <c>HatCompatSolve.Version</c>.
     /// </summary>
-    public const int Version = 2;   // 2: wind painted into the second vertex colour
+    public const int Version = 3;   // 2: wind painted into the second vertex colour; 3: hair directions
 
     /// <summary>
     /// The furthest any point may end up from where its author put it (0.1 m): a held button applies hundreds of
@@ -151,7 +151,8 @@ internal sealed partial class MeshVolumeSolve : IMeshEdit
     private Vec3[] nodeMoved;
 
     /// <summary>A node's values before a stroke first changed it: what undo restores.</summary>
-    private readonly record struct Was(Vec3 Delta, float Weight, float Wind, Vec3 Moved, NormalRebase? Rebase);
+    private readonly record struct Was(Vec3 Delta, float Weight, float Wind, Vec3 Moved, NormalRebase? Rebase,
+                                       FlowWas? Flow = null);
 
     /// <summary>
     /// How a node's normals were set by the last transform drag that carried it whole: each of its vertices' authored
@@ -175,9 +176,9 @@ internal sealed partial class MeshVolumeSolve : IMeshEdit
     /// <summary>The open stroke is a relax or smooth stroke, which <see cref="EndStroke"/> does not smooth again.</summary>
     private bool strokeSmooths;
 
-    /// <summary>The open stroke was painted by the bridge or the wind brush — finished as <see cref="EndStroke"/>'s
+    /// <summary>The open stroke was painted by the bridge, the wind or the hair flow brush — finished as <see cref="EndStroke"/>'s
     /// flags say, whoever ends it.</summary>
-    private bool strokeBridges, strokeWinds;
+    private bool strokeBridges, strokeWinds, strokeFlows;
 
     /// <summary>
     /// A brush stroke has been painted and not yet ended — not a move or grab drag, which end themselves. A caller whose
@@ -1219,8 +1220,8 @@ internal sealed partial class MeshVolumeSolve : IMeshEdit
         // The brush that painted it knows best: a stroke ended for it by a grab or move must finish the same way.
         bool smoothing = strokeSmooths;
         bridge |= strokeBridges;
-        wind |= strokeWinds;
-        strokeSmooths = strokeBridges = strokeWinds = false;
+        wind |= strokeWinds || strokeFlows;   // neither moves anything, so there is nothing to smooth or settle
+        strokeSmooths = strokeBridges = strokeWinds = strokeFlows = false;
         bridgeAxis = bridgeMirrorAxis = null;
         // Nothing changed — a tap, dabs only over locked cloth or skin, or a smooth over cloth already smooth (relax and
         // smooth record every node they reach, moved or not): no undo step and no settle.
@@ -1230,7 +1231,7 @@ internal sealed partial class MeshVolumeSolve : IMeshEdit
             // The dabs still raised the normal-rebuild weights of what they reached, and marked the model edited. Put
             // both back, or the next settle re-lights cloth this stroke never moved and an untouched model reads edited.
             foreach (var (n, was) in touched) nodeWeight[n] = was.Weight;
-            Dirty = undo.Count > 0 || nodeDelta.Any(d => d.X != 0f || d.Y != 0f || d.Z != 0f) || WindEdited;
+            Dirty = AnyEdit();
             return false;
         }
         undo.Add(touched);
@@ -1244,11 +1245,15 @@ internal sealed partial class MeshVolumeSolve : IMeshEdit
         return true;
     }
 
+    /// <summary>Whether there is anything to save, or to undo.</summary>
+    private bool AnyEdit()
+        => undo.Count > 0 || FlowEdited || nodeDelta.Any(d => d.X != 0f || d.Y != 0f || d.Z != 0f) || WindEdited;
+
     /// <summary>Whether any node a stroke recorded is not as the stroke found it.</summary>
     private bool ChangedSince(Dictionary<int, Was> strokeStart)
     {
         foreach (var (n, was) in strokeStart)
-            if (nodeDelta[n] != was.Delta || nodeWind[n] != was.Wind) return true;
+            if (nodeDelta[n] != was.Delta || nodeWind[n] != was.Wind || FlowChanged(n, was.Flow)) return true;
         return false;
     }
 
@@ -1305,11 +1310,12 @@ internal sealed partial class MeshVolumeSolve : IMeshEdit
             nodeWeight[n] = was.Weight;
             nodeWind[n] = was.Wind;
             nodeRebase[n] = was.Rebase;
+            RestoreFlow(n, was.Flow);
         }
         WindVersion++;
         // No unfold: the restored displacement was settled when its own stroke ended.
         if (moved) Settle(null);
-        Dirty = undo.Count > 0 || nodeDelta.Any(d => d.X != 0f || d.Y != 0f || d.Z != 0f) || WindEdited;
+        Dirty = AnyEdit();
     }
 
     public void Reset()
@@ -1320,10 +1326,11 @@ internal sealed partial class MeshVolumeSolve : IMeshEdit
         Array.Clear(nodeRebase);
         Array.Copy(initialWind, nodeWind, nodeCount);
         WindVersion++;
+        ResetFlow();
         Array.Copy(initialPull, pullDir, nodeCount);
         undo.Clear();
         stroke = null;
-        strokeSmooths = strokeBridges = strokeWinds = false;
+        strokeSmooths = strokeBridges = strokeWinds = strokeFlows = false;
         bridgeAxis = bridgeMirrorAxis = null;
         Grabbing = false;
         grabTerms.Clear();
@@ -2254,7 +2261,7 @@ internal sealed partial class MeshVolumeSolve : IMeshEdit
 
         undo.Clear();
         stroke = null;
-        strokeSmooths = strokeBridges = strokeWinds = false;
+        strokeSmooths = strokeBridges = strokeWinds = strokeFlows = false;
         // A move or grab open on this solve is over too, as for Reset: its snapshots belong to the edit being replaced.
         Moving = Grabbing = false;
         moveWeights.Clear();
@@ -2275,7 +2282,7 @@ internal sealed partial class MeshVolumeSolve : IMeshEdit
         }
 
         WindVersion++;
-        Dirty = nodeDelta.Any(x => x.X != 0f || x.Y != 0f || x.Z != 0f) || WindEdited;
+        Dirty = AnyEdit();
         Settle(null);
     }
 

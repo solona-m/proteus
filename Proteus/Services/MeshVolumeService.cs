@@ -7,6 +7,8 @@ using System.Text.Json.Serialization;
 using CheapLoc;
 using Vec3 = Proteus.Services.SecondSkinWriter.Vec3;
 
+using Proteus.Services.HairFlow;
+
 namespace Proteus.Services;
 
 /// <summary>What the brush changed in a mod, so it can be put back.</summary>
@@ -59,14 +61,16 @@ internal static partial class MeshVolumeService
     /// looks exactly like the brush having missed a patch — hence a count rather than silence.</param>
     /// <param name="WindMeshesRefused">Meshes wind could not be written to because the wind channel could not
     /// be added — every declaration slot used, or a vertex record already at the format's size limit.</param>
+    /// <param name="FlowMeshesRefused">Meshes whose combed directions were left out: the file has no room for them.</param>
     public sealed record Outcome(bool Ok, string Message, int FilesWritten, int UnmappedSpares = 0,
-                                 int WindMeshesRefused = 0);
+                                 int WindMeshesRefused = 0, int FlowMeshesRefused = 0);
 
     /// <summary>The bytes of one edited model, plus what the caller needs to warn about.</summary>
     /// <param name="UnmappedSpares">As <see cref="Outcome"/>'s: distinct spares, not the slots naming them.</param>
     /// <param name="WindChannel">What adding the wind channel did, when wind was painted; null otherwise.</param>
+    /// <param name="Flow">What writing the hair directions did, when any were combed; null otherwise.</param>
     internal sealed record Written(byte[] Model, int UnmappedSpares, bool HasOtherLods,
-                                   VertexColorWriter.Report? WindChannel = null);
+                                   VertexColorWriter.Report? WindChannel = null, HairFlowWriter.Report? Flow = null);
 
     private const int BBoxSize = 32;   // min Vec4 then max Vec4
 
@@ -136,7 +140,8 @@ internal static partial class MeshVolumeService
                 ProteusLoc.Localize("MeshVolume.Apply.Failed.Fmt", "Writing failed: {0}"), ex.Message), modelWritten ? 1 : 0);
         }
 
-        return new Outcome(true, "", 1, written.UnmappedSpares, written.WindChannel?.MeshesRefused ?? 0);
+        return new Outcome(true, "", 1, written.UnmappedSpares, written.WindChannel?.MeshesRefused ?? 0,
+                           written.Flow?.MeshesRefused ?? 0);
     }
 
     /// <summary>
@@ -223,8 +228,16 @@ internal static partial class MeshVolumeService
             wind = report;
         }
 
+        // After the wind, whose channel may have taken the room some of these needed.
+        HairFlowWriter.Report? flow = null;
+        if (solve.Flow is { } combed)
+        {
+            o = HairFlowWriter.Write(o, combed, out var report);
+            flow = report;
+        }
+
         // One byte: the next is Flags1, and reading both as a u16 called every model with a flag set multi-level.
-        return new Written(o, unmapped, mdl[src.Mh + 22] > 1, wind);
+        return new Written(o, unmapped, mdl[src.Mh + 22] > 1, wind, flow);
     }
 
     /// <summary>
