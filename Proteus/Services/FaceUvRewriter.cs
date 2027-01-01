@@ -13,6 +13,10 @@ internal static partial class FaceUvRewriter
     internal readonly record struct FaceUvStats(int MeshesTouched, int VerticesWritten, int LodsTouched,
                                                 int Conflicted, int Straddling, int MorphSided, int Unsided);
 
+    /// <summary>One mesh <see cref="RewriteFaceUv0"/> converted: uv0 as it was authored, the whole sheets each vertex lay off
+    /// the tile, and the side of the body it was read on. What <see cref="ModelSkinSeamWriter"/> needs to finish it.</summary>
+    internal sealed record ConvertedMesh(int Lod, int Mesh, (float U, float V)[] Source, (float U, float V)[] Shift, sbyte[] Sides);
+
     /// <summary>
     /// Rewrite a face model's uv0 into the doubled (<see cref="UVRemapService.FaceSplitSpace"/>) layout, in
     /// place, so the character's own face samples an un-mirrored sheet: the +X side into the right half,
@@ -37,9 +41,11 @@ internal static partial class FaceUvRewriter
     /// (<see cref="IslandShifts"/>); an island that itself crosses a tile line is read as authored. Off for faces,
     /// where it has never been seen and a refusal is the safer answer.
     /// </param>
+    /// <param name="converted">Takes every mesh converted, when given.</param>
     internal static byte[]? RewriteFaceUv0(byte[] mdl, Func<string, bool> keepMaterial,
                                            UVRemapService.UvConversion convert,
-                                           out FaceUvStats stats, Action<string>? log = null, bool tiled = false)
+                                           out FaceUvStats stats, Action<string>? log = null, bool tiled = false,
+                                           List<ConvertedMesh>? converted = null)
     {
         stats = default;
         if (mdl is not { Length: > 0 }) return null;
@@ -187,6 +193,7 @@ internal static partial class FaceUvRewriter
                         log?.Invoke($"face uv: mesh {m}: {counts.Crossing} island(s) cross a tile line — their vertices past "
                                   + "it read at the sheet's edge");
                 }
+                var shifts = converted != null ? new (float U, float V)[vc] : null;
                 for (int i = 0; i < vc; i++)
                 {
                     // A tiled mesh whose islands sit in more than one tile (Romper's skin: some at v -1..0, the rest
@@ -198,6 +205,7 @@ internal static partial class FaceUvRewriter
                         us += islandShift[i].U;
                         vs += islandShift[i].V;
                     }
+                    if (shifts != null) shifts[i] = (us, vs);
                     if (convert(uv[i].U - us, uv[i].V - vs, sides[i]) is not { } r) continue;   // unmapped: as authored
                     // Clamped because the affine's ends land a rounding step outside the sheet, and a u of
                     // 1.0005 does not clip — it WRAPS to the far edge and drags the triangle across the face.
@@ -210,6 +218,7 @@ internal static partial class FaceUvRewriter
                     }
                     written++;
                 }
+                converted?.Add(new ConvertedMesh(lod, m, uv, shifts!, sides));
                 meshes++;
                 touchedLod = true;
             }

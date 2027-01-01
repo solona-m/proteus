@@ -68,7 +68,11 @@ code keys match `en.json`), the supply-chain rule
   change the garment's shading. `FAIL`. Diff-scoped. One exception, by the
   user's decision: body-skin vertices the refit's nipple smoothing
   (`SmoothCoveredNipples`) moves are reshaded, else the flattened skin still
-  shades as a nipple. Garment and cloth normals never.
+  shades as a nipple. Garment and cloth normals never. A second, for tangents
+  only (`ModelSkinSeamWriter`): the tangent frame of body skin whose uvs were
+  converted to another layout is turned about the vertex's own normal by the
+  angle the uvs turned, and its handedness flipped where the source layout was
+  mirrored. Normals never.
 - **A mesh change must be checked for validity, not just smoothness** — a
   folded or degenerate triangle shows in game as a hole. A diff that adds or
   changes a mesh pass without a test asserting no folded/degenerate triangles
@@ -148,7 +152,7 @@ Tag items "(if applicable)" when they only apply to certain diffs.
 - [ ] Option groups appended, never inserted or reordered (if applicable)
 - [ ] Exports/dumps go to the Desktop, not a mod folder (if applicable)
 - [ ] IPC event handlers hop to the framework thread before touching game state (if applicable)
-- [ ] Refit changes positions only, not normals/tangents (if applicable)
+- [ ] Refit changes positions only, not normals/tangents, but for the two exceptions above (if applicable)
 - [ ] Mesh passes have a validity test (no folded/degenerate triangles) (if applicable)
 - [ ] New strings localized in all 8 locale files, translated; LocalizationTests not weakened (if applicable)
 - [ ] No local paths in tests; real data via LocalData + [LocalDataFact] (if applicable)

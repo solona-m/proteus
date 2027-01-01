@@ -95,12 +95,13 @@ public class ScionAdventurerRefitTests(ITestOutputHelper output)
             // Where skin was kept and moved, it moved onto the bibo sheet: the game body's layout is one side of it.
             if (before.Count > 0)
             {
-                // Vertex for vertex, in order: the rewrite edits coordinates where they sit and the rename moves nothing,
-                // so every skin vertex keeps its index. (Matching by position is wrong here — the midline seam has two
-                // vertices at one position, one per side of the sheet.)
+                // Vertex for vertex, in order: every mesh's own vertices come first and keep their index, and the corners
+                // added where a triangle crosses a seam come after them. (Matching by position is wrong here — the midline
+                // seam has two vertices at one position, one per side of the sheet.)
                 Assert.True(SecondSkinWriter.TryReadLod0Geometry(plan.Model, out var pos, out var uvOld, out _));
-                Assert.True(SecondSkinWriter.TryReadLod0Geometry(fixedModel, out var pos2, out var uvNew, out _));
-                Assert.Equal(pos, pos2);
+                SkinSeamMeasure.AssertSameSurface(plan.Model, fixedModel, SecondSkinWriter.IsBodySkinMaterial, SecondSkinWriter.IsBodySkinMaterial);
+                var uvNew = SkinSeamMeasure.OwnUvs(plan.Model, fixedModel, SecondSkinWriter.IsBodySkinMaterial, SecondSkinWriter.IsBodySkinMaterial);
+                Assert.Equal(uvOld.Length, uvNew.Length);
                 Assert.True(SecondSkinWriter.TryReadLod0Geometry(plan.Model, out var keptPos, out _, out _,
                                                                  m => before.Contains(m)));
 
