@@ -171,9 +171,9 @@ public sealed class AuthorsMensFallbackTests : IDisposable
         string root = Mod([Top, Glove, MensTop, MensGlove]);
         var pieces = PiecesOf(root);
         Assert.DoesNotContain(Offered(pieces), c => c.ForMen);
-        Assert.Contains(Offered(pieces, root), c => c.Key == "tbse" + AcrossSuffix);
+        Assert.Contains(Offered(pieces, root), c => c.Key == "tbse" + SizeSetKey.ForMenSuffix);
         Assert.Contains(Offered(pieces, root), c => c.Key == "tbse");   // the plain body, to try the author's model
-        Assert.Contains("tbse" + AcrossSuffix, SizeSetBatch.RunKeys(pieces, ["tbse", "tbse@women"], men: false, root));
+        Assert.Contains("tbse" + SizeSetKey.ForMenSuffix, SizeSetBatch.RunKeys(pieces, ["tbse", "tbse@women"], men: false, root));
 
         // Both men's models a model: not offered.
         foreach (string rel in new[] { "s/2.mdl", "m/2.mdl", "s/3.mdl", "m/3.mdl" }) Write(root, rel, Model);

@@ -128,27 +128,30 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
         else if (listed == null || pieces == null) ImGui.TextDisabled(Strings.AutoRefit.FindingBodies);
         else if (pieces.Count == 0)
         {
-            ImGui.TextDisabled(s.NoPieces);
-            // A mod of shoes alone says why it has none.
-            DrawEndsLeftOut();
+            // A mod of shoes alone has models: it says what leaves them out instead, and loudly, as nothing else here can run.
+            if (endsLeftOut.Count > 0) DrawEndsLeftOut(ProteusStyle.Warn);
+            else ImGui.TextDisabled(s.NoPieces);
         }
         // No body installed at all, or none of those installed fits this mod's races and slots: said apart.
         else if (listed.Count == 0) ImGui.TextDisabled(s.NoBodies);
         else if (offered.Count == 0) ImGui.TextDisabled(s.NoBodyFits);
+        if (basis?.SharedUnreadable == true) ImGui.TextWrapped(s.ForWomenNoGameData);
 
         bool busy = running != null;
         using (ImRaii.Disabled(busy))
         {
             DrawMadeOn(modDir);
-            bool shownAny = false, men = false, forMen = false;
-            foreach (var (key, body, label, male, crosses, tip, from) in Offered())
+            bool shownAny = false, men = false, forMen = false, forWomen = false;
+            foreach (var choice in Offered())
             {
+                var (key, body, label, male, crosses, tip, from) = choice;
                 // Men's bodies below a rule, when a unisex mod offers both; the men's versions of its women's pieces
-                // below another.
-                if ((male && !men) || (crosses && !forMen))
+                // below another, and the women's sizes of its men's shoes below the last.
+                if ((male && !men) || (crosses && !forMen) || (choice.ForWomen && !forWomen))
                 {
                     men |= male;
                     forMen |= crosses;
+                    forWomen |= choice.ForWomen;
                     if (shownAny) ImGui.Separator();
                 }
                 shownAny = true;
@@ -165,6 +168,9 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
                     ImGui.SetTooltip(string.Format(s.FromOptionsTipFmt, label, string.Join("\n", from)));
                 else if (tip && ImGui.IsItemHovered())
                     ImGui.SetTooltip(string.Format(s.ForMenTipFmt, BodyLabel(body), s.MensGroup));
+                else if (choice.ForWomen && ImGui.IsItemHovered())
+                    ImGui.SetTooltip(string.Format(s.ForWomenTipFmt, BodyLabel(body),
+                                                   string.Join(", ", (basis?.Shared ?? []).Select(p => p.Label))));
             }
 
             ImGui.Spacing();
@@ -185,7 +191,7 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
                 piecesFor = null;
             }
             if (ImGui.IsItemHovered()) ImGui.SetTooltip(s.EndsTip);
-            if (pieces is { Count: > 0 } && !config.SizeSetEnds) DrawEndsLeftOut();
+            if (pieces is { Count: > 0 } && !config.SizeSetEnds) DrawEndsLeftOut(null);
 
             bool piercings = config.SizeSetPiercings;
             if (ImGui.Checkbox(s.Piercings, ref piercings))
@@ -216,7 +222,7 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
 
         ImGui.Spacing();
         // Only what is offered: a tick on TBSE kept from a men's mod does nothing in a women's one, whose men's
-        // versions are ticked apart ("tbse@women").
+        // versions are ticked apart ("tbse@women"), as are the women's sizes of a men's shoe ("rue@men").
         var keys = KeysToRun(Offered(), config.SizeSetBodies);
         if (busy)
         {
@@ -248,7 +254,8 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
         }
     }
 
-    /// <summary>"Made on": find it automatically, or the body mod the author says the chest and legs were made on.</summary>
+    /// <summary>"Made on": find it automatically, or the body mod the author says it was made on; and below it that body's
+    /// size, where it has any by name that this mod's pieces can use.</summary>
     private void DrawMadeOn(string modDir)
     {
         var s = Strings.SizeSet;
@@ -259,22 +266,50 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
         {
             if (combo)
             {
-                if (ImGui.Selectable(s.MadeOnAuto + "###sizeSetMadeOnAuto", madeOn.Dir == null)) madeOn.Choose(null);
+                if (ImGui.Selectable(s.MadeOnAuto + "###sizeSetMadeOnAuto", madeOn.Dir == null)) ChooseMadeOn(null);
                 foreach (var (choice, name) in choices)
-                    if (ImGui.Selectable(name + "###sizeSetMadeOn_" + choice, madeOn.Dir == choice)) madeOn.Choose(choice);
+                    if (ImGui.Selectable(name + "###sizeSetMadeOn_" + choice, madeOn.Dir == choice)) ChooseMadeOn(choice);
             }
         }
         if (ImGui.IsItemHovered()) ImGui.SetTooltip(s.MadeOnTip);
+        if (madeOn.Sizes.Count == 0) return;
+        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X * 0.6f);
+        using (var combo = ImRaii.Combo(s.MadeOnSize, madeOn.Size ?? s.MadeOnSizeNames))
+        {
+            if (combo)
+            {
+                if (ImGui.Selectable(s.MadeOnSizeNames + "###sizeSetMadeOnSizeNames", madeOn.Size == null)) madeOn.ChooseSize(null);
+                foreach (string size in madeOn.Sizes)
+                    if (ImGui.Selectable(size + "###sizeSetMadeOnSize_" + size, madeOn.Size == size)) madeOn.ChooseSize(size);
+            }
+        }
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip(s.MadeOnSizeTip);
+    }
+
+    private void ChooseMadeOn(string? dir)
+    {
+        madeOn.Choose(dir);
+        OfferSizes();
+    }
+
+    /// <summary>The chosen body's sizes for the open mod, worked out when either changes. While the mod's pieces are being
+    /// read nothing is known of them, and a size chosen stays.</summary>
+    private void OfferSizes()
+    {
+        if (basis == null) return;
+        var body = scannedBodies.FirstOrDefault(b => string.Equals(b.Dir, madeOn.Dir, StringComparison.OrdinalIgnoreCase));
+        madeOn.OfferSizes(body == null ? [] : SizeSetRefit.MadeOnSizes(body, basis));
     }
 
     /// <summary>A body as the table names it ("TBSE"), not as its row does ("TBSE (for men)").</summary>
     private static string BodyLabel(string body) => SupportedBodies.Choices.First(c => c.Key == body).Label;
 
     /// <summary>The shoes and gloves "Include shoes and gloves" leaves out, named, and how to include them; nothing for none.</summary>
-    private void DrawEndsLeftOut()
+    /// <param name="color">Null for the disabled text's.</param>
+    private void DrawEndsLeftOut(System.Numerics.Vector4? color)
     {
         if (endsLeftOut.Count == 0) return;
-        using (ImRaii.PushColor(ImGuiCol.Text, ImGui.GetColorU32(ImGuiCol.TextDisabled)))
+        using (ImRaii.PushColor(ImGuiCol.Text, color is { } c ? ImGui.GetColorU32(c) : ImGui.GetColorU32(ImGuiCol.TextDisabled)))
             ImGui.TextWrapped(string.Format(Strings.SizeSet.EndsLeftOutFmt, string.Join(", ", endsLeftOut.Select(p => p.Label))));
     }
 
@@ -299,6 +334,7 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
         offered = basis != null && listed != null
             ? SizeSetRefit.Offered(basis, listed, excludeDir: piecesFor, installed: scannedBodies)
             : [];
+        OfferSizes();
     }
 
     /// <summary>Read the open mod's pieces on a worker, once per mod: its manifest, which can be large.</summary>
@@ -328,7 +364,7 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
         readingPieces = Task.Run(() =>
         {
             var (kept, leftOut, _) = SizeSetRefit.ReadPieces(modRoot, readGameFile, ends);
-            return (kept, leftOut, SizeSetRefit.Basis(kept, modRoot));
+            return (kept, leftOut, SizeSetRefit.Basis(kept, modRoot, readGameFile));
         });
     }
 
@@ -365,7 +401,7 @@ internal sealed class SizeSetPanel(PenumbraBridge penumbra, UVRemapService uvRem
                                              remake, config.SizeSetEnds, config.SizeSetPiercings,
                                              config.SizeSetKeepHiddenSkin, madeOn.Dir,
                                              SizeSetLaunch.RetiredBrushFolder(Plugin.PluginInterface.ConfigDirectory.FullName, modRoot),
-                                             readGameFile, log, pubes: config.SizeSetPubes);
+                                             readGameFile, log, pubes: config.SizeSetPubes, madeOnSize: madeOn.Size);
         cancel = new CancellationTokenSource();
         var ct = cancel.Token;
         runningFor = modDir;

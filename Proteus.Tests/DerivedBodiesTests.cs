@@ -136,10 +136,10 @@ public sealed class DerivedBodiesTests : IDisposable
         var listed = SupportedBodies.InstalledList(installed);
         var offered = SizeSetRefit.Offered(Basis(("0201", "_top")) with { Across = true }, listed, installed: installed);
         Assert.DoesNotContain(offered, c => c.ForMen);
-        Assert.DoesNotContain(offered, c => c.Key.EndsWith(SizeSetRefit.AcrossSuffix, StringComparison.Ordinal));
+        Assert.DoesNotContain(offered, c => c.Key.EndsWith(SizeSetKey.ForMenSuffix, StringComparison.Ordinal));
         var withTbse = SizeSetRefit.Offered(Basis(("0201", "_top")) with { Across = true },
                                             [.. listed, new SupportedBodies.Listed("tbse", "TBSE", true)], installed: installed);
-        Assert.Equal(["tbse" + SizeSetRefit.AcrossSuffix], withTbse.Where(c => c.ForMen).Select(c => c.Key));
+        Assert.Equal(["tbse" + SizeSetKey.ForMenSuffix], withTbse.Where(c => c.ForMen).Select(c => c.Key));
     }
 
     // ── known keys untouched ──
@@ -681,7 +681,7 @@ public sealed class DerivedBodiesTests : IDisposable
         var installed = new List<BodyModIndex.Entry> { Sized(), men };
         var keys = SizeSetBatch.RunKeys([WomensTop()], ["mod:women:lavabod+"], men: true, installed: installed);
         Assert.Contains("mod:women:lavabod+", keys);
-        Assert.Contains("tbse" + SizeSetRefit.AcrossSuffix, keys);
+        Assert.Contains("tbse" + SizeSetKey.ForMenSuffix, keys);
         Assert.DoesNotContain(keys, k => k.StartsWith("mod:men:", StringComparison.Ordinal));
     }
 
@@ -707,8 +707,8 @@ public sealed class DerivedBodiesTests : IDisposable
         int before = DerivedBodies.Derivations;
         var asked = SizeSetBatch.ParseKeys("all", out _)!;
         var keys = SizeSetBatch.RunKeys([WomensTop()], asked, men: true, installed: installed);
-        SizeSetBatch.BodyModsOf(keys.Select(k => k.Replace(SizeSetRefit.AcrossSuffix, "", StringComparison.Ordinal)), installed);
-        foreach (string k in keys) SupportedBodies.Installed(k.Replace(SizeSetRefit.AcrossSuffix, "", StringComparison.Ordinal), installed);
+        SizeSetBatch.BodyModsOf(keys.Select(k => k.Replace(SizeSetKey.ForMenSuffix, "", StringComparison.Ordinal)), installed);
+        foreach (string k in keys) SupportedBodies.Installed(k.Replace(SizeSetKey.ForMenSuffix, "", StringComparison.Ordinal), installed);
         SizeSetRefit.Offered(SizeSetRefit.Basis([WomensTop()]), SizeSetBatch.AskedListed(["rue", "bibo"], installed), installed: installed);
         Assert.Equal(before, DerivedBodies.Derivations);
     }

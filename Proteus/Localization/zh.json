@@ -5872,7 +5872,7 @@
     "description": ""
   },
   "SizeSet.EndsLeftOut.Fmt": {
-    "message": "已略过的鞋子和手套（{0}）：勾选“包括鞋子和手套”即可为它们制作尺码和男性版本。",
+    "message": "已略过的鞋子和手套（{0}）。勾选“包括鞋子和手套”即可为它们制作尺码。",
     "description": ""
   },
   "SizeSet.AuthorsMens.Fmt": {
@@ -5959,6 +5959,14 @@
     "message": "没有添加任何尺码。原因见下方“未制作”。",
     "description": ""
   },
+  "SizeSet.OriginalIsIt.Fmt": {
+    "message": "{0}：它就是按 {1} 的形状制作的，所以没有需要制作的尺码。{1} 请直接使用作者原版的鞋子或手套（如果模组有该选项，则选“{2}”）。",
+    "description": ""
+  },
+  "SizeSet.OriginalIsIt.Stale.Fmt": {
+    "message": "{0}：它是按 {1} 的形状制作的，但模组里还留有之前用另一个“制作所用体型”选择制作的 {1}，该尺码保持原样。{1} 请直接使用作者原版的鞋子或手套（如果模组有该选项，则选“{2}”）。",
+    "description": ""
+  },
   "SizeSet.NothingAdded.SeeLog": {
     "message": "没有添加任何尺码。每个尺码的原因见 Dalamud 日志（/xllog）。",
     "description": ""
@@ -5976,7 +5984,7 @@
     "description": ""
   },
   "SizeSet.MadeOn.Tip": {
-    "message": "此模组的上衣和腿部所基于的体型模组。只用于 Proteus 自己无法判断的尺码，例如基于旧版体型（比如 Dawntrail 之前的 Bibo+）制作的模组。除非 Proteus 提示无法判断，否则请保持“自动判断”。",
+    "message": "此模组所基于的体型模组。只用于 Proteus 自己无法判断的尺码，例如基于旧版体型（比如 Dawntrail 之前的 Bibo+）制作的模组，或没有皮肤的靴子。除非 Proteus 提示无法判断，否则请保持“自动判断”。",
     "description": ""
   },
   "SizeSet.UnreadableMadeOn.Fmt": {
@@ -6000,7 +6008,7 @@
     "description": ""
   },
   "SizeSet.MadeOnNoSizeName.Fmt": {
-    "message": "{0}：它没有足够的皮肤来分辨尺码，且其选项名称都不对应 {1} 的任何尺码，因此未制作任何尺码。",
+    "message": "{0}：它没有足够的皮肤来分辨尺码，且其选项名称都不对应 {1} 的任何尺码，因此未制作任何尺码。请在“制作所用体型”中同时选择它所基于的尺码，然后重新添加尺码。",
     "description": ""
   },
   "SizeSet.MadeOnNoSizeTable.Fmt": {
@@ -6012,7 +6020,7 @@
     "description": ""
   },
   "SizeSet.MadeOnGiven.Fmt": {
-    "message": "{0}：皮肤太少，无法分辨其尺码，且其选项名称都没有给出尺码，因此按 --made-on-size 的指定，视为基于 {1} 的 {2} 尺码制作。",
+    "message": "{0}：皮肤太少，无法分辨其尺码，且其选项名称都没有给出尺码，因此视为基于所选的 {1} 的 {2} 尺码制作。",
     "description": ""
   },
   "SizeSet.LeftOut": {
@@ -6082,6 +6090,30 @@
   "SizeSet.ForMen.Tip.Fmt": {
     "message": "此模组的女性上身和腿部部件会在 {0} 上获得男性版本：通过身体映射（首次需要时下载）为中原之民男性调整，每件都取自作者的某个尺码——其身体弯成男性形状后最接近他的身体。它们保存在单独的组“{1}”中，因此女性尺码保持不变。勾选“包括鞋子和手套”时，它的女性鞋子和手套也会得到通过腿或手臂调整的男性版本；作者已为男性制作的部件保留作者的版本。",
     "description": "Tooltip. {0} is a men's body (\"TBSE\"), {1} the group the men's versions go into."
+  },
+  "SizeSet.ForWomen.Fmt": {
+    "message": "{0}（女性用）"
+  },
+  "SizeSet.ForWomen.Tip.Fmt": {
+    "message": "{1}没有女性模型，因此女性穿的是男性模型。勾选后会按 {0} 的各个尺码为它添加女性模型。男性仍使用作者的模型。如果它没有可用来判断体型的皮肤，请先在“制作所用体型”中选择它所基于的体型和尺码。"
+  },
+  "SizeSet.ForWomen.NoGameData": {
+    "message": "无法读取游戏数据，因此 Proteus 无法判断女性是否会穿戴此模组的男性鞋子或手套。不提供它们的女性尺码。"
+  },
+  "SizeSet.GroupTaken.Fmt": {
+    "message": "{0}：此模组已有作者的“{1}”组，因此未制作它的女性尺码。请在 Penumbra 中重命名该组，然后再次添加尺码。"
+  },
+  "SizeSet.NoSkinChoose.Fmt": {
+    "message": "{0}：它没有可用来判断所基于体型的皮肤，因此没有制作它的尺码。请在“制作所用体型”中选择该体型及其尺码，然后重新添加尺码。"
+  },
+  "SizeSet.MadeOnSize": {
+    "message": "该体型的尺码"
+  },
+  "SizeSet.MadeOnSize.Names": {
+    "message": "根据选项名称判断"
+  },
+  "SizeSet.MadeOnSize.Tip": {
+    "message": "此模组所基于的该体型的尺码。用于所有皮肤太少、无法判断体型，且选项名称中没有尺码的部件，例如皮靴。其他部件仍按原来的方式判断。"
   },
   "SizeSet.MensGroup": {
     "message": "男性身体",

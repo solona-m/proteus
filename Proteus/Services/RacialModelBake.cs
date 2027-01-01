@@ -64,6 +64,9 @@ internal static partial class RacialModelBake
         /// <summary>The garment is bent down into <see cref="To"/>'s shape, for good or only to be refitted there.</summary>
         public bool BendsDown => Down || Lowered;
 
+        /// <summary>Up alone: baked into a race that falls through to the drawn one, and saved beside it.</summary>
+        public bool BakesUp => Any && !Down && !Lowered;
+
         /// <summary>The direction, short, for keys: the same race reached another way is another model.</summary>
         public string Tag => Down ? "v" : Lowered ? "_" : "^";
 

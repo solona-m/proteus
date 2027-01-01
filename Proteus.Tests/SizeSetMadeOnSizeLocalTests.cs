@@ -91,7 +91,7 @@ public class SizeSetMadeOnSizeLocalTests(ITestOutputHelper output, BeltsRun belt
         Assert.Equal("S", (string?)belts.Report["madeOnSize"]);
         Assert.Contains(Rows(WomensLegs), s => (string?)s["option"] == "Rue WC" && (string?)s["status"] == "made");
         var warnings = belts.Report["warnings"]!.AsArray().Select(w => (string?)w).ToList();
-        Assert.Contains(warnings, w => w != null && w.Contains("--made-on-size", StringComparison.Ordinal));
+        Assert.Contains(string.Format(Proteus.Localization.Strings.SizeSet.MadeOnGivenFmt, "Legs — e6116", "Bibo+", "S"), warnings);
         Assert.Contains("by --made-on-size S", belts.Log);
     }
 

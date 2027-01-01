@@ -5872,7 +5872,7 @@
     "description": ""
   },
   "SizeSet.EndsLeftOut.Fmt": {
-    "message": "除外された靴と手袋（{0}）：サイズと男性版を作るには「靴と手袋も含める」をチェックしてください。",
+    "message": "除外された靴と手袋（{0}）。サイズを作るには「靴と手袋も含める」をチェックしてください。",
     "description": ""
   },
   "SizeSet.AuthorsMens.Fmt": {
@@ -5959,6 +5959,14 @@
     "message": "サイズは追加されませんでした。理由は下の「作成しなかったもの」にあります。",
     "description": ""
   },
+  "SizeSet.OriginalIsIt.Fmt": {
+    "message": "{0}：{1}の形に合わせて作られているため、作るものはありませんでした。{1}には、作者が作ったままの靴や手袋を使ってください（MODにその選択肢があれば「{2}」）。",
+    "description": ""
+  },
+  "SizeSet.OriginalIsIt.Stale.Fmt": {
+    "message": "{0}：{1}の形に合わせて作られていますが、以前「元のボディ」を別の設定にして作った{1}がMODに残っており、そのままにしました。{1}には、作者が作ったままの靴や手袋を使ってください（MODにその選択肢があれば「{2}」）。",
+    "description": ""
+  },
   "SizeSet.NothingAdded.SeeLog": {
     "message": "サイズは追加されませんでした。各サイズの理由はDalamudのログ（/xllog）にあります。",
     "description": ""
@@ -5976,7 +5984,7 @@
     "description": ""
   },
   "SizeSet.MadeOn.Tip": {
-    "message": "このModの胴と脚が作られたボディMod。Proteusが自分で判別できないサイズにだけ使います。たとえば、古いリリースのボディ（Dawntrail以前のBibo+など）で作られたModです。Proteusが判別できなかったと表示しない限り、「自動で判別」のままにしてください。",
+    "message": "このModが作られたボディMod。Proteusが自分で判別できないサイズにだけ使います。たとえば、古いリリースのボディ（Dawntrail以前のBibo+など）で作られたModや、肌のないブーツです。Proteusが判別できなかったと表示しない限り、「自動で判別」のままにしてください。",
     "description": ""
   },
   "SizeSet.UnreadableMadeOn.Fmt": {
@@ -6000,7 +6008,7 @@
     "description": ""
   },
   "SizeSet.MadeOnNoSizeName.Fmt": {
-    "message": "{0}：サイズを見分けるだけの肌がなく、オプション名のどれも{1}のサイズを示していないため、サイズは作られませんでした。",
+    "message": "{0}：サイズを見分けるだけの肌がなく、オプション名のどれも{1}のサイズを示していないため、サイズは作られませんでした。「元のボディ」で作られたサイズも選び、もう一度サイズを追加してください。",
     "description": ""
   },
   "SizeSet.MadeOnNoSizeTable.Fmt": {
@@ -6012,7 +6020,7 @@
     "description": ""
   },
   "SizeSet.MadeOnGiven.Fmt": {
-    "message": "{0}：サイズを見分けるだけの肌がなく、オプション名もサイズを示していないため、--made-on-size の指定どおり {1} の {2} サイズで作られたものとして扱われました。",
+    "message": "{0}：サイズを見分けるだけの肌がなく、オプション名もサイズを示していないため、選択された {1} の {2} サイズで作られたものとして扱われました。",
     "description": ""
   },
   "SizeSet.LeftOut": {
@@ -6082,6 +6090,30 @@
   "SizeSet.ForMen.Tip.Fmt": {
     "message": "このMODの女性用の胴・脚パーツに{0}の男性版を作ります。ボディマップ（初めて必要になったときにダウンロードされます）を通してミッドランダー男性向けに調整し、それぞれ男性の形に曲げた体が彼の体に最も近い作者のサイズから作ります。専用のグループ「{1}」に保存されるので、女性用サイズはそのままです。「靴と手袋も含める」がオンなら、女性用の靴と手袋にも脚や腕を通して調整した男性版が作られます。作者がすでに男性用に作ったパーツはそれが使われます。",
     "description": "Tooltip. {0} is a men's body (\"TBSE\"), {1} the group the men's versions go into."
+  },
+  "SizeSet.ForWomen.Fmt": {
+    "message": "{0}（女性向け）"
+  },
+  "SizeSet.ForWomen.Tip.Fmt": {
+    "message": "{1}には女性用モデルがないため、女性も男性用モデルを着用しています。チェックすると、{0}の各サイズの女性用モデルを追加します。男性は作者のモデルのままです。ボディを見分けるための肌がない場合は、先に「元のボディ」で、作られたボディとサイズを選んでください。"
+  },
+  "SizeSet.ForWomen.NoGameData": {
+    "message": "ゲームのデータを読み込めなかったため、このModの男性用の靴や手袋を女性も着用するかどうか判別できません。女性用サイズは表示されません。"
+  },
+  "SizeSet.GroupTaken.Fmt": {
+    "message": "{0}：このModにはすでに作者の「{1}」というグループがあるため、女性用サイズは作られませんでした。Penumbraでそのグループの名前を変えてから、もう一度サイズを追加してください。"
+  },
+  "SizeSet.NoSkinChoose.Fmt": {
+    "message": "{0}：どのボディ用に作られたか見分けるための肌がないため、サイズを作りませんでした。「元のボディ」でそのボディとサイズを選び、もう一度サイズを追加してください。"
+  },
+  "SizeSet.MadeOnSize": {
+    "message": "そのサイズ"
+  },
+  "SizeSet.MadeOnSize.Names": {
+    "message": "オプション名から判別"
+  },
+  "SizeSet.MadeOnSize.Tip": {
+    "message": "このModが作られた、そのボディのサイズ。革のブーツのように、ボディを見分けるだけの肌がなく、オプション名にもサイズがないパーツすべてに使われます。ほかのパーツはこれまでどおり判別されます。"
   },
   "SizeSet.MensGroup": {
     "message": "男性の体",
