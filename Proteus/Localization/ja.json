@@ -6560,11 +6560,27 @@
     "description": ""
   },
   "HairPort.Studio.PortedWithEars": {
-    "message": "耳ありで移植済み — これを移植するとそれが置き換わります",
+    "message": "耳ありで移植済み — こちらも移植すると切り替えられます",
     "description": ""
   },
   "HairPort.Studio.PortedWithoutEars": {
-    "message": "耳なしで移植済み — これを移植するとそれが置き換わります",
+    "message": "耳なしで移植済み — こちらも移植すると切り替えられます",
+    "description": ""
+  },
+  "HairPort.Studio.EarsSwitch.Fmt": {
+    "message": "耳のオン・オフは、PenumbraのこのModのオプション「{0}」で切り替えます。",
+    "description": ""
+  },
+  "HairPort.Studio.EarsSwitchOff": {
+    "message": "まだ「Off」になっているかもしれません。",
+    "description": ""
+  },
+  "HairPort.Studio.EarsSwitchFailed.Fmt": {
+    "message": "耳の切り替えを変更できませんでした: {0}",
+    "description": ""
+  },
+  "HairPort.EarsSwitch.LeftAlone.Fmt": {
+    "message": "オプショングループ「{0}」が変更されているか、同じ名前のグループがほかにあるため、そのままにしました",
     "description": ""
   },
   "HairPort.Studio.NoEars": {

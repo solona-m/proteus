@@ -6560,11 +6560,27 @@
     "description": ""
   },
   "HairPort.Studio.PortedWithEars": {
-    "message": "已移植为带耳朵 — 移植这个会替换它",
+    "message": "已移植为带耳朵 — 把这个也移植，就能开关耳朵",
     "description": ""
   },
   "HairPort.Studio.PortedWithoutEars": {
-    "message": "已移植为不带耳朵 — 移植这个会替换它",
+    "message": "已移植为不带耳朵 — 把这个也移植，就能开关耳朵",
+    "description": ""
+  },
+  "HairPort.Studio.EarsSwitch.Fmt": {
+    "message": "要开关耳朵，请在 Penumbra 中使用此 Mod 的选项“{0}”。",
+    "description": ""
+  },
+  "HairPort.Studio.EarsSwitchOff": {
+    "message": "它可能仍处于“Off”。",
+    "description": ""
+  },
+  "HairPort.Studio.EarsSwitchFailed.Fmt": {
+    "message": "无法更改耳朵的开关：{0}",
+    "description": ""
+  },
+  "HairPort.EarsSwitch.LeftAlone.Fmt": {
+    "message": "选项组“{0}”已被改动，或另有同名的选项组，因此未作更改",
     "description": ""
   },
   "HairPort.Studio.NoEars": {

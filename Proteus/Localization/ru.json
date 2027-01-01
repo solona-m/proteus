@@ -6560,11 +6560,27 @@
     "description": ""
   },
   "HairPort.Studio.PortedWithEars": {
-    "message": "перенесено с ушами — перенос этой заменит его",
+    "message": "перенесено с ушами — перенесите и эту, чтобы получить переключатель",
     "description": ""
   },
   "HairPort.Studio.PortedWithoutEars": {
-    "message": "перенесено без ушей — перенос этой заменит его",
+    "message": "перенесено без ушей — перенесите и эту, чтобы получить переключатель",
+    "description": ""
+  },
+  "HairPort.Studio.EarsSwitch.Fmt": {
+    "message": "Уши включаются и выключаются параметром «{0}» этого мода в Penumbra.",
+    "description": ""
+  },
+  "HairPort.Studio.EarsSwitchOff": {
+    "message": "Возможно, там всё ещё выбрано «Off».",
+    "description": ""
+  },
+  "HairPort.Studio.EarsSwitchFailed.Fmt": {
+    "message": "Не удалось изменить переключатель ушей: {0}",
+    "description": ""
+  },
+  "HairPort.EarsSwitch.LeftAlone.Fmt": {
+    "message": "группа параметров «{0}» была изменена, или есть другая с тем же именем, поэтому она оставлена как есть",
     "description": ""
   },
   "HairPort.Studio.NoEars": {

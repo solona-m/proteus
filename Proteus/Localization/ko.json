@@ -6560,11 +6560,27 @@
     "description": ""
   },
   "HairPort.Studio.PortedWithEars": {
-    "message": "귀 포함으로 이식됨 — 이것을 이식하면 그것을 대체합니다",
+    "message": "귀 포함으로 이식됨 — 이것도 이식하면 켜고 끌 수 있습니다",
     "description": ""
   },
   "HairPort.Studio.PortedWithoutEars": {
-    "message": "귀 없이 이식됨 — 이것을 이식하면 그것을 대체합니다",
+    "message": "귀 없이 이식됨 — 이것도 이식하면 켜고 끌 수 있습니다",
+    "description": ""
+  },
+  "HairPort.Studio.EarsSwitch.Fmt": {
+    "message": "귀를 켜거나 끄려면 Penumbra에서 이 모드의 옵션 \"{0}\"을(를) 사용하세요.",
+    "description": ""
+  },
+  "HairPort.Studio.EarsSwitchOff": {
+    "message": "아직 \"Off\"로 되어 있을 수 있습니다.",
+    "description": ""
+  },
+  "HairPort.Studio.EarsSwitchFailed.Fmt": {
+    "message": "귀 전환 옵션을 변경하지 못했습니다: {0}",
+    "description": ""
+  },
+  "HairPort.EarsSwitch.LeftAlone.Fmt": {
+    "message": "옵션 그룹 \"{0}\"이(가) 변경되었거나 같은 이름의 그룹이 또 있어 그대로 두었습니다",
     "description": ""
   },
   "HairPort.Studio.NoEars": {

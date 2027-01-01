@@ -6560,11 +6560,27 @@
     "description": ""
   },
   "HairPort.Studio.PortedWithEars": {
-    "message": "adaptado con orejas: adaptar este lo sustituye",
+    "message": "adaptado con orejas: adapta también este para tener un interruptor",
     "description": ""
   },
   "HairPort.Studio.PortedWithoutEars": {
-    "message": "adaptado sin orejas: adaptar este lo sustituye",
+    "message": "adaptado sin orejas: adapta también este para tener un interruptor",
+    "description": ""
+  },
+  "HairPort.Studio.EarsSwitch.Fmt": {
+    "message": "Para mostrar u ocultar las orejas, usa «{0}» en las opciones de este mod en Penumbra.",
+    "description": ""
+  },
+  "HairPort.Studio.EarsSwitchOff": {
+    "message": "Puede que siga en «Off».",
+    "description": ""
+  },
+  "HairPort.Studio.EarsSwitchFailed.Fmt": {
+    "message": "No se pudo cambiar el interruptor de las orejas: {0}",
+    "description": ""
+  },
+  "HairPort.EarsSwitch.LeftAlone.Fmt": {
+    "message": "el grupo de opciones «{0}» se modificó, o hay otro con el mismo nombre, así que no se tocó",
     "description": ""
   },
   "HairPort.Studio.NoEars": {
