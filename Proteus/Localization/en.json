@@ -5959,6 +5959,14 @@
     "message": "No sizes were added. Why is listed under \"Left out\" below.",
     "description": "Shown when done and nothing was added, with reasons listed under \"Left out\"."
   },
+  "SizeSet.OriginalIsIt.Fmt": {
+    "message": "{0}: it was made on {1}'s shape, so there was nothing to make. For {1}, use the boot or glove as the author made it (\"{2}\", if the mod has that option).",
+    "description": "{0} is the piece, {1} a size such as \"Rue WC\", {2} the option \"Original\". Shown when the piece was made on that very size."
+  },
+  "SizeSet.OriginalIsIt.Stale.Fmt": {
+    "message": "{0}: it was made on {1}'s shape, but the mod still has a {1} made earlier from another \"Made on\", and that one was left as it was. Choose \"{2}\" instead.",
+    "description": "As SizeSet.OriginalIsIt.Fmt, when an earlier run made that size too. The first quoted text is SizeSet.MadeOn - quote it as that key reads in your language."
+  },
   "SizeSet.NothingAdded.SeeLog": {
     "message": "No sizes were added. The Dalamud log (/xllog) says why for each size.",
     "description": "Shown when done and nothing was added, with no reasons listed: the log has them."

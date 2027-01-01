@@ -5959,6 +5959,14 @@
     "message": "サイズは追加されませんでした。理由は下の「作成しなかったもの」にあります。",
     "description": ""
   },
+  "SizeSet.OriginalIsIt.Fmt": {
+    "message": "{0}：{1}の形に合わせて作られているため、作るものはありませんでした。{1}には、作者が作ったままの靴や手袋を使ってください（MODにその選択肢があれば「{2}」）。",
+    "description": ""
+  },
+  "SizeSet.OriginalIsIt.Stale.Fmt": {
+    "message": "{0}：{1}の形に合わせて作られていますが、以前「元のボディ」を別の設定にして作った{1}がMODに残っており、そのままにしました。代わりに「{2}」を選んでください。",
+    "description": ""
+  },
   "SizeSet.NothingAdded.SeeLog": {
     "message": "サイズは追加されませんでした。各サイズの理由はDalamudのログ（/xllog）にあります。",
     "description": ""

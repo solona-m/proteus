@@ -200,11 +200,12 @@ public sealed class SizeSetSharedEndsTests : IDisposable
 
     private (int Made, SizeSetRefit.RunLog Log) Run(string root, string[] keys, BodyModIndex.Entry bibo, string? size = "M",
                                                     Func<string, byte[]?>? game = null, Action<string>? progress = null,
-                                                    CancellationToken ct = default, BodyModIndex.Entry? also = null)
+                                                    CancellationToken ct = default, BodyModIndex.Entry? also = null,
+                                                    bool remake = false)
     {
         var log = Substitute.For<IPluginLog>();
         var runLog = new SizeSetRefit.RunLog();
-        int count = SizeSetRefit.Run(new SizeSetRefit.Request(root, keys, Yas: false, Remake: false, also == null ? [bibo] : [bibo, also], game ?? Game(),
+        int count = SizeSetRefit.Run(new SizeSetRefit.Request(root, keys, Yas: false, Remake: remake, also == null ? [bibo] : [bibo, also], game ?? Game(),
                                                               Across: new SizeSetRefit.AcrossInputs(_ => null), MadeOn: "Bibo+",
                                                               MadeOnSize: size),
                                      runLog, new UVRemapService(log, "."), log, progress ?? (_ => { }), ct);
@@ -384,6 +385,41 @@ public sealed class SizeSetSharedEndsTests : IDisposable
         Assert.Equal(boot, File.ReadAllBytes(Path.Combine(root, "boot.mdl")));
         Assert.Equal(defaults, JsonSerializer.Serialize(PenumbraModMeta.TryReadDefaultData(root)));
         Assert.All(BodyRetargetWriter.ReadRecord(root)!.Options, e => Assert.Equal("boot.mdl", e.GarmentRel));
+    }
+
+    [Fact]
+    public void A_shared_shoe_says_which_size_its_original_is()
+    {
+        // Only the size it was made on: the mod has no such size, so never "already has every size".
+        var log = new SizeSetRefit.RunLog();
+        var piece = new SizeSetRefit.Piece(WSho, "_sho", null, [], "Feet", "Body", "0201");
+        log.Add(piece, SizeStatus.Skipped, Codes.MadeOnIt, "the size it was made on", "Body", "Bibo M");
+        Assert.Equal(SizeSetRefit.Summary.HadEverySize, SizeSetRefit.Summarize(log, 0));   // a named size's run, as before
+        log.Notes.Add("Original is Bibo M");
+        Assert.Equal(SizeSetRefit.Summary.SeeLeftOut, SizeSetRefit.Summarize(log, 0));
+        log.Add(piece, SizeStatus.Skipped, Codes.AlreadyThere, null, "Body", "Bibo L");
+        Assert.Equal(SizeSetRefit.Summary.HadEverySize, SizeSetRefit.Summarize(log, 0));
+
+        // A real run names it.
+        string root = BootMod();
+        var bibo = Bibo();
+        var (made, first) = Run(root, ["bibo@men"], bibo);
+        Assert.True(made > 0, Said(first));
+        string original = first.Sizes.First(s => s.ReasonCode == Codes.MadeOnIt).Option!;
+        string label = first.Sizes.First(s => s.Status == SizeStatus.Made).Piece;
+        Assert.Contains(string.Format(Strings.SizeSet.OriginalIsItFmt, label, original, BodyRetargetWriter.OriginalOption), first.Notes);
+
+        // The same size left by an earlier run from another "Made on": left, and said, whatever else is there.
+        string group = first.Sizes.First(s => s.Status == SizeStatus.Made).Group!;
+        Assert.True(BodyRetargetWriter.Save(root, group, original, WSho, Boot(0.07f), "b", "f", "t").Ok);
+        var (_, stale) = Run(root, ["bibo@men"], bibo, remake: true);
+        Assert.Contains(stale.Sizes, s => s.Option == original && s.ReasonCode == Codes.MadeOnItStale);
+        Assert.Contains(string.Format(Strings.SizeSet.OriginalIsItStaleFmt, label, original, BodyRetargetWriter.OriginalOption), stale.Notes);
+        var only = new SizeSetRefit.RunLog();
+        only.Add(piece, SizeStatus.Skipped, Codes.MadeOnItStale, null, "Body", original);
+        only.Add(piece, SizeStatus.Skipped, Codes.AlreadyThere, null, "Body", "Bibo L");
+        only.Notes.Add("stale");
+        Assert.Equal(SizeSetRefit.Summary.SeeLeftOut, SizeSetRefit.Summarize(only, 0));
     }
 
     [Fact]

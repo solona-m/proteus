@@ -503,20 +503,31 @@ internal static partial class SizeSetRefit
                     continue;
                 }
 
+                // A shared piece names no size of its own, so the user is told which one Original is, and that a size an
+                // earlier run made there from another "Made on" stays as it was.
+                void OriginalIs(string why)
+                {
+                    bool stale = piece.Shared != null && group.Ours.Contains(option);
+                    if (piece.Shared != null)
+                        notes.Add(string.Format(stale ? Strings.SizeSet.OriginalIsItStaleFmt : Strings.SizeSet.OriginalIsItFmt,
+                                                piece.Label, option, BodyRetargetWriter.OriginalOption));
+                    Out(SizeStatus.Skipped, stale ? Codes.MadeOnItStale : Codes.MadeOnIt, why);
+                }
+
                 // The size it was made on before the author's own: a shoe placed by --made-on-size with no option name
                 // (Falling's) has no author's option for TrustedOwn to name, so its own size is caught here. Keep this
                 // order.
                 if (AutoRefitDecisions.SameFile(fromPick.Dir, fromPick.Option, target.Dir, to!))
                 {
                     log.Information("[Proteus] size set: {0}: {1} is the size it was made on", piece.Label, option);
-                    Out(SizeStatus.Skipped, Codes.MadeOnIt, "the size it was made on");
+                    OriginalIs("the size it was made on");
                     continue;
                 }
                 if (!across && KeepEnds.SameShape(from.Reading.LimbView, fromPick.Option, to!, sourceCat, from.Bones, fromPick.FromCloth))
                 {
                     log.Information("[Proteus] size set: {0}: {1} is the same shape as the size it was made on",
                                     piece.Label, option);
-                    Out(SizeStatus.Skipped, Codes.MadeOnIt, "the same shape as the size it was made on");
+                    OriginalIs("the same shape as the size it was made on");
                     continue;
                 }
                 if ((AuthorHas(authorSizes, targetCat, to!, limb, race)

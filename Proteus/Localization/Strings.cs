@@ -466,6 +466,16 @@ public sealed class SizeSetStrings
     public readonly string NothingAddedSeeLeftOut = ProteusLoc.Localize("SizeSet.NothingAdded.SeeLeftOut",
         "No sizes were added. Why is listed under \"Left out\" below.");
 
+    /// <summary>{0} is the piece, {1} the size, {2} the group's Original option.</summary>
+    public readonly string OriginalIsItFmt = ProteusLoc.Localize("SizeSet.OriginalIsIt.Fmt",
+        "{0}: it was made on {1}'s shape, so there was nothing to make. For {1}, use the boot or glove as the author made it "
+      + "(\"{2}\", if the mod has that option).");
+
+    /// <summary>{0} is the piece, {1} the size, {2} the group's Original option.</summary>
+    public readonly string OriginalIsItStaleFmt = ProteusLoc.Localize("SizeSet.OriginalIsIt.Stale.Fmt",
+        "{0}: it was made on {1}'s shape, but the mod still has a {1} made earlier from another \"Made on\", and that one was "
+      + "left as it was. Choose \"{2}\" instead.");
+
     public readonly string NothingAddedSeeLog = ProteusLoc.Localize("SizeSet.NothingAdded.SeeLog",
         "No sizes were added. The Dalamud log (/xllog) says why for each size.");
 

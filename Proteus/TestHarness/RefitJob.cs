@@ -170,7 +170,8 @@ internal static class RefitJob
         if (outcome != null)
         {
             var r = outcome.Result;
-            var batch = new SizeSetBatch.Outcome(keys, null, null, null, cancelled, [], [], outcome.Seconds, 0, 0, null);
+            var batch = new SizeSetBatch.Outcome(keys, null, null, null, cancelled, [], [], outcome.Seconds, 0, 0,
+                                                 MadeOn: options.MadeOn, MadeOnSize: options.MadeOnSize);
             object? report = null;
             try
             {

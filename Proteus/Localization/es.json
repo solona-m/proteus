@@ -5959,6 +5959,14 @@
     "message": "No se añadieron tallas. El motivo aparece abajo, en «Omitidas».",
     "description": ""
   },
+  "SizeSet.OriginalIsIt.Fmt": {
+    "message": "{0}: se hizo sobre la forma de {1}, así que no había nada que hacer. Para {1}, usa la bota o el guante tal como lo hizo el autor («{2}», si el mod tiene esa opción).",
+    "description": ""
+  },
+  "SizeSet.OriginalIsIt.Stale.Fmt": {
+    "message": "{0}: se hizo sobre la forma de {1}, pero el mod aún tiene una talla {1} hecha antes con otra elección en «Hecho para», y se dejó como estaba. Elige «{2}» en su lugar.",
+    "description": ""
+  },
   "SizeSet.NothingAdded.SeeLog": {
     "message": "No se añadieron tallas. El registro de Dalamud (/xllog) indica el motivo de cada talla.",
     "description": ""

@@ -152,7 +152,10 @@ internal static partial class SizeSetRefit
                                               && string.Equals(c.Option, o.Option, StringComparison.OrdinalIgnoreCase)).ToList();
             return chests.Count > 0 && chests.All(c => c.ReasonCode is Codes.AuthorsOwn or Codes.AlreadyThere);
         }
-        if (log.Sizes.Count > 0 && log.Sizes.All(Nothing)) return Summary.HadEverySize;
+        // Nothing but the size it was made on, and a note naming it: the mod has no such size, its Original is it.
+        bool onlyOriginal = log.Notes.Count > 0 && log.Sizes.Any(o => o.ReasonCode == Codes.MadeOnIt)
+                            && !log.Sizes.Any(o => o.ReasonCode is Codes.AlreadyThere or Codes.AuthorsOwn);
+        if (log.Sizes.Count > 0 && log.Sizes.All(Nothing) && !onlyOriginal) return Summary.HadEverySize;
         return log.Notes.Count > 0 ? Summary.SeeLeftOut : Summary.SeeLog;
     }
 

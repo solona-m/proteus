@@ -5959,6 +5959,14 @@
     "message": "Aucune taille n'a été ajoutée. La raison est indiquée plus bas, sous « Laissées de côté ».",
     "description": ""
   },
+  "SizeSet.OriginalIsIt.Fmt": {
+    "message": "{0} : cette pièce a été faite sur la forme de {1}, il n'y avait donc rien à faire. Pour {1}, utilisez la botte ou le gant tel que l'auteur l'a fait (« {2} », si le mod a cette option).",
+    "description": ""
+  },
+  "SizeSet.OriginalIsIt.Stale.Fmt": {
+    "message": "{0} : cette pièce a été faite sur la forme de {1}, mais le mod contient encore une taille {1} faite auparavant avec un autre choix sous « Fait pour », et elle a été laissée telle quelle. Choisissez plutôt « {2} ».",
+    "description": ""
+  },
   "SizeSet.NothingAdded.SeeLog": {
     "message": "Aucune taille n'a été ajoutée. Le journal de Dalamud (/xllog) en donne la raison pour chaque taille.",
     "description": ""

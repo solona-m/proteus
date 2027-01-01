@@ -5959,6 +5959,14 @@
     "message": "Keine Größen hinzugefügt. Warum, steht unten unter „Ausgelassen“.",
     "description": ""
   },
+  "SizeSet.OriginalIsIt.Fmt": {
+    "message": "{0}: Es wurde auf der Form von {1} erstellt, daher gab es nichts zu erstellen. Nimm für {1} den Schuh oder Handschuh so, wie der Autor ihn gemacht hat („{2}“, falls der Mod diese Option hat).",
+    "description": ""
+  },
+  "SizeSet.OriginalIsIt.Stale.Fmt": {
+    "message": "{0}: Es wurde auf der Form von {1} erstellt, aber der Mod enthält noch ein {1}, das früher mit einer anderen Angabe unter „Gemacht für“ gemacht wurde. Es blieb, wie es war. Wähle stattdessen „{2}“.",
+    "description": ""
+  },
   "SizeSet.NothingAdded.SeeLog": {
     "message": "Keine Größen hinzugefügt. Das Dalamud-Log (/xllog) nennt für jede Größe den Grund.",
     "description": ""

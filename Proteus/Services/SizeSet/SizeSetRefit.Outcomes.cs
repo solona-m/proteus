@@ -91,6 +91,8 @@ internal static partial class SizeSetRefit
         internal const string AlreadyThere = "already-there";
         internal const string AuthorsOwn = "authors-own";
         internal const string MadeOnIt = "made-on-it";
+        /// <summary>As <see cref="MadeOnIt"/>, but an earlier run made that size from another "Made on": it is left.</summary>
+        internal const string MadeOnItStale = "made-on-it-stale";
         internal const string NoChestOption = "no-chest-option";
         internal const string NoOwnLegs = "no-own-legs";
         internal const string NoSource = "no-source";
