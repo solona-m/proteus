@@ -24,7 +24,54 @@ internal sealed class MeshVolumeRecord
     /// <summary>The furthest anything was moved, in metres, per file — for the panel to report.</summary>
     [JsonPropertyName("Worst")] public Dictionary<string, float> Worst { get; set; }
         = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>What the Shine slider wrote into each hair mask; null when it wrote none.</summary>
+    [JsonPropertyName("Shine")] public Dictionary<string, ShineEntry>? Shine { get; set; }
+
+    /// <summary>Everything the record holds about one file.</summary>
+    internal readonly record struct Entry(List<string> Files, int? Version, float? Worst, ShineEntry? Shine);
+
+    [JsonIgnore] internal bool IsEmpty => Files.Count == 0 && Versions.Count == 0 && Worst.Count == 0 && Shine is not { Count: > 0 };
+
+    internal bool Names(string rel)
+        => Files.Contains(rel, StringComparer.OrdinalIgnoreCase) || Versions.ContainsKey(rel) || Worst.ContainsKey(rel)
+        || ShineOf(rel) != null;
+
+    internal ShineEntry? ShineOf(string rel) => Shine != null && Shine.TryGetValue(rel, out var s) ? s : null;
+
+    /// <summary>Take everything about <paramref name="rel"/> out of the record.</summary>
+    internal Entry Take(string rel)
+    {
+        var taken = new Entry(Files.Where(f => f.Equals(rel, StringComparison.OrdinalIgnoreCase)).ToList(),
+                              Versions.TryGetValue(rel, out var v) ? v : null, Worst.TryGetValue(rel, out var w) ? w : null, ShineOf(rel));
+        Files.RemoveAll(f => f.Equals(rel, StringComparison.OrdinalIgnoreCase));
+        Versions.Remove(rel);
+        Worst.Remove(rel);
+        Shine?.Remove(rel);
+        if (Shine is { Count: 0 }) Shine = null;
+        return taken;
+    }
+
+    /// <summary>Put back what <see cref="Take"/> took out.</summary>
+    internal void PutBack(string rel, Entry entry)
+    {
+        Files.AddRange(entry.Files);
+        if (entry.Version is { } v) Versions[rel] = v;
+        if (entry.Worst is { } w) Worst[rel] = w;
+        if (entry.Shine is { } s) SetShine(rel, s);
+    }
+
+    internal void SetShine(string rel, ShineEntry entry)
+        => (Shine ??= new(StringComparer.OrdinalIgnoreCase))[rel] = entry;
 }
+
+/// <summary>One hair mask the Shine slider wrote.</summary>
+/// <param name="Percent">The slider's value; null where it isn't known (an older Proteus dropped the entry).</param>
+/// <param name="Hash">The file's SHA-256 with that value, in hex.</param>
+/// <param name="Previous">Only while a write is under way: what the file held before it. A stop between the record and the
+/// texture then still leaves a file that is recognised as ours.</param>
+internal sealed record ShineEntry(int? Percent, string Hash,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ShineEntry? Previous = null);
 
 /// <summary>
 /// Writes a brush edit into a mod's own model file, and puts it back.
@@ -681,9 +728,7 @@ internal static partial class MeshVolumeService
                     warn?.Invoke($"{rel} could not be restored ({ex.Message}); the next walk tries again");
                     continue;
                 }
-                record.Files.RemoveAll(f => f.Equals(rel, StringComparison.OrdinalIgnoreCase));
-                record.Versions.Remove(rel);
-                record.Worst.Remove(rel);
+                record.Take(rel);
                 repaired.Add(rel);
             }
             if (repaired.Count == 0) return repaired;
@@ -789,9 +834,7 @@ internal static partial class MeshVolumeService
             try
             {
                 PenumbraModMeta.AtomicWrite(where.File, File.ReadAllBytes(backup));
-                record.Files.RemoveAll(f => f.Equals(rel, StringComparison.OrdinalIgnoreCase));
-                record.Versions.Remove(rel);
-                record.Worst.Remove(rel);
+                record.Take(rel);
                 restored++;
             }
             catch { reason = rel; }
@@ -854,10 +897,30 @@ internal static partial class MeshVolumeService
                                              .ToDictionary(kv => Rel(kv.Key), kv => kv.Value, StringComparer.OrdinalIgnoreCase);
             record.Worst = record.Worst.Where(kv => Inside(Rel(kv.Key)))
                                        .ToDictionary(kv => Rel(kv.Key), kv => kv.Value, StringComparer.OrdinalIgnoreCase);
+            record.Shine = CleanShine(record, Inside);
             ModPath.NoteDropped("brush", modRoot, dropped);
             return record;
         }
         catch { return null; }
+    }
+
+    /// <summary>The record's Shine entries that can be ours: a texture inside the mod that the record also names as a
+    /// changed file, with a hash, its percentage in range. Null when none are left.</summary>
+    private static Dictionary<string, ShineEntry>? CleanShine(MeshVolumeRecord record, Func<string, bool> inside)
+    {
+        if (record.Shine == null) return null;
+        static int? Clamped(int? percent) => percent is { } p ? Math.Clamp(p, 0, 100) : null;
+        var clean = new Dictionary<string, ShineEntry>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, entry) in record.Shine)
+        {
+            var rel = Rel(key);
+            if (!inside(rel) || entry?.Hash is not { Length: > 0 } || !rel.EndsWith(".tex", StringComparison.OrdinalIgnoreCase)
+                || !record.Files.Contains(rel, StringComparer.OrdinalIgnoreCase))
+                continue;
+            var previous = entry.Previous is { Hash.Length: > 0 } p ? new ShineEntry(Clamped(p.Percent), p.Hash) : null;
+            clean[rel] = new ShineEntry(Clamped(entry.Percent), entry.Hash, previous);
+        }
+        return clean.Count > 0 ? clean : null;
     }
 
     private static void WriteRecord(string modRoot, MeshVolumeRecord record)
