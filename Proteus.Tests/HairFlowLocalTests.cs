@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Concurrent;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Numerics;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Proteus.Services;
 using Proteus.Services.HairFlow;
@@ -110,6 +112,65 @@ public class HairFlowLocalTests(ITestOutputHelper o)
                         Assert.Fail($"mesh {m} usage {e.Usage}.{e.UsageIndex} vertex {k} changed");
             }
         }
+    }
+
+    /// <summary>
+    /// A tool, not a check: a .pmp in the temp folder holding one worn hair three ways, for looking at in game. Without
+    /// directions, with the ones guessed from its UVs, and with those turned a quarter turn: the control, which has to look
+    /// different or the comparison shows nothing.
+    /// </summary>
+    [LocalDataFact(LocalData.FlowHair)]
+    [Trait("Suite", "Diagnostic")]
+    [Trait("Speed", "Slow")]
+    public void Build_seed_comparison_pack()
+    {
+        string file = LocalData.Path(LocalData.FlowHair), leaf = Path.GetFileName(file);
+        string race = leaf[..5], hair = leaf[5..10];
+        string gamePath = $"chara/human/{race}/obj/hair/{hair}/model/{leaf}";
+
+        var author = File.ReadAllBytes(file);
+        var stores = SyntheticHair.Read(author).Data.MeshesWithElement;
+        var shipped = stores.Count > 0 ? SyntheticHair.Stripped(author) : author;
+        var (parts, data, seed) = SyntheticHair.Read(shipped);
+        var normals = HairFlowData.Vectors(parts.Normals);
+        var hairMeshes = parts.Parts.Where(p => p.Material.Contains("_hir", StringComparison.OrdinalIgnoreCase)).Select(p => p.Mesh).ToHashSet();
+        byte[] With(Vector3[] directions)
+        {
+            var mdl = HairFlowWriter.Write(shipped, data, hairMeshes, Enumerable.Repeat(true, data.Count).ToArray(), directions, directions, out var report);
+            o.WriteLine(report.ToString());
+            Assert.Equal(0, report.MeshesRefused);
+            Assert.True(report.MeshesAdded > 0);
+            return mdl;
+        }
+        (string Name, string Entry, byte[] Mdl)[] options =
+        [
+            ("As shipped", "shipped.mdl", shipped),
+            ("Directions added", "added.mdl", With(seed)),
+            ("Directions turned 90 degrees", "turned.mdl", With(seed.Select((s, v) => Vector3.Cross(normals[v], s)).ToArray())),
+        ];
+
+        string name = $"QA hair flow {hair} {DateTime.Now:MMdd-HHmm}", pmp = Path.Combine(Path.GetTempPath(), name + ".pmp");
+        using (var zip = ZipFile.Open(pmp, ZipArchiveMode.Create))
+        {
+            using (var w = new StreamWriter(zip.CreateEntry("meta.json").Open()))
+                w.Write(JsonSerializer.Serialize(new
+                {
+                    FileVersion = 4, Name = name, Author = "Proteus QA", Description = "Test pack, safe to delete.",
+                    DefaultData = new { Files = new Dictionary<string, string>() },
+                    Groups = new[]
+                    {
+                        new
+                        {
+                            Type = "Single", Name = "Directions", DefaultSettings = 0,
+                            Options = options.Select(x => new { x.Name, Files = new Dictionary<string, string> { [gamePath] = x.Entry } }),
+                        },
+                    },
+                }));
+            foreach (var x in options)
+                using (var s = zip.CreateEntry(x.Entry).Open()) s.Write(x.Mdl);
+        }
+        o.WriteLine($"stored directions on {stores.Count} of {data.Spans.Count} meshes; {hairMeshes.Count} hair meshes, {data.Count} vertices");
+        o.WriteLine(pmp);
     }
 
     private static IEnumerable<string> InstalledHair()
