@@ -30,6 +30,7 @@ internal static class CharacterShaderUpgrade
 {
     public const string Legacy = "characterlegacy.shpk";
     public const string Character = "character.shpk";
+    public const string Hair = "hair.shpk";
 
     /// <summary>The flow-map mode key, set to its standard (no flow map) value on all the game's character gear.</summary>
     public const uint FlowMapKey = 0x40D1481E, FlowMapStandard = 0x337C6BC4;
