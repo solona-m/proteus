@@ -12,7 +12,7 @@ namespace Proteus.Services;
 /// Most modded meshes do not carry the second colour at all — Penumbra's model import writes only the first,
 /// and TexTools writes the second only when it is not all black — so painting wind usually means ADDING it.
 /// That is a file-length-changing edit made the way <see cref="ModelAttributeWriter.AddShape"/> makes one: the
-/// LOD0 vertex records grow in place through <see cref="ModelAttributeWriter.Splice"/>, and every offset that
+/// LOD0 vertex records grow in place through <see cref="VertexElementInserter"/>, and every offset that
 /// counts past them follows. LOD1 and LOD2 are left alone, so a model painted here sways up close and stops at
 /// distance rather than breaking.
 /// </summary>
@@ -20,9 +20,6 @@ internal static class VertexColorWriter
 {
     private const byte UseColor = SecondSkinWriter.UseColor;
     private const byte NByte4 = 8;
-
-    /// <summary>Bytes per element slot in a declaration block, and slots per block.</summary>
-    private const int ElementSize = 8, ElementSlots = 17;
 
     /// <summary>The second colour's neutral value: no wind.</summary>
     private static readonly byte[] Still = [0, 0, 0, 255];
@@ -89,9 +86,7 @@ internal static class VertexColorWriter
         int added = 0, refused = 0;
         bool addedFirst = false;
 
-        var inserts = new List<(int At, byte[] Bytes)>();
-        var declEdits = new List<(int Mesh, List<SecondSkinWriter.VElem> Elements)>();
-        var strideEdits = new List<(int StrideAt, byte Stride)>();
+        var inserts = new List<VertexElementInserter.MeshInsert>();
         uint vbSize = BitConverter.ToUInt32(s, 40);
 
         foreach (int m in Lod0Meshes(src))
@@ -114,13 +109,14 @@ internal static class VertexColorWriter
             int grow = hasFirst ? 4 : 8;
             uint vbo = BitConverter.ToUInt32(s, mo + 20 + stream * 4);
             long blockEnd = (long)vbo + vc * (long)stride;
-            if (decl.Length + (hasFirst ? 1 : 2) > ElementSlots || stride + grow > 255 || blockEnd > vbSize)
+            if (decl.Length + (hasFirst ? 1 : 2) > VertexElementInserter.ElementSlots
+                || stride + grow > VertexElementInserter.MaxStride || blockEnd > vbSize)
             {
                 refused++;
                 continue;
             }
 
-            var elements = decl.ToList();
+            var elements = new List<SecondSkinWriter.VElem>();
             var record = new byte[grow];
             if (!hasFirst)
             {
@@ -131,55 +127,13 @@ internal static class VertexColorWriter
             elements.Add(new SecondSkinWriter.VElem((byte)stream, (byte)(stride + grow - 4), NByte4, UseColor, 1));
             Still.CopyTo(record, grow - 4);
 
-            // After each vertex's record: the new bytes are that vertex's, not the next one's.
-            int blockStart = (int)(src.Vb + vbo);
-            for (int k = 1; k <= vc; k++) inserts.Add((blockStart + k * stride, record));
-
-            declEdits.Add((m, elements));
-            strideEdits.Add((mo + 32 + stream, (byte)(stride + grow)));
+            // After each vertex's record, so nothing in it moves.
+            inserts.Add(new VertexElementInserter.MeshInsert(m, stream, stride, elements.ToArray(), grow, _ => record));
             added++;
         }
 
         report = new Report(added, refused, addedFirst);
-        if (inserts.Count == 0) return mdl;
-
-        int dV = inserts.Sum(i => i.Bytes.Length);
-        var o = ModelAttributeWriter.Splice(mdl, inserts.ToArray());
-
-        // Declarations and mesh structs sit ahead of the vertex data, so they did not move.
-        foreach (var (m, elements) in declEdits) WriteDecl(o, m, elements);
-        foreach (var (at, stride) in strideEdits) o[at] = stride;
-
-        // Every LOD0 stream block moves by the bytes inserted at or before its start — at, because Splice puts an
-        // insert BEFORE the byte originally at that offset, so the block that begins where the last vertex of the
-        // previous block ended moves with it, while the block that grew does not.
-        // Sorted once, with running totals, so each block's shift is a binary search rather than a scan of every
-        // insert — a dense garment is hundreds of thousands of them. Sizes vary by mesh (4 or 8 bytes).
-        var ordered = inserts.OrderBy(i => i.At).ToArray();
-        var positions = ordered.Select(i => i.At).ToArray();
-        var prefix = new long[ordered.Length + 1];
-        for (int i = 0; i < ordered.Length; i++) prefix[i + 1] = prefix[i] + ordered[i].Bytes.Length;
-
-        int end = Math.Min(src.Lod0MeshIndex + src.Lod0MeshCount, src.MeshCount);
-        for (int m = src.Lod0MeshIndex; m < end; m++)
-        {
-            int mo = src.MeshStart + m * 36;
-            for (int j = 0; j < 3; j++)
-            {
-                if (s[mo + 32 + j] == 0) continue;
-                long at = src.Vb + BitConverter.ToUInt32(s, mo + 20 + j * 4);
-                int count = UpperBound(positions, at);
-                long shift = prefix[count];
-                if (shift != 0)
-                    BitConverter.TryWriteBytes(o.AsSpan(mo + 20 + j * 4),
-                                               BitConverter.ToUInt32(s, mo + 20 + j * 4) + (uint)shift);
-            }
-        }
-
-        BitConverter.TryWriteBytes(o.AsSpan(40), BitConverter.ToUInt32(s, 40) + (uint)dV);                      // VertexBufferSize[0]
-        BitConverter.TryWriteBytes(o.AsSpan(src.LodStart + 44), BitConverter.ToUInt32(s, src.LodStart + 44) + (uint)dV);
-        ModelAttributeWriter.ShiftOffsets(o, src.LodStart, dV, src.Vb);
-        return o;
+        return VertexElementInserter.Insert(mdl, inserts);
     }
 
     /// <summary>
@@ -305,27 +259,6 @@ internal static class VertexColorWriter
         }
     }
 
-    /// <summary>Rewrite one mesh's declaration block, elements ordered by stream then offset.</summary>
-    private static void WriteDecl(byte[] o, int mesh, List<SecondSkinWriter.VElem> elements)
-    {
-        int block = 0x44 + mesh * ElementSlots * ElementSize;
-        var ordered = elements.OrderBy(e => e.Stream).ThenBy(e => e.Offset).ToList();
-        for (int e = 0; e < ElementSlots; e++)
-        {
-            int at = block + e * ElementSize;
-            if (e < ordered.Count)
-            {
-                var el = ordered[e];
-                o[at] = el.Stream; o[at + 1] = el.Offset; o[at + 2] = el.Type; o[at + 3] = el.Usage; o[at + 4] = el.UsageIndex;
-                o[at + 5] = o[at + 6] = o[at + 7] = 0;
-            }
-            else if (e == ordered.Count)
-            {
-                o[at] = 0xFF;
-            }
-        }
-    }
-
     /// <summary>LOD0 meshes that draw something.</summary>
     private static IEnumerable<int> Lod0Meshes(SecondSkinWriter.Source src)
     {
@@ -336,17 +269,5 @@ internal static class VertexColorWriter
             if (mo + 36 > src.S.Length) yield break;
             if (BitConverter.ToUInt16(src.S, mo) > 0 && m < src.Decls.Length) yield return m;
         }
-    }
-
-    /// <summary>How many of the sorted <paramref name="sorted"/> are at or below <paramref name="value"/>.</summary>
-    private static int UpperBound(int[] sorted, long value)
-    {
-        int lo = 0, hi = sorted.Length;
-        while (lo < hi)
-        {
-            int mid = (lo + hi) >> 1;
-            if (sorted[mid] <= value) lo = mid + 1; else hi = mid;
-        }
-        return lo;
     }
 }
