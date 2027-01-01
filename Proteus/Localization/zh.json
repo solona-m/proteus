@@ -2976,7 +2976,7 @@
     "description": ""
   },
   "Parts.Flow.Help": {
-    "message": "从发根梳到发梢。按住 Ctrl 可让相邻发丝平滑过渡；方向正好相反的发丝请先梳顺。",
+    "message": "让头发上的亮带顺着发丝走。如果头发还没有走向，请先点“按 UV 设置”，再调高“光泽”以看清亮带，然后梳理看起来不对的发束。从发根梳到发梢。按住 Ctrl 可让相邻发丝平滑过渡；方向正好相反的发丝请先梳顺。",
     "description": ""
   },
   "Parts.Flow.Strength.Tip": {
@@ -2988,7 +2988,7 @@
     "description": ""
   },
   "Parts.Flow.Lines.Tip": {
-    "message": "每条线从发根指向发梢，圆点在发根一端。",
+    "message": "每条线从发根指向发梢，圆点在发根一端。\n这些线只是参考，不会显示在头发上。",
     "description": ""
   },
   "Parts.Flow.FromUv": {

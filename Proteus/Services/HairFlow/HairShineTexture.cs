@@ -48,6 +48,9 @@ internal static class HairShineTexture
     /// <summary>Green is not lowered past this: a mirror-smooth strand glitters instead of shining.</summary>
     private const int RoughnessFloor = 20;
 
+    /// <summary>How much of the curve 100% uses. All of it turned the highlight on dark hair nearly white in game.</summary>
+    private const float Strongest = 0.45f;
+
     private readonly record struct Level(int Offset, int Size, int Width, int Height);
 
     internal static bool IsCompressed(uint format) => format is Bc3 or Bc7;
@@ -55,7 +58,7 @@ internal static class HairShineTexture
     /// <summary>The red and green every author value becomes at <paramref name="percent"/>; the same values at 0.</summary>
     internal static (byte[] Red, byte[] Green) Curve(int percent)
     {
-        float f = Math.Clamp(percent, 0, 100) / 100f;
+        float f = Strongest * Math.Clamp(percent, 0, 100) / 100f;
         byte[] red = new byte[256], green = new byte[256];
         for (int v = 0; v < 256; v++)
         {

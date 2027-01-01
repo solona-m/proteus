@@ -197,8 +197,8 @@ public class HairShineTextureTests
         Assert.Equal(tex.Length, after.Length);
         var c = Assert.Single(Colours(after).Distinct());
         Assert.Equal((200, 255), (c.B, c.A));
-        Assert.InRange(c.G, 38, 40);
-        Assert.InRange(c.R, 212, 216);
+        Assert.InRange(c.G, 70, 72);
+        Assert.InRange(c.R, 170, 173);
     }
 
     [Fact]

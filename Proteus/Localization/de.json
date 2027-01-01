@@ -2976,7 +2976,7 @@
     "description": ""
   },
   "Parts.Flow.Help": {
-    "message": "Kämme vom Ansatz zur Spitze. Halte Strg, um Strähnen ineinander übergehen zu lassen; kämme Strähnen, die in entgegengesetzte Richtungen zeigen, zuerst.",
+    "message": "Damit folgt der helle Lichtstreifen auf dem Haar den Strähnen. Hat das Haar noch keine Richtungen, beginne mit „Aus UVs setzen“ und erhöhe den Glanz, um den Streifen zu sehen. Kämme dann jede Strähne, die falsch aussieht. Kämme vom Ansatz zur Spitze. Halte Strg, um Strähnen ineinander übergehen zu lassen; kämme Strähnen, die in entgegengesetzte Richtungen zeigen, zuerst.",
     "description": ""
   },
   "Parts.Flow.Strength.Tip": {
@@ -2988,7 +2988,7 @@
     "description": ""
   },
   "Parts.Flow.Lines.Tip": {
-    "message": "Jede Linie verläuft vom Ansatz zur Spitze, mit einem Punkt am Ansatz.",
+    "message": "Jede Linie verläuft vom Ansatz zur Spitze, mit einem Punkt am Ansatz.\nDie Linien sind nur eine Hilfe und erscheinen nie auf dem Haar selbst.",
     "description": ""
   },
   "Parts.Flow.FromUv": {

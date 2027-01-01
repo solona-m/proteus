@@ -2976,7 +2976,7 @@
     "description": ""
   },
   "Parts.Flow.Help": {
-    "message": "Peignez de la racine à la pointe. Maintenez Ctrl pour fondre les mèches entre elles ; peignez d'abord celles qui pointent en sens opposé.",
+    "message": "Cet outil fait suivre les mèches au reflet lumineux des cheveux. Si les cheveux n'ont pas encore de directions, commencez par « Définir depuis les UV » et augmentez la Brillance pour voir le reflet. Peignez ensuite les mèches qui rendent mal. Peignez de la racine à la pointe. Maintenez Ctrl pour fondre les mèches entre elles ; peignez d'abord celles qui pointent en sens opposé.",
     "description": ""
   },
   "Parts.Flow.Strength.Tip": {
@@ -2988,7 +2988,7 @@
     "description": ""
   },
   "Parts.Flow.Lines.Tip": {
-    "message": "Chaque trait va de la racine à la pointe, avec un point à la racine.",
+    "message": "Chaque trait va de la racine à la pointe, avec un point à la racine.\nLes traits ne sont qu'un repère et n'apparaissent jamais sur les cheveux.",
     "description": ""
   },
   "Parts.Flow.FromUv": {

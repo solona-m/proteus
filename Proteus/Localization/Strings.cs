@@ -3418,7 +3418,7 @@ public sealed class PartsStrings
         "It is saved in the hair's own model, and shows most on glossy hair.");
 
     public readonly string FlowHelp = ProteusLoc.Localize("Parts.Flow.Help",
-        "Comb from root to tip. Hold Ctrl to blend strands into each other; comb strands that point opposite ways first.");
+        "This turns the bright band on the hair so it follows the strands. If the hair has no directions yet, start with Set from UVs, and raise Shine to see the band. Then comb any lock that looks wrong. Comb from root to tip. Hold Ctrl to blend strands into each other; comb strands that point opposite ways first.");
 
     public readonly string FlowStrengthTip = ProteusLoc.Localize("Parts.Flow.Strength.Tip",
         "How far the strands turn with each pass.");
@@ -3427,7 +3427,7 @@ public sealed class PartsStrings
                                     + "###partsFlowLines";
 
     public readonly string FlowLinesTip = ProteusLoc.Localize("Parts.Flow.Lines.Tip",
-        "Each line runs from root to tip, with a dot at the root.");
+        "Each line runs from root to tip, with a dot at the root.\nThe lines are only a guide and never show on the hair itself.");
 
     public readonly string FlowFromUv = ProteusLoc.Localize("Parts.Flow.FromUv", "Set from UVs")
                                     + "###partsFlowFromUv";

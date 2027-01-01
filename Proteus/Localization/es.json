@@ -2976,7 +2976,7 @@
     "description": ""
   },
   "Parts.Flow.Help": {
-    "message": "Peina de la raíz a la punta. Mantén Ctrl para fundir unos mechones con otros; peina antes los que apunten en sentidos opuestos.",
+    "message": "Esto hace que la banda de luz del pelo siga los mechones. Si el pelo aún no tiene direcciones, empieza con «Tomar de las UV» y sube el Brillo para ver la banda. Después peina los mechones que se vean mal. Peina de la raíz a la punta. Mantén Ctrl para fundir unos mechones con otros; peina antes los que apunten en sentidos opuestos.",
     "description": ""
   },
   "Parts.Flow.Strength.Tip": {
@@ -2988,7 +2988,7 @@
     "description": ""
   },
   "Parts.Flow.Lines.Tip": {
-    "message": "Cada línea va de la raíz a la punta, con un punto en la raíz.",
+    "message": "Cada línea va de la raíz a la punta, con un punto en la raíz.\nLas líneas son solo una guía y nunca aparecen en el pelo.",
     "description": ""
   },
   "Parts.Flow.FromUv": {

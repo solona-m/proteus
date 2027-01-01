@@ -2976,7 +2976,7 @@
     "description": ""
   },
   "Parts.Flow.Help": {
-    "message": "Comb from root to tip. Hold Ctrl to blend strands into each other; comb strands that point opposite ways first.",
+    "message": "This turns the bright band on the hair so it follows the strands. If the hair has no directions yet, start with Set from UVs, and raise Shine to see the band. Then comb any lock that looks wrong. Comb from root to tip. Hold Ctrl to blend strands into each other; comb strands that point opposite ways first.",
     "description": ""
   },
   "Parts.Flow.Strength.Tip": {
@@ -2988,7 +2988,7 @@
     "description": ""
   },
   "Parts.Flow.Lines.Tip": {
-    "message": "Each line runs from root to tip, with a dot at the root.",
+    "message": "Each line runs from root to tip, with a dot at the root.\nThe lines are only a guide and never show on the hair itself.",
     "description": ""
   },
   "Parts.Flow.FromUv": {
