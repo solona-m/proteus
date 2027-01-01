@@ -29,13 +29,11 @@ public sealed class Plugin : IDalamudPlugin
     /// <summary>Which conditions the character is in: the character freeze lets go while busy, and the QA test
     /// harness's emote route refuses an emote under some.</summary>
     [PluginService] public static ICondition Condition { get; private set; } = null!;
-#if PROTEUS_TEST_HARNESS
-    /// <summary>The QA test harness's screenshot readback (dev builds only).</summary>
+    /// <summary>Reads Copy Logs' screenshot back from the GPU (and the test harness's).</summary>
     [PluginService] public static ITextureReadbackProvider TextureReadback { get; private set; } = null!;
-#endif
 
     /// <summary>Hand-maintained; bump it for in-game testing. <see cref="BuildStamp"/> is the one that can't go stale.</summary>
-    public const int BuildNumber = 1609;
+    public const int BuildNumber = 1611;
 
     /// <summary>
     /// Which set of release notes is current. Raise it when a release has something new to say: the window
@@ -82,6 +80,8 @@ public sealed class Plugin : IDalamudPlugin
     private readonly Gui.PartViewport partViewport;
     private readonly Gui.PartsPanel partsPanel;
     private readonly CharacterFreeze characterFreeze;
+    private readonly GameScreenshot screenshot;
+    private readonly LogExportService logExport;
     private readonly HatCompatWatcher hatCompat;
     private readonly HairPortWatcher hairPort;
     private readonly ShaderUpgradeWatcher shaderUpgrade;
@@ -310,15 +310,21 @@ public sealed class Plugin : IDalamudPlugin
         modMoves = new ModMoveService(penumbra, config, presets, designBindings, gearBindings, compositor, hatCompat, hairPort,
                                       autoRefit, log);
 
+        screenshot = new GameScreenshot(new ScreenshotGame(framework, pluginInterface.UiBuilder, ClientState, ObjectTable,
+                                                           Condition, TextureProvider, TextureReadback));
+        logExport = new LogExportService(capture, compositor, penumbra, config, dataDir,
+            // The names Copy Logs must keep out of the files, read where ObjectTable may be read.
+            () => Framework.RunOnFrameworkThread(() => (
+                (IReadOnlyCollection<string>?)penumbra.GetCollections()?.Values.ToList() ?? [],
+                ObjectTable.LocalPlayer?.Name.TextValue)),
+            new SettingsReport(config, compositor, designBindings, gearBindings, presets, discovery, penumbra, framework, log).ReadAsync,
+            screenshot.TakeAsync);
+
         statusWindow = new StatusWindow(compositor, discovery, penumbra, config, designBindings, gearBindings,
             presets, editRouter, uvMapDl, uvRemap,
             modCreation, onionImport, contentImport, luminisImport, emissiveImport, eyeImport, modExport,
             textureLoader, partsPanel, hatCompat, hairPort, autoRefit, shaderUpgrade, variantRepoint, modMoves,
-            new LogExportService(capture, compositor, penumbra, config, dataDir,
-                // The names Copy Logs must keep out of the file, read where ObjectTable may be read.
-                () => Framework.RunOnFrameworkThread(() => (
-                    (IReadOnlyCollection<string>?)penumbra.GetCollections()?.Values.ToList() ?? [],
-                    ObjectTable.LocalPlayer?.Name.TextValue))));
+            logExport);
 
         liveMesh = new Gui.LiveMeshOverlay(ObjectTable, DataManager, penumbra, ChatGui, log);
 
@@ -597,6 +603,19 @@ public sealed class Plugin : IDalamudPlugin
             ChatGui.Print(said);
             return;
         }
+
+        // "/proteus copylogs": the Settings tab's Copy Logs button, for QA. The path stays out of the log: it holds the
+        // Windows user name.
+        if (a == "copylogs")
+        {
+            _ = logExport.ExportAsync().ContinueWith(t =>
+            {
+                if (t.Exception is { } failed)
+                    Log.Warning("[Proteus] copylogs: failed ({0})", failed.GetBaseException().GetType().Name);
+                else Log.Information("[Proteus] copylogs: saved");
+            }, System.Threading.Tasks.TaskScheduler.Default);
+            return;
+        }
 #endif
 
         // "/proteus refresh [full] [silent]": the tab bar's Refresh button, and its shift-click, from a macro.
@@ -649,6 +668,9 @@ public sealed class Plugin : IDalamudPlugin
         // First, before the compositor and the bridges it calls: a queued after-change then skips.
         try { harness.Dispose(); } catch { /* tearing down — never block the unload */ }
 #endif
+
+        // Before anything that could throw or take long: a HUD it has hidden comes back.
+        try { screenshot.Dispose(); } catch { /* tearing down — never block the unload */ }
 
         // After the harness (which may still read it), before anything else: the character's own speed is handed back.
         try { characterFreeze.Dispose(); } catch { /* tearing down — never block the unload */ }

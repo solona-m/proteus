@@ -309,30 +309,52 @@ public sealed partial class LocalizationTests
         }
     }
 
-    /// <summary>The Copy Logs tooltip says the file also holds the 10 minutes before the press, translated, not copied,
-    /// keeping English's line break.</summary>
-    [Theory]
-    [MemberData(nameof(Translations))]
-    [Trait("Plan", "AC-copy-logs-prior-7")]
-    public void CopyLogsTip_is_translated_not_copied(string lang)
+    // What the Copy Logs texts must say, in each language's own words: the hour, the settings tab, the screenshot, your own
+    // character and other players.
+    private static readonly Dictionary<string, string[]> CopyLogsWords = new()
     {
+        ["en"] = ["in the hour before", "zip", "bindings", "enabled mods", "screenshot", "your own character", "other players"],
+        ["de"] = ["in der Stunde davor", "Zip", "Bindungen", "aktivierten Mods", "Screenshot", "deinen eigenen Charakter", "andere Spieler"],
+        ["es"] = ["en la hora anterior", "zip", "vinculaciones", "mods activados", "captura de pantalla", "tu propio personaje", "otros jugadores"],
+        ["fr"] = ["dans l'heure précédente", "zip", "liaisons", "mods activés", "capture d'écran", "votre propre personnage", "d'autres joueurs"],
+        ["ja"] = ["前の1時間", "zip", "バインド", "有効なMod", "スクリーンショット", "自分のキャラクター", "他のプレイヤー"],
+        ["ko"] = ["1시간", "zip", "바인딩", "활성화된 모드", "스크린샷", "내 캐릭터", "다른 플레이어"],
+        ["ru"] = ["за час до него", "zip", "привязки", "включённые моды", "скриншот", "ваш персонаж", "другие игроки"],
+        ["zh"] = ["1 小时", "zip", "绑定", "已启用的模组", "截图", "你自己的角色", "其他玩家"],
+    };
+
+    private static void SaysWhatCopyLogsSaves(string lang, string text)
+    {
+        foreach (var word in CopyLogsWords[lang]) Assert.Contains(word, text);
+        Assert.Contains(Load(lang)["Tab.Settings"].Message, text, StringComparison.CurrentCultureIgnoreCase);
+        Assert.DoesNotContain("10", text);
+    }
+
+    /// <summary>The Copy Logs tooltip says what the zip holds and to look at the picture before posting it, translated, not
+    /// copied, keeping English's line breaks.</summary>
+    [Theory]
+    [MemberData(nameof(AllLocales))]
+    [Trait("Plan", "AC-copy-logs-settings-9")]
+    public void CopyLogsTip_says_the_hour_and_the_settings(string lang)
+    {
+        // [AC-copy-logs-settings-9]
         const string key = "Settings.Diag.CopyLogs.Tip";
         var en = Load(Source);
         var tr = Load(lang);
-        Assert.Contains("10 minutes", en[key].Message);
         Assert.True(tr.ContainsKey(key), $"[{lang}] has no {key}");
-        Assert.NotEqual(en[key].Message, tr[key].Message);
-        Assert.Equal(en[key].Message.Count(c => c == '\n'), tr[key].Message.Count(c => c == '\n'));
-        Assert.Contains("10", tr[key].Message);
+        if (lang != Source) Assert.NotEqual(en[key].Message, tr[key].Message);
+        Assert.Equal(2, tr[key].Message.Count(c => c == '\n'));
+        SaysWhatCopyLogsSaves(lang, tr[key].Message);
     }
 
-    /// <summary>Each README's Copy Logs bullet says the file also holds the 10 minutes before the press; English's also
-    /// names the character and collection names it removes.</summary>
+    /// <summary>Each README's Copy Logs bullet says the same; English's also names what is removed from the texts and that the
+    /// picture is not scrubbed.</summary>
     [Theory]
     [MemberData(nameof(AllLocales))]
-    [Trait("Plan", "AC-copy-logs-prior-7")]
-    public void Readme_Copy_Logs_bullet_says_ten_minutes_before(string lang)
+    [Trait("Plan", "AC-copy-logs-settings-9")]
+    public void Readme_Copy_Logs_bullet_says_the_hour_and_the_settings(string lang)
     {
+        // [AC-copy-logs-settings-9]
         var label = new Dictionary<string, string>
         {
             ["en"] = "Copy Logs", ["de"] = "Protokolle kopieren", ["es"] = "Copiar registros", ["fr"] = "Copier les journaux",
@@ -340,13 +362,11 @@ public sealed partial class LocalizationTests
         }[lang];
         var bullets = ReadmeText(lang).Split('\n').Where(l => l.StartsWith($"- **{label}**", StringComparison.Ordinal)).ToList();
         Assert.Single(bullets);
-        Assert.Contains("10", bullets[0]);
-        if (lang == Source)
-        {
-            Assert.Contains("10 minutes before", bullets[0]);
-            Assert.Contains("character", bullets[0]);
-            Assert.Contains("collection", bullets[0]);
-        }
+        SaysWhatCopyLogsSaves(lang, bullets[0]);
+        if (lang != Source) return;
+        Assert.Contains("your character's name", bullets[0]);
+        Assert.Contains("collection names", bullets[0]);
+        Assert.Contains("not scrubbed", bullets[0]);
     }
 
     /// <summary>The fourth release notes are translated, not copied, and quote each language's own labels for the

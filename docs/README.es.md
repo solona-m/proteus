@@ -333,7 +333,7 @@ El paquete es una copia directa de la carpeta del mod, así que no se pierde nad
 
 Cinco botones de aquí merecen mención:
 
-- **Copiar registros** — hace un refresco completo y guarda todo lo que Proteus registra mientras tanto, y lo que registró en los 10 minutos anteriores, en un archivo de texto en tu escritorio, sin tu nombre de usuario de Windows, el nombre de tu personaje ni los nombres de tus colecciones de Penumbra. Adjunta ese archivo cuando informes de un problema.
+- **Copiar registros** — hace un refresco completo y guarda un zip en tu escritorio: todo lo que Proteus registra mientras tanto y lo que registró en la hora anterior; tus ajustes, vinculaciones y mods activados, con sus opciones; y una captura de pantalla del juego sin su interfaz. De los dos archivos de texto se quitan tu nombre de usuario de Windows, el nombre de tu personaje y los nombres de tus colecciones de Penumbra. La imagen queda tal cual: mírala antes de publicarla, porque puede mostrar a tu propio personaje y a otros jugadores. Adjunta el zip cuando informes de un problema.
 - **Restaurar accesorio modificado** — fuerza un redibujado completo si alguna vez una segunda piel se queda atascada en un anillo o una pulsera tras desactivarla o cambiarla.
 - **Vaciar caché de texturas** — úsalo cuando una edición de textura no aparece, por ejemplo si has vuelto a exportar una superposición con el mismo tamaño.
 - **Texturas de efecto de brillo** — abre la carpeta de la que Proteus lee los mapas de desplazamiento del brillo animado. Deja imágenes ahí y aparecerán en la lista Efecto de cada superposición de equipo. Pasa el ratón por el botón para ver la ruta completa.

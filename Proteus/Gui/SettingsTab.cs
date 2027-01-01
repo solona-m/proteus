@@ -361,7 +361,7 @@ internal sealed class SettingsTab
             ImGui.AlignTextToFramePadding();
             ImGui.TextDisabled(s.CopyLogsSaved);
             ImGui.SameLine();
-            // The path is the link: click opens the file in the user's text editor.
+            // The path is the link: click opens the zip, in Explorer or the user's own zip program.
             ImGui.TextColored(ProteusStyle.Accent, path);
             if (ImGui.IsItemHovered())
             {
@@ -370,7 +370,7 @@ internal sealed class SettingsTab
             }
             if (ImGui.IsItemClicked())
                 try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
-                catch { /* no handler for .txt — Show in folder still works */ }
+                catch { /* no handler for .zip — Show in folder still works */ }
             ImGui.SameLine();
             if (ImGui.SmallButton(s.CopyLogsShowInFolder))
                 try { Process.Start("explorer.exe", $"/select,\"{path}\""); }

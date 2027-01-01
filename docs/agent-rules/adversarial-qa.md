@@ -716,6 +716,24 @@ lastHeal: healed|gave-up}` and `moveFault {patterns, movesLeft}`.
 - **Auto redraw off:** `auto-redraw {"enabled":false}` → no automatic redraw and the "Auto redraw is off" message; no
   retry timer and `scheduledRetries60s` unchanged.
 
+## Copy Logs (the exported zip)
+
+Write a line `copylogs` to `%TEMP%\proteus-dev-command.txt`: it runs the Settings tab's Copy
+Logs, full refresh included. `/log` says `copylogs: saved` when `Proteus-log-<stamp>.zip` is on
+the Desktop; asked for twice, it is one export. Keep what you extract in your scratchpad and
+delete the zips you made.
+
+- **Texts:** search `proteus-log.txt` and `settings.txt` for the character's and every
+  collection's name, and for design names: none may be there (lines an older build logged within
+  the hour before can still name designs). The Debug line `Copy Logs: settings read` gives the
+  framework-thread time.
+- **Picture:** with chat, name plates, the party list, a target and a Proteus window showing,
+  `screenshot.png` has none of them. Repeat in GPose, with an NPC dialogue open, and with another
+  plugin's overlay on. Any of the HUD left in it is a blocker.
+- **The HUD is back:** take `/screenshot?ui=false` straight after. Repeat with the HUD already
+  hidden (it stays hidden), the game minimised (no picture, the log's header says why, the HUD
+  untouched), a low frame rate, and the plugin unloaded mid-export.
+
 ## Poses and the camera
 
 For fit checks from behind and in a bent pose (knee standoff). Other players see an

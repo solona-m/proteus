@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using StbImageWriteSharp;
 
-namespace Proteus.TestHarness;
+namespace Proteus.Services;
 
 /// <summary>A frame read back from the GPU.</summary>
 internal sealed record RawFrame(int Width, int Height, int Pitch, int DxgiFormat, byte[] Data);

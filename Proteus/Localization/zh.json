@@ -3672,7 +3672,7 @@
     "description": ""
   },
   "Settings.Diag.CopyLogs.Tip": {
-    "message": "执行一次完整刷新，并把期间以及此前 10 分钟内 Proteus 记录的所有日志保存到\n桌面上的文本文件中。报告问题时请附上该文件。",
+    "message": "执行一次完整刷新，并在桌面上保存一个 zip：期间以及此前 1 小时内 Proteus 记录的日志、\n你的设置、绑定和已启用的模组，以及一张不含界面的游戏截图。报告问题时请附上它。\n发布前请先看一下截图：其中可能有你自己的角色和其他玩家。",
     "description": ""
   },
   "Settings.Diag.Reach.EffectsOnly.Fmt": {
