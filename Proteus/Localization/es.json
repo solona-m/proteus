@@ -6395,6 +6395,34 @@
     "message": "adaptado desde el peinado {0}: adaptar este lo sustituye",
     "description": ""
   },
+  "HairPort.Studio.WithEars.Fmt": {
+    "message": "{0} con orejas",
+    "description": ""
+  },
+  "HairPort.Studio.PortedWithEars": {
+    "message": "adaptado con orejas: adaptar este lo sustituye",
+    "description": ""
+  },
+  "HairPort.Studio.PortedWithoutEars": {
+    "message": "adaptado sin orejas: adaptar este lo sustituye",
+    "description": ""
+  },
+  "HairPort.Studio.NoEars": {
+    "message": "el peinado del juego no tiene orejas",
+    "description": ""
+  },
+  "HairPort.Refused.NoEars.Fmt": {
+    "message": "el peinado {1} del juego para c{0:D4} no tiene orejas que añadir",
+    "description": ""
+  },
+  "HairPort.Refused.EarsUnreadable.Fmt": {
+    "message": "no se pudo leer del juego {0}, que sus orejas necesitan",
+    "description": ""
+  },
+  "HairPort.Refused.EarsAppend.Fmt": {
+    "message": "no se le pudieron añadir las orejas del juego: {0}",
+    "description": ""
+  },
   "HairPort.Replaced.Fmt": {
     "message": "c{0:D4}: se sustituyó la adaptación hecha desde el peinado {1}.",
     "description": ""

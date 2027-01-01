@@ -135,7 +135,7 @@ public static partial class SecondSkinWriter
     }
 
     /// <summary>The 4 model-level bounding boxes, unioned across every part.</summary>
-    private static byte[] UnionModelBBoxes(List<Source> parsed)
+    internal static byte[] UnionModelBBoxes(List<Source> parsed)
     {
         var outBB = new byte[4 * BBoxSize];
         for (int box = 0; box < 4; box++)

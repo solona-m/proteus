@@ -51,8 +51,9 @@ public class HarnessHairPortTests : IDisposable
         return body;
     }
 
-    private static JsonElement Row(JsonElement view, string race)
-        => view.GetProperty("rows").EnumerateArray().Single(r => r.GetProperty("race").GetString() == race);
+    private static JsonElement Row(JsonElement view, string race, bool ears = false)
+        => view.GetProperty("rows").EnumerateArray().Single(r => r.GetProperty("race").GetString() == race
+                                                                 && r.GetProperty("ears").GetBoolean() == ears);
 
     private bool NoBackups() => !Directory.Exists(Path.Combine(f.Temp.Path, "config", "test-harness", "backups", "Hair"))
                                 || !Directory.EnumerateFileSystemEntries(Path.Combine(f.Temp.Path, "config", "test-harness", "backups", "Hair")).Any();
@@ -77,17 +78,17 @@ public class HarnessHairPortTests : IDisposable
         Assert.Equal((source, "c0201", 5), (view.GetProperty("source").GetString(), view.GetProperty("sourceRace").GetString(),
                                             view.GetProperty("id").GetInt32()));
         Assert.Equal(HairPortPanel.OtherSexNote(5), view.GetProperty("otherSexNote").GetString());
-        var ticks = HairPortPanel.DefaultTicks(rows).ToHashSet();
+        var ticks = HairPortPanel.DefaultTicks(rows);
         foreach (var r in rows)
         {
-            var row = Row(view, HairPortJob.RaceCode(r.Race));
-            Assert.Equal((r.OtherSex, r.OwnVersion, r.OwnSkeleton, HairPortPanel.CanTick(r), ticks.Contains(r.Race)),
+            var row = Row(view, HairPortJob.RaceCode(r.Race), r.Ears);
+            Assert.Equal((r.OtherSex, r.OwnVersion, r.OwnSkeleton, HairPortPanel.CanTick(r), ticks.TryGetValue(r.Race, out bool e) && e == r.Ears),
                          (row.GetProperty("otherSex").GetBoolean(), row.GetProperty("ownVersion").GetBoolean(),
                           row.GetProperty("ownSkeleton").GetBoolean(), row.GetProperty("tickable").GetBoolean(),
                           row.GetProperty("defaultTicked").GetBoolean()));
             Assert.Equal(HairPortPanel.StateText(r), row.GetProperty("stateText").GetString());
         }
-        Assert.DoesNotContain(rows, r => r.OtherSex && ticks.Contains(r.Race));
+        Assert.DoesNotContain(rows, r => r.OtherSex && ticks.ContainsKey(r.Race));
         Assert.Equal("ported", Row(view, "c0101").GetProperty("state").GetString());
         Assert.True(Row(view, "c0701").GetProperty("declined").GetBoolean());
         // The warning is the row's only while its port is there.
@@ -190,7 +191,7 @@ public class HarnessHairPortTests : IDisposable
         var rows = HairPortPanel.ReadRows(mod.Root, Hair, null, CrossSexFixtures.Game(f.Game.GameFiles)).Rows;
         var job = await Job(Port());
         var result = Result(job);
-        Assert.Equal(HairPortPanel.DefaultTicks(rows).Select(HairPortJob.RaceCode), Codes2(result.GetProperty("asked")));
+        Assert.Equal(HairPortPanel.DefaultTicks(rows).Keys.Select(HairPortJob.RaceCode), Codes2(result.GetProperty("asked")));
         var ported = Codes(result.GetProperty("ported"));
         Assert.Equal(staleCrossSexPort, ported.Contains("c0101"));
         Assert.DoesNotContain(ported, r => r is "c0301" or "c0701" or "c1101" or "c1301");
@@ -256,6 +257,73 @@ public class HarnessHairPortTests : IDisposable
         reasons = Result(await Job(Port("c0101"))).GetProperty("skippedRaces").EnumerateArray()
                   .ToDictionary(s => s.GetProperty("race").GetString()!, s => s.GetProperty("reason").GetString());
         Assert.Equal("own-version", reasons["c0101"]);
+    }
+
+    // ── "Miqo'te with ears" ───────────────────────────────────────────────────────────────────────────
+
+    /// <summary>The game's Miqo'te woman's hairstyle 5 with an ear, and what the ears need.</summary>
+    private void GiveTheGameEars()
+    {
+        var head = HairPortFixtures.Head + CrossSexFixtures.Off(801);
+        const string name = "/mt_c0801h0005_hir_a.mtrl", tex = "chara/human/c0801/obj/hair/h0005/texture/a.tex";
+        f.Game.GameFiles[HairPortPlan.HairPath(801, 5)] = SyntheticModel.BuildSurface([],
+            HairPortFixtures.Sphere(name, head, 0.1f, [("j_kao", 1f)], minY: -0.2f),
+            HairPortFixtures.Sphere(name, head + new System.Numerics.Vector3(0.07f, 0.08f, 0f), 0.02f, [("j_mimi_l", 1f)], rings: 8, segments: 12));
+        f.Game.GameFiles[HairMaterialPath.GamePath(801, 5, name)!] = SyntheticMatcapMod.Material("hair.shpk", [tex], [(1, 0)]);
+        f.Game.GameFiles[tex] = [1, 2, 3];
+        f.Game.GameFiles[OtherRaceWearer.BaseSkeletonPath(801)] =
+            SyntheticSkeleton.Sklb(new("skeleton", ["n_root", "j_kao", "j_mimi_l"], [-1, 0, 1]));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-miqote-ears-10")]
+    public async Task Ears_are_listed_ported_and_read_back()
+    {
+        using var mod = f.AddHairMod();
+        GiveTheGameEars();
+        var view = await View();
+        Assert.Equal(("open", true, false), (Row(view, "c0801", true).GetProperty("state").GetString(),
+            Row(view, "c0801", true).GetProperty("tickable").GetBoolean(), Row(view, "c0801", true).GetProperty("defaultTicked").GetBoolean()));
+        Assert.True(Row(view, "c0801").GetProperty("defaultTicked").GetBoolean());
+        Assert.Equal("no-ears", Row(view, "c0701", true).GetProperty("state").GetString());
+
+        var result = Result(await Job(Port("c0801", "c0401", "c0701") + ",\"ears\":[\"c0801\",\"c0701\"]"));
+        Assert.Equal([("c0401", false), ("c0801", true)], result.GetProperty("ported").EnumerateArray()
+            .Select(p => (p.GetProperty("race").GetString()!, p.GetProperty("ears").GetBoolean())).Order());
+        var skipped = result.GetProperty("skippedRaces").EnumerateArray().Single();
+        Assert.Equal(("c0701", true, "no-ears"), (skipped.GetProperty("race").GetString(), skipped.GetProperty("ears").GetBoolean(),
+                                                  skipped.GetProperty("reason").GetString()));
+
+        view = await View();
+        Assert.Equal("ported", Row(view, "c0801", true).GetProperty("state").GetString());
+        Assert.Equal("ported-other-ears", Row(view, "c0801").GetProperty("state").GetString());
+        Assert.True(view.GetProperty("ports").EnumerateArray().Single(p => p.GetProperty("race").GetString() == "c0801").GetProperty("ears").GetBoolean());
+
+        // Without "ears", the plain line: replaces it.
+        var plain = Result(await Job(Port("c0801"))).GetProperty("ported").EnumerateArray().Single();
+        Assert.False(plain.GetProperty("ears").GetBoolean());
+
+        // Refused: said for the line asked for.
+        f.Game.GameFiles.Remove(OtherRaceWearer.BaseSkeletonPath(801));
+        var refused = Result(await Job(Port("c0801") + ",\"ears\":[\"c0801\"]")).GetProperty("refused").EnumerateArray().Single();
+        Assert.True(refused.GetProperty("ears").GetBoolean());
+    }
+
+    [Theory]
+    [Trait("Plan", "EDGE-miqote-ears-21")]
+    [InlineData("\"races\":[\"c0401\"],\"ears\":[\"c0401\"]")]
+    [InlineData("\"races\":[\"c0401\"],\"ears\":[\"c0801\"]")]
+    [InlineData("\"ears\":[\"c0801\"]")]
+    [InlineData("\"remove\":true,\"ears\":[\"c0801\"]")]
+    [InlineData("\"races\":[\"c0801\"],\"ears\":true")]
+    [InlineData("\"races\":[\"c0801\"],\"ears\":\"c0801\"")]
+    public async Task Bad_ears_are_refused(string fields)
+    {
+        using var mod = f.AddHairMod();
+        var (status, body) = await PostHair($"\"mod\":\"Hair\",\"hair\":\"{Hair}\",{fields}");
+        Assert.Equal(400, status);
+        Assert.Contains("invalid-field", body.ToString());
+        if (!fields.Contains("remove")) Assert.Contains("ears", body.ToString());
     }
 
     // ── Removing and restoring ────────────────────────────────────────────────────────────────────────

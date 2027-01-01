@@ -6395,6 +6395,34 @@
     "message": "머리 모양 {0}에서 이식됨 — 이것을 이식하면 그것을 대체합니다",
     "description": ""
   },
+  "HairPort.Studio.WithEars.Fmt": {
+    "message": "{0} (귀 포함)",
+    "description": ""
+  },
+  "HairPort.Studio.PortedWithEars": {
+    "message": "귀 포함으로 이식됨 — 이것을 이식하면 그것을 대체합니다",
+    "description": ""
+  },
+  "HairPort.Studio.PortedWithoutEars": {
+    "message": "귀 없이 이식됨 — 이것을 이식하면 그것을 대체합니다",
+    "description": ""
+  },
+  "HairPort.Studio.NoEars": {
+    "message": "게임의 머리 모양에 귀가 없음",
+    "description": ""
+  },
+  "HairPort.Refused.NoEars.Fmt": {
+    "message": "c{0:D4}용 게임 머리 모양 {1}에 추가할 귀가 없습니다",
+    "description": ""
+  },
+  "HairPort.Refused.EarsUnreadable.Fmt": {
+    "message": "귀에 필요한 {0}을(를) 게임에서 읽을 수 없습니다",
+    "description": ""
+  },
+  "HairPort.Refused.EarsAppend.Fmt": {
+    "message": "게임의 귀를 추가할 수 없습니다: {0}",
+    "description": ""
+  },
   "HairPort.Replaced.Fmt": {
     "message": "c{0:D4}: 머리 모양 {1}에서 만든 이식을 대체했습니다.",
     "description": ""
