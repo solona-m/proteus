@@ -6015,6 +6015,26 @@
     "message": "{0}: it hasn't enough skin to tell its sizes by and none of its option names gives a size, so it was taken as made on {1}'s {2} size, as --made-on-size says.",
     "description": "{0} is the piece, {1} the body chosen under \"Made on\", {2} the size --made-on-size gave (\"S\", \"WC\"). Said under \"Check in game\"; CLI only. Keep --made-on-size as it is."
   },
+  "SizeSet.MadeOnFromWomens.Fmt": {
+    "message": "{0}: it's the women's model under the men's name, so its men's sizes were made from the women's model, as made on {1}.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\". Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnSameBuild.Fmt": {
+    "message": "{0}: \"{1}\" was made as from {2} instead of {3}: the same build, and more of it matches the new body.",
+    "description": "{0} is the piece, {1} the size made, {2} the body size used, {3} the body size it was read as. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnNoTwin.Fmt": {
+    "message": "{0}: {1} has only women's models for it, and the mod has no women's model beside this one to make it from, so no sizes were made of it.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnOtherShape.Fmt": {
+    "message": "{0}: {1} has only women's models for it, and this men's model is a different shape from the women's one beside it, so no sizes were made of it. Choose the men's body it was made on.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnNoModels.Fmt": {
+    "message": "{0}: {1} has no models for this part of this sex's body, so no sizes were made of it. Check the body chosen under \"Made on\".",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
   "SizeSet.LeftOut": {
     "message": "Left out:",
     "description": "Heading over the list of sizes that were not made, each with its reason."

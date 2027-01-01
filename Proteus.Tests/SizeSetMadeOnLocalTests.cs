@@ -273,7 +273,7 @@ public class SizeSetMadeOnLocalTests(ITestOutputHelper output, ObliqueRun obliqu
             string tbse = SizeSetBatch.ScanBodies(LocalData.Path(LocalData.Mods), [Data.Folder(Data.Tbse)])[0].Name;
             foreach (var piece in SizeSetRefit.PiecesOf(copy, readGame))
             {
-                Assert.Contains(string.Format(Strings.SizeSet.NotMadeOnFmt, piece.Label, tbse), log.Notes);
+                Assert.Contains(string.Format(Strings.SizeSet.MadeOnNoModelsFmt, piece.Label, tbse), log.Notes);
                 Assert.Contains(log.Sizes, s => s.GamePath == piece.GamePath && s.ReasonCode == SizeSetRefit.Codes.NotMadeOn);
             }
         }

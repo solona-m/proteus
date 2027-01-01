@@ -65,7 +65,7 @@ public class SizeSetMadeOnTests
         Assert.Equal((string.Format(s.NotMadeOnFmt, "Body", "Bibo+"), Codes.NotMadeOn),
                      SizeSetRefit.UnreadableNote("Body", "Bibo+", "Bibo+", false,
                                                  [SizeSetRefit.MadeOnFit.Unclear, SizeSetRefit.MadeOnFit.TooFar], noneParsed: false));
-        Assert.Equal((string.Format(s.NotMadeOnFmt, "Body", "TBSE"), Codes.NotMadeOn),
+        Assert.Equal((string.Format(s.MadeOnNoModelsFmt, "Body", "TBSE"), Codes.NotMadeOn),
                      SizeSetRefit.UnreadableNote("Body", "The Body SE", "TBSE", false, [SizeSetRefit.MadeOnFit.NoSizes], noneParsed: false));
         Assert.Equal((string.Format(s.MadeOnMissingFmt, "Body", "gone"), Codes.NotMadeOn),
                      SizeSetRefit.UnreadableNote("Body", "gone", null, true, [], noneParsed: false));
@@ -296,7 +296,8 @@ public class SizeSetMadeOnTests
     [
         "SizeSet.NothingAdded.SeeLeftOut", "SizeSet.NothingAdded.SeeLog", "SizeSet.MadeOn", "SizeSet.MadeOn.Auto",
         "SizeSet.MadeOn.Tip", "SizeSet.UnreadableMadeOn.Fmt", "SizeSet.NotMadeOn.Fmt", "SizeSet.MadeOnMissing.Fmt",
-        "SizeSet.MadeOnUnclear.Fmt", "SizeSet.MadeOnOtherBody.Fmt",
+        "SizeSet.MadeOnUnclear.Fmt", "SizeSet.MadeOnOtherBody.Fmt", "SizeSet.MadeOnFromWomens.Fmt", "SizeSet.MadeOnSameBuild.Fmt",
+        "SizeSet.MadeOnNoTwin.Fmt", "SizeSet.MadeOnOtherShape.Fmt", "SizeSet.MadeOnNoModels.Fmt",
     ];
 
     [Fact]

@@ -6015,6 +6015,26 @@
     "message": "{0}: Es hat zu wenig Haut, um seine Größen zu erkennen, und keiner seiner Optionsnamen nennt eine Größe; daher wurde es wie mit --made-on-size angegeben als auf der Größe {2} von {1} gemacht behandelt.",
     "description": ""
   },
+  "SizeSet.MadeOnFromWomens.Fmt": {
+    "message": "{0}: Es ist das Frauenmodell unter dem Männernamen, daher wurden seine Männergrößen aus dem Frauenmodell erstellt, als für {1} gemacht.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\". Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnSameBuild.Fmt": {
+    "message": "{0}: „{1}“ wurde wie aus {2} statt {3} erstellt: gleicher Körperbau, und mehr davon passt zum neuen Körper.",
+    "description": "{0} is the piece, {1} the size made, {2} the body size used, {3} the body size it was read as. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnNoTwin.Fmt": {
+    "message": "{0}: {1} hat dafür nur Frauenmodelle, und die Mod enthält daneben kein Frauenmodell, aus dem es erstellt werden könnte, daher wurden keine Größen davon erstellt.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnOtherShape.Fmt": {
+    "message": "{0}: {1} hat dafür nur Frauenmodelle, und dieses Männermodell hat eine andere Form als das Frauenmodell daneben, daher wurden keine Größen davon erstellt. Wähle den Männerkörper, für den es gemacht wurde.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnNoModels.Fmt": {
+    "message": "{0}: {1} hat keine Modelle für diesen Teil des Körpers dieses Geschlechts, daher wurden keine Größen davon erstellt. Prüfe den unter „Gemacht für“ gewählten Körper.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
   "SizeSet.LeftOut": {
     "message": "Ausgelassen:",
     "description": ""

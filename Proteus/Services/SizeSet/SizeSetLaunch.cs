@@ -49,7 +49,7 @@ internal static class SizeSetLaunch
         // A women's mod's men's versions are made for the men's skeleton the player's collection gives (IVCS when
         // installed), asked for here — IPC — once; the game's own when Penumbra gives nothing.
         SizeSetRefit.AcrossInputs? across = null;
-        if (SizeSetRefit.MensKeys(keys).Count > 0)
+        if (SizeSetRefit.NeedsAcross(keys, madeOn))
         {
             var skeletons = new[] { OtherRaceWearer.BaseSkeletonPath(CrossSexRefit.Men),
                                     OtherRaceWearer.BaseSkeletonPath(CrossSexRefit.Women) };

@@ -107,7 +107,8 @@ internal static partial class SizeSetRefit
     /// <summary>
     /// The women's pieces that get men's versions: Midlander women's chest and legs (<see cref="CrossSexRefit.Supported"/>)
     /// and shoes and gloves (<see cref="CrossSexRefit.EndsCross"/>), and only those the author made no men's model of —
-    /// that one is sized onto the men's bodies as it is. A men's model that is only the game's own is no piece at all
+    /// that one is sized onto the men's bodies as it is, or, when it is this very women's model under the men's name and
+    /// "Made on" is a women's body, from the women's model (<see cref="RunMadeOnCross"/>). A men's model that is only the game's own is no piece at all
     /// (<see cref="PiecesOf"/>), so it stops nothing — nor a copy of it TexTools packed beside the author's women's design,
     /// an older version of the game's model as often as not.
     /// </summary>
@@ -200,7 +201,8 @@ internal static partial class SizeSetRefit
     /// The men's paths whose author's model can't be used at all, so the women's piece there is crossed after all: the
     /// men's model came to nothing this run (<see cref="MensModelUsable"/>) — tried or not — and no file the author gives
     /// that path can be read as a model (<see cref="AuthorMensRedirectsUnparsable"/>). None with a "Made on"
-    /// body chosen: the author said where the mod was made, and the size set never falls back past that.
+    /// body chosen: the author said where the mod was made, and the size set never falls back past that. (A men's model
+    /// that does read, being the women's under the men's name, is <see cref="RunMadeOnCross"/>'s.)
     /// </summary>
     internal static IReadOnlySet<string> MensModelsUnparsable(IReadOnlyList<Piece> pieces, RunLog runLog, string modRoot,
                                                               string? madeOn,
@@ -818,6 +820,7 @@ internal static partial class SizeSetRefit
             var (unread, code) = UnreadableNote(piece.Label, request.MadeOn, sources.MadeOnName, sources.MadeOnMissing,
                                                 sources.Fits,
                                                 noneParsed: request.MadeOn == null && PieceFilesUnparsable(root, piece));
+            Note(unread);
             runLog.Note(unread, piece, SizeStatus.Skipped, code, groupName, men: true, gamePath: save);
             return 0;
         }

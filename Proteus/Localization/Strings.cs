@@ -526,6 +526,26 @@ public sealed class SizeSetStrings
         "{0}: it hasn't enough skin to tell its sizes by and none of its option names gives a size, so it was taken as "
       + "made on {1}'s {2} size, as --made-on-size says.");
 
+    /// <summary>{0} is the piece, {1} the body chosen under "Made on". Said under "Check in game".</summary>
+    public readonly string MadeOnFromWomensFmt = ProteusLoc.Localize("SizeSet.MadeOnFromWomens.Fmt",
+        "{0}: it's the women's model under the men's name, so its men's sizes were made from the women's model, as made on {1}.");
+
+    /// <summary>{0} is the piece, {1} the size made, {2} the body size used, {3} the body size it was read as. Said under "Check in game".</summary>
+    public readonly string MadeOnSameBuildFmt = ProteusLoc.Localize("SizeSet.MadeOnSameBuild.Fmt",
+        "{0}: \"{1}\" was made as from {2} instead of {3}: the same build, and more of it matches the new body.");
+
+    /// <summary>{0} is the piece, {1} the body chosen under "Made on".</summary>
+    public readonly string MadeOnNoTwinFmt = ProteusLoc.Localize("SizeSet.MadeOnNoTwin.Fmt",
+        "{0}: {1} has only women's models for it, and the mod has no women's model beside this one to make it from, so no sizes were made of it.");
+
+    /// <summary>{0} is the piece, {1} the body chosen under "Made on".</summary>
+    public readonly string MadeOnOtherShapeFmt = ProteusLoc.Localize("SizeSet.MadeOnOtherShape.Fmt",
+        "{0}: {1} has only women's models for it, and this men's model is a different shape from the women's one beside it, so no sizes were made of it. Choose the men's body it was made on.");
+
+    /// <summary>{0} is the piece, {1} the body chosen under "Made on".</summary>
+    public readonly string MadeOnNoModelsFmt = ProteusLoc.Localize("SizeSet.MadeOnNoModels.Fmt",
+        "{0}: {1} has no models for this part of this sex's body, so no sizes were made of it. Check the body chosen under \"Made on\".");
+
     public readonly string LeftOut = ProteusLoc.Localize("SizeSet.LeftOut", "Left out:");
 
     public readonly string FailedFmt = ProteusLoc.Localize("SizeSet.Failed.Fmt", "Couldn't add the sizes: {0}");

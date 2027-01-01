@@ -141,6 +141,6 @@ public class SizeSetMadeOnSizeLocalTests(ITestOutputHelper output, BeltsRun belt
             Assert.Equal(SizeSetRefit.Codes.NotMadeOn, (string?)s["reasonCode"]);
         });
         string piece = (string)mens[0]["piece"]!;
-        Assert.Contains(mens, s => (string?)s["reason"] == string.Format(Strings.SizeSet.NotMadeOnFmt, piece, "Bibo+"));
+        Assert.Contains(mens, s => (string?)s["reason"] == string.Format(Strings.SizeSet.MadeOnOtherShapeFmt, piece, "Bibo+"));
     }
 }

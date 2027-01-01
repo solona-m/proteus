@@ -6015,6 +6015,26 @@
     "message": "{0}: no tiene piel suficiente para distinguir sus tallas y ningún nombre de sus opciones indica una talla, así que se tomó como hecho sobre la talla {2} de {1}, como indica --made-on-size.",
     "description": ""
   },
+  "SizeSet.MadeOnFromWomens.Fmt": {
+    "message": "{0}: es el modelo de mujer con el nombre del de hombre, así que sus tallas de hombre se hicieron a partir del modelo de mujer, como hecho para {1}.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\". Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnSameBuild.Fmt": {
+    "message": "{0}: «{1}» se hizo como a partir de {2} en lugar de {3}: la misma complexión, y coincide más con el cuerpo nuevo.",
+    "description": "{0} is the piece, {1} the size made, {2} the body size used, {3} the body size it was read as. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnNoTwin.Fmt": {
+    "message": "{0}: {1} solo tiene modelos de mujer para ella, y el mod no trae junto a esta un modelo de mujer del que hacerla, así que no se hicieron tallas de ella.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnOtherShape.Fmt": {
+    "message": "{0}: {1} solo tiene modelos de mujer para ella, y este modelo de hombre tiene otra forma que el de mujer que lo acompaña, así que no se hicieron tallas de ella. Elige el cuerpo de hombre para el que se hizo.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnNoModels.Fmt": {
+    "message": "{0}: {1} no tiene modelos para esta parte del cuerpo de este sexo, así que no se hicieron tallas de ella. Revisa el cuerpo elegido en «Hecho para».",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
   "SizeSet.LeftOut": {
     "message": "Omitidas:",
     "description": ""

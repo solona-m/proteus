@@ -774,9 +774,14 @@ internal static partial class SizeSetRefit
         var sources = new Sources(request, piece, preferred, mods, readings, madeOnReadings, Note, ct);
         if (sources.Primary is not { } primary)
         {
+            // The women's model under the men's name, made on a women's body: its sizes come from the women's model.
+            if (request.MadeOn != null && sources.MadeOnEntry is { } madeOn && CrossesByMadeOn(piece, madeOn.Catalog))
+                return RunMadeOnCross(request, piece, madeOn, uvRemap, log, progress, runLog, readings, madeOnReadings,
+                                      leadSources, ct);
             var (unread, code) = UnreadableNote(piece.Label, request.MadeOn, sources.MadeOnName, sources.MadeOnMissing,
                                                 sources.Fits,
                                                 noneParsed: request.MadeOn == null && PieceFilesUnparsable(root, piece));
+            Note(unread);
             runLog.Note(unread, piece, SizeStatus.Skipped, code, piece.Group ?? piece.GroupName);
             return 0;
         }

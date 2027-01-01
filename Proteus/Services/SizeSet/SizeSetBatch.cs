@@ -335,7 +335,7 @@ internal static class SizeSetBatch
     {
         var gameBodies = SizeSetRefit.GameBodies(keys, inputs.ReadGameFile, inputs.Ends);
         string mensBase = OtherRaceWearer.BaseSkeletonPath(CrossSexRefit.Men);
-        var across = SizeSetRefit.MensKeys(keys).Count > 0
+        var across = SizeSetRefit.NeedsAcross(keys, inputs.MadeOn)
             ? new SizeSetRefit.AcrossInputs(path => inputs.MensSkeleton != null
                                                     && string.Equals(path, mensBase, StringComparison.OrdinalIgnoreCase)
                                                     ? inputs.MensSkeleton : null)

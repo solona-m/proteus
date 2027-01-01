@@ -557,6 +557,8 @@ internal static partial class SizeSetRefit
             return (string.Format(s.MadeOnNoSizeTableFmt, piece, name), Codes.NotMadeOn);
         if (fits.All(f => f is MadeOnFit.NoMatch or MadeOnFit.NoTable))
             return (string.Format(s.MadeOnNoSizeNameFmt, piece, name), Codes.NotMadeOn);
+        if (fits.All(f => f == MadeOnFit.NoSizes))
+            return (string.Format(s.MadeOnNoModelsFmt, piece, name), Codes.NotMadeOn);
         if (fits.All(f => f == MadeOnFit.Unclear))
             return (string.Format(s.MadeOnUnclearFmt, piece, name), Codes.NotMadeOn);
         return (string.Format(s.NotMadeOnFmt, piece, name), Codes.NotMadeOn);
@@ -583,7 +585,11 @@ internal static partial class SizeSetRefit
                                         string? madeOnSize)
     {
         var options = body.Catalog.For(slot, race);
-        if (options.Count == 0) return new SourceReading(null, true, MadeOnFit.NoSizes);
+        if (options.Count == 0)
+        {
+            note($"{name}: {body.Name} has no {slot} model for c{race}");
+            return new SourceReading(null, true, MadeOnFit.NoSizes);
+        }
         var ranking = BodySizeMatch.Rank(garment, options, body.Catalog.PathOf, bones);
         float? own = ranking.Best is { } top ? OwnSkinFit(skinProbes, body.Catalog.PathOf(top.Option)) : null;
         var fit = JudgeMadeOn(options.Count, ranking, own);
@@ -784,6 +790,9 @@ internal static partial class SizeSetRefit
 
         /// <summary>What the body chosen under "Made on" is called, or null.</summary>
         public string? MadeOnName => madeOn?.Name;
+
+        /// <summary>The body chosen under "Made on"; null when none is, or it is not installed.</summary>
+        public BodyModIndex.Entry? MadeOnEntry => madeOn;
 
         /// <param name="madeOnReadings">What sizes were read as on the "Made on" body this run (see
         /// <see cref="SourceReading"/>), beside the automatic <paramref name="readings"/>.</param>

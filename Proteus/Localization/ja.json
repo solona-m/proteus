@@ -6015,6 +6015,26 @@
     "message": "{0}：サイズを見分けるだけの肌がなく、オプション名もサイズを示していないため、--made-on-size の指定どおり {1} の {2} サイズで作られたものとして扱われました。",
     "description": ""
   },
+  "SizeSet.MadeOnFromWomens.Fmt": {
+    "message": "{0}：男性用の名前になっていますが中身は女性用モデルのため、男性用サイズは{1}用の女性用モデルから作りました。",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\". Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnSameBuild.Fmt": {
+    "message": "{0}：「{1}」は{3}ではなく{2}を元に作りました。同じ体格で、新しいボディと一致する部分がより多いためです。",
+    "description": "{0} is the piece, {1} the size made, {2} the body size used, {3} the body size it was read as. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnNoTwin.Fmt": {
+    "message": "{0}：{1}にはこの部位の女性用モデルしかなく、MODにも元にできる女性用モデルが一緒に入っていないため、サイズを作りませんでした。",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnOtherShape.Fmt": {
+    "message": "{0}：{1}にはこの部位の女性用モデルしかなく、この男性用モデルは一緒に入っている女性用モデルと形が違うため、サイズを作りませんでした。元になった男性のボディを選んでください。",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnNoModels.Fmt": {
+    "message": "{0}：{1}にはこの性別のこの部位のモデルがないため、サイズを作りませんでした。「元のボディ」で選んだボディを確認してください。",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
   "SizeSet.LeftOut": {
     "message": "作成しなかったもの：",
     "description": ""

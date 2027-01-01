@@ -599,7 +599,11 @@ internal static class BodySizeMatch
     /// The garment's own body-mesh points, welded and thinned. Taken from whole submeshes drawing with a body skin
     /// material — the cloth is no use here, because cloth is exactly the part that does not match the body.
     /// </summary>
-    internal static List<Vector3> SkinPoints(ModelParts garment)
+    internal static List<Vector3> SkinPoints(ModelParts garment) => Thin(AllSkinPoints(garment), MaxProbes);
+
+    /// <summary><see cref="SkinPoints"/> before the thinning: for comparing two skins point for point, where every second
+    /// point of one body need not be every second point of the other.</summary>
+    internal static List<Vector3> AllSkinPoints(ModelParts garment)
     {
         int vc = garment.Positions.Length / 3;
         var seen = new HashSet<(int, int, int)>();
@@ -617,7 +621,7 @@ internal static class BodySizeMatch
             }
         }
 
-        return Thin(all, MaxProbes);
+        return all;
     }
 
     /// <summary>
