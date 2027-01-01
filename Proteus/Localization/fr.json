@@ -2563,6 +2563,34 @@
     "message": "Ombre d'occlusion ambiante + creux de normale Skindenting pour les bords des sangles\net vêtements de ce mod. Cela traite la couverture comme du tissu pressé dans la peau,\nce qui est faux pour les tatouages et les détails de peau — c'est donc désactivé sauf\ndemande explicite.\n\n{0} = ce que le pack déclare (« AmbientOcclusion » dans son\nmetadata.json ; absent = désactivé).\nOui / Non = votre propre réglage pour ce mod, prioritaire sur le pack.\n\n(Les curseurs d'intensité globaux sont dans les Paramètres.)",
     "description": ""
   },
+  "Mods.BindAll.Btn": {
+    "message": "Lier à tout",
+    "description": ""
+  },
+  "Mods.BindAll.CopyFailed.Fmt": {
+    "message": "Rien n'a été enregistré pour {0} : Proteus n'a pas pu copier d'abord votre fichier de liaisons.",
+    "description": ""
+  },
+  "Mods.BindAll.Done.Fmt": {
+    "message": "{0} enregistré. Liaisons de design : {1}. Liaisons d'équipement : {2}.",
+    "description": ""
+  },
+  "Mods.BindAll.Nothing.Tip": {
+    "message": "Il n'y a encore aucune liaison où enregistrer ce mod.",
+    "description": ""
+  },
+  "Mods.BindAll.SaveFailed.Fmt": {
+    "message": "Tout n'a pas été écrit sur le disque pour {0}. Proteus réessaiera au prochain enregistrement. Les détails sont dans le journal.",
+    "description": ""
+  },
+  "Mods.BindAll.Tip.Fmt": {
+    "message": "Enregistre ce mod tel qu'il est maintenant (activé ou non, priorité, options et couleurs)\ndans vos liaisons, à la place de ce qu'elles contiennent pour lui.\nLiaisons de design : {0}. Liaisons d'équipement qui apportent ce mod : {1}.\nRien ne change à l'écran. Cette action est irréversible.",
+    "description": ""
+  },
+  "Mods.BindAll.Unreadable.Fmt": {
+    "message": "Penumbra n'a pas répondu pour {0}, rien n'a donc été enregistré. Réessayez.",
+    "description": ""
+  },
   "Mods.Col.Colors": {
     "message": "Couleurs",
     "description": ""

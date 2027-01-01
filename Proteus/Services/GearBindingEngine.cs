@@ -506,10 +506,12 @@ public sealed class GearBindingEngine
     /// that) is taken over from it; one another piece ticks stays that piece's until it leaves. A record from another
     /// collection ends here, as in <see cref="Take"/>.
     /// </summary>
-    private void Track(Mutation mu, GearApplication app)
+    /// <param name="only">Look at this mod alone; null looks at every mod the piece claims.</param>
+    private void Track(Mutation mu, GearApplication app, string? only = null)
     {
         foreach (var mod in app.Claims.Keys.ToList())
         {
+            if (only != null && !string.Equals(mod, only, StringComparison.OrdinalIgnoreCase)) continue;
             if (!GearBindingPlanner.BringsOn(app, mod) || GearBindingPlanner.Resolve(mod, active) != app) continue;
             bool had = ledger.TryGetValue(mod, out var e) && e.Collection == mu.Coll;
             if (had && e.Kind == ClaimKind.Explicit) continue;
@@ -962,6 +964,45 @@ public sealed class GearBindingEngine
         if (SyncBag(null, null)) port.Recomposite("gear-binding:bind");
         CheckInvariant("bind");
         return true;
+    }
+
+    /// <summary>
+    /// Bind to All: one mod's record replaces what every binding that lists it holds. No Penumbra write, and no save: the
+    /// caller saves, since <c>storeChanged</c> would start a background write its own save then waits for. Unlike
+    /// <see cref="Recapture"/> it touches no other mod's put-back record and releases nothing.
+    /// </summary>
+    /// <param name="live">Gear bindings are on: the mod's put-back record and published colours follow.</param>
+    internal BindAllPut RebindMod(ProteusModBinding record, bool live)
+    {
+        var mod = record.ModDirectory;
+        EnsureSnapshot();
+        var put = store.ReplaceMod(record);
+
+        // A worn piece, or the harness's snapshot of one, can hold a binding the store has since replaced (an Update that
+        // Penumbra didn't answer): its colours and a later hand-over come from that one.
+        foreach (var b in active.Concat(snapshot?.Active ?? []).Select(a => a.Binding).Distinct())
+            if (!ReferenceEquals(store.Find(b.Key), b) && BindToAll.Replaced(b.Mods, record, addIfMissing: false) is { } mods)
+                b.Mods = mods;
+
+        if (!live || active.Count == 0) return put;
+
+        var mu = Begin();
+        if (Load(mu))
+        {
+            if (ledger.TryGetValue(mod, out var e) && e.Collection == mu.Coll && ActiveFor(e.Owner) is { } owner
+                && LiveOf(mu, mod) is { } now && GearBindingPlanner.RebindAdopts(e, GearBindingPlanner.BringsOn(owner, mod), now))
+                ledger[mod] = e with
+                {
+                    Written = now, WrittenGroups = CapturedGroups(owner.Binding, mod, now), TurnsOff = true, HandSet = false,
+                };
+            foreach (var app in active) Track(mu, app, mod);
+        }
+
+        // Read after Track, which can change whose colours the mod shows.
+        if (GearBindingPlanner.BagOwner(mod, ledger.TryGetValue(mod, out var entry) ? entry : null, active) is { } shows)
+            SyncBag(shows, [mod]);
+        CheckInvariant("bind to all");
+        return put;
     }
 
     /// <summary>Change only the stored binding (gear bindings off, or nothing applied for the key): D30.</summary>

@@ -543,17 +543,76 @@ public partial class DesignBindingService : IDisposable
         var options  = settings?.Options is { } o
             ? o.ToDictionary(kv => kv.Key, kv => new List<string>(kv.Value))
             : new Dictionary<string, List<string>>();
+        return CaptureMod(e, e.Enabled, e.Priority, options);
+    }
 
-        return new ProteusModBinding
+    private ProteusModBinding CaptureMod(OverlayEntry e, bool enabled, int priority, Dictionary<string, List<string>> options) => new()
+    {
+        ModDirectory = e.ModDirectory,
+        Enabled      = enabled,
+        Priority     = priority,
+        Options      = options,
+        Colors       = CaptureColors(e),
+        Gear         = CaptureGear(e),
+        StackOrder   = CaptureStackOrder(e.ModDirectory),
+    };
+
+    // ── Bind to All (the Mods tab; framework thread) ────────────────────────────
+
+    /// <summary>
+    /// <see cref="CaptureMod(OverlayEntry, Guid)"/> for Bind to All, or null when Penumbra doesn't answer for the mod: a
+    /// failed read there is an empty option list, which would wipe the mod's options in every binding. What the row shows is
+    /// what is taken, temporary settings included, except the priority of a mod Proteus itself holds: that one is raised
+    /// above every other mod for the held look, so the hold's own record has the real one.
+    /// </summary>
+    public ProteusModBinding? TryCaptureMod(string modDir)
+    {
+        if (penumbra.GetPlayerCollectionId() is not { } collId) return null;
+        var entry = discovery.DiscoverAll().FirstOrDefault(e => string.Equals(e.ModDirectory, modDir, StringComparison.OrdinalIgnoreCase));
+        if (entry == null) return null;
+        var read = penumbra.ReadModSettings(collId, entry.ModDirectory);
+        if (read.Kind != PenumbraBridge.SettingsReadKind.Ok || read.Settings is not { } live) return null;
+
+        int priority = heldTemporary.ContainsKey(modDir) && HeldNowCore(collId, out _, out _).TryGetValue(modDir, out var held)
+            ? held.Priority
+            : live.Priority;
+        return CaptureMod(entry, live.Enabled, priority, live.Options.ToDictionary(kv => kv.Key, kv => new List<string>(kv.Value)));
+    }
+
+    /// <summary>Copy the bindings file aside when <see cref="SetModInAll"/> would change it. False when the copy failed.</summary>
+    internal bool KeepBindAllCopy(ProteusModBinding record, string modName)
+    {
+        lock (gate)
+            return !BindToAll.DesignsDiffer(store, record, modName) || file.KeepCopy(storePath + BindToAll.CopySuffix);
+    }
+
+    /// <summary>
+    /// Put one mod's record into every design binding and save, whether or not design bindings are on. Saves only: no
+    /// Penumbra write, no recomposite, and pinned presets stay. With no binding nothing is saved: the store is also empty
+    /// when its file could not be read, and saving that would replace the player's file.
+    /// </summary>
+    internal BindAllPart SetModInAll(ProteusModBinding record, string modName)
+    {
+        BindAllPart part;
+        bool live;
+        lock (gate)
         {
-            ModDirectory = e.ModDirectory,
-            Enabled      = e.Enabled,
-            Priority     = e.Priority,
-            Options      = options,
-            Colors       = CaptureColors(e),
-            Gear         = CaptureGear(e),
-            StackOrder   = CaptureStackOrder(e.ModDirectory),
-        };
+            var put = BindToAll.PutInDesigns(store, record, modName);
+            if (put.Count == 0) return new BindAllPart(0, true);
+            if (put.Changed)
+            {
+                var saved = Save();
+                part = new BindAllPart(put.Count, saved);
+            }
+            else part = new BindAllPart(put.Count, file.Flush(PendingJsonFile.FrameworkRetries));   // a failed save still owed
+            live = (activeDesignId ?? suspendedDesignId) is { } id && store.Bindings.ContainsKey(id);
+        }
+
+        // Outside `gate`: the bag has its own lock, and the two must never nest.
+        if (FeatureOn && live) BindToAll.PutLive(overrides, record);
+        log.Information("[Proteus] bind to all: {0} put into {1} design binding(s){2}", record.ModDirectory, part.Count,
+            part.Saved ? "" : "; not written to disk yet");
+        return part;
     }
 
     // Snapshot every discovered Proteus mod's current live state into fresh binding entries.

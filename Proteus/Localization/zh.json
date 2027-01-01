@@ -2563,6 +2563,34 @@
     "message": "针对此模组绑带／衣物边缘的环境光遮蔽阴影与 Skindenting 法线凹陷。\n它将覆盖区域视为压入皮肤的布料，这对纹身和皮肤细节而言并不合适——\n因此除非明确要求，否则默认关闭。\n\n{0} = 按包的声明（其 metadata.json 中的“AmbientOcclusion”；\n未声明即视为关闭）。\n开／关 = 你为此模组设定的值，会覆盖包的声明。\n\n（全局强度滑块位于设置中。）",
     "description": ""
   },
+  "Mods.BindAll.Btn": {
+    "message": "绑定到全部",
+    "description": ""
+  },
+  "Mods.BindAll.CopyFailed.Fmt": {
+    "message": "{0} 未保存：Proteus 无法先复制你的绑定文件。",
+    "description": ""
+  },
+  "Mods.BindAll.Done.Fmt": {
+    "message": "已保存 {0}。设计绑定：{1}。装备绑定：{2}。",
+    "description": ""
+  },
+  "Mods.BindAll.Nothing.Tip": {
+    "message": "还没有可以保存此模组的绑定。",
+    "description": ""
+  },
+  "Mods.BindAll.SaveFailed.Fmt": {
+    "message": "{0} 的内容没有全部写入磁盘。Proteus 会在下次保存时重试。详情见日志。",
+    "description": ""
+  },
+  "Mods.BindAll.Tip.Fmt": {
+    "message": "将此模组现在的状态（开关、优先级、选项和颜色）\n保存到你的绑定中，替换其中已有的内容。\n设计绑定：{0}。带有此模组的装备绑定：{1}。\n画面不会有任何变化。此操作无法撤销。",
+    "description": ""
+  },
+  "Mods.BindAll.Unreadable.Fmt": {
+    "message": "Penumbra 没有返回 {0} 的信息，因此什么都没有保存。请再试一次。",
+    "description": ""
+  },
   "Mods.Col.Colors": {
     "message": "颜色",
     "description": ""

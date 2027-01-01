@@ -150,6 +150,34 @@ public class GearBindingStore
         return n;
     }
 
+    /// <summary>Whether <see cref="ReplaceMod"/> would change a saved binding.</summary>
+    internal bool ModDiffers(ProteusModBinding record)
+    {
+        lock (gate) return Bindings.Any(b => !b.Session && BindToAll.Replaced(b.Mods, record, addIfMissing: false) != null);
+    }
+
+    /// <summary>
+    /// Bind to All: every binding that already lists the mod holds the record; the others are left alone, or each piece
+    /// would wear the mod and switch it off when it comes off. Session bindings follow but are neither counted nor a change.
+    /// </summary>
+    internal BindAllPut ReplaceMod(ProteusModBinding record)
+    {
+        int count = 0;
+        bool changed = false;
+        lock (gate)
+        {
+            foreach (var b in Bindings)
+            {
+                if (!b.Mods.Any(m => Same(m.ModDirectory, record.ModDirectory))) continue;
+                if (!b.Session) count++;
+                if (BindToAll.Replaced(b.Mods, record, addIfMissing: false) is not { } mods) continue;
+                b.Mods = mods;
+                changed |= !b.Session;
+            }
+        }
+        return new BindAllPut(count, changed);
+    }
+
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     // ── Persistence ─────────────────────────────────────────────────────────────
@@ -241,6 +269,12 @@ public sealed class GearBindingFile
 
     /// <summary>Serialize and write now. False when it isn't on disk: the save stays owed.</summary>
     public bool SaveNow(GearBindingStore store) => Serialized(store) is { } json && file.Now(json);
+
+    /// <summary>Write a save still owed within the framework thread's wait. False when it still isn't on disk.</summary>
+    internal bool FlushNow() => file.Flush(PendingJsonFile.FrameworkRetries);
+
+    /// <summary>Copy the file as it is on disk aside (<see cref="BindToAll.CopySuffix"/>). False when that failed.</summary>
+    internal bool KeepBindAllCopy() => file.KeepCopy(path + BindToAll.CopySuffix);
 
     private string? Serialized(GearBindingStore store)
     {

@@ -162,6 +162,42 @@ public sealed partial class LocalizationTests
         }
     }
 
+    /// <summary>[AC-bind-to-all-9] Bind to All's strings are translated, and keep English's placeholders and line breaks.</summary>
+    [Theory]
+    [MemberData(nameof(Translations))]
+    [Trait("Plan", "AC-bind-to-all-9")]
+    public void BindAll_strings_are_translated_not_copied(string lang)
+    {
+        var en = Load(Source);
+        var tr = Load(lang);
+        var keys = en.Keys.Where(k => k.StartsWith("Mods.BindAll.", StringComparison.Ordinal)).ToList();
+        Assert.Equal(7, keys.Count);
+        foreach (string key in keys)
+        {
+            Assert.NotEqual(en[key].Message, tr[key].Message);
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(en[key].Message, @"\{\d\}"))
+                Assert.Contains(m.Value, tr[key].Message);
+            Assert.Equal(en[key].Message.Count(c => c == '\n'), tr[key].Message.Count(c => c == '\n'));
+        }
+    }
+
+    /// <summary>[AC-bind-to-all-9] Each README names the button as its own language shows it, in the Mods table and under
+    /// Bindings, and says where the files from before are.</summary>
+    [Theory]
+    [MemberData(nameof(AllLocales))]
+    [Trait("Plan", "AC-bind-to-all-9")]
+    public void Readme_names_bind_to_all(string lang)
+    {
+        var dir = new System.IO.DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "README.md"))) dir = dir.Parent;
+        var text = System.IO.File.ReadAllText(System.IO.Path.Combine(
+            dir!.FullName, lang == Source ? "README.md" : System.IO.Path.Combine("docs", $"README.{lang}.md")));
+        var label = $"**{Load(lang)["Mods.BindAll.Btn"].Message}**";
+        Assert.Equal(2, text.Split(label).Length - 1);
+        Assert.Contains("design_bindings.json.before-bind-to-all.bak", text);
+        Assert.Contains("gear_bindings.json.before-bind-to-all.bak", text);
+    }
+
     /// <summary>How each language says "switched off" in the gear-binding strings, and in its README's sentence.</summary>
     private static (string Strings, string Readme) SwitchedOff(string lang) => lang switch
     {

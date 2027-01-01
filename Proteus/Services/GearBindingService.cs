@@ -203,6 +203,21 @@ public sealed partial class GearBindingService : IDisposable, IGearTickHost
     public bool ApplyNow(GearKey key)
         => GearBindingActions.ApplyNow(engine, FeatureOn, tick.IsWorn(key), key);
 
+    /// <summary>Copy the bindings file aside when <see cref="SetModInAll"/> would change it. False when the copy failed.</summary>
+    internal bool KeepBindAllCopy(ProteusModBinding record) => !store.ModDiffers(record) || file.KeepBindAllCopy();
+
+    /// <summary>Bind to All: put one mod's record into every gear binding that already brings it, and save, whether or not
+    /// gear bindings are on. Writes nothing to Penumbra.</summary>
+    internal BindAllPart SetModInAll(ProteusModBinding record)
+    {
+        var put = engine.RebindMod(record, live: FeatureOn);
+        if (put.Count == 0) return new BindAllPart(0, true);
+        bool saved = put.Changed ? file.SaveNow(store) : file.FlushNow();   // unchanged: a failed save may still be owed
+        log.Information("[Proteus] bind to all: {0} put into {1} gear binding(s){2}", record.ModDirectory, put.Count,
+            saved ? "" : "; not written to disk yet");
+        return new BindAllPart(put.Count, saved);
+    }
+
     /// <summary>Forget the binding; mod settings are left as they are.</summary>
     public void Unbind(GearKey key)
     {
