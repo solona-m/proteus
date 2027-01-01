@@ -30,6 +30,18 @@ public class HarnessBuildFlagTests
             Assert.True(harness.Count > 0, "a local build must compile the QA test harness in (is CI=true set in this shell?)");
     }
 
+    // [EDGE-copy-logs-settings-38] Copy Logs' screenshot is for everyone: its code is no part of the harness.
+    [Fact]
+    public void Capture_types_ship_outside_the_harness()
+    {
+        foreach (var type in new[] { typeof(Services.CaptureGate), typeof(Services.FramePng), typeof(Services.GameScreenshot),
+                                     typeof(Interop.ViewportCapture), typeof(Interop.ScreenshotGame) })
+            Assert.DoesNotContain("TestHarness", type.FullName);
+        foreach (var file in new[] { "Services/CaptureGate", "Services/FramePng", "Services/GameScreenshot", "Services/SettingsReport",
+                                     "Interop/ViewportCapture", "Interop/ScreenshotGame" })
+            Assert.DoesNotContain("PROTEUS_TEST_HARNESS", SourceText.Read($"Proteus/{file}.cs"));
+    }
+
     [Fact]
     [Trait("Plan", "AC-binding-reapply-13")]
     [Trait("Plan", "EDGE-binding-reapply-36")]

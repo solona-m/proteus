@@ -1,10 +1,10 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Proteus.TestHarness;
+using Proteus.Services;
 using Xunit;
 
-namespace Proteus.Tests.TestHarness;
+namespace Proteus.Tests;
 
 public class CaptureGateTests
 {

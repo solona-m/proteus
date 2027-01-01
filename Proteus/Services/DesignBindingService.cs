@@ -355,14 +355,10 @@ public partial class DesignBindingService : IDisposable
     {
         framework.RunOnFrameworkThread(() =>
         {
-            string? name;
             lock (gate)
-            {
-                if (!store.Bindings.TryGetValue(designId, out var b)) return;
-                name = b.DesignName;
-            }
+                if (!store.Bindings.ContainsKey(designId)) return;
             RemoveBinding(designId);
-            log.Information("[Proteus] Removed binding for deleted Glamourer design {0}.", name ?? designId.ToString());
+            log.Information("[Proteus] Removed binding for deleted Glamourer design {0}.", designId);
         });
     }
 
@@ -436,7 +432,7 @@ public partial class DesignBindingService : IDisposable
             AdoptOverrides(binding, designId, suppressEcho: false);
             compositor.TriggerRecomposite($"design-capture:{designId}");
 
-            log.Information("[Proteus] Captured Proteus state for design {0} ({1} mods).", name ?? designId.ToString(), mods.Count);
+            log.Information("[Proteus] Captured Proteus state for design {0} ({1} mods).", designId, mods.Count);
         }
         catch (Exception ex)
         {
@@ -811,7 +807,7 @@ public partial class DesignBindingService : IDisposable
 
         compositor.TriggerRecomposite($"design-restore:{designId}");
         var prioritiesSet = collId != null ? VerifyPriorityWrites(collId.Value, priorityWrites) : [];
-        log.Information("[Proteus] Restored Proteus state for design {0}{1}.", b.DesignName ?? designId.ToString(),
+        log.Information("[Proteus] Restored Proteus state for design {0}{1}.", designId,
             prioritiesSet.Count > 0 ? $" — priorities set: {string.Join(", ", prioritiesSet)}" : "");
     }
 
@@ -1406,7 +1402,7 @@ public partial class DesignBindingService : IDisposable
         compositor.TriggerRecomposite($"design-restore:{designId}");
         log.Information(
             "[Proteus] design-restore: {0} — holding {1} mod(s) (offset +{2}); Proteus mods: {3} temporary cleared, {4} switched off, {5} option group(s), {6} priorit(ies), {7} enable change(s){8}.",
-            b.DesignName ?? designId.ToString(), held, plan.PriorityOffset, plan.ClearTemporary.Count, plan.Disable.Count,
+            designId, held, plan.PriorityOffset, plan.ClearTemporary.Count, plan.Disable.Count,
             plan.SetOptions.Count, plan.SetPriority.Count, plan.SetEnabled.Count,
             plan.Missing.Count > 0 ? $"; not installed: {string.Join(", ", plan.Missing)}" : "");
 
@@ -1901,6 +1897,9 @@ public partial class DesignBindingService : IDisposable
     //
     // Thin delegations to the shared OverlayOverrideBag, which presets use too.
 
+    /// <summary>The active design's live look, for <see cref="SettingsReport"/> to read.</summary>
+    internal OverlayOverrideBag Overrides => overrides;
+
     /// <summary>True when a binding is active and supplies colors for this mod.</summary>
     public bool IsOverrideActiveFor(string modDir) => overrides.Governs(modDir);
 
@@ -2043,7 +2042,7 @@ public partial class DesignBindingService : IDisposable
         PresetsSuperseded?.Invoke();
 
         compositor.TriggerRecomposite($"design-binding-update:{id}");
-        log.Information("[Proteus] Updated binding for design {0} from current state.", name ?? id.ToString());
+        log.Information("[Proteus] Updated binding for design {0} from current state.", id);
         return true;
     }
 
@@ -2338,22 +2337,21 @@ public partial class DesignBindingService : IDisposable
             // binding by re-applying (only a design save or Update writes one). Anything else re-asserting it keeps them.
             var isReapply = explicitApply && GetDesignCached(pick.Value) is { } activeDesign
                          && IsReapplyOfActive(activeDesign, preApply, state, carriers);
-            var name = DesignNameOf(pick.Value);
             switch (DecideActiveApply(explicitApply, isReapply, unequipUnset))
             {
                 case ActiveApplyAction.Restore:
-                    log.Information("[Proteus] design-binding: {0} re-applied — restoring its binding; unsaved edits dropped.", name);
+                    log.Information("[Proteus] design-binding: {0} re-applied — restoring its binding; unsaved edits dropped.", pick.Value);
                     Restore(pick.Value, stripImported: unequipUnset);
                     break;
                 case ActiveApplyAction.KeepAndStripPacks:
                     if (explicitApply)
-                        log.Information("[Proteus] design-binding: another design applied over {0} — keeping unsaved edits.", name);
+                        log.Information("[Proteus] design-binding: another design applied over {0} — keeping unsaved edits.", pick.Value);
                     // Already applied, so no restore runs, but packs switched on since still have to come off.
                     DisableUnboundImportedPacks(pick.Value);
                     break;
                 default:
                     if (explicitApply)
-                        log.Information("[Proteus] design-binding: another design applied over {0} — keeping unsaved edits.", name);
+                        log.Information("[Proteus] design-binding: another design applied over {0} — keeping unsaved edits.", pick.Value);
                     break;
             }
             return;
@@ -2409,12 +2407,6 @@ public partial class DesignBindingService : IDisposable
         => previous?["LastEdit"] is not { Type: not JTokenType.Null } before
         || current["LastEdit"] is not { Type: not JTokenType.Null } after
         || !JToken.DeepEquals(before, after);
-
-    /// <summary>The stored binding's design name for the log, else the GUID.</summary>
-    private string DesignNameOf(Guid id)
-    {
-        lock (gate) return store.Bindings.TryGetValue(id, out var b) && b.DesignName != null ? b.DesignName : id.ToString();
-    }
 
     /// <summary>What an apply signal does when its best match is the design already active.</summary>
     internal enum ActiveApplyAction { Keep, KeepAndStripPacks, Restore }
@@ -2647,19 +2639,15 @@ public partial class DesignBindingService : IDisposable
 
         foreach (var id in candidates.Take(NoMatchReportCandidates))
         {
-            string? name;
-            lock (gate) name = store.Bindings.TryGetValue(id, out var b) ? b.DesignName : null;
-            name ??= id.ToString();
-
             if (GetDesignCached(id) is not { } design)
             {
-                log.Debug("[Proteus] design-binding: {0} rejected — gone from Glamourer.", name);
+                log.Debug("[Proteus] design-binding: {0} rejected — gone from Glamourer.", id);
                 continue;
             }
 
             string? why = null;
             StateMatches(StripCarriers(design, carriers), state, out _, r => why ??= r);
-            log.Debug("[Proteus] design-binding: {0} rejected — {1}", name, why ?? "(no reason reported)");
+            log.Debug("[Proteus] design-binding: {0} rejected — {1}", id, why ?? "(no reason reported)");
         }
     }
 
@@ -2815,7 +2803,7 @@ public partial class DesignBindingService : IDisposable
             }
             else if (GetDesignCached(lastId) is not { } design)
             {
-                ReportStep1Once($"design {b.DesignName ?? lastId.ToString()} is gone from Glamourer");
+                ReportStep1Once($"design {lastId} is gone from Glamourer");
             }
             else
             {
@@ -2824,7 +2812,7 @@ public partial class DesignBindingService : IDisposable
                 if (BootIdStillApplies(design, state, r => why ??= r))
                 {
                     AdoptRemembered(b, lastId);
-                    FinishBootRestore($"adopted last active design {b.DesignName ?? lastId.ToString()} ({b.Mods.Count} mods)");
+                    FinishBootRestore($"adopted last active design {lastId} ({b.Mods.Count} mods)");
                     Rehold(b, lastId);
                     return;
                 }
@@ -2833,11 +2821,11 @@ public partial class DesignBindingService : IDisposable
                 if (!final)
                 {
                     log.Debug("[Proteus] boot restore: {0} does not match yet ({1}) — state may still be settling.",
-                        b.DesignName ?? lastId.ToString(), why ?? "no reason reported");
+                        lastId, why ?? "no reason reported");
                     return;
                 }
                 log.Information("[Proteus] boot restore: {0} no longer matches the character ({1}) — trying every binding.",
-                    b.DesignName ?? lastId.ToString(), why ?? "no reason reported");
+                    lastId, why ?? "no reason reported");
             }
         }
 
@@ -2856,7 +2844,7 @@ public partial class DesignBindingService : IDisposable
 
         if (!BootMatchMayRestore(bootAtLogin, config.DesignBindingFollowsAutomation))
         {
-            FinishBootRestore($"{picked.DesignName ?? pick.ToString()} matched at login, but following Glamourer's "
+            FinishBootRestore($"{pick} matched at login, but following Glamourer's "
                             + "automation is off — leaving Proteus as it is");
             return;
         }
@@ -2866,7 +2854,7 @@ public partial class DesignBindingService : IDisposable
         // settings, so adopting alone would put this look's colours on that look's mods. Restore in full, as the
         // live apply path would have. Before FinishBootRestore, which releases the holds when nothing is active.
         Restore(pick);
-        FinishBootRestore($"restored matched design {picked.DesignName ?? pick.ToString()}");
+        FinishBootRestore($"restored matched design {pick}");
     }
 
     /// <summary>

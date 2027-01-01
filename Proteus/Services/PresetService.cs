@@ -404,8 +404,8 @@ public class PresetService : IDisposable
 
         var report = new PresetApplyReport(applied, missingGroups, missingOptions);
         if (!report.FullyApplied)
-            log.Information("[Proteus] preset '{0}' on {1}: {2} group(s) applied, {3} missing group(s), {4} missing option(s)",
-                preset.Name, entry.ModDirectory, applied, missingGroups.Count, missingOptions.Count);
+            log.Information("[Proteus] preset {0} on {1}: {2} group(s) applied, {3} missing group(s), {4} missing option(s)",
+                preset.Id, entry.ModDirectory, applied, missingGroups.Count, missingOptions.Count);
         return report;
     }
 

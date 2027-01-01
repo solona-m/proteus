@@ -450,3 +450,11 @@ fields hold for that one run and are never saved: `ends` overrides "Include shoe
 gloves", `madeOn` names the "Made on" body's folder and `madeOnSize` its size. They are
 checked before the backup (`made-on-not-a-body`, `made-on-size-unknown`), and what the run
 writes is restored from that backup as any refit is.
+
+**Amendment (2027-01-01, Copy Logs' screenshot).** Copy Logs now takes a picture of the
+game in every build, so the capture code the harness used moved out of `Proteus/TestHarness/`:
+`CaptureGate` and `FramePng` to `Proteus/Services/`, the viewport read to
+`Proteus/Interop/ViewportCapture.cs`. These ship by design. The harness still does not: no
+production code needs a type in the `Proteus.TestHarness` namespace, and the release guard is
+unchanged. The harness build also takes the word `copylogs` (`/proteus copylogs`, or a line in
+the dev-command file), which runs the Settings tab's Copy Logs; it opens no new network surface.
