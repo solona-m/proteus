@@ -387,7 +387,7 @@ internal static partial class SizeSetRefit
     /// <param name="On">The body's option it was placed on: the size's own model, or, for legs following a chest, the
     /// legs that chest size is worn with.</param>
     /// <param name="Legs">For a chest, the legs its hem sits on; null to leave the hips as they are.</param>
-    /// <param name="Given">Placed by the size the CLI's --made-on-size gave (<see cref="TrustOnOrGiven"/>), not by the
+    /// <param name="Given">Placed by the size chosen with "Made on" or the CLI's --made-on-size (<see cref="TrustOnOrGiven"/>), not by the
     /// option's own name.</param>
     internal sealed record TrustedSize(string Key, string Size, BodyOption On, BodyOption? Legs, bool Given = false);
 
@@ -437,19 +437,18 @@ internal static partial class SizeSetRefit
 
     /// <summary>
     /// Whether an option name gives a size, of <paramref name="table"/> or of anything (<see cref="SupportedBodies.AnySizeWord"/>):
-    /// a piece any of whose options does is never placed by --made-on-size.
+    /// a piece any of whose options does is never placed by the size given.
     /// </summary>
     internal static bool GivesSize(string? name, SupportedBodies.Body table)
         => SupportedBodies.SizeNamed(name, table) != null || SupportedBodies.AnySizeWord(name);
 
     /// <summary>
-    /// <see cref="TrustOn"/>, and, when it places nothing, the size the CLI's --made-on-size gave — only for a piece no
+    /// <see cref="TrustOn"/>, and, when it places nothing, the size given (<see cref="Request.MadeOnSize"/>) — only for a piece no
     /// option name of which gives a size (<see cref="GivesSize"/>), on an option naming no other body, and only a size of
     /// this piece's table: a chest or legs piece, a skinless shoe placed on the legs (<see cref="EndByName"/>), or a
     /// glove-slot jacket placed on the chest (<see cref="PlaceJacketOnMadeOn"/>).
     /// <paramref name="slot"/> is the body slot placed on — never a shoe's or glove's own, which this refuses. Without a
-    /// given size it is <see cref="TrustOn"/> exactly. Headless only: the Studio never gives one
-    /// (<see cref="Request.MadeOnSize"/>).
+    /// given size it is <see cref="TrustOn"/> exactly.
     /// </summary>
     /// <param name="pieceOptions">Every option name of the piece, this one among them.</param>
     /// <param name="madeOnSize">The size given; null for none.</param>
@@ -630,6 +629,16 @@ internal static partial class SizeSetRefit
         return new SourceReading(null, true, placed);
     }
 
+    /// <summary>
+    /// The named sizes of the "Made on" body that can place a piece of a mod needing <paramref name="needs"/>: those of the
+    /// tables its pieces take their sizes from, in the tables' order. Empty for a body with none for them, by name.
+    /// </summary>
+    internal static IReadOnlyList<string> MadeOnSizes(BodyModIndex.Entry madeOn, OfferBasis needs)
+        => needs.Needs.Concat((needs.Shared ?? []).Select(p => (Race: "0201", p.Slot))).Distinct()
+                .SelectMany(n => new[] { false, true }.Select(yas => SupportedBodies.MadeOnTable(madeOn, n.Slot, n.Race, yas)))
+                .OfType<SupportedBodies.Body>().SelectMany(t => t.Sizes).Select(s => s.Name).Where(n => n.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
     /// <summary>Whether a reading on the "Made on" body was a placing by name, which hangs on the option and on whether
     /// the piece follows a chest — not on the file alone, as the run's readings are kept.</summary>
     internal static bool ByName(SourceReading reading) => reading.Fit is MadeOnFit.Trusted or MadeOnFit.NoMatch or MadeOnFit.NoTable;
@@ -653,7 +662,11 @@ internal static partial class SizeSetRefit
     /// <summary>The author's file a size of <paramref name="piece"/> cut from <paramref name="option"/> was made of, for
     /// its record: by the manifest, else as the piece lists it; null when neither names it.</summary>
     private static string? SourceFileOf(Piece piece, IReadOnlyList<PenumbraModMeta.Redirect> redirects, string group, string? option)
-        => (option == null ? null : ResolveOptionFile(redirects, piece.GamePath, group, option))
+        => (option == null ? null
+            // A shared piece's options are the author's at the men's path, whichever group its sizes go into.
+            : piece.Shared is { } shared ? shared.AuthorGroup == null ? null
+                                           : ResolveOptionFile(redirects, shared.DrawnPath, shared.AuthorGroup, option)
+            : ResolveOptionFile(redirects, piece.GamePath, group, option))
            ?? piece.Options.FirstOrDefault(o => string.Equals(o.Option, option, StringComparison.OrdinalIgnoreCase)).File;
 
     /// <summary>Why a candidate is no source for a size: its target is the very size it was made on.</summary>

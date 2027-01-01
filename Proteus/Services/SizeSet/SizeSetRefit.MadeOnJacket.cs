@@ -9,7 +9,7 @@ namespace Proteus.Services;
 /// A jacket modelled on the gloves slot (Cyberfluff 2077 Bomber Jacket: e6116 gloves, its cloth over the whole torso),
 /// sized on the body chosen under "Made on" when nothing else can place it: no route of its own reads it (its arm and
 /// hand skin is alike on every body) and no chest piece in its option sizes it. Placed on that body's chest size its
-/// option name gives, else the CLI's --made-on-size, and from there sized as any glove is (<c>SizeSetRefit.Ends.cs</c>):
+/// option name gives, else the size given with "Made on", and from there sized as any glove is (<c>SizeSetRefit.Ends.cs</c>):
 /// the hand kept, the arm and torso refitted onto every chest size of every body.
 /// <para/>
 /// Never placed by its own skin, unlike a chest piece (KAN-6 reads skin first): every chest size of a body has the same

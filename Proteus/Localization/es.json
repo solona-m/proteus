@@ -5872,7 +5872,7 @@
     "description": ""
   },
   "SizeSet.EndsLeftOut.Fmt": {
-    "message": "Zapatos y guantes dejados fuera ({0}): marca «Incluir zapatos y guantes» para hacer sus tallas y sus versiones de hombre.",
+    "message": "Zapatos y guantes dejados fuera ({0}). Marca «Incluir zapatos y guantes» para hacer tallas de ellos.",
     "description": ""
   },
   "SizeSet.AuthorsMens.Fmt": {
@@ -5976,7 +5976,7 @@
     "description": ""
   },
   "SizeSet.MadeOn.Tip": {
-    "message": "El mod de cuerpo para el que se hicieron el torso y las piernas de este mod. Solo se usa para las tallas que Proteus no puede identificar por sí mismo, como un mod hecho para una versión antigua de un cuerpo (por ejemplo, Bibo+ antes de Dawntrail). Déjalo en «Detectarlo» salvo que Proteus diga que no pudo saberlo.",
+    "message": "El mod de cuerpo para el que se hizo este mod. Solo se usa para las tallas que Proteus no puede identificar por sí mismo, como un mod hecho para una versión antigua de un cuerpo (por ejemplo, Bibo+ antes de Dawntrail) o una bota sin piel. Déjalo en «Detectarlo» salvo que Proteus diga que no pudo saberlo.",
     "description": ""
   },
   "SizeSet.UnreadableMadeOn.Fmt": {
@@ -6000,7 +6000,7 @@
     "description": ""
   },
   "SizeSet.MadeOnNoSizeName.Fmt": {
-    "message": "{0}: no tiene suficiente piel para distinguir sus tallas, y ninguno de los nombres de sus opciones da una de las tallas de {1}, así que no se hizo ninguna talla.",
+    "message": "{0}: no tiene suficiente piel para distinguir sus tallas, y ninguno de los nombres de sus opciones da una de las tallas de {1}, así que no se hizo ninguna talla. Elige en «Hecho para» también la talla para la que se hizo y vuelve a añadir las tallas.",
     "description": ""
   },
   "SizeSet.MadeOnNoSizeTable.Fmt": {
@@ -6012,7 +6012,7 @@
     "description": ""
   },
   "SizeSet.MadeOnGiven.Fmt": {
-    "message": "{0}: no tiene piel suficiente para distinguir sus tallas y ningún nombre de sus opciones indica una talla, así que se tomó como hecho sobre la talla {2} de {1}, como indica --made-on-size.",
+    "message": "{0}: no tiene piel suficiente para distinguir sus tallas y ningún nombre de sus opciones indica una talla, así que se tomó como hecho sobre la talla {2} de {1}, la elegida.",
     "description": ""
   },
   "SizeSet.LeftOut": {
@@ -6082,6 +6082,30 @@
   "SizeSet.ForMen.Tip.Fmt": {
     "message": "Las piezas de torso y piernas de mujer de este mod reciben una versión de hombre en {0}: reajustadas para hombres Midlander a través de los mapas de cuerpo, que se descargan la primera vez que hacen falta, cada una desde la talla del autor cuyo cuerpo, doblado a forma de hombre, queda más cerca del suyo. Se guardan en un grupo propio, «{1}», así que las tallas de mujer quedan como están. Sus zapatos y guantes de mujer también reciben versión de hombre, reajustados por sus piernas o brazos, mientras «Incluir zapatos y guantes» esté marcada, y una pieza que el autor ya hizo para hombres conserva la suya.",
     "description": "Tooltip. {0} is a men's body (\"TBSE\"), {1} the group the men's versions go into."
+  },
+  "SizeSet.ForWomen.Fmt": {
+    "message": "{0} (para mujeres)"
+  },
+  "SizeSet.ForWomen.Tip.Fmt": {
+    "message": "Las mujeres llevan el modelo de hombre de {1}, porque no hay uno de mujer. Marca esto para añadir modelos de mujer en las tallas de {0}. Los hombres conservan el modelo del autor. Si no tiene piel por la que reconocer su cuerpo, elige antes en «Hecho para» el cuerpo y la talla para los que se hizo."
+  },
+  "SizeSet.ForWomen.NoGameData": {
+    "message": "No se pudieron leer los datos del juego, así que Proteus no puede saber si las mujeres llevan los zapatos o guantes de hombre de este mod. No se ofrecen tallas de mujer de ellos."
+  },
+  "SizeSet.GroupTaken.Fmt": {
+    "message": "{0}: el mod ya tiene un grupo del autor llamado «{1}», así que no se hicieron tallas de mujer de ella. Cambia el nombre de ese grupo en Penumbra y añade las tallas de nuevo."
+  },
+  "SizeSet.NoSkinChoose.Fmt": {
+    "message": "{0}: no tiene piel por la que saber para qué cuerpo se hizo, así que no se hicieron tallas de ella. Elige ese cuerpo y su talla en «Hecho para» y vuelve a añadir las tallas."
+  },
+  "SizeSet.MadeOnSize": {
+    "message": "Su talla"
+  },
+  "SizeSet.MadeOnSize.Names": {
+    "message": "Según los nombres de las opciones"
+  },
+  "SizeSet.MadeOnSize.Tip": {
+    "message": "La talla de ese cuerpo para la que se hizo este mod. Se usa para todas sus piezas con muy poca piel para reconocer un cuerpo y sin talla en los nombres de sus opciones, como una bota de cuero. Las demás se identifican como antes."
   },
   "SizeSet.MensGroup": {
     "message": "Cuerpo de hombre",

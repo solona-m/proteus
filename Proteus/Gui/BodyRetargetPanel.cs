@@ -137,6 +137,11 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
     /// </summary>
     private string? saveTo;
 
+    /// <summary>The save path <see cref="saveTo"/> was preselected for, and whether the user has chosen or named a group
+    /// since, which a path found out later (a bake) never overrides.</summary>
+    private string? saveToFor;
+    private bool saveToChosen;
+
     /// <summary>The mod's single-choice groups, in the author's order, re-read with <see cref="record"/>.</summary>
     private List<string> singleGroups = [];
 
@@ -398,6 +403,7 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
             groupNameFor = given.ModelRel;
             groupName = string.Format(ps.RetargetGroupFmt, given.ModelLabel);
             saveTo = SwitchingGroup(given);
+            (saveToFor, saveToChosen) = (given.GamePath, false);
         }
 
         // Before anything reads the pick this frame: a pick left by the men's model's "open the women's" button, and
@@ -1886,12 +1892,15 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
                   ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         DrawSaveToMod(ctx);
+        // The path is known only once a borrowed model is baked: preselected again for it, unless the user has chosen.
+        if (!saveToChosen && !toNewMod && saveToFor != SavePath(ctx)) saveTo = Preselected(ctx);
+        saveToFor = SavePath(ctx);
         ImGui.TextUnformatted(ps.RetargetSaveTo);
         ImGui.SetNextItemWidth(-1);
         using (var combo = ImRaii.Combo("##retargetSaveTo", saveTo ?? ps.RetargetNewGroup))
             if (combo)
             {
-                if (ImGui.Selectable(ps.RetargetNewGroup + "##new", saveTo == null)) saveTo = null;
+                if (ImGui.Selectable(ps.RetargetNewGroup + "##new", saveTo == null)) (saveTo, saveToChosen) = (null, true);
                 // The size groups, and the multi-choice list the garment itself is ticked in, if that is where a new
                 // size of it goes (see RefitCore.SwitchingGroup); no other multi-choice group.
                 var offered = singleGroups.ToList();
@@ -1900,13 +1909,13 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
                 foreach (string group in offered)
                     if (ImGui.Selectable((own.Contains(group) ? group + "  " + ps.RetargetMadeHere : group) + "##g_" + group,
                                          saveTo == group))
-                        saveTo = group;
+                        (saveTo, saveToChosen) = (group, true);
             }
 
         if (saveTo == null)
         {
             ImGui.SetNextItemWidth(-1);
-            ImGui.InputText("##retargetGroup", ref groupName, 128);
+            if (ImGui.InputText("##retargetGroup", ref groupName, 128)) saveToChosen = true;
         }
 
         // A group of our own outranks every other for the file, and says which it competes with. Added to the author's
@@ -1974,7 +1983,7 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
                 if (ImGui.Selectable(ps.RetargetSaveToThisMod, !toNewMod) && toNewMod)
                 {
                     toNewMod = false;
-                    saveTo = SwitchingGroup(ctx);      // back to the author's size group, if they have one
+                    (saveTo, saveToChosen) = (Preselected(ctx), false);   // back to the author's size group, if they have one
                 }
                 if (ImGui.Selectable(ps.RetargetSaveToNewMod, toNewMod) && !toNewMod)
                 {
@@ -2004,6 +2013,11 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
     private string? SwitchingGroup(in RetargetContext ctx)
         => RefitCore.SwitchingGroup(ctx.Redirects, ctx.GamePath, record?.OwnGroups, singleGroups,
                                     ctx.IsVanilla ? null : ctx.ModelRel, multiGroups);
+
+    /// <summary>The group a save into the garment's own mod starts on: the author's that switches it, else, for a baked
+    /// model, the group of ours already holding its path (<see cref="RefitCore.OwnGroupAt"/>); null for a new one.</summary>
+    private string? Preselected(in RetargetContext ctx)
+        => SwitchingGroup(ctx) ?? RefitCore.OwnGroupAt(record, ctx.GamePath, SavePath(ctx), singleGroups);
 
     /// <summary>What this mod already has saved, and the ways to see it in Penumbra or take the last one back.</summary>
     private void DrawSaved(in RetargetContext ctx)

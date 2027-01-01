@@ -446,4 +446,58 @@ public class BodyModIndexTests : IDisposable
         var renamed = index.Refresh(new Dictionary<string, string> { ["rue"] = "Rue+ 2.0" }, modsRoot);
         Assert.Equal("Rue+ 2.0", Assert.Single(renamed).Name);
     }
+
+    private const string MensBoot = "chara/equipment/e0016/model/c0101e0016_sho.mdl";
+    private const string WomensBoot = "chara/equipment/e0016/model/c0201e0016_sho.mdl";
+
+    private static BodyRetargetWriter.Entry Saved(string group, string path, bool authors = false)
+        => new() { Group = group, Name = "Rue — WC", GamePath = path, File = "a.mdl", InAuthorGroup = authors };
+
+    [Fact]
+    [Trait("Plan", "AC-shared-model-womens-sizes-3")]
+    [Trait("Plan", "EDGE-shared-model-womens-sizes-11")]
+    public void One_group_per_baked_path() // [AC-shared-model-womens-sizes-3] [EDGE-shared-model-womens-sizes-11]
+    {
+        // Named in another language, or after another option: still the group that holds the path.
+        foreach (string name in new[] { "Körper — Stiefel", "Body — Gold" })
+        {
+            var record = new BodyRetargetWriter.Record { Options = [Saved(name, WomensBoot)] };
+            Assert.Equal(name, RefitCore.OwnGroupAt(record, MensBoot, WomensBoot, ["Size", name]));
+            Assert.Null(RefitCore.OwnGroupAt(record, MensBoot, WomensBoot, ["Size"]));          // gone from the mod
+            Assert.Null(RefitCore.OwnGroupAt(record, WomensBoot, WomensBoot, [name]));           // saved where it is drawn
+            Assert.Null(RefitCore.OwnGroupAt(record, MensBoot, MensBoot.Replace("c0101", "c0301"), [name]));
+        }
+        var two = new BodyRetargetWriter.Record
+        {
+            Options = [Saved("Old", WomensBoot), Saved("New", WomensBoot), Saved("Theirs", WomensBoot, authors: true), Saved("Other", MensBoot)],
+        };
+        Assert.Equal("New", RefitCore.OwnGroupAt(two, MensBoot, WomensBoot, ["Old", "New", "Theirs", "Other"]));
+        Assert.Equal("Old", RefitCore.OwnGroupAt(two, MensBoot, WomensBoot, ["Old", "Theirs", "Other"]));
+        Assert.Null(RefitCore.OwnGroupAt(null, MensBoot, WomensBoot, ["Old"]));
+
+        // The author's group first, in both refits: only where a name would be made up is the record asked.
+        string where = SourceText.Method(SourceText.Read("Proteus/Services/AutoRefit/AutoRefitWatcher.cs"),
+                                         "private (string? Root, string Group, string? CutFrom)? WhereItGoes(");
+        int author = where.IndexOf("RefitCore.SwitchingGroup(", StringComparison.Ordinal);
+        int ours = where.IndexOf("?? RefitCore.OwnGroupAt(", StringComparison.Ordinal);
+        Assert.True(author >= 0 && author < ours, $"{author} {ours}");
+        Assert.Contains("=> SwitchingGroup(ctx) ?? RefitCore.OwnGroupAt(record, ctx.GamePath, SavePath(ctx), singleGroups);",
+                        SourceText.Read("Proteus/Gui/BodyRetargetPanel.cs"));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-shared-model-womens-sizes-3")]
+    public void Only_up_baked_saves_look_in_the_record() // [AC-shared-model-womens-sizes-3]
+    {
+        string watcher = SourceText.Read("Proteus/Services/AutoRefit/AutoRefitWatcher.cs");
+        Assert.Contains("WhereItGoes(r, g, lead, redirects, item, savePath)", watcher);
+        Assert.Contains("WhereItGoes(r, g, targetMod, redirects, item, savePath)", watcher);
+        Assert.Contains("WhereItGoes(r, g, savedFor, j.Redirects, item, j.SavePath)",
+                        SourceText.Read("Proteus/Services/AutoRefit/AutoRefitWatcher.KeepEnds.cs"));
+        Assert.Contains("WhereItGoes(r, g, lead, redirects, item, r.Worn.GamePath)",
+                        SourceText.Read("Proteus/Services/AutoRefit/AutoRefitWatcher.Accessories.cs"));
+        // The hand panel: not for a new mod, and never over a group the user chose.
+        Assert.Contains("if (!saveToChosen && !toNewMod && saveToFor != SavePath(ctx)) saveTo = Preselected(ctx);",
+                        SourceText.Read("Proteus/Gui/BodyRetargetPanel.cs"));
+    }
 }

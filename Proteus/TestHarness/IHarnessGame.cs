@@ -52,7 +52,7 @@ internal sealed record ModList(IReadOnlyDictionary<string, string> Mods, string 
 
 /// <summary>The size set's settings a harness refit runs with: the Studio's current ones.</summary>
 internal sealed record RefitOptions(bool Yas, bool Ends, bool Piercings, bool Remake, bool KeepHiddenSkin = false,
-                                    bool Pubes = false);
+                                    bool Pubes = false, string? MadeOn = null, string? MadeOnSize = null);
 
 /// <summary>What an after-change did.</summary>
 /// <param name="Reloaded">Penumbra answered Success to the reload.</param>
@@ -94,7 +94,12 @@ internal interface IHarnessGame
     /// <summary>The body keys the mod's pieces are offered (key, body): every known body's, and those of the bodies without
     /// a table in <paramref name="asked"/> — by the slots the pieces need when installed, else by the key's race. Worker
     /// thread: reads its manifest, and builds only the asked derived bodies' tables.</summary>
-    IReadOnlyList<(string Key, string Body)> OfferedKeys(string modRoot, ModList mods, IReadOnlyList<string> asked);
+    /// <param name="ends">Shoes and gloves are among the pieces.</param>
+    IReadOnlyList<(string Key, string Body)> OfferedKeys(string modRoot, ModList mods, IReadOnlyList<string> asked, bool ends);
+
+    /// <summary>Why a run can't take <paramref name="madeOn"/> (a folder) or the <paramref name="size"/> of it, or null.
+    /// Worker thread: refreshes the body index.</summary>
+    JobError? CheckMadeOn(ModList mods, string madeOn, string? size);
 
     /// <summary>The body keys whose body mod is installed: the known ones, and the asked bodies without a table that
     /// resolve (<see cref="Services.DerivedBodies.Resolve"/>, by folder lookup only). Worker thread: refreshes the body

@@ -104,6 +104,10 @@ internal static partial class SizeSetRefit
         internal const string NoBodies = "no-bodies";
         internal const string NoBodyForRace = "no-body-for-race";
         internal const string MenGroupTaken = "men-group-taken";
+        /// <summary>An author's group has the name the sizes' own group would get (<c>SizeSetRefit.SharedEnds.cs</c>).</summary>
+        internal const string GroupTaken = "group-taken";
+        /// <summary>A men's shoe or glove women borrow could not be made a women's model.</summary>
+        internal const string NotBaked = "not-baked";
         internal const string MenMapsMissing = "men-maps-missing";
         internal const string NoGameData = "no-game-data";
         internal const string SameSkin = "same-skin";

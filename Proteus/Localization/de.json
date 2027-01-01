@@ -5872,7 +5872,7 @@
     "description": ""
   },
   "SizeSet.EndsLeftOut.Fmt": {
-    "message": "Ausgelassene Schuhe und Handschuhe ({0}): Hake „Schuhe und Handschuhe einbeziehen“ an, um ihre Größen und Männerversionen zu machen.",
+    "message": "Ausgelassene Schuhe und Handschuhe ({0}). Hake „Schuhe und Handschuhe einbeziehen“ an, um Größen davon zu machen.",
     "description": ""
   },
   "SizeSet.AuthorsMens.Fmt": {
@@ -5976,7 +5976,7 @@
     "description": ""
   },
   "SizeSet.MadeOn.Tip": {
-    "message": "Der Körper-Mod, für den Brust und Beine dieses Mods gemacht wurden. Wird nur für Größen verwendet, die Proteus nicht selbst erkennen kann, etwa bei einem Mod für eine ältere Version eines Körpers (zum Beispiel Bibo+ vor Dawntrail). Lass es auf „Selbst erkennen“, außer Proteus meldet, dass es den Körper nicht erkennen konnte.",
+    "message": "Der Körper-Mod, für den dieser Mod gemacht wurde. Wird nur für Größen verwendet, die Proteus nicht selbst erkennen kann, etwa bei einem Mod für eine ältere Version eines Körpers (zum Beispiel Bibo+ vor Dawntrail) oder einem Stiefel ohne Haut. Lass es auf „Selbst erkennen“, außer Proteus meldet, dass es den Körper nicht erkennen konnte.",
     "description": ""
   },
   "SizeSet.UnreadableMadeOn.Fmt": {
@@ -6000,7 +6000,7 @@
     "description": ""
   },
   "SizeSet.MadeOnNoSizeName.Fmt": {
-    "message": "{0}: Es hat nicht genug Haut, um seine Größen daran zu erkennen, und keiner seiner Optionsnamen nennt eine der Größen von {1}, daher wurden keine Größen davon erstellt.",
+    "message": "{0}: Es hat nicht genug Haut, um seine Größen daran zu erkennen, und keiner seiner Optionsnamen nennt eine der Größen von {1}, daher wurden keine Größen davon erstellt. Wähle unter „Gemacht für“ auch die Größe, für die es gemacht wurde, und füge die Größen erneut hinzu.",
     "description": ""
   },
   "SizeSet.MadeOnNoSizeTable.Fmt": {
@@ -6012,7 +6012,7 @@
     "description": ""
   },
   "SizeSet.MadeOnGiven.Fmt": {
-    "message": "{0}: Es hat zu wenig Haut, um seine Größen zu erkennen, und keiner seiner Optionsnamen nennt eine Größe; daher wurde es wie mit --made-on-size angegeben als auf der Größe {2} von {1} gemacht behandelt.",
+    "message": "{0}: Es hat zu wenig Haut, um seine Größen zu erkennen, und keiner seiner Optionsnamen nennt eine Größe; daher wurde es als auf der gewählten Größe {2} von {1} gemacht behandelt.",
     "description": ""
   },
   "SizeSet.LeftOut": {
@@ -6082,6 +6082,30 @@
   "SizeSet.ForMen.Tip.Fmt": {
     "message": "Die Oberteile und Hosen dieses Mods für Frauen bekommen eine Männerversion auf {0}: über die Körperkarten, die beim ersten Bedarf heruntergeladen werden, für Midlander-Männer angepasst, jeweils von der Größe des Autors, deren Körper – in Männerform gebogen – seinem am nächsten liegt. Sie werden in einer eigenen Gruppe „{1}“ gespeichert, die Frauengrößen bleiben also, wie sie sind. Auch seine Schuhe und Handschuhe für Frauen bekommen Männerversionen, über ihre Beine oder Arme angepasst, solange „Schuhe und Handschuhe einbeziehen“ angehakt ist, und ein Teil, das der Autor schon für Männer gemacht hat, behält seins.",
     "description": "Tooltip. {0} is a men's body (\"TBSE\"), {1} the group the men's versions go into."
+  },
+  "SizeSet.ForWomen.Fmt": {
+    "message": "{0} (für Frauen)"
+  },
+  "SizeSet.ForWomen.Tip.Fmt": {
+    "message": "Frauen tragen das Männermodell von {1}, weil es keins für Frauen gibt. Hake dies an, um Frauenmodelle davon in den Größen von {0} hinzuzufügen. Männer behalten das Modell des Autors. Hat es keine Haut, an der sich sein Körper erkennen lässt, wähle zuerst unter „Gemacht für“ den Körper und die Größe, für die es gemacht wurde."
+  },
+  "SizeSet.ForWomen.NoGameData": {
+    "message": "Die Spieldaten konnten nicht gelesen werden, daher kann Proteus nicht erkennen, ob Frauen die Männerschuhe oder -handschuhe dieses Mods tragen. Frauengrößen davon werden nicht angeboten."
+  },
+  "SizeSet.GroupTaken.Fmt": {
+    "message": "{0}: Der Mod hat schon eine Gruppe des Autors namens „{1}“, daher wurden keine Frauengrößen davon erstellt. Benenne diese Gruppe in Penumbra um und füge die Größen erneut hinzu."
+  },
+  "SizeSet.NoSkinChoose.Fmt": {
+    "message": "{0}: Es hat keine Haut, an der sich erkennen ließe, für welchen Körper es gemacht wurde, daher wurden keine Größen davon erstellt. Wähle diesen Körper und seine Größe unter „Gemacht für“ und füge die Größen erneut hinzu."
+  },
+  "SizeSet.MadeOnSize": {
+    "message": "Größe davon"
+  },
+  "SizeSet.MadeOnSize.Names": {
+    "message": "Aus den Optionsnamen"
+  },
+  "SizeSet.MadeOnSize.Tip": {
+    "message": "Die Größe dieses Körpers, für die der Mod gemacht wurde. Gilt für jedes Teil, das zu wenig Haut hat, um einen Körper daran zu erkennen, und keine Größe in seinen Optionsnamen nennt, etwa einen Lederstiefel. Andere Teile werden wie bisher erkannt."
   },
   "SizeSet.MensGroup": {
     "message": "Männerkörper",

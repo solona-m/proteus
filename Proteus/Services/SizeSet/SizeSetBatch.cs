@@ -74,7 +74,7 @@ internal static class SizeSetBatch
     /// The bodies asked for, in the order the size set runs them (<see cref="SupportedBodies.Ordered"/>): the table's keys
     /// in its order, then <c>mod:women:&lt;folder&gt;</c> and <c>mod:men:&lt;folder&gt;</c> by folder. Case, spaces and
     /// repeats do not matter; "all" is every known women's body. Null, with why, when a key is neither, a body key is
-    /// malformed (an empty folder, a separator, "." or "..", "@women" on a folder's), or none is given.
+    /// malformed (an empty folder, a separator, "." or "..", "@women" or "@men" on a folder's), or none is given.
     /// </summary>
     internal static IReadOnlyList<string>? ParseKeys(string list, out string? error)
     {
@@ -91,7 +91,7 @@ internal static class SizeSetBatch
         foreach (string k in asked)
         {
             if (SupportedBodies.Choices.Any(c => c.Key == k)) keys.Add(k);
-            else if (DerivedBodies.TryParse(k, out string race, out string folder) && !folder.EndsWith(SizeSetRefit.AcrossSuffix, StringComparison.Ordinal))
+            else if (DerivedBodies.TryParse(k, out string race, out string folder) && !SizeSetKey.HasSuffix(folder))
                 keys.Add(DerivedBodies.KeyOf(folder, race == "0101"));
             else unknown.Add(k);
         }
@@ -197,9 +197,10 @@ internal static class SizeSetBatch
             foreach (var (key, _, _) in SupportedBodies.Choices.Where(c => c.Male))
             {
                 wanted.Add(key);
-                wanted.Add(key + SizeSetRefit.AcrossSuffix);
+                wanted.Add(new SizeSetKey(key, SizeSetKeyKind.ForMen).ToString());
             }
         var bodies = AskedListed(asked, installed ?? []);
+        // No game reader: "for women" can't be asked for here, so which shoes women borrow need not be found out.
         return SizeSetRefit.Offered(SizeSetRefit.Basis(pieces, modRoot), bodies, installed: installed ?? [])
                            .Select(c => c.Key).Where(wanted.Contains).ToList();
     }
@@ -278,7 +279,7 @@ internal static class SizeSetBatch
         var (pieces, endsLeftOut, _) = SizeSetRefit.ReadPieces(root, inputs.ReadGameFile, inputs.Ends, dropped.Add,
                                                                 accessories: inputs.Accessories);
         var keys = RunKeys(pieces, inputs.Keys, inputs.Men, root, bodies);
-        var bodyKeys = keys.Select(k => k.Replace(SizeSetRefit.AcrossSuffix, "", StringComparison.Ordinal)).Distinct().ToList();
+        var bodyKeys = keys.Select(k => SizeSetKey.Parse(k).Body).Distinct().ToList();
         var bodyMods = BodyModsOf(bodyKeys, bodies);
         var missing = bodyKeys.Where(k => !SupportedBodies.Installed(k, bodies)).ToList();
         // A folder asked for that is a known body's: said which key to ask for instead — only when that key finds its

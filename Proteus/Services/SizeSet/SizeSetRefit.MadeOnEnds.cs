@@ -11,7 +11,7 @@ namespace Proteus.Services;
 /// A women's shoe with no skin at all — a boot all leather — sized on the body chosen under "Made on": each of the
 /// author's sizes placed on that body's legs by where its shaft's cloth sits, or, where that is unclear, by the size its
 /// option name gives (as KAN-6 places a skinless chest or legs piece, <see cref="TrustOn"/>) — or, no option name of the
-/// shoe giving one, by the CLI's --made-on-size (<see cref="EndByName"/>). From there it is sized as
+/// shoe giving one, by the size given with "Made on" (<see cref="EndByName"/>). From there it is sized as
 /// any shoe is (<c>SizeSetRefit.Ends.cs</c>): the author's foot kept, only the shaft refitted. The rules, with no file
 /// read here but the bodies the cloth is measured against.
 /// </summary>
@@ -108,9 +108,8 @@ internal static partial class SizeSetRefit
     /// <summary>
     /// The size a skinless shoe's option places it on by name on the "Made on" body's legs — or, when no option name of
     /// the shoe gives a size (none at all included: a shoe served outside any size group has no option), the size the
-    /// CLI's --made-on-size gave (<see cref="TrustOnOrGiven"/>, its rules exactly, on the body slot the shoe is placed
-    /// on: the legs). Without a given size it is <see cref="TrustOn"/> exactly, so the Studio, which never gives one,
-    /// places as before.
+    /// Studio's list or the CLI's --made-on-size gave (<see cref="TrustOnOrGiven"/>, its rules exactly, on the body slot the shoe is placed
+    /// on: the legs). Without a given size it is <see cref="TrustOn"/> exactly.
     /// </summary>
     /// <param name="pieceOptions">Every option name of the shoe, this one among them.</param>
     /// <param name="madeOnSize">The size given; null for none.</param>
@@ -134,7 +133,7 @@ internal static partial class SizeSetRefit
     /// <param name="clothOn">How the shaft's cloth sits on a size (<see cref="BodySizeMatch.ClothAgainst"/>), for Check
     /// in game; given by the caller, which holds the reading.</param>
     /// <param name="pieceOptions">Every option name of the shoe; null for this one alone.</param>
-    /// <param name="madeOnSize">The size the CLI's --made-on-size gave; null for none (the Studio never gives one).</param>
+    /// <param name="madeOnSize">The size the Studio's list or the CLI's --made-on-size gave; null for none.</param>
     internal static EndMadeOnRead PlaceEndOnMadeOn((BodyOption Option, float Gap, BodySizeMatch.Ranking Ranking)? keptCloth,
                                                    string? option, BodyModIndex.Entry madeOn, string race, bool yas,
                                                    bool followsChest, Func<BodyOption, (int Near, int Inside, float Gap)?> clothOn,
@@ -254,10 +253,13 @@ internal static partial class SizeSetRefit
     /// </summary>
     /// <param name="anyRead">Any of its files could be read at all.</param>
     /// <param name="fits">The reasons of the sizes tried on the "Made on" body; empty when none was.</param>
+    /// <param name="chooseOne">It is a shoe with no skin and nothing is chosen under "Made on", which is what would place
+    /// it: said so.</param>
     internal static (string Note, string Code) EndsUnplaced(string piece, bool anyRead, string? madeOn, string? madeOnName,
-                                                            IReadOnlyCollection<MadeOnFit> fits)
+                                                            IReadOnlyCollection<MadeOnFit> fits, bool chooseOne = false)
     {
         if (madeOn != null && fits.Count > 0) return UnreadableNote(piece, madeOn, madeOnName, false, fits, noneParsed: false);
+        if (anyRead && chooseOne) return (string.Format(Strings.SizeSet.NoSkinChooseFmt, piece), Codes.Unreadable);
         return anyRead ? (string.Format(Strings.SizeSet.UnreadableFmt, piece), Codes.Unreadable)
                        : (string.Format(Strings.SizeSet.EndsUnreadableFmt, piece), Codes.EndsUnreadable);
     }
