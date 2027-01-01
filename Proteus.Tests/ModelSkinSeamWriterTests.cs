@@ -279,7 +279,7 @@ public class ModelSkinSeamWriterTests
     [InlineData(true)]
     public void A_mirrored_sheets_far_side_changes_hand_only(bool minus)
     {
-        // One side's sheet used by both, onto one that is upside down: every binormal turns half round, and only the -X side's
+        // One side's sheet used by both, onto one turned half round: every binormal turns half round, and only the -X side's
         // handedness turns over. Its flow direction, and its shape key's vertex, go the same way as the rest or not at all.
         var flow = new Vector4(0.6f, 0.8f, 0f, 1f);
         var skin = Grid(spares: [new(0.351f, 0.301f)]) with { Shapes = [("shp_a", [(1, 20)])] };
@@ -288,9 +288,9 @@ public class ModelSkinSeamWriterTests
             Positions = skin.Positions.Select(p => minus ? new Vector3(-p.X, p.Y, p.Z) : p).ToArray(),
             Flow = skin.Positions.Select(_ => flow).ToArray(),
         };
-        static (float, float)? Doubled(float u, float v, int side) => (side < 0 ? 0.5f - u * 0.5f : 0.5f + u * 0.5f, 1f - v);
+        static (float, float)? HalfRound(float u, float v, int side) => (side < 0 ? 0.5f + u * 0.5f : 0.5f - u * 0.5f, 1f - v);
         var model = Model(skin);
-        var (_, now, stats, _) = Run(model, Doubled, mirrored: true);
+        var (_, now, stats, _) = Run(model, HalfRound, mirrored: true);
         Assert.True(stats is { Left: 0, Relit: 21 }, stats.ToString());
         Assert.Equal(stats.Added, SkinSeamMeasure.AssertSameSurface(model, now, SecondSkinWriter.IsBodySkinMaterial, SecondSkinWriter.IsBodySkinMaterial));
         var lit = SkinSeamMeasure.Read(now).Single();
