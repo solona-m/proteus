@@ -28,7 +28,7 @@ internal static class SyntheticModel
 {
     // Vertex element types and usages, as the model format numbers them (see SecondSkinWriter.ReadTyped).
     private const byte Float2 = 1, Float3 = 2, UByte4 = 5, UByte4n = 8, Half2 = 13, Half4 = 14;
-    private const byte UsePosition = 0, UseBlendWeight = 1, UseBlendIndices = 2, UseNormal = 3, UseUV = 4, UseBinormal = 6;
+    private const byte UsePosition = 0, UseBlendWeight = 1, UseBlendIndices = 2, UseNormal = 3, UseUV = 4, UseFlow = 5, UseBinormal = 6;
 
     /// <summary>A skinned model's stream 0: position, four blend weights, four blend indices — the game's own layout.</summary>
     private const int SkinnedStride = 20;
@@ -526,11 +526,14 @@ internal static class SyntheticModel
         /// <summary>Shape keys on this mesh: each value re-points one of its index slots to another of its vertices.</summary>
         internal (string Name, (ushort Slot, ushort Replace)[] Values)[] Shapes { get; init; } = [];
 
+        /// <summary>Per vertex, a flow direction (usage 5) after the binormal, as anisotropic models carry; null for none.</summary>
+        internal Vector4[]? Flow { get; init; }
+
         /// <summary>Store uv0 as two halves, as many game models do.</summary>
         internal bool HalfUv { get; init; }
 
         internal int UvBytes => HalfUv ? 4 : UvStride;
-        internal int Stride1 => UvBytes + (Binormals != null ? 4 : 0);
+        internal int Stride1 => UvBytes + (Binormals != null ? 4 : 0) + (Flow != null ? 4 : 0);
     }
 
     /// <summary>Stream 0 of a <see cref="BuildSurface"/> model: position, normal, blend weights, blend indices.</summary>
@@ -617,9 +620,9 @@ internal static class SyntheticModel
                 var uv = mesh.Uv[i];
                 vBuf.Write(mesh.HalfUv ? BitConverter.GetBytes((Half)uv.X) : BitConverter.GetBytes(uv.X));
                 vBuf.Write(mesh.HalfUv ? BitConverter.GetBytes((Half)uv.Y) : BitConverter.GetBytes(uv.Y));
-                if (mesh.Binormals is not { } binormals) continue;
                 static byte Stored(float f) => (byte)MathF.Round((f * 0.5f + 0.5f) * 255f);
-                vBuf.Write([Stored(binormals[i].X), Stored(binormals[i].Y), Stored(binormals[i].Z), Stored(binormals[i].W)]);
+                foreach (var frame in new[] { mesh.Binormals, mesh.Flow })
+                    if (frame != null) vBuf.Write([Stored(frame[i].X), Stored(frame[i].Y), Stored(frame[i].Z), Stored(frame[i].W)]);
             }
 
             int meshIndices = 0;
@@ -665,6 +668,8 @@ internal static class SyntheticModel
             WriteElem(decl, 4, 1, 0, mesh.HalfUv ? Half2 : Float2, UseUV, 0);
             if (mesh.Binormals != null) WriteElem(decl, 5, 1, (byte)mesh.UvBytes, UByte4n, UseBinormal, 0);
             else decl.AsSpan(5 * 8, 8).Fill(0xFF);
+            if (mesh.Flow != null) WriteElem(decl, 6, 1, (byte)(mesh.Stride1 - 4), UByte4n, UseFlow, 0);
+            else decl.AsSpan(6 * 8, 8).Fill(0xFF);
             ms.Write(decl);
         }
 

@@ -39,7 +39,7 @@ public class ModelSkinSeamWriterTests
     /// <summary>The conversion every refit made until now, and the finished model.</summary>
     private static (byte[] Today, byte[] Now, ModelSkinSeamWriter.Stats Stats, List<string> Log) Run(byte[] model,
         UVRemapService.UvConversion? map = null, Func<byte[], byte[]>? damage = null, UVRemapService.UvConversion? walk = null,
-        bool levels = false)
+        bool levels = false, bool mirrored = false)
     {
         map ??= SkinSeamPlanTests.Turned;
         var (meshes, log) = (new List<FaceUvRewriter.ConvertedMesh>(), new List<string>());
@@ -47,7 +47,7 @@ public class ModelSkinSeamWriterTests
         Assert.NotNull(today);
         today = damage?.Invoke(today) ?? today;
         if (levels) meshes[1] = meshes[1] with { Lod = 1 };
-        var now = ModelSkinSeamWriter.Finish(today, meshes, walk ?? map, mirrored: false, log.Add, out var stats);
+        var now = ModelSkinSeamWriter.Finish(today, meshes, walk ?? map, mirrored, log.Add, out var stats);
         return (today, now, stats, log);
     }
 
@@ -198,6 +198,7 @@ public class ModelSkinSeamWriterTests
     [InlineData("into the indices")]
     [InlineData("past its record")]
     [InlineData("over its uv")]
+    [InlineData("as whole numbers")]
     public void Frames_stored_out_of_place_are_not_written(string how)
     {
         var (today, now, stats, log) = Run(Model(Grid()), damage: m =>
@@ -208,12 +209,14 @@ public class ModelSkinSeamWriterTests
             {
                 case "into the indices": W32(m, mo + 24, U32(m, 40) - 19 * 12); break;              // the last vertex lies past the data
                 case "past its record": m[binormal + 2] = 14; break;                                // 8 bytes where 4 are left
+                case "as whole numbers": m[binormal + 2] = 5; break;                                // no type a direction is written in
                 case "over its uv": m[binormal + 1] = 4; break;
             }
             return m;
         });
         Assert.Contains(log, l => l.Contains("keeps its lighting", StringComparison.Ordinal));
         Assert.Equal(0, stats.Relit);
+        if (how == "as whole numbers") Assert.Contains(log, l => l.Contains("stored as type 5", StringComparison.Ordinal));
         if (how == "into the indices") Assert.Equal(today, now);
         else Assert.Equal(SkinSeamMeasure.Read(today).Single().Uv, SkinSeamMeasure.Read(now).Single().Uv[..20]);
     }
@@ -267,6 +270,50 @@ public class ModelSkinSeamWriterTests
         Assert.Equal(back.Pos[21], back.Pos[copy]);
         Assert.InRange(back.Uv[copy].X, 0f, 0.01f);
         Assert.True(SkinSeamMeasure.Dir(back.Binormal[20]).Y > 0.99f && SkinSeamMeasure.Dir(back.Binormal[copy]).Y > 0.99f);
+    }
+
+    [Theory]
+    [Trait("Plan", "AC-gen3-skin-seams-3")]
+    [Trait("Plan", "EDGE-gen3-skin-seams-8")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_mirrored_sheets_far_side_changes_hand_only(bool minus)
+    {
+        // One side's sheet used by both, onto one that is upside down: every binormal turns half round, and only the -X side's
+        // handedness turns over. Its flow direction, and its shape key's vertex, go the same way as the rest or not at all.
+        var flow = new Vector4(0.6f, 0.8f, 0f, 1f);
+        var skin = Grid(spares: [new(0.351f, 0.301f)]) with { Shapes = [("shp_a", [(1, 20)])] };
+        skin = skin with
+        {
+            Positions = skin.Positions.Select(p => minus ? new Vector3(-p.X, p.Y, p.Z) : p).ToArray(),
+            Flow = skin.Positions.Select(_ => flow).ToArray(),
+        };
+        static (float, float)? Doubled(float u, float v, int side) => (side < 0 ? 0.5f - u * 0.5f : 0.5f + u * 0.5f, 1f - v);
+        var model = Model(skin);
+        var (_, now, stats, _) = Run(model, Doubled, mirrored: true);
+        Assert.True(stats is { Left: 0, Relit: 21 }, stats.ToString());
+        Assert.Equal(stats.Added, SkinSeamMeasure.AssertSameSurface(model, now, SecondSkinWriter.IsBodySkinMaterial, SecondSkinWriter.IsBodySkinMaterial));
+        var lit = SkinSeamMeasure.Read(now).Single();
+        foreach (int v in lit.Triangles.Append(20))
+        {
+            Assert.True(SkinSeamMeasure.Dir(lit.Binormal[v]).Y > 0.99f);
+            Assert.Equal(minus ? -1f : 1f, lit.Binormal[v].W, 0.01f);
+        }
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-gen3-skin-seams-3")]
+    [Trait("Plan", "EDGE-gen3-skin-seams-12")]
+    public void A_flow_direction_stays_as_it_was()
+    {
+        // Usage 5 is a direction in model space, not dP/du: an added corner has its original's, and none turns.
+        var skin = Grid();
+        skin = skin with { Flow = skin.Positions.Select((_, i) => new Vector4(0.6f, 0.8f, 0f, i % 2 == 0 ? 1f : -1f)).ToArray() };
+        var model = Model(skin);
+        var (_, now, stats, _) = Run(model);
+        Assert.Equal(Vs.Length, stats.Added);
+        SkinSeamMeasure.AssertSameSurface(model, now, SecondSkinWriter.IsBodySkinMaterial, SecondSkinWriter.IsBodySkinMaterial);
+        AssertLitAlongItsUvs(SkinSeamMeasure.Read(now).Single());
     }
 
     [Fact]

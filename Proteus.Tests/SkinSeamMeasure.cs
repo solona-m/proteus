@@ -146,21 +146,23 @@ internal static class SkinSeamMeasure
             {
                 if (y.Slots[i] < x.Pos.Length) { Assert.Equal(x.Slots[i], y.Slots[i]); continue; }
                 Assert.Equal(x.Pos[x.Slots[i]], y.Pos[y.Slots[i]]);
-                var (own, copy) = (y.Uv[x.Slots[i]], y.Uv[y.Slots[i]]);
-                Assert.True(MathF.Abs(MathF.Floor(own.X + 0.01f) - MathF.Floor(copy.X)) < 1.01f && float.IsFinite(copy.Y),
-                            $"an added vertex lies off the sheet, at {copy}");
+                // On the sheet its original was authored on: no farther out of that tile than half a percent.
+                var (own, copy) = (x.Uv[x.Slots[i]], y.Uv[y.Slots[i]]);
+                static bool Within(float tile, float at) => at >= tile - 0.005f && at <= tile + 1.005f;
+                Assert.True(Within(MathF.Floor(own.X), copy.X) && Within(MathF.Floor(own.Y), copy.Y),
+                            $"an added vertex lies off the sheet, at {copy}, a copy of one authored at {own}");
             }
         }
         return added;
     }
 
-    /// <summary>What a corner holds besides its first uv and its tangents — position, normal, weights, bones, colour, second uv —
+    /// <summary>What a corner holds besides its first uv and its binormal — position, normal, weights, bones, colour, second uv, flow —
     /// for every corner drawn, byte for byte.</summary>
     private static List<string> Carried(byte[] mdl, Skin s)
     {
         var src = SecondSkinWriter.Parse(mdl);
         int mo = src.MeshStart + s.Index * 36;
-        var fields = src.Decls[s.Index].Where(e => e.Usage is not (5 or 6) && !(e.Usage == 4 && e.UsageIndex == 0 && e.Type is 1 or 13))
+        var fields = src.Decls[s.Index].Where(e => e.Usage != 6 && !(e.Usage == 4 && e.UsageIndex == 0 && e.Type is 1 or 13))
                         .Select(e =>
                         {
                             int size = e.Type switch { 0 => 4, 1 => 8, 2 => 12, 3 => 16, 14 or 16 or 17 => 8, _ => 4 };

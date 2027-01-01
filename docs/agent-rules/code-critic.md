@@ -68,8 +68,8 @@ code keys match `en.json`), the supply-chain rule
   change the garment's shading. `FAIL`. Diff-scoped. One exception, by the
   user's decision: body-skin vertices the refit's nipple smoothing
   (`SmoothCoveredNipples`) moves are reshaded, else the flattened skin still
-  shades as a nipple. Garment and cloth normals never. A second, for tangents
-  only (`ModelSkinSeamWriter`): the tangent frame of body skin whose uvs were
+  shades as a nipple. Garment and cloth normals never. A second, for binormals
+  only (`ModelSkinSeamWriter`): the binormal of body skin whose uvs were
   converted to another layout is turned about the vertex's own normal by the
   angle the uvs turned, and its handedness flipped where the source layout was
   mirrored. Normals never.

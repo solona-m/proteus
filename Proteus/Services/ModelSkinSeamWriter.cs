@@ -319,7 +319,8 @@ internal static class ModelSkinSeamWriter
 
     // ── lighting ─────────────────────────────────────────────────────────────
 
-    /// <summary>Turn each converted mesh's stored tangent and binormal about the vertex's own normal. In place; returns how
+    /// <summary>Turn each converted mesh's stored binormal about the vertex's own normal. Usage 5, where a model has it, is an
+    /// anisotropic flow direction in model space: it does not follow the uvs, so it stays. In place; returns how
     /// many vertices were written. A frame two meshes read (levels of detail can share their vertices) turns once.</summary>
     private static int Relight(byte[] o, Source src, List<Job> jobs, Action<string>? log)
     {
@@ -328,14 +329,13 @@ internal static class ModelSkinSeamWriter
         foreach (var job in jobs)
         {
             if (Element(job.Decl, UseNormal) is not { } normal) continue;
-            var frames = new[] { Element(job.Decl, UseTangent1), Element(job.Decl, UseTangent2) }.OfType<VElem>().ToList();
-            if (frames.Count == 0) continue;
-            if (frames.FirstOrDefault(f => f.Type is not (2 or 3 or 8 or 10 or 14)) is { Usage: not 0 } odd)
+            if (Element(job.Decl, UseTangent1) is not { } el) continue;
+            if (el.Type is not (2 or 3 or 8 or 10 or 14))
             {
-                log?.Invoke($"skin seams: mesh {job.Mesh} keeps its lighting — it is stored as type {odd.Type}");
+                log?.Invoke($"skin seams: mesh {job.Mesh} keeps its lighting — it is stored as type {el.Type}");
                 continue;
             }
-            if (frames.Append(normal).Any(el => !Fits(o, job, el)))
+            if (!Fits(o, job, normal) || !Fits(o, job, el))
             {
                 log?.Invoke($"skin seams: mesh {job.Mesh} keeps its lighting — it is not stored where the mesh says");
                 continue;
@@ -350,20 +350,14 @@ internal static class ModelSkinSeamWriter
                 var n = new Vector3(nx, ny, nz);
                 if (!Measurable(n)) continue;
                 n = Vector3.Normalize(n);
-                bool wrote = false;
-                foreach (var el in frames)
-                {
-                    int at = At(o, job.Record, job.VertexBase, el, v);
-                    var (x, y, z, w) = Signed(o, at, el.Type);
-                    var was = new Vector3(x, y, z);
-                    if (!Measurable(was) || !turned.Add(at)) continue;
-                    var now = was * cos + Vector3.Cross(n, was) * sin + n * (Vector3.Dot(n, was) * (1f - cos));
-                    // A mirrored sheet runs u the other way on one side: the tangent turns round, the binormal does not.
-                    if (flip && el.Usage == UseTangent2) now = -now;
-                    WriteVec4Typed(o, at, el.Type, now.X, now.Y, now.Z, flip ? -w : w);
-                    wrote = true;
-                }
-                if (wrote) written++;
+                int at = At(o, job.Record, job.VertexBase, el, v);
+                var (x, y, z, w) = Signed(o, at, el.Type);
+                var was = new Vector3(x, y, z);
+                if (!Measurable(was) || !turned.Add(at)) continue;
+                var now = was * cos + Vector3.Cross(n, was) * sin + n * (Vector3.Dot(n, was) * (1f - cos));
+                // A mirrored sheet runs u the other way on one side: only the handedness tells.
+                WriteVec4Typed(o, at, el.Type, now.X, now.Y, now.Z, flip ? -w : w);
+                written++;
             }
         }
         return written;
@@ -428,12 +422,12 @@ internal static class ModelSkinSeamWriter
         if (ModelPartReader.Read(after) == null) throw new NotGrown("the grown model did not read back");
     }
 
-    /// <summary>Which bytes of a vertex must not change: all of them, but uv0 and the frame of a converted mesh.</summary>
+    /// <summary>Which bytes of a vertex must not change: all of them, but uv0 and the binormal of a converted mesh.</summary>
     private static bool[] Mask(VElem[] decl, int stream, int stride, bool converted)
     {
         var keep = Enumerable.Repeat(true, stride).ToArray();
         if (!converted) return keep;
-        foreach (var usage in (ReadOnlySpan<byte>)[UseUV, UseTangent1, UseTangent2])
+        foreach (var usage in (ReadOnlySpan<byte>)[UseUV, UseTangent1])
             if (Element(decl, usage) is { } el && el.Stream == stream)
             {
                 int width = usage == UseUV ? el.Type is 13 or 14 ? 4 : 8          // uv1 shares the element
