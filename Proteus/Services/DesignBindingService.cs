@@ -107,6 +107,7 @@ public partial class DesignBindingService : IDisposable
         new() { WriteIndented = true, PropertyNameCaseInsensitive = true, Encoder = ProteusJson.Encoder };
 
     private readonly string storePath;
+    private readonly PendingJsonFile file;
     private readonly object gate = new();
     private DesignBindingStore store = new();
 
@@ -162,6 +163,7 @@ public partial class DesignBindingService : IDisposable
             compositor.SetActiveColorOverride, compositor.SetActiveGearOverride, compositor.SetActiveStackOverride);
 
         storePath = Path.Combine(pluginInterface.ConfigDirectory.FullName, "design_bindings.json");
+        file = new PendingJsonFile(storePath, (what, ex) => log.Warning(ex, "[Proteus] design bindings: the file's {0} failed.", what));
         Load();
 
         glamourer.LocalPlayerStateFinalized += OnGlamourerStateFinalized;
@@ -203,6 +205,7 @@ public partial class DesignBindingService : IDisposable
         sweepCts.Dispose();
         Volatile.Write(ref bootRestoreDone, 1);
         framework.Update -= OnBootRestoreTick;   // idempotent; safe when it was never subscribed
+        file.Flush();                            // only a save still owed: a failed or background one
     }
 
     // ── UI / accessors ─────────────────────────────────────────────────────────
@@ -3098,29 +3101,13 @@ public partial class DesignBindingService : IDisposable
         }
     }
 
-    // Latest serialized store awaiting a write, and the gate that keeps writes from interleaving.
-    private readonly object writeGate = new();
-    private string? pendingJson;
-
     /// <summary>
     /// Serialize now (the caller holds <c>gate</c>) but write off the calling thread, since the file reaches tens of
-    /// MB. The newest snapshot wins; superseded flushes find nothing and skip.
+    /// MB. The newest snapshot wins.
     /// </summary>
     private void SaveDeferred()
     {
-        try { Interlocked.Exchange(ref pendingJson, JsonSerializer.Serialize(store, JsonOpts)); }
-        catch (Exception ex) { log.Warning(ex, "[Proteus] Failed to serialize design bindings."); return; }
-
-        Task.Run(() =>
-        {
-            lock (writeGate)
-            {
-                var json = Interlocked.Exchange(ref pendingJson, null);
-                if (json == null) return;   // a later flush already wrote a newer snapshot
-                try { File.WriteAllText(storePath, json); }
-                catch (Exception ex) { log.Warning(ex, "[Proteus] Failed to save design bindings."); }
-            }
-        });
+        if (Serialized() is { } json) file.Later(json);
     }
 
     /// <summary>
@@ -3153,16 +3140,13 @@ public partial class DesignBindingService : IDisposable
                 oldDir, newDir, records, look ? ", live override moved" : "", held ? ", temporary hold moved" : "");
     }
 
-    private void Save()
+    /// <summary>Serialize and write now (the caller holds <c>gate</c>). False when it isn't on disk: the save stays owed.</summary>
+    private bool Save() => Serialized() is { } json && file.Now(json);
+
+    private string? Serialized()
     {
-        try
-        {
-            File.WriteAllText(storePath, JsonSerializer.Serialize(store, JsonOpts));
-        }
-        catch (Exception ex)
-        {
-            log.Warning(ex, "[Proteus] Failed to save design bindings.");
-        }
+        try { return JsonSerializer.Serialize(store, JsonOpts); }
+        catch (Exception ex) { log.Warning(ex, "[Proteus] Failed to serialize design bindings."); return null; }
     }
 
     private static Dictionary<string, OverlayGearOverride> CloneGear(IEnumerable<ProteusModBinding> mods)
