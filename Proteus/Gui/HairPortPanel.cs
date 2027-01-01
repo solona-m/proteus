@@ -18,7 +18,8 @@ namespace Proteus.Gui;
 /// <summary>
 /// The Body size tool for a hairstyle: "Port to all races". Lists every other race of the hairstyle's sex and what the
 /// mod has for it — then, under "Also for the other sex", every race of the other sex, never ticked for the user (the
-/// same number is another style there) — and ports the ticked ones into the same options of the mod (<see cref="HairPortBuilder"/>,
+/// same number is another style there), a Miqo'te race twice when the hairstyle has no ears: as it is, and with the ears of
+/// the game's own hairstyle (<see cref="HairEars"/>) — and ports the ticked ones into the same options of the mod (<see cref="HairPortBuilder"/>,
 /// <see cref="HairPortWriter"/>). The work runs on a worker; this starts it, shows how far it got, and reloads the mod.
 /// </summary>
 /// <param name="readGameFile">Reads a game path from the game's own data. Called from workers.</param>
@@ -27,8 +28,10 @@ internal sealed class HairPortPanel(Func<string, byte[]?> readGameFile, IPluginL
     /// <summary>What the mod has of one race. <see cref="OtherSexAuthored"/>: a race of the other sex, which the mod has
     /// its own model of the hairstyle for (for some race of that sex) — the author's look for that sex, not ours to
     /// replace. <see cref="PortedElsewhere"/>: another hairstyle of the mod has a port of the race in a place this one is
-    /// published from, which porting this one there replaces (#71).</summary>
-    public enum State { Open, Covered, Ported, Stale, NoStyle, OtherSexAuthored, PortedElsewhere }
+    /// published from, which porting this one there replaces (#71). <see cref="PortedOtherEars"/>: of a race listed twice,
+    /// the port there is the other line's, which porting this one replaces. <see cref="NoEars"/>: the game's own hairstyle
+    /// has no ears to add.</summary>
+    public enum State { Open, Covered, Ported, Stale, NoStyle, OtherSexAuthored, PortedElsewhere, PortedOtherEars, NoEars }
 
     /// <param name="OtherSex">Listed under "Also for the other sex".</param>
     /// <param name="OwnVersion">A port across the sexes the mod has since made its own model of that sex for: left as it
@@ -36,8 +39,13 @@ internal sealed class HairPortPanel(Func<string, byte[]?> readGameFile, IPluginL
     /// <param name="OwnSkeleton">A port across the sexes the mod has since given the race a skeleton of its own for:
     /// its carried skeleton taken out once, never remade.</param>
     /// <param name="PortedFrom">For <see cref="State.PortedElsewhere"/>, the other hairstyle's game path.</param>
+    /// <param name="Ears">The race's line "with ears".</param>
     public sealed record Row(ushort Race, State State, bool OtherSex = false, bool OwnVersion = false, bool OwnSkeleton = false,
-                             string? PortedFrom = null);
+                             string? PortedFrom = null, bool Ears = false)
+    {
+        /// <summary>The line's own widget id: a race may have two.</summary>
+        internal string Id => $"hairPortRace{Race}{(Ears ? "Ears" : "")}";
+    }
 
     /// <summary>Whether the open model is a hairstyle, whose Body size tool is this panel instead of the garment refit.</summary>
     public static bool Shows(string? gamePath) => gamePath != null && HairPortPlan.Parse(gamePath) != null;
@@ -45,15 +53,20 @@ internal sealed class HairPortPanel(Func<string, byte[]?> readGameFile, IPluginL
     /// <summary>
     /// One row per other race of the hairstyle's sex, in race order: made by the author, ported (current or out of
     /// date), one the game offers no such hairstyle to, or open to port. Then one per race of the other sex, the same
-    /// way — or, with no port there, "the mod has its own version for this sex" when it does.
+    /// way — or, with no port there, "the mod has its own version for this sex" when it does. Right after a Miqo'te race,
+    /// that race "with ears" when <paramref name="offersEars"/>. A race's ports may differ from option to option: while both
+    /// lines are listed, one port with ears makes them all that line's; listed once, the line has every port.
     /// </summary>
     /// <param name="gameHas">Whether the game has its own model of this hairstyle for a race.</param>
     /// <param name="isStale">Whether an existing port is out of date.</param>
     /// <param name="serving">The places the hairstyle is published from (<see cref="HairPortBuilder.Serving"/>): a port of
     /// another hairstyle in one of them is <see cref="State.PortedElsewhere"/>. Null: none is looked for.</param>
+    /// <param name="offersEars">The hairstyle is published from some place without ears of its own.</param>
+    /// <param name="gameHasEars">Whether the game's own model of it for a race has ears to take. Null: every one.</param>
     public static List<Row> Rows(string sourceGamePath, IReadOnlyList<HairPortPlan.Owner> owners, HairPortRecord record,
                                  Func<ushort, bool> gameHas, Func<HairPortRecord.Entry, bool> isStale,
-                                 IReadOnlyList<HairPortPlan.Owner>? serving = null)
+                                 IReadOnlyList<HairPortPlan.Owner>? serving = null, bool offersEars = false,
+                                 Func<ushort, bool>? gameHasEars = null)
     {
         var rows = new List<Row>();
         if (HairPortPlan.Parse(sourceGamePath) is not { } at) return rows;
@@ -72,18 +85,35 @@ internal sealed class HairPortPanel(Func<string, byte[]?> readGameFile, IPluginL
                 : record.Ports.FirstOrDefault(e => e.TargetGamePath.Equals(target, StringComparison.OrdinalIgnoreCase)
                                                    && !SamePath(e.SourceGamePath, sourceGamePath)
                                                    && serving.Any(o => HairPortPlan.Same(o, e.Owner)));
+            bool both = offersEars && HairPortBaker.HasEars(race);
+            var ported = ports.Count == 0 ? State.Open : ports.Any(isStale) ? State.Stale : State.Ported;
+            bool eared = both && ports.Any(e => e.Ears > 0);
             var state = authored.Contains(race) ? State.Covered
-                      : ports.Count > 0 ? (ports.Any(isStale) ? State.Stale : State.Ported)
+                      : ports.Count > 0 ? (eared ? State.PortedOtherEars : ported)
                       : otherSex && otherSexAuthored ? State.OtherSexAuthored
                       : !gameHas(race) ? State.NoStyle
                       : elsewhere != null ? State.PortedElsewhere
                       : State.Open;
-            bool held = otherSex && state is State.Ported or State.Stale;
+            bool held = otherSex && ports.Count > 0 && state != State.Covered;
             bool ownSkeleton = held && ports.Any(e => owners.FirstOrDefault(o => HairPortPlan.Same(o, e.Owner)) is { } o
                 && HairPortBuilder.AuthorTargetEst(o, defaults, e, race, at.Id,
                                                    HairPortBuilder.DefaultsPortEst(record.Ports, target)) != null);
-            rows.Add(new Row(race, state, otherSex, held && otherSexAuthored, ownSkeleton,
-                             state == State.PortedElsewhere ? elsewhere!.SourceGamePath : null));
+            var row = new Row(race, state, otherSex, held && otherSexAuthored, ownSkeleton,
+                              state == State.PortedElsewhere ? elsewhere!.SourceGamePath : null);
+            rows.Add(row);
+            if (!both) continue;
+            bool none = gameHasEars?.Invoke(race) == false;
+            rows.Add(row with
+            {
+                Ears = true,
+                // What stops or covers the plain line does this one too; else the ears decide.
+                State = state is State.Covered or State.OtherSexAuthored or State.NoStyle ? state
+                      : eared ? ported
+                      : none ? State.NoEars
+                      : ports.Count > 0 ? State.PortedOtherEars
+                      : state,
+                PortedFrom = none ? null : row.PortedFrom,
+            });
         }
         return rows;
     }
@@ -93,14 +123,27 @@ internal sealed class HairPortPanel(Func<string, byte[]?> readGameFile, IPluginL
 
     /// <summary>Whether a row can be ticked: open or out of date, and not a port across the sexes the mod has since
     /// answered itself (which is left as it is; Remove ports still takes it out).</summary>
-    internal static bool CanTick(Row r) => !r.OwnVersion && !r.OwnSkeleton && r.State is State.Open or State.Stale or State.PortedElsewhere;
+    internal static bool CanTick(Row r) => !r.OwnVersion && !r.OwnSkeleton && r.State is State.Open or State.Stale
+                                                                                 or State.PortedElsewhere or State.PortedOtherEars;
 
-    /// <summary>The races ticked on opening: every one there is something to do for — of the other sex, only an
-    /// out-of-date port the user made there before. Never one another hairstyle has ported (#71): replacing it is the
-    /// user's call.</summary>
-    public static IEnumerable<ushort> DefaultTicks(IEnumerable<Row> rows)
-        => rows.Where(r => CanTick(r) && r.State != State.PortedElsewhere && (!r.OtherSex || r.State == State.Stale))
-               .Select(r => r.Race);
+    /// <summary>The races ticked on opening, each with whether its line "with ears" is the one: every race there is
+    /// something to do for — of the other sex, and with ears, only an out-of-date port the user made there before. Never one
+    /// another hairstyle (#71) or the race's other line has ported: replacing it is the user's call.</summary>
+    public static IReadOnlyDictionary<ushort, bool> DefaultTicks(IEnumerable<Row> rows)
+        => rows.Where(r => CanTick(r) && (r.State == State.Stale || r.State == State.Open && !r.OtherSex && !r.Ears))
+               .ToDictionary(r => r.Race, r => r.Ears);
+
+    /// <summary>A line's label: the race, and "with ears" on that line.</summary>
+    internal static string Label(Row r)
+    {
+        string race = ModelRace.Describe($"{r.Race:D4}");
+        return r.Ears ? string.Format(Strings.HairPort.WithEarsFmt, race) : race;
+    }
+
+    /// <summary>Why the last port asked for left a line's race out, or null — only under the line that was asked for.</summary>
+    /// <param name="asked">What that port was asked to make: race to "with ears".</param>
+    internal static string? RefusalFor(Row r, IReadOnlyDictionary<ushort, string> refused, IReadOnlyDictionary<ushort, bool> asked)
+        => refused.TryGetValue(r.Race, out var why) && asked.GetValueOrDefault(r.Race) == r.Ears ? why : null;
 
     /// <summary>The note under "Also for the other sex": the number is another style for that sex in the game.</summary>
     internal static string OtherSexNote(int id) => string.Format(Strings.HairPort.OtherSexNoteFmt, id);
@@ -117,6 +160,8 @@ internal sealed class HairPortPanel(Func<string, byte[]?> readGameFile, IPluginL
             State.NoStyle => s.RaceNoStyle,
             State.OtherSexAuthored => s.RaceOtherSexAuthored,
             State.PortedElsewhere => string.Format(s.RacePortedFromFmt, StyleName(r.PortedFrom)),
+            State.PortedOtherEars => r.Ears ? s.RacePortedWithoutEars : s.RacePortedWithEars,
+            State.NoEars => s.RaceNoEars,
             _ => s.RaceOpen,
         };
         return r.OwnSkeleton ? $"{text} — {s.RaceOtherSexSkeleton}"
@@ -135,7 +180,8 @@ internal sealed class HairPortPanel(Func<string, byte[]?> readGameFile, IPluginL
     /// and undone. Set with <see cref="rows"/>.</summary>
     private string source = "";
     private string openFile = "";
-    private readonly HashSet<ushort> ticked = [];
+    /// <summary>The ticked races, each with whether it is its line "with ears": one line of a race at a time.</summary>
+    private readonly Dictionary<ushort, bool> ticked = [];
     /// <summary>A port or a removal in flight; <c>Removed</c> says which, for what the result line says.</summary>
     private Task<(HairPortBuilder.Plan Plan, HairPortWriter.Outcome Outcome, bool Removed)>? running;
     private CancellationTokenSource? cancel;
@@ -145,6 +191,8 @@ internal sealed class HairPortPanel(Func<string, byte[]?> readGameFile, IPluginL
     /// <summary>The result line holds ports made with something to look at in game.</summary>
     private bool resultWarn;
     private IReadOnlyDictionary<ushort, string> refused = new Dictionary<ushort, string>();
+    /// <summary>What the last port was asked to make, which says whose line a refusal goes under.</summary>
+    private IReadOnlyDictionary<ushort, bool> asked = new Dictionary<ushort, bool>();
     private PbdFile? pbd;
 
     /// <param name="modRoot">The open mod's folder.</param>
@@ -172,7 +220,7 @@ internal sealed class HairPortPanel(Func<string, byte[]?> readGameFile, IPluginL
             reading = null;
             (source, rows) = r.IsCompletedSuccessfully ? r.Result : (sourceGamePath, []);
             ticked.Clear();
-            ticked.UnionWith(DefaultTicks(rows));
+            foreach (var (race, ears) in DefaultTicks(rows)) ticked[race] = ears;
         }
 
         ImGui.TextUnformatted(s.Header.Split("###")[0]);
@@ -224,15 +272,15 @@ internal sealed class HairPortPanel(Func<string, byte[]?> readGameFile, IPluginL
 
     private void DrawRow(Row row)
     {
-        bool tick = ticked.Contains(row.Race);
+        bool tick = ticked.TryGetValue(row.Race, out bool ears) && ears == row.Ears;
         using (ImRaii.Disabled(!CanTick(row)))
-            if (ImGui.Checkbox($"{ModelRace.Describe($"{row.Race:D4}")}###hairPortRace{row.Race}", ref tick))
+            if (ImGui.Checkbox($"{Label(row)}###{row.Id}", ref tick))
             {
-                if (tick) ticked.Add(row.Race); else ticked.Remove(row.Race);
+                if (tick) ticked[row.Race] = row.Ears; else ticked.Remove(row.Race);
             }
         ImGui.SameLine();
         ImGui.TextDisabled(StateText(row));
-        if (refused.TryGetValue(row.Race, out var why))
+        if (RefusalFor(row, refused, asked) is { } why)
             ImGui.TextColored(new Vector4(1f, 0.45f, 0.4f, 1f), $"    {why}");
     }
 
@@ -259,17 +307,22 @@ internal sealed class HairPortPanel(Func<string, byte[]?> readGameFile, IPluginL
         // The places a port of another hairstyle would be replaced in: Build's own (#71). A combining group or an
         // unreadable earless record keeps them (Build refuses then, the list stays as it reads); copies whose author's
         // file is gone are left out.
-        var serving = HairPortBuilder.Serving(modRoot, owners, author).Owners;
+        var served = HairPortBuilder.Serving(modRoot, owners, author);
+        bool earless = served.Owners.Select(o => served.SourceOf.GetValueOrDefault(o) ?? HairPortPlan.FileFor(o, author)!)
+                             .Distinct(StringComparer.OrdinalIgnoreCase)
+                             .Any(rel => ReadMod(modRoot, rel) is { } b && !HairEars.DrawsEars(b));
         return (author, Rows(author, owners, record, race => readGame(HairPortPlan.HairPath(race, id)) != null,
-                             OutOfDate(modRoot, owners, record, readGame), serving));
+                             OutOfDate(modRoot, owners, record, readGame), served.Owners, earless,
+                             race => HairEars.GameHas(race, id, readGame)));
     }
 
     /// <summary>The Port button's bend: the ports of <paramref name="source"/> for the ticked races, by hand (no sharers
     /// dragged along). Reads only; call from a worker.</summary>
-    internal static HairPortBuilder.Plan PlanByHand(string modRoot, string source, IReadOnlyList<ushort> targets, PbdFile pbd,
+    /// <param name="ticks">Each race, and whether it gets the game's ears.</param>
+    internal static HairPortBuilder.Plan PlanByHand(string modRoot, string source, IReadOnlyDictionary<ushort, bool> ticks, PbdFile pbd,
                                                     Func<string, byte[]?> readGame, CancellationToken ct,
                                                     Action<int, int>? progress)
-        => HairPortBuilder.Build(modRoot, source, targets, pbd, readGame, withSharers: false, ct, progress);
+        => HairPortBuilder.Build(modRoot, source, ticks.Keys, pbd, readGame, withSharers: false, ct, progress, ticks);
 
     /// <summary>The Port button's save of a plan, remembered for the session as an automatic port's is (so the worn line
     /// and the list say its warnings again), and logged.</summary>
@@ -284,10 +337,11 @@ internal sealed class HairPortPanel(Func<string, byte[]?> readGameFile, IPluginL
                                  w.TargetGamePath, w.Into.Group, w.Into.Option);
             else
                 log?.Information("hair port: {0} → {1} in {2} / {3}, bent in {4} ms, skeleton entry {5}, carried from {6}, "
-                                 + "{7} point(s) pushed out of the skull, worst {8:F1} mm{9}",
+                                 + "{7} point(s) pushed out of the skull, worst {8:F1} mm{9}{10}",
                                  w.SourceGamePath, w.TargetGamePath, w.Into.Group, w.Into.Option, w.Millis, w.Est,
                                  w.SkeletonFrom, w.Pushed, w.PushWorst * 1000f,
-                                 w.NoScalp ? ", no scalp to push against: a face model has no skin mesh" : "");
+                                 w.NoScalp ? ", no scalp to push against: a face model has no skin mesh" : "",
+                                 w.Ears > 0 ? ", with the game's ears" : "");
         foreach (var (race, why) in plan.Refused) log?.Information("hair port: c{0:D4} not ported — {1}", race, why);
         return outcome;
     }
@@ -299,7 +353,8 @@ internal sealed class HairPortPanel(Func<string, byte[]?> readGameFile, IPluginL
 
     private void Start(string modRoot, string modDir, string sourceGamePath, Action<string> afterChange)
     {
-        var targets = ticked.ToList();
+        var targets = new Dictionary<ushort, bool>(ticked);
+        asked = targets;
         cancel = new CancellationTokenSource();
         var ct = cancel.Token;
         progress = string.Format(Strings.HairPort.PortingFmt, 0, targets.Count);

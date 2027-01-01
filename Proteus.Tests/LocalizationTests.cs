@@ -223,6 +223,31 @@ public sealed partial class LocalizationTests
         Assert.Contains("gear_bindings.json.before-bind-to-all.bak", text);
     }
 
+    /// <summary>[AC-miqote-ears-9] The "with ears" line's texts are translated with their placeholders, and each README
+    /// names the line.</summary>
+    [Theory]
+    [MemberData(nameof(AllLocales))]
+    [Trait("Plan", "AC-miqote-ears-9")]
+    public void Ears_strings_are_translated_and_every_readme_names_the_line(string lang)
+    {
+        var en = Load(Source);
+        var tr = Load(lang);
+        string[] keys = ["HairPort.Studio.WithEars.Fmt", "HairPort.Studio.PortedWithEars", "HairPort.Studio.PortedWithoutEars",
+                         "HairPort.Studio.NoEars", "HairPort.Refused.NoEars.Fmt", "HairPort.Refused.EarsUnreadable.Fmt",
+                         "HairPort.Refused.EarsAppend.Fmt"];
+        foreach (string key in keys)
+        {
+            if (lang != Source) Assert.NotEqual(en[key].Message, tr[key].Message);
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(en[key].Message, @"\{\d(:D4)?\}"))
+                Assert.Contains(m.Value, tr[key].Message);
+        }
+        var dir = new System.IO.DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "README.md"))) dir = dir.Parent;
+        var text = System.IO.File.ReadAllText(System.IO.Path.Combine(
+            dir!.FullName, lang == Source ? "README.md" : System.IO.Path.Combine("docs", $"README.{lang}.md")));
+        Assert.Contains(tr[keys[0]].Message.Replace("{0}", "") + "**", text);
+    }
+
     /// <summary>How each language says "switched off" in the gear-binding strings, and in its README's sentence.</summary>
     private static (string Strings, string Readme) SwitchedOff(string lang) => lang switch
     {

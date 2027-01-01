@@ -37,11 +37,13 @@ internal static class HairPortWriter
     /// saved.</param>
     /// <param name="PushWorst">The furthest any was pushed, in metres, for the log.</param>
     /// <param name="NoScalp">No scalp could be read to push against (a face model without a skin mesh), for the log.</param>
+    /// <param name="Ears">The <see cref="HairEars.Version"/> of the ears added to it, their files among
+    /// <paramref name="Materials"/>; 0 for none. A strip keeps the port's own.</param>
     public sealed record PortWrite(HairPortPlan.Owner Into, string SourceGamePath, string SourceFile, string SourceSha8,
                                    string TargetGamePath, byte[] Model, IReadOnlyList<MaterialWrite> Materials,
                                    long Millis = 0, int Est = 0, int SkeletonFrom = 0, bool Stripped = false,
                                    (int Est, int SkeletonFrom) StrippedFrom = default, int Pushed = 0, float PushWorst = 0f,
-                                   bool NoScalp = false);
+                                   bool NoScalp = false, int Ears = 0);
 
     /// <summary>The <c>Est</c> manipulation that gives a port's race its extra skeleton.</summary>
     internal static object EstFor(string targetGamePath, int entry)
@@ -136,7 +138,7 @@ internal static class HairPortWriter
                 // the one way to go without our own.
                 if (!w.Stripped && w.Materials.FirstOrDefault(m => HairMaterialPath.IsOwnName(m.GamePath)
                                                                    && !MayPublish(owners, owner, record, m.GamePath)
-                                                                   && !PublishedByDefaults(owners, owner, m.GamePath))
+                                                                   && !MayBorrow(owners, owner, m.GamePath))
                     is { } unpublishable)
                     return new Outcome(false, Covered(unpublishable.GamePath), 0);
                 // Every file this save would write, checked before anything is: the port and each material copy of its own
@@ -209,6 +211,7 @@ internal static class HairPortWriter
                         // A strip is the same port, made when and how it was.
                         Auto = stripped ? was!.Auto : auto,
                         PortVersion = stripped ? was!.PortVersion : HairPortBaker.Version, Est = w.Est, SkeletonFrom = w.SkeletonFrom,
+                        Ears = stripped ? was!.Ears : w.Ears,
                     });
                 }
 
@@ -284,7 +287,7 @@ internal static class HairPortWriter
         var replaced = remade.ToHashSet();
         var left = record.Ports.Where(p => !replaced.Contains(p)).Concat(written ?? []).ToList();
         return was.Materials
-                  .Where(m => !add.ContainsKey(m.Key)
+                  .Where(m => !add.ContainsKey(m.Key) && OursToDrop(m.Key, m.Value)
                               && (HairMaterialPath.IsOwnName(m.Key)
                                   ? !left.Any(p => ReliesOn(p, owner, m.Key, owners ?? []))
                                   : !left.Any(p => HairPortPlan.Same(p.Owner, owner) && p.Materials.ContainsKey(m.Key))))
@@ -293,18 +296,27 @@ internal static class HairPortWriter
 
     /// <summary>
     /// Whether <paramref name="entry"/>'s model may name the own-named material <paramref name="gamePath"/>: a port
-    /// across the sexes to the race the name was made for, of a hairstyle whose material folder holds it. Read from the
-    /// record alone, so it may say yes for a port that names none — it only ever keeps a redirect longer.
+    /// across the sexes — or, for the ears' own files, one with ears — to the race the name was made for, of a hairstyle
+    /// whose material folder (or, for the ears' textures, texture folder) holds it. Read from the record alone, so it may
+    /// say yes for a port that names none — it only ever keeps a redirect longer.
     /// </summary>
     internal static bool NeedsOwn(HairPortRecord.Entry entry, string gamePath)
     {
         if (!HairMaterialPath.IsOwnName(gamePath)) return false;
         if (HairPortPlan.Parse(entry.TargetGamePath) is not { } t || HairPortPlan.Parse(entry.SourceGamePath) is not { } s)
             return false;
-        if (HairMaterialPath.OwnRace(gamePath) != t.Race || !CrossSexRefit.CrossesSex(s.Race, t.Race)) return false;
-        string folder = $"chara/human/c{HairMaterialPath.Race(t.Race, t.Id):D4}/obj/hair/h{t.Id:D4}/material/";
-        return gamePath.Replace('\\', '/').StartsWith(folder, StringComparison.OrdinalIgnoreCase);
+        if (HairMaterialPath.OwnRace(gamePath) != t.Race) return false;
+        bool ears = HairMaterialPath.IsEarsName(gamePath);
+        if (ears ? entry.Ears <= 0 : !CrossSexRefit.CrossesSex(s.Race, t.Race)) return false;
+        string path = gamePath.Replace('\\', '/'), folder = HairMaterialPath.Folder(t.Race, t.Id);
+        return path.StartsWith($"{folder}/material/", StringComparison.OrdinalIgnoreCase)
+               || ears && path.StartsWith($"{folder}/texture/", StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>Whether a redirect of an own-named file may be taken out at all: one of the ears' names only while it names
+    /// a file of ours. The record travels inside the mod, so it may claim a file of the author's under such a name.</summary>
+    private static bool OursToDrop(string gamePath, string file)
+        => !HairMaterialPath.IsEarsName(gamePath) || HairPortPlan.IsPortFile(file);
 
     /// <summary>
     /// Whether <paramref name="entry"/> draws with <paramref name="owner"/>'s redirect of the own-named material
@@ -315,7 +327,8 @@ internal static class HairPortWriter
     {
         if (!NeedsOwn(entry, gamePath)) return false;
         if (HairPortPlan.Same(entry.Owner, owner)) return true;
-        if (!owner.IsDefault) return false;
+        // A port with ears publishes their files itself, never borrowed from the default data (MayBorrow).
+        if (!owner.IsDefault || HairMaterialPath.IsEarsName(gamePath)) return false;
         var own = owners.FirstOrDefault(o => HairPortPlan.Same(o, entry.Owner));
         return own == null || HairPortPlan.FileFor(own, gamePath) == null;
     }
@@ -326,19 +339,27 @@ internal static class HairPortWriter
         => !owner.IsDefault && owners.FirstOrDefault(o => o.IsDefault) is { } defaults
            && HairPortPlan.FileFor(defaults, gamePath) != null;
 
+    /// <summary>Whether a port of <paramref name="owner"/> may go without publishing <paramref name="gamePath"/> itself
+    /// because the default data does (<see cref="PublishedByDefaults"/>). Never one of the ears' files: a port that can't
+    /// publish those is kept from it by the author's own file there, which is not the ears' material.</summary>
+    internal static bool MayBorrow(IReadOnlyList<HairPortPlan.Owner> owners, HairPortPlan.Owner owner, string gamePath)
+        => !HairMaterialPath.IsEarsName(gamePath) && PublishedByDefaults(owners, owner, gamePath);
+
     /// <summary>
     /// Whether a redirect of <paramref name="gamePath"/> may be published from <paramref name="owner"/>: the path is
     /// ours there already — a port file, or what the record says a port of the option added (a redirect to the author's
     /// own file lives outside Hair Ports/ and is still ours to carry and later take out) — or free (see
-    /// <see cref="HairPortPlan.CanPortInto"/>). The author's own redirect always wins.
+    /// <see cref="HairPortPlan.CanPortInto"/>). The author's own redirect always wins. One of the ears' names is only ever
+    /// given a file of ours, so there the record is not asked.
     /// </summary>
     internal static bool MayPublish(IReadOnlyList<HairPortPlan.Owner> owners, HairPortPlan.Owner owner, HairPortRecord record,
                                     string gamePath)
     {
         if (HairPortPlan.FileFor(owner, gamePath) is not { } existing) return HairPortPlan.CanPortInto(owners, owner, gamePath);
         return HairPortPlan.IsPortFile(existing)
-            || record.Ports.Any(p => HairPortPlan.Same(p.Owner, owner) && p.Materials.TryGetValue(gamePath, out var mine)
-                                     && HairPortRecord.Rel(mine).Equals(HairPortRecord.Rel(existing), StringComparison.OrdinalIgnoreCase));
+            || !HairMaterialPath.IsEarsName(gamePath)
+               && record.Ports.Any(p => HairPortPlan.Same(p.Owner, owner) && p.Materials.TryGetValue(gamePath, out var mine)
+                                        && HairPortRecord.Rel(mine).Equals(HairPortRecord.Rel(existing), StringComparison.OrdinalIgnoreCase));
     }
 
     internal static string Covered(string gamePath)
@@ -467,8 +488,9 @@ internal static class HairPortWriter
     /// <summary>
     /// Take each own-named material (<see cref="HairMaterialPath.IsOwnName"/>) a port in <paramref name="gone"/> may have
     /// drawn with out of every place where no port left relies on it (<see cref="ReliesOn"/>) — the place the record says
-    /// published it, and any other, since the <c>_portNNNN</c> marker is Proteus's alone. Kept wherever a port left still
-    /// draws with it. The error of a place that could not be written, or null.
+    /// published it, and any other, since the markers are Proteus's alone (the ears' also only while it names a file of
+    /// ours, <see cref="OursToDrop"/>). Kept wherever a port left still draws with it. The error of a place that could not
+    /// be written, or null.
     /// </summary>
     private static string? DropOwnMaterials(string modRoot, IReadOnlyList<HairPortPlan.Owner> owners, HairPortRecord record,
                                             IReadOnlyList<HairPortRecord.Entry> gone)
@@ -477,7 +499,7 @@ internal static class HairPortWriter
         foreach (var owner in owners)
         {
             var drop = owner.Files
-                .Where(f => HairMaterialPath.IsOwnName(f.Key) && gone.Any(e => NeedsOwn(e, f.Key))
+                .Where(f => HairMaterialPath.IsOwnName(f.Key) && OursToDrop(f.Key, f.Value) && gone.Any(e => NeedsOwn(e, f.Key))
                             && !record.Ports.Any(p => ReliesOn(p, owner, f.Key, owners)))
                 .ToDictionary(f => f.Key, f => f.Value, StringComparer.OrdinalIgnoreCase);
             if (drop.Count == 0) continue;

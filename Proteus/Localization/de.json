@@ -6395,6 +6395,34 @@
     "message": "von Frisur {0} portiert – diese zu portieren ersetzt sie",
     "description": ""
   },
+  "HairPort.Studio.WithEars.Fmt": {
+    "message": "{0} mit Ohren",
+    "description": ""
+  },
+  "HairPort.Studio.PortedWithEars": {
+    "message": "mit Ohren portiert – diese zu portieren ersetzt sie",
+    "description": ""
+  },
+  "HairPort.Studio.PortedWithoutEars": {
+    "message": "ohne Ohren portiert – diese zu portieren ersetzt sie",
+    "description": ""
+  },
+  "HairPort.Studio.NoEars": {
+    "message": "die Frisur des Spiels hat keine Ohren",
+    "description": ""
+  },
+  "HairPort.Refused.NoEars.Fmt": {
+    "message": "die Frisur {1} des Spiels für c{0:D4} hat keine Ohren zum Hinzufügen",
+    "description": ""
+  },
+  "HairPort.Refused.EarsUnreadable.Fmt": {
+    "message": "{0}, das ihre Ohren brauchen, konnte nicht aus dem Spiel gelesen werden",
+    "description": ""
+  },
+  "HairPort.Refused.EarsAppend.Fmt": {
+    "message": "die Ohren des Spiels konnten nicht hinzugefügt werden: {0}",
+    "description": ""
+  },
   "HairPort.Replaced.Fmt": {
     "message": "c{0:D4}: die aus Frisur {1} erstellte Portierung wurde ersetzt.",
     "description": ""

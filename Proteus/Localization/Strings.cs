@@ -1122,6 +1122,12 @@ public sealed class HairPortStrings
     /// <summary>{0} is the other hairstyle, e.g. c0201h0108.</summary>
     public readonly string RacePortedFromFmt = ProteusLoc.Localize("HairPort.Studio.PortedFrom.Fmt",
         "ported from hairstyle {0} — porting this one replaces it");
+    public readonly string WithEarsFmt = ProteusLoc.Localize("HairPort.Studio.WithEars.Fmt", "{0} with ears");
+    public readonly string RacePortedWithEars = ProteusLoc.Localize("HairPort.Studio.PortedWithEars",
+        "ported with ears — porting this one replaces it");
+    public readonly string RacePortedWithoutEars = ProteusLoc.Localize("HairPort.Studio.PortedWithoutEars",
+        "ported without ears — porting this one replaces it");
+    public readonly string RaceNoEars = ProteusLoc.Localize("HairPort.Studio.NoEars", "the game's own hairstyle has no ears");
 
     /// <summary>{0} is the race number, {1} the other hairstyle, e.g. c0201h0108.</summary>
     public readonly string ReplacedFmt = ProteusLoc.Localize("HairPort.Replaced.Fmt",
