@@ -17,8 +17,8 @@ internal enum HairLines { None = 0, Plain = 1, Ears = 2, Both = Plain | Ears }
 /// <para/>
 /// One group per mod, "On" and "Off", every race and hairstyle ported both ways in each. It is found by its entries, never
 /// by its name, so the user may rename it; an author's group of the same name is never written. Appended, never inserted,
-/// and taken out again only from the end, since Penumbra keeps a mod's settings by group position: elsewhere it stays, on
-/// an attribute nothing carries.
+/// since Penumbra keeps a mod's settings by group position; and never deleted: Penumbra fails to reload a mod with saved
+/// settings that lost a group (seen in game 2027-01-01). With nothing to switch it stays, on an attribute nothing carries.
 /// </summary>
 internal static class HairEarsSwitch
 {
@@ -40,9 +40,15 @@ internal static class HairEarsSwitch
 
     /// <summary>What a mod's ports and switch were before a save or an undo changed them, as attributes.</summary>
     /// <param name="HasEntries">Some group of the mod is, or was, the switch.</param>
-    /// <param name="Switched">With an eared port, and an entry in both options.</param>
+    /// <param name="Paired">With an entry in both options.</param>
     /// <param name="Eared">With an eared port.</param>
-    internal sealed record State(bool HasEntries, IReadOnlySet<string> Switched, IReadOnlySet<string> Eared);
+    /// <param name="Unknown">With a hairstyle in the mod that no port is recorded for — the author's, or a port whose record
+    /// was lost, which the switch still works on.</param>
+    internal sealed record State(bool HasEntries, IReadOnlySet<string> Paired, IReadOnlySet<string> Eared, IReadOnlySet<string> Unknown)
+    {
+        /// <summary>Whether the ears of a port of ours can be switched.</summary>
+        public bool Switched(string attribute) => Paired.Contains(attribute) && Eared.Contains(attribute);
+    }
 
     internal static State Look(IReadOnlyList<HairPortPlan.Owner> owners, HairPortRecord record)
     {
@@ -58,15 +64,18 @@ internal static class HairEarsSwitch
                     if (string.Equals(owners[i].Type, "Single", StringComparison.OrdinalIgnoreCase))
                         (e.On ? on : off).Add((owners[i].Group, i, e.Attribute));
                 }
-        var switched = on.Where(a => eared.Contains(a.Attribute)
-                                     && off.Any(b => b.Attribute == a.Attribute && b.Group == a.Group && b.Option != a.Option))
-                         .Select(a => a.Attribute).ToHashSet(StringComparer.Ordinal);
-        return new State(any, switched, eared);
+        var paired = on.Where(a => off.Any(b => b.Attribute == a.Attribute && b.Group == a.Group && b.Option != a.Option))
+                       .Select(a => a.Attribute).ToHashSet(StringComparer.Ordinal);
+        var unknown = !any ? [] : owners.SelectMany(o => o.Files).Select(f => AttributeOf(f.Key)).OfType<string>()
+                                        .ToHashSet(StringComparer.Ordinal);
+        unknown.ExceptWith(Recorded(record, _ => true));
+        return new State(any, paired, eared, unknown);
     }
 
-    private static HashSet<string> Eared(HairPortRecord record)
-        => record.Ports.Where(e => e.Ears > 0).Select(e => AttributeOf(e.TargetGamePath)).OfType<string>()
-                       .ToHashSet(StringComparer.Ordinal);
+    private static HashSet<string> Eared(HairPortRecord record) => Recorded(record, e => e.Ears > 0);
+
+    private static HashSet<string> Recorded(HairPortRecord record, Func<HairPortRecord.Entry, bool> which)
+        => record.Ports.Where(which).Select(e => AttributeOf(e.TargetGamePath)).OfType<string>().ToHashSet(StringComparer.Ordinal);
 
     /// <summary>
     /// Which lines the race of <paramref name="target"/> has from the hairstyle at <paramref name="source"/> — the one
@@ -79,7 +88,7 @@ internal static class HairEarsSwitch
                                             && e.SourceGamePath.Equals(source, StringComparison.OrdinalIgnoreCase)).ToList();
         if (ports.Count == 0) return HairLines.None;
         if (!ports.Any(e => e.Ears > 0)) return HairLines.Plain;
-        return AttributeOf(target) is { } attribute && Look(owners, record).Switched.Contains(attribute) ? HairLines.Both : HairLines.Ears;
+        return AttributeOf(target) is { } attribute && Look(owners, record).Switched(attribute) ? HairLines.Both : HairLines.Ears;
     }
 
     /// <summary>The switch's group name as the mod has it; null without one.</summary>
@@ -97,13 +106,13 @@ internal static class HairEarsSwitch
     internal static string Failed(string why)
         => string.Format(ProteusLoc.Localize("HairPort.Studio.EarsSwitchFailed.Fmt", "The switch for the ears could not be changed: {0}"), why);
 
-    /// <summary>A test seam: called before the group is written or deleted; it may throw to stand for a manifest that can't
+    /// <summary>A test seam: called before the group is written; it may throw to stand for a manifest that can't
     /// be written. Per thread. Never set outside tests.</summary>
     [ThreadStatic] internal static Action? BeforeWrite;
 
     /// <summary>
     /// Bring the group in line with the ports just saved or taken out. A race switched before stays switched while it has
-    /// an eared port; one in <paramref name="add"/> becomes so; one whose option the user deleted stays as they left it until
+    /// an eared port, or while nothing is recorded of it; one in <paramref name="add"/> becomes so; one whose option the user deleted stays as they left it until
     /// it is asked for; every other entry goes. Null when there was nothing to do. Never throws: the ports are already
     /// in, so what went wrong is said in <see cref="Result.Error"/>. The caller holds <see cref="ModManifestLock.Gate"/>.
     /// </summary>
@@ -119,8 +128,11 @@ internal static class HairEarsSwitch
         string name = GroupName;
         try
         {
-            var hold = before.Switched.Where(eared.Contains).Union(asked, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
-            var added = hold.Except(before.Switched, StringComparer.Ordinal).Select(RaceOf).Distinct().ToList();
+            var recorded = Recorded(record, _ => true);
+            bool Stays(string a) => before.Eared.Contains(a) ? eared.Contains(a)
+                                  : before.Unknown.Contains(a) && (eared.Contains(a) || !recorded.Contains(a));
+            var hold = before.Paired.Where(Stays).Union(asked, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+            var added = asked.Where(a => !before.Switched(a)).Order(StringComparer.Ordinal).Select(RaceOf).Distinct().ToList();
             var raw = PenumbraModMeta.ReadRawGroupsForWrite(modRoot);
             var ours = Enumerable.Range(0, raw.Count).Where(i => OptionsOf(raw[i]).Any(o => o.Entries.Count > 0)).ToList();
             if (ours.Count == 0)
@@ -138,8 +150,7 @@ internal static class HairEarsSwitch
             var options = OptionsOf(group);
             // One the user deleted the other half of is theirs to leave so, as long as it is the same ports' switch.
             var half = options.SelectMany(o => o.Entries).Select(e => e.Attribute)
-                              .Where(a => !hold.Contains(a) && before.Eared.Contains(a) && eared.Contains(a)).ToHashSet(StringComparer.Ordinal);
-            bool empty = hold.Count == 0 && half.Count == 0;
+                              .Where(a => !hold.Contains(a) && Stays(a)).ToHashSet(StringComparer.Ordinal);
 
             bool changed = false;
             var write = new List<PenumbraModMeta.FileOption>();
@@ -164,21 +175,18 @@ internal static class HairEarsSwitch
                         changed = true;
                     }
 
-            bool last = at == raw.Count - 1;
-            bool delete = empty && last && options.All(o => o.Entries.Count > 0 && o.Bare);
             bool mine = ours.Count == 1 && name.Length > 0
                         && string.Equals(PenumbraModMeta.TypeOf(group), "Single", StringComparison.OrdinalIgnoreCase)
                         && raw.Count(g => string.Equals(NameOf(g), name, StringComparison.OrdinalIgnoreCase)) == 1;
             if (!mine)
-                return changed || delete || added.Count > 0
+                return changed || added.Count > 0
                     ? new Result(name, [], false, string.Format(ProteusLoc.Localize("HairPort.EarsSwitch.LeftAlone.Fmt",
                         "the option group \"{0}\" was changed, or another has the same name, so it was left alone"), name))
                     : null;
-            if (!changed && !delete) return null;
+            if (!changed) return null;
 
             BeforeWrite?.Invoke();
-            if (delete) PenumbraModMeta.DeleteGroup(modRoot, name);
-            else PenumbraModMeta.WriteFileOptionGroup(modRoot, name, _ => NumberOf(group, "Priority"), write, defaultIndex);
+            PenumbraModMeta.WriteFileOptionGroup(modRoot, name, _ => NumberOf(group, "Priority"), write, defaultIndex);
             return new Result(name, added, true, null, MayBeOff: added.Count > 0);
         }
         catch (Exception ex)
@@ -189,9 +197,8 @@ internal static class HairEarsSwitch
 
     /// <param name="Entries">Our entries in it.</param>
     /// <param name="Others">Its other metadata edits.</param>
-    /// <param name="Bare">It holds nothing but our entries.</param>
     private sealed record GroupOption(PenumbraModMeta.FileOption Option, IReadOnlyList<(string Attribute, bool On)> Entries,
-                                      IReadOnlyList<object> Others, bool Bare)
+                                      IReadOnlyList<object> Others)
     {
         /// <summary>Which side of the switch it is.</summary>
         public bool On => Entries[0].On;
@@ -200,15 +207,13 @@ internal static class HairEarsSwitch
     private static List<GroupOption> OptionsOf(JsonElement group)
     {
         if (group.ValueKind != JsonValueKind.Object || PenumbraModMeta.FileOptionsOf(group) is not { } options) return [];
-        var raw = group.GetProperty("Options").EnumerateArray().Where(o => o.ValueKind == JsonValueKind.Object).ToList();
-        return options.Select((o, i) =>
+        return options.Select(o =>
         {
             var entries = new List<(string, bool)>();
             var others = new List<object>();
             foreach (var m in o.Manipulations ?? [])
                 if (m is JsonElement e && Read(e) is { } entry) entries.Add(entry); else others.Add(m);
-            bool swaps = raw[i].TryGetProperty("FileSwaps", out var s) && s.ValueKind == JsonValueKind.Object && s.EnumerateObject().Any();
-            return new GroupOption(o, entries, others, others.Count == 0 && o.Files.Count == 0 && !swaps);
+            return new GroupOption(o, entries, others);
         }).ToList();
     }
 

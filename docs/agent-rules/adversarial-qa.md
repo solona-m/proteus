@@ -891,3 +891,20 @@ emote: keep it to what the check needs.
   group still Off, `POST /actions/refit {"mod":"<a Bibo+ legs garment>","bodies":["rue"],"pubes":true}`, equip a made
   Rue+ size and confirm the legs draw. To set the group Off for the check only, hold Rue+ with
   `/actions/mod-settings` `"options"` (see **Checking other sizes**).
+
+## The ears' switch of hair ports
+
+The character must be a Miqo'te woman with hairstyle 118 and no hat: only the owner can change race, so ask, and ask
+before changing her hair (others may see her). Nothing shows on another race.
+
+1. Build the pack: `dotnet test … --filter "FullyQualifiedName~HairEarsSwitchPackLocalTests"` prints its `.pmp`. Install it
+   with `install-mod`.
+2. **Drawing.** Hold it on with a high priority, then with `"options":{"Miqo'te ears":["Off"]}`, then `["On"]`: a
+   screenshot each. Only the ears come and go. All hair gone means a material did not load, not the switch.
+3. **Removal.** Put back. Hold it on at a low priority, so her look stays; then the same with `"permanent":true` (refused
+   before the hold: discovery lists only mods with settings). Check the collection file: `Before` 1, `Miqo'te ears` 0.
+   `hair-port` with `"remove":true` on `c0201h0118`: the job must end `done` with `reloaded: true`, the group still there on
+   `atrx_proteus_ears_none`, `Before` still 1, no `[ERR]` in `/log`. **Deleting the group instead fails the reload**
+   (Penumbra's `CollectionStorage.OnModPathChange` throws), which is why it is never deleted.
+4. Port both again (`"both":["c0801"]`): `switch.mayBeOff` is true and the group is the same one.
+5. `put-back`, then `restore` the first job. The pack stays installed: name it to the owner to delete.

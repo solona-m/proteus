@@ -16,7 +16,7 @@ namespace Proteus.Tests;
 
 /// <summary>
 /// A Miqo'te race ported both with and without ears: one eared model, and an option group of the mod that hides them
-/// (<see cref="HairEarsSwitch"/>) — made, kept, and taken out again without touching anything of the author's or the user's.
+/// (<see cref="HairEarsSwitch"/>) — made, kept, and left without effect without touching anything of the author's or the user's.
 /// </summary>
 public class HairEarsSwitchTests
 {
@@ -178,10 +178,19 @@ public class HairEarsSwitchTests
     public void One_line_alone_adds_no_group(object line)
     {
         using var mod = HairMod();
-        string groups = Groups(mod).Count.ToString();
+        // The ports go into the author's options; the groups and options themselves are as they were.
+        string Shape() => string.Join("\n", Groups(mod).Select(g => g!["Name"] + ": " + string.Join(", ",
+            g["Options"]!.AsArray().Select(o => $"{o!["Name"]} {o["Manipulations"]?.ToJsonString()}"))));
+        string shape = Shape();
         var saved = Press(mod, (HairLines)line);
         Assert.Null(saved.Switch);
-        Assert.Equal(groups, Groups(mod).Count.ToString());
+        Assert.Equal(shape, Shape());
+        // The eared model is the untagged one but for the tag.
+        var model = mod.Get(Entry(mod).File);
+        var untagged = ModelAttributeWriter.ClearAttribute(model, Tag);
+        Assert.Equal(Drawn(untagged), Drawn(model));
+        Assert.Equal((HairLines)line == HairLines.Ears, !untagged.SequenceEqual(model));
+        Assert.Equal(ModelMaterialWriterTests.Drawn(untagged), ModelMaterialWriterTests.Drawn(model));
         // And again, when it has to be remade.
         mod.Put("long.mdl", HairModelOf(201, Id, 0.103f));
         Assert.Null(Press(mod, (HairLines)line).Switch);
@@ -252,7 +261,7 @@ public class HairEarsSwitchTests
         Assert.Equal("Miqo'te ears 2", (string)Groups(mod)[2]!["Name"]!);
         Assert.Equal(theirs, Groups(mod)[1]!.ToJsonString());
         Assert.True(Remove(mod).Ok);
-        Assert.Equal(2, Groups(mod).Count);
+        Assert.Equal(3, Groups(mod).Count);
         Assert.Equal(theirs, Groups(mod)[1]!.ToJsonString());
     }
 
@@ -260,20 +269,28 @@ public class HairEarsSwitchTests
 
     [Fact]
     [Trait("Plan", "AC-hair-ears-toggle-6")]
-    public void Remove_ports_takes_the_switch_out()
+    public void Remove_ports_leaves_the_switch_without_effect_and_nothing_else()
     {
         using var mod = HairMod(["Long", "Short"]);
         AppendGroup(mod, "Colour");
-        string groups = Groups(mod).ToJsonString();
+        var groups = Groups(mod).Select(g => g!.ToJsonString()).ToList();
         var files = Tree(mod);
         files.Remove("meta.json");
         Press(mod, HairLines.Both);
         var removed = Remove(mod);
         Assert.True(removed is { Ok: true, Message: "" });
-        Assert.Equal(groups, Groups(mod).ToJsonString());
+        // Never deleted: Penumbra can't reload a mod whose saved settings name a group that is gone.
+        Assert.Equal(groups, Groups(mod).SkipLast(1).Select(g => g!.ToJsonString()));
+        Assert.Equal(Pair(HairEarsSwitch.Neutral), Entries(Groups(mod)[^1]!));
         var after = Tree(mod);
         after.Remove("meta.json");
         Assert.Equal(files, after);
+
+        // Ported again, the same group switches them, and its saved choice may still be Off.
+        var again = Press(mod, HairLines.Both);
+        Assert.True(again.Switch is { Written: true, MayBeOff: true, Error: null });
+        Assert.Equal(groups.Count + 1, Groups(mod).Count);
+        Assert.Equal(Pair(), Entries(Groups(mod)[^1]!));
     }
 
     [Fact]
@@ -483,19 +500,38 @@ public class HairEarsSwitchTests
         Assert.Equal(BothPorted, States(mod));
     }
 
-    [Fact]
+    [Theory]
     [Trait("Plan", "EDGE-hair-ears-toggle-7")]
-    public void Entries_an_older_build_left_behind_give_no_switch()
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Entries_an_older_build_left_behind_give_no_switch(bool replaced)
     {
         using var mod = HairMod();
         Press(mod, HairLines.Both);
-        // An older build took the ports out and knew nothing of the group.
+        // An older build took the ports out, or put plain ones in their place, and knew nothing of the group.
         string group = Groups(mod)[1]!.ToJsonString();
-        Remove(mod);
-        Edit(mod, n => n["Groups"]!.AsArray().Add(JsonNode.Parse(group)));
-        Press(mod, HairLines.Ears);
+        if (replaced) Port(mod, ears: false); else Remove(mod);
+        Edit(mod, n => n["Groups"]![1] = JsonNode.Parse(group));
+        if (replaced) Assert.Equal(HairLines.Plain, HairEarsSwitch.LinesOf(mod.Owners, HairPortRecord.Read(mod.Root), Source, Target));
+        Port(mod, ears: true);
         Assert.Equal(EarsOnly, States(mod));
-        Assert.Null(HairEarsSwitch.GroupOf(mod.Owners));
+        Assert.Equal(Pair(HairEarsSwitch.Neutral), Entries(Switch(mod)));
+    }
+
+    /// <summary>The ports' record is gone, the tagged model still worn: its switch works, so another hairstyle's port leaves it.</summary>
+    [Fact]
+    [Trait("Plan", "EDGE-hair-ears-toggle-7")]
+    public void A_switch_whose_port_is_no_longer_recorded_is_kept()
+    {
+        using var mod = TwoStyleMod();
+        Press(mod, HairLines.Both, TwoStyles());
+        File.Delete(Path.Combine(mod.Root, "Proteus", "hairport.json"));
+        Press(mod, HairLines.Ears, TwoStyles(), OtherSource);
+        Assert.Equal(Pair(), Entries(Switch(mod)));
+        Press(mod, HairLines.Plain, TwoStyles(), OtherSource);
+        Assert.Equal([("On", Tag, true), ("On", OtherTag, true), ("Off", Tag, false), ("Off", OtherTag, false)], Entries(Switch(mod)));
+        Remove(mod, OtherSource);
+        Assert.Equal(Pair(), Entries(Switch(mod)));
     }
 
     [Theory]
@@ -544,7 +580,7 @@ public class HairEarsSwitchTests
         mod.Put("long.mdl", EaredSource(201));
         Press(mod, HairPortPanel.DefaultTicks(Rows(mod))[Miqo]);
         Assert.Equal(0, Entry(mod).Ears);
-        Assert.Single(Groups(mod));
+        Assert.Equal(Pair(HairEarsSwitch.Neutral), Entries(Switch(mod)));
     }
 
     [Theory]
@@ -561,7 +597,7 @@ public class HairEarsSwitchTests
         Press(mod, HairLines.Both);
         Press(mod, eared ? HairLines.Ears : HairLines.Plain, source: other);
         Assert.Equal(other, Entry(mod).SourceGamePath);
-        Assert.Equal(eared ? 2 : 1, Groups(mod).Count);
+        Assert.Equal(Pair(eared ? Tag : HairEarsSwitch.Neutral), Entries(Switch(mod)));
         Assert.Equal(eared ? HairLines.Both : HairLines.Plain, HairEarsSwitch.LinesOf(mod.Owners, HairPortRecord.Read(mod.Root), other, Target));
     }
 
