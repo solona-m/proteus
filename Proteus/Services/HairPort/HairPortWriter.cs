@@ -142,7 +142,7 @@ internal static class HairPortWriter
                     is { } unpublishable)
                     return new Outcome(false, Covered(unpublishable.GamePath), 0);
                 // Every file this save would write, checked before anything is: the port and each material copy of its own
-                // must land inside the mod (ModPath) — a remade port is overwritten in place, which no rollback restores.
+                // must land inside the mod (ModPath) — a remade port is overwritten in place.
                 var file = was?.File ?? HairPortPlan.PortFile(owner, w.TargetGamePath);
                 if (!ModPath.TryResolve(modRoot, file, out _))
                     return new Outcome(false, new UnsafeModPathException(file).Message, 0);
@@ -233,8 +233,12 @@ internal static class HairPortWriter
                 {
                     var drop = Unneeded(was!, owner, redirects[owner], record, plan.Select(p => p.Was), owners, entries);
                     if (drop.Count == 0) continue;
-                    PenumbraModMeta.RemoveOptionRedirects(modRoot, owner.Group, owner.Option, drop);
-                    takenOut.Add((owner, drop));
+                    // Only what the manifest really holds is taken out, so only that is ever put back: a path the author has
+                    // pointed elsewhere since, or taken away, stays so.
+                    var held = drop.Where(d => HairPortPlan.FileFor(owner, d.Key) is { } now && SameRel(now, d.Value))
+                                   .ToDictionary(d => d.Key, d => d.Value, StringComparer.OrdinalIgnoreCase);
+                    PenumbraModMeta.RemoveOptionRedirects(modRoot, owner.Group, owner.Option, held);
+                    takenOut.Add((owner, held));
                     dropped = true;
                 }
 
@@ -263,7 +267,7 @@ internal static class HairPortWriter
                 // and the record drops it on the next read, so the automatic path ports it again. Where its option was never
                 // written, the manifest still names it: it goes back to what it was.
                 PutBack(modRoot, overwritten.Where(f => !committed.Any(c => c.Owner == f.Owner)).ToList(),
-                        takenOut.Where(t => !committed.Any(c => c.Owner == t.Owner)).ToList(), record);
+                        takenOut.Where(t => !committed.Any(c => c.Owner == t.Owner)).ToList(), record, owners);
                 // Only files that were not there before.
                 foreach (var file in created.Where(f => !kept.Contains(f)))
                     if (ModPath.TryResolve(modRoot, HairPortRecord.Rel(file), out var full))
@@ -652,12 +656,12 @@ internal static class HairPortWriter
 
     /// <summary>
     /// Put the options a failed save never wrote back as they were: the redirects it had taken out, then the files it
-    /// wrote over. An option that can't be put back whole has its ports unpublished instead — the hair is then the game's
-    /// own, and the record drops them — rather than left naming a material nothing publishes.
+    /// wrote over. An option that can't be put back whole has its ports unpublished instead, with what only they drew with —
+    /// the hair is then the game's own, and the record drops them — rather than left naming a material nothing publishes.
     /// </summary>
     private static void PutBack(string modRoot, IReadOnlyList<(HairPortPlan.Owner Owner, string Rel, byte[] Was)> files,
                                 IReadOnlyList<(HairPortPlan.Owner Owner, Dictionary<string, string> Drop)> takenOut,
-                                HairPortRecord record)
+                                HairPortRecord record, IReadOnlyList<HairPortPlan.Owner> owners)
     {
         foreach (var owner in files.Select(f => f.Owner).Concat(takenOut.Select(t => t.Owner)).Distinct().ToList())
             try
@@ -669,9 +673,19 @@ internal static class HairPortWriter
             }
             catch (Exception)
             {
-                var ports = record.Ports.Where(p => HairPortPlan.Same(p.Owner, owner) && files.Any(f => SameRel(f.Rel, p.File)))
-                                  .ToDictionary(p => p.TargetGamePath, p => p.File, StringComparer.OrdinalIgnoreCase);
-                try { PenumbraModMeta.RemoveOptionRedirects(modRoot, owner.Group, owner.Option, ports); }
+                var gone = record.Ports.Where(p => HairPortPlan.Same(p.Owner, owner) && files.Any(f => SameRel(f.Rel, p.File))).ToList();
+                var remove = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var port in gone)
+                {
+                    foreach (var (path, rel) in Unneeded(port, owner, new Dictionary<string, string>(), record, gone, owners))
+                        remove[path] = rel;
+                    remove[port.TargetGamePath] = port.File;
+                }
+                try
+                {
+                    PenumbraModMeta.RemoveOptionRedirects(modRoot, owner.Group, owner.Option, remove,
+                        AnyEst([.. gone.Where(p => p.Est > 0).Select(p => (p.TargetGamePath, p.Est))]));
+                }
                 catch (Exception) { /* the manifest can't be written at all: nothing more can be done from here */ }
             }
     }

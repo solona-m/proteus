@@ -565,10 +565,7 @@ public class HairEarsTests
         var before = Tree(mod);
         before.Remove("meta.json");
         var redirects = mod.Owner("Cut", "Long").Files.OrderBy(f => f.Key).ToList();
-        var writes = Plan(mod, !eared).Writes;
-        HairPortWriter.BeforeMerge = _ => throw new IOException("boom");
-        try { Assert.False(HairPortWriter.Save(mod.Root, writes, auto: false).Ok); }
-        finally { HairPortWriter.BeforeMerge = null; }
+        FailToSave(mod, Plan(mod, !eared).Writes);
 
         var after = Tree(mod);
         after.Remove("meta.json");
@@ -577,6 +574,72 @@ public class HairEarsTests
         Assert.Equal(eared ? HairEars.Version : 0, Entry(mod).Ears);
         Assert.Contains(Miqo, Plan(mod, eared).Current);
         Port(mod, !eared);   // and it can be switched once the disk lets it
+    }
+
+    private static void FailToSave(Mod mod, IReadOnlyList<HairPortWriter.PortWrite> writes, Action? before = null)
+    {
+        HairPortWriter.BeforeMerge = _ => { before?.Invoke(); throw new IOException("boom"); };
+        try { Assert.False(HairPortWriter.Save(mod.Root, writes, auto: false).Ok); }
+        finally { HairPortWriter.BeforeMerge = null; }
+    }
+
+    /// <summary>What the author did with an ear path since stays theirs, a failed save included.</summary>
+    [Theory]
+    [Trait("Plan", "EDGE-miqote-ears-29")]
+    [InlineData("mine.tex")]
+    [InlineData(null)]
+    public void A_failed_switch_leaves_a_redirect_the_author_changed(string? theirs)
+    {
+        using var mod = HairMod();
+        Port(mod, ears: true);
+        mod.Put("mine.tex", [7]);
+        Edit(mod, n => { if (theirs == null) FilesOf(n, "Long").Remove(EarsNorm); else FilesOf(n, "Long")[EarsNorm] = theirs; });
+        FailToSave(mod, Plan(mod, ears: false).Writes);
+        Assert.Equal(theirs, HairPortPlan.FileFor(mod.Owner("Cut", "Long"), EarsNorm));
+        Assert.NotNull(HairPortPlan.FileFor(mod.Owner("Cut", "Long"), EarsMask));
+    }
+
+    /// <summary>A port with a hat fit goes back to what it was before the fit, whose record went with the remake.</summary>
+    [Fact]
+    [Trait("Plan", "EDGE-miqote-ears-19")]
+    public void A_failed_switch_of_a_hat_fitted_port_leaves_it_unfitted()
+    {
+        using var mod = HairMod();
+        Port(mod, ears: false);
+        string file = Entry(mod).File;
+        var plain = mod.Get(file);
+        var fitted = ModelAttributeWriter.AddShape(plain, HatCompatService.HatShape, new Dictionary<int, IReadOnlyDictionary<int, System.Numerics.Vector3>>
+        {
+            [0] = new Dictionary<int, System.Numerics.Vector3> { [HatCompatSolve.ReadLod0Meshes(plain)[0].Positions.Length / 2] = Head },
+        });
+        Assert.True(HatCompatService.LooksPatched(fitted));
+        mod.Put($"Proteus/{HatCompatService.BackupSubdir}/{file}", plain);
+        mod.Put("Proteus/hatcompat.json", System.Text.Encoding.UTF8.GetBytes(
+            System.Text.Json.JsonSerializer.Serialize(new HatCompatRecord { Files = [file] })));
+        mod.Put(file, fitted);
+
+        FailToSave(mod, Plan(mod, ears: true).Writes);
+        Assert.Equal(plain, mod.Get(file));
+        Assert.False(mod.Has($"Proteus/{HatCompatService.BackupSubdir}/{file}"));
+        Assert.Equal(file, HairPortPlan.FileFor(mod.Owner("Cut", "Long"), Target));
+    }
+
+    /// <summary>The old model can't be written back either: the port comes off whole, and the game's own hair shows.</summary>
+    [Theory]
+    [Trait("Plan", "EDGE-miqote-ears-19")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_port_that_cannot_be_put_back_is_unpublished(bool eared)
+    {
+        using var mod = HairMod();
+        Port(mod, eared);
+        string path = Path.Combine(mod.Root, Entry(mod).File.Replace('/', Path.DirectorySeparatorChar));
+        var writes = Plan(mod, !eared).Writes;
+        FileStream? held = null;
+        try { FailToSave(mod, writes, () => held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read)); }
+        finally { held?.Dispose(); }
+        Assert.Equal([Source], mod.Owner("Cut", "Long").Files.Keys);
+        Assert.Empty(HairPortRecord.Read(mod.Root).Ports);
     }
 
     /// <summary>Of two options, the one written before the failure is taken out whole; the other keeps its old port.</summary>
