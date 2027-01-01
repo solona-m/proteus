@@ -999,8 +999,8 @@ internal static partial class SizeSetRefit
     /// one size (Sheer Elegance's "SFW" and "NSFW"), where a men's body has one size: men get the one it was cut from.
     /// </summary>
     /// <param name="readings">What each of the author's files was read as this run (see <see cref="ReadingKey"/>).</param>
-    /// <param name="madeOnReadings">What the ones those could not place were read as on the <paramref name="madeOn"/>
-    /// body.</param>
+    /// <param name="madeOnReadings">What the others (null in <paramref name="readings"/>) were read as on the
+    /// <paramref name="madeOn"/> body.</param>
     internal static List<string> OtherVariants(Piece piece, string chosenFile, AutoRefitDecisions.Pick chosen,
                                                string preferred, IReadOnlyDictionary<string, AutoRefitDecisions.Pick?> readings,
                                                IReadOnlyDictionary<string, SourceReading>? madeOnReadings = null,

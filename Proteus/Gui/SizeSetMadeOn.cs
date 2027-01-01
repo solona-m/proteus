@@ -5,8 +5,8 @@ using System.Linq;
 namespace Proteus.Gui;
 
 /// <summary>
-/// The size set's "Made on" choice: the body mod the open mod's chest and legs were made on, for the sizes Proteus cannot
-/// read itself (see <see cref="Services.SizeSetRefit.Request.MadeOn"/>). Kept for the open mod alone and never saved — a
+/// The size set's "Made on" choice: the body mod the open mod's chest and legs were made on, always used
+/// for them (see <see cref="Services.SizeSetRefit.Request.MadeOn"/>). Kept for the open mod alone and never saved — a
 /// choice left over from one mod would read the next one's sizes on the wrong body.
 /// </summary>
 internal sealed class SizeSetMadeOn

@@ -675,8 +675,9 @@ public class SizeSetMadeOnLocalTests(ITestOutputHelper output, ObliqueRun obliqu
             var men = log.Sizes.Where(s => s.GamePath.Contains("c0101", StringComparison.Ordinal)).ToList();
             Assert.Contains(men, s => s.Body == "tbse-x" && s.Status == SizeStatus.Made);
             Assert.DoesNotContain(men, s => s.ReasonCode == SizeSetRefit.Codes.NotMadeOn);
-            Assert.DoesNotContain(log.Warnings, w => w.Contains("Made on", StringComparison.Ordinal)
-                                                     && w.StartsWith(men[0].Piece, StringComparison.Ordinal));
+            // Said, the body chosen being otherwise always used (EDGE-made-on-always-8).
+            Assert.Single(log.Warnings, w => w.Contains("Made on", StringComparison.Ordinal)
+                                             && w.StartsWith(men[0].Piece, StringComparison.Ordinal));
         }
         finally { Data.Delete(root); }
     }
