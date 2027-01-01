@@ -136,18 +136,17 @@ internal static class ModelMaterialWriter
         return new Result(o, src.MatCount, meshes, cut);
     }
 
-    private static (byte[] Model, List<(int Source, int Drawn)> Meshes) Emit(
-        byte[] s, SecondSkinWriter.Source src, IReadOnlyList<ModelPart> parts, string materialName, float overlayPush = 0f,
-        Func<TriangleKey, bool>? keepTriangle = null, bool cutAlphaOne = false)
+    /// <summary>
+    /// Refuses a model this writer and <see cref="ModelMeshAppendWriter"/> do not understand: what they take is one level of
+    /// detail holding every mesh, with every table where the format says it is. Gives back where the shape block ends
+    /// and where the padding byte before the bounding boxes is.
+    /// </summary>
+    internal static (int ShapesEnd, int PadAt) CheckLayout(byte[] s, SecondSkinWriter.Source src)
     {
-        bool overlay = overlayPush != 0f;   // negative: the copy sits under the surface
         int mh = src.Mh;
-        bool v6 = U32(s, 0) >= SecondSkinWriter.MdlVersionV6;
-        ushort meshCount = U16(s, mh + 4), attrCount = U16(s, mh + 6), submeshCount = U16(s, mh + 8);
-        ushort matCount = U16(s, mh + 10), boneCount = U16(s, mh + 12);
+        ushort meshCount = U16(s, mh + 4);
         ushort shapeCount = U16(s, mh + 16), shapeMeshCount = U16(s, mh + 18), shapeValueCount = U16(s, mh + 20);
 
-        // ── what this writer understands: one level of detail holding every mesh ──
         if (s[mh + 22] != 1 || s[64] != 1) Layout("it has more than one level of detail");
         if ((s[mh + 27] & 0x10) != 0) Layout("it carries extra levels of detail");
         if (s[mh + 26] != 0 || U16(s, mh + 38) != 0) Layout("it has terrain shadow meshes");
@@ -163,14 +162,30 @@ internal static class ModelMaterialWriter
         if (vb != src.Vb || ib != src.Ib || ib < vb + vSize || ib + iSize > s.Length)
             Layout("its vertex data is not laid out in order");
 
+        int shapesEnd = src.ShapeBlock + shapeCount * ShapeSize + shapeMeshCount * ShapeMeshSize
+                      + shapeValueCount * ShapeValueSize;
+        int padAt = shapesEnd + 4 + (int)U32(s, shapesEnd);
+        if (U32(s, 0) >= SecondSkinWriter.MdlVersionV6) padAt += s[mh + 43] * 32 + U16(s, mh + 48) * 16;
+        if (padAt + 1 + s[padAt] != src.ModelBBoxAt || src.ModelBBoxAt > vb)
+            Layout("its tables are not where the format says they are");
+        return (shapesEnd, padAt);
+    }
+
+    private static (byte[] Model, List<(int Source, int Drawn)> Meshes) Emit(
+        byte[] s, SecondSkinWriter.Source src, IReadOnlyList<ModelPart> parts, string materialName, float overlayPush = 0f,
+        Func<TriangleKey, bool>? keepTriangle = null, bool cutAlphaOne = false)
+    {
+        bool overlay = overlayPush != 0f;   // negative: the copy sits under the surface
+        int mh = src.Mh;
+        ushort meshCount = U16(s, mh + 4), attrCount = U16(s, mh + 6), submeshCount = U16(s, mh + 8);
+        ushort matCount = U16(s, mh + 10), boneCount = U16(s, mh + 12);
+        ushort shapeCount = U16(s, mh + 16), shapeMeshCount = U16(s, mh + 18), shapeValueCount = U16(s, mh + 20);
+
+        var (shapesEnd, padAt) = CheckLayout(s, src);
+        long vb = src.Vb, ib = src.Ib, vSize = U32(s, 40), iSize = U32(s, 52);
         int boneOffEnd = src.MatOffStart + (matCount + boneCount) * 4;
         int shapeMeshAt = src.ShapeBlock + shapeCount * ShapeSize;
         int shapeValueAt = shapeMeshAt + shapeMeshCount * ShapeMeshSize;
-        int shapesEnd = shapeValueAt + shapeValueCount * ShapeValueSize;
-        int padAt = shapesEnd + 4 + (int)U32(s, shapesEnd);
-        if (v6) padAt += s[mh + 43] * 32 + U16(s, mh + 48) * 16;
-        if (padAt + 1 + s[padAt] != src.ModelBBoxAt || src.ModelBBoxAt > vb)
-            Layout("its tables are not where the format says they are");
 
         // ── which triangles move, per mesh, as absolute index-buffer slots ──
         var moving = new SortedDictionary<int, HashSet<long>>();
