@@ -94,8 +94,9 @@ internal static class Program
                        always used, but for a size whose skin is clearly another body's; a chest or legs piece
                        without enough skin to tell its sizes by is placed on that body's size its option names give
                        (Small as S, and so on), else --made-on-size's, else on the nearest or its M as a best guess;
-                       options sharing one file give it a size only when they name the same one; a men's piece that
-                       is the women's model is made from that when the body has only women's; a skinless shoe's own sizes are read there by where its shaft
+                       where options share a file whose skin is there but unclear, their names count only when they
+                       name the same size; a men's piece that is the women's model is made from that when the body
+                       has only women's; a skinless shoe's own sizes are read there by where its shaft
                        sits on that body's legs, else by their option names; a glove-slot piece whose cloth covers
                        the chest (a jacket on the gloves slot) that can't be read otherwise is placed on that body's
                        chest size its option names give, else --made-on-size's, and sized as a chest piece; and a

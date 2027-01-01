@@ -160,9 +160,12 @@ public sealed class MadeOnAlwaysSizeTests(ITestOutputHelper output) : IDisposabl
         var twins = new Dictionary<string, string> { [RefitCore.Normal("s.mdl")] = "w.mdl", [RefitCore.Normal("l.mdl")] = "w.mdl" };
         var names = SizeSetRefit.TwinNames(redirects, mens, hers, twins, new HashSet<string>(), "w.mdl");
         Assert.Equal(["Small", "Large"], names.Order(StringComparer.Ordinal).Reverse());
-        // So neither name counts: the size chosen does, as for a women's piece of its own.
+        // So neither name counts where its skin is unclear: the size chosen does, as for a women's piece of its own. (With
+        // no skin at all it never gets this far: it is placed by its first option's name, as before.)
         Is("M", By.Chosen, Forced([.. names], "M", Unclear("L")));
-        Is("M", By.Chosen, Forced([.. names], "M", Unclear(null, Fit.NoMatch)));
+        // And the crossing reads its sources by those names.
+        Assert.Contains("file => TwinNames(redirects, piece, womens, twinOfFile, OurNames(root, piece.Group), file)",
+                        SourceText.Read("Proteus/Services/SizeSet/SizeSetRefit.MadeOnCross.cs"));
     }
 
     [Fact]
@@ -210,6 +213,10 @@ public sealed class MadeOnAlwaysSizeTests(ITestOutputHelper output) : IDisposabl
 
     /// <param name="chest">A chest every option gives too, whose legs then follow it; null for none.</param>
     private List<string> Run(string? chosen, byte[]? chest, (string Option, string File, byte[] Model)[] options)
+        => Lines(PieceLegs, chosen, null, chest, options).Where(l => l.Contains("put there", StringComparison.Ordinal)).ToList();
+
+    private List<string> Lines(string path, string? chosen, string? legsFrom, byte[]? chest,
+                               (string Option, string File, byte[] Model)[] options)
     {
         string root = Path.Combine(dir, "mod");
         Directory.CreateDirectory(root);
@@ -219,13 +226,31 @@ public sealed class MadeOnAlwaysSizeTests(ITestOutputHelper output) : IDisposabl
         File.WriteAllText(Path.Combine(root, PenumbraModMeta.MetaFile),
             "{ \"FileVersion\": 4, \"Name\": \"Jeans\", \"DefaultData\": { \"Files\": {}, \"FileSwaps\": {}, \"Manipulations\": [] },"
           + " \"Groups\": [ { \"Name\": \"Size\", \"Type\": \"Single\", \"Priority\": 0, \"DefaultSettings\": 0, \"Options\": ["
-          + string.Join(",", options.Select(o => $" {{ \"Name\": \"{o.Option}\", \"Files\": {{ \"{PieceLegs}\": \"{o.File}\"{also} }} }}")) + " ] } ] }");
+          + string.Join(",", options.Select(o => $" {{ \"Name\": \"{o.Option}\", \"Files\": {{ \"{path}\": \"{o.File}\"{also} }} }}")) + " ] } ] }");
         var plugin = Substitute.For<Dalamud.Plugin.Services.IPluginLog>();
-        SizeSetRefit.Run(new SizeSetRefit.Request(root, ["rue"], false, false, [Body()], null, MadeOn: "Bibo+") { MadeOnSize = chosen },
+        SizeSetRefit.Run(new SizeSetRefit.Request(root, ["rue"], false, false, [Body()], null, MadeOn: "Bibo+") { MadeOnSize = chosen, LegsFrom = legsFrom },
                          new SizeSetRefit.RunLog(), null, plugin, _ => { }, default);
         var lines = plugin.ReceivedCalls().SelectMany(c => c.GetArguments().OfType<object[]>().SelectMany(a => a).OfType<string>()).ToList();
         foreach (string line in lines) output.WriteLine(line);
-        return lines.Where(l => l.Contains("put there", StringComparison.Ordinal)).ToList();
+        return lines;
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-made-on-always-34")]
+    public void A_bare_chest_put_on_the_size_chosen_says_legs_from_was_not_applied() // [EDGE-made-on-always-34]
+    {
+        const string top = "chara/equipment/e0375/model/c0201e0375_top.mdl";
+        string legs = Rel(BiboLegs, "L");
+        List<string> Said(byte[] chest, string? legsFrom)
+        {
+            var lines = Lines(top, "M", legsFrom, null, [("Rue WC", "a.mdl", chest)]);
+            Assert.Contains(Rel(BiboChest, "M"), Assert.Single(lines, l => l.Contains("put there by the size chosen as ", StringComparison.Ordinal)));
+            return lines.Where(l => l.Contains("--legs-from not applied", StringComparison.Ordinal)).ToList();
+        }
+        byte[] bare = Strip(0.205f, "/mt_c0201e0375_top_a.mtrl");
+        Assert.Contains(BiboChest.Sizes.Single(s => s.Name == "M").LegsRel!, Assert.Single(Said(bare, legs)));
+        Assert.Empty(Said(bare, null));
+        Assert.Empty(Said(NearM, legs));   // skin to read its hem by
     }
 
     // Most of it 5 mm off M, enough skin to read; its end 30 mm off, past what a size of the body may be.
