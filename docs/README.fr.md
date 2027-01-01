@@ -73,6 +73,7 @@ Liste tous les mods Penumbra qui contiennent un fichier Proteus. Cliquez sur un 
 | Prio | Priorité dans la pile de composition de Proteus. Les nombres les plus bas passent en premier (couche du bas). Glissez pour changer ; Ctrl-clic pour saisir une valeur. |
 | Préréglage | Le look enregistré que porte ce mod. Choisis-en un autre pour changer sans ouvrir l'éditeur de couleurs. Affiche — pour un mod sans préréglages. |
 | Couleurs | Ouvre l'éditeur de couleurs de ce mod. Skindent, l'ombre de contact et le creux sur les bords de sangle, se règle là, sous **Effets**. |
+| Liaisons | **Lier à tout** enregistre le mod tel qu'il est maintenant dans toutes vos liaisons. Maintenez Ctrl ou Maj et cliquez dessus. Voir [Liaisons](#liaisons). |
 
 Cliquez sur **Actualiser** pour forcer une recomposition manuelle, ou faites un Maj-clic dessus pour d'abord tout reconstruire. Proteus recompose aussi automatiquement dès que vous changez une option ou un réglage Penumbra, changez d'équipement, ou changez de race ou de corps.
 
@@ -233,6 +234,10 @@ Tant qu'une liaison est active, les modifications faites dans l'éditeur de coul
 | Vider les emplacements que le design ne définit pas | Quand vous appliquez un design lié, vide les emplacements d'équipement et de lunettes qu'il ne définit pas et désactive les packs importés qu'il n'a pas capturés, pour qu'aucun morceau du look précédent ne subsiste. Désactivé par défaut. Non utilisé pour l'automatisation, et les armes ainsi que l'emplacement qui héberge une seconde peau sont laissés tranquilles. |
 
 Un design enregistré avant que les liaisons ne capturent tout le personnage est marqué **Mods Proteus uniquement**. Appliquez-le et appuyez sur **Mettre à jour** pour capturer le reste.
+
+**Lier à tout**, sur chaque ligne de l'onglet Mods, enregistre ce seul mod tel qu'il est maintenant dans toutes les liaisons de design à la fois : activé ou non, priorité, options, couleurs et réglages de couche. Maintenez Ctrl ou Maj et cliquez dessus. Les liaisons d'équipement qui apportent déjà le mod sont aussi mises à jour, et celles d'une fonction désactivée ne sont pas ignorées. Le mod n'est pas ajouté aux liaisons d'équipement qui ne l'apportent pas : une pièce qui désactive les mods Proteus non cochés désactive donc toujours celui-ci.
+
+Il n'y a pas de bouton d'annulation, mais les fichiers tels qu'ils étaient avant la dernière utilisation sont conservés dans le dossier de configuration de Proteus, `%APPDATA%\XIVLauncher\pluginConfigs\Proteus`, sous les noms `design_bindings.json.before-bind-to-all.bak` et `gear_bindings.json.before-bind-to-all.bak`. Pour revenir en arrière, fermez le jeu et mettez-les à la place des originaux.
 
 #### Liaisons d'équipement
 

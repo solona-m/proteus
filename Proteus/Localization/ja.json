@@ -2563,6 +2563,38 @@
     "message": "このMODのストラップや衣服の縁に対するアンビエントオクルージョンの影と\nSkindentingのノーマル凹みです。被覆を肌に押し当てられた布として扱うため、\nタトゥーや肌のディテールには適しません。そのため既定ではオフです。\n\n{0} = パックの宣言に従います（metadata.jsonの「AmbientOcclusion」。\n記載がなければオフ）。\nオン／オフ = このMODに対するあなた自身の設定で、パックの指定より優先されます。\n\n（全体の強さのスライダーは設定にあります。）",
     "description": ""
   },
+  "Mods.BindAll.Btn": {
+    "message": "すべてに紐付け",
+    "description": ""
+  },
+  "Mods.BindAll.CopyFailed.Fmt": {
+    "message": "{0} は保存されていません。先に紐付けファイルのコピーを作成できませんでした。",
+    "description": ""
+  },
+  "Mods.BindAll.Done.Fmt": {
+    "message": "{0} を保存しました。デザインの紐付け：{1}。装備の紐付け：{2}。",
+    "description": ""
+  },
+  "Mods.BindAll.Nothing.Tip": {
+    "message": "このMODを保存できる紐付けがまだありません。",
+    "description": ""
+  },
+  "Mods.BindAll.Restoring.Tip": {
+    "message": "Proteusが見た目を復元しています。少し待ってからもう一度お試しください。",
+    "description": ""
+  },
+  "Mods.BindAll.SaveFailed.Fmt": {
+    "message": "{0} の一部をディスクに書き込めませんでした。次の保存時にもう一度試します。詳細はログにあります。",
+    "description": ""
+  },
+  "Mods.BindAll.Tip.Fmt": {
+    "message": "このMODの今の状態（オン／オフ、優先度、オプション、カラー）を\n紐付けに保存し、これまでの内容を置き換えます。\nデザインの紐付け：{0}。このMODを伴う装備の紐付け：{1}。\n画面上の見た目は変わりません。元に戻すことはできません。",
+    "description": ""
+  },
+  "Mods.BindAll.Unreadable.Fmt": {
+    "message": "{0} についてPenumbraから応答がなかったため、何も保存していません。もう一度お試しください。",
+    "description": ""
+  },
   "Mods.Col.Colors": {
     "message": "カラー",
     "description": ""

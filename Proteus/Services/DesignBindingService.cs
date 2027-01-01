@@ -107,6 +107,7 @@ public partial class DesignBindingService : IDisposable
         new() { WriteIndented = true, PropertyNameCaseInsensitive = true, Encoder = ProteusJson.Encoder };
 
     private readonly string storePath;
+    private readonly PendingJsonFile file;
     private readonly object gate = new();
     private DesignBindingStore store = new();
 
@@ -162,6 +163,7 @@ public partial class DesignBindingService : IDisposable
             compositor.SetActiveColorOverride, compositor.SetActiveGearOverride, compositor.SetActiveStackOverride);
 
         storePath = Path.Combine(pluginInterface.ConfigDirectory.FullName, "design_bindings.json");
+        file = new PendingJsonFile(storePath, (what, ex) => log.Warning(ex, "[Proteus] design bindings: the file's {0} failed.", what));
         Load();
 
         glamourer.LocalPlayerStateFinalized += OnGlamourerStateFinalized;
@@ -203,6 +205,7 @@ public partial class DesignBindingService : IDisposable
         sweepCts.Dispose();
         Volatile.Write(ref bootRestoreDone, 1);
         framework.Update -= OnBootRestoreTick;   // idempotent; safe when it was never subscribed
+        file.Flush();                            // only a save still owed: a failed or background one
     }
 
     // ── UI / accessors ─────────────────────────────────────────────────────────
@@ -540,17 +543,77 @@ public partial class DesignBindingService : IDisposable
         var options  = settings?.Options is { } o
             ? o.ToDictionary(kv => kv.Key, kv => new List<string>(kv.Value))
             : new Dictionary<string, List<string>>();
+        return CaptureMod(e, e.Enabled, e.Priority, options);
+    }
 
-        return new ProteusModBinding
+    private ProteusModBinding CaptureMod(OverlayEntry e, bool enabled, int priority, Dictionary<string, List<string>> options) => new()
+    {
+        ModDirectory = e.ModDirectory,
+        Enabled      = enabled,
+        Priority     = priority,
+        Options      = options,
+        Colors       = CaptureColors(e),
+        Gear         = CaptureGear(e),
+        StackOrder   = CaptureStackOrder(e.ModDirectory),
+    };
+
+    // ── Bind to All (the Mods tab; framework thread) ────────────────────────────
+
+    /// <summary>
+    /// <see cref="CaptureMod(OverlayEntry, Guid)"/> for Bind to All, or null when Penumbra doesn't answer for the mod: a
+    /// failed read there is an empty option list, which would wipe the mod's options in every binding. What the row shows is
+    /// what is taken, temporary settings included, except the priority of a mod Proteus itself holds: that one is raised
+    /// above every other mod for the held look, so the hold's own record has the real one.
+    /// </summary>
+    public ProteusModBinding? TryCaptureMod(string modDir)
+    {
+        if (penumbra.GetPlayerCollectionId() is not { } collId) return null;
+        var entry = discovery.DiscoverAll().FirstOrDefault(e => string.Equals(e.ModDirectory, modDir, StringComparison.OrdinalIgnoreCase));
+        if (entry == null) return null;
+        if (BindToAll.LiveState(penumbra.ReadModSettings(collId, entry.ModDirectory)) is not { } live) return null;
+
+        int priority = heldTemporary.ContainsKey(modDir) && HeldNowCore(collId, out _, out _).TryGetValue(modDir, out var held)
+            ? held.Priority
+            : live.Priority;
+        return CaptureMod(entry, live.Enabled, priority, live.Options.ToDictionary(kv => kv.Key, kv => new List<string>(kv.Value)));
+    }
+
+    /// <summary>Whether <see cref="SetModInAll"/> would change a binding.</summary>
+    internal bool BindAllChanges(ProteusModBinding record, string modName)
+    {
+        lock (gate) return BindToAll.DesignsDiffer(store, record, modName);
+    }
+
+    /// <summary>Copy the bindings file as it is on disk aside. False when the copy failed.</summary>
+    internal bool KeepBindAllCopy() => file.KeepCopy(storePath + BindToAll.CopySuffix);
+
+    /// <summary>
+    /// Put one mod's record into every design binding and save, whether or not design bindings are on. Saves only: no
+    /// Penumbra write, no recomposite, and pinned presets stay. With no binding nothing is saved: the store is also empty
+    /// when its file could not be read, and saving that would replace the player's file.
+    /// </summary>
+    internal BindAllPart SetModInAll(ProteusModBinding record, string modName)
+    {
+        BindAllPart part;
+        bool live;
+        lock (gate)
         {
-            ModDirectory = e.ModDirectory,
-            Enabled      = e.Enabled,
-            Priority     = e.Priority,
-            Options      = options,
-            Colors       = CaptureColors(e),
-            Gear         = CaptureGear(e),
-            StackOrder   = CaptureStackOrder(e.ModDirectory),
-        };
+            var put = BindToAll.PutInDesigns(store, record, modName);
+            if (put.Count == 0) return new BindAllPart(0, true);
+            if (put.Changed || file.Missed)
+            {
+                var saved = Save();
+                part = new BindAllPart(put.Count, saved);
+            }
+            else part = new BindAllPart(put.Count, file.Flush(PendingJsonFile.FrameworkRetries));   // a failed save still owed
+            live = (activeDesignId ?? suspendedDesignId) is { } id && store.Bindings.ContainsKey(id);
+        }
+
+        // Outside `gate`: the bag has its own lock, and the two must never nest.
+        if (FeatureOn && live) BindToAll.PutLive(overrides, record);
+        log.Information("[Proteus] bind to all: {0} put into {1} design binding(s){2}", record.ModDirectory, part.Count,
+            part.Saved ? "" : "; not written to disk yet");
+        return part;
     }
 
     // Snapshot every discovered Proteus mod's current live state into fresh binding entries.
@@ -3095,32 +3158,17 @@ public partial class DesignBindingService : IDisposable
         {
             log.Warning(ex, "[Proteus] Failed to load design bindings; starting empty.");
             store = new();
+            file.Unread = true;
         }
     }
 
-    // Latest serialized store awaiting a write, and the gate that keeps writes from interleaving.
-    private readonly object writeGate = new();
-    private string? pendingJson;
-
     /// <summary>
     /// Serialize now (the caller holds <c>gate</c>) but write off the calling thread, since the file reaches tens of
-    /// MB. The newest snapshot wins; superseded flushes find nothing and skip.
+    /// MB. The newest snapshot wins.
     /// </summary>
     private void SaveDeferred()
     {
-        try { Interlocked.Exchange(ref pendingJson, JsonSerializer.Serialize(store, JsonOpts)); }
-        catch (Exception ex) { log.Warning(ex, "[Proteus] Failed to serialize design bindings."); return; }
-
-        Task.Run(() =>
-        {
-            lock (writeGate)
-            {
-                var json = Interlocked.Exchange(ref pendingJson, null);
-                if (json == null) return;   // a later flush already wrote a newer snapshot
-                try { File.WriteAllText(storePath, json); }
-                catch (Exception ex) { log.Warning(ex, "[Proteus] Failed to save design bindings."); }
-            }
-        });
+        file.Later(Serialized());
     }
 
     /// <summary>
@@ -3153,16 +3201,13 @@ public partial class DesignBindingService : IDisposable
                 oldDir, newDir, records, look ? ", live override moved" : "", held ? ", temporary hold moved" : "");
     }
 
-    private void Save()
+    /// <summary>Serialize and write now (the caller holds <c>gate</c>). False when it isn't on disk.</summary>
+    private bool Save() => file.Now(Serialized());
+
+    private string? Serialized()
     {
-        try
-        {
-            File.WriteAllText(storePath, JsonSerializer.Serialize(store, JsonOpts));
-        }
-        catch (Exception ex)
-        {
-            log.Warning(ex, "[Proteus] Failed to save design bindings.");
-        }
+        try { return JsonSerializer.Serialize(store, JsonOpts); }
+        catch (Exception ex) { log.Warning(ex, "[Proteus] Failed to serialize design bindings."); return null; }
     }
 
     private static Dictionary<string, OverlayGearOverride> CloneGear(IEnumerable<ProteusModBinding> mods)

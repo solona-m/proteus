@@ -142,7 +142,7 @@ public class DesignBindingWiringTests
         string[] writers =
         [
             "private void Capture(Guid designId)", "public bool UpdateActiveBindingFromCurrentState(",
-            "public void RemoveBinding(", "public void MoveMod(",
+            "public void RemoveBinding(", "public void MoveMod(", "internal BindAllPart SetModInAll(",
         ];
         var allowed = writers.Select(sig =>
         {

@@ -2563,6 +2563,38 @@
     "message": "이 모드의 끈／의상 가장자리에 적용되는 앰비언트 오클루전 그림자와 Skindenting\n노멀 눌림입니다. 덮인 부분을 피부에 눌린 천으로 취급하므로 문신이나 피부\n디테일에는 맞지 않습니다 — 그래서 요청하지 않는 한 꺼져 있습니다.\n\n{0} = 팩이 선언한 값(metadata.json의 \"AmbientOcclusion\";\n없으면 끔).\n켬 / 끔 = 이 모드에 대한 사용자의 설정으로, 팩보다 우선합니다.\n\n(전체 세기 슬라이더는 설정에 있습니다.)",
     "description": ""
   },
+  "Mods.BindAll.Btn": {
+    "message": "모두에 연결",
+    "description": ""
+  },
+  "Mods.BindAll.CopyFailed.Fmt": {
+    "message": "{0}은(는) 저장되지 않았습니다. 먼저 연결 파일을 복사하지 못했습니다.",
+    "description": ""
+  },
+  "Mods.BindAll.Done.Fmt": {
+    "message": "{0} 저장됨. 디자인 연결: {1}. 장비 연결: {2}.",
+    "description": ""
+  },
+  "Mods.BindAll.Nothing.Tip": {
+    "message": "이 모드를 저장할 연결이 아직 없습니다.",
+    "description": ""
+  },
+  "Mods.BindAll.Restoring.Tip": {
+    "message": "Proteus가 아직 외형을 복원하고 있습니다. 잠시 후 다시 시도하세요.",
+    "description": ""
+  },
+  "Mods.BindAll.SaveFailed.Fmt": {
+    "message": "{0}의 일부가 디스크에 기록되지 않았습니다. 다음에 저장할 때 다시 시도합니다. 자세한 내용은 로그에 있습니다.",
+    "description": ""
+  },
+  "Mods.BindAll.Tip.Fmt": {
+    "message": "이 모드의 지금 상태(켜짐/꺼짐, 우선순위, 옵션, 색상)를\n연결에 저장하고, 연결에 있던 이 모드의 내용을 바꿉니다.\n디자인 연결: {0}. 이 모드를 함께 켜는 장비 연결: {1}.\n화면에는 아무 변화도 없습니다. 되돌릴 수 없습니다.",
+    "description": ""
+  },
+  "Mods.BindAll.Unreadable.Fmt": {
+    "message": "{0}에 대해 Penumbra가 응답하지 않아 아무것도 저장하지 않았습니다. 다시 시도하세요.",
+    "description": ""
+  },
   "Mods.Col.Colors": {
     "message": "색상",
     "description": ""

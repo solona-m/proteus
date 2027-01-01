@@ -2563,6 +2563,38 @@
     "message": "Ambient-Occlusion-Schatten + Skindenting-Normalenvertiefung für die Riemen- und\nKleidungskanten dieses Mods. Es behandelt Bedeckung als in die Haut gedrückten Stoff,\nwas für Tattoos und Hautdetails falsch ist — daher ist es aus, sofern nicht angefordert.\n\n{0} = was das Paket angibt („AmbientOcclusion“ in seiner\nmetadata.json; fehlt es, gilt aus).\nAn / Aus = deine eigene Einstellung für diesen Mod, die das Paket überschreibt.\n\n(Die globalen Stärke-Regler stehen in den Einstellungen.)",
     "description": ""
   },
+  "Mods.BindAll.Btn": {
+    "message": "An alle binden",
+    "description": ""
+  },
+  "Mods.BindAll.CopyFailed.Fmt": {
+    "message": "Für {0} wurde nichts gespeichert: Proteus konnte deine Bindungsdatei vorher nicht kopieren.",
+    "description": ""
+  },
+  "Mods.BindAll.Done.Fmt": {
+    "message": "{0} gespeichert. Design-Bindungen: {1}. Ausrüstungs-Bindungen: {2}.",
+    "description": ""
+  },
+  "Mods.BindAll.Nothing.Tip": {
+    "message": "Es gibt noch keine Bindung, in der dieser Mod gespeichert werden kann.",
+    "description": ""
+  },
+  "Mods.BindAll.Restoring.Tip": {
+    "message": "Proteus stellt deinen Look noch wieder her. Versuche es gleich noch einmal.",
+    "description": ""
+  },
+  "Mods.BindAll.SaveFailed.Fmt": {
+    "message": "Für {0} wurde nicht alles auf die Festplatte geschrieben. Proteus versucht es beim nächsten Speichern erneut. Einzelheiten stehen im Log.",
+    "description": ""
+  },
+  "Mods.BindAll.Tip.Fmt": {
+    "message": "Speichert diesen Mod, wie er jetzt ist (an oder aus, Priorität, Optionen und Farben),\nin deine Bindungen und ersetzt, was sie für ihn enthalten.\nDesign-Bindungen: {0}. Ausrüstungs-Bindungen, die diesen Mod mitbringen: {1}.\nAuf dem Bildschirm ändert sich nichts. Das lässt sich nicht rückgängig machen.",
+    "description": ""
+  },
+  "Mods.BindAll.Unreadable.Fmt": {
+    "message": "Penumbra hat für {0} nicht geantwortet, daher wurde nichts gespeichert. Versuche es noch einmal.",
+    "description": ""
+  },
   "Mods.Col.Colors": {
     "message": "Farben",
     "description": ""

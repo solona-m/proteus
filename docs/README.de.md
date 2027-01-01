@@ -73,6 +73,7 @@ Listet jeden Penumbra-Mod auf, der eine Proteus-Beidatei enthält. Klicke auf ei
 | Prio | Priorität innerhalb des Kompositionsstapels von Proteus. Niedrigere Zahlen kommen zuerst (untere Ebene). Ziehen zum Ändern, Strg-Klick zum Eintippen. |
 | Preset | Der gespeicherte Look, den dieser Mod gerade trägt. Wähle einen anderen, um ohne den Farbeditor umzuschalten. Zeigt — bei einem Mod ohne Presets. |
 | Farben | Öffnet den Farbeditor für diesen Mod. Skindent, der Kontaktschatten und die Vertiefung an Riemenkanten, wird dort unter **Effekte** eingestellt. |
+| Bindungen | **An alle binden** speichert den Mod, wie er jetzt ist, in alle deine Bindungen. Halte Strg oder Shift gedrückt und klicke darauf. Siehe [Bindungen](#bindungen). |
 
 Klicke **Aktualisieren**, um eine Neukomposition von Hand zu erzwingen, oder Shift-Klicke darauf, um vorher alles neu aufzubauen. Proteus komponiert außerdem automatisch neu, sobald du eine Penumbra-Option oder Mod-Einstellung änderst, die Ausrüstung wechselst oder Volk bzw. Körper änderst.
 
@@ -233,6 +234,10 @@ Solange eine Bindung aktiv ist, werden Änderungen im Farbeditor sofort in der V
 | Plätze leeren, die das Design nicht setzt | Leert beim Anwenden eines gebundenen Designs die Ausrüstungs- und Brillenplätze, die es nicht setzt, und schaltet importierte Pakete aus, die es nicht erfasst hat, damit keine Reste des vorigen Looks stehen bleiben. Standardmäßig aus. Für die Automatisierung nicht genutzt; Waffen und der Platz, der eine zweite Haut trägt, bleiben unangetastet. |
 
 Ein Design, das gespeichert wurde, bevor Bindungen den ganzen Charakter erfasst haben, ist mit **Nur Proteus-Mods** gekennzeichnet. Wende es an und drücke **Aktualisieren**, um den Rest zu erfassen.
+
+**An alle binden**, in jeder Zeile des Reiters „Mods“, speichert diesen einen Mod, wie er jetzt ist, auf einmal in jede Design-Bindung: an oder aus, Priorität, Optionen, Farben und Ebeneneinstellungen. Halte Strg oder Shift gedrückt und klicke darauf. Ausrüstungs-Bindungen, die den Mod bereits mitbringen, werden ebenfalls aktualisiert, und Bindungen einer ausgeschalteten Funktion werden nicht übersprungen. Zu Ausrüstungs-Bindungen, die den Mod nicht mitbringen, wird er nicht hinzugefügt; ein Teil, das die nicht angehakten Proteus-Mods ausschaltet, schaltet also auch diesen weiterhin aus.
+
+Einen Rückgängig-Knopf gibt es nicht, aber die Dateien im Zustand vor der letzten Verwendung bleiben im Konfigurationsordner von Proteus, `%APPDATA%\XIVLauncher\pluginConfigs\Proteus`, als `design_bindings.json.before-bind-to-all.bak` und `gear_bindings.json.before-bind-to-all.bak` erhalten. Um zurückzugehen, schließe das Spiel und setze sie an die Stelle der Originale.
 
 #### Ausrüstungs-Bindungen
 

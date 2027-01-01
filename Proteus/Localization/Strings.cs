@@ -1258,6 +1258,35 @@ public sealed class ModsStrings
     // per frame.
     public readonly string ColColors   = ProteusLoc.Localize("Mods.Col.Colors", "Colors") + "###modColors";
 
+    // Another bare header, naming the tab the button saves into.
+    public readonly string ColBindAll  = ProteusLoc.Localize("Tab.Bindings", "Bindings") + "###modBindAll";
+
+    public readonly string BindAllBtn = ProteusLoc.Localize("Mods.BindAll.Btn", "Bind to All");
+
+    /// <summary>{0} is how many design bindings there are; {1} how many gear bindings bring this mod.</summary>
+    public readonly string BindAllTipFmt = ProteusLoc.Localize("Mods.BindAll.Tip.Fmt",
+        "Save this mod as it is now (on or off, priority, options and colors)\ninto your bindings, replacing what they hold for it.\n" +
+        "Design bindings: {0}. Gear bindings that bring this mod: {1}.\nNothing on screen changes. There is no undo.");
+
+    public readonly string BindAllNothingTip = ProteusLoc.Localize("Mods.BindAll.Nothing.Tip",
+        "There is no binding to save this mod into yet.");
+
+    public readonly string BindAllRestoringTip = ProteusLoc.Localize("Mods.BindAll.Restoring.Tip",
+        "Proteus is still restoring your look. Try again in a moment.");
+
+    /// <summary>{0} is the mod's name; {1} and {2} the design and gear bindings saved.</summary>
+    public readonly string BindAllDoneFmt = ProteusLoc.Localize("Mods.BindAll.Done.Fmt",
+        "Saved {0}. Design bindings: {1}. Gear bindings: {2}.");
+
+    public readonly string BindAllUnreadableFmt = ProteusLoc.Localize("Mods.BindAll.Unreadable.Fmt",
+        "Penumbra didn't answer for {0}, so nothing was saved. Try again.");
+
+    public readonly string BindAllCopyFailedFmt = ProteusLoc.Localize("Mods.BindAll.CopyFailed.Fmt",
+        "Nothing was saved for {0}: Proteus couldn't copy your bindings file first.");
+
+    public readonly string BindAllSaveFailedFmt = ProteusLoc.Localize("Mods.BindAll.SaveFailed.Fmt",
+        "Not everything for {0} was written to disk. Proteus tries again at the next save. Details are in the log.");
+
     // The per-mod AO/Skindent combo's label in the colour panel. Keeps the key it had as a Mods column
     // header so the existing translations carry over.
     public readonly string Skindent = ProteusLoc.Localize("Mods.Col.Skindent", "Skindent");

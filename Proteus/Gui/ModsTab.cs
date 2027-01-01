@@ -51,6 +51,11 @@ internal sealed class ModsTab
     // Width the table last occupied, held in the no-match state so the auto-resizing window doesn't snap narrow while typing.
     private float _modsTableWidth;
 
+    // What the last Bind to All did, shown beside the search box for a while. Replaced whole: set on the framework thread.
+    private sealed record BindAllNotice(string Text, bool Failed, long Until);
+    private const int BindAllNoticeMs = 10000;
+    private volatile BindAllNotice? _bindAllNotice;
+
     /// <summary>The Mods tab's search: name, folder or author. Metadata is null-conditional: an entry's sidecar may have failed to parse.</summary>
     private bool MatchesModFilter(OverlayEntry m)
         => StatusWindow.MatchesNameOrFolder(m, _modFilter)
@@ -83,6 +88,18 @@ internal sealed class ModsTab
             ImGui.SetNextItemWidth(ProteusStyle.S(240f));
             ImGui.InputTextWithHint("##modFilter", Strings.Export.FilterHint, ref _modFilter, 64);
 
+            // Beside the search box: a line of its own would move the rows under a cursor about to click the next button, and
+            // below the rows a long list puts it out of sight. Shortened to the width left, whole in its tooltip.
+            if (_bindAllNotice is { } bound && Environment.TickCount64 < bound.Until)
+            {
+                ImGui.SameLine();
+                ImGui.AlignTextToFramePadding();
+                var shown = ProteusStyle.Ellipsize(bound.Text, ImGui.GetContentRegionAvail().X);
+                using (ImRaii.PushColor(ImGuiCol.Text, bound.Failed ? ProteusStyle.Warn : ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled]))
+                    ImGui.TextUnformatted(shown);
+                if (shown != bound.Text && ImGui.IsItemHovered()) ImGui.SetTooltip(bound.Text);
+            }
+
             // Filter before sorting. Rows are keyed by ModDirectory, never index, so dropping rows can't misroute a click or drag.
             var visible = _modFilter.Length == 0 ? mods : mods.Where(MatchesModFilter).ToList();
             if (visible.Count == 0)
@@ -94,8 +111,8 @@ internal sealed class ModsTab
             }
 
             // EndTable is only legal when BeginTable returned true.
-            // "##mods3": ImGui keys column widths and sort state off the table id, so a column-count change needs a new id.
-            if (!ImGui.BeginTable("##mods3", 5,
+            // "##mods4": ImGui keys column widths and sort state off the table id, so a column-count change needs a new id.
+            if (!ImGui.BeginTable("##mods4", 6,
                     ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.RowBg))
                 return;
             // Scaled widths with headroom for translated headers. Column names are ids, never shown, and stay English so a
@@ -106,6 +123,9 @@ internal sealed class ModsTab
             ImGui.TableSetupColumn("Preset", ImGuiTableColumnFlags.WidthFixed, ProteusStyle.S(120f));
             // Wider than the header needs: the button carries an icon ahead of the translated label.
             ImGui.TableSetupColumn("Colors", ImGuiTableColumnFlags.WidthFixed, ProteusStyle.S(100f));
+            // As wide as its translated button.
+            ImGui.TableSetupColumn("BindAll", ImGuiTableColumnFlags.WidthFixed, MathF.Max(ProteusStyle.S(80f),
+                ImGui.CalcTextSize(Strings.Mods.BindAllBtn).X + ImGui.GetStyle().FramePadding.X * 2f));
 
             // Clickable sort headers: Name defaults to ascending, the others to descending.
             ImGui.TableNextRow(ImGuiTableRowFlags.Headers);
@@ -115,6 +135,7 @@ internal sealed class ModsTab
             ProteusStyle.SortableHeader(ms.ColPriority, "modPri",  ModSort.Priority, ref _modSort, ref _modSortDesc, defaultDesc: true);
             ImGui.TableNextColumn(); ImGui.TableHeader(Strings.Presets.ColumnHeader);
             ImGui.TableNextColumn(); ImGui.TableHeader(ms.ColColors);
+            ImGui.TableNextColumn(); ImGui.TableHeader(ms.ColBindAll);
 
             // Enable/priority controls write straight through to Penumbra (Proteus keeps no
             // override state of its own); both reflect the mod's live Penumbra values.
@@ -132,6 +153,10 @@ internal sealed class ModsTab
                                                 : byActive.ThenBy(e => e.Priority),
             };
             var displayMods = ordered.ThenBy(e => e.ModName, StringComparer.OrdinalIgnoreCase).ToList();
+
+            int designCount = designBindings.Bindings.Count;
+            var gearCounts = BindToAll.GearCounts(gearBindings.Bindings);
+            OverlayEntry? toBindAll = null;
 
             foreach (var entry in displayMods)
             {
@@ -222,12 +247,69 @@ internal sealed class ModsTab
                 }
                 if (bindingDriven && ImGui.IsItemHovered())
                     ImGui.SetTooltip(gearDriven ? ms.ColorsGearBindingDrivenTip : ms.ColorsBindingDrivenTip);
+
+                // Overwrites saved bindings with no undo, so it takes Ctrl or Shift like every other one-way button.
+                ImGui.TableNextColumn();
+                int gearCount = gearCounts.GetValueOrDefault(entry.ModDirectory);
+                var block = BindToAll.Block(collId.HasValue,
+                    designBindings.BootRestoreArmed || (gearCount > 0 && gearBindings.Restoring), designCount, gearCount);
+                using (ImRaii.PushId($"bindall_{entry.ModDirectory}"))
+                {
+                    if (ProteusStyle.ArmedButton(ms.BindAllBtn, string.Format(ms.BindAllTipFmt, designCount, gearCount),
+                            block != BindAllBlock.None,
+                            block switch
+                            {
+                                BindAllBlock.NoCollection => Strings.Presets.NoCollection,
+                                BindAllBlock.Restoring    => ms.BindAllRestoringTip,
+                                _                         => ms.BindAllNothingTip,
+                            }))
+                        toBindAll = entry;
+                }
             }
 
             ImGui.EndTable();
             // EndTable submits the table's rect as an item: the width the rows took.
             _modsTableWidth = ImGui.GetItemRectSize().X;
+
+            if (toBindAll != null) BindModToAll(toBindAll);
         }
+    }
+
+    /// <summary>Save the mod as it is now into every binding (<see cref="BindToAll"/>). On the framework thread, which the
+    /// active design and the gear engine belong to; every click ends with a notice.</summary>
+    private void BindModToAll(OverlayEntry entry)
+    {
+        var (dir, name) = (entry.ModDirectory, entry.ModName);
+        _bindAllNotice = null;
+        Plugin.Framework.RunOnFrameworkThread(() =>
+        {
+            var ms = Strings.Mods;
+            BindAllResult result;
+            try
+            {
+                result = BindToAll.Run(
+                    () => designBindings.TryCaptureMod(dir),
+                    r => designBindings.BindAllChanges(r, name) || gearBindings.BindAllChanges(r),
+                    () => designBindings.KeepBindAllCopy() && gearBindings.KeepBindAllCopy(),
+                    r => designBindings.SetModInAll(r, name),
+                    gearBindings.SetModInAll,
+                    ex => Plugin.Log.Error(ex, "[Proteus] bind to all failed for {0}", dir));
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.Error(ex, "[Proteus] bind to all failed for {0}", dir);
+                result = new BindAllResult(BindAllOutcome.SaveFailed, 0, 0);
+            }
+
+            var text = result.Outcome switch
+            {
+                BindAllOutcome.Saved      => string.Format(ms.BindAllDoneFmt, name, result.Designs, result.Gear),
+                BindAllOutcome.Unreadable => string.Format(ms.BindAllUnreadableFmt, name),
+                BindAllOutcome.CopyFailed => string.Format(ms.BindAllCopyFailedFmt, name),
+                _                         => string.Format(ms.BindAllSaveFailedFmt, name),
+            };
+            _bindAllNotice = new BindAllNotice(text, result.Outcome != BindAllOutcome.Saved, Environment.TickCount64 + BindAllNoticeMs);
+        });
     }
 
     /// <summary>

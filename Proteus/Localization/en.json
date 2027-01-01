@@ -2563,6 +2563,38 @@
     "message": "Ambient-occlusion shadow + Skindenting normal indent for this mod's\nstraps/garment edges. It treats coverage as cloth pressed into skin, which is\nwrong for tattoos and skin details — so it is off unless asked for.\n\n{0} = whatever the pack declares (\"AmbientOcclusion\" in its\nmetadata.json; absent means off).\nOn / Off = your own setting for this mod, overriding the pack.\n\n(The global strength sliders are in Settings.)",
     "description": "{0} repeats the Pack (On) label. Mentions \"AmbientOcclusion\" in metadata.json - a literal JSON key, never translated. \"Skindenting\" is a coined Proteus feature name. Contains deliberate line breaks - keep the same number, moving them where your language needs."
   },
+  "Mods.BindAll.Btn": {
+    "message": "Bind to All",
+    "description": "Button on each row of the Mods tab: saves that mod's current state into every binding (see the Bindings tab). Table column - keep short."
+  },
+  "Mods.BindAll.CopyFailed.Fmt": {
+    "message": "Nothing was saved for {0}: Proteus couldn't copy your bindings file first.",
+    "description": "Line beside the Mods tab's search box after Bind to All, cut short with an ellipsis when it doesn't fit: nothing was changed, because the safety copy of the bindings file could not be made. {0} is the mod's name."
+  },
+  "Mods.BindAll.Done.Fmt": {
+    "message": "Saved {0}. Design bindings: {1}. Gear bindings: {2}.",
+    "description": "Line beside the Mods tab's search box after Bind to All, cut short with an ellipsis when it doesn't fit. {0} is the mod's name, {1} how many design bindings now hold it, {2} how many gear bindings. Reuse your words for Bindings.Design.Header and Bindings.Gear.Header."
+  },
+  "Mods.BindAll.Nothing.Tip": {
+    "message": "There is no binding to save this mod into yet.",
+    "description": "Tooltip on the greyed-out Bind to All button when no binding exists that it could save into."
+  },
+  "Mods.BindAll.Restoring.Tip": {
+    "message": "Proteus is still restoring your look. Try again in a moment.",
+    "description": "Tooltip on the greyed-out Bind to All button for a few seconds after login or a plugin reload, while the saved look is put back."
+  },
+  "Mods.BindAll.SaveFailed.Fmt": {
+    "message": "Not everything for {0} was written to disk. Proteus tries again at the next save. Details are in the log.",
+    "description": "Line beside the Mods tab's search box after Bind to All, cut short with an ellipsis when it doesn't fit: a bindings file could not be written. {0} is the mod's name."
+  },
+  "Mods.BindAll.Tip.Fmt": {
+    "message": "Save this mod as it is now (on or off, priority, options and colors)\ninto your bindings, replacing what they hold for it.\nDesign bindings: {0}. Gear bindings that bring this mod: {1}.\nNothing on screen changes. There is no undo.",
+    "description": "Tooltip on Bind to All; a 'Hold Ctrl or Shift and click.' line is added below it. {0} is how many design bindings there are, {1} how many gear bindings bring this mod. Contains deliberate line breaks - keep the same number."
+  },
+  "Mods.BindAll.Unreadable.Fmt": {
+    "message": "Penumbra didn't answer for {0}, so nothing was saved. Try again.",
+    "description": "Line beside the Mods tab's search box after Bind to All, cut short with an ellipsis when it doesn't fit: Penumbra gave no answer for the mod, so nothing was saved. {0} is the mod's name; \"Penumbra\" is a product name."
+  },
   "Mods.Col.Colors": {
     "message": "Colors",
     "description": "Mods table column header: opens the colour table editor. Fits about 78px - keep short."

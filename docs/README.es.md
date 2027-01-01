@@ -73,6 +73,7 @@ Lista todos los mods de Penumbra que contienen un archivo Proteus. Haz clic en u
 | Prio | Prioridad dentro de la pila de composición de Proteus. Los números más bajos van primero (capa inferior). Arrastra para cambiarla; Ctrl+clic para escribirla. |
 | Preajuste | El aspecto guardado que lleva puesto este mod. Elige otro para cambiar sin abrir el editor de color. Muestra — en un mod que no tiene preajustes. |
 | Colores | Abre el editor de colores de ese mod. Skindent, la sombra de contacto y la hendidura en los bordes de las correas, se ajusta ahí, en **Efectos**. |
+| Vínculos | **Vincular a todos** guarda el mod tal como está ahora en todos tus vínculos. Mantén Ctrl o Mayús y haz clic en él. Consulta [Vínculos](#vínculos). |
 
 Pulsa **Actualizar** para forzar una recomposición manual, o Mayús+clic para reconstruirlo todo primero. Proteus también recompone automáticamente cada vez que cambias una opción o un ajuste de Penumbra, cambias de equipo, o cambias de raza o de cuerpo.
 
@@ -233,6 +234,10 @@ Mientras un vínculo está activo, los cambios en el editor de colores se previs
 | Vaciar las ranuras que el diseño no fija | Al aplicar un diseño vinculado, vacía las ranuras de equipo y de gafas que no fija y apaga los paquetes importados que no capturó, para que no queden restos del look anterior. Desactivado por defecto. No se usa en la automatización, y las armas y la ranura que aloja una segunda piel se dejan en paz. |
 
 Un diseño guardado antes de que los vínculos capturaran el personaje entero se marca como **Solo mods de Proteus**. Aplícalo y pulsa **Actualizar** para capturar el resto.
+
+**Vincular a todos**, en cada fila de la pestaña Mods, guarda ese único mod tal como está ahora en todos los vínculos de diseño a la vez: activado o no, prioridad, opciones, colores y ajustes de capa. Mantén Ctrl o Mayús y haz clic en él. Los vínculos de equipo que ya traen el mod también se actualizan, y no se omiten los vínculos de una función desactivada. El mod no se añade a los vínculos de equipo que no lo traen, así que una pieza que apaga los mods de Proteus sin marcar sigue apagando este.
+
+No hay botón para deshacer, pero los archivos tal como estaban antes del último uso se conservan en la carpeta de configuración de Proteus, `%APPDATA%\XIVLauncher\pluginConfigs\Proteus`, como `design_bindings.json.before-bind-to-all.bak` y `gear_bindings.json.before-bind-to-all.bak`. Para volver atrás, cierra el juego y ponlos en el lugar de los originales.
 
 #### Vínculos de equipo
 

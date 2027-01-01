@@ -4,8 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Threading;
-using System.Threading.Tasks;
 using Dalamud.Plugin.Services;
 
 namespace Proteus.Services;
@@ -152,6 +150,34 @@ public class GearBindingStore
         return n;
     }
 
+    /// <summary>Whether <see cref="ReplaceMod"/> would change a saved binding.</summary>
+    internal bool ModDiffers(ProteusModBinding record)
+    {
+        lock (gate) return Bindings.Any(b => !b.Session && BindToAll.Replaced(b.Mods, record, addIfMissing: false) != null);
+    }
+
+    /// <summary>
+    /// Bind to All: every binding that already lists the mod holds the record; the others are left alone, or each piece
+    /// would wear the mod and switch it off when it comes off. Session bindings follow but are neither counted nor a change.
+    /// </summary>
+    internal BindAllPut ReplaceMod(ProteusModBinding record)
+    {
+        int count = 0;
+        bool changed = false;
+        lock (gate)
+        {
+            foreach (var b in Bindings)
+            {
+                if (!b.Mods.Any(m => Same(m.ModDirectory, record.ModDirectory))) continue;
+                if (!b.Session) count++;
+                if (BindToAll.Replaced(b.Mods, record, addIfMissing: false) is not { } mods) continue;
+                b.Mods = mods;
+                changed |= !b.Session;
+            }
+        }
+        return new BindAllPut(count, changed);
+    }
+
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     // ── Persistence ─────────────────────────────────────────────────────────────
@@ -202,14 +228,14 @@ public class GearBindingStore
     }
 }
 
-/// <summary>Writes a <see cref="GearBindingStore"/> off the calling thread; the newest snapshot wins.</summary>
+/// <summary>The gear bindings' file (<see cref="PendingJsonFile"/>), which never replaces a file this build refused to
+/// load without keeping it beside.</summary>
 public sealed class GearBindingFile
 {
     private readonly string path;
     private readonly IPluginLog? log;
-    private readonly object writeGate = new();
-    private string? pendingJson;
-    private bool keepRefused;   // the loaded file was refused: copy it aside before the first write
+    private readonly PendingJsonFile file;
+    private volatile bool keepRefused;   // the loaded file was refused: copy it aside before the first write
 
     /// <summary>Names the kept copy of a refused file (tests pin it).</summary>
     internal Func<DateTime> Clock { get; set; } = () => DateTime.UtcNow;
@@ -218,6 +244,8 @@ public sealed class GearBindingFile
     {
         this.path = path;
         this.log  = log;
+        file = new PendingJsonFile(path, (what, ex) => log?.Warning(ex, "[Proteus] gear bindings: the file's {0} failed.", what),
+            KeepRefused);
     }
 
     public string Path => path;
@@ -225,58 +253,57 @@ public sealed class GearBindingFile
     public GearBindingStore Load()
     {
         var store = GearBindingStore.Load(path, log, out var refused);
-        lock (writeGate) keepRefused = refused;
+        keepRefused = file.Unread = refused;
         return store;
     }
 
-    /// <summary>Write a save still waiting for its background task; nothing when none is (the last step on dispose).</summary>
-    public void FlushPending() => Flush();
+    /// <summary>Write a save still waiting for its background task, or one that failed; nothing when none is (the last step
+    /// on dispose).</summary>
+    public void FlushPending() => file.Flush();
 
     /// <summary>Serialize now, write on a background task.</summary>
     public void SaveDeferred(GearBindingStore store)
     {
-        try { Interlocked.Exchange(ref pendingJson, store.Serialize()); }
-        catch (Exception ex) { log?.Warning(ex, "[Proteus] Failed to serialize gear bindings."); return; }
-
-        Task.Run(Flush);
+        file.Later(Serialized(store));
     }
 
-    /// <summary>Serialize and write now (tests; dispose only flushes a save still owed).</summary>
-    public void SaveNow(GearBindingStore store)
+    /// <summary>Serialize and write now. False when it isn't on disk.</summary>
+    public bool SaveNow(GearBindingStore store) => file.Now(Serialized(store));
+
+    /// <summary>The store has nothing new, but an earlier save may have failed: write what is owed, within the framework
+    /// thread's wait. False when the disk is still behind.</summary>
+    internal bool CatchUp(GearBindingStore store)
+        => file.Missed ? SaveNow(store) : file.Flush(PendingJsonFile.FrameworkRetries);
+
+    /// <summary>Copy the file as it is on disk aside (<see cref="BindToAll.CopySuffix"/>). False when that failed.</summary>
+    internal bool KeepBindAllCopy() => file.KeepCopy(path + BindToAll.CopySuffix);
+
+    private string? Serialized(GearBindingStore store)
     {
-        Interlocked.Exchange(ref pendingJson, store.Serialize());
-        Flush();
+        try { return store.Serialize(); }
+        catch (Exception ex) { log?.Warning(ex, "[Proteus] Failed to serialize gear bindings."); return null; }
     }
 
-    private void Flush()
+    /// <summary>A newer or unreadable file this build refused is kept beside it, never silently replaced. False when it can't
+    /// be: the save stays owed, so the next flush or unload retries.</summary>
+    private bool KeepRefused()
     {
-        lock (writeGate)
+        if (!keepRefused) return true;
+        try
         {
-            var json = Interlocked.Exchange(ref pendingJson, null);
-            if (json == null) return;
-            if (keepRefused)
+            if (File.Exists(path))
             {
-                // A newer or unreadable file this build refused: kept beside it, never silently replaced.
-                try
-                {
-                    if (File.Exists(path))
-                    {
-                        string kept = path + $".refused-{Clock():yyyyMMdd-HHmmss}.bak";
-                        File.Copy(path, kept, overwrite: false);
-                        log?.Warning("[Proteus] gear bindings: kept the file this build could not read as {0}", System.IO.Path.GetFileName(kept));
-                    }
-                    keepRefused = false;
-                }
-                catch (Exception ex)
-                {
-                    // Not lost: the save stays owed (unless a newer one took its place), so the next flush or unload retries.
-                    Interlocked.CompareExchange(ref pendingJson, json, null);
-                    log?.Warning(ex, "[Proteus] gear bindings: could not keep the unreadable file; not saving over it yet.");
-                    return;
-                }
+                string kept = path + $".refused-{Clock():yyyyMMdd-HHmmss}.bak";
+                File.Copy(path, kept, overwrite: false);
+                log?.Warning("[Proteus] gear bindings: kept the file this build could not read as {0}", System.IO.Path.GetFileName(kept));
             }
-            try { PenumbraModMeta.AtomicWrite(path, json); }
-            catch (Exception ex) { log?.Warning(ex, "[Proteus] Failed to save gear bindings."); }
+            keepRefused = false;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            log?.Warning(ex, "[Proteus] gear bindings: could not keep the unreadable file; not saving over it yet.");
+            return false;
         }
     }
 }

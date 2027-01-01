@@ -2563,6 +2563,38 @@
     "message": "Sombra de oclusión ambiental + hendidura de normales Skindenting para los bordes de\ncorreas y prendas de este mod. Trata la cobertura como tela presionada contra la piel,\nlo cual es incorrecto para tatuajes y detalles de piel, así que está desactivado salvo\nque se pida.\n\n{0} = lo que declare el paquete («AmbientOcclusion» en su\nmetadata.json; si falta, desactivado).\nSí / No = tu propio ajuste para este mod, que prevalece sobre el paquete.\n\n(Los deslizadores de intensidad globales están en Ajustes.)",
     "description": ""
   },
+  "Mods.BindAll.Btn": {
+    "message": "Vincular a todos",
+    "description": ""
+  },
+  "Mods.BindAll.CopyFailed.Fmt": {
+    "message": "No se guardó nada de {0}: Proteus no pudo copiar antes tu archivo de vínculos.",
+    "description": ""
+  },
+  "Mods.BindAll.Done.Fmt": {
+    "message": "{0} guardado. Vínculos de diseño: {1}. Vínculos de equipo: {2}.",
+    "description": ""
+  },
+  "Mods.BindAll.Nothing.Tip": {
+    "message": "Todavía no hay ningún vínculo en el que guardar este mod.",
+    "description": ""
+  },
+  "Mods.BindAll.Restoring.Tip": {
+    "message": "Proteus todavía está restaurando tu aspecto. Inténtalo de nuevo en un momento.",
+    "description": ""
+  },
+  "Mods.BindAll.SaveFailed.Fmt": {
+    "message": "No todo lo de {0} se escribió en el disco. Proteus lo intentará de nuevo la próxima vez que guarde. Los detalles están en el registro.",
+    "description": ""
+  },
+  "Mods.BindAll.Tip.Fmt": {
+    "message": "Guarda este mod tal como está ahora (activado o no, prioridad, opciones y colores)\nen tus vínculos y sustituye lo que tienen de él.\nVínculos de diseño: {0}. Vínculos de equipo que traen este mod: {1}.\nNo cambia nada en pantalla. No se puede deshacer.",
+    "description": ""
+  },
+  "Mods.BindAll.Unreadable.Fmt": {
+    "message": "Penumbra no respondió por {0}, así que no se guardó nada. Inténtalo de nuevo.",
+    "description": ""
+  },
   "Mods.Col.Colors": {
     "message": "Colores",
     "description": ""

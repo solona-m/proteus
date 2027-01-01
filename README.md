@@ -72,6 +72,7 @@ Lists every Penumbra mod that contains a Proteus sidecar. Click any column heade
 | Pri | Priority within Proteus's composite stack. Lower numbers go first (bottom layer). Drag to change; Ctrl-click to type. |
 | Preset | The saved look this mod is wearing. Pick another to switch to it without opening the color editor. Shows — for a mod that has no presets. |
 | Colors | Opens the color editor for that mod. Skindent, the contact shadow and indent at strap edges, is set there under **Effects**. |
+| Bindings | **Bind to All** saves the mod as it is now into all your bindings. Hold Ctrl or Shift and click it. See [Bindings](#bindings). |
 
 Click **Refresh** to force a re-composite manually, or Shift-click it to rebuild everything first. Proteus also re-composites automatically whenever you change a Penumbra option or mod setting, change gear, or change race/body.
 
@@ -232,6 +233,10 @@ While a binding is active, edits in the color editor preview immediately but are
 | Unequip slots the design leaves unset | When you apply a bound design, empties the gear and glasses slots it doesn't set and switches off imported packs it didn't capture, so pieces of the previous look don't carry over. Off by default. Not used for automation, and weapons and the slot hosting a second skin are left alone. |
 
 A design saved before bindings recorded the whole character is marked **Proteus mods only**. Apply it and press **Update** to capture the rest.
+
+**Bind to All**, on each row of the Mods tab, saves that one mod as it is now into every design binding at once: on or off, priority, options, colors and layer settings. Hold Ctrl or Shift and click it. Gear bindings that already bring the mod are updated too, and bindings of a feature that's switched off aren't skipped. The mod isn't added to gear bindings that don't bring it, so a piece that switches off the unticked Proteus mods still switches this one off.
+
+There's no undo button, but the files as they were before the last use are kept in Proteus's config folder, `%APPDATA%\XIVLauncher\pluginConfigs\Proteus`, as `design_bindings.json.before-bind-to-all.bak` and `gear_bindings.json.before-bind-to-all.bak`. To go back, close the game and put them in place of the originals.
 
 #### Gear bindings
 
