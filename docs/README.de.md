@@ -101,6 +101,7 @@ Die Werkzeuge:
 | Greifen | Drücke auf den Stoff und ziehe: Der Stoff rund um den Pinsel folgt der Maus wie Gummi, in der Mitte am stärksten, ohne harte Kante. Die Pinselgröße legt fest, wie viel Stoff mitkommt, und Strg+Z nimmt ein Greifen zurück. |
 | Überbrücken | Male quer über eine Vertiefung, etwa die Falte zwischen den Backen oder eine Kerbe, um den Stoff gerade darüber zu spannen, statt ihn dem Körper hinein folgen zu lassen. Es hebt nur an. |
 | Wind | Malt, wie stark der Wind des Spiels das Kleidungsstück bewegt, rot dargestellt. Halte Strg gedrückt oder setze **Menge** auf 0 %, um zu radieren. |
+| Haarrichtung | Für Haare: Kämme eine Strähne vom Ansatz zur Spitze, und ihr Glanz folgt den Haaren. Halte Strg gedrückt, um Strähnen ineinander übergehen zu lassen. **Aus UVs setzen** gibt den ganzen Haaren eine Ausgangsrichtung, und **Glanz** macht sie insgesamt glänzender, in jeder Option des Mods mit derselben Textur, damit die Richtungen sichtbar werden; 0 stellt den Glanz des Autors wieder her. |
 | Matcaps | Gibt den angehakten Teilen eine Matcap: einen glänzenden, gläsernen oder edelsteinartigen Look aus dem Bild einer Kugel. Siehe [Matcaps](#matcaps) unten. |
 | Verschieben | Zieht ein Teil, einige Polygone oder mit **Alle** alle angehakten Teile auf einmal an Pfeilen: Ein Pfeil verschiebt es entlang dieser Achse, ein Quadrat in dieser Ebene. Siehe [Verschieben, Drehen und Skalieren](#verschieben-drehen-und-skalieren) weiter unten. |
 | Drehen | Dreht ein Teil um seine Mitte: Ziehe an einem farbigen Ring, um es um diese Achse zu drehen, oder am äußeren Ring, um es um deine Blickrichtung zu drehen. |
@@ -121,7 +122,7 @@ Die Werkzeuge:
 
 - Jeder Strich wird kurz nach dem Loslassen in den Mod gespeichert. Beim ersten Speichern wird das Originalmodell nach `Proteus/meshvolume-backup/` im Mod kopiert.
 - **Strich zurücknehmen** (oder Strg+Z) nimmt den letzten Strich zurück. **Neu anfangen** verwirft jeden Strich auf diesem Modell.
-- **Gespeichertes zurücknehmen** (Strg oder Shift gedrückt halten und klicken) stellt jedes Modell, das der Pinsel in diesem Mod verändert hat, genau so wieder her, wie sein Autor es gemacht hat.
+- **Gespeichertes zurücknehmen** (Strg oder Shift gedrückt halten und klicken) stellt jedes Modell, das der Pinsel in diesem Mod verändert hat, genau so wieder her, wie sein Autor es gemacht hat. Auch die von **Glanz** geänderten Haartexturen werden wiederhergestellt.
 - Teil-Schalter, Hut-Anpassung und Pinsel führen jeweils ihre eigene Sicherung. Haben mehrere davon dasselbe Modell verändert, nimm die jüngste Änderung zuerst zurück. Proteus sagt dir Bescheid, wenn du es in anderer Reihenfolge versuchst.
 - Die Körper-Regler eines Modells können einer Änderung nicht immer folgen. Ließen sich manche Punkte nicht mitbewegen, sagt Proteus, wie viele, und das Einschalten dieses Reglers kann das Durchdringen stellenweise zurückbringen.
 - Die meisten gemoddeten Meshes haben keinen Windkanal. Der erste gespeicherte Windstrich fügt einen hinzu und stellt die Materialien des Kleidungsstücks so ein, dass der Wind es bewegen kann. Materialien, die aus dem Spiel statt aus dem Mod stammen, lassen sich nicht einstellen.

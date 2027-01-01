@@ -101,6 +101,7 @@ Les outils :
 | Saisir | Appuyez sur le tissu et faites glisser : le tissu autour du pinceau suit la souris comme du caoutchouc, plus fort au centre, sans bord dur. La taille du pinceau règle la quantité de tissu entraînée, et Ctrl+Z annule une saisie. |
 | Pont | Peignez par-dessus un creux, comme le sillon entre les fesses ou un pli, pour tendre le tissu tout droit par-dessus au lieu de suivre le corps jusqu'au fond. Il ne fait jamais que soulever. |
 | Vent | Peint à quel point le vent du jeu fait balancer le vêtement, affiché en rouge. Maintenez Ctrl, ou réglez **Quantité** sur 0 %, pour effacer. |
+| Sens des cheveux | Pour les cheveux : peignez une mèche de la racine à la pointe, et son reflet suit les mèches. Maintenez Ctrl pour fondre les mèches entre elles. **Définir depuis les UV** donne à toute la chevelure une direction de départ, et **Brillance** la rend plus brillante, dans chaque option du mod qui partage sa texture, pour que les directions se voient ; 0 remet la brillance de l'auteur. |
 | Matcaps | Donne un matcap aux parties cochées : un aspect brillant, vitreux ou de pierre précieuse peint à partir de l'image d'une sphère. Voir [Matcaps](#matcaps) plus bas. |
 | Déplacer | Fait glisser une pièce, quelques polygones ou, avec **Tout**, toutes les pièces cochées à la fois, à l'aide de flèches : une flèche la déplace le long de cet axe, un carré dans ce plan. Voir [Déplacer, tourner et redimensionner](#déplacer-tourner-et-redimensionner) plus bas. |
 | Tourner | Fait pivoter une pièce autour de son centre : faites glisser un anneau coloré pour la tourner autour de cet axe, ou l'anneau extérieur pour la tourner autour de votre vue. |
@@ -121,7 +122,7 @@ Les outils :
 
 - Chaque trait est enregistré dans le mod un instant après que vous relâchez. Le premier enregistrement copie le modèle d'origine dans `Proteus/meshvolume-backup/` à l'intérieur du mod.
 - **Annuler le trait** (ou Ctrl+Z) retire le dernier trait. **Tout reprendre** abandonne tous les traits sur ce modèle.
-- **Annuler les modifications** (maintenez Ctrl ou Maj et cliquez) remet chaque modèle que le pinceau a changé dans ce mod exactement tel que son auteur l'a fait.
+- **Annuler les modifications** (maintenez Ctrl ou Maj et cliquez) remet chaque modèle que le pinceau a changé dans ce mod exactement tel que son auteur l'a fait. Les textures de cheveux modifiées par **Brillance** sont remises aussi.
 - Les interrupteurs de pièces, l'adaptation aux chapeaux et le pinceau gardent chacun leur propre sauvegarde. Si plusieurs d'entre eux ont modifié le même modèle, annulez d'abord le plus récent. Proteus vous prévient si vous essayez un autre ordre.
 - Les curseurs de corps d'un modèle ne peuvent pas toujours suivre une modification. Quand certains points n'ont pas pu bouger avec elle, Proteus indique combien, et activer ce curseur peut faire revenir le passage au travers par endroits.
 - La plupart des maillages moddés n'ont pas de canal de vent. Le premier trait de vent enregistré en ajoute un, et règle les matériaux du vêtement pour que le vent puisse le faire bouger. Les matériaux qui viennent du jeu plutôt que du mod ne peuvent pas être réglés.
