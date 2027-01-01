@@ -63,13 +63,14 @@ internal sealed class SettingsReport(
     {
         var times = new System.Collections.Concurrent.ConcurrentQueue<(string What, double Ms)>();
         // The live state is the framework thread's (bindings' bags are edited in place there), so each section is read and
-        // written out in one call on it.
-        Task<string> OnFramework(string what, Func<string> read) => framework.RunOnFrameworkThread(() =>
+        // written out in one call on it; each in a frame of its own, as all in one is a hitch the player sees.
+        int turn = 0;
+        Task<string> OnFramework(string what, Func<string> read) => framework.RunOnTick(() =>
         {
             var sw = Stopwatch.StartNew();
             try { return read(); }
             finally { times.Enqueue((what, sw.Elapsed.TotalMilliseconds)); }
-        });
+        }, delayTicks: System.Threading.Interlocked.Increment(ref turn));
 
         var text = await BuildAsync(
         [

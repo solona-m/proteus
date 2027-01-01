@@ -16,7 +16,8 @@ namespace Proteus.Tests;
 /// </summary>
 public class GameScreenshotTests
 {
-    private static readonly TimeSpan Short = TimeSpan.FromMilliseconds(150), Long = TimeSpan.FromSeconds(20);
+    // Short: nothing has to happen before it runs out. Enough: the capture must first get as far as the test needs, on a busy machine too.
+    private static readonly TimeSpan Short = TimeSpan.FromMilliseconds(150), Enough = TimeSpan.FromSeconds(1.5), Long = TimeSpan.FromSeconds(20);
 
     private sealed class Frame(Fake game) : ICapturedFrame
     {
@@ -42,7 +43,7 @@ public class GameScreenshotTests
 
         public readonly ConcurrentQueue<string> Calls = new();
         public volatile bool Hud = true;
-        public bool IgnoresHide, FailsUpdates, Drawing = true;
+        public bool IgnoresHide, FailsUpdates, FailsShowOnce, Drawing = true;
         public string? Refuse;
         public int Updates, Frames;
         public Action<int>? OnUpdate;
@@ -63,6 +64,7 @@ public class GameScreenshotTests
             {
                 Calls.Enqueue(value ? "show" : "hide");
                 if (!value && IgnoresHide) return;
+                if (value && FailsShowOnce) { FailsShowOnce = false; throw new InvalidOperationException("x"); }
                 Hud = value;
                 if (!value) OnHide?.Invoke();
             }
@@ -158,6 +160,7 @@ public class GameScreenshotTests
     [InlineData("the read never ends")]
     [InlineData("a bad frame")]
     [InlineData("logged out meanwhile")]
+    [InlineData("showing it throws the first time")]
     public void The_HUD_comes_back_however_the_capture_ends(string how)
     {
         var game = new Fake();
@@ -172,9 +175,11 @@ public class GameScreenshotTests
             case "the read throws": game.Taken.OnRead = () => throw new InvalidOperationException(@"C:\Users\jane"); break;
             case "the read never ends": game.Taken.OnRead = () => never.Task; break;
             case "a bad frame": game.Taken.Raw = new RawFrame(2, 2, 8, 1234, new byte[16]); break;
+            case "showing it throws the first time": game.FailsShowOnce = true; break;
             case "logged out meanwhile": game.OnHide = () => game.Refuse = "no character was logged in"; break;
         }
-        var shot = On(game, endless ? Short : Long, endless ? Short : Long).TakeAsync();
+        bool read = how == "the read never ends";
+        var shot = On(game, endless && !read ? Enough : Long, read ? Short : Long).TakeAsync();
         if (how == "the game stalls while hidden")
         {
             game.StepUntil(() => game.EverHid);
@@ -185,7 +190,8 @@ public class GameScreenshotTests
 
         Assert.True(game.EverHid);
         Assert.True(game.Hud, "the HUD stayed hidden");
-        bool works = how is "nothing goes wrong" or "logged out meanwhile";
+        bool works = how is "nothing goes wrong";
+        if (how == "logged out meanwhile") Assert.Equal(game.Refuse, why);   // the frame may already show what comes after
         Assert.Equal(works, png != null);
         Assert.Equal(works, why == null);
         Assert.DoesNotContain("jane", why ?? "");
@@ -257,7 +263,7 @@ public class GameScreenshotTests
         var game = new Fake();
         var late = new TaskCompletionSource();
         game.OnTake = () => late.Task;
-        var (png, why) = game.Drive(On(game, Short).TakeAsync());
+        var (png, why) = game.Drive(On(game, Enough).TakeAsync());
         Assert.Null(png);
         Assert.Contains("too slowly", why);
         Assert.True(game.Hud);
@@ -267,6 +273,21 @@ public class GameScreenshotTests
         game.StepUntil(() => Volatile.Read(ref game.Taken.Disposed) > 0);
         Assert.Equal(1, game.Taken.Disposed);
         Assert.True(game.Hud);
+    }
+
+    // [EDGE-copy-logs-settings-41] [EDGE-copy-logs-settings-29] With the HUD hidden by the player nothing rejects the late
+    // frame, so the gate's own disposer must free it.
+    [Fact]
+    public void A_late_frame_is_disposed_when_the_player_hid_the_HUD_too()
+    {
+        var game = new Fake { Hud = false };
+        var late = new TaskCompletionSource();
+        game.OnTake = () => late.Task;
+        Assert.Null(game.Drive(On(game, Enough).TakeAsync()).Png);
+        late.SetResult();
+        game.StepUntil(() => Volatile.Read(ref game.Taken.Disposed) > 0);
+        Assert.Equal(1, game.Taken.Disposed);
+        Assert.False(game.Hud);
     }
 
     // [EDGE-copy-logs-settings-33]
@@ -362,7 +383,7 @@ public class GameScreenshotTests
         Assert.Empty(minimised.Calls);
 
         var still = new Fake { Drawing = false };
-        var (png, why) = still.Drive(On(still, Short).TakeAsync());
+        var (png, why) = still.Drive(On(still, Enough).TakeAsync());
         Assert.Null(png);
         Assert.NotNull(why);
         Assert.Equal(["hide", "show"], still.Calls);

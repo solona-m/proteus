@@ -252,6 +252,15 @@ public class SettingsReportTests(ITestOutputHelper output)
 
     private static readonly string[] BindingTypes = ["DesignBinding", "GearBinding", "ProteusModBinding", "PenumbraModSetting", "ModPreset"];
 
+    // The colours and gear settings a binding carries, printed whole: option group and option names, colours, and the mod's own
+    // file names. Nothing a user typed.
+    private static readonly string[] ReviewedLook =
+    [
+        "ColorTableSubRowPreset.Diffuse", "ColorTableSubRowPreset.EmissiveColor", "ColorTableSubRowPreset.Matcap", "ColorTableSubRowPreset.Specular",
+        "GearSettingsPreset.Scroll", "GearSettingsPreset.Shader", "OverlayColorOverride.Materials#key", "OverlayColorOverride.Options#key",
+        "OverlayGearOverride.Materials#key", "OverlayGearOverride.Options#key",
+    ];
+
     private static List<string> OfBindingTypes(string text) => Markers(text).Where(m => BindingTypes.Contains(m[..m.IndexOf('.')])).ToList();
 
     // [EDGE-copy-logs-settings-9] [EDGE-copy-logs-settings-19] [AC-copy-logs-settings-7]
@@ -262,6 +271,8 @@ public class SettingsReportTests(ITestOutputHelper output)
         var design = Filled<DesignBinding>();
         Assert.Equal(["PenumbraModSetting.ModDirectory", "PenumbraModSetting.ModName", "PenumbraModSetting.Options", "PenumbraModSetting.Options#key", .. bound],
                      OfBindingTypes(SettingsReport.DesignBindingsText([design], design.DesignId, new Configuration())));
+        Reviewed(ReviewedLook, string.Concat(Markers(SettingsReport.DesignBindingsText([design], design.DesignId, new Configuration()))
+                                              .Where(m => !BindingTypes.Contains(m[..m.IndexOf('.')])).Select(m => $"<<{m}>>")));
         Assert.Equal(["GearBinding.ItemName", "GearBinding.Slot", .. bound],
                      OfBindingTypes(SettingsReport.GearBindingsText([Filled<GearBinding>()], _ => true, new Configuration())));
 

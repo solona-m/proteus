@@ -1895,10 +1895,10 @@ public partial class DesignBindingService : IDisposable
 
     // ── Live override editing (UI, framework thread) ────────────────────────────
     //
+    // Thin delegations to the shared OverlayOverrideBag, which presets use too.
+
     /// <summary>The active design's live look, for <see cref="SettingsReport"/> to read.</summary>
     internal OverlayOverrideBag Overrides => overrides;
-
-    // Thin delegations to the shared OverlayOverrideBag, which presets use too.
 
     /// <summary>True when a binding is active and supplies colors for this mod.</summary>
     public bool IsOverrideActiveFor(string modDir) => overrides.Governs(modDir);

@@ -120,14 +120,15 @@ internal sealed class GameScreenshot : IDisposable
         var frame = await game.Take(ct).ConfigureAwait(false);
         try
         {
-            // Read before the HUD comes back: had anything shown it meanwhile, the frame may hold names.
-            bool seen = await game.Run(() =>
+            // Read before the HUD comes back: had anything shown it meanwhile, or a cutscene or logout begun, the frame may
+            // hold names.
+            var spoiled = await game.Run(() =>
             {
-                bool visible = game.HudVisible;
+                var why = game.HudVisible ? HudStayed : game.NotNow();
                 PutBack();
-                return visible;
+                return why;
             }).ConfigureAwait(false);
-            return seen ? throw new NoPictureException(HudStayed) : frame;
+            return spoiled != null ? throw new NoPictureException(spoiled) : frame;
         }
         catch { frame.Dispose(); throw; }
     }
@@ -135,6 +136,10 @@ internal sealed class GameScreenshot : IDisposable
     // Framework thread. Null when the HUD now reads hidden, else why there is no picture.
     private string? Hide(CancellationToken ct)
     {
+        // Again, as an earlier capture's late put-back may have cleared it; before the disposed check, as Dispose reads the
+        // two the other way round.
+        running = true;
+        Interlocked.MemoryBarrier();
         if (disposed) return "Proteus was unloading";
         if (ct.IsCancellationRequested) return "the game was too busy";
         if (game.NotNow() is { } why) return why;
@@ -152,8 +157,8 @@ internal sealed class GameScreenshot : IDisposable
     {
         running = false;
         if (!hidden) return false;
-        hidden = false;
         if (!game.HudVisible) game.HudVisible = true;
+        hidden = false;   // last: should the setter throw, the next put-back tries again
         return true;
     }
 
@@ -168,6 +173,7 @@ internal sealed class GameScreenshot : IDisposable
     public void Dispose()
     {
         disposed = true;
+        Interlocked.MemoryBarrier();
         // Nothing to wait for (on game exit the framework may no longer tick). Not "hidden": a hide may be running now.
         if (!running) return;
         try

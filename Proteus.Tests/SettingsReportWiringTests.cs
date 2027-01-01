@@ -31,7 +31,7 @@ public class SettingsReportWiringTests
         const string file = "Proteus/Services/SettingsReport.cs";
         Assert.Contains("lock (config.Gate) json = ConfigJsonText(config);", SourceText.Method(file, "private string ReadConfig()"));
         var read = SourceText.Method(file, "public async Task<string> ReadAsync()");
-        InOrder(read, "framework.RunOnFrameworkThread", "OnFramework(\"proteus\", ReadConfig)");
+        InOrder(read, "framework.RunOnTick(", "delayTicks: System.Threading.Interlocked.Increment(ref turn)", "OnFramework(\"proteus\", ReadConfig)");
         Assert.Equal(2, Regex.Count(SourceText.Read(file), @"ConfigJsonText\(Configuration config\)|ConfigJsonText\(config\)"));
     }
 
