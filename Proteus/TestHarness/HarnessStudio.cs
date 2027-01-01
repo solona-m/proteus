@@ -16,6 +16,9 @@ internal static class HarnessStudio
     internal static readonly string[] SetFields = ["tool", "mode", "view", "mirror", "adjacent", "falloffMm", "moveSkin", "unlockAll", "lock", "unlock", "part", "freeze"];
     internal static readonly string[] DragFields = ["offsetMm", "axis", "degrees", "factor", "factors", "undo"];
 
+    internal static readonly string[] CombFields = ["points", "screen", "fromUv", "radiusMm", "strength", "toViewer", "smooth"];
+    internal static readonly string[] FlowKeys = ["part", "count"];
+
     internal static readonly string[] PickProbeKeys = ["x", "y", "model", "attribute", "index"];
 
     // ── bodies ──────────────────────────────────────────────────────────────
@@ -144,8 +147,8 @@ internal static class HarnessStudio
             switch (p.Name)
             {
                 case "tool":
-                    if (!OneOf(p.Value, out tool, "move", "rotate", "scale", "inflate", "deflate", "navigate"))
-                        return (null, "tool must be move, rotate, scale, inflate, deflate or navigate");
+                    if (!OneOf(p.Value, out tool, "move", "rotate", "scale", "inflate", "deflate", "flow", "navigate"))
+                        return (null, "tool must be move, rotate, scale, inflate, deflate, flow or navigate");
                     break;
                 case "mode":
                     if (!OneOf(p.Value, out mode, "parts", "polygons", "all")) return (null, "mode must be parts, polygons or all");
@@ -211,6 +214,7 @@ internal static class HarnessStudio
         "scale"    => PartsPanel.Tool.Scale,
         "inflate"  => PartsPanel.Tool.Inflate,
         "deflate"  => PartsPanel.Tool.Deflate,
+        "flow"     => PartsPanel.Tool.Flow,
         "navigate" => PartsPanel.Tool.Navigate,
         _          => null,
     };
@@ -264,6 +268,100 @@ internal static class HarnessStudio
             return (null, "factors must be [x, y, z], each from 0.1 to 10");
         return (new StudioDragRequest("scale", default, default, 0f, factors), null);
     }
+
+    /// <summary>The most points in one stroke, and vertices in one read.</summary>
+    internal const int MaxCombPoints = 256;
+
+    /// <summary>
+    /// A <c>studio-comb</c> body: <c>points</c> in the model with <c>toViewer</c>, <c>screen</c> pixels, or <c>fromUv</c>
+    /// alone. A stroke needs <c>radiusMm</c> and <c>strength</c>; combing needs two points, <c>smooth</c> one.
+    /// </summary>
+    internal static (StudioCombRequest? Request, string? Error) ParseComb(JsonElement body)
+    {
+        bool has(string name) => body.TryGetProperty(name, out _);
+        foreach (var p in body.EnumerateObject())
+            if (!CombFields.Contains(p.Name, StringComparer.Ordinal)) return (null, $"unknown field {p.Name}");
+        if ((has("points") ? 1 : 0) + (has("screen") ? 1 : 0) + (has("fromUv") ? 1 : 0) != 1)
+            return (null, "give exactly one of points, screen or fromUv");
+        if (body.TryGetProperty("fromUv", out var uv))
+        {
+            if (uv.ValueKind != JsonValueKind.True) return (null, "fromUv must be true");
+            if (body.EnumerateObject().Count() > 1) return (null, "fromUv takes no other field");
+            return (new StudioCombRequest("uv", [], [], 0f, 0f, default, false), null);
+        }
+
+        bool smooth = false;
+        if (body.TryGetProperty("smooth", out var s) && !Bool(s, out smooth)) return (null, "smooth must be true or false");
+        if (!body.TryGetProperty("radiusMm", out var r) || !Number(r, out var radius)
+            || radius < PartsPanel.MinBrushMm || radius > PartsPanel.MaxBrushMm)
+            return (null, $"radiusMm must be a number from {PartsPanel.MinBrushMm} to {PartsPanel.MaxBrushMm}");
+        if (!body.TryGetProperty("strength", out var st) || !Number(st, out var strength) || strength < 1f || strength > 100f)
+            return (null, "strength must be a number from 1 to 100");
+
+        int least = smooth ? 1 : 2;
+        bool onScreen = body.TryGetProperty("screen", out var list);
+        if (!onScreen) list = body.GetProperty("points");
+        if (list.ValueKind != JsonValueKind.Array || list.GetArrayLength() < least || list.GetArrayLength() > MaxCombPoints)
+            return (null, $"give {least} to {MaxCombPoints} points");
+        if (onScreen)
+        {
+            if (has("toViewer")) return (null, "toViewer goes with points, not screen");
+            var pixels = new List<Vector2>();
+            foreach (var item in list.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Array || item.GetArrayLength() != 2 || !Number(item[0], out var x)
+                    || !Number(item[1], out var y) || x < 0f || y < 0f)
+                    return (null, "each screen point must be [x, y], 0 or more (viewport pixels, top-left origin)");
+                pixels.Add(new Vector2(x, y));
+            }
+            return (new StudioCombRequest("screen", [], pixels, radius, strength, default, smooth), null);
+        }
+
+        var points = new List<Vector3>();
+        foreach (var item in list.EnumerateArray())
+        {
+            if (!Vector(item, out var at) || !Within(at, 10f)) return (null, "each point must be [x, y, z] in metres, each within ±10");
+            points.Add(at);
+        }
+        if (!body.TryGetProperty("toViewer", out var v) || !Vector(v, out var eye) || !Within(eye, 1000f) || eye.LengthSquared() < 1e-12f)
+            return (null, "toViewer must be a non-zero [x, y, z]");
+        return (new StudioCombRequest("points", points, [], radius, strength, Vector3.Normalize(eye), smooth), null);
+    }
+
+    /// <summary><c>GET /studio/flow</c>'s query: <c>part</c>, and <c>count</c> (64 by default).</summary>
+    internal static (StudioFlowRequest? Request, string? Error) ParseFlow(IReadOnlyDictionary<string, string> query)
+    {
+        if (query.Keys.FirstOrDefault(k => !FlowKeys.Contains(k, StringComparer.Ordinal)) is { } unknown)
+            return (null, $"unknown query field {unknown}; give part[, count]");
+        if (!query.TryGetValue("part", out var part) || part.Length == 0) return (null, "part is required");
+        int count = 64;
+        if (query.TryGetValue("count", out var c)
+            && (!int.TryParse(c, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out count)
+                || count < 1 || count > MaxCombPoints))
+            return (null, $"count must be a whole number from 1 to {MaxCombPoints}");
+        return (new StudioFlowRequest(part, count), null);
+    }
+
+    /// <summary>A flat view from <paramref name="toViewer"/>, two pixels to the millimetre: how a stroke given in the model
+    /// reaches the tool's own combing, which measures its direction in pixels.</summary>
+    internal static (Func<Vector3, Vector2> Pixel, Func<Vector2, (Vector3 Origin, Vector3 Dir)?> Ray) FlatView(Vector3 toViewer)
+    {
+        const float scale = 2000f;
+        var n = Vector3.Normalize(toViewer);
+        var x = Vector3.Normalize(Vector3.Cross(MathF.Abs(n.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitX, n));
+        var y = Vector3.Cross(n, x);
+        return (p => new Vector2(Vector3.Dot(p, x), Vector3.Dot(p, y)) * scale,
+                px => (x * (px.X / scale) + y * (px.Y / scale) + n * 10f, -n));
+    }
+
+    /// <summary>The rotation between two bone transforms, in degrees; 0 where either can't be taken apart.</summary>
+    internal static float TurnDegrees(Matrix4x4 a, Matrix4x4 b)
+        => Matrix4x4.Decompose(a, out _, out var p, out _) && Matrix4x4.Decompose(b, out _, out var q, out _)
+            ? 2f * MathF.Acos(Math.Clamp(MathF.Abs(Quaternion.Dot(p, q)), 0f, 1f)) * 180f / MathF.PI : 0f;
+
+    /// <summary>At most <paramref name="count"/> of <paramref name="all"/>, evenly spaced.</summary>
+    internal static IEnumerable<int> Spread(IReadOnlyList<int> all, int count)
+        => all.Count <= count ? all : Enumerable.Range(0, count).Select(i => all[(int)((long)i * all.Count / count)]);
 
     /// <summary>The model-space matrix of a Rotate or Scale drag about <paramref name="pivot"/>: the gizmos' own builders.</summary>
     internal static Matrix4x4 DragTransform(StudioDragRequest drag, Vector3 pivot)

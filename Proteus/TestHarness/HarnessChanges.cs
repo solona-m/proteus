@@ -795,6 +795,25 @@ internal sealed partial class HarnessChanges(IHarnessGame game, SessionNames nam
         });
     }
 
+    /// <summary>One stroke of the Hair flow tool on the session's model, saved; what it saved is recorded for put-back.</summary>
+    public ChangeResult StudioComb(StudioCombRequest request)
+    {
+        if (SessionRefusal() is { } refused) return refused;
+        var o = game.Studio!.Comb(request, studio!);
+        if (o.Refused is { } r) return ChangeResult.Fail(r.Status, r.Code, r.Message);
+        studio!.Record(o.Files, o.EditVersion);
+        static float[] xyz(System.Numerics.Vector3 v) => [v.X, v.Y, v.Z];
+        var answer = new Dictionary<string, object?>
+        {
+            ["kind"] = o.Kind, ["changed"] = o.Changed, ["meshesAdded"] = o.MeshesAdded, ["meshesRefused"] = o.MeshesRefused,
+            ["saved"] = o.Saved, ["status"] = o.Status is { } text ? new { text = Scrub(text), isError = o.StatusIsError } : null,
+            ["sample"] = o.Sample.Select(s => new { vertex = s.Vertex, before = xyz(s.Before), after = xyz(s.After) }).ToList(),
+            ["state"] = WithSession(o.State),
+        };
+        if (o.BoneTurnDeg is { } turn) answer["boneTurnDeg"] = turn;
+        return ChangeResult.Ok(answer);
+    }
+
     /// <summary>The Matcaps tool's click preview on the session's model: a Penumbra temporary mod, never a mod write.</summary>
     public ChangeResult StudioMatcapPreview(StudioMatcapPreviewRequest request)
     {

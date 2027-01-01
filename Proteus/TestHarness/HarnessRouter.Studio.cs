@@ -92,6 +92,31 @@ internal sealed partial class HarnessRouter
         return StudioAnswer(result);
     }
 
+    /// <summary><c>POST /actions/studio-comb</c>: a stroke of the Hair flow tool, saved; undone as a drag is.</summary>
+    private async Task<HarnessResponse> StudioComb(HarnessRequest request)
+    {
+        var (body, bad) = JsonBody(request, HarnessStudio.CombFields);
+        if (bad != null) return bad;
+        var (comb, error) = HarnessStudio.ParseComb(body);
+        if (comb == null) return HarnessResponse.Error(400, "invalid-field", error!);
+        var result = await OnFramework(() => changes.Gate(jobs.Busy, Game.AutoRefit().Busy) ?? changes.StudioComb(comb));
+        return StudioAnswer(result);
+    }
+
+    /// <summary><c>GET /studio/flow</c>: a part's strand directions. Read-only, so not gated.</summary>
+    private async Task<HarnessResponse> StudioFlow(HarnessRequest request)
+    {
+        var (flow, error) = HarnessStudio.ParseFlow(request.Query);
+        if (flow == null) return HarnessResponse.Error(400, "invalid-field", error!);
+        var result = await OnFramework(() =>
+        {
+            if (Game.Studio is not { } port) return ChangeResult.Fail(503, "studio-unavailable", "the Studio is not available");
+            var outcome = port.Flow(flow);
+            return outcome.Refused is { } r ? ChangeResult.Fail(r.Status, r.Code, r.Message) : ChangeResult.Ok(outcome.Body!);
+        });
+        return StudioAnswer(result);
+    }
+
     /// <summary>
     /// <c>POST /actions/studio-accessory</c> <c>{parts, name?}</c>: "Save the selected parts to an accessory mod" on the
     /// session's model, as a job. The source mod is never written; the new mod is kept, never put back (as install-mod's).

@@ -38,7 +38,11 @@ public sealed partial class PartsPanel : IStudioHarness
                                           float FalloffMm);
 
     /// <summary>The per-frame state a route depends on, brought up to date: the window may be closed, and Draw not running.</summary>
-    private void HarnessSync() => UpdateSkinMoves();
+    private void HarnessSync()
+    {
+        UpdateSkinMoves();
+        if (tool == Tool.Flow) EnsureFlow();
+    }
 
     private bool HarnessDragOpen => volume is { Moving: true } or { Grabbing: true } or { StrokeOpen: true };
 
@@ -90,7 +94,7 @@ public sealed partial class PartsPanel : IStudioHarness
             ["tool"] = tool switch
             {
                 Tool.Move => "move", Tool.Rotate => "rotate", Tool.Scale => "scale", Tool.Matcap => "matcap",
-                Tool.Inflate => "inflate", Tool.Deflate => "deflate", Tool.Navigate => "navigate", _ => "other",
+                Tool.Inflate => "inflate", Tool.Deflate => "deflate", Tool.Navigate => "navigate", Tool.Flow => "flow", _ => "other",
             },
             ["mode"] = moveSelect switch { MoveSelectMode.Polygons => "polygons", MoveSelectMode.All => "all", _ => "parts" },
             ["view"] = showModelView ? "model" : "character",
@@ -117,6 +121,7 @@ public sealed partial class PartsPanel : IStudioHarness
             ["status"] = status is { } text ? new StudioStatusLine(text, statusIsError) : null,
             ["matcapPreview"] = MatcapPreviewView(),
             ["freeze"] = FreezeView(),
+            ["flow"] = FlowView(),
             ["switches"] = SwitchesView(),
         };
     }
@@ -307,7 +312,7 @@ public sealed partial class PartsPanel : IStudioHarness
             if (model.Parts.All(p => p.Label != label)) return Refuse(400, "invalid-field", $"no part {label} in the open model");
         // Locks are the Move tools' (Body size's holds are another set, which put-back does not keep).
         Tool? named = request.Tool is { } n ? TestHarness.HarnessStudio.HarnessTool(n) : null;
-        if (request.Tool != null && named == null) return Refuse(400, "invalid-field", "tool must be move, rotate, scale, inflate, deflate or navigate");
+        if (request.Tool != null && named == null) return Refuse(400, "invalid-field", "tool must be move, rotate, scale, inflate, deflate, flow or navigate");
         var toolAfter = named ?? tool;
         if ((request.UnlockAll || request.Lock.Count > 0 || request.Unlock.Count > 0) && !IsPartTool(toolAfter))
             return Refuse(409, "wrong-tool", "locks are set under Move, Rotate or Scale; set the tool first");
@@ -404,13 +409,15 @@ public sealed partial class PartsPanel : IStudioHarness
         for (int v = 0; v * 3 + 2 < was.Length && v * 3 + 2 < now.Length; v++)
             if (was[v * 3] != now[v * 3] || was[v * 3 + 1] != now[v * 3 + 1] || was[v * 3 + 2] != now[v * 3 + 2]) moved++;
         bool saved = savedOverride ?? (brushChangedAt < 0 && !statusIsError);
-        var files = RecordFiles(root)
-            .Where(f => !before.Contains(f) || session.Files.ContainsKey(f))
-            .Select(f => new StudioFile(f, Sha256Of(root, f) ?? ""))
-            .ToList();
         return new StudioDragOutcome(null, kind, moved > 0, moved, volume.Worst * 1000f, pivot, saved, status, statusIsError,
-                                     files, volume.EditVersion, View());
+                                     SessionFiles(root, before, session), volume.EditVersion, View());
     }
+
+    /// <summary>The record's files this session's saves wrote, hashed now: not those listed <paramref name="before"/> it began.</summary>
+    private static List<StudioFile> SessionFiles(string root, HashSet<string> before, StudioSession session)
+        => [.. RecordFiles(root)
+            .Where(f => !before.Contains(f) || session.Files.ContainsKey(f))
+            .Select(f => new StudioFile(f, Sha256Of(root, f) ?? ""))];
 
     /// <summary>The click preview as <c>/studio</c> and <c>matcap-preview</c> report it.</summary>
     private object MatcapPreviewView() => new
