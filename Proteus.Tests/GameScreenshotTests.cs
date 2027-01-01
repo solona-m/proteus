@@ -257,14 +257,26 @@ public class GameScreenshotTests
             Assert.Contains(name, flags);
     }
 
+    /// A capture whose limit ran out while its frame was being taken. On a busy machine the limit can run out before the
+    /// frame is asked for, and then there is no late frame to wait for: that one is done again with twice the time.
+    private static (Fake Game, TaskCompletionSource Late, (byte[]? Png, string? Why) Result) TimedOutInTheTake(bool hud)
+    {
+        for (var limit = Enough; ; limit *= 2)
+        {
+            var game = new Fake { Hud = hud };
+            var late = new TaskCompletionSource();
+            game.OnTake = () => late.Task;
+            var result = game.Drive(On(game, limit).TakeAsync());
+            if (game.Calls.Any(c => c.StartsWith("take", StringComparison.Ordinal))) return (game, late, result);
+            Assert.True(limit < Long / 2, "the capture never got as far as taking a frame");
+        }
+    }
+
     // [EDGE-copy-logs-settings-32] [EDGE-copy-logs-settings-41] The fake ignores the token, as a capture may.
     [Fact]
     public void A_frame_that_never_comes_gives_up_and_a_late_frame_is_disposed()
     {
-        var game = new Fake();
-        var late = new TaskCompletionSource();
-        game.OnTake = () => late.Task;
-        var (png, why) = game.Drive(On(game, Enough).TakeAsync());
+        var (game, late, (png, why)) = TimedOutInTheTake(hud: true);
         Assert.Null(png);
         Assert.Contains("too slowly", why);
         Assert.True(game.Hud);
@@ -281,10 +293,8 @@ public class GameScreenshotTests
     [Fact]
     public void A_late_frame_is_disposed_when_the_player_hid_the_HUD_too()
     {
-        var game = new Fake { Hud = false };
-        var late = new TaskCompletionSource();
-        game.OnTake = () => late.Task;
-        Assert.Null(game.Drive(On(game, Enough).TakeAsync()).Png);
+        var (game, late, (png, _)) = TimedOutInTheTake(hud: false);
+        Assert.Null(png);
         late.SetResult();
         game.StepUntil(() => Volatile.Read(ref game.Taken.Disposed) > 0);
         Assert.Equal(1, game.Taken.Disposed);

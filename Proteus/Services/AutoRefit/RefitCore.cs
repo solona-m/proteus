@@ -842,7 +842,8 @@ internal static partial class RefitCore
     /// <c>_b</c>, which gen3 uses too — so the layout is read off the body the garment was MADE on, whose mesh its
     /// author copied. Where that differs from the new body's, the kept skin's texture coordinates are converted first;
     /// where they cannot be, it is left exactly as it was, since a renamed material over unconverted coordinates draws
-    /// the wrong part of the sheet. A material only a skin by the shape of its name is touched: an author's own skin
+    /// the wrong part of the sheet. Converted skin is then split at the new layout's seams and lit along it
+    /// (<see cref="ModelSkinSeamWriter"/>), so the model can come back with more vertices than it had. A material only a skin by the shape of its name is touched: an author's own skin
     /// material (a tattoo baked into it) is not a body-skin name, and stands.
     /// </summary>
     /// <param name="sourcePath">The body the garment was made on (its own slot's).</param>
@@ -909,9 +910,10 @@ internal static partial class RefitCore
                         .ToHashSet(StringComparer.Ordinal);
             if (drawn.Count > 0 && !string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
             {
+                var meshes = new List<FaceUvRewriter.ConvertedMesh>();
+                void Say(string m) => log.Information("[Proteus] retarget: {0}", m);
                 if (uvRemap?.UvConverter(from, to, unmirror: true) is not { } convert
-                    || FaceUvRewriter.RewriteFaceUv0(model, drawn.Contains, convert, out var stats,
-                                                     m => log.Information("[Proteus] retarget: {0}", m), tiled: true)
+                    || FaceUvRewriter.RewriteFaceUv0(model, drawn.Contains, convert, out var stats, Say, tiled: true, meshes)
                        is not { } converted)
                 {
                     log.Information("[Proteus] retarget: left the garment's own skin {0} as it is — no way to convert {1} "
@@ -921,6 +923,19 @@ internal static partial class RefitCore
                 model = converted;
                 log.Information("[Proteus] retarget: the garment's own skin converted {0} → {1} ({2} vertices)", from, to,
                                 stats.VerticesWritten);
+                // Each vertex went to its own place on the new sheet: a triangle across one of its seams is smeared over the
+                // sheet, and the lighting still follows the old one. (Into a mirrored layout half the skin is not converted
+                // at all, so there is no new layout to follow.)
+                if (!BodyRetarget.Tuned.NoSkinSeams && UVRemapService.DoubledSpaceOf(to) == null
+                    && uvRemap.UvConverter(from, to, unmirror: true, remember: false) is { } walk)
+                {
+                    var took = System.Diagnostics.Stopwatch.StartNew();
+                    model = ModelSkinSeamWriter.Finish(model, meshes, walk, UVRemapService.DoubledSpaceOf(from) != null, Say,
+                                                       out var seams);
+                    log.Information("[Proteus] retarget: {0} triangles across the new layout's seams, {1} vertices added, {2} "
+                                  + "triangles left smeared; {3} vertices relit, {4} of them from their neighbours ({5} ms)",
+                                    seams.Split, seams.Added, seams.Left, seams.Relit, seams.Filled, took.ElapsedMilliseconds);
+                }
             }
             foreach (string name in left) model = ModelAttributeWriter.RenameMaterial(model, name, bodySkins[0]);
             log.Information("[Proteus] retarget: the garment's own skin {0} now drawn with the body's {1}",

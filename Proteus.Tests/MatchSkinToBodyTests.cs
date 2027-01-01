@@ -45,9 +45,10 @@ public class MatchSkinToBodyTests
         Assert.Contains("/mt_c0201b0001_bibo.mtrl", materials);
         Assert.DoesNotContain(materials, m => m.StartsWith("/mt_c0201b0001_a.", StringComparison.Ordinal));
 
-        Assert.True(SecondSkinWriter.TryReadLod0Geometry(after, out var pos2, out var uv2, out _,
-                                                         m => m == "/mt_c0201b0001_bibo.mtrl"));
-        Assert.Equal(pos.Length, pos2.Length);
+        // The same surface, with corners added only where a triangle crosses a seam of the new sheet.
+        SkinSeamMeasure.AssertSameSurface(before, after, m => m.StartsWith("/mt_c0201b0001_a.", StringComparison.Ordinal), m => m == "/mt_c0201b0001_bibo.mtrl");
+        var uv2 = SkinSeamMeasure.OwnUvs(before, after, m => m.StartsWith("/mt_c0201b0001_a.", StringComparison.Ordinal), m => m == "/mt_c0201b0001_bibo.mtrl");
+        Assert.Equal(uv.Length, uv2.Length);
 
         // gen2 is one side of bibo's sheet: the +X side lands in the right half, the -X side in its mirror.
         int checkedSides = 0;
@@ -142,7 +143,8 @@ public class MatchSkinToBodyTests
                     "no mesh of the garment's skin straddles U tiles");
 
         Assert.Contains("/mt_c0201b0001_bibo.mtrl", SecondSkinWriter.Parse(after).MatNames);
-        Assert.True(SecondSkinWriter.TryReadLod0Geometry(after, out _, out var uv2, out _, m => m == "/mt_c0201b0001_bibo.mtrl"));
+        SkinSeamMeasure.AssertSameSurface(before, after, m => m.StartsWith("/mt_c0201b0001_a.", StringComparison.Ordinal), m => m == "/mt_c0201b0001_bibo.mtrl");
+        var uv2 = SkinSeamMeasure.OwnUvs(before, after, m => m.StartsWith("/mt_c0201b0001_a.", StringComparison.Ordinal), m => m == "/mt_c0201b0001_bibo.mtrl");
         Assert.Equal(uv.Length, uv2.Length);
 
         static float Tile(float f) => MathF.Floor(f + 0.01f);
@@ -197,8 +199,10 @@ public class MatchSkinToBodyTests
         var bodySkin = SecondSkinWriter.Parse(File.ReadAllBytes(target)).MatNames.First(SecondSkinWriter.IsBodySkinMaterial);
         Assert.Contains(bodySkin, SecondSkinWriter.Parse(a).MatNames);
         Assert.Contains(bodySkin, SecondSkinWriter.Parse(b).MatNames);
-        Assert.True(SecondSkinWriter.TryReadLod0Geometry(a, out _, out var ua, out _, m => m == bodySkin));
-        Assert.True(SecondSkinWriter.TryReadLod0Geometry(b, out _, out var ub, out _, m => m == bodySkin));
+        Assert.Equal(SkinSeamMeasure.AssertSameSurface(original, a, SecondSkinWriter.IsBodySkinMaterial, m => m == bodySkin),
+                     SkinSeamMeasure.AssertSameSurface(copy!, b, SecondSkinWriter.IsBodySkinMaterial, m => m == bodySkin));
+        var ua = SkinSeamMeasure.OwnUvs(original, a, SecondSkinWriter.IsBodySkinMaterial, m => m == bodySkin);
+        var ub = SkinSeamMeasure.OwnUvs(copy!, b, SecondSkinWriter.IsBodySkinMaterial, m => m == bodySkin);
         Assert.Equal(src.Length, ua.Length);
         Assert.Equal(src.Length, ub.Length);
 
