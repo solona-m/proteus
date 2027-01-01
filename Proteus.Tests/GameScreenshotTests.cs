@@ -43,7 +43,8 @@ public class GameScreenshotTests
 
         public readonly ConcurrentQueue<string> Calls = new();
         public volatile bool Hud = true;
-        public bool IgnoresHide, FailsUpdates, FailsShowOnce, Drawing = true;
+        public bool IgnoresHide, FailsUpdates, Drawing = true;
+        public int FailsShow;   // how many times showing the HUD throws
         public string? Refuse;
         public int Updates, Frames;
         public Action<int>? OnUpdate;
@@ -64,7 +65,7 @@ public class GameScreenshotTests
             {
                 Calls.Enqueue(value ? "show" : "hide");
                 if (!value && IgnoresHide) return;
-                if (value && FailsShowOnce) { FailsShowOnce = false; throw new InvalidOperationException("x"); }
+                if (value && FailsShow > 0) { FailsShow--; throw new InvalidOperationException("x"); }
                 Hud = value;
                 if (!value) OnHide?.Invoke();
             }
@@ -175,7 +176,7 @@ public class GameScreenshotTests
             case "the read throws": game.Taken.OnRead = () => throw new InvalidOperationException(@"C:\Users\jane"); break;
             case "the read never ends": game.Taken.OnRead = () => never.Task; break;
             case "a bad frame": game.Taken.Raw = new RawFrame(2, 2, 8, 1234, new byte[16]); break;
-            case "showing it throws the first time": game.FailsShowOnce = true; break;
+            case "showing it throws the first time": game.FailsShow = 1; break;
             case "logged out meanwhile": game.OnHide = () => game.Refuse = "no character was logged in"; break;
         }
         bool read = how == "the read never ends";
@@ -317,6 +318,19 @@ public class GameScreenshotTests
         shooter.Dispose();
         Assert.Null(game.Drive(shot).Png);
         Assert.Single(game.Calls, "show");
+        Assert.True(game.Hud);
+    }
+
+    // [AC-copy-logs-settings-13] Both put-backs of the capture failed: unloading is the last chance.
+    [Fact]
+    public void Dispose_puts_back_a_HUD_the_finished_capture_could_not()
+    {
+        var game = new Fake { FailsShow = 2 };
+        var shooter = On(game);
+        game.Drive(shooter.TakeAsync());
+        Assert.False(game.Hud);
+        var disposing = Task.Run(shooter.Dispose);
+        game.StepUntil(() => disposing.IsCompleted);
         Assert.True(game.Hud);
     }
 

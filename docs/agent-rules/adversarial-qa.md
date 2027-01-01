@@ -725,8 +725,8 @@ delete the zips you made.
 
 - **Texts:** search `proteus-log.txt` and `settings.txt` for the character's and every
   collection's name, and for design names: none may be there (lines an older build logged within
-  the hour before can still name designs). The `same window` part holds only Proteus, Penumbra
-  and Dalamud's loader: other plugins' lines name other players. The Debug line `Copy Logs: settings read` gives the
+  the hour before can still name designs). The `same window` part holds only Proteus,
+  Penumbra's warnings and errors and Dalamud's loader: the rest can name other players. The Debug line `Copy Logs: settings read` gives the
   framework-thread time.
 - **Picture:** with chat, name plates, the party list, a target and a Proteus window showing,
   `screenshot.png` has none of them. Repeat in GPose, with an NPC dialogue open, and with another

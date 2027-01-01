@@ -446,12 +446,13 @@ public sealed class LogExportService
         { "Proteus", "Penumbra", "HITCH", "LocalPlugin", "PluginManager" };
 
     private static readonly Regex EntrySource = new(
-        @"^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3} [+-][0-9]{2}:[0-9]{2} \[[A-Z]{3}\] (?:\[(?<source>[^\]]+)\])?",
+        @"^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3} [+-][0-9]{2}:[0-9]{2} \[(?<level>[A-Z]{3})\] (?:\[(?<source>[^\]]+)\])?",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     /// <summary>
     /// The entries of a dalamud.log slice that may be posted, each with its continuation lines, and a count of the lines left
-    /// out. Of Penumbra's, those about a temporary collection go too: a sync plugin's name the player it was made for.
+    /// out. Of Penumbra's only the warnings and errors ("Failed to load"), and none about a temporary collection or mod: its
+    /// everyday lines name the players a sync plugin makes those for, or their sync ids.
     /// </summary>
     internal static string SliceForPosting(string slice)
     {
@@ -462,12 +463,18 @@ public sealed class LogExportService
         while (reader.ReadLine() is { } line)
         {
             if (EntrySource.Match(line) is { Success: true } m)
-                keeping = SliceSources.Contains(m.Groups["source"].Value)
-                       && !(m.Groups["source"].Value == "Penumbra" && line.Contains("temporary collection", StringComparison.OrdinalIgnoreCase));
+            {
+                var source = m.Groups["source"].Value;
+                keeping = SliceSources.Contains(source)
+                       && (source != "Penumbra"
+                           || (m.Groups["level"].Value is "WRN" or "ERR" or "FTL"
+                               && !line.Contains("temporary collection", StringComparison.OrdinalIgnoreCase)
+                               && !line.Contains("temporary mod", StringComparison.OrdinalIgnoreCase)));
+            }
             if (keeping) sb.AppendLine(line);
             else if (line.Length > 0) left++;
         }
-        if (left > 0) sb.AppendLine($"({left} lines left out: other plugins' lines can name other players)");
+        if (left > 0) sb.AppendLine($"({left} lines left out: they can name other players)");
         return sb.ToString();
     }
 

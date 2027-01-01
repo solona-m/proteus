@@ -54,6 +54,9 @@ public class LogExportServiceTests
             L(3, "WRN", "[Penumbra] Failed to load chara/x.mdl"),
             "   at Penumbra.Somewhere()",
             L(2, "VRB", "[Penumbra] Assigned temporary collection 1a2b to Ann Other (World)."),
+            L(2, "INF", "[Penumbra] Post-Processed a file with Mare_Ann Other"),
+            L(2, "WRN", "[Penumbra] Removing temporary mod with tag PS_Ann Other_Files"),
+            L(2, "ERR", "[Penumbra] Could not use temporary collection Mare_Ann Other"),
             L(2, "DBG", "[Glamourer] [MetaService] Hide Hat triggered for Ann Other."),
             L(2, "INF", "Ann Other, from a line with no source"),
             L(1, "WRN", "[HITCH] Long UiBuilder(Proteus) detected"),
@@ -62,7 +65,7 @@ public class LogExportServiceTests
         Assert.DoesNotContain("Ann Other", text);
         foreach (var kept in new[] { "Failed to load chara/x.mdl", "   at Penumbra.Somewhere()", "[HITCH] Long", "Recomposite DONE" })
             Assert.Contains(kept, text);
-        Assert.Contains("(7 lines left out", text);
+        Assert.Contains("(10 lines left out", text);
         Assert.Equal("", LogExportService.SliceForPosting(""));
     }
 
@@ -464,7 +467,7 @@ public class LogExportServiceTests
         try
         {
             var all = File.ReadAllText(path);
-            // Past the tag: a line cut inside its timestamp or tag is not yet recognisable, and shows up whole-ish in the slice.
+            // Past the tag: a line cut inside its timestamp or tag is not yet recognisable, and is left out of both.
             long end = Encoding.UTF8.GetByteCount(all[..(all.IndexOf(cut, StringComparison.Ordinal) + 55)]);
 
             var (lines, note) = LogExportService.ReadProteusBefore(path, end, Started);
