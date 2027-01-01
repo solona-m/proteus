@@ -190,7 +190,11 @@ public class PartsPanelFlowTests
     public void Flow_never_moves_skin_and_has_no_movement_limit()
     {
         var skin = Source("PartsPanel.SkinMoves.cs");
-        Assert.Equal(2, skin.Split("Tool.Bridge or Tool.Wind or Tool.Flow").Length - 1);
+        Assert.Contains("tool is Tool.Bridge or Tool.Wind or Tool.Flow", Method(skin, "private void UpdateSkinMoves("));
+        // The box itself is left out, not greyed: it has no meaning here.
+        var box = Method(skin, "private void DrawSkinMoves(");
+        Assert.True(box.IndexOf("if (tool == Tool.Flow) return;", StringComparison.Ordinal) is var hidden and >= 0
+                    && hidden < box.IndexOf("ImGui.Checkbox(", StringComparison.Ordinal));
         Assert.Contains("tool is not (Tool.Wind or Tool.Flow or Tool.Grab)", Method(Source("PartsPanel.cs"), "private void DrawBrush("));
     }
 }
