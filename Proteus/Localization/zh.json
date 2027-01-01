@@ -6555,6 +6555,34 @@
     "message": "已从发型 {0} 移植 — 移植这个会替换它",
     "description": ""
   },
+  "HairPort.Studio.WithEars.Fmt": {
+    "message": "{0}（带耳朵）",
+    "description": ""
+  },
+  "HairPort.Studio.PortedWithEars": {
+    "message": "已移植为带耳朵 — 移植这个会替换它",
+    "description": ""
+  },
+  "HairPort.Studio.PortedWithoutEars": {
+    "message": "已移植为不带耳朵 — 移植这个会替换它",
+    "description": ""
+  },
+  "HairPort.Studio.NoEars": {
+    "message": "游戏自带的发型没有耳朵",
+    "description": ""
+  },
+  "HairPort.Refused.NoEars.Fmt": {
+    "message": "游戏为 c{0:D4} 提供的发型 {1} 没有可添加的耳朵",
+    "description": ""
+  },
+  "HairPort.Refused.EarsUnreadable.Fmt": {
+    "message": "无法从游戏读取其耳朵所需的 {0}",
+    "description": ""
+  },
+  "HairPort.Refused.EarsAppend.Fmt": {
+    "message": "无法为其添加游戏的耳朵：{0}",
+    "description": ""
+  },
   "HairPort.Replaced.Fmt": {
     "message": "c{0:D4}：已替换从发型 {1} 制作的移植。",
     "description": ""

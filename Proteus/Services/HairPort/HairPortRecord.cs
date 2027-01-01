@@ -53,6 +53,9 @@ internal sealed class HairPortRecord
         /// <see cref="Est"/> 0, a port from before the game's table of hairstyle skeletons was read, carrying it at the
         /// hairstyle's own number — where the race may not load it (<see cref="HairPortSkeleton.Current"/>).</summary>
         [JsonPropertyName("SkeletonFrom")] public int SkeletonFrom { get; set; }
+        /// <summary>The port has the ears of the game's own Miqo'te hairstyle on it: the <see cref="HairEars.Version"/> they
+        /// were made with, 0 for none. A build without it drops it on writing; see <see cref="Read"/>.</summary>
+        [JsonPropertyName("Ears")] public int Ears { get; set; }
         /// <summary>Made on equip rather than in Studio.</summary>
         [JsonPropertyName("Auto")] public bool Auto { get; set; }
         [JsonPropertyName("PortVersion")] public int PortVersion { get; set; }
@@ -112,6 +115,17 @@ internal sealed class HairPortRecord
                 dropped++;
             }
         ModPath.NoteDropped("hair ports", modRoot, dropped);
+
+        // A build from before ports had ears writes the record back without that: told again from the ears' own material,
+        // which only such a port of this race has, in a file of ours. Any version: the first.
+        foreach (var e in record.Ports)
+        {
+            e.Ears = Math.Max(0, e.Ears);
+            if (e.Ears == 0 && HairPortPlan.Parse(e.TargetGamePath) is { } t
+                && e.Materials.Any(m => HairMaterialPath.IsEarsName(m.Key) && HairMaterialPath.OwnRace(m.Key) == t.Race
+                                        && HairPortPlan.IsPortFile(m.Value)))
+                e.Ears = 1;
+        }
 
         if (record.Ports.Count > 0 && HairPortPlan.ReadOwners(modRoot) is { } owners)
             record.Ports.RemoveAll(e => !owners.Any(o => HairPortPlan.Same(o, e.Owner)

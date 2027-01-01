@@ -6555,6 +6555,34 @@
     "message": "перенесено с причёски {0} — перенос этой заменит его",
     "description": ""
   },
+  "HairPort.Studio.WithEars.Fmt": {
+    "message": "{0} с ушами",
+    "description": ""
+  },
+  "HairPort.Studio.PortedWithEars": {
+    "message": "перенесено с ушами — перенос этой заменит его",
+    "description": ""
+  },
+  "HairPort.Studio.PortedWithoutEars": {
+    "message": "перенесено без ушей — перенос этой заменит его",
+    "description": ""
+  },
+  "HairPort.Studio.NoEars": {
+    "message": "у причёски игры нет ушей",
+    "description": ""
+  },
+  "HairPort.Refused.NoEars.Fmt": {
+    "message": "у причёски {1} игры для c{0:D4} нет ушей, которые можно добавить",
+    "description": ""
+  },
+  "HairPort.Refused.EarsUnreadable.Fmt": {
+    "message": "не удалось прочитать из игры {0}, нужный для ушей",
+    "description": ""
+  },
+  "HairPort.Refused.EarsAppend.Fmt": {
+    "message": "не удалось добавить уши из игры: {0}",
+    "description": ""
+  },
   "HairPort.Replaced.Fmt": {
     "message": "c{0:D4}: заменён перенос, сделанный с причёски {1}.",
     "description": ""

@@ -39,7 +39,7 @@ public class HairPortOwnMaterialTests
     private static HairPortFixtures.Mod WomensMod(string[]? options = null) => CrossSexFixtures.WomensMod(Id, options: options);
 
     private static HairPortBuilder.Plan Hand(HairPortFixtures.Mod mod, params ushort[] targets)
-        => HairPortPanel.PlanByHand(mod.Root, Source, targets, CrossSexFixtures.Pbd(), Game(), default, null);
+        => HairPortPanel.PlanByHand(mod.Root, Source, targets.ToDictionary(r => r, _ => false), CrossSexFixtures.Pbd(), Game(), default, null);
 
     private static void HandPort(HairPortFixtures.Mod mod, params ushort[] targets)
     {
@@ -709,7 +709,7 @@ public class HairPortOwnMaterialTests
         Assert.All(record.Ports, e => Assert.Equal(2, e.Materials.Count));
         var rows = HairPortPanel.ReadRows(mod.Root, Source, null, Game1430()).Rows;
         Assert.Equal(HairPortPanel.State.Stale, rows.Single(r => r.Race == 101).State);
-        Assert.Contains((ushort)101, HairPortPanel.DefaultTicks(rows));
+        Assert.Contains((ushort)101, HairPortPanel.DefaultTicks(rows).Keys);
         Remake(mod, 101);
         Assert.Equal(HairPortBaker.Version, HairPortRecord.Read(mod.Root).Ports.Single(e => e.TargetGamePath == Target(101)).PortVersion);
     }

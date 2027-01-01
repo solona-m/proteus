@@ -28,8 +28,9 @@ namespace Proteus.TestHarness;
 internal static class HairPortJob
 {
     /// <param name="Hair">The hair model's game path as QA gave it; looked up without regard to case or slashes.</param>
-    /// <param name="Races">The races to port; null for the Studio's default ticks.</param>
-    internal sealed record Args(string ModDir, string ModRoot, string Hair, IReadOnlyList<ushort>? Races, bool Remove);
+    /// <param name="Races">The races to port, each with whether it is its line "with ears"; null for the Studio's default
+    /// ticks.</param>
+    internal sealed record Args(string ModDir, string ModRoot, string Hair, IReadOnlyDictionary<ushort, bool>? Races, bool Remove);
 
     internal static string RaceCode(ushort race) => $"c{race:D4}";
 
@@ -76,6 +77,8 @@ internal static class HairPortJob
         HairPortPanel.State.Stale => "stale",
         HairPortPanel.State.NoStyle => "no-style",
         HairPortPanel.State.PortedElsewhere => "ported-elsewhere",
+        HairPortPanel.State.PortedOtherEars => "ported-other-ears",
+        HairPortPanel.State.NoEars => "no-ears",
         _ => "other-sex-authored",
     };
 
@@ -93,7 +96,7 @@ internal static class HairPortJob
             return (null, HarnessResponse.Error(error.Code == "hair-not-in-mod" ? 404 : 409, error.Code, error.Message));
         var (source, rows) = HairPortPanel.ReadRows(modRoot, spelled!, null, game.ReadGameFile);
         var at = HairPortPlan.Parse(source)!.Value;
-        var ticks = HairPortPanel.DefaultTicks(rows).ToHashSet();
+        var ticks = HairPortPanel.DefaultTicks(rows);
         string Target(ushort race) => HairPortPlan.HairPath(race, at.Id);
         static string Norm(string p) => p.Replace('\\', '/');
         var view = new
@@ -102,8 +105,8 @@ internal static class HairPortJob
             otherSexNote = HairPortPanel.OtherSexNote(at.Id),
             rows = rows.Select(r => new
             {
-                race = RaceCode(r.Race), state = Code(r.State), otherSex = r.OtherSex, ownVersion = r.OwnVersion,
-                ownSkeleton = r.OwnSkeleton, tickable = HairPortPanel.CanTick(r), defaultTicked = ticks.Contains(r.Race),
+                race = RaceCode(r.Race), ears = r.Ears, label = HairPortPanel.Label(r), state = Code(r.State), otherSex = r.OtherSex, ownVersion = r.OwnVersion,
+                ownSkeleton = r.OwnSkeleton, tickable = HairPortPanel.CanTick(r), defaultTicked = ticks.TryGetValue(r.Race, out bool ears) && ears == r.Ears,
                 declined = record!.Declined.Contains(HairPortPlan.DeclineKey(Target(r.Race))),
                 stateText = HairPortPanel.StateText(r), portedFrom = r.PortedFrom,
                 // A warning remembered for a target is only the row's while its port is there.
@@ -116,7 +119,7 @@ internal static class HairPortJob
                                race = HairPortPlan.Parse(e.TargetGamePath) is { } t ? RaceCode(t.Race) : null,
                                targetGamePath = e.TargetGamePath, sourceGamePath = e.SourceGamePath, group = e.Group,
                                option = e.Option, file = e.File, auto = e.Auto, est = e.Est, skeletonFrom = e.SkeletonFrom,
-                               portVersion = e.PortVersion,
+                               portVersion = e.PortVersion, ears = e.Ears > 0,
                            }),
         };
         return (view, null);
@@ -143,17 +146,18 @@ internal static class HairPortJob
             return;
         }
 
-        // The Studio's checkboxes: only a race it lets the user tick is ported.
-        var asked = args.Races ?? HairPortPanel.DefaultTicks(rows).ToList();
-        var targets = new List<ushort>();
+        // The Studio's checkboxes: only a line it lets the user tick is ported.
+        var asked = args.Races ?? HairPortPanel.DefaultTicks(rows);
+        var targets = new Dictionary<ushort, bool>();
         var skipped = new List<object>();
-        foreach (ushort race in asked)
+        foreach (var (race, ears) in asked)
         {
-            if (rows.FirstOrDefault(r => r.Race == race) is not { } row) skipped.Add(new { race = RaceCode(race), reason = "not-listed" });
-            else if (!HairPortPanel.CanTick(row)) skipped.Add(new { race = RaceCode(race), reason = SkipReason(row) });
-            else targets.Add(race);
+            if (rows.FirstOrDefault(r => r.Race == race && r.Ears == ears) is not { } row)
+                skipped.Add(new { race = RaceCode(race), ears, reason = "not-listed" });
+            else if (!HairPortPanel.CanTick(row)) skipped.Add(new { race = RaceCode(race), ears, reason = SkipReason(row) });
+            else targets[race] = ears;
         }
-        var askedCodes = asked.Select(RaceCode).ToList();
+        var askedCodes = asked.Keys.Select(RaceCode).ToList();
         if (targets.Count == 0)
         {
             job.SetResult(new
@@ -230,9 +234,10 @@ internal static class HairPortJob
             {
                 race = HairPortPlan.Parse(w.TargetGamePath) is { } t ? RaceCode(t.Race) : null, targetGamePath = w.TargetGamePath,
                 group = w.Into.Group, option = w.Into.Option, est = w.Est, skeletonFrom = w.SkeletonFrom, millis = w.Millis,
+                ears = w.Ears > 0,
             }),
             stripped = saved.Where(w => w.Stripped).Select(Place),
-            refused = plan.Refused.OrderBy(r => r.Key).Select(r => new { race = RaceCode(r.Key), reason = r.Value }),
+            refused = plan.Refused.OrderBy(r => r.Key).Select(r => new { race = RaceCode(r.Key), ears = targets.GetValueOrDefault(r.Key), reason = r.Value }),
             warnings = (plan.Warnings ?? new Dictionary<ushort, string>()).OrderBy(w => w.Key)
                        .Select(w => new { race = RaceCode(w.Key), warning = w.Value }),
             current = plan.Current.Order().Select(RaceCode), saved = outcome.Count,
