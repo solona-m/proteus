@@ -23,7 +23,7 @@ public class CrossSexRefitLocalTests(ITestOutputHelper o)
     internal const string Rue = LocalData.Mods + ":hs-Rue+-2.2.7-y0f";
     internal const string SheerTop = LocalData.Mods + ":BiboPlus Sheer Elegance/Chest size/Small/chara/equipment/e6010/model/c0201e6010_top.mdl";
     internal const string SheerLegs = LocalData.Mods + ":BiboPlus Sheer Elegance/Content Type/SFW- Opaque/chara/equipment/e6107/model/c0201e6107_dwn.mdl";
-    internal const string LumberjackMod = LocalData.Mods + ":the lumberjack - by solona";
+    internal const string SummerSchoolMod = LocalData.Mods + ":summer school - by solona";
     internal const string LumberjackShirt = LocalData.Mods + ":the lumberjack - by solona/summer indigo shirt/chara/equipment/e6091/model/c0101e6091_top.mdl";
     internal const string TwillTbse = LocalData.Mods + ":-Twill Trousers- [YAB, TBSE, TBSE-X]/male- legs style/tbse/chara/equipment/e6269/model/c0101e6269_dwn.mdl";
     internal const string Starlit = LocalData.Mods + ":[Nini] Starlit Skirt/rue sizes/wc/chara/equipment/e6212/model/c0201e6212_dwn.mdl";
@@ -388,13 +388,13 @@ public class CrossSexRefitLocalTests(ITestOutputHelper o)
     /// The rule this test was written for (EDGE-cross-sex-refit-1, pointed at and refused) was changed on purpose by
     /// own-model-overwrite: the author's women's shirt is said, and the pick is in force.
     /// </summary>
-    [LocalDataFact(LocalData.GameData, LumberjackMod, Tbse, Bibo)]
+    [LocalDataFact(LocalData.GameData, SummerSchoolMod, Tbse, Bibo)]
     [Trait("Plan", "EDGE-cross-sex-refit-1")]
     [Trait("Plan", "AC-own-model-overwrite-1")]
     public void The_authors_own_women_shirt_is_warned_and_refitted_over() // [EDGE-cross-sex-refit-1]
     {
         const string shirt = "chara/equipment/e6091/model/c0101e6091_top.mdl";
-        var redirects = PenumbraModMeta.ReadAllRedirects(LocalData.Path(LumberjackMod));
+        var redirects = PenumbraModMeta.ReadAllRedirects(LocalData.Path(SummerSchoolMod));
         var bibo = BodySizeCatalog.Read(LocalData.Path(Bibo));
         var offered = OtherRaceRefit.Offered(shirt, bibo, redirects, null, false);
         var women = Assert.Single(offered, c => c.Race == 201);
