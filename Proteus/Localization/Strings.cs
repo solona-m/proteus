@@ -474,7 +474,7 @@ public sealed class SizeSetStrings
     /// <summary>{0} is the piece, {1} the size, {2} the group's Original option.</summary>
     public readonly string OriginalIsItStaleFmt = ProteusLoc.Localize("SizeSet.OriginalIsIt.Stale.Fmt",
         "{0}: it was made on {1}'s shape, but the mod still has a {1} made earlier from another \"Made on\", and that one was "
-      + "left as it was. Choose \"{2}\" instead.");
+      + "left as it was. For {1}, use the boot or glove as the author made it (\"{2}\", if the mod has that option).");
 
     public readonly string NothingAddedSeeLog = ProteusLoc.Localize("SizeSet.NothingAdded.SeeLog",
         "No sizes were added. The Dalamud log (/xllog) says why for each size.");

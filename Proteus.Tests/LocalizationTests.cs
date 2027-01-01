@@ -143,14 +143,16 @@ public sealed partial class LocalizationTests
         var tr = Load(lang);
         string[] keys = ["SizeSet.ForWomen.Fmt", "SizeSet.ForWomen.Tip.Fmt", "SizeSet.ForWomen.NoGameData", "SizeSet.GroupTaken.Fmt",
                          "SizeSet.NoSkinChoose.Fmt", "SizeSet.MadeOnSize", "SizeSet.MadeOnSize.Names", "SizeSet.MadeOnSize.Tip",
-                         "SizeSet.EndsLeftOut.Fmt", "SizeSet.MadeOn.Tip", "SizeSet.MadeOnNoSizeName.Fmt", "SizeSet.MadeOnGiven.Fmt"];
+                         "SizeSet.EndsLeftOut.Fmt", "SizeSet.MadeOn.Tip", "SizeSet.MadeOnNoSizeName.Fmt", "SizeSet.MadeOnGiven.Fmt",
+                         "SizeSet.OriginalIsIt.Fmt", "SizeSet.OriginalIsIt.Stale.Fmt"];
         foreach (string key in keys)
         {
             Assert.True(tr.ContainsKey(key), $"[{lang}] has no {key}");
             Assert.NotEqual(en[key].Message, tr[key].Message);
         }
         // Where a text names a control, it uses the control's own words.
-        foreach (string key in new[] { "SizeSet.ForWomen.Tip.Fmt", "SizeSet.NoSkinChoose.Fmt", "SizeSet.MadeOnNoSizeName.Fmt" })
+        foreach (string key in new[] { "SizeSet.ForWomen.Tip.Fmt", "SizeSet.NoSkinChoose.Fmt", "SizeSet.MadeOnNoSizeName.Fmt",
+                                     "SizeSet.OriginalIsIt.Stale.Fmt" })
             Assert.Contains(tr["SizeSet.MadeOn"].Message, tr[key].Message);
         Assert.Contains(tr["SizeSet.Ends"].Message, tr["SizeSet.EndsLeftOut.Fmt"].Message);
     }

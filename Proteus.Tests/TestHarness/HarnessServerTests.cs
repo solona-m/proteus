@@ -784,6 +784,9 @@ public class HarnessServerTests : IDisposable
         Assert.False(options.GetProperty("ends").GetBoolean());
         Assert.Equal("Bibo+", options.GetProperty("madeOn").GetString());
         Assert.Equal("M", options.GetProperty("madeOnSize").GetString());
+        var report = job.GetProperty("result").GetProperty("report");
+        Assert.Equal("Bibo+", report.GetProperty("madeOn").GetString());
+        Assert.Equal("M", report.GetProperty("madeOnSize").GetString());
 
         (_, b) = await f.Post("/actions/refit", """{"mod":"Outfit","bodies":["rue@men"]}""");
         await f.WaitJob(b.GetProperty("job").GetString()!);

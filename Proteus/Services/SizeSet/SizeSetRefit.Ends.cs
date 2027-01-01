@@ -345,6 +345,16 @@ internal static partial class SizeSetRefit
                          string? cutFrom = null)
                     => runLog.Add(piece, status, code, reason, group.Name, option, key, target!.Dir, body!.Yas, from: from, cutFrom: cutFrom,
                                   measures: measures, seconds: status == SizeStatus.Made ? clock.Elapsed.TotalSeconds : null);
+                // A shared piece names no size of its own, so the user is told which one Original is, and that a size an
+                // earlier run made there from another "Made on" stays as it was.
+                void OriginalIs(string why)
+                {
+                    bool stale = piece.Shared != null && group.Ours.Contains(option);
+                    if (piece.Shared != null)
+                        notes.Add(string.Format(stale ? Strings.SizeSet.OriginalIsItStaleFmt : Strings.SizeSet.OriginalIsItFmt,
+                                                piece.Label, option, BodyRetargetWriter.OriginalOption));
+                    Out(SizeStatus.Skipped, stale ? Codes.MadeOnItStale : Codes.MadeOnIt, why);
+                }
                 if (group.AlreadyThere(option, request.Remake))
                 {
                     log.Information("[Proteus] size set: {0}: \"{1}\" already there", piece.Label, option);
@@ -400,7 +410,7 @@ internal static partial class SizeSetRefit
                     if (PlacedOnTarget(jackets.Select(j => j.Found.Pick!), target.Dir, jacketTo))
                     {
                         log.Information("[Proteus] size set: {0}: {1} is the size it was made on", piece.Label, option);
-                        Out(SizeStatus.Skipped, Codes.MadeOnIt, "the size it was made on");
+                        OriginalIs("the size it was made on");
                         continue;
                     }
                     if (jackets.Count > 1)
@@ -501,17 +511,6 @@ internal static partial class SizeSetRefit
                     else
                         Out(SizeStatus.Failed, Codes.SaveFailed, notes[^1]);
                     continue;
-                }
-
-                // A shared piece names no size of its own, so the user is told which one Original is, and that a size an
-                // earlier run made there from another "Made on" stays as it was.
-                void OriginalIs(string why)
-                {
-                    bool stale = piece.Shared != null && group.Ours.Contains(option);
-                    if (piece.Shared != null)
-                        notes.Add(string.Format(stale ? Strings.SizeSet.OriginalIsItStaleFmt : Strings.SizeSet.OriginalIsItFmt,
-                                                piece.Label, option, BodyRetargetWriter.OriginalOption));
-                    Out(SizeStatus.Skipped, stale ? Codes.MadeOnItStale : Codes.MadeOnIt, why);
                 }
 
                 // The size it was made on before the author's own: a shoe placed by --made-on-size with no option name
