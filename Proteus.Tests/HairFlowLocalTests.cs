@@ -119,7 +119,7 @@ public class HairFlowLocalTests(ITestOutputHelper o)
     /// directions, with the ones guessed from its UVs, and with those turned a quarter turn: the control, which has to look
     /// different or the comparison shows nothing.
     /// </summary>
-    [LocalDataFact(LocalData.FlowHair)]
+    [LocalDataFact(LocalData.FlowHair, LocalData.FlowMaterial)]
     [Trait("Suite", "Diagnostic")]
     [Trait("Speed", "Slow")]
     public void Build_seed_comparison_pack()
@@ -142,13 +142,21 @@ public class HairFlowLocalTests(ITestOutputHelper o)
             Assert.True(report.MeshesAdded > 0);
             return mdl;
         }
-        (string Name, string Entry, byte[] Mdl)[] options =
+        List<(string Name, string Entry, byte[] Mdl)> options =
         [
             ("As shipped", "shipped.mdl", shipped),
             ("Directions added", "added.mdl", With(seed)),
             ("Directions turned 90 degrees", "turned.mdl", With(seed.Select((s, v) => Vector3.Cross(normals[v], s)).ToArray())),
         ];
+        if (stores.Count > 0) options.Add(("Author's directions", "author.mdl", author));
 
+        var material = Darkened(File.ReadAllBytes(LocalData.Path(LocalData.FlowMaterial)), 0.25f);
+        var materials = parts.Parts.Select(p => p.Material.TrimStart('/')).Distinct(StringComparer.OrdinalIgnoreCase)
+                             .Select(m => $"chara/human/{race}/obj/hair/{hair}/material/v0001/{m}").ToList();
+        // Glossy all over, whatever the author's mask says: red is specular, green roughness, alpha occlusion.
+        string mask = Proteus.Services.Matcap.MatcapMaterial.ReadHeader(material)!.TextureOf(0x8A4E82B6)!;
+        var files = materials.ToDictionary(m => m, _ => "dark.mtrl");
+        files[mask] = "glossy.tex";
         string name = $"QA hair flow {hair} {DateTime.Now:MMdd-HHmm}", pmp = Path.Combine(Path.GetTempPath(), name + ".pmp");
         using (var zip = ZipFile.Open(pmp, ZipArchiveMode.Create))
         {
@@ -156,7 +164,7 @@ public class HairFlowLocalTests(ITestOutputHelper o)
                 w.Write(JsonSerializer.Serialize(new
                 {
                     FileVersion = 4, Name = name, Author = "Proteus QA", Description = "Test pack, safe to delete.",
-                    DefaultData = new { Files = new Dictionary<string, string>() },
+                    DefaultData = new { Files = files },
                     Groups = new[]
                     {
                         new
@@ -166,11 +174,43 @@ public class HairFlowLocalTests(ITestOutputHelper o)
                         },
                     },
                 }));
+            using (var s = zip.CreateEntry("dark.mtrl").Open()) s.Write(material);
+            using (var s = zip.CreateEntry("glossy.tex").Open()) s.Write(Solid(r: 255, g: 50, b: 128, a: 255));
             foreach (var x in options)
                 using (var s = zip.CreateEntry(x.Entry).Open()) s.Write(x.Mdl);
         }
         o.WriteLine($"stored directions on {stores.Count} of {data.Spans.Count} meshes; {hairMeshes.Count} hair meshes, {data.Count} vertices");
         o.WriteLine(pmp);
+    }
+
+    /// <summary>A hair.shpk material with its base colour (<c>g_DiffuseColor</c>) set to one grey.</summary>
+    private static byte[] Darkened(byte[] mtrl, float grey)
+    {
+        Assert.Equal("hair.shpk", CharacterShaderUpgrade.ShaderOf(mtrl));
+        int table = BitConverter.ToUInt16(mtrl, 6), strings = BitConverter.ToUInt16(mtrl, 8);
+        int at = 16 + 4 * (mtrl[12] + mtrl[13] + mtrl[14]) + strings + mtrl[15] + table;
+        int keys = BitConverter.ToUInt16(mtrl, at + 2), constants = BitConverter.ToUInt16(mtrl, at + 4), samplers = BitConverter.ToUInt16(mtrl, at + 6);
+        int first = at + 12 + keys * 8, values = first + constants * 8 + samplers * 12;
+        int colour = Enumerable.Range(0, constants).Select(i => first + i * 8).First(c => BitConverter.ToUInt32(mtrl, c) == 0x2C2A34DD);
+        for (int i = 0; i < 3; i++)
+            BitConverter.TryWriteBytes(mtrl.AsSpan(values + BitConverter.ToUInt16(mtrl, colour + 4) + i * 4), grey);
+        return mtrl;
+    }
+
+    /// <summary>A 16x16 uncompressed .tex of one colour.</summary>
+    private static byte[] Solid(byte r, byte g, byte b, byte a)
+    {
+        var tex = new byte[80 + 16 * 16 * 4];
+        BitConverter.TryWriteBytes(tex.AsSpan(0), 0x00800000u);   // 2D
+        BitConverter.TryWriteBytes(tex.AsSpan(4), 0x1450u);       // B8G8R8A8
+        BitConverter.TryWriteBytes(tex.AsSpan(8), (ushort)16);
+        BitConverter.TryWriteBytes(tex.AsSpan(10), (ushort)16);
+        BitConverter.TryWriteBytes(tex.AsSpan(12), (ushort)1);
+        tex[14] = 1;                                              // one mip
+        tex[15] = 1;
+        BitConverter.TryWriteBytes(tex.AsSpan(28), 80u);          // where it starts
+        for (int i = 80; i < tex.Length; i += 4) (tex[i], tex[i + 1], tex[i + 2], tex[i + 3]) = (b, g, r, a);
+        return tex;
     }
 
     private static IEnumerable<string> InstalledHair()
