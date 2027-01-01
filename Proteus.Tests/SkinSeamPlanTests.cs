@@ -142,6 +142,25 @@ public class SkinSeamPlanTests
             }
     }
 
+    [Theory]
+    [Trait("Plan", "EDGE-gen3-skin-seams-6")]
+    [InlineData(float.PositiveInfinity)]
+    [InlineData(float.NaN)]
+    [InlineData(1e9f)]
+    public async System.Threading.Tasks.Task A_uv_that_is_no_place_ends_and_is_left_as_it_was(float v)
+    {
+        // The seam column's second vertex, in triangles that cross.
+        var input = Grid(Us, Vs);
+        input.Source[9] = (0.5002f, v);
+        static (float, float)? Clamped(float u, float w, int side) => Turned(u, Math.Clamp(w, 0f, 1f), side);
+        var r = await System.Threading.Tasks.Task.Run(() => SkinSeamPlan.Make(input, Clamped, split: true))
+                                                 .WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.Equal(SkinSeamPlan.Complex32.None, r.Turn[9]);
+        Assert.DoesNotContain(r.Added, a => a.Of == 9);
+        Assert.Equal(Vs.Length - 1, r.Added.Count);                              // the other rows' corners as ever
+        Assert.All(r.Turn, t => Assert.True(float.IsFinite(t.Cos) && float.IsFinite(t.Sin)));
+    }
+
     [Fact]
     [Trait("Plan", "EDGE-gen3-skin-seams-7")]
     public void Tiny_and_huge_crossing_triangles_are_both_split()

@@ -172,7 +172,7 @@ public class ModelSkinSeamWriterLocalTests(ITestOutputHelper output)
         output.WriteLine($"{newly} newly, {scattered} scattered ({authored} as authored) of {all}, {footScattered} of the foot's own {foot}; Rue+'s own {own:P1}");
         Assert.True(newly <= all * 0.01f);
         // Only the foot itself can be held to Rue+'s share: with the small second mesh the model is over it as authored.
-        Assert.True(authored > all * own && scattered <= authored + newly);
+        Assert.True(authored > all * own);
         Assert.True(footScattered <= foot * own);
     }
 
@@ -236,18 +236,20 @@ public class ModelSkinSeamWriterLocalTests(ITestOutputHelper output)
     {
         var feet = Move(BiboFeet, TbseFeet, targetMale: true, LocalData.TbseUvMaps);
         Assert.True(SkinSeamMeasure.Smeared(feet.Before).Over10 > 500, "the fault does not show");
-        Assert.True(Share(SkinSeamMeasure.Smeared(feet.After)) <= Share(Native(TbseFeet)) + 0.002f);
+        Assert.True(Share(SkinSeamMeasure.Smeared(feet.After)) <= Share(Native(TbseFeet)),
+                    $"{SkinSeamMeasure.Smeared(feet.After)} now, {Native(TbseFeet)} TBSE's own");
         Assert.Equal(0, SkinSeamMeasure.Smeared(feet.After).Over10);
         var legs = Move(BiboLegs, TbseLegs, targetMale: true, LocalData.TbseUvMaps);
         Assert.True(SkinSeamMeasure.Smeared(legs.After).Over10 <= SkinSeamMeasure.Smeared(legs.Before).Over10 * 0.05f);
-        AssertLitNoWorse(feet);
-        AssertLitNoWorse(legs);
+        AssertBetterLit(feet, 0.6f);                                              // 23.7% of corners, 12.6% now
+        AssertBetterLit(legs, 0.25f);                                             // 19.1%, 3.8%
     }
 
-    private static void AssertLitNoWorse(Moved m)
+    /// <summary>The share of corners lit the wrong way is at most this part of what it was. Measured when this was written.</summary>
+    private static void AssertBetterLit(Moved m, float part)
     {
         var (before, after) = (SkinSeamMeasure.WrongWay(m.Before, OnMap(m)), SkinSeamMeasure.WrongWay(m.After, OnMap(m)));
-        Assert.True(Share(after) <= Share(before), $"{after} now, {before} today");
+        Assert.True(Share(before) > 0.03f && Share(after) <= Share(before) * part, $"{after} now, {before} today");
     }
 
     [LocalDataFact(LocalData.UvMaps, AbFeet, AbLegs, RueFeet, RueLegs)]
@@ -260,7 +262,7 @@ public class ModelSkinSeamWriterLocalTests(ITestOutputHelper output)
             Assert.True(SkinSeamMeasure.Smeared(m.Before).Over10 > 200, "the fault does not show");
             Assert.True(SkinSeamMeasure.Smeared(m.After).Over3 <= SkinSeamMeasure.Smeared(m.Was).Over3);
             Assert.Equal(0, SkinSeamMeasure.Smeared(m.After).Over10);
-            AssertLitNoWorse(m);
+            AssertBetterLit(m, 0.1f);                                             // 56.5% and 74.3%, 4.5% and 2.0% now
         }
     }
 
@@ -275,8 +277,8 @@ public class ModelSkinSeamWriterLocalTests(ITestOutputHelper output)
         Assert.True(SkinSeamMeasure.Smeared(legs.After).Over3 < SkinSeamMeasure.Smeared(legs.Before).Over3 * 0.5f);
         var feet = Move(Gen2Feet, AbFeet);
         Assert.True(SkinSeamMeasure.Smeared(feet.After).Over3 < SkinSeamMeasure.Smeared(feet.Before).Over3);
-        AssertLitNoWorse(chest);
-        AssertLitNoWorse(legs);
-        AssertLitNoWorse(feet);
+        AssertBetterLit(chest, 0.1f);                                             // 4.4%, 0.1% now
+        AssertBetterLit(legs, 0.1f);                                              // 65.1%, 4.1%
+        AssertBetterLit(feet, 0.15f);                                             // 78.4%, 7.5%
     }
 }

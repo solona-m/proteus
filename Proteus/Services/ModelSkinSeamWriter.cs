@@ -29,7 +29,7 @@ internal static class ModelSkinSeamWriter
 
     /// <summary>One converted mesh: where its data is, and what to do with it.</summary>
     /// <param name="ValueAt">Each shape-key value's place in the file, as the plan's morphs are ordered.</param>
-    private sealed record Job(int Mesh, int Record, int VertexBase, int IndexBase, VElem[] Decl, int[] ValueAt, SkinSeamPlan.Result Plan);
+    private sealed record Job(int Mesh, int Lod, int Record, int VertexBase, int IndexBase, VElem[] Decl, int[] ValueAt, SkinSeamPlan.Result Plan);
 
     /// <param name="converted">The model, its skin's uv0 converted.</param>
     /// <param name="meshes">The meshes converted, as the conversion reported them.</param>
@@ -123,7 +123,7 @@ internal static class ModelSkinSeamWriter
                           + $"and a mesh can have {ushort.MaxValue}");
                 plan = SkinSeamPlan.Make(input, convert, split: false);
             }
-            jobs.Add(new Job(m.Mesh, mo, vb, ib, decl, values.Select(v => v.At).ToArray(), plan));
+            jobs.Add(new Job(m.Mesh, m.Lod, mo, vb, ib, decl, values.Select(v => v.At).ToArray(), plan));
         }
         return jobs;
     }
@@ -308,10 +308,11 @@ internal static class ModelSkinSeamWriter
     // ── lighting ─────────────────────────────────────────────────────────────
 
     /// <summary>Turn each converted mesh's stored tangent and binormal about the vertex's own normal. In place; returns how
-    /// many vertices were written.</summary>
+    /// many vertices were written. A frame two meshes read (levels of detail can share their vertices) turns once.</summary>
     private static int Relight(byte[] o, Source src, List<Job> jobs, Action<string>? log)
     {
         int written = 0;
+        var turned = new HashSet<int>();
         foreach (var job in jobs)
         {
             if (Element(job.Decl, UseNormal) is not { } normal) continue;
@@ -322,6 +323,11 @@ internal static class ModelSkinSeamWriter
                 log?.Invoke($"skin seams: mesh {job.Mesh} keeps its lighting — it is stored as type {odd.Type}");
                 continue;
             }
+            if (frames.Append(normal).Any(el => !Fits(o, job, el)))
+            {
+                log?.Invoke($"skin seams: mesh {job.Mesh} keeps its lighting — it is not stored where the mesh says");
+                continue;
+            }
             int vc = U16(o, job.Record);
             for (int v = 0; v < vc; v++)
             {
@@ -330,23 +336,46 @@ internal static class ModelSkinSeamWriter
                 if (!flip && cos > 0f && MathF.Abs(sin) < 2e-3f) continue;     // within what a stored byte can say
                 var (nx, ny, nz, _) = Signed(o, At(o, job.Record, job.VertexBase, normal, v), normal.Type);
                 var n = new Vector3(nx, ny, nz);
-                if (n.LengthSquared() < 1e-12f) continue;
+                if (!Measurable(n)) continue;
                 n = Vector3.Normalize(n);
+                bool wrote = false;
                 foreach (var el in frames)
                 {
                     int at = At(o, job.Record, job.VertexBase, el, v);
                     var (x, y, z, w) = Signed(o, at, el.Type);
                     var was = new Vector3(x, y, z);
-                    if (was.LengthSquared() < 1e-12f) continue;
+                    if (!Measurable(was) || !turned.Add(at)) continue;
                     var now = was * cos + Vector3.Cross(n, was) * sin + n * (Vector3.Dot(n, was) * (1f - cos));
                     // A mirrored sheet runs u the other way on one side: the tangent turns round, the binormal does not.
                     if (flip && el.Usage == UseTangent2) now = -now;
                     WriteVec4Typed(o, at, el.Type, now.X, now.Y, now.Z, flip ? -w : w);
+                    wrote = true;
                 }
-                written++;
+                if (wrote) written++;
             }
         }
         return written;
+    }
+
+    private static bool Measurable(Vector3 v) => v.LengthSquared() is > 1e-12f and < float.PositiveInfinity;
+
+    /// <summary>Whether an element lies, for every vertex, inside its own vertex record, clear of the record's other elements,
+    /// and inside its level's vertex data, clear of every level's indices: only then can it be written.</summary>
+    private static bool Fits(byte[] o, Job job, VElem el)
+    {
+        int stride = o[job.Record + 32 + el.Stream], width = FaceUvRewriter.TypeWidth(el.Type);
+        if (el.Offset + width > stride) return false;
+        if (job.Decl.Any(x => x.Stream == el.Stream && x != el && x.Offset < el.Offset + width && el.Offset < x.Offset + FaceUvRewriter.TypeWidth(x.Type)))
+            return false;
+        long from = job.VertexBase + (long)U32(o, job.Record + 20 + el.Stream * 4), to = from + (long)U16(o, job.Record) * stride;
+        long size = U32(o, 40 + job.Lod * 4);
+        if (to > o.Length || size > 0 && to > job.VertexBase + size) return false;
+        for (int l = 0; l < 3; l++)
+        {
+            long ib = U32(o, 28 + l * 4), end = ib + Math.Max(U32(o, 52 + l * 4), l == job.Lod ? 1u : 0u);
+            if (end > ib && from < end && ib < to) return false;
+        }
+        return true;
     }
 
     // ── read-back ────────────────────────────────────────────────────────────
@@ -373,8 +402,8 @@ internal static class ModelSkinSeamWriter
 
             void Same(int p, int q)
             {
-                if (p >= U16(before, mo)) { if (p != q) throw new NotGrown($"mesh {m}'s stray indices did not read back"); return; }
-                if (q >= U16(after, mo)) throw new NotGrown($"mesh {m} names a vertex it does not have");
+                // A stray index one past the end would name the first vertex added.
+                if (p >= U16(before, mo) || q >= U16(after, mo)) throw new NotGrown($"mesh {m} names a vertex it does not have");
                 for (int j = 0; j < 3; j++)
                 {
                     int stride = before[mo + 32 + j];

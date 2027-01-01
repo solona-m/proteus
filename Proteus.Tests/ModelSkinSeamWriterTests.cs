@@ -38,13 +38,15 @@ public class ModelSkinSeamWriterTests
 
     /// <summary>The conversion every refit made until now, and the finished model.</summary>
     private static (byte[] Today, byte[] Now, ModelSkinSeamWriter.Stats Stats, List<string> Log) Run(byte[] model,
-        UVRemapService.UvConversion? map = null, Func<byte[], byte[]>? damage = null, UVRemapService.UvConversion? walk = null)
+        UVRemapService.UvConversion? map = null, Func<byte[], byte[]>? damage = null, UVRemapService.UvConversion? walk = null,
+        bool levels = false)
     {
         map ??= SkinSeamPlanTests.Turned;
         var (meshes, log) = (new List<FaceUvRewriter.ConvertedMesh>(), new List<string>());
         var today = FaceUvRewriter.RewriteFaceUv0(model, SecondSkinWriter.IsBodySkinMaterial, map, out _, null, tiled: true, meshes)!;
         Assert.NotNull(today);
         today = damage?.Invoke(today) ?? today;
+        if (levels) meshes[1] = meshes[1] with { Lod = 1 };
         var now = ModelSkinSeamWriter.Finish(today, meshes, walk ?? map, mirrored: false, log.Add, out var stats);
         return (today, now, stats, log);
     }
@@ -92,7 +94,7 @@ public class ModelSkinSeamWriterTests
         var (today, now, stats, log) = Run(model);
         Assert.Empty(log);
         Assert.Equal(stats.Added, SkinSeamMeasure.AssertSameSurface(model, now, SecondSkinWriter.IsBodySkinMaterial, SecondSkinWriter.IsBodySkinMaterial));
-        Assert.True(stats.Added > 0);
+        Assert.Equal(Vs.Length, stats.Added);                                    // one a row, shared across the submeshes too
         var (was, smeared, skin) = (SkinSeamMeasure.Read(model).Single(), SkinSeamMeasure.Read(today).Single(), SkinSeamMeasure.Read(now).Single());
         Assert.True(LongestUvEdge(smeared) > 0.5f, "the fixture does not smear");
         Assert.True(LongestUvEdge(skin) < 0.1f);
@@ -163,6 +165,72 @@ public class ModelSkinSeamWriterTests
         var lit = SkinSeamMeasure.Read(now).First();
         foreach (int v in lit.Triangles) Assert.True(SkinSeamMeasure.Dir(lit.Binormal[v]).Y > 0.99f);
         Assert.Equal(SkinSeamMeasure.Read(today).First().Uv, lit.Uv);
+    }
+
+    [Theory]
+    [Trait("Plan", "AC-gen3-skin-seams-3")]
+    [Trait("Plan", "EDGE-gen3-skin-seams-3")]
+    [Trait("Plan", "EDGE-gen3-skin-seams-4")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Vertices_two_meshes_share_turn_once(bool levels)
+    {
+        // Two skin meshes, or two levels of detail, reading the very same records: turned twice they would be as they were.
+        var (today, now, stats, log) = Run(Model(Grid(), Grid()), damage: m =>
+        {
+            m = levels ? SharedLevels(m) : (byte[])m.Clone();
+            int mo = SecondSkinWriter.Parse(m).MeshStart;
+            for (int j = 0; j < 2; j++) W32(m, mo + 36 + 20 + j * 4, U32(m, mo + 20 + j * 4));
+            return m;
+        }, levels: levels);
+        Assert.Contains(log, l => l.Contains("share", StringComparison.Ordinal));
+        Assert.Equal(today.Length, now.Length);
+        Assert.Equal(20, stats.Relit);
+        var lit = SkinSeamMeasure.Read(now).First();
+        foreach (int v in lit.Triangles) Assert.True(SkinSeamMeasure.Dir(lit.Binormal[v]).Y > 0.99f);
+    }
+
+    [Theory]
+    [Trait("Plan", "AC-gen3-skin-seams-6")]
+    [Trait("Plan", "EDGE-gen3-skin-seams-4")]
+    [InlineData("into the indices")]
+    [InlineData("past its record")]
+    [InlineData("over its uv")]
+    public void Frames_stored_out_of_place_are_not_written(string how)
+    {
+        var (today, now, stats, log) = Run(Model(Grid()), damage: m =>
+        {
+            m = (byte[])m.Clone();
+            int mo = SecondSkinWriter.Parse(m).MeshStart, binormal = 68 + 5 * 8;
+            switch (how)
+            {
+                case "into the indices": W32(m, mo + 24, U32(m, 40) - 19 * 12); break;              // the last vertex lies past the data
+                case "past its record": m[binormal + 2] = 14; break;                                // 8 bytes where 4 are left
+                case "over its uv": m[binormal + 1] = 4; break;
+            }
+            return m;
+        });
+        Assert.Contains(log, l => l.Contains("keeps its lighting", StringComparison.Ordinal));
+        Assert.Equal(0, stats.Relit);
+        if (how == "into the indices") Assert.Equal(today, now);
+        else Assert.Equal(SkinSeamMeasure.Read(today).Single().Uv, SkinSeamMeasure.Read(now).Single().Uv[..20]);
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-gen3-skin-seams-6")]
+    [Trait("Plan", "EDGE-gen3-skin-seams-4")]
+    public void A_stray_index_never_comes_to_name_an_added_vertex()
+    {
+        var (today, now, stats, log) = Run(Model(Grid()), damage: m =>
+        {
+            m = (byte[])m.Clone();
+            BitConverter.GetBytes((ushort)20).CopyTo(m, SecondSkinWriter.Parse(m).Ib);               // one past the last
+            return m;
+        });
+        Assert.Contains(log, l => l.Contains("names a vertex it does not have", StringComparison.Ordinal));
+        Assert.Equal(today.Length, now.Length);
+        Assert.Equal(0, stats.Added);
+        Assert.True(stats.Relit > 0);
     }
 
     [Fact]

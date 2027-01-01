@@ -237,7 +237,7 @@ internal static partial class FaceUvRewriter
     /// How many bytes <see cref="ReadTyped"/> consumes for a vertex element of this type, exactly; 16 (the
     /// widest) for a type it does not know.
     /// </summary>
-    private static int TypeWidth(byte type) => type switch
+    internal static int TypeWidth(byte type) => type switch
     {
         0 => 4,                      // Float1
         1 => 8,                      // Float2

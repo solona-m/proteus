@@ -27,6 +27,10 @@ internal static class SkinSeamPlan
     /// own stretch reaches about 7.</summary>
     private const float Jump = 8f;
 
+    /// <summary>A uv more than this many sheets off its tile (or no number at all) is no place on the map: some mods ship such
+    /// vertices, and a walk to one would not end.</summary>
+    private const float Reach = 2f;
+
     /// <summary>How often each vertex's turn is averaged with its neighbours'.</summary>
     private const int SmoothPasses = 2;
 
@@ -117,7 +121,7 @@ internal static class SkinSeamPlan
             for (int v = 0; v < n; v++)
             {
                 at[v] = OnSheet(v, input.Sides[v]);
-                Mapped[v] = Map(at[v]);
+                Mapped[v] = MathF.Abs(at[v].X) <= Reach && MathF.Abs(at[v].Y) <= Reach ? Map(at[v]) : null;
                 Uv.Add(Mapped[v] ?? new Vector2(input.Source[v].U - input.Shift[v].U, input.Source[v].V - input.Shift[v].V));
                 Of.Add(v);
                 Side.Add(input.Sides[v]);
@@ -139,7 +143,7 @@ internal static class SkinSeamPlan
         private Vector2? Map(Vector2 p)
         {
             var r = input.Mirrored ? convert(MathF.Abs(p.X - 0.5f) * 2f, p.Y, p.X < 0.5f ? -1 : 1) : convert(p.X, p.Y, 0);
-            return r is { } q ? new Vector2(Math.Clamp(q.U, 0f, 1f), q.V) : null;
+            return r is { } q && float.IsFinite(q.U) && float.IsFinite(q.V) ? new Vector2(Math.Clamp(q.U, 0f, 1f), q.V) : null;
         }
 
         private static float Pixels(Vector2 a, Vector2 b) => Vector2.Distance(a, b) * MapPixels;
