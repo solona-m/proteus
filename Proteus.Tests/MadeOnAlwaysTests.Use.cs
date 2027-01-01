@@ -29,7 +29,7 @@ public class MadeOnAlwaysUseTests
     [Fact]
     [Trait("Plan", "AC-made-on-always-4")]
     [Trait("Plan", "EDGE-made-on-always-9")]
-    public void The_pick_wins_but_over_an_exact_size_of_another_body() // [AC-made-on-always-4] [EDGE-made-on-always-9]
+    public void The_pick_wins_but_over_a_size_plainly_another_bodys() // [AC-made-on-always-4] [EDGE-made-on-always-9]
     {
         var taken = OnPick(MadeOnFit.Taken, true);
         foreach (var c in new[] { Confidence.Likely, Confidence.Guess, Confidence.Exact })
@@ -37,11 +37,15 @@ public class MadeOnAlwaysUseTests
         Assert.Equal(Use.Pick, Of(null, taken));
         Assert.Equal(Use.Pick, Of(Auto("Body B", Confidence.Exact), OnPick(MadeOnFit.Trusted, true)));
 
-        // 100 points only the other body explains keep it there; 99 don't, and an inexact reading never does.
+        // 100 points only the other body explains keep an Exact size there; 99 don't.
         Assert.Equal(Use.Pick, Of(Auto("Body B", Confidence.Exact), OnPick(MadeOnFit.Taken, true, 99)));
         Assert.Equal(Use.Automatic, Of(Auto("Body B", Confidence.Exact), OnPick(MadeOnFit.Taken, true, 100)));
         Assert.Equal(Use.Automatic, Of(Auto("Body B", Confidence.Exact), OnPick(MadeOnFit.TooFar, false, 100)));
-        Assert.Equal(Use.Pick, Of(Auto("Body B", Confidence.Likely), OnPick(MadeOnFit.Taken, true, 5000)));
+        // Not Exact: only when a fifth of its skin is that body's alone, and never by fewer than 100 points.
+        var likely = Auto("Body B", Confidence.Likely);
+        Assert.Equal(Use.Pick, Of(likely, OnPick(MadeOnFit.Taken, true, 5000) with { OwnShare = 0.19f }));
+        Assert.Equal(Use.Automatic, Of(likely, OnPick(MadeOnFit.Taken, true, 5000) with { OwnShare = 0.20f }));
+        Assert.Equal(Use.Pick, Of(likely, OnPick(MadeOnFit.Taken, true, 99) with { OwnShare = 0.9f }));
     }
 
     [Fact]

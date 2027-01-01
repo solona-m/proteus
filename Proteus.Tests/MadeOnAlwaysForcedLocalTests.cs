@@ -33,10 +33,10 @@ public class MadeOnAlwaysForcedLocalTests(ITestOutputHelper output)
     private static string GroupFile(string copy, string name)
         => Directory.GetFiles(copy, "group_*.json").Single(f => (string?)JsonNode.Parse(File.ReadAllText(f))!["Name"] == name);
 
-    private static void Rename(JsonNode group)
+    private static void Rename(JsonNode group, string? keep = null)
     {
         foreach (var option in group["Options"]!.AsArray())
-            if (Meaningless.TryGetValue((string)option!["Name"]!, out var renamed)) option["Name"] = renamed;
+            if ((string?)option!["Name"] != keep && Meaningless.TryGetValue((string)option!["Name"]!, out var renamed)) option["Name"] = renamed;
     }
 
     private (SizeSetRefit.RunLog Log, string Text, string Bibo) Run(string copy, params string[] keys)
@@ -84,7 +84,15 @@ public class MadeOnAlwaysForcedLocalTests(ITestOutputHelper output)
 
     [LocalDataFact(Data.DancePack, Data.Bibo, Data.Rue, LocalData.GameData, LocalData.UvMaps)]
     [Trait("Plan", "EDGE-made-on-always-6")]
-    public void Legs_following_a_chest_are_each_put_there_once() // [EDGE-made-on-always-6]
+    public void Legs_following_a_chest_are_each_put_there_once() => Following(placed: null); // [EDGE-made-on-always-6]
+
+    [LocalDataFact(Data.DancePack, Data.Bibo, Data.Rue, LocalData.GameData, LocalData.UvMaps)]
+    [Trait("Plan", "EDGE-made-on-always-4")]
+    [Trait("Plan", "EDGE-made-on-always-6")]
+    public void Legs_with_one_size_placed_are_cut_from_it_and_none_is_guessed() => Following("Small"); // [EDGE-made-on-always-4] [EDGE-made-on-always-6]
+
+    /// <param name="placed">The one option keeping the name that places its legs; null for none.</param>
+    private void Following(string? placed)
     {
         string copy = Data.UnpackedPack(Data.DancePack);
         try
@@ -97,7 +105,7 @@ public class MadeOnAlwaysForcedLocalTests(ITestOutputHelper output)
                 string size = ((string)option!["Name"]!).ToLowerInvariant() is var n && n == "xlarge" ? "large" : n;
                 option["Files"]![Pants] = $"pant size\\{size}\\chara\\equipment\\e6118\\model\\c0201e6118_dwn.mdl";
             }
-            Rename(json);
+            Rename(json, placed);
             File.WriteAllText(file, json.ToJsonString());
             File.Delete(GroupFile(copy, "Pant Size"));
             var (log, text, _) = Run(copy, "rue");
@@ -107,6 +115,12 @@ public class MadeOnAlwaysForcedLocalTests(ITestOutputHelper output)
             Assert.Equal(chests, log.Sizes.Where(s => Is(s, Pants) && s.Status == SizeStatus.Made).Select(s => s.Option).ToHashSet());
             // Each file the chest's sizes ask for, once.
             var forced = text.Split('\n').Where(l => l.Contains("put there by best guess", StringComparison.Ordinal)).ToList();
+            if (placed != null)
+            {
+                Assert.Empty(forced);
+                Assert.All(log.Sizes.Where(s => Is(s, Pants) && s.Status == SizeStatus.Made), s => Assert.Equal(placed, s.CutFrom));
+                return;
+            }
             Assert.NotEmpty(forced);
             Assert.Equal(forced.Count, forced.Distinct().Count());
         }

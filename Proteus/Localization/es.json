@@ -5976,7 +5976,7 @@
     "description": ""
   },
   "SizeSet.MadeOn.Tip": {
-    "message": "El mod de cuerpo para el que se hicieron el torso y las piernas de este mod. Lo que elijas se usa siempre, aunque haya muy poca piel; solo una talla cuya piel coincide exactamente con otro cuerpo se queda en ese, y «Revisar en el juego» lo dice. Déjalo en «Detectarlo» si no lo sabes.",
+    "message": "El mod de cuerpo para el que se hicieron el torso y las piernas de este mod. Lo que elijas se usa siempre, aunque haya muy poca piel; solo una talla cuya piel es claramente la de otro cuerpo se queda en ese, y «Revisar en el juego» lo dice. Déjalo en «Detectarlo» si no lo sabes.",
     "description": ""
   },
   "SizeSet.UnreadableMadeOn.Fmt": {

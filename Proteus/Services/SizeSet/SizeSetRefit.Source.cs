@@ -316,8 +316,8 @@ internal static partial class SizeSetRefit
 
     // ── "Made on": the body the author says the mod was made on ──
     //
-    // It is always used (UseOf): over whatever the automatic reading found, but for a size lying exactly on another body
-    // where the one chosen explains it no better, and never given up for too little skin — a piece none of whose sizes can
+    // It is always used (UseOf): over whatever the automatic reading found, but for a size whose skin is plainly another
+    // body's and not the chosen one's, and never given up for too little skin — a piece none of whose sizes can
     // be placed has its best one put there all the same (Sources.Force).
     //
     // Oblique, made on Bibo+ before Dawntrail, shares 1.2% of its skin points exactly with today's Bibo+ and at most 4.7%
@@ -538,9 +538,20 @@ internal static partial class SizeSetRefit
         public string? Bare { get; init; }
 
         /// <summary>How many of its skin points only the body the automatic reading found explains
-        /// (<see cref="BodySizeMatch.ExactOnlyOn"/>); 0 when that reading was not Exact on another body.</summary>
+        /// (<see cref="BodySizeMatch.ExactOnlyOn"/>); 0 when that reading was not a usable one on another body.</summary>
         public int OwnPoints { get; init; }
+
+        /// <summary><see cref="OwnPoints"/> as a share of all its skin points.</summary>
+        public float OwnShare { get; init; }
     }
+
+    /// <summary>
+    /// How much of a size's skin must be another body's alone, point for point, for it to be that body's own size and not
+    /// the one chosen's (<see cref="UseOf"/>). An author's own size is rarely Exact, the garment hiding or reshaping some of
+    /// the skin: Equinox's YAB Small shares 89% of its points with YAB, This Old Thing's Neolithe sizes 42% with Neolithe.
+    /// Oblique and Equinox's old Bibo+ sizes share at most 5% with any body, by chance.
+    /// </summary>
+    internal const float AnotherBodys = 0.20f;
 
     /// <summary>Which answer a size's source is taken from (<see cref="UseOf"/>).</summary>
     internal enum SourceUse
@@ -561,8 +572,9 @@ internal static partial class SizeSetRefit
     /// every reader of a chest or legs source asks. The body chosen wins, except over
     /// <list type="bullet">
     /// <item>a reading on that very body;</item>
-    /// <item>an Exact one on another body with at least <see cref="BodySizeMatch.MinEvidence"/> points the chosen body
-    /// does not explain: a mod carrying sizes for several bodies, whose own YAB size is no Bibo one;</item>
+    /// <item>one on another body whose skin it plainly is: at least <see cref="BodySizeMatch.MinEvidence"/> points the
+    /// chosen body does not explain, and read Exact or they are <see cref="AnotherBodys"/> of its skin. A mod carrying
+    /// sizes for several bodies, whose own YAB size is no Bibo one;</item>
     /// <item>any usable one when the chosen body has no model of the part, or is not installed: it can say nothing.</item>
     /// </list>
     /// </summary>
@@ -574,7 +586,8 @@ internal static partial class SizeSetRefit
         if (usable && string.Equals(auto!.Dir, madeOn, StringComparison.OrdinalIgnoreCase)) return SourceUse.Automatic;
         var read = onPick();
         if (read.Fit is null or MadeOnFit.NoSizes) return usable ? SourceUse.Automatic : SourceUse.Nothing;
-        if (usable && auto!.Confidence == Confidence.Exact && read.OwnPoints >= BodySizeMatch.MinEvidence) return SourceUse.Automatic;
+        if (usable && read.OwnPoints >= BodySizeMatch.MinEvidence
+            && (auto!.Confidence == Confidence.Exact || read.OwnShare >= AnotherBodys)) return SourceUse.Automatic;
         return read.Pick != null ? SourceUse.Pick : SourceUse.SetAside;
     }
 
@@ -633,7 +646,7 @@ internal static partial class SizeSetRefit
     /// </summary>
     /// <param name="auto">The automatic reading of the same file, by the same <paramref name="preferred"/>.</param>
     /// <param name="open">The file's model and bones; asked for only when it was not read before. Null can't be read.</param>
-    private static SourceReading? SkinReading(Request request, BodyModIndex.Entry body, string file, string slot, string race,
+    internal static SourceReading? SkinReading(Request request, BodyModIndex.Entry body, string file, string slot, string race,
                                               string preferred, AutoRefitDecisions.Pick? auto,
                                               Dictionary<string, SourceReading> madeOnReadings,
                                               Func<(ModelParts Garment, IReadOnlySet<string> Bones)?> open, string name,
@@ -647,15 +660,13 @@ internal static partial class SizeSetRefit
         }
         if (open() is not { } model) return null;
         var read = ReadOn(model.Garment, model.Bones, slot, race, body, name, note);
-        if (auto is { Confidence: Confidence.Exact } && !string.Equals(auto.Dir, body.Dir, StringComparison.OrdinalIgnoreCase)
+        if (auto != null && AutoRefitDecisions.Proceed(auto.Confidence) && !string.Equals(auto.Dir, body.Dir, StringComparison.OrdinalIgnoreCase)
             && request.Bodies.FirstOrDefault(b => string.Equals(b.Dir, auto.Dir, StringComparison.OrdinalIgnoreCase)) is { } other)
         {
-            read = read with
-            {
-                OwnPoints = BodySizeMatch.ExactOnlyOn(model.Garment, other.Catalog.PathOf(auto.Option),
-                                                      read.Nearest is { } on ? body.Catalog.PathOf(on.Option) : null),
-            };
-            note($"{name}: {read.OwnPoints} of its skin points lie exactly on {other.Name} and not on {body.Name}");
+            int own = BodySizeMatch.ExactOnlyOn(model.Garment, other.Catalog.PathOf(auto.Option),
+                                                read.Nearest is { } on ? body.Catalog.PathOf(on.Option) : null);
+            read = read with { OwnPoints = own, OwnShare = own / (float)Math.Max(1, BodySizeMatch.AllSkinPoints(model.Garment).Count) };
+            note($"{name}: {own} ({read.OwnShare:P1}) of its skin points lie exactly on {other.Name} and not on {body.Name}");
         }
         return madeOnReadings[key] = read;
     }
@@ -1115,7 +1126,8 @@ internal static partial class SizeSetRefit
             return read.Bare is { } bare
                 ? PlaceByName(madeOn, slot, race, c.Name, note, c.Option, c.Yas, followsChest, bare, pieceOptions,
                               request.MadeOnSize) with { Nearest = read.Nearest, NearestByCloth = read.NearestByCloth,
-                                                         NearestOff = read.NearestOff, OwnPoints = read.OwnPoints }
+                                                         NearestOff = read.NearestOff, OwnPoints = read.OwnPoints,
+                                                         OwnShare = read.OwnShare }
                 : read;
         }
     }

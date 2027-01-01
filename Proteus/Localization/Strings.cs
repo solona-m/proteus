@@ -478,7 +478,7 @@ public sealed class SizeSetStrings
     public readonly string MadeOnAuto = ProteusLoc.Localize("SizeSet.MadeOn.Auto", "Find it for me");
 
     public readonly string MadeOnTip = ProteusLoc.Localize("SizeSet.MadeOn.Tip",
-        "The body mod this mod's chest and legs were made on. What you choose is always used, even with very little skin to go by; only a size whose skin exactly matches another body stays on that one, and Check in game says so. Leave it as Find it for me if you don't know.");
+        "The body mod this mod's chest and legs were made on. What you choose is always used, even with very little skin to go by; only a size whose skin is clearly another body's stays on that one, and Check in game says so. Leave it as Find it for me if you don't know.");
 
     /// <summary>{0} is the piece.</summary>
     public readonly string UnreadableMadeOnFmt = ProteusLoc.Localize("SizeSet.UnreadableMadeOn.Fmt",

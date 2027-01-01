@@ -5976,7 +5976,7 @@
     "description": ""
   },
   "SizeSet.MadeOn.Tip": {
-    "message": "Le mod de corps pour lequel le torse et les jambes de ce mod ont été faits. Votre choix est toujours utilisé, même s'il y a très peu de peau ; seule une taille dont la peau correspond exactement à un autre corps reste sur celui-ci, et « À vérifier en jeu » le dit. Laissez « Détecter » si vous ne savez pas.",
+    "message": "Le mod de corps pour lequel le torse et les jambes de ce mod ont été faits. Votre choix est toujours utilisé, même s'il y a très peu de peau ; seule une taille dont la peau est clairement celle d'un autre corps reste sur celui-ci, et « À vérifier en jeu » le dit. Laissez « Détecter » si vous ne savez pas.",
     "description": ""
   },
   "SizeSet.UnreadableMadeOn.Fmt": {

@@ -129,6 +129,22 @@ public class MadeOnAlwaysHsLocalTests(ITestOutputHelper output, DenimRun run) : 
         try
         {
             SizeSetRefitTests.CopyModels(run.Copy, copy, withRecord: true);
+            // Made again: our option's model alone is written over, and nothing is added.
+            string ours = SizeSetRefit.ResolveOptionFile(PenumbraModMeta.ReadAllRedirects(copy), DenimRun.Legs, made.Group!, made.Option!)!;
+            File.WriteAllBytes(BodySizeCatalog.ResolveCaseInsensitive(copy, ours), [1, 2, 3]);
+            var plugin = NSubstitute.Substitute.For<Dalamud.Plugin.Services.IPluginLog>();
+            var again = new SizeSetRefit.RunLog();
+            SizeSetBatch.Run(new SizeSetBatch.Inputs(copy, LocalData.Path(LocalData.Mods), [DenimRun.Key], false, false, Data.Game(),
+                                                     new UVRemapService(plugin, LocalData.Path(LocalData.TbseUvMaps)), plugin,
+                                                     ModDirs: [Data.Folder(Data.Bibo), Data.Folder(DenimRun.TransMen)],
+                                                     MadeOn: Data.Folder(Data.Bibo), Remake: true),
+                             again, _ => { }, default);
+            Assert.Equal(1, again.Made);
+            Assert.Equal(after.SelectMany(g => g.Options.Prepend(g.Group)), Data.Shape(copy).SelectMany(g => g.Options.Prepend(g.Group)));
+            var remade = DenimRun.Hashes(copy);
+            Assert.All(run.Files, f => Assert.Equal(f.Value, remade[f.Key]));
+            Assert.Equal(files.OrderBy(f => f.Key), remade.OrderBy(f => f.Key));
+
             Assert.True(BodyRetargetWriter.Undo(copy, made.Group!, made.Option!).Ok);
             Assert.Equal(run.Before.SelectMany(g => g.Options.Prepend(g.Group)), Data.Shape(copy).SelectMany(g => g.Options.Prepend(g.Group)));
             Assert.Equal(run.Files.OrderBy(f => f.Key), DenimRun.Hashes(copy).OrderBy(f => f.Key));

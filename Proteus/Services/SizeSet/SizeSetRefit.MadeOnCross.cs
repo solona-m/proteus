@@ -45,7 +45,17 @@ internal static partial class SizeSetRefit
            && madeOn.For(piece.Slot, $"{CrossSexRefit.Women:D4}").Count > 0;
 
     /// <summary>Why an option of a men's piece has no women's model to be made from.</summary>
-    internal enum TwinFit { Same, None, OtherShape }
+    internal enum TwinFit
+    {
+        /// <summary>It has one: the men's is a copy of it.</summary>
+        Same,
+        /// <summary>None beside it.</summary>
+        None,
+        /// <summary>The men's is a design of its own.</summary>
+        OtherShape,
+        /// <summary>One of the two can't be read as a model: nothing says whether they are alike.</summary>
+        Unreadable,
+    }
 
     /// <summary>
     /// The women's model beside one of a men's piece's models: the one the same option gives, else the mod's default
@@ -61,14 +71,27 @@ internal static partial class SizeSetRefit
         twin ??= redirects.FirstOrDefault(r => r.Source.Length == 0
                                                && string.Equals(r.GamePath, womens, StringComparison.OrdinalIgnoreCase)).File;
         if (twin == null) return (TwinFit.None, null, 0);
-        double likeness = positions(file) is { } mens && positions(twin) is { } hers ? GameModelCopy.Likeness(mens, hers) : 0;
+        if (positions(file) is not { } mens || positions(twin) is not { } hers) return (TwinFit.Unreadable, twin, 0);
+        double likeness = GameModelCopy.Likeness(mens, hers);
         return (likeness >= TwinLikeness ? TwinFit.Same : TwinFit.OtherShape, twin, likeness);
     }
 
-    /// <summary>What is said of a men's piece with no women's model to be made from.</summary>
-    internal static string NoTwinNote(string piece, string madeOnName, IReadOnlyCollection<TwinFit> fits)
-        => string.Format(fits.Contains(TwinFit.OtherShape) ? Strings.SizeSet.MadeOnOtherShapeFmt : Strings.SizeSet.MadeOnNoTwinFmt,
-                         piece, madeOnName);
+    /// <summary>What is said of a men's piece with no women's model to be made from, and its code. Files that can't be read
+    /// are no reason to doubt the body chosen: said and coded as anywhere else.</summary>
+    internal static (string Note, string Code) NoTwinNote(string piece, string madeOnName, IReadOnlyCollection<TwinFit> fits)
+        => fits.Contains(TwinFit.OtherShape) ? (string.Format(Strings.SizeSet.MadeOnOtherShapeFmt, piece, madeOnName), Codes.NotMadeOn)
+         : fits.Contains(TwinFit.Unreadable) ? (string.Format(Strings.SizeSet.UnreadableFmt, piece), Codes.Unreadable)
+         : (string.Format(Strings.SizeSet.MadeOnNoTwinFmt, piece, madeOnName), Codes.NotMadeOn);
+
+    /// <summary>
+    /// The women's model the men's piece is made from in the option its outfit's lead was cut from: only one that passed
+    /// the gate (<see cref="TwinOf"/>), found by the men's file the option gives — options sharing a file are listed once.
+    /// Null when the option gives the piece nothing, or a men's design of its own, never replaced by the women's.
+    /// </summary>
+    internal static string? LeadTwin(IReadOnlyList<PenumbraModMeta.Redirect> redirects, Piece piece, string group,
+                                     string leadOption, IReadOnlyDictionary<string, string> twinOfFile)
+        => ResolveOptionFile(redirects, piece.GamePath, group, leadOption) is { } file
+           && twinOfFile.TryGetValue(RefitCore.Normal(file), out var twin) ? twin : null;
 
     /// <summary>One crossing tried: the made-for option, and what came of it.</summary>
     internal readonly record struct Attempt<T>(BodyOption MadeFor, T Result, bool Ok, double Coverage);
@@ -114,6 +137,7 @@ internal static partial class SizeSetRefit
             return ReadModel(path)?.Positions;
         }
         var twins = new List<(string? Option, string File)>();
+        var twinOfFile = new Dictionary<string, string>(StringComparer.Ordinal);
         var fits = new List<TwinFit>();
         foreach (var (option, file) in piece.Options)
         {
@@ -121,10 +145,17 @@ internal static partial class SizeSetRefit
             var (fit, twin, likeness) = TwinOf(piece, option, file, redirects, Positions);
             fits.Add(fit);
             Note($"{option ?? file}: " + (fit == TwinFit.None ? "no women's model beside it"
-                                          : $"{likeness:P1} the women's model beside it" + (fit == TwinFit.Same ? "" : ": another shape")));
-            if (fit == TwinFit.Same) twins.Add((option, twin!));
+                                          : $"{likeness:P1} the women's model beside it"
+                                            + (fit == TwinFit.Same ? "" : fit == TwinFit.Unreadable ? ": not readable" : ": another shape")));
+            if (fit != TwinFit.Same) continue;
+            twins.Add((option, twin!));
+            twinOfFile[RefitCore.Normal(file)] = twin!;
         }
-        if (twins.Count == 0) return None(NoTwinNote(piece.Label, madeOn.Name, fits), Codes.NotMadeOn);
+        if (twins.Count == 0)
+        {
+            var (none, why) = NoTwinNote(piece.Label, madeOn.Name, fits);
+            return None(none, why);
+        }
 
         if (uvRemap == null || !uvRemap.MenMapsPresent())
         {
@@ -212,7 +243,16 @@ internal static partial class SizeSetRefit
                 }
 
                 // ── which of the author's sizes: the one the outfit's lead was cut from, else the nearest ──
-                Ready? chosen = leadSources.TryGetValue(leadKey, out var leadOption) ? mens.InOption(leadOption) : null;
+                Ready? chosen = null;
+                if (leadSources.TryGetValue(leadKey, out var leadOption))
+                {
+                    string? twin = LeadTwin(redirects, piece, group.Name, leadOption, twinOfFile);
+                    chosen = twin != null ? mens.InFile(leadOption, twin) : null;
+                    if (chosen == null)
+                        Note($"{option}: not cut from \"{leadOption}\" as its lead piece was: "
+                             + (twin == null ? "the men's model there is not the women's" : "it can't be made a men's")
+                             + "; the nearest instead");
+                }
                 if (chosen != null) Note($"{option} from \"{leadOption}\", as the outfit's lead piece in that option was");
                 else if (mens.Nearest(men.PathOf(onto), option) is { } nearest)
                 {
@@ -276,7 +316,7 @@ internal static partial class SizeSetRefit
                     c.Option);
                 if (lead && c.Option != null) leadSources[leadKey] = c.Option;
 
-                AddWarningOnce(runLog, string.Format(Strings.SizeSet.MadeOnFromWomensFmt, piece.Label, madeOn.Name));
+                AddWarningOnce(runLog, string.Format(Strings.SizeSet.MadeOnFromWomensFmt, piece.Label, c.Entry.Name));
                 runLog.Warnings.AddRange(said);
                 if (!ReferenceEquals(best.MadeFor, read))
                     AddWarningOnce(runLog, string.Format(Strings.SizeSet.MadeOnSameBuildFmt, piece.Label, option,

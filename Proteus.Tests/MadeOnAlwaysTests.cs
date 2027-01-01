@@ -90,11 +90,12 @@ public class MadeOnAlwaysTests
         Assert.Equal("base/w.mdl", SizeSetRefit.TwinOf(piece, "One", "one/m.mdl", [own[3]], Read).File);
         // None at all, or only another group's.
         Assert.Equal(TwinFit.None, SizeSetRefit.TwinOf(piece, "One", "one/m.mdl", [own[0], own[1]], Read).Fit);
-        // Another shape, and one that can't be read.
+        // Another shape; and one that can't be read, on either side, which is no other shape.
         Assert.Equal(TwinFit.OtherShape,
                      SizeSetRefit.TwinOf(piece, "One", "one/m.mdl", [R(HerLegs, "other/w.mdl", "Size / One")], Read).Fit);
-        Assert.Equal(TwinFit.OtherShape,
+        Assert.Equal(TwinFit.Unreadable,
                      SizeSetRefit.TwinOf(piece, "One", "one/m.mdl", [R(HerLegs, "gone.mdl", "Size / One")], Read).Fit);
+        Assert.Equal(TwinFit.Unreadable, SizeSetRefit.TwinOf(piece, "One", "gone.mdl", [own[2]], Read).Fit);
     }
 
     // ── the same build ───────────────────────────────────────────────────────────────────────────────────────────
@@ -226,9 +227,12 @@ public class MadeOnAlwaysTests
         var s = Strings.SizeSet;
         Assert.Equal((string.Format(s.MadeOnNoModelsFmt, "Legs", "Body A"), Codes.NotMadeOn),
                      SizeSetRefit.UnreadableNote("Legs", "a", "Body A", false, [MadeOnFit.NoSizes], noneParsed: false));
-        Assert.Equal(string.Format(s.MadeOnNoTwinFmt, "Legs", "Body A"), SizeSetRefit.NoTwinNote("Legs", "Body A", [TwinFit.None]));
-        Assert.Equal(string.Format(s.MadeOnOtherShapeFmt, "Legs", "Body A"),
-                     SizeSetRefit.NoTwinNote("Legs", "Body A", [TwinFit.None, TwinFit.OtherShape]));
+        Assert.Equal((string.Format(s.MadeOnNoTwinFmt, "Legs", "Body A"), Codes.NotMadeOn),
+                     SizeSetRefit.NoTwinNote("Legs", "Body A", [TwinFit.None]));
+        Assert.Equal((string.Format(s.MadeOnOtherShapeFmt, "Legs", "Body A"), Codes.NotMadeOn),
+                     SizeSetRefit.NoTwinNote("Legs", "Body A", [TwinFit.None, TwinFit.OtherShape, TwinFit.Unreadable]));
+        Assert.Equal((string.Format(s.UnreadableFmt, "Legs"), Codes.Unreadable),
+                     SizeSetRefit.NoTwinNote("Legs", "Body A", [TwinFit.None, TwinFit.Unreadable]));
         string[] said = [s.MadeOnNoModelsFmt, s.MadeOnNoTwinFmt, s.MadeOnOtherShapeFmt, s.NotMadeOnFmt, s.MadeOnMissingFmt];
         Assert.Equal(said.Length, said.Distinct().Count());
     }

@@ -595,9 +595,11 @@ internal static partial class SizeSetRefit
         /// gives the legs nothing, or that size may not be crossed.</summary>
         public Ready? InOption(string option)
             => piece.Group != null && ResolveOptionFile(redirects, piece.GamePath, piece.Group, option) is { } file
-               && sources.ByFile(option, file) is { } c
-                ? Prepare(c)
+                ? InFile(option, file)
                 : null;
+
+        /// <summary>The size in <paramref name="file"/>, ready to cross; null when it may not be.</summary>
+        public Ready? InFile(string? option, string file) => sources.ByFile(option, file) is { } c ? Prepare(c) : null;
 
         /// <summary>
         /// The nearest of the sizes that may be crossed to the men's body at <paramref name="targetPath"/>, rigged alike

@@ -62,6 +62,6 @@ public class MadeOnAlwaysBesideTests
     [Fact]
     [Trait("Plan", "AC-made-on-always-8")]
     public void The_cli_help_says_the_body_is_always_used() // [AC-made-on-always-8]
-        => Assert.Contains("always used, but for a size whose skin exactly matches another body",
+        => Assert.Contains("always used, but for a size whose skin is clearly another body's",
                            CrossSexRefitTests.Source("Proteus.Refit/Program.cs"));
 }

@@ -5976,7 +5976,7 @@
     "description": ""
   },
   "SizeSet.MadeOn.Tip": {
-    "message": "Der Körper-Mod, für den Brust und Beine dieses Mods gemacht wurden. Deine Wahl wird immer verwendet, auch wenn kaum Haut vorhanden ist; nur eine Größe, deren Haut genau zu einem anderen Körper passt, bleibt bei diesem, und „Im Spiel prüfen“ sagt das. Lass es auf „Selbst erkennen“, wenn du es nicht weißt.",
+    "message": "Der Körper-Mod, für den Brust und Beine dieses Mods gemacht wurden. Deine Wahl wird immer verwendet, auch wenn kaum Haut vorhanden ist; nur eine Größe, deren Haut eindeutig zu einem anderen Körper gehört, bleibt bei diesem, und „Im Spiel prüfen“ sagt das. Lass es auf „Selbst erkennen“, wenn du es nicht weißt.",
     "description": ""
   },
   "SizeSet.UnreadableMadeOn.Fmt": {

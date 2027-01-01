@@ -5976,7 +5976,7 @@
     "description": "The first choice under \"Made on\": Proteus reads the body itself."
   },
   "SizeSet.MadeOn.Tip": {
-    "message": "The body mod this mod's chest and legs were made on. What you choose is always used, even with very little skin to go by; only a size whose skin exactly matches another body stays on that one, and Check in game says so. Leave it as Find it for me if you don't know.",
+    "message": "The body mod this mod's chest and legs were made on. What you choose is always used, even with very little skin to go by; only a size whose skin is clearly another body's stays on that one, and Check in game says so. Leave it as Find it for me if you don't know.",
     "description": "Tooltip of \"Made on\"."
   },
   "SizeSet.UnreadableMadeOn.Fmt": {

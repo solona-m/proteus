@@ -48,7 +48,7 @@ internal static partial class SizeSetRefit
     /// <param name="Across">What a women's piece's men's versions read from the player's collection (see
     /// <c>SizeSetRefit.CrossSex.cs</c>), asked for on the framework thread; null makes none, whatever is ticked.</param>
     /// <param name="MadeOn">The body mod's folder the author says the chest and legs were made on: always used, but for
-    /// a size lying exactly on another body (<see cref="UseOf"/>); null reads every size automatically. A shoe
+    /// a size whose skin is plainly another body's (<see cref="UseOf"/>); null reads every size automatically. A shoe
     /// with no skin at all has its own sizes read on it, by where its shaft sits on that body's legs, else by their option
     /// names (see <c>SizeSetRefit.MadeOnEnds.cs</c>); a glove's, and any shoe with skin, never read it — but a glove nothing
     /// else places whose cloth covers its chest, a jacket on the gloves slot, is placed on its chest sizes by name or
