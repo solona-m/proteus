@@ -43,6 +43,29 @@ public class LogExportServiceTests
                                           (IReadOnlyList<string> Lines, string? Note)? prior = null)
         => LogExportService.ComposeExport(header, prior ?? ([], null), lines, slice, null, ["Rue Mod"], ["Jane Doe"]);
 
+    // Other plugins log other players' names and messages, which the scrubber can't know: only the wanted sources are kept.
+    [Fact]
+    public void The_same_window_slice_keeps_only_entries_that_name_no_other_player()
+    {
+        var text = LogExportService.SliceForPosting(string.Join("\n",
+            "the rest of a line cut in half: Ann Other",
+            L(3, "VRB", "[Messenger] Have read line: Ann Other@World: hello"),
+            "a second line from Ann Other",
+            L(3, "WRN", "[Penumbra] Failed to load chara/x.mdl"),
+            "   at Penumbra.Somewhere()",
+            L(2, "VRB", "[Penumbra] Assigned temporary collection 1a2b to Ann Other (World)."),
+            L(2, "DBG", "[Glamourer] [MetaService] Hide Hat triggered for Ann Other."),
+            L(2, "INF", "Ann Other, from a line with no source"),
+            L(1, "WRN", "[HITCH] Long UiBuilder(Proteus) detected"),
+            L(1, "INF", "[PenumbraLike] Ann Other"),
+            L(1, "INF", "[Proteus] [Proteus] Recomposite DONE")));
+        Assert.DoesNotContain("Ann Other", text);
+        foreach (var kept in new[] { "Failed to load chara/x.mdl", "   at Penumbra.Somewhere()", "[HITCH] Long", "Recomposite DONE" })
+            Assert.Contains(kept, text);
+        Assert.Contains("(7 lines left out", text);
+        Assert.Equal("", LogExportService.SliceForPosting(""));
+    }
+
     // ---- copy-logs-prior: the Proteus lines dalamud.log holds from the hour before the press ----
 
     private static readonly DateTimeOffset Started = new(2026, 12, 10, 12, 0, 0, TimeSpan.FromHours(-5));

@@ -52,6 +52,14 @@ public class SettingsReportWiringTests
 
     // [AC-copy-logs-settings-10]
     [Fact]
+    public void The_dev_command_file_is_read_while_the_HUD_is_hidden_too()
+    {
+        var src = SourceText.Read("Proteus/Plugin.cs");
+        Assert.Contains("Framework.Update += PollDevCommand;", src);
+        Assert.Contains("Framework.Update -= PollDevCommand;", src);
+    }
+
+    [Fact]
     public void The_copylogs_word_is_inside_the_harness_define_and_runs_the_buttons_export()
     {
         var src = SourceText.Read("Proteus/Plugin.cs");

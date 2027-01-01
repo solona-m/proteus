@@ -219,6 +219,7 @@ internal sealed class SettingsReport(
                     + $"unequip unset slots: {OnOff(config.DesignBindingUnequipUnsetSlots)}; restore the character's other mods: {OnOff(config.DesignBindingRestoresCharacterMods)}");
         if (bindings.Count == 0) return sb.AppendLine("(none)").ToString();
         sb.AppendLine(OnlyActiveInFull).AppendLine("Designs are shown by id: their names are left out.");
+        var rest = new StringBuilder();
         foreach (var b in bindings.OrderByDescending(b => b.DesignId == active).ThenByDescending(b => b.CapturedUtc))
         {
             bool full = b.DesignId == active;
@@ -228,9 +229,9 @@ internal sealed class SettingsReport(
             if (!full || b.CharacterMods.Count == 0) continue;
             sb.AppendLine("  other mods on the character:");
             foreach (var m in b.CharacterMods)
-                Setting(sb, $"{Clean(m.ModName ?? "?")} [{Clean(m.ModDirectory)}]", m.Enabled, m.Priority, m.Options);
+                Setting(sb, $"{Clean(m.ModName ?? "?")} [{Clean(m.ModDirectory)}]", m.Enabled, m.Priority, m.Options, rest);
         }
-        return sb.ToString();
+        return sb.Append(rest).ToString();
     }
 
     internal static string GearBindingsText(IReadOnlyList<GearBinding> bindings, Func<GearKey, bool> isActive, Configuration config)
@@ -261,16 +262,32 @@ internal sealed class SettingsReport(
             sb.AppendLine($"  switched off: {string.Join(", ", mods.Where(m => !m.Enabled).Select(m => Clean(m.ModDirectory)))}");
     }
 
-    private static void Setting(StringBuilder sb, string name, bool on, int priority, IReadOnlyDictionary<string, List<string>> options)
+    private static void Setting(StringBuilder sb, string name, bool on, int priority, IReadOnlyDictionary<string, List<string>> options,
+                                StringBuilder? rest = null)
     {
         sb.AppendLine($"  - {name}: {OnOff(on)}, priority {priority}");
-        Options(sb, options, "      ");
+        Options(sb, options, "      ", name, rest);
     }
 
-    private static void Options(StringBuilder sb, IReadOnlyDictionary<string, List<string>>? options, string indent)
+    /// <summary>How many of a mod's option groups are listed in place. Some mods have thousands, which would bury the others and
+    /// push them past <see cref="SectionMaxChars"/>: the rest of theirs goes to the end of the section.</summary>
+    internal const int GroupsInPlace = 200;
+
+    /// <param name="rest">Gathers what is past <see cref="GroupsInPlace"/>, under <paramref name="name"/>; null lists all.</param>
+    private static void Options(StringBuilder sb, IReadOnlyDictionary<string, List<string>>? options, string indent,
+                                string name = "", StringBuilder? rest = null)
     {
+        int n = 0;
         foreach (var (group, chosen) in options ?? new Dictionary<string, List<string>>())
+        {
+            if (rest != null && n++ == GroupsInPlace)
+            {
+                sb.AppendLine($"{indent}(… {options!.Count - GroupsInPlace} more option groups, at the end of this part)");
+                rest.AppendLine($"The other option groups of {name}:");
+                (sb, indent) = (rest, "    ");
+            }
             sb.AppendLine($"{indent}{Clean(group)}: {(chosen.Count == 0 ? "(nothing)" : string.Join(", ", chosen.Select(Clean)))}");
+        }
     }
 
     // ── Penumbra ────────────────────────────────────────────────────────────────
@@ -289,7 +306,7 @@ internal sealed class SettingsReport(
     {
         if (!available) return "(Penumbra is not available)";
         if (collection is not { } id) return "(no player collection: not logged in, or Penumbra could not say)";
-        var sb = new StringBuilder();
+        StringBuilder sb = new(), rest = new();
         sb.AppendLine($"Collection {id}");
         if (inForce == null) return sb.AppendLine("(Penumbra did not give this collection's settings)").ToString();
         sb.AppendLine("A mod another plugin locked shows the collection's own setting, and one only such a lock switches on can't be seen here.");
@@ -304,23 +321,23 @@ internal sealed class SettingsReport(
         foreach (var (dir, s) in on)
         {
             sb.AppendLine($"- {Label(dir)}: priority {s.Priority}{(s.Inherited ? ", inherited" : "")}{HeldBy(hold(dir), s.Temporary)}");
-            Options(sb, s.Options, "    ");
+            Options(sb, s.Options, "    ", Label(dir), rest);
             if (own == null || (own.TryGetValue(dir, out var o) && Same(s, o))) continue;
             if (!own.ContainsKey(dir)) { sb.AppendLine("    the collection's own setting: none"); continue; }
             sb.AppendLine($"    the collection's own setting: {OnOff(o.Enabled)}, priority {o.Priority}");
-            if (!SameOptions(s.Options, o.Options)) Options(sb, o.Options, "      ");
+            if (!SameOptions(s.Options, o.Options)) Options(sb, o.Options, "      ", $"{Label(dir)}, the collection's own setting", rest);
         }
 
         var off = (own ?? inForce).Where(m => m.Value.Enabled && !(inForce.TryGetValue(m.Key, out var f) && f.Enabled))
                                   .OrderBy(m => m.Key, StringComparer.OrdinalIgnoreCase).ToList();
-        if (off.Count == 0) return sb.ToString();
+        if (off.Count == 0) return sb.Append(rest).ToString();
         sb.AppendLine($"On in the collection, held off: {off.Count}");
         foreach (var (dir, s) in off)
         {
             sb.AppendLine($"- {Label(dir)}: priority {s.Priority}{HeldBy(hold(dir), true)}");
-            Options(sb, s.Options, "    ");
+            Options(sb, s.Options, "    ", Label(dir), rest);
         }
-        return sb.ToString();
+        return sb.Append(rest).ToString();
     }
 
     private static string HeldBy(PenumbraBridge.TemporaryHold? hold, bool temporary) => hold switch

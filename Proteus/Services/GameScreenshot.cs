@@ -175,7 +175,7 @@ internal sealed class GameScreenshot : IDisposable
         disposed = true;
         Interlocked.MemoryBarrier();
         // Nothing to wait for (on game exit the framework may no longer tick). Not "hidden": a hide may be running now.
-        if (!running) return;
+        if (!running && !hidden) return;
         try
         {
             if (game.OnFrameworkThread) PutBack();

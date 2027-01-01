@@ -312,6 +312,28 @@ public class SettingsReportTests(ITestOutputHelper output)
 
     // ---- Penumbra ----
 
+    // One mod with thousands of options must not bury the others, nor push them past the section's limit.
+    [Fact]
+    public void A_mod_with_very_many_options_lists_the_rest_after_every_other_mod()
+    {
+        var many = Enumerable.Range(0, SettingsReport.GroupsInPlace + 50).ToDictionary(i => $"Group {i:000}", _ => new List<string> { "On" });
+        var exact = Enumerable.Range(0, SettingsReport.GroupsInPlace).ToDictionary(i => $"Exact {i:000}", _ => new List<string> { "On" });
+        var mods = Collection(("Huge", S(true, 9) with { Options = many }), ("Small", S(true, 5)), ("Exact", S(true, 1) with { Options = exact }));
+        var text = SettingsReport.PenumbraText(DesignA, mods, mods, null, _ => NoHold);
+        int At(string s) { int i = text.IndexOf(s, StringComparison.Ordinal); Assert.True(i >= 0, s); return i; }
+        Assert.True(At("Group 199: On") < At("(… 50 more option groups, at the end of this part)"));
+        Assert.True(At("[Small]") < At("The other option groups of Huge [Huge]:"));
+        Assert.True(At("Exact 199: On") < At("The other option groups of Huge [Huge]:"));
+        Assert.True(At("The other option groups of Huge [Huge]:") < At("Group 200: On"));
+        At("Group 249: On");
+        Assert.DoesNotContain("The other option groups of Exact", text);
+
+        var design = new DesignBinding { DesignId = DesignA, CharacterMods =
+            [new() { ModDirectory = "Huge", Enabled = true, Options = many }, new() { ModDirectory = "Small", Enabled = true }] };
+        text = SettingsReport.DesignBindingsText([design], DesignA, new Configuration());
+        Assert.True(At("[Small]") < At("Group 200: On"));
+    }
+
     private static PenumbraBridge.ModSettingsSnapshot S(bool on, int priority = 0, string[]? options = null, bool inherited = false, bool temporary = false)
         => new(on, priority, options == null ? [] : new() { ["Style"] = [.. options] }, inherited, temporary);
 

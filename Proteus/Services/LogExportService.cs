@@ -14,7 +14,7 @@ namespace Proteus.Services;
 /// Copy Logs: takes a picture of the game and reads every setting as they are at the press, runs a full refresh, records
 /// everything logged while it runs, and writes it all to one zip on the desktop. The log carries the Proteus lines
 /// dalamud.log holds from the hour before the press (what led up to the problem), the Proteus lines at every level from the
-/// refresh, plus the slice of dalamud.log from the same window, which is where Penumbra's "Failed to load" lines land.
+/// refresh, plus what Penumbra (its "Failed to load" lines) and Dalamud's loader wrote to dalamud.log in the same window.
 /// </summary>
 public sealed class LogExportService
 {
@@ -440,6 +440,37 @@ public sealed class LogExportService
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
+    // Whose entries the same-window slice keeps. A list of the wanted, as any other plugin may log other players' names and
+    // what they said (messengers, sync, player trackers; Glamourer names whoever it touches), which no scrubber can know.
+    private static readonly HashSet<string> SliceSources = new(StringComparer.Ordinal)
+        { "Proteus", "Penumbra", "HITCH", "LocalPlugin", "PluginManager" };
+
+    private static readonly Regex EntrySource = new(
+        @"^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3} [+-][0-9]{2}:[0-9]{2} \[[A-Z]{3}\] (?:\[(?<source>[^\]]+)\])?",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// The entries of a dalamud.log slice that may be posted, each with its continuation lines, and a count of the lines left
+    /// out. Of Penumbra's, those about a temporary collection go too: a sync plugin's name the player it was made for.
+    /// </summary>
+    internal static string SliceForPosting(string slice)
+    {
+        var sb = new StringBuilder();
+        int left = 0;
+        bool keeping = false;
+        using var reader = new StringReader(slice);
+        while (reader.ReadLine() is { } line)
+        {
+            if (EntrySource.Match(line) is { Success: true } m)
+                keeping = SliceSources.Contains(m.Groups["source"].Value)
+                       && !(m.Groups["source"].Value == "Penumbra" && line.Contains("temporary collection", StringComparison.OrdinalIgnoreCase));
+            if (keeping) sb.AppendLine(line);
+            else if (line.Length > 0) left++;
+        }
+        if (left > 0) sb.AppendLine($"({left} lines left out: other plugins' lines can name other players)");
+        return sb.ToString();
+    }
+
     private long? DalamudLogLength()
     {
         try { return File.Exists(dalamudLogPath) ? new FileInfo(dalamudLogPath).Length : null; }
@@ -456,7 +487,7 @@ public sealed class LogExportService
             // Shorter than before means the log rolled over mid-capture; take all of the new one.
             fs.Seek(fs.Length < from ? 0 : from, SeekOrigin.Begin);
             using var reader = new StreamReader(fs, Encoding.UTF8);
-            return reader.ReadToEnd();
+            return SliceForPosting(reader.ReadToEnd());
         }
         catch (Exception ex)
         {

@@ -33,7 +33,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] public static ITextureReadbackProvider TextureReadback { get; private set; } = null!;
 
     /// <summary>Hand-maintained; bump it for in-game testing. <see cref="BuildStamp"/> is the one that can't go stale.</summary>
-    public const int BuildNumber = 1611;
+    public const int BuildNumber = 1614;
 
     /// <summary>
     /// Which set of release notes is current. Raise it when a release has something new to say: the window
@@ -352,6 +352,7 @@ public sealed class Plugin : IDalamudPlugin
 
         pluginInterface.UiBuilder.DisableGposeUiHide = true;
         pluginInterface.UiBuilder.Draw += DrawUi;
+        Framework.Update += PollDevCommand;
         pluginInterface.UiBuilder.OpenMainUi += OpenMainUi;
         pluginInterface.UiBuilder.OpenConfigUi += OpenConfigUi;
 
@@ -443,7 +444,6 @@ public sealed class Plugin : IDalamudPlugin
     {
         // Before the window system, and unconditionally: Dalamud stops calling a CLOSED window's Draw, which would strand an import.
         statusWindow.TickImport();
-        PollDevCommand();
         liveMesh.Draw();
         // Before the windows: the Studio tab reads this frame's stroke from it.
         liveBrush.Update();
@@ -455,9 +455,10 @@ public sealed class Plugin : IDalamudPlugin
     /// <summary>
     /// Dev builds only: a <c>/proteus</c> command left in <c>%TEMP%\proteus-dev-command.txt</c> is run and the file
     /// deleted, one line per command — so a tool outside the game can ask for a pose dump without typing into chat.
-    /// Polled at most twice a second from the draw, which is the main thread the commands expect.
+    /// Polled at most twice a second on the framework thread, the main thread the commands expect; not from the draw, which
+    /// Dalamud stops while the game's HUD is hidden.
     /// </summary>
-    private void PollDevCommand()
+    private void PollDevCommand(IFramework _)
     {
         if (!PluginInterface.IsDev) return;
         long now = Environment.TickCount64;
@@ -473,8 +474,8 @@ public sealed class Plugin : IDalamudPlugin
         }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
         {
-            // Still being written, or a file this process may not delete: never out of Draw, which would stop every
-            // window drawing. A file that stays stuck is said once every ten seconds rather than twice a second.
+            // Still being written, or a file this process may not delete: never thrown out of the
+            // update. A file that stays stuck is said once every ten seconds rather than twice a second.
             Log.Warning("[Proteus] dev command file unreadable: {0}", ex.Message);
             nextDevPoll = now + 10_000;
             return;
@@ -689,6 +690,7 @@ public sealed class Plugin : IDalamudPlugin
 
         CommandManager.RemoveHandler(CommandName);
         PluginInterface.UiBuilder.Draw -= DrawUi;
+        Framework.Update -= PollDevCommand;
         PluginInterface.UiBuilder.OpenMainUi -= OpenMainUi;
         PluginInterface.UiBuilder.OpenConfigUi -= OpenConfigUi;
 
