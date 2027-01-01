@@ -141,6 +141,7 @@ public class ModelSkinSeamWriterTests
     [InlineData("shapes", "shapes share values")]
     [InlineData("edge", "edge geometry")]
     [InlineData("lod", "does not agree")]
+    [InlineData("submesh", "not its own")]
     public void What_it_cannot_grow_is_relit_not_split(string how, string why)
     {
         var skin = Grid(spares: [new(0.351f, 0.301f)]) with { Shapes = [("shp_a", [(1, 20)]), ("shp_b", [(1, 20)])] };
@@ -153,6 +154,7 @@ public class ModelSkinSeamWriterTests
             {
                 case "streams": W32(m, mo + 36 + 20, U32(m, mo + 20)); break;                       // the cloth reads the skin's own
                 case "shapes": W32(m, src.ShapeBlock + shapes * 16 + 12 + 8, 0); break;             // both shapes, one value
+                case "submesh": W32(m, src.SubmeshStart + 2 * 16, 0); break;                        // the cloth draws the skin's run
                 case "edge": W32(m, src.LodStart + 28, 1); break;
                 case "lod": W32(m, src.LodStart + 44, U32(m, src.LodStart + 44) - 4); break;
             }

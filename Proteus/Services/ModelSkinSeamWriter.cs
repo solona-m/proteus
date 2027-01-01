@@ -29,7 +29,7 @@ internal static class ModelSkinSeamWriter
 
     /// <summary>One converted mesh: where its data is, and what to do with it.</summary>
     /// <param name="ValueAt">Each shape-key value's place in the file, as the plan's morphs are ordered.</param>
-    private sealed record Job(int Mesh, int Lod, int Record, int VertexBase, int IndexBase, VElem[] Decl, int[] ValueAt, SkinSeamPlan.Result Plan);
+    private sealed record Job(int Mesh, int Lod, int Record, int VertexBase, VElem[] Decl, int[] ValueAt, SkinSeamPlan.Result Plan);
 
     /// <param name="converted">The model, its skin's uv0 converted.</param>
     /// <param name="meshes">The meshes converted, as the conversion reported them.</param>
@@ -123,7 +123,7 @@ internal static class ModelSkinSeamWriter
                           + $"and a mesh can have {ushort.MaxValue}");
                 plan = SkinSeamPlan.Make(input, convert, split: false);
             }
-            jobs.Add(new Job(m.Mesh, m.Lod, mo, vb, ib, decl, values.Select(v => v.At).ToArray(), plan));
+            jobs.Add(new Job(m.Mesh, m.Lod, mo, vb, decl, values.Select(v => v.At).ToArray(), plan));
         }
         return jobs;
     }
@@ -285,6 +285,18 @@ internal static class ModelSkinSeamWriter
             throw new NotGrown("its vertex data is not laid out in order");
         if (U32(s, lod + 44) != vSize || U32(s, lod + 52) != vb || U32(s, lod + 56) != ib)
             throw new NotGrown("its level of detail does not agree with its header");
+        // A part drawing another mesh's run would read, in its own vertices, the indices given that mesh's added ones.
+        for (int m = 0; m < src.MeshCount; m++)
+        {
+            int mo = src.MeshStart + m * MeshSize;
+            long first = U32(s, mo + 16), end = first + U32(s, mo + 4);
+            for (int k = 0; k < U16(s, mo + 12); k++)
+            {
+                int ss = src.SubmeshStart + (U16(s, mo + 10) + k) * SubmeshSize;
+                long from = U32(s, ss), count = U32(s, ss + 4);
+                if (count > 0 && (from < first || from + count > end)) throw new NotGrown($"mesh {m} draws triangles that are not its own");
+            }
+        }
     }
 
     /// <summary>Every vertex stream lies inside the vertex data, and none shares a byte with another.</summary>
