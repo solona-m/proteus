@@ -316,12 +316,14 @@ public class HarnessHairPortTests : IDisposable
     [InlineData("\"ears\":[\"c0801\"]")]
     [InlineData("\"remove\":true,\"ears\":[\"c0801\"]")]
     [InlineData("\"races\":[\"c0801\"],\"ears\":true")]
+    [InlineData("\"races\":[\"c0801\"],\"ears\":\"c0801\"")]
     public async Task Bad_ears_are_refused(string fields)
     {
         using var mod = f.AddHairMod();
         var (status, body) = await PostHair($"\"mod\":\"Hair\",\"hair\":\"{Hair}\",{fields}");
         Assert.Equal(400, status);
         Assert.Contains("invalid-field", body.ToString());
+        if (!fields.Contains("remove")) Assert.Contains("ears", body.ToString());
     }
 
     // ── Removing and restoring ────────────────────────────────────────────────────────────────────────

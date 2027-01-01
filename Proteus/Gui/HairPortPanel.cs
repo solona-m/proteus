@@ -337,7 +337,7 @@ internal sealed class HairPortPanel(Func<string, byte[]?> readGameFile, IPluginL
                                  w.TargetGamePath, w.Into.Group, w.Into.Option);
             else
                 log?.Information("hair port: {0} → {1} in {2} / {3}, bent in {4} ms, skeleton entry {5}, carried from {6}, "
-                                 + "{7} point(s) pushed out of the skull, worst {8:F1} mm{9}{10}",
+                                 + "{7} point(s) pushed out of the skull, worst {8:F1} mm{9:l}{10:l}",
                                  w.SourceGamePath, w.TargetGamePath, w.Into.Group, w.Into.Option, w.Millis, w.Est,
                                  w.SkeletonFrom, w.Pushed, w.PushWorst * 1000f,
                                  w.NoScalp ? ", no scalp to push against: a face model has no skin mesh" : "",

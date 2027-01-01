@@ -282,10 +282,10 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
         => hair is { Length: > 0 } && HairPortPlan.Parse(hair.Replace('\\', '/')) != null ? hair : null;
 
     /// <summary>The races asked for, as playable race codes "c0101", de-duplicated in the order asked.</summary>
-    internal static (List<ushort>? Races, string? Error) ParseRaces(JsonElement races)
+    internal static (List<ushort>? Races, string? Error) ParseRaces(JsonElement races, string field = "races")
     {
         if (races.ValueKind != JsonValueKind.Array || races.GetArrayLength() == 0)
-            return (null, "races must be a non-empty array of race codes like \"c0101\"");
+            return (null, $"{field} must be a non-empty array of race codes like \"c0101\"");
         var list = new List<ushort>();
         foreach (var item in races.EnumerateArray())
         {
@@ -322,7 +322,7 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
         List<ushort> ears = [];
         if (body.TryGetProperty("ears", out var earsValue))
         {
-            var (list, error) = ParseRaces(earsValue);
+            var (list, error) = ParseRaces(earsValue, "ears");
             if (list == null) return HarnessResponse.Error(400, "invalid-field", error!);
             if (list.FirstOrDefault(r => !HairPortBaker.HasEars(r) || races?.Contains(r) != true) is > 0 and var bare)
                 return HarnessResponse.Error(400, "invalid-field", $"ears: c{bare:D4} must be a Miqo'te race that is also in races");
