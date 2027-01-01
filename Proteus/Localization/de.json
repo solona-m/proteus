@@ -2967,6 +2967,74 @@
     "message": "Male, wo der Wind dieses Kleidungsstück bewegt; Rot zeigt, wie stark.\nEs wird in die zweite Vertexfarbe des Modells geschrieben.",
     "description": ""
   },
+  "Parts.Tool.Flow": {
+    "message": "Haarrichtung",
+    "description": ""
+  },
+  "Parts.Tool.Flow.Tip": {
+    "message": "Ziehe an einer Strähne entlang, vom Ansatz zur Spitze, und ihr Glanz folgt den Haaren.\nEs wird im Modell der Frisur gespeichert und fällt bei glänzendem Haar am meisten auf.",
+    "description": ""
+  },
+  "Parts.Flow.Help": {
+    "message": "Kämme vom Ansatz zur Spitze. Halte Strg, um Strähnen ineinander übergehen zu lassen; kämme Strähnen, die in entgegengesetzte Richtungen zeigen, zuerst.",
+    "description": ""
+  },
+  "Parts.Flow.Strength.Tip": {
+    "message": "Wie weit sich die Haare mit jedem Zug drehen.",
+    "description": ""
+  },
+  "Parts.Flow.Lines": {
+    "message": "Richtungen anzeigen",
+    "description": ""
+  },
+  "Parts.Flow.Lines.Tip": {
+    "message": "Jede Linie verläuft vom Ansatz zur Spitze, mit einem Punkt am Ansatz.",
+    "description": ""
+  },
+  "Parts.Flow.FromUv": {
+    "message": "Aus UVs setzen",
+    "description": ""
+  },
+  "Parts.Flow.FromUv.Tip": {
+    "message": "Gibt jedem nicht gesperrten Teil der Haare eine Richtung entlang seiner Texturstreifen.\nDas ersetzt, was du dort gekämmt hast; Rückgängig holt es zurück.\nIst eine Strähne verkehrt herum, kämme sie.",
+    "description": ""
+  },
+  "Parts.Flow.NoHair": {
+    "message": "Nichts in diesem Modell verwendet den Haar-Shader, daher würden Haarrichtungen hier nichts ändern.",
+    "description": ""
+  },
+  "Parts.Flow.NoRoom": {
+    "message": "In der Modelldatei dieser Frisur ist kein Platz mehr für Haarrichtungen.",
+    "description": ""
+  },
+  "Parts.Flow.SomeNotHair": {
+    "message": "Teile, die den Haar-Shader nicht verwenden, bleiben unverändert.",
+    "description": ""
+  },
+  "Parts.Flow.SomeNoRoom": {
+    "message": "Für einige Teile ist in der Modelldatei kein Platz für Haarrichtungen; sie lassen sich nicht kämmen.",
+    "description": ""
+  },
+  "Parts.Flow.AddsDirections": {
+    "message": "Ein Teil dieser Haare speichert noch keine Richtungen. Sie werden beim Kämmen hinzugefügt; der Rest des Teils folgt seinen UVs.",
+    "description": ""
+  },
+  "Parts.Flow.Unreadable.Fmt": {
+    "message": "Die Haarrichtungen dieses Modells konnten nicht gelesen werden: {0}",
+    "description": ""
+  },
+  "Parts.Flow.Combed.Fmt": {
+    "message": "{0} Punkte gekämmt",
+    "description": ""
+  },
+  "Parts.Flow.Refused.Fmt": {
+    "message": "Haarrichtungen konnten {0} Mesh(es) nicht hinzugefügt werden: Dort ist kein Platz.",
+    "description": ""
+  },
+  "Parts.Flow.SizeLeftOut.Fmt": {
+    "message": "kein Platz für Haarrichtungen auf {0}",
+    "description": ""
+  },
   "Parts.Tool.Move": {
     "message": "Verschieben",
     "description": ""

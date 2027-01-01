@@ -3404,6 +3404,63 @@ public sealed class PartsStrings
         "Paint where the wind moves this garment; red shows how much.\n" +
         "It is written into the model's second vertex colour.");
 
+    public readonly string ToolFlow = ProteusLoc.Localize("Parts.Tool.Flow", "Hair flow")
+                                    + "###partsToolFlow";
+
+    public readonly string ToolFlowTip = ProteusLoc.Localize("Parts.Tool.Flow.Tip",
+        "Drag along a lock of hair, root to tip, and its highlight follows the strands.\n" +
+        "It is saved in the hair's own model, and shows most on glossy hair.");
+
+    public readonly string FlowHelp = ProteusLoc.Localize("Parts.Flow.Help",
+        "Comb from root to tip. Hold Ctrl to blend strands into each other; comb strands that point opposite ways first.");
+
+    public readonly string FlowStrengthTip = ProteusLoc.Localize("Parts.Flow.Strength.Tip",
+        "How far the strands turn with each pass.");
+
+    public readonly string FlowLines = ProteusLoc.Localize("Parts.Flow.Lines", "Show directions")
+                                    + "###partsFlowLines";
+
+    public readonly string FlowLinesTip = ProteusLoc.Localize("Parts.Flow.Lines.Tip",
+        "Each line runs from root to tip, with a dot at the root.");
+
+    public readonly string FlowFromUv = ProteusLoc.Localize("Parts.Flow.FromUv", "Set from UVs")
+                                    + "###partsFlowFromUv";
+
+    public readonly string FlowFromUvTip = ProteusLoc.Localize("Parts.Flow.FromUv.Tip",
+        "Gives every unlocked part of the hair a direction along its texture strips.\n" +
+        "It replaces what you combed there; Undo brings that back.\n" +
+        "Where a lock comes out upside down, comb it.");
+
+    public readonly string FlowNoHair = ProteusLoc.Localize("Parts.Flow.NoHair",
+        "Nothing in this model uses the hair shader, so strand directions would change nothing here.");
+
+    public readonly string FlowNoRoom = ProteusLoc.Localize("Parts.Flow.NoRoom",
+        "This hair has no room left in its model file for strand directions.");
+
+    public readonly string FlowSomeNotHair = ProteusLoc.Localize("Parts.Flow.SomeNotHair",
+        "Parts that don't use the hair shader are left alone.");
+
+    public readonly string FlowSomeNoRoom = ProteusLoc.Localize("Parts.Flow.SomeNoRoom",
+        "Some parts have no room in the model file for strand directions and can't be combed.");
+
+    public readonly string FlowAddsDirections = ProteusLoc.Localize("Parts.Flow.AddsDirections",
+        "Some of this hair stores no directions yet. They are added when you comb it, and the rest of that part follows its UVs.");
+
+    /// <summary>{0} is the error.</summary>
+    public readonly string FlowUnreadableFmt = ProteusLoc.Localize("Parts.Flow.Unreadable.Fmt",
+        "This model's strand directions couldn't be read: {0}");
+
+    /// <summary>{0} is how many points of the hair were combed.</summary>
+    public readonly string FlowCombedFmt = ProteusLoc.Localize("Parts.Flow.Combed.Fmt", "{0} points combed");
+
+    /// <summary>{0} is how many meshes could not take directions.</summary>
+    public readonly string FlowRefusedFmt = ProteusLoc.Localize("Parts.Flow.Refused.Fmt",
+        "Strand directions couldn't be added to {0} mesh(es): there's no room there.");
+
+    /// <summary>{0} is the labels of the parts left out.</summary>
+    public readonly string FlowSizeLeftOutFmt = ProteusLoc.Localize("Parts.Flow.SizeLeftOut.Fmt",
+        "no room for strand directions on {0}");
+
     public readonly string ToolMove = ProteusLoc.Localize("Parts.Tool.Move", "Move")
                                     + "###partsToolMove";
 

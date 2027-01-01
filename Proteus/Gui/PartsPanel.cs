@@ -13,6 +13,7 @@ using Dalamud.Plugin.Services;
 using Proteus.Interop;
 using Proteus.Localization;
 using Proteus.Services;
+using Proteus.Services.HairFlow;
 
 namespace Proteus.Gui;
 
@@ -155,6 +156,9 @@ public sealed partial class PartsPanel
 
         /// <summary>Tick parts and give them a matcap material of their own — see <see cref="MatcapPanel"/>.</summary>
         Matcap,
+
+        /// <summary>Comb the direction strands of hair run in, which their highlight follows — see <see cref="PumpFlow"/>.</summary>
+        Flow,
     }
 
     /// <summary>The tools whose part rows tick parts (rather than lock them or choose one to move).</summary>
@@ -170,8 +174,8 @@ public sealed partial class PartsPanel
     /// Toggle parts, Body size and Matcaps pick whole parts with a click, which a little sway does not spoil.
     /// </summary>
     internal static bool FreezesCharacter(Tool t)
-        => t is Tool.Inflate or Tool.Deflate or Tool.Relax or Tool.Smooth or Tool.Bridge or Tool.Wind or Tool.Grab
-             or Tool.Move or Tool.Rotate or Tool.Scale;
+        => t is Tool.Inflate or Tool.Deflate or Tool.Relax or Tool.Smooth or Tool.Bridge or Tool.Wind or Tool.Flow
+             or Tool.Grab or Tool.Move or Tool.Rotate or Tool.Scale;
 
     /// <summary>Why a freezing tool's character is not frozen, under the snowflake toggle; null when there is nothing to say.</summary>
     internal static string? FreezeStatusLine(FreezeState s) => s switch
@@ -192,7 +196,7 @@ public sealed partial class PartsPanel
     /// silently starts feeding strokes to the next tool added.
     /// </summary>
     private bool PaintTool => tool is Tool.Inflate or Tool.Deflate or Tool.Relax or Tool.Smooth or Tool.Bridge or Tool.Wind
-                                   or Tool.Grab;
+                                   or Tool.Flow or Tool.Grab;
 
     /// <summary>The handle Scale drags — the part itself — shared by the model view and the character.</summary>
     private readonly PartScaleDrag scaleDrag = new();
@@ -269,6 +273,7 @@ public sealed partial class PartsPanel
         {
             if (tool == Tool.Bridge) return ref bridgeRadiusMm;
             if (tool == Tool.Wind) return ref windRadiusMm;
+            if (tool == Tool.Flow) return ref flowRadiusMm;
             if (tool == Tool.Grab) return ref grabRadiusMm;
             return ref brushRadiusMm;
         }
@@ -312,6 +317,7 @@ public sealed partial class PartsPanel
 
     /// <summary>The open model's wind lookup for the viewer's wash, made once per model rather than per frame.</summary>
     private Func<int, float>? windAt;
+    private Func<int, Vector3>? flowShownFn;
 
     /// <summary>The wind brush's own size — see <see cref="windAmountPercent"/>.</summary>
     private float windRadiusMm = 15f;
@@ -751,13 +757,14 @@ public sealed partial class PartsPanel
                                    polygonClicked: moving && movePolygons ? polyClickedFn : null,
                                    polygonPickable: moving && movePolygons ? polyPickableFn : null,
                                    moveFalloff: MoveFalloffNow(), grabBrush: tool == Tool.Grab,
-                                   skinMoves: SkinMovesNow);
+                                   skinMoves: SkinMovesNow, showFlow: tool == Tool.Flow && flowLines);
                 // Only while the brush is armed on a drawn model. On the first armed frame Problem has not been worked
                 // out yet (the next LiveBrush.Update does that); a single wanted frame is absorbed by the 250 ms lapse.
                 if (FreezesCharacter(tool) && liveBrush.Problem == null) freeze.Want();
             }
         }
 
+        if (tool == Tool.Flow) EnsureFlow();
         frame.Mark("arm live brush");
         PumpMove();
         PumpBrush();
@@ -2842,6 +2849,7 @@ public sealed partial class PartsPanel
         viewport.GizmoCapture = gizmoCaptureFn;
         viewport.BrushRadius = !PaintTool || grabHeld != null ? 0f : ActiveRadiusMm / 1000f;
         viewport.VertexScalar = tool == Tool.Wind ? windAt : null;
+        viewport.VertexDirection = tool == Tool.Flow ? flowShownFn ??= FlowShownAt : null;
         // The falloff is an array already: handed over as it is, not read back through a call per vertex.
         viewport.VertexScalarValues = tool == Tool.Wind ? null : falloff;
         viewport.ScalarRainbow = falloff != null;
@@ -2865,6 +2873,7 @@ public sealed partial class PartsPanel
         }
         ApplyRowHover();
 
+        if (tool == Tool.Flow && flowLines) viewport.DrawDirectionLines();
         if (PartTool && movePolygons) DrawPolygonsOverModel();
 
         // Right after the image, so the gizmo is drawn over it, in the same window's draw list.
@@ -3225,6 +3234,7 @@ public sealed partial class PartsPanel
             (Tool.Grab,     FontAwesomeIcon.HandRock,          ps.ToolGrab,     ps.ToolGrabTip),
             (Tool.Bridge,  FontAwesomeIcon.Archway,           ps.ToolBridge,   ps.ToolBridgeTip),
             (Tool.Wind,     FontAwesomeIcon.Wind,              ps.ToolWind,     ps.ToolWindTip),
+            (Tool.Flow,     FontAwesomeIcon.Stream,            ps.ToolFlow,     ps.ToolFlowTip),
             (Tool.Matcap,   FontAwesomeIcon.Gem,               Strings.Matcap.Tool, Strings.Matcap.ToolTip),
             (Tool.Retarget, FontAwesomeIcon.PeopleArrows,      ps.ToolRetarget, ps.ToolRetargetTip),
             (Tool.Navigate, FontAwesomeIcon.MousePointer,      ps.ToolNavigate, ps.ToolNavigateTip),
@@ -3385,6 +3395,13 @@ public sealed partial class PartsPanel
             // A stroke an earlier brush left open is ended here too, not left without its undo until the next grab.
             if (!surface.Painting && volume.StrokeOpen) EndBrushStroke(volume);
             PumpGrab(volume, surface, pressed);
+            return;
+        }
+        if (tool == Tool.Flow)
+        {
+            // A stroke an earlier brush left open is ended as its own, not combed into.
+            if (pressed && volume.StrokeOpen) EndBrushStroke(volume);
+            PumpFlow(volume, surface);
             return;
         }
 
@@ -3590,6 +3607,7 @@ public sealed partial class PartsPanel
                 ImGui.TextColored(ProteusStyle.Warn, ps.WindFirstColorNotWhite);
             ImGui.PopTextWrapPos();
         }
+        else if (tool == Tool.Flow) DrawFlowSettings();
         else
         {
             // The old 0.01–1 mm a dab, as time: 0.15–15 mm a quarter second. Logarithmic, as the range spans a hundredfold.
@@ -3599,10 +3617,10 @@ public sealed partial class PartsPanel
             if (ImGui.IsItemHovered()) ImGui.SetTooltip(ps.BrushStrengthTip);
         }
 
-        // Every brush the limit holds — all but wind and grab, which goes where it is dragged, as Move does — so it is
+        // Every brush the limit holds — all but wind, hair flow and grab, which goes where it is dragged, as Move does — so it is
         // never in force where it cannot be seen. On the solve, not the panel: each model opens at its own default,
         // hair further than cloth.
-        if (tool is not (Tool.Wind or Tool.Grab) && volume != null)
+        if (tool is not (Tool.Wind or Tool.Flow or Tool.Grab) && volume != null)
         {
             float limitMm = volume.MaxDisplacement * 1000f;
             ImGui.SetNextItemWidth(w);
@@ -3648,6 +3666,7 @@ public sealed partial class PartsPanel
         {
             ImGui.Spacing();
             ImGui.TextDisabled(!vol.Dirty ? ps.BrushUntouched
+                : tool == Tool.Flow ? string.Format(ps.FlowCombedFmt, vol.FlowSetCount)
                 : PartTool || tool == Tool.Grab ? string.Format(ps.MoveMovedFmt, vol.Worst * 1000f)
                 : string.Format(ps.BrushMovedFmt, vol.Worst * 1000f, vol.MaxDisplacement * 1000f));
 
@@ -3778,6 +3797,13 @@ public sealed partial class PartsPanel
             status += "\n" + string.Format(Strings.Parts.WindRefusedFmt, result.WindMeshesRefused);
             log.Warning("[Proteus] brush: wind channel could not be added to {0} mesh(es) of {1}",
                         result.WindMeshesRefused, rel);
+        }
+
+        if (result.FlowMeshesRefused > 0)
+        {
+            status += "\n" + string.Format(Strings.Parts.FlowRefusedFmt, result.FlowMeshesRefused);
+            log.Warning("[Proteus] brush: strand directions could not be added to {0} mesh(es) of {1}",
+                        result.FlowMeshesRefused, rel);
         }
 
         // Counted, not silent: a spare left behind puts the author's slots back when that body slider is enabled.
@@ -3940,6 +3966,7 @@ public sealed partial class PartsPanel
         var source = parts;
         var modRedirects = redirects;
         var bases = sizeBases;
+        var gamePath = models[modelIndex].GamePath;
         var dir = modDir;
         var ps = Strings.Parts;
 
@@ -3967,7 +3994,9 @@ public sealed partial class PartsPanel
                         continue;
                     }
 
-                    var target = BrushTransfer.Transfer(edit, source, targetParts);
+                    (HairFlowData Data, IReadOnlyDictionary<int, HairFlowMeshes.Answer> Answers)? flow = edit.Flow == null ? null
+                        : FlowOf(bytes, targetParts, root, t.Rel, gamePath, path => textureLoader.LoadRawFile(null, path), edit.WindPainted);
+                    var target = BrushTransfer.Transfer(edit, source, targetParts, flow);
                     if (target.SkinStillOutside > 0)
                         log.Information("[Proteus] brush: skin follow: {0} skin points still outside the cloth on {1}", target.SkinStillOutside, t.Rel);
                     var result = MeshVolumeService.Apply(root, t.Rel, bytes, target, writeUntouched: true);
@@ -3982,6 +4011,8 @@ public sealed partial class PartsPanel
                             root, targetParts.Parts.Where(p => !IsSkin(p)).Select(p => p.Material), modRedirects);
                     applied++;
                     wornChanged |= t.Worn;
+                    if (flow is { } f && FlowLeftOut(targetParts, f.Answers) is { } leftOut)
+                        problems.Add(string.Format(ps.BrushApplySizesProblemFmt, t.Label, leftOut));
                 }
                 catch (Exception ex)
                 {

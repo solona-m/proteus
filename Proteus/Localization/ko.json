@@ -2967,6 +2967,74 @@
     "message": "바람이 이 장비를 흔드는 곳을 칠합니다. 빨간색이 흔들림의 정도입니다.\n모델의 두 번째 버텍스 컬러에 기록됩니다.",
     "description": ""
   },
+  "Parts.Tool.Flow": {
+    "message": "머릿결 방향",
+    "description": ""
+  },
+  "Parts.Tool.Flow.Tip": {
+    "message": "머리카락 가닥을 따라 뿌리에서 끝으로 드래그하면 하이라이트가 머릿결을 따라갑니다.\n헤어 모델 자체에 저장되며, 윤기 있는 머리일수록 잘 보입니다.",
+    "description": ""
+  },
+  "Parts.Flow.Help": {
+    "message": "뿌리에서 끝으로 빗습니다. Ctrl을 누르고 칠하면 이웃한 가닥과 부드럽게 이어집니다. 서로 반대를 향한 가닥은 먼저 빗어 주세요.",
+    "description": ""
+  },
+  "Parts.Flow.Strength.Tip": {
+    "message": "한 번 지나갈 때마다 머릿결이 얼마나 돌아가는지입니다.",
+    "description": ""
+  },
+  "Parts.Flow.Lines": {
+    "message": "방향 표시",
+    "description": ""
+  },
+  "Parts.Flow.Lines.Tip": {
+    "message": "선은 뿌리에서 끝으로 이어지고, 뿌리 쪽에 점이 있습니다.",
+    "description": ""
+  },
+  "Parts.Flow.FromUv": {
+    "message": "UV로 설정",
+    "description": ""
+  },
+  "Parts.Flow.FromUv.Tip": {
+    "message": "잠그지 않은 머리 부위마다 텍스처 띠를 따라 방향을 줍니다.\n그곳에 빗은 내용을 대체하지만, 되돌리기로 복구됩니다.\n거꾸로 된 가닥은 빗어서 고치세요.",
+    "description": ""
+  },
+  "Parts.Flow.NoHair": {
+    "message": "이 모델에는 헤어 셰이더를 쓰는 부분이 없어, 머릿결 방향을 바꿔도 달라지지 않습니다.",
+    "description": ""
+  },
+  "Parts.Flow.NoRoom": {
+    "message": "이 머리의 모델 파일에는 머릿결 방향을 저장할 공간이 없습니다.",
+    "description": ""
+  },
+  "Parts.Flow.SomeNotHair": {
+    "message": "헤어 셰이더를 쓰지 않는 부위는 그대로 둡니다.",
+    "description": ""
+  },
+  "Parts.Flow.SomeNoRoom": {
+    "message": "일부 부위는 모델 파일에 머릿결 방향을 저장할 공간이 없어 빗을 수 없습니다.",
+    "description": ""
+  },
+  "Parts.Flow.AddsDirections": {
+    "message": "이 머리의 일부에는 아직 방향이 저장되어 있지 않습니다. 빗으면 추가되고, 그 부위의 나머지는 UV를 따릅니다.",
+    "description": ""
+  },
+  "Parts.Flow.Unreadable.Fmt": {
+    "message": "이 모델의 머릿결 방향을 읽지 못했습니다: {0}",
+    "description": ""
+  },
+  "Parts.Flow.Combed.Fmt": {
+    "message": "{0}개 점을 빗음",
+    "description": ""
+  },
+  "Parts.Flow.Refused.Fmt": {
+    "message": "{0}개 메시에 머릿결 방향을 추가하지 못했습니다: 공간이 없습니다.",
+    "description": ""
+  },
+  "Parts.Flow.SizeLeftOut.Fmt": {
+    "message": "{0}에는 머릿결 방향을 저장할 공간이 없습니다",
+    "description": ""
+  },
   "Parts.Tool.Move": {
     "message": "이동",
     "description": ""

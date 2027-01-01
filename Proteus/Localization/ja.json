@@ -2967,6 +2967,74 @@
     "message": "この装備を風が揺らす場所を塗ります。赤の濃さが揺れの強さです。\nモデルの2番目の頂点カラーに書き込まれます。",
     "description": ""
   },
+  "Parts.Tool.Flow": {
+    "message": "髪の流れ",
+    "description": ""
+  },
+  "Parts.Tool.Flow.Tip": {
+    "message": "髪の束に沿って根元から毛先へドラッグすると、ハイライトが毛の流れに沿います。\n髪型のモデル自体に保存され、ツヤのある髪ほどよく分かります。",
+    "description": ""
+  },
+  "Parts.Flow.Help": {
+    "message": "根元から毛先へとかします。Ctrl を押しながら塗ると隣の毛となじみます。向きが正反対の毛は、先にとかしてください。",
+    "description": ""
+  },
+  "Parts.Flow.Strength.Tip": {
+    "message": "一度なでるごとに毛の向きがどれだけ変わるかです。",
+    "description": ""
+  },
+  "Parts.Flow.Lines": {
+    "message": "向きを表示",
+    "description": ""
+  },
+  "Parts.Flow.Lines.Tip": {
+    "message": "線は根元から毛先へ伸び、根元側に点が付きます。",
+    "description": ""
+  },
+  "Parts.Flow.FromUv": {
+    "message": "UV から設定",
+    "description": ""
+  },
+  "Parts.Flow.FromUv.Tip": {
+    "message": "ロックしていない髪の各パーツに、テクスチャの帯に沿った向きを付けます。\nそこでとかした内容は置き換わりますが、「戻す」で元に戻ります。\n上下逆になった束は、とかして直してください。",
+    "description": ""
+  },
+  "Parts.Flow.NoHair": {
+    "message": "このモデルには髪用シェーダーを使う部分がないため、毛の向きを変えても見た目は変わりません。",
+    "description": ""
+  },
+  "Parts.Flow.NoRoom": {
+    "message": "この髪のモデルファイルには、毛の向きを保存する余地がありません。",
+    "description": ""
+  },
+  "Parts.Flow.SomeNotHair": {
+    "message": "髪用シェーダーを使わないパーツはそのまま残ります。",
+    "description": ""
+  },
+  "Parts.Flow.SomeNoRoom": {
+    "message": "一部のパーツはモデルファイルに毛の向きを保存する余地がなく、とかせません。",
+    "description": ""
+  },
+  "Parts.Flow.AddsDirections": {
+    "message": "この髪の一部には、まだ向きが保存されていません。とかすと追加され、そのパーツの残りは UV に沿った向きになります。",
+    "description": ""
+  },
+  "Parts.Flow.Unreadable.Fmt": {
+    "message": "このモデルの毛の向きを読み取れませんでした：{0}",
+    "description": ""
+  },
+  "Parts.Flow.Combed.Fmt": {
+    "message": "{0} 点をとかしました",
+    "description": ""
+  },
+  "Parts.Flow.Refused.Fmt": {
+    "message": "{0} 個のメッシュに毛の向きを追加できませんでした：余地がありません。",
+    "description": ""
+  },
+  "Parts.Flow.SizeLeftOut.Fmt": {
+    "message": "{0} には毛の向きを保存する余地がありません",
+    "description": ""
+  },
   "Parts.Tool.Move": {
     "message": "移動",
     "description": ""

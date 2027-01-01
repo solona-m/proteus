@@ -2967,6 +2967,74 @@
     "message": "Pinta dónde el viento mueve esta prenda; el rojo indica cuánto.\nSe escribe en el segundo color de vértice del modelo.",
     "description": ""
   },
+  "Parts.Tool.Flow": {
+    "message": "Dirección del pelo",
+    "description": ""
+  },
+  "Parts.Tool.Flow.Tip": {
+    "message": "Arrastra a lo largo de un mechón, de la raíz a la punta, y su brillo sigue el pelo.\nSe guarda en el propio modelo del peinado y se nota más en pelo brillante.",
+    "description": ""
+  },
+  "Parts.Flow.Help": {
+    "message": "Peina de la raíz a la punta. Mantén Ctrl para fundir unos mechones con otros; peina antes los que apunten en sentidos opuestos.",
+    "description": ""
+  },
+  "Parts.Flow.Strength.Tip": {
+    "message": "Cuánto gira el pelo con cada pasada.",
+    "description": ""
+  },
+  "Parts.Flow.Lines": {
+    "message": "Mostrar direcciones",
+    "description": ""
+  },
+  "Parts.Flow.Lines.Tip": {
+    "message": "Cada línea va de la raíz a la punta, con un punto en la raíz.",
+    "description": ""
+  },
+  "Parts.Flow.FromUv": {
+    "message": "Tomar de las UV",
+    "description": ""
+  },
+  "Parts.Flow.FromUv.Tip": {
+    "message": "Da a cada pieza del pelo sin bloquear una dirección a lo largo de sus tiras de textura.\nSustituye lo que hayas peinado ahí; Deshacer lo recupera.\nSi un mechón sale al revés, péinalo.",
+    "description": ""
+  },
+  "Parts.Flow.NoHair": {
+    "message": "Nada en este modelo usa el shader de pelo, así que las direcciones no cambiarían nada aquí.",
+    "description": ""
+  },
+  "Parts.Flow.NoRoom": {
+    "message": "El archivo de modelo de este pelo no tiene espacio para las direcciones.",
+    "description": ""
+  },
+  "Parts.Flow.SomeNotHair": {
+    "message": "Las piezas que no usan el shader de pelo no se tocan.",
+    "description": ""
+  },
+  "Parts.Flow.SomeNoRoom": {
+    "message": "Algunas piezas no tienen espacio en el archivo de modelo para las direcciones y no se pueden peinar.",
+    "description": ""
+  },
+  "Parts.Flow.AddsDirections": {
+    "message": "Parte de este pelo aún no guarda direcciones. Se añaden al peinarlo, y el resto de esa pieza sigue sus UV.",
+    "description": ""
+  },
+  "Parts.Flow.Unreadable.Fmt": {
+    "message": "No se pudieron leer las direcciones del pelo de este modelo: {0}",
+    "description": ""
+  },
+  "Parts.Flow.Combed.Fmt": {
+    "message": "{0} puntos peinados",
+    "description": ""
+  },
+  "Parts.Flow.Refused.Fmt": {
+    "message": "No se pudieron añadir direcciones a {0} malla(s): no hay espacio.",
+    "description": ""
+  },
+  "Parts.Flow.SizeLeftOut.Fmt": {
+    "message": "sin espacio para direcciones en {0}",
+    "description": ""
+  },
   "Parts.Tool.Move": {
     "message": "Mover",
     "description": ""

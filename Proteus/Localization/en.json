@@ -2967,6 +2967,74 @@
     "message": "Paint where the wind moves this garment; red shows how much.\nIt is written into the model's second vertex colour.",
     "description": "Tooltip for the button. Keep the line breaks; the tooltip is not wrapped."
   },
+  "Parts.Tool.Flow": {
+    "message": "Hair flow",
+    "description": ""
+  },
+  "Parts.Tool.Flow.Tip": {
+    "message": "Drag along a lock of hair, root to tip, and its highlight follows the strands.\nIt is saved in the hair's own model, and shows most on glossy hair.",
+    "description": ""
+  },
+  "Parts.Flow.Help": {
+    "message": "Comb from root to tip. Hold Ctrl to blend strands into each other; comb strands that point opposite ways first.",
+    "description": ""
+  },
+  "Parts.Flow.Strength.Tip": {
+    "message": "How far the strands turn with each pass.",
+    "description": ""
+  },
+  "Parts.Flow.Lines": {
+    "message": "Show directions",
+    "description": ""
+  },
+  "Parts.Flow.Lines.Tip": {
+    "message": "Each line runs from root to tip, with a dot at the root.",
+    "description": ""
+  },
+  "Parts.Flow.FromUv": {
+    "message": "Set from UVs",
+    "description": ""
+  },
+  "Parts.Flow.FromUv.Tip": {
+    "message": "Gives every unlocked part of the hair a direction along its texture strips.\nIt replaces what you combed there; Undo brings that back.\nWhere a lock comes out upside down, comb it.",
+    "description": ""
+  },
+  "Parts.Flow.NoHair": {
+    "message": "Nothing in this model uses the hair shader, so strand directions would change nothing here.",
+    "description": ""
+  },
+  "Parts.Flow.NoRoom": {
+    "message": "This hair has no room left in its model file for strand directions.",
+    "description": ""
+  },
+  "Parts.Flow.SomeNotHair": {
+    "message": "Parts that don't use the hair shader are left alone.",
+    "description": ""
+  },
+  "Parts.Flow.SomeNoRoom": {
+    "message": "Some parts have no room in the model file for strand directions and can't be combed.",
+    "description": ""
+  },
+  "Parts.Flow.AddsDirections": {
+    "message": "Some of this hair stores no directions yet. They are added when you comb it, and the rest of that part follows its UVs.",
+    "description": ""
+  },
+  "Parts.Flow.Unreadable.Fmt": {
+    "message": "This model's strand directions couldn't be read: {0}",
+    "description": ""
+  },
+  "Parts.Flow.Combed.Fmt": {
+    "message": "{0} points combed",
+    "description": ""
+  },
+  "Parts.Flow.Refused.Fmt": {
+    "message": "Strand directions couldn't be added to {0} mesh(es): there's no room there.",
+    "description": ""
+  },
+  "Parts.Flow.SizeLeftOut.Fmt": {
+    "message": "no room for strand directions on {0}",
+    "description": ""
+  },
   "Parts.Tool.Move": {
     "message": "Move",
     "description": "Tool button in the Studio side panel."

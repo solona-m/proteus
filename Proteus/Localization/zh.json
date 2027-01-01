@@ -2967,6 +2967,74 @@
     "message": "绘制风吹动这件服装的位置；红色越深摆动越强。\n写入模型的第二个顶点颜色。",
     "description": ""
   },
+  "Parts.Tool.Flow": {
+    "message": "头发走向",
+    "description": ""
+  },
+  "Parts.Tool.Flow.Tip": {
+    "message": "沿着一缕头发从发根拖到发梢，高光就会顺着发丝走。\n保存在发型自己的模型里，头发越有光泽越明显。",
+    "description": ""
+  },
+  "Parts.Flow.Help": {
+    "message": "从发根梳到发梢。按住 Ctrl 可让相邻发丝平滑过渡；方向正好相反的发丝请先梳顺。",
+    "description": ""
+  },
+  "Parts.Flow.Strength.Tip": {
+    "message": "每梳一遍，发丝转动多少。",
+    "description": ""
+  },
+  "Parts.Flow.Lines": {
+    "message": "显示走向",
+    "description": ""
+  },
+  "Parts.Flow.Lines.Tip": {
+    "message": "每条线从发根指向发梢，圆点在发根一端。",
+    "description": ""
+  },
+  "Parts.Flow.FromUv": {
+    "message": "按 UV 设置",
+    "description": ""
+  },
+  "Parts.Flow.FromUv.Tip": {
+    "message": "让每个未锁定的头发部件沿其贴图条带获得走向。\n会替换你在那里梳过的内容，撤销可恢复。\n如果某缕方向反了，梳一下即可。",
+    "description": ""
+  },
+  "Parts.Flow.NoHair": {
+    "message": "这个模型没有任何部分使用头发着色器，设置发丝走向不会有变化。",
+    "description": ""
+  },
+  "Parts.Flow.NoRoom": {
+    "message": "这个发型的模型文件没有空间存放发丝走向。",
+    "description": ""
+  },
+  "Parts.Flow.SomeNotHair": {
+    "message": "不使用头发着色器的部件保持不变。",
+    "description": ""
+  },
+  "Parts.Flow.SomeNoRoom": {
+    "message": "部分部件在模型文件中没有空间存放走向，无法梳理。",
+    "description": ""
+  },
+  "Parts.Flow.AddsDirections": {
+    "message": "这头发有一部分还没有存储走向。梳理时会自动添加，该部件其余部分沿 UV 走向。",
+    "description": ""
+  },
+  "Parts.Flow.Unreadable.Fmt": {
+    "message": "无法读取此模型的发丝走向：{0}",
+    "description": ""
+  },
+  "Parts.Flow.Combed.Fmt": {
+    "message": "已梳理 {0} 个点",
+    "description": ""
+  },
+  "Parts.Flow.Refused.Fmt": {
+    "message": "无法为 {0} 个网格添加发丝走向：没有空间。",
+    "description": ""
+  },
+  "Parts.Flow.SizeLeftOut.Fmt": {
+    "message": "{0} 没有空间存放发丝走向",
+    "description": ""
+  },
   "Parts.Tool.Move": {
     "message": "移动",
     "description": ""

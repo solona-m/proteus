@@ -2967,6 +2967,74 @@
     "message": "Peignez là où le vent fait bouger ce vêtement ; le rouge indique l'intensité.\nC'est écrit dans la deuxième couleur de sommet du modèle.",
     "description": ""
   },
+  "Parts.Tool.Flow": {
+    "message": "Sens des cheveux",
+    "description": ""
+  },
+  "Parts.Tool.Flow.Tip": {
+    "message": "Glissez le long d'une mèche, de la racine à la pointe, et son reflet suit les cheveux.\nC'est enregistré dans le modèle de la coiffure, et se voit surtout sur des cheveux brillants.",
+    "description": ""
+  },
+  "Parts.Flow.Help": {
+    "message": "Peignez de la racine à la pointe. Maintenez Ctrl pour fondre les mèches entre elles ; peignez d'abord celles qui pointent en sens opposé.",
+    "description": ""
+  },
+  "Parts.Flow.Strength.Tip": {
+    "message": "À quel point les cheveux tournent à chaque passage.",
+    "description": ""
+  },
+  "Parts.Flow.Lines": {
+    "message": "Afficher les directions",
+    "description": ""
+  },
+  "Parts.Flow.Lines.Tip": {
+    "message": "Chaque trait va de la racine à la pointe, avec un point à la racine.",
+    "description": ""
+  },
+  "Parts.Flow.FromUv": {
+    "message": "Définir depuis les UV",
+    "description": ""
+  },
+  "Parts.Flow.FromUv.Tip": {
+    "message": "Donne à chaque pièce de cheveux non verrouillée une direction le long de ses bandes de texture.\nCela remplace ce que vous y avez peigné ; Annuler le rétablit.\nSi une mèche est à l'envers, peignez-la.",
+    "description": ""
+  },
+  "Parts.Flow.NoHair": {
+    "message": "Rien dans ce modèle n'utilise le shader des cheveux : les directions n'y changeraient rien.",
+    "description": ""
+  },
+  "Parts.Flow.NoRoom": {
+    "message": "Le fichier de modèle de cette coiffure n'a plus de place pour les directions.",
+    "description": ""
+  },
+  "Parts.Flow.SomeNotHair": {
+    "message": "Les pièces qui n'utilisent pas le shader des cheveux ne sont pas touchées.",
+    "description": ""
+  },
+  "Parts.Flow.SomeNoRoom": {
+    "message": "Certaines pièces n'ont pas de place dans le fichier de modèle pour les directions et ne peuvent pas être peignées.",
+    "description": ""
+  },
+  "Parts.Flow.AddsDirections": {
+    "message": "Une partie de ces cheveux n'enregistre pas encore de directions. Elles sont ajoutées quand vous peignez, et le reste de la pièce suit ses UV.",
+    "description": ""
+  },
+  "Parts.Flow.Unreadable.Fmt": {
+    "message": "Les directions des cheveux de ce modèle n'ont pas pu être lues : {0}",
+    "description": ""
+  },
+  "Parts.Flow.Combed.Fmt": {
+    "message": "{0} points peignés",
+    "description": ""
+  },
+  "Parts.Flow.Refused.Fmt": {
+    "message": "Les directions n'ont pas pu être ajoutées à {0} maillage(s) : il n'y a pas de place.",
+    "description": ""
+  },
+  "Parts.Flow.SizeLeftOut.Fmt": {
+    "message": "pas de place pour les directions sur {0}",
+    "description": ""
+  },
   "Parts.Tool.Move": {
     "message": "Déplacer",
     "description": ""

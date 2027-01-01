@@ -145,7 +145,8 @@ internal static class HairFlowWriter
         return o;
     }
 
-    private static byte[] Encode(Vector3 v)
+    /// <summary>A direction as the four bytes the file holds.</summary>
+    internal static byte[] Encode(Vector3 v)
     {
         var b = new byte[] { 0, 0, 0, 255 };
         SecondSkinWriter.WriteNormal(b, 0, NByte4, v.X, v.Y, v.Z);

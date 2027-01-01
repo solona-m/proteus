@@ -243,6 +243,9 @@ public sealed class PartViewport : IDisposable, IBrushSurface
     /// <remarks>Also on the frame the stroke ends, so the mouse's last movement before the release still counts.</remarks>
     public (Vector3 Origin, Vector3 Dir)? MouseRay => Painting || StrokeEnded ? ScreenRay(ImGui.GetMousePos()) : null;
 
+    /// <remarks>The view is the model's own pose, so every point of it is seen through the same ray.</remarks>
+    public (Vector3 Origin, Vector3 Dir)? RayAtHit(Vector2 pixel) => Cursor != null ? ScreenRay(pixel) : null;
+
     /// <summary>True for the single frame a stroke is released; the panel runs its expensive passes off this edge.</summary>
     public bool StrokeEnded { get; private set; }
 
@@ -288,6 +291,19 @@ public sealed class PartViewport : IDisposable, IBrushSurface
     /// a call per vertex. Takes precedence when set.
     /// </summary>
     public float[]? VertexScalarValues { get; set; }
+
+    /// <summary>
+    /// A direction per vertex, drawn as a colour wash (<see cref="HairFlowOverlay.Colour"/>); zero draws none. Null for no wash.
+    /// Read when the geometry is projected, as <see cref="VertexScalar"/> is.
+    /// </summary>
+    public Func<int, Vector3>? VertexDirection { get; set; }
+
+    /// <summary>How far toward a direction's colour the surface is blended.</summary>
+    private const float DirectionOpacity = 0.7f;
+
+    /// <summary>Per pixel: <see cref="VertexDirection"/> across the surface the pixel shows. Empty while there is none.</summary>
+    private Vector3[] direction = [];
+    private Vector3[] rasterDirection = [];
 
     /// <summary>Per pixel: <see cref="VertexScalar"/> interpolated across the surface the pixel shows.</summary>
     private float[] scalar = [];
@@ -501,6 +517,27 @@ public sealed class PartViewport : IDisposable, IBrushSurface
         return clicked;
     }
 
+    /// <summary>
+    /// The directions of <see cref="VertexDirection"/> as lines over the image just drawn, sampled from its own pixels so hair
+    /// behind other hair shows none. Call after <see cref="Draw"/>, in the same window.
+    /// </summary>
+    public void DrawDirectionLines()
+    {
+        if (wrap == null || direction.Length != id.Length || imageSize.X <= 0f || imageSize.Y <= 0f) return;
+        var dl = ImGui.GetWindowDrawList();
+        for (float y = HairFlowOverlay.Cell * 0.5f; y < imageSize.Y; y += HairFlowOverlay.Cell)
+        for (float x = HairFlowOverlay.Cell * 0.5f; x < imageSize.X; x += HairFlowOverlay.Cell)
+        {
+            int at = (int)(y / imageSize.Y * bufH) * bufW + (int)(x / imageSize.X * bufW);
+            if (at >= id.Length || id[at] < 0 || id[at] >= pickable.Count || IsLocked(id[at])) continue;
+            var d = direction[at];
+            if (!(d.LengthSquared() > 1e-8f)) continue;
+            var (root, tip) = HairFlowOverlay.Ends(hit[at], Vector3.Normalize(d), 0.002f);
+            if (ModelToScreen(hit[at]) is { } sc && ModelToScreen(root) is { } sr && ModelToScreen(tip) is { } st)
+                HairFlowOverlay.Draw(dl, sc, sr, st, Vector3.Normalize(d));
+        }
+    }
+
     // ── rendering ───────────────────────────────────────────────────────────
 
     /// <summary>
@@ -565,6 +602,14 @@ public sealed class PartViewport : IDisposable, IBrushSurface
             for (int i = 0; i < vertices; i++) perVertex[i] = scalarOf(i);
         }
         Array.Clear(scalar);
+        if (VertexDirection is { } directionOf)
+        {
+            if (rasterDirection.Length != vertices) rasterDirection = new Vector3[vertices];
+            for (int i = 0; i < vertices; i++) rasterDirection[i] = directionOf(i);
+            if (direction.Length != id.Length) direction = new Vector3[id.Length];
+            else Array.Clear(direction);
+        }
+        else direction = [];
         for (int i = 0; i < vertices; i++)
         {
             var p = new Vector3(source[i * 3], source[i * 3 + 1], source[i * 3 + 2]);
@@ -616,7 +661,7 @@ public sealed class PartViewport : IDisposable, IBrushSurface
 
                     FillTriangle(screen[ia], screen[ib], screen[ic],
                                  world[ia], world[ib], world[ic], part, lit, yLo, yHi,
-                                 perVertex?[ia] ?? 0f, perVertex?[ib] ?? 0f, perVertex?[ic] ?? 0f);
+                                 perVertex?[ia] ?? 0f, perVertex?[ib] ?? 0f, perVertex?[ic] ?? 0f, ia, ib, ic);
                 }
             }
         });
@@ -624,7 +669,7 @@ public sealed class PartViewport : IDisposable, IBrushSurface
 
     private void FillTriangle(Vector3 a, Vector3 b, Vector3 c,
                               Vector3 wa, Vector3 wb, Vector3 wc, int part, byte lit, int yLo, int yHi,
-                              float sa, float sb, float sc)
+                              float sa, float sb, float sc, int ia, int ib, int ic)
     {
         float area = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
         if (MathF.Abs(area) < 1e-6f) return;
@@ -657,6 +702,7 @@ public sealed class PartViewport : IDisposable, IBrushSurface
             // The same barycentrics against the object-space corners; not perspective-correct, but well under a pixel off.
             hit[at] = wa * w1 + wb * w2 + wc * w0;
             scalar[at] = sa * w1 + sb * w2 + sc * w0;
+            if (direction.Length > 0) direction[at] = rasterDirection[ia] * w1 + rasterDirection[ib] * w2 + rasterDirection[ic] * w0;
         }
     }
 
@@ -723,6 +769,14 @@ public sealed class PartViewport : IDisposable, IBrushSurface
                 r = (int)(r + (hr - r) * k);
                 g = (int)(g + (hg - g) * k);
                 b = (int)(b + (hb - b) * k);
+            }
+
+            if (direction.Length > 0 && canBrush[part] && direction[i].LengthSquared() is var long2 and > 1e-8f)
+            {
+                var (hr, hg, hb) = HairFlowOverlay.Colour(direction[i] / MathF.Sqrt(long2));
+                r = (int)(r + (hr - r) * DirectionOpacity);
+                g = (int)(g + (hg - g) * DirectionOpacity);
+                b = (int)(b + (hb - b) * DirectionOpacity);
             }
 
             if (brushing && canBrush[part])
