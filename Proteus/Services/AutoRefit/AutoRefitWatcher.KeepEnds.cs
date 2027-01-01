@@ -157,7 +157,7 @@ public sealed partial class AutoRefitWatcher
 
         // A skin-only redraw is drawn like the hands' or feet's own body, and saved under it.
         var savedFor = decision is KeepEnds.SkinOnly ? j.Targets.Body(reading.Slot) ?? lead : lead;
-        if (WhereItGoes(r, g, savedFor, j.Redirects, item, j.SavePath) is not { } where) return;
+        if (WhereItGoes(r, g, savedFor, j.Redirects, item, j.Route) is not { } where) return;
         var (root, group, cutFrom) = where;
         if (j.Pair != null) cutFrom = j.Pair.Plan.CutFrom;
         // The hands or feet it rides on, recorded when they are not plainly matched on the arms' or legs' body — so a

@@ -68,7 +68,7 @@ internal static partial class SizeSetRefit
         bool across = AcrossPieces(pieces).Count > 0 || modRoot != null && UnparsableMensPaths(pieces, modRoot).Count > 0;
         var shared = modRoot != null && readGameFile != null ? SharedEndsOf(pieces, modRoot, readGameFile) : null;
         return new OfferBasis(races, needs, across,
-                              shared is { Pieces.Count: > 0 } ? shared.Pieces.Select(p => (p.Label, SizeSlotOf(p))).ToList() : null,
+                              shared is { Pieces.Count: > 0 } ? shared.Pieces.Select(p => (p.Label, SizeSlotOf(OnItsOwn(p)))).ToList() : null,
                               shared?.GameUnreadable == true);
     }
 

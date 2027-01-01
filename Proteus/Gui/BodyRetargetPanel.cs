@@ -2017,7 +2017,7 @@ internal sealed partial class BodyRetargetPanel(PenumbraBridge penumbra, UVRemap
     /// <summary>The group a save into the garment's own mod starts on: the author's that switches it, else, for a baked
     /// model, the group of ours already holding its path (<see cref="RefitCore.OwnGroupAt"/>); null for a new one.</summary>
     private string? Preselected(in RetargetContext ctx)
-        => SwitchingGroup(ctx) ?? RefitCore.OwnGroupAt(record, ctx.GamePath, SavePath(ctx), singleGroups);
+        => SwitchingGroup(ctx) ?? RefitCore.OwnGroupAt(record, active?.Route ?? RacialModelBake.Route.None, ctx.GamePath, singleGroups);
 
     /// <summary>What this mod already has saved, and the ways to see it in Penumbra or take the last one back.</summary>
     private void DrawSaved(in RetargetContext ctx)

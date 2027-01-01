@@ -85,6 +85,8 @@ public class SizeSetSharedEndsLocalTests(ITestOutputHelper output)
                                                     $"{s.Body} {s.Option}: {s.ReasonCode} {s.Reason}"));
             }
             Assert.Equal(before, Defaults(copy));
+            Assert.All(log.Sizes.Where(s => s.Status == SizeStatus.Made),
+                       s => Assert.True(s.Measures?.Folded <= 20, $"{s.Option}: {s.Measures?.Folded} folded"));
 
             string group = Assert.Single(log.Sizes.Where(s => s.Status == SizeStatus.Made).Select(s => s.Group!).Distinct());
             var options = PenumbraModMeta.TryReadFileOptions(copy, group)!;

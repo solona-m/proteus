@@ -22,15 +22,10 @@ internal static partial class SizeSetRefit
 {
     /// <summary>What a shared piece is sized from: see <see cref="Piece.Shared"/>.</summary>
     /// <param name="DrawnPath">The c0101 path the author gives it at.</param>
-    /// <param name="AuthorGroup">The author's group its options are of, whether or not its sizes go there; null for none.</param>
     /// <param name="Models">Each of the author's files (<see cref="RefitCore.Normal"/>) as a women's model, with the
     /// metadata a size cut from it is saved with.</param>
-    internal sealed record SharedBake(string DrawnPath, string? AuthorGroup,
-                                      IReadOnlyDictionary<string, (byte[] Model, IReadOnlyList<object> Manipulations)> Models)
-    {
-        internal IReadOnlyList<object>? ManipulationsOf(string? file)
-            => file != null && Models.TryGetValue(RefitCore.Normal(file), out var m) ? m.Manipulations : null;
-    }
+    internal sealed record SharedBake(string DrawnPath,
+                                      IReadOnlyDictionary<string, (byte[] Model, IReadOnlyList<object> Manipulations)> Models);
 
     /// <param name="Pieces">The shoes and gloves women borrow, as the author gives them.</param>
     /// <param name="GameUnreadable">There were shoes or gloves to ask about, and the game's data could not be read.</param>
@@ -64,7 +59,8 @@ internal static partial class SizeSetRefit
     /// <summary>Where a shared piece's women's sizes are saved: its c0201 path.</summary>
     internal static string WomensPathOf(Piece p) => RacialModelBake.WithRace(p.GamePath, CrossSexRefit.Women);
 
-    /// <summary>Every metadata entry of the author's: the default data's and each option's, but none of ours.</summary>
+    /// <summary>Every metadata entry of the author's: the default data's, each option's and each combining group's
+    /// containers', but none of ours.</summary>
     private static List<object> AuthorsManipulations(string modRoot, BodyRetargetWriter.Record? record)
     {
         var all = new List<object>(PenumbraModMeta.TryReadDefaultData(modRoot)?.Manipulations ?? []);
@@ -73,6 +69,13 @@ internal static partial class SizeSetRefit
                 if (record?.Options.Any(e => string.Equals(record.GroupOf(e), name, StringComparison.OrdinalIgnoreCase)
                                              && string.Equals(e.Name, option.Name, StringComparison.OrdinalIgnoreCase)) != true)
                     all.AddRange(option.Manipulations ?? []);
+        foreach (var group in PenumbraModMeta.TryReadRawGroups(modRoot) ?? [])
+            if (group.ValueKind == JsonValueKind.Object && group.TryGetProperty("Containers", out var containers)
+                && containers.ValueKind == JsonValueKind.Array)
+                foreach (var c in containers.EnumerateArray())
+                    if (c.ValueKind == JsonValueKind.Object && c.TryGetProperty("Manipulations", out var m)
+                        && m.ValueKind == JsonValueKind.Array)
+                        all.AddRange(m.EnumerateArray().Select(e => (object)e));
         return all;
     }
 
@@ -123,17 +126,19 @@ internal static partial class SizeSetRefit
         string path = WomensPathOf(p);
         bool alone = p.Group != null && !all.Any(o => !string.Equals(o.GamePath, p.GamePath, StringComparison.OrdinalIgnoreCase)
                                                       && string.Equals(o.Group, p.Group, StringComparison.OrdinalIgnoreCase));
-        string? recorded = alone ? null : RefitCore.OwnGroupAt(BodyRetargetWriter.ReadRecord(modRoot), p.GamePath, path,
+        string? recorded = alone ? null : RefitCore.OwnGroupAt(BodyRetargetWriter.ReadRecord(modRoot), SharedRoute, p.GamePath,
                                                                RefitCore.SingleGroups(modRoot));
         bool sameName = all.Any(o => !string.Equals(o.GamePath, p.GamePath, StringComparison.OrdinalIgnoreCase)
                                      && string.Equals(o.GroupName, p.GroupName, StringComparison.OrdinalIgnoreCase));
-        return p with
+        return OnItsOwn(p) with
         {
             GamePath = path, Race = "0201", Group = alone ? p.Group : null,
             GroupName = recorded ?? (sameName ? string.Format(Strings.Parts.RetargetGroupFmt, p.Label) : p.GroupName),
-            FollowsChest = false, FollowsLegs = false, Unpaired = false,
         };
     }
+
+    /// <summary>A shared piece as it is sized for women, following none of the outfit: what it is offered by too.</summary>
+    private static Piece OnItsOwn(Piece p) => p with { FollowsChest = false, FollowsLegs = false, Unpaired = false };
 
     /// <summary>The bytes of one of a piece's files: the women's model made of it for a shared piece, else the file as it
     /// is. Null when it is missing, or could not be made.</summary>
@@ -263,7 +268,7 @@ internal static partial class SizeSetRefit
                 Warn(string.Format(Strings.Parts.RetargetRaceNeedsSkeletonFmt, women,
                                    Gui.BodyRetargetPanel.SkeletonMod(wearer?.ModdedFrom), needs.Count, string.Join(", ", needs.Take(12))));
         }
-        return (models.Count == 0 ? null : new SharedBake(drawn.GamePath, drawn.Group, models), warnings);
+        return (models.Count == 0 ? null : new SharedBake(drawn.GamePath, models), warnings);
     }
 
     /// <summary>One men's model as the game draws it on a Midlander woman, or null and why.</summary>

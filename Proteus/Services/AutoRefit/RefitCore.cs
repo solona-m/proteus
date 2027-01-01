@@ -281,15 +281,15 @@ internal static partial class RefitCore
     /// <summary>
     /// The group of ours already holding a model at the path an up bake is saved to, where a new group's name would
     /// otherwise be made up: the name hangs on the language and on the option worn, so one piece would end up in two of
-    /// our groups. The latest recorded one still in the mod, never an author's. Null for a refit saved where it is drawn.
+    /// our groups. The latest recorded one still in the mod, never an author's. Null for any other route.
     /// </summary>
     /// <param name="wornPath">Where the garment is drawn.</param>
-    /// <param name="savePath">Where the refit is saved (<see cref="RacialModelBake.Route.SavePath"/>).</param>
     /// <param name="singleGroups">The mod's single-choice groups now: what ours are.</param>
-    internal static string? OwnGroupAt(BodyRetargetWriter.Record? record, string wornPath, string savePath,
+    internal static string? OwnGroupAt(BodyRetargetWriter.Record? record, RacialModelBake.Route route, string wornPath,
                                        IReadOnlyCollection<string> singleGroups)
     {
-        if (record == null || string.Equals(Normal(wornPath), Normal(savePath), StringComparison.Ordinal)) return null;
+        if (record == null || !route.BakesUp) return null;
+        string savePath = route.SavePath(wornPath);
         for (int i = record.Options.Count - 1; i >= 0; i--)
             if (record.Options[i] is { InAuthorGroup: false } e
                 && string.Equals(Normal(e.GamePath), Normal(savePath), StringComparison.Ordinal)

@@ -1594,7 +1594,7 @@ public sealed partial class AutoRefitWatcher : IDisposable
         BodyOption? TargetFor(string slot) => targets.TargetFor(slot, primary);
 
         // ── an author's option sizing the chest and the legs together: one option for both refits ──
-        var together = PlanPair(r, g, lead, targets, redirects, ownRecord, item, savePath, TargetFor);
+        var together = PlanPair(r, g, lead, targets, redirects, ownRecord, item, route, TargetFor);
 
         // Shoes and gloves keep their own feet and hands: only the legs or arms they reach are refitted. See KeepEnds.
         if (AutoRefitDecisions.LimbOf(primary) != null)
@@ -1743,7 +1743,7 @@ public sealed partial class AutoRefitWatcher : IDisposable
         }
 
         // ── where it goes ──
-        if (WhereItGoes(r, g, lead, redirects, item, savePath) is not { } where) return;
+        if (WhereItGoes(r, g, lead, redirects, item, route) is not { } where) return;
         var (root, group, cutFrom) = where;
         if (together != null) cutFrom = together.Plan.CutFrom;
 
@@ -2076,11 +2076,11 @@ public sealed partial class AutoRefitWatcher : IDisposable
     /// null when that mod is yet to be made). Null when that mod is switched off in this collection — the player taking
     /// the refit off, which is why the game's own model is showing, not a piece newly put on.
     /// </summary>
-    /// <param name="savePath">Where the refit is saved: a baked one joins the group of ours already holding that path
+    /// <param name="route">How it was baked: one baked up joins the group of ours already holding its path
     /// (<see cref="RefitCore.OwnGroupAt"/>) before a new one is named.</param>
     private (string? Root, string Group, string? CutFrom)? WhereItGoes(Request r, Gathered g, BodyModIndex.Entry targetMod,
                                                                        List<PenumbraModMeta.Redirect> redirects, string item,
-                                                                       string savePath)
+                                                                       RacialModelBake.Route route)
     {
         if (r.ModRoot == null)
         {
@@ -2103,7 +2103,7 @@ public sealed partial class AutoRefitWatcher : IDisposable
         var single = RefitCore.SingleGroups(root);
         string group = RefitCore.SwitchingGroup(redirects, r.Worn.GamePath, record?.OwnGroups, single,
                                                 r.Worn.Rel, RefitCore.MultiGroups(root))
-                    ?? RefitCore.OwnGroupAt(record, r.Worn.GamePath, savePath, single)
+                    ?? RefitCore.OwnGroupAt(record, route, r.Worn.GamePath, single)
                     ?? string.Format(Strings.Parts.RetargetGroupFmt,
                                      model.GamePath != null ? Gui.PartsPanel.ModelLabel(model) : item);
         return (root, group, BodyRetargetWriter.OptionOfFile(redirects, r.Worn.Rel!, group));
@@ -2125,10 +2125,10 @@ public sealed partial class AutoRefitWatcher : IDisposable
     /// </summary>
     private PairContext? PlanPair(Request r, Gathered g, BodyModIndex.Entry targetMod, AutoRefitTargets targets,
                                   List<PenumbraModMeta.Redirect> redirects, BodyRetargetWriter.Record? ownRecord,
-                                  string item, string savePath, Func<string, BodyOption?> targetFor)
+                                  string item, RacialModelBake.Route route, Func<string, BodyOption?> targetFor)
     {
         if (r.ModRoot == null || r.Worn.Rel == null) return null;
-        if (WhereItGoes(r, g, targetMod, redirects, item, savePath) is not { Root: { } root } where) return null;
+        if (WhereItGoes(r, g, targetMod, redirects, item, route) is not { Root: { } root } where) return null;
         string group = where.Group;
         var selected = OptionsOf(g.Settings, Path.GetFileName(root))?
                        .FirstOrDefault(o => string.Equals(o.Key, group, StringComparison.OrdinalIgnoreCase)).Value;

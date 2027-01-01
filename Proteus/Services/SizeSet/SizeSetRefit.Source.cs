@@ -662,11 +662,7 @@ internal static partial class SizeSetRefit
     /// <summary>The author's file a size of <paramref name="piece"/> cut from <paramref name="option"/> was made of, for
     /// its record: by the manifest, else as the piece lists it; null when neither names it.</summary>
     private static string? SourceFileOf(Piece piece, IReadOnlyList<PenumbraModMeta.Redirect> redirects, string group, string? option)
-        => (option == null ? null
-            // A shared piece's options are the author's at the men's path, whichever group its sizes go into.
-            : piece.Shared is { } shared ? shared.AuthorGroup == null ? null
-                                           : ResolveOptionFile(redirects, shared.DrawnPath, shared.AuthorGroup, option)
-            : ResolveOptionFile(redirects, piece.GamePath, group, option))
+        => (option == null ? null : ResolveOptionFile(redirects, piece.GamePath, group, option))
            ?? piece.Options.FirstOrDefault(o => string.Equals(o.Option, option, StringComparison.OrdinalIgnoreCase)).File;
 
     /// <summary>Why a candidate is no source for a size: its target is the very size it was made on.</summary>

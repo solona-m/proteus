@@ -287,7 +287,7 @@ internal sealed class GameHarnessAdapter : IHarnessGame, IDisposable
         var body = autoRefit.Index.RefreshState(mods.Mods, mods.ModsRoot).List
                             .FirstOrDefault(b => string.Equals(b.Dir, madeOn, StringComparison.OrdinalIgnoreCase));
         if (body == null) return new JobError("made-on-not-a-body", $"{madeOn} is not an installed body mod");
-        return size != null && SizeSetBatch.MadeOnSize(size, body, out var error) == null
+        return size != null && SizeSetBatch.MadeOnSize(size, body, out var error, "madeOnSize") == null
             ? new JobError("made-on-size-unknown", error!) : null;
     }
 

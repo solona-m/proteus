@@ -104,6 +104,39 @@ public sealed class SizeSetSharedEndsTests : IDisposable
         return new BodyModIndex.Entry("Bibo+", "Bibo+", new BodySizeCatalog(root, options));
     }
 
+    /// <summary>A hand-made Bibo+ with chests too, arms alike on all: what a glove beside a chest follows.</summary>
+    private BodyModIndex.Entry BiboWithChests()
+    {
+        var bibo = Bibo();
+        var options = bibo.Catalog.Options.ToList();
+        string root = Path.GetDirectoryName(bibo.Catalog.PathOf(options.Single(o => o.Slot == "_sho")))!;
+        foreach (var (size, radius) in SupportedBodies.Of("bibo", "_top", false)!.Sizes.Zip([0.09f, 0.1f, 0.11f]))
+        {
+            Put(root, size.Rel, SyntheticModel.BuildSurface([], Tube(BiboSkin, radius, 0.9f, 1.3f, "j_sebo_b", "j_sebo_b"), Arm(BiboSkin, 0.03f)));
+            options.Add(new BodyOption("Chest", "", size.Name, size.Rel, "chara/equipment/e0000/model/c0201e0000_top.mdl", "_top"));
+        }
+        return new BodyModIndex.Entry("Bibo+", "Bibo+", new BodySizeCatalog(root, options));
+    }
+
+    private static SyntheticModel.SurfaceMesh Arm(string material, float radius, float from = 0.1f)
+        => Tube(material, radius, from, 0.6f, "j_ude_a_l", "j_te_l");
+
+    /// <summary>A hand-made Rue: its one legs size, and feet drawn with <paramref name="feetSkin"/>.</summary>
+    private BodyModIndex.Entry Rue(string feetSkin)
+    {
+        string root = Folder();
+        var size = SupportedBodies.Of("rue", "_dwn", false)!.Sizes[0];
+        Put(root, size.Rel, SyntheticModel.BuildSurface([], Tube(RueSkin, 0.06f, 0.06f, 0.9f)));
+        Put(root, "feet.mdl", SyntheticModel.BuildSurface([], Tube(feetSkin, 0.056f, 0f, 0.1f)));
+        return new BodyModIndex.Entry("Rue+", "Rue+", new BodySizeCatalog(root,
+        [
+            new BodyOption("Size", "", size.Name, size.Rel, "chara/equipment/e0000/model/c0201e0000_dwn.mdl", "_dwn"),
+            new BodyOption("Feet", "", "Feet", "feet.mdl", "chara/equipment/e0000/model/c0201e0000_sho.mdl", "_sho"),
+        ]));
+    }
+
+    private const string RueSkin = "/mt_c0201b0001_b.mtrl";
+
     /// <summary>The game: its deformer and its women's skeleton, and whatever women's models are named.</summary>
     private static Func<string, byte[]?> Game(params string[] womensModels)
     {
@@ -167,11 +200,11 @@ public sealed class SizeSetSharedEndsTests : IDisposable
 
     private (int Made, SizeSetRefit.RunLog Log) Run(string root, string[] keys, BodyModIndex.Entry bibo, string? size = "M",
                                                     Func<string, byte[]?>? game = null, Action<string>? progress = null,
-                                                    CancellationToken ct = default)
+                                                    CancellationToken ct = default, BodyModIndex.Entry? also = null)
     {
         var log = Substitute.For<IPluginLog>();
         var runLog = new SizeSetRefit.RunLog();
-        int count = SizeSetRefit.Run(new SizeSetRefit.Request(root, keys, Yas: false, Remake: false, [bibo], game ?? Game(),
+        int count = SizeSetRefit.Run(new SizeSetRefit.Request(root, keys, Yas: false, Remake: false, also == null ? [bibo] : [bibo, also], game ?? Game(),
                                                               Across: new SizeSetRefit.AcrossInputs(_ => null), MadeOn: "Bibo+",
                                                               MadeOnSize: size),
                                      runLog, new UVRemapService(log, "."), log, progress ?? (_ => { }), ct);
@@ -211,6 +244,23 @@ public sealed class SizeSetSharedEndsTests : IDisposable
         Assert.Contains("SizeSetRefit.Basis(kept, modRoot, readGameFile)", panel);
         Assert.Contains("string.Format(s.ForWomenTipFmt, BodyLabel(body),", panel);
         Assert.Equal(1, panel.Split("SizeSetRefit.Basis(").Length - 1);
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-shared-model-womens-sizes-1")]
+    [Trait("Plan", "EDGE-shared-model-womens-sizes-23")]
+    public void A_shoe_in_a_mens_outfit_is_offered_by_its_legs() // [AC-shared-model-womens-sizes-1] [EDGE-shared-model-womens-sizes-23]
+    {
+        // Sized with a men's chest it follows that chest; for women it follows nothing, so the legs' sizes are the ones asked.
+        string root = Mod(Files(), Group("Size", "Single", ("S", Files((At("0101", "_top"), "t.mdl"), (Sho, "s.mdl"))),
+                                                           ("M", Files((At("0101", "_top"), "t2.mdl"), (Sho, "s2.mdl")))));
+        var pieces = SizeSetRefit.PiecesOf(root);
+        Assert.True(pieces.Single(p => p.GamePath == Sho).FollowsChest);
+        var basis = SizeSetRefit.Basis(pieces, root, Game());
+        Assert.Equal("_dwn", Assert.Single(basis.Shared!).Slot);
+        Assert.Equal(["neolithe", "bibo", "rue", "yab", "tre", "rosaline"],
+                     SizeSetRefit.Offered(basis, SupportedBodies.CuratedListed).Where(c => c.ForWomen).Select(c => c.Body));
+        Assert.Equal(["WC"], SizeSetRefit.MadeOnSizes(Rue(RueSkin), basis));
     }
 
     [Fact]
@@ -258,6 +308,11 @@ public sealed class SizeSetSharedEndsTests : IDisposable
         }
         Assert.Single(Shared(Root(0), Game(WSho)).Pieces);
         Assert.Empty(Shared(Root(512), Game()).Pieces);
+
+        // A combining group's metadata hangs off its containers, not its options.
+        var combining = Group("Extras", "Combining", ("Bow", Files()));
+        combining["Containers"] = new JsonArray(new JsonObject(), new JsonObject { ["Manipulations"] = new JsonArray(Eqdp(512)) });
+        Assert.Empty(Shared(BootMod(combining), Game()).Pieces);
     }
 
     [Fact]
@@ -392,6 +447,23 @@ public sealed class SizeSetSharedEndsTests : IDisposable
     }
 
     [Fact]
+    [Trait("Plan", "EDGE-shared-model-womens-sizes-6")]
+    [Trait("Plan", "EDGE-shared-model-womens-sizes-25")]
+    public void A_size_carries_the_entry_and_name_of_the_file_it_was_cut_from() // [EDGE-shared-model-womens-sizes-6] [EDGE-shared-model-womens-sizes-25]
+    {
+        // Outside a size group both files are the piece's, with no option name to tell them apart; the first can't be made.
+        string root = Mod(Files(), Group("Items", "Multi", ("Torn", Files((Sho, "bad.mdl"))), ("Boots", Files((Sho, "boot.mdl")))));
+        Put(root, "bad.mdl", new byte[300]);
+        Put(root, "boot.mdl", Boot());
+        var (count, log) = Run(root, ["bibo@men"], Bibo());
+        Assert.True(count > 0, Said(log));
+        string group = log.Sizes.First(s => s.Status == SizeStatus.Made).Group!;
+        foreach (var option in PenumbraModMeta.TryReadFileOptions(root, group)!.Skip(1))
+            Assert.True(SizeSetRefit.AuthorsWomensEqdp(option.Manipulations ?? [], WSho), $"{option.Name} has no EQDP entry");
+        Assert.All(BodyRetargetWriter.ReadRecord(root)!.Options, e => Assert.Equal("boot.mdl", e.GarmentRel));
+    }
+
+    [Fact]
     [Trait("Plan", "EDGE-shared-model-womens-sizes-17")]
     public void A_stopped_run_keeps_Original_as_default() // [EDGE-shared-model-womens-sizes-17]
     {
@@ -439,6 +511,43 @@ public sealed class SizeSetSharedEndsTests : IDisposable
         string run = SourceText.Read("Proteus/Services/SizeSet/SizeSetRefit.Ends.cs");
         Assert.True(run.IndexOf("FinishShared(plan, onto, log)", StringComparison.Ordinal)
                     < run.IndexOf("new BodyRetargetWriter.Refit(option, plan.Model", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-shared-model-womens-sizes-7")]
+    public void A_skin_only_shoe_is_saved_with_the_bodys_skin_or_not_at_all() // [EDGE-shared-model-womens-sizes-7]
+    {
+        // A low shoe showing the foot's own skin and reaching no leg: only its skin is drawn anew.
+        var foot = Tube("/mt_c0101b0001_a.mtrl", 0.05f, 0f, 0.1f, "j_asi_d_l");
+        // The body's feet are that foot as the game bends it onto her.
+        var wearer = OtherRaceWearer.Gather(201, Sho, Game(), _ => null, _ => null, [], (_, _) => { });
+        var bibo = Bibo();
+        File.WriteAllBytes(bibo.Catalog.PathOf(bibo.Catalog.Options.Single(o => o.Slot == "_sho")),
+                           SizeSetRefit.BakeForWomen(SyntheticModel.BuildSurface([], foot), wearer).Model!);
+        string Shoe()
+        {
+            string root = BootMod();
+            Put(root, "boot.mdl", SyntheticModel.BuildSurface([], foot,
+                                                              Tube(Leather, 0.055f, 0f, 0.06f, "j_asi_d_l")));
+            return root;
+        }
+        string good = Shoe();
+        var (count, log) = Run(good, ["rue@men"], bibo, also: Rue(RueSkin));
+        Assert.True(count == 1, Said(log));
+        var made = log.Sizes.Single(s => s.Status == SizeStatus.Made);
+        var option = PenumbraModMeta.TryReadFileOptions(good, made.Group!)!.Single(o => o.Name == made.Option);
+        Assert.True(SizeSetRefit.AuthorsWomensEqdp(option.Manipulations!, WSho));
+        var materials = SecondSkinWriter.Parse(File.ReadAllBytes(BodySizeCatalog.ResolveCaseInsensitive(good, option.Files[WSho]))).MatNames;
+        Assert.Contains(RueSkin, materials);
+        Assert.DoesNotContain(materials, m => m.Contains("b0001_a.mtrl"));
+
+        // A body giving no skin to draw it with: refused, and nothing written.
+        string bad = Shoe();
+        string manifest = File.ReadAllText(Path.Combine(bad, PenumbraModMeta.MetaFile));
+        var (none, badLog) = Run(bad, ["rue@men"], bibo, also: Rue("/mt_c0201e0000_sho_a.mtrl"));
+        Assert.True(none == 0, Said(badLog));
+        Assert.Contains(badLog.Sizes, s => s.Status == SizeStatus.Refused && s.ReasonCode == Codes.RefusedPair);
+        Assert.Equal(manifest, File.ReadAllText(Path.Combine(bad, PenumbraModMeta.MetaFile)));
     }
 
     [Fact]
@@ -594,6 +703,40 @@ public sealed class SizeSetSharedEndsTests : IDisposable
         var (madeBoth, bothLog) = Run(both, ["bibo", "bibo@men"], bibo);
         Assert.True(madePlain > 0, Said(plainLog));
         Assert.True(madeBoth > madePlain, Said(bothLog));
+        Assert.Equal(OptionsOf(plain, "Size"), OptionsOf(both, "Size"));
+        foreach (var option in PenumbraModMeta.TryReadFileOptions(plain, "Size")!)
+        {
+            var same = PenumbraModMeta.TryReadFileOptions(both, "Size")!.Single(o => o.Name == option.Name);
+            Assert.Equal(option.Files.OrderBy(f => f.Key), same.Files.OrderBy(f => f.Key));
+            foreach (string file in option.Files.Values)
+                Assert.Equal(File.ReadAllBytes(BodySizeCatalog.ResolveCaseInsensitive(plain, file)),
+                             File.ReadAllBytes(BodySizeCatalog.ResolveCaseInsensitive(both, file)));
+        }
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-shared-model-womens-sizes-21")]
+    public void The_outfits_chest_and_glove_are_sized_as_in_a_plain_run() // [EDGE-shared-model-womens-sizes-21]
+    {
+        var bibo = BiboWithChests();
+        string Outfit()
+        {
+            string root = Mod(Files(), Group("Size", "Single", ("Medium", Files((WTop, "top.mdl"), (WGlv, "glove.mdl"), (Sho, "boot.mdl")))));
+            Put(root, "top.mdl", SyntheticModel.BuildSurface([], Tube(BiboSkin, 0.1f, 0.9f, 1.3f, "j_sebo_b", "j_sebo_b"),
+                                                             Arm("/mt_c0201e6000_top_a.mtrl", 0.033f, 0.4f)));
+            Put(root, "glove.mdl", SyntheticModel.BuildSurface([], Arm(BiboSkin, 0.03f), Arm("/mt_c0201e6000_glv_a.mtrl", 0.032f, 0f)));
+            Put(root, "boot.mdl", Boot());
+            return root;
+        }
+        string plain = Outfit(), both = Outfit();
+        var (madePlain, plainLog) = Run(plain, ["bibo"], bibo);
+        var (madeBoth, bothLog) = Run(both, ["bibo", "bibo@men"], bibo);
+        Assert.True(plainLog.Sizes.Any(s => s.GamePath == WTop && s.Status == SizeStatus.Made), Said(plainLog));
+        Assert.True(madeBoth > madePlain, Said(bothLog));
+        static IEnumerable<string> Outcomes(SizeSetRefit.RunLog log) => log.Sizes.Where(s => s.GamePath is var p && (p == WTop || p == WGlv))
+            .Select(s => $"{s.GamePath} {s.Option} {s.Status} {s.ReasonCode} {s.CutFrom}");
+        Assert.Contains(Outcomes(plainLog), o => o.StartsWith(WGlv));
+        Assert.Equal(Outcomes(plainLog), Outcomes(bothLog));
         Assert.Equal(OptionsOf(plain, "Size"), OptionsOf(both, "Size"));
         foreach (var option in PenumbraModMeta.TryReadFileOptions(plain, "Size")!)
         {

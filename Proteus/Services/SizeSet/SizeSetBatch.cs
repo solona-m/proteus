@@ -109,7 +109,8 @@ internal static class SizeSetBatch
     /// Bibo+'s S, "Rue S" is not. Null, with why naming the body's sizes, for any other — or when Proteus knows no named
     /// sizes of it.
     /// </summary>
-    internal static string? MadeOnSize(string size, BodyModIndex.Entry body, out string? error)
+    /// <param name="field">What the caller calls the size, for the error.</param>
+    internal static string? MadeOnSize(string size, BodyModIndex.Entry body, out string? error, string field = "--made-on-size")
     {
         error = null;
         string given = size.Trim();
@@ -122,13 +123,13 @@ internal static class SizeSetBatch
                      .ToList();
         if (tables.Count == 0)
         {
-            error = $"--made-on-size {given}: Proteus knows no named sizes of {body.Name}";
+            error = $"{field} {given}: Proteus knows no named sizes of {body.Name}";
             return null;
         }
         if (tables.Any(t => SupportedBodies.SizeNamed(given, t) != null)) return given;
         var names = tables.SelectMany(t => t.Sizes).Select(s => s.Name).Where(n => n.Length > 0)
                           .Distinct(StringComparer.OrdinalIgnoreCase);
-        error = $"--made-on-size {given} is no size of {body.Name}; one of: {string.Join(", ", names)}";
+        error = $"{field} {given} is no size of {body.Name}; one of: {string.Join(", ", names)}";
         return null;
     }
 
