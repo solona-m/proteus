@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Plugin.Services;
@@ -38,18 +39,21 @@ internal static class SizeSetLaunch
     /// <param name="modsRoot">Penumbra's mod folder.</param>
     /// <param name="resolvePlayerPaths">Penumbra's resolve for the player's collection (IPC); null answers mean none.</param>
     /// <param name="retireBrushTo">Where a remade size's brush backup is kept: <see cref="RetiredBrushFolder"/>.</param>
+    /// <param name="madeOnSize">The size of <paramref name="madeOn"/> chosen beside it; null for none, and without a body.</param>
     /// <param name="pubes">Bring each new body's pubes in with its skin: <see cref="Configuration.SizeSetPubes"/>.</param>
     internal static Prepared Prepare(IReadOnlyDictionary<string, string> mods, string modsRoot,
                                      Func<IReadOnlyList<string>, IReadOnlyDictionary<string, string?>?> resolvePlayerPaths,
                                      string modRoot, IReadOnlyList<string> keys, bool yas, bool remake, bool ends,
                                      bool piercings, bool keepHiddenSkin, string? madeOn,
-                                     string retireBrushTo, Func<string, byte[]?> readGameFile, IPluginLog log, bool pubes = false)
+                                     string retireBrushTo, Func<string, byte[]?> readGameFile, IPluginLog log, bool pubes = false,
+                                     string? madeOnSize = null)
     {
         var gameBodies = SizeSetRefit.GameBodies(keys, readGameFile, ends);
         // A women's mod's men's versions are made for the men's skeleton the player's collection gives (IVCS when
-        // installed), asked for here — IPC — once; the game's own when Penumbra gives nothing.
+        // installed), and a shared shoe's women's ones for the women's, asked for here — IPC — once; the game's own when
+        // Penumbra gives nothing.
         SizeSetRefit.AcrossInputs? across = null;
-        if (SizeSetRefit.MensKeys(keys).Count > 0)
+        if (keys.Any(k => SizeSetKey.Parse(k) is { Kind: not SizeSetKeyKind.Own, IsKnown: true }))
         {
             var skeletons = new[] { OtherRaceWearer.BaseSkeletonPath(CrossSexRefit.Men),
                                     OtherRaceWearer.BaseSkeletonPath(CrossSexRefit.Women) };
@@ -59,7 +63,8 @@ internal static class SizeSetLaunch
         }
         var request = new SizeSetRefit.Request(modRoot, keys, yas, remake, [], readGameFile, ends,
                                                race => gameBodies.GetValueOrDefault(race), piercings, across, madeOn,
-                                               KeepHiddenSkin: keepHiddenSkin, Pubes: pubes, RetireBrushTo: retireBrushTo);
+                                               KeepHiddenSkin: keepHiddenSkin, Pubes: pubes, MadeOnSize: madeOn != null ? madeOnSize : null,
+                                               RetireBrushTo: retireBrushTo);
         return new Prepared(request, mods, modsRoot);
     }
 

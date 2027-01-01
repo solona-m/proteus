@@ -374,4 +374,26 @@ public class SizeSetMadeOnBootsTests
         Assert.Contains("without enough skin to tell its sizes by is placed on that body's size its option names give", usage);
         Assert.Contains("a skinless shoe's or glove's men's version is read there first", usage);
     }
+
+    [Fact]
+    [Trait("Plan", "AC-shared-model-womens-sizes-4")]
+    public void A_skinless_shoe_says_to_choose_body_and_size() // [AC-shared-model-womens-sizes-4]
+    {
+        const string Boot = "Feet — e0016";
+        var s = Strings.SizeSet;
+        // Nothing chosen: choose both.
+        Assert.Equal((string.Format(s.NoSkinChooseFmt, Boot), Codes.Unreadable),
+                     SizeSetRefit.EndsUnplaced(Boot, true, null, null, [], chooseOne: true));
+        Assert.Contains("its size", s.NoSkinChooseFmt);
+        // A body but no size: choose that.
+        var (said, code) = SizeSetRefit.EndsUnplaced(Boot, true, "Bibo+", "Bibo+", [Fit.NoMatch]);
+        Assert.Equal(Codes.NotMadeOn, code);
+        Assert.Contains("Choose the size", said);
+        // A chosen body that went unused is not "nothing chosen": the run asks the request.
+        Assert.Equal((string.Format(s.UnreadableFmt, Boot), Codes.Unreadable), SizeSetRefit.EndsUnplaced(Boot, true, null, null, []));
+        Assert.Contains("bool chooseOne = request.MadeOn == null && piece.Slot == \"_sho\"",
+                        SourceText.Read("Proteus/Services/SizeSet/SizeSetRefit.Ends.cs"));
+        // The note of a given size no longer names the command line's option.
+        Assert.DoesNotContain("--made-on-size", s.MadeOnGivenFmt);
+    }
 }

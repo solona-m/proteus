@@ -5872,7 +5872,7 @@
     "description": "Tooltip for 'Include shoes and gloves'."
   },
   "SizeSet.EndsLeftOut.Fmt": {
-    "message": "Shoes and gloves left out ({0}): tick “Include shoes and gloves” to size them and make their men's versions.",
+    "message": "Shoes and gloves left out ({0}). Tick “Include shoes and gloves” to make sizes of them.",
     "description": "Size set: shown under 'Include shoes and gloves' when it is off and the mod has some, and added to a run's notes. {0} is the shoes and gloves left out, as pieces are named, joined with ', '. Quote 'Include shoes and gloves' with the same words as SizeSet.Ends."
   },
   "SizeSet.AuthorsMens.Fmt": {
@@ -5959,6 +5959,14 @@
     "message": "No sizes were added. Why is listed under \"Left out\" below.",
     "description": "Shown when done and nothing was added, with reasons listed under \"Left out\"."
   },
+  "SizeSet.OriginalIsIt.Fmt": {
+    "message": "{0}: it was made on {1}'s shape, so there was nothing to make. For {1}, use the boot or glove as the author made it (\"{2}\", if the mod has that option).",
+    "description": "{0} is the piece, {1} a size such as \"Rue WC\", {2} the option \"Original\". Shown when the piece was made on that very size."
+  },
+  "SizeSet.OriginalIsIt.Stale.Fmt": {
+    "message": "{0}: it was made on {1}'s shape, but the mod still has a {1} made earlier from another \"Made on\", and that one was left as it was. For {1}, use the boot or glove as the author made it (\"{2}\", if the mod has that option).",
+    "description": "As SizeSet.OriginalIsIt.Fmt, when an earlier run made that size too. The first quoted text is SizeSet.MadeOn - quote it as that key reads in your language."
+  },
   "SizeSet.NothingAdded.SeeLog": {
     "message": "No sizes were added. The Dalamud log (/xllog) says why for each size.",
     "description": "Shown when done and nothing was added, with no reasons listed: the log has them."
@@ -5976,7 +5984,7 @@
     "description": "The first choice under \"Made on\": Proteus reads the body itself."
   },
   "SizeSet.MadeOn.Tip": {
-    "message": "The body mod this mod's chest and legs were made on. Used only for sizes Proteus can't read itself, such as a mod made on an older release of a body (Bibo+ before Dawntrail, say). Leave it as Find it for me unless Proteus says it couldn't tell.",
+    "message": "The body mod this mod was made on. Used only for sizes Proteus can't read itself, such as a mod made on an older release of a body (Bibo+ before Dawntrail, say), or a boot with no skin. Leave it as Find it for me unless Proteus says it couldn't tell.",
     "description": "Tooltip of \"Made on\"."
   },
   "SizeSet.UnreadableMadeOn.Fmt": {
@@ -6000,7 +6008,7 @@
     "description": "{0} is the piece, {1} the author's size, {2} the body it was read on, {3} the body chosen under \"Made on\"."
   },
   "SizeSet.MadeOnNoSizeName.Fmt": {
-    "message": "{0}: it hasn't enough skin to tell its sizes by, and none of its option names gives one of {1}'s sizes, so no sizes were made of it.",
+    "message": "{0}: it hasn't enough skin to tell its sizes by, and none of its option names gives one of {1}'s sizes, so no sizes were made of it. Choose the size it was made on under \"Made on\", and add the sizes again.",
     "description": "{0} is the piece, {1} the body chosen under \"Made on\". Its option names give none of that body's sizes."
   },
   "SizeSet.MadeOnNoSizeTable.Fmt": {
@@ -6012,8 +6020,8 @@
     "description": "{0} is the piece, {1} the body chosen under \"Made on\". Said under \"Check in game\"."
   },
   "SizeSet.MadeOnGiven.Fmt": {
-    "message": "{0}: it hasn't enough skin to tell its sizes by and none of its option names gives a size, so it was taken as made on {1}'s {2} size, as --made-on-size says.",
-    "description": "{0} is the piece, {1} the body chosen under \"Made on\", {2} the size --made-on-size gave (\"S\", \"WC\"). Said under \"Check in game\"; CLI only. Keep --made-on-size as it is."
+    "message": "{0}: it hasn't enough skin to tell its sizes by and none of its option names gives a size, so it was taken as made on {1}'s {2} size, the one chosen.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\", {2} the size chosen with it (\"S\", \"WC\"), in the Studio or with the CLI's --made-on-size. Said under \"Check in game\"."
   },
   "SizeSet.LeftOut": {
     "message": "Left out:",
@@ -6082,6 +6090,38 @@
   "SizeSet.ForMen.Tip.Fmt": {
     "message": "This mod's women's chest and legs pieces get a men's version on {0}: refitted for Midlander men through the body maps, which download the first time they're needed, each from the author's size whose body lies nearest his once bent to a man's shape. They're saved in a group of their own, \"{1}\", so the women's sizes stay as they are. Its women's shoes and gloves get men's versions too, refitted through their legs or arms, while “Include shoes and gloves” is ticked, and a piece the author already made for men keeps theirs.",
     "description": "Tooltip. {0} is a men's body (\"TBSE\"), {1} the group the men's versions go into."
+  },
+  "SizeSet.ForWomen.Fmt": {
+    "message": "{0} (for women)",
+    "description": "Checkbox label for a women's body offered for a mod's men's shoes or gloves, which women wear too. {0} is the body (\"Rue\")."
+  },
+  "SizeSet.ForWomen.Tip.Fmt": {
+    "message": "Women wear the men's model of {1}, because there is no women's one. Tick this to add women's models of it in {0}'s sizes. Men keep the author's model. If it has no skin to tell its body by, choose the body it was made on, and its size, under \"Made on\" first.",
+    "description": "Tooltip. {0} is a women's body (\"Rue\"), {1} the mod's shoes and gloves it makes sizes of, as pieces are named, joined with ', '. Quote 'Made on' with the same words as SizeSet.MadeOn."
+  },
+  "SizeSet.ForWomen.NoGameData": {
+    "message": "The game's data couldn't be read, so Proteus can't tell whether women wear this mod's men's shoes or gloves. No women's sizes of them are offered.",
+    "description": "Shown in the size set's panel, and in a run's notes, for a mod with men's shoes or gloves."
+  },
+  "SizeSet.GroupTaken.Fmt": {
+    "message": "{0}: the mod already has a group of the author's called \"{1}\", so no women's sizes were made of it. Rename that group in Penumbra and add the sizes again.",
+    "description": "{0} is the piece, {1} the group's name."
+  },
+  "SizeSet.NoSkinChoose.Fmt": {
+    "message": "{0}: it has no skin to tell which body it was made on, so no sizes were made of it. Choose that body and its size under \"Made on\", and add the sizes again.",
+    "description": "{0} is the piece, a shoe. Quote 'Made on' with the same words as SizeSet.MadeOn."
+  },
+  "SizeSet.MadeOnSize": {
+    "message": "Its size",
+    "description": "Label of the choice of the size of the body chosen under \"Made on\", drawn below it."
+  },
+  "SizeSet.MadeOnSize.Names": {
+    "message": "From the option names",
+    "description": "The first choice of the size: Proteus reads it off the mod's option names."
+  },
+  "SizeSet.MadeOnSize.Tip": {
+    "message": "The size of that body this mod was made on. Used for every piece of it that has too little skin to read a body off and no size in its option names, such as a leather boot. Other pieces are read as before.",
+    "description": "Tooltip of the size under \"Made on\"."
   },
   "SizeSet.MensGroup": {
     "message": "Men's body",

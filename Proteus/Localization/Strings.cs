@@ -377,7 +377,7 @@ public sealed class SizeSetStrings
 
     /// <summary>{0} is the shoes and gloves left out, as pieces are named ("Feet — e6116"), joined with ", ".</summary>
     public readonly string EndsLeftOutFmt = ProteusLoc.Localize("SizeSet.EndsLeftOut.Fmt",
-        "Shoes and gloves left out ({0}): tick “Include shoes and gloves” to size them and make their men's versions.");
+        "Shoes and gloves left out ({0}). Tick “Include shoes and gloves” to make sizes of them.");
 
     /// <summary>{0} is a women's piece ("Hands — e0613").</summary>
     public readonly string AuthorsMensFmt = ProteusLoc.Localize("SizeSet.AuthorsMens.Fmt",
@@ -466,6 +466,16 @@ public sealed class SizeSetStrings
     public readonly string NothingAddedSeeLeftOut = ProteusLoc.Localize("SizeSet.NothingAdded.SeeLeftOut",
         "No sizes were added. Why is listed under \"Left out\" below.");
 
+    /// <summary>{0} is the piece, {1} the size, {2} the group's Original option.</summary>
+    public readonly string OriginalIsItFmt = ProteusLoc.Localize("SizeSet.OriginalIsIt.Fmt",
+        "{0}: it was made on {1}'s shape, so there was nothing to make. For {1}, use the boot or glove as the author made it "
+      + "(\"{2}\", if the mod has that option).");
+
+    /// <summary>{0} is the piece, {1} the size, {2} the group's Original option.</summary>
+    public readonly string OriginalIsItStaleFmt = ProteusLoc.Localize("SizeSet.OriginalIsIt.Stale.Fmt",
+        "{0}: it was made on {1}'s shape, but the mod still has a {1} made earlier from another \"Made on\", and that one was "
+      + "left as it was. For {1}, use the boot or glove as the author made it (\"{2}\", if the mod has that option).");
+
     public readonly string NothingAddedSeeLog = ProteusLoc.Localize("SizeSet.NothingAdded.SeeLog",
         "No sizes were added. The Dalamud log (/xllog) says why for each size.");
 
@@ -478,9 +488,9 @@ public sealed class SizeSetStrings
     public readonly string MadeOnAuto = ProteusLoc.Localize("SizeSet.MadeOn.Auto", "Find it for me");
 
     public readonly string MadeOnTip = ProteusLoc.Localize("SizeSet.MadeOn.Tip",
-        "The body mod this mod's chest and legs were made on. Used only for sizes Proteus can't read itself, such as a "
-      + "mod made on an older release of a body (Bibo+ before Dawntrail, say). Leave it as Find it for me unless Proteus "
-      + "says it couldn't tell.");
+        "The body mod this mod was made on. Used only for sizes Proteus can't read itself, such as a mod "
+      + "made on an older release of a body (Bibo+ before Dawntrail, say), or a boot with no skin. Leave it "
+      + "as Find it for me unless Proteus says it couldn't tell.");
 
     /// <summary>{0} is the piece.</summary>
     public readonly string UnreadableMadeOnFmt = ProteusLoc.Localize("SizeSet.UnreadableMadeOn.Fmt",
@@ -506,8 +516,9 @@ public sealed class SizeSetStrings
     /// <summary>{0} is the piece, {1} the body chosen under "Made on". Its option names give none of that body's sizes
     /// (KAN-6).</summary>
     public readonly string MadeOnNoSizeNameFmt = ProteusLoc.Localize("SizeSet.MadeOnNoSizeName.Fmt",
-        "{0}: it hasn't enough skin to tell its sizes by, and none of its option names gives one of {1}'s sizes, so no "
-      + "sizes were made of it.");
+        "{0}: it hasn't enough skin to tell its sizes by, and none of its option names gives one of {1}'s "
+      + "sizes, so no sizes were made of it. Choose the size it was made on under \"Made on\", and add the "
+      + "sizes again.");
 
     /// <summary>{0} is the piece, {1} the body chosen under "Made on". Proteus knows no named sizes of that body for the
     /// piece's slot (KAN-6).</summary>
@@ -520,11 +531,11 @@ public sealed class SizeSetStrings
         "{0}: it hasn't enough skin to tell its sizes by, so its sizes were taken as the {1} sizes their names give (Small "
       + "as S, and so on); any whose name gives none weren't used.");
 
-    /// <summary>{0} is the piece, {1} the body chosen under "Made on", {2} the size the CLI's --made-on-size gave. Said
-    /// under "Check in game"; headless only.</summary>
+    /// <summary>{0} is the piece, {1} the body chosen under "Made on", {2} the size chosen with it. Said under
+    /// "Check in game".</summary>
     public readonly string MadeOnGivenFmt = ProteusLoc.Localize("SizeSet.MadeOnGiven.Fmt",
-        "{0}: it hasn't enough skin to tell its sizes by and none of its option names gives a size, so it was taken as "
-      + "made on {1}'s {2} size, as --made-on-size says.");
+        "{0}: it hasn't enough skin to tell its sizes by and none of its option names gives a size, so it "
+      + "was taken as made on {1}'s {2} size, the one chosen.");
 
     public readonly string LeftOut = ProteusLoc.Localize("SizeSet.LeftOut", "Left out:");
 
@@ -588,6 +599,41 @@ public sealed class SizeSetStrings
       + "once bent to a man's shape. They're saved in a group of their own, \"{1}\", so the women's sizes stay as they "
       + "are. Its women's shoes and gloves get men's versions too, refitted through their legs or arms, while “Include "
       + "shoes and gloves” is ticked, and a piece the author already made for men keeps theirs.");
+
+    /// <summary>{0} is a women's body ("Rue").</summary>
+    public readonly string ForWomenFmt = ProteusLoc.Localize("SizeSet.ForWomen.Fmt",
+        "{0} (for women)");
+
+    /// <summary>{0} is a women's body ("Rue"), {1} the shoes and gloves women borrow, joined with ", ".</summary>
+    public readonly string ForWomenTipFmt = ProteusLoc.Localize("SizeSet.ForWomen.Tip.Fmt",
+        "Women wear the men's model of {1}, because there is no women's one. Tick this to add women's models "
+      + "of it in {0}'s sizes. Men keep the author's model. If it has no skin to tell its body by, choose "
+      + "the body it was made on, and its size, under \"Made on\" first.");
+
+    public readonly string ForWomenNoGameData = ProteusLoc.Localize("SizeSet.ForWomen.NoGameData",
+        "The game's data couldn't be read, so Proteus can't tell whether women wear this mod's men's shoes "
+      + "or gloves. No women's sizes of them are offered.");
+
+    /// <summary>{0} is the piece, {1} the group's name.</summary>
+    public readonly string GroupTakenFmt = ProteusLoc.Localize("SizeSet.GroupTaken.Fmt",
+        "{0}: the mod already has a group of the author's called \"{1}\", so no women's sizes were made of it. "
+      + "Rename that group in Penumbra and add the sizes again.");
+
+    /// <summary>{0} is the piece: a shoe with no skin, and nothing chosen under "Made on".</summary>
+    public readonly string NoSkinChooseFmt = ProteusLoc.Localize("SizeSet.NoSkinChoose.Fmt",
+        "{0}: it has no skin to tell which body it was made on, so no sizes were made of it. Choose that "
+      + "body and its size under \"Made on\", and add the sizes again.");
+
+    public readonly string MadeOnSize = ProteusLoc.Localize("SizeSet.MadeOnSize",
+        "Its size") + "###sizeSetMadeOnSize";
+
+    public readonly string MadeOnSizeNames = ProteusLoc.Localize("SizeSet.MadeOnSize.Names",
+        "From the option names");
+
+    public readonly string MadeOnSizeTip = ProteusLoc.Localize("SizeSet.MadeOnSize.Tip",
+        "The size of that body this mod was made on. Used for every piece of it that has too little skin to "
+      + "read a body off and no size in its option names, such as a leather boot. Other pieces are read as "
+      + "before.");
 
     /// <summary>The group a women's mod's men's versions are saved into.</summary>
     public readonly string MensGroup = ProteusLoc.Localize("SizeSet.MensGroup", "Men's body");

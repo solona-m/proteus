@@ -391,13 +391,19 @@ internal sealed partial class FakeGame : IHarnessGame
     public Exception? OfferedThrows { get; set; }
     /// <summary>The keys the last OfferedKeys and InstalledKeys were asked for.</summary>
     public IReadOnlyList<string> AskedKeys { get; private set; } = [];
-    public IReadOnlyList<(string Key, string Body)> OfferedKeys(string modRoot, ModList mods, IReadOnlyList<string> asked)
+    public IReadOnlyList<(string Key, string Body)> OfferedKeys(string modRoot, ModList mods, IReadOnlyList<string> asked, bool ends)
     {
+        OfferedEnds = ends;
         Order.Enqueue("OfferedKeys@" + Where());
         AskedKeys = asked;
         if (OfferedThrows != null) throw OfferedThrows;
         return Offered;
     }
+    /// <summary>The "ends" the last OfferedKeys was given; null until one ran.</summary>
+    public bool? OfferedEnds { get; private set; }
+    /// <summary>What CheckMadeOn answers.</summary>
+    public JobError? MadeOnWrong { get; set; }
+    public JobError? CheckMadeOn(ModList mods, string madeOn, string? size) => MadeOnWrong;
     public IReadOnlySet<string> InstalledKeys(ModList mods, IReadOnlyList<string> asked)
     {
         Order.Enqueue("InstalledKeys@" + Where());
@@ -424,7 +430,8 @@ internal sealed partial class FakeGame : IHarnessGame
         LastOptions = options;
         LastPrepared = new SizeSetLaunch.Prepared(new SizeSetRefit.Request(modRoot, keys, options.Yas, options.Remake, [],
                                                                            KeepHiddenSkin: options.KeepHiddenSkin,
-                                                                           Pubes: options.Pubes),
+                                                                           Pubes: options.Pubes, Ends: options.Ends,
+                                                                           MadeOn: options.MadeOn, MadeOnSize: options.MadeOnSize),
                                                   mods.Mods, mods.ModsRoot);
         return LastPrepared;
     }

@@ -16,14 +16,11 @@ namespace Proteus.Services;
 /// load it, in a group of their own (<see cref="Strings.SizeSet"/>'s "Men's body") so the women's sizes stay exactly as
 /// they were.
 /// <para/>
-/// Ticked apart from the men's bodies a men's mod is sized onto (<see cref="AcrossSuffix"/>): a tick left on TBSE from
+/// Ticked apart from the men's bodies a men's mod is sized onto (<see cref="SizeSetKeyKind.ForMen"/>): a tick left on TBSE from
 /// a men's mod must never write men's versions into the next women's mod opened.
 /// </summary>
 internal static partial class SizeSetRefit
 {
-    /// <summary>What a men's body's key carries when ticked for a women's mod's men's versions: "tbse@women".</summary>
-    internal const string AcrossSuffix = "@women";
-
     /// <summary>A body the size set offers for the open mod.</summary>
     /// <param name="Key">What the tick is remembered by.</param>
     /// <param name="Body">The table's key for it (<see cref="SupportedBodies.Choices"/>): whether it is installed.</param>
@@ -31,14 +28,22 @@ internal static partial class SizeSetRefit
     /// <param name="AcrossTip">Its tooltip says what those are.</param>
     /// <param name="From">For a body without a table, which of its options each size is taken from (its tooltip).</param>
     internal sealed record Choice(string Key, string Body, string Label, bool Male, bool ForMen, bool AcrossTip,
-                                  IReadOnlyList<string>? From = null);
+                                  IReadOnlyList<string>? From = null)
+    {
+        /// <summary>A women's body offered for the shoes and gloves women borrow from the men's model.</summary>
+        internal bool ForWomen => SizeSetKey.Parse(Key).Kind == SizeSetKeyKind.ForWomen;
+    }
 
     /// <summary>What decides which bodies a mod is offered, read off its pieces (and files) once.</summary>
     /// <param name="Races">The races of its pieces.</param>
     /// <param name="Needs">Each (race, size table's slot) its pieces take their sizes from (<see cref="SizeSlotOf"/>): a
     /// body without a table is offered only with a table for one of them.</param>
     /// <param name="Across">Its women's pieces get men's versions offered ("for men").</param>
-    internal sealed record OfferBasis(IReadOnlySet<string> Races, IReadOnlySet<(string Race, string Slot)> Needs, bool Across);
+    /// <param name="Shared">Its shoes and gloves women borrow from the men's model (<see cref="SharedEndsOf"/>), which get
+    /// the women's bodies offered "for women": what they are called, and the size table's slot each needs. Null for none.</param>
+    /// <param name="SharedUnreadable">Whether women borrow them could not be told: the game's data was not readable.</param>
+    internal sealed record OfferBasis(IReadOnlySet<string> Races, IReadOnlySet<(string Race, string Slot)> Needs, bool Across,
+                                      IReadOnlyList<(string Label, string Slot)>? Shared = null, bool SharedUnreadable = false);
 
     /// <summary>The size table's slot a piece takes its sizes from: the chest's for chest, gloves, an accessory and whatever
     /// follows a chest; else the legs'. An accessory's is the chest's as the offer's basis: which part it covers is known
@@ -53,12 +58,18 @@ internal static partial class SizeSetRefit
     /// (<see cref="UnparsableMensPaths"/>), which a run may cross after all.
     /// </summary>
     /// <param name="modRoot">Null offers "for men" for pieces with no men's model only. Reads files: once per mod.</param>
-    internal static OfferBasis Basis(IReadOnlyList<Piece> pieces, string? modRoot = null)
+    /// <param name="readGameFile">Reads the game's data, to tell which men's shoes and gloves women borrow; null leaves
+    /// "for women" out, as where it can't be asked for (<see cref="SizeSetBatch.RunKeys"/>).</param>
+    internal static OfferBasis Basis(IReadOnlyList<Piece> pieces, string? modRoot = null,
+                                     Func<string, byte[]?>? readGameFile = null)
     {
         var races = pieces.Select(p => p.Race).ToHashSet(StringComparer.Ordinal);
         var needs = pieces.Select(p => (p.Race, SizeSlotOf(p))).ToHashSet();
         bool across = AcrossPieces(pieces).Count > 0 || modRoot != null && UnparsableMensPaths(pieces, modRoot).Count > 0;
-        return new OfferBasis(races, needs, across);
+        var shared = modRoot != null && readGameFile != null ? SharedEndsOf(pieces, modRoot, readGameFile) : null;
+        return new OfferBasis(races, needs, across,
+                              shared is { Pieces.Count: > 0 } ? shared.Pieces.Select(p => (p.Label, SizeSlotOf(OnItsOwn(p)))).ToList() : null,
+                              shared?.GameUnreadable == true);
     }
 
     /// <summary>
@@ -74,7 +85,8 @@ internal static partial class SizeSetRefit
     /// The pure half: of <paramref name="bodies"/>, those offered for a mod of <paramref name="basis"/>, in their order —
     /// a known body by its race; a body without a table by the slots its pieces need, when it is installed
     /// (<paramref name="installed"/>), else by its key's race, so a run says it is missing — then the known men's again
-    /// "for men", only those listed. <paramref name="excludeDir"/> (the open mod) is never offered for itself.
+    /// "for men", and the known women's "for women", only those listed. <paramref name="excludeDir"/> (the open mod) is
+    /// never offered for itself.
     /// </summary>
     internal static IReadOnlyList<Choice> Offered(OfferBasis basis, IReadOnlyList<SupportedBodies.Listed> bodies,
                                                   string? excludeDir = null,
@@ -99,8 +111,14 @@ internal static partial class SizeSetRefit
         }
         if (basis.Across)
             foreach (var b in bodies.Where(b => b.Male && !DerivedBodies.IsKey(b.Key)))
-                offered.Add(new Choice(b.Key + AcrossSuffix, b.Key, string.Format(Strings.SizeSet.ForMenFmt, b.Label), true,
-                                       true, true));
+                offered.Add(new Choice(new SizeSetKey(b.Key, SizeSetKeyKind.ForMen).ToString(), b.Key,
+                                       string.Format(Strings.SizeSet.ForMenFmt, b.Label), true, true, true));
+        // Only those with sizes for a slot the borrowed pieces need: YAB Buff has no legs of its own for a shoe.
+        if (basis.Shared is { } shared)
+            foreach (var b in bodies.Where(b => !b.Male && !DerivedBodies.IsKey(b.Key)
+                                                && shared.Any(p => SupportedBodies.AnyRig(b.Key, p.Slot, []) != null)))
+                offered.Add(new Choice(new SizeSetKey(b.Key, SizeSetKeyKind.ForWomen).ToString(), b.Key,
+                                       string.Format(Strings.SizeSet.ForWomenFmt, b.Label), false, false, false));
         return offered;
     }
 
@@ -234,8 +252,7 @@ internal static partial class SizeSetRefit
 
     /// <summary>The men's bodies ticked for men's versions, by the table's keys ("tbse"), in the table's order.</summary>
     internal static IReadOnlyList<string> MensKeys(IReadOnlyList<string> keys)
-        => SupportedBodies.Choices.Where(c => c.Male && keys.Contains(c.Key + AcrossSuffix, StringComparer.Ordinal))
-                          .Select(c => c.Key).ToList();
+        => SizeSetKey.Bodies(keys, SizeSetKeyKind.ForMen);
 
     /// <summary>The men's body and size a men's version of a <paramref name="slot"/> piece goes onto, and its file; null
     /// when the table has none.</summary>
@@ -920,7 +937,7 @@ internal static partial class SizeSetRefit
             if (!group.Save(target.Dir, fromLabel,
                             [new BodyRetargetWriter.Refit(option, made!.Saved!.Model, made.Target.Label,
                                                           Materials: made.Saved.Materials)],
-                            sourceOption: null, notes, manipulations: MensManipulations(job.Route, job.Est, save)))
+                            sourceOption: null, notes, manipulations: VersionManipulations(job.Route, job.Est, save)))
             {
                 Out(SizeStatus.Failed, Codes.SaveFailed, notes[^1], target.Dir);
                 continue;
@@ -972,11 +989,11 @@ internal static partial class SizeSetRefit
            $"{CrossSexRefit.NudeSkinShown(made.Saved?.Model, askedPath)?.ToString() ?? "unknown"} of its own skin triangles shown)";
 
     /// <summary>
-    /// What a men's version saved at <paramref name="save"/> carries: the EQDP entry that makes the game load a model
-    /// there, and — when the men's wearer needs the extra skeleton the item loads for the women — that Est entry for
-    /// the men too, as the Body size panel's "Refit for" saves it.
+    /// What a version for the other sex saved at <paramref name="save"/> carries: the EQDP entry that makes the game load
+    /// a model there, and — when its wearer needs the extra skeleton the item loads for the sex it was made for — that
+    /// Est entry for them too, as the Body size panel's "Refit for" saves it.
     /// </summary>
-    internal static List<object> MensManipulations(RacialModelBake.Route route, EstPlan? est, string save)
+    internal static List<object> VersionManipulations(RacialModelBake.Route route, EstPlan? est, string save)
     {
         var manipulations = new List<object>();
         if (route.Eqdp(save) is { } eqdp) manipulations.Add(eqdp);
