@@ -16,6 +16,7 @@ public class MadeOnAlwaysMixedLocalTests(ITestOutputHelper output)
 {
     [LocalDataFact(Data.EquinoxPack, Data.Yab, Data.Rue, Data.Bibo)]
     [Trait("Plan", "AC-made-on-always-4")]
+    [Trait("Speed", "Slow")]
     public void Equinoxs_own_Yab_and_Rue_sizes_stay_theirs_and_its_Bibo_ones_take_the_pick() // [AC-made-on-always-4]
     {
         var bodies = SizeSetBatch.ScanBodies(LocalData.Path(LocalData.Mods), [Data.Folder(Data.Yab), Data.Folder(Data.Rue), Data.Folder(Data.Bibo)]);

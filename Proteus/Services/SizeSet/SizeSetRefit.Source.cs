@@ -548,10 +548,11 @@ internal static partial class SizeSetRefit
     /// <summary>
     /// How much of a size's skin must be another body's alone, point for point, for it to be that body's own size and not
     /// the one chosen's (<see cref="UseOf"/>). An author's own size is rarely Exact, the garment hiding or reshaping some of
-    /// the skin: Equinox's YAB Small shares 89% of its points with YAB, This Old Thing's Neolithe sizes 42% with Neolithe.
-    /// Oblique and Equinox's old Bibo+ sizes share at most 5% with any body, by chance.
+    /// the skin: of Equinox's own YAB and Rue sizes, 54 to 88% is that body's and not Bibo+'s. Oblique and Equinox's old
+    /// Bibo+ sizes share at most 5% with any other body, by chance. The line is the one below which an exact share places
+    /// no garment (<see cref="AutoRefitDecisions.WeakShare"/>).
     /// </summary>
-    internal const float AnotherBodys = 0.20f;
+    internal const float AnotherBodys = AutoRefitDecisions.WeakShare;
 
     /// <summary>Which answer a size's source is taken from (<see cref="UseOf"/>).</summary>
     internal enum SourceUse

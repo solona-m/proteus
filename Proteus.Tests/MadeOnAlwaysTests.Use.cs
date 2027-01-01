@@ -41,10 +41,10 @@ public class MadeOnAlwaysUseTests
         Assert.Equal(Use.Pick, Of(Auto("Body B", Confidence.Exact), OnPick(MadeOnFit.Taken, true, 99)));
         Assert.Equal(Use.Automatic, Of(Auto("Body B", Confidence.Exact), OnPick(MadeOnFit.Taken, true, 100)));
         Assert.Equal(Use.Automatic, Of(Auto("Body B", Confidence.Exact), OnPick(MadeOnFit.TooFar, false, 100)));
-        // Not Exact: only when a fifth of its skin is that body's alone, and never by fewer than 100 points.
+        // Not Exact: only when a quarter of its skin is that body's alone, and never by fewer than 100 points.
         var likely = Auto("Body B", Confidence.Likely);
-        Assert.Equal(Use.Pick, Of(likely, OnPick(MadeOnFit.Taken, true, 5000) with { OwnShare = 0.19f }));
-        Assert.Equal(Use.Automatic, Of(likely, OnPick(MadeOnFit.Taken, true, 5000) with { OwnShare = 0.20f }));
+        Assert.Equal(Use.Pick, Of(likely, OnPick(MadeOnFit.Taken, true, 5000) with { OwnShare = 0.24f }));
+        Assert.Equal(Use.Automatic, Of(likely, OnPick(MadeOnFit.Taken, true, 5000) with { OwnShare = 0.25f }));
         Assert.Equal(Use.Pick, Of(likely, OnPick(MadeOnFit.Taken, true, 99) with { OwnShare = 0.9f }));
     }
 
