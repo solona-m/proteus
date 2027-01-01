@@ -100,7 +100,7 @@ public sealed partial class PartsPanel
 
     private AccessoryBlock CurrentAccessoryBlock()
         => GateFor(ticked.Count, AccessoryKept().Count, TargetIsContent, AccessoryGearModel, AccessoryEditUnsaved,
-                   accessoryJob != null,
+                   accessoryJob != null || shineJob != null,
                    copyAwaitingEnable != null && string.Equals(copyAwaitingEnable, modDir, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The button, under "Make a switch from the ticked parts".</summary>

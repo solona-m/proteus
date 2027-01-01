@@ -2967,6 +2967,154 @@
     "message": "Male, wo der Wind dieses Kleidungsstück bewegt; Rot zeigt, wie stark.\nEs wird in die zweite Vertexfarbe des Modells geschrieben.",
     "description": ""
   },
+  "Parts.Tool.Flow": {
+    "message": "Haarrichtung",
+    "description": ""
+  },
+  "Parts.Tool.Flow.Tip": {
+    "message": "Ziehe an einer Strähne entlang, vom Ansatz zur Spitze, und ihr Glanz folgt den Haaren.\nEs wird im Modell der Frisur gespeichert und fällt bei glänzendem Haar am meisten auf.",
+    "description": ""
+  },
+  "Parts.Flow.Help": {
+    "message": "Damit folgt der helle Lichtstreifen auf dem Haar den Strähnen. Hat das Haar noch keine Richtungen, beginne mit „Aus UVs setzen“ und erhöhe den Glanz, um den Streifen zu sehen. Kämme dann jede Strähne, die falsch aussieht. Kämme vom Ansatz zur Spitze. Halte Strg, um Strähnen ineinander übergehen zu lassen; kämme Strähnen, die in entgegengesetzte Richtungen zeigen, zuerst.",
+    "description": ""
+  },
+  "Parts.Flow.Strength.Tip": {
+    "message": "Wie weit sich die Haare mit jedem Zug drehen.",
+    "description": ""
+  },
+  "Parts.Flow.Lines": {
+    "message": "Richtungen anzeigen",
+    "description": ""
+  },
+  "Parts.Flow.Lines.Tip": {
+    "message": "Jede Linie verläuft vom Ansatz zur Spitze, mit einem Punkt am Ansatz.\nDie Linien sind nur eine Hilfe und erscheinen nie auf dem Haar selbst.",
+    "description": ""
+  },
+  "Parts.Flow.FromUv": {
+    "message": "Aus UVs setzen",
+    "description": ""
+  },
+  "Parts.Flow.FromUv.Tip": {
+    "message": "Gibt jedem nicht gesperrten Teil der Haare eine Richtung entlang seiner Texturstreifen.\nDas ersetzt, was du dort gekämmt hast; Rückgängig holt es zurück.\nIst eine Strähne verkehrt herum, kämme sie.",
+    "description": ""
+  },
+  "Parts.Flow.NoHair": {
+    "message": "Nichts in diesem Modell verwendet den Haar-Shader, daher würden Haarrichtungen hier nichts ändern.",
+    "description": ""
+  },
+  "Parts.Flow.NoRoom": {
+    "message": "In der Modelldatei dieser Frisur ist kein Platz mehr für Haarrichtungen.",
+    "description": ""
+  },
+  "Parts.Flow.SomeNotHair": {
+    "message": "Teile, die den Haar-Shader nicht verwenden, bleiben unverändert.",
+    "description": ""
+  },
+  "Parts.Flow.SomeNoRoom": {
+    "message": "Für einige Teile ist in der Modelldatei kein Platz für Haarrichtungen; sie lassen sich nicht kämmen.",
+    "description": ""
+  },
+  "Parts.Flow.AddsDirections": {
+    "message": "Ein Teil dieser Haare speichert noch keine Richtungen. Sie werden beim Kämmen hinzugefügt; der Rest des Teils folgt seinen UVs.",
+    "description": ""
+  },
+  "Parts.Flow.Unreadable.Fmt": {
+    "message": "Die Haarrichtungen dieses Modells konnten nicht gelesen werden: {0}",
+    "description": ""
+  },
+  "Parts.Flow.Reading": {
+    "message": "Die Haarrichtungen werden gelesen…",
+    "description": ""
+  },
+  "Parts.Flow.Combed.Fmt": {
+    "message": "{0} Punkte gekämmt",
+    "description": ""
+  },
+  "Parts.Flow.Refused.Fmt": {
+    "message": "Haarrichtungen konnten {0} Mesh(es) nicht hinzugefügt werden: Dort ist kein Platz.",
+    "description": ""
+  },
+  "Parts.Flow.SizeLeftOut.Fmt": {
+    "message": "kein Platz für Haarrichtungen auf {0}",
+    "description": ""
+  },
+  "Parts.Flow.Shine": {
+    "message": "Glanz",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Tip": {
+    "message": "Macht die ganzen Haare glänzender, sodass der Glanz den gekämmten Richtungen folgt.\nHaare ohne Richtungen ändern sich kaum. Helle Haare brauchen mehr als dunkle.\nEs wird in der Textur der Haare gespeichert, daher ändern sich auch alle Optionen und Frisuren in diesem Mod, die sie mitbenutzen.\n0 stellt die Textur des Autors wieder her; Rückgängig für Pinselstriche ändert daran nichts.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Reading": {
+    "message": "Texturen dieser Haare werden gesucht…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Working": {
+    "message": "Glanz wird gesetzt…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Undoing": {
+    "message": "Die Dateien des Autors werden wiederhergestellt…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Busy": {
+    "message": "In diesen Mod wird gerade noch etwas anderes gespeichert. Danach lässt sich der Glanz einstellen.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NotHair": {
+    "message": "Glanz wirkt nur auf Teile mit dem Haar-Shader.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoMask": {
+    "message": "Das Material dieser Haare hat keine Textur, die den Glanz bestimmt.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NotInMod": {
+    "message": "Der Glanz dieser Haare kommt aus einer Textur, die nicht in diesem Mod liegt. Er lässt sich hier nicht ändern.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.OtherUse": {
+    "message": "Die Glanztextur dieser Haare wird in diesem Mod auch für etwas anderes verwendet, das dadurch verdorben würde.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Unsupported": {
+    "message": "Die Glanztextur dieser Haare hat ein Format, das hier nicht geändert werden kann.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoEncoder": {
+    "message": "Die Texturen dieser Haare sind zu groß, um sie auf diesem PC zu komprimieren, weil der schnelle Kompressor von Proteus nicht geladen wurde.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.SomeLeft.Fmt": {
+    "message": "{0} Textur(en) dieser Haare können keinen Glanz annehmen und bleiben, wie sie sind.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Set.Fmt": {
+    "message": "Glanz auf {0} % gesetzt.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Restored": {
+    "message": "Die Haare haben wieder den Glanz des Autors.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoBackup.Fmt": {
+    "message": "Die Kopie des Autors von {0} fehlt, daher wurde der Glanz nicht geändert. Installiere den Mod neu, um sie zurückzubekommen.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Changed.Fmt": {
+    "message": "{0} hat sich währenddessen geändert und wurde nicht angetastet. Stelle den Glanz noch einmal ein.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Stuck.Fmt": {
+    "message": "{0} wurde aktualisiert, seit der Glanz gesetzt wurde, und die alte Kopie ließ sich nicht beiseitelegen. Schließe alle Programme, die die Dateien des Mods verwenden, und versuche es erneut.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Failed.Fmt": {
+    "message": "Der Glanz von {0} konnte nicht geändert werden. Schließe alle Programme, die die Dateien des Mods verwenden, und versuche es erneut.",
+    "description": ""
+  },
   "Parts.Tool.Move": {
     "message": "Verschieben",
     "description": ""
@@ -3356,11 +3504,19 @@
     "description": ""
   },
   "Parts.Brush.Revert.Tip": {
-    "message": "Stellt jedes Modell, das der Pinsel in diesem Mod verändert hat, genau so\nwieder her, wie sein Autor es gemacht hat.",
+    "message": "Stellt jedes Modell, das der Pinsel in diesem Mod verändert hat, und jede\nvom Glanz veränderte Haartextur genau so wieder her, wie sein Autor es gemacht hat.",
     "description": ""
   },
   "Parts.Brush.Reverted.Fmt": {
-    "message": "{0} Modell(e) wiederhergestellt, wie der Autor sie gemacht hat.",
+    "message": "{0} Datei(en) wiederhergestellt, wie der Autor sie gemacht hat.",
+    "description": ""
+  },
+  "Parts.Brush.Revert.Kept.Fmt": {
+    "message": "{0} Haartextur(en) haben sich seit dem Setzen des Glanzes geändert und bleiben, wie sie sind.",
+    "description": ""
+  },
+  "Parts.Brush.Revert.Stuck.Fmt": {
+    "message": "Die alten Kopien von {0} geänderten Haartextur(en) ließen sich nicht beiseitelegen. Schließe alle Programme, die die Dateien des Mods verwenden, und nimm es erneut zurück.",
     "description": ""
   },
   "Parts.Brush.Revert.Arm.Tip": {
@@ -3463,8 +3619,12 @@
     "message": "Nimm zuerst {0} zurück: es wurde nach dem Pinsel auf dasselbe Modell angewendet, also würde das Zurücknehmen des Pinsels es mit aufheben.",
     "description": ""
   },
+  "MeshVolume.Revert.TextureStuck": {
+    "message": "Eine Haartextur hat sich seit dem Setzen des Glanzes geändert, und ihre alte Sicherung ließ sich nicht beiseitelegen. Es wurde nichts geändert.",
+    "description": ""
+  },
   "MeshVolume.Revert.NoBackups": {
-    "message": "Keines der Originalmodelle war zum Wiederherstellen zu finden.",
+    "message": "Keine der Originaldateien war zum Wiederherstellen zu finden.",
     "description": ""
   },
   "MeshVolume.Feature.Toggles": {

@@ -45,6 +45,46 @@ internal sealed record StudioDragOutcome(StudioRefusal? Refused, string Kind, bo
                                          bool Saved, string? Status, bool StatusIsError, IReadOnlyList<StudioFile> Files,
                                          int EditVersion, IReadOnlyDictionary<string, object?>? State);
 
+/// <summary>One stroke of the Hair flow tool, already validated: <c>points</c> in the model, <c>screen</c> pixels, or
+/// <c>uv</c> for its Set from UVs.</summary>
+internal sealed record StudioCombRequest(string Kind, IReadOnlyList<Vector3> Points, IReadOnlyList<Vector2> Screen, float RadiusMm,
+                                         float Strength, Vector3 ToViewer, bool Smooth);
+
+/// <summary>A vertex a stroke turned, and its stored direction (tip to root) before and after.</summary>
+internal sealed record StudioCombSample(int Vertex, Vector3 Before, Vector3 After);
+
+/// <summary>What <c>studio-comb</c> did.</summary>
+/// <param name="Changed">Vertices changed, counted once per dab.</param>
+/// <param name="MeshesAdded">Combed meshes whose file stored no directions.</param>
+/// <param name="MeshesRefused">Hair meshes that can't be combed: no room, or a type that can't be written.</param>
+/// <param name="BoneTurnDeg">A screen stroke's: the turn between the bones under its first and last points.</param>
+internal sealed record StudioCombOutcome(StudioRefusal? Refused, string Kind, int Changed, int MeshesAdded, int MeshesRefused,
+                                         bool Saved, string? Status, bool StatusIsError, IReadOnlyList<StudioCombSample> Sample,
+                                         float? BoneTurnDeg, IReadOnlyList<StudioFile> Files, int EditVersion,
+                                         IReadOnlyDictionary<string, object?>? State);
+
+/// <summary><c>GET /studio/flow</c>, already validated.</summary>
+internal sealed record StudioFlowRequest(string Part, int Count);
+
+/// <summary>What <c>GET /studio/flow</c> found: refused, or its answer body.</summary>
+internal sealed record StudioFlowOutcome(StudioRefusal? Refused, object? Body);
+
+/// <summary>What starting <c>studio-shine</c> did: refused, or started the panel's job <see cref="Run"/>.</summary>
+internal sealed record StudioShineStart(StudioRefusal? Refused, int Run);
+
+/// <summary>That job's state: still writing, or done with <see cref="Result"/>.</summary>
+internal sealed record StudioShineStatus(bool Running, StudioShineResult? Result);
+
+/// <summary>A texture <c>studio-shine</c> did not set, mod-relative, and why.</summary>
+internal sealed record StudioShineSkip(string File, string Reason);
+
+/// <summary>A finished set.</summary>
+/// <param name="Files">The textures the session has changed and the record still names, hashed after this set.</param>
+/// <param name="Left">The hair's textures the tool leaves alone.</param>
+/// <param name="Failed">The textures this set could not write.</param>
+internal sealed record StudioShineResult(int Percent, IReadOnlyList<StudioFile> Files, IReadOnlyList<StudioShineSkip> Left,
+                                         IReadOnlyList<StudioShineSkip> Failed, string? Error);
+
 /// <summary>The Matcaps tool's click preview, already validated: tick <see cref="Parts"/> and click an image or a library
 /// option, or <see cref="End"/> the preview.</summary>
 internal sealed record StudioMatcapPreviewRequest(IReadOnlyList<string> Parts, string? Image, bool Pack, string? Library,
@@ -224,6 +264,21 @@ internal interface IStudioHarness
     /// model and files are exactly as the harness left them, so a later put-back can never take the user's work for
     /// the harness's. Framework thread.</summary>
     StudioDragOutcome Drag(StudioDragRequest request, StudioSession session);
+
+    /// <summary>Run one stroke of the Hair flow tool (or its Set from UVs) through the tool's own code, and save it —
+    /// refused (studio-changed) as <see cref="Drag"/> is. Framework thread.</summary>
+    StudioCombOutcome Comb(StudioCombRequest request, StudioSession session);
+
+    /// <summary>Set the Hair flow tool's Shine through the tool's own job, as letting go of the slider does — refused
+    /// (studio-changed) as <see cref="Drag"/> is. What it wrote is recorded in <paramref name="session"/> when it ends, whether
+    /// or not anyone asks for its status. Framework thread.</summary>
+    StudioShineStart StartShine(int percent, StudioSession session);
+
+    /// <summary>The state of Shine job <paramref name="run"/>; null when it is not this panel's latest. Framework thread.</summary>
+    StudioShineStatus? ShineStatus(int run, StudioSession session);
+
+    /// <summary>A part's strand directions as the open edit has them. Framework thread. Reads only.</summary>
+    StudioFlowOutcome Flow(StudioFlowRequest request);
 
     /// <summary>End the session at put-back: check, revert and restore in one call. Framework thread.</summary>
     StudioPutBack EndSession(StudioSession session, bool refreshGame);

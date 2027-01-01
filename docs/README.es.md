@@ -101,6 +101,7 @@ Las herramientas:
 | Agarrar | Presiona sobre la tela y arrastra: la tela alrededor del pincel sigue al ratón como si fuera goma, con más fuerza en el centro y sin borde duro. El tamaño del pincel fija cuánta tela acompaña, y Ctrl+Z deshace un agarre. |
 | Puente | Pinta sobre un hueco, como la hendidura entre los glúteos o un pliegue, para estirar la tela recta por encima en lugar de que siga al cuerpo hacia dentro. Solo levanta. |
 | Viento | Pinta cuánto mece el viento del juego la prenda, mostrado en rojo. Mantén Ctrl, o pon **Cantidad** a 0 %, para borrar. |
+| Dirección del pelo | Para el pelo: peina un mechón de la raíz a la punta y su brillo seguirá las hebras. Mantén Ctrl para fundir unas hebras con otras. **Tomar de las UV** da a todo el pelo una dirección de partida, y **Brillo** lo hace todo más brillante, en cada opción del mod que comparte su textura, para que las direcciones se noten; con 0 vuelve el brillo del autor. |
 | Matcaps | Da a las partes que marques un matcap: un aspecto brillante, de cristal o de gema pintado a partir de la imagen de una esfera. Ver [Matcaps](#matcaps) más abajo. |
 | Mover | Arrastra una pieza, unos pocos polígonos o, con **Todo**, todas las piezas marcadas a la vez, con flechas: una flecha la mueve a lo largo de ese eje, un cuadrado por ese plano. Ver [Mover, girar y escalar](#mover-girar-y-escalar) más abajo. |
 | Girar | Gira una pieza alrededor de su centro: arrastra un anillo de color para girarla sobre ese eje, o el anillo exterior para girarla respecto a tu vista. |
@@ -121,7 +122,7 @@ Las herramientas:
 
 - Cada trazo se guarda en el mod un momento después de soltar. El primer guardado copia el modelo original en `Proteus/meshvolume-backup/` dentro del mod.
 - **Deshacer trazo** (o Ctrl+Z) retira el último trazo. **Empezar de nuevo** descarta todos los trazos de este modelo.
-- **Deshacer lo guardado** (mantén Ctrl o Mayús y haz clic) devuelve cada modelo que el pincel cambió en este mod exactamente a como lo hizo su autor.
+- **Deshacer lo guardado** (mantén Ctrl o Mayús y haz clic) devuelve cada modelo que el pincel cambió en este mod exactamente a como lo hizo su autor. También devuelve las texturas de pelo que cambió **Brillo**.
 - Los interruptores de piezas, el ajuste a sombreros y el pincel guardan cada uno su propia copia de seguridad. Si más de uno ha cambiado el mismo modelo, deshaz primero el más reciente. Proteus te avisa si lo intentas en otro orden.
 - Los deslizadores de cuerpo de un modelo no siempre pueden seguir una edición. Cuando algunos puntos no pudieron moverse con ella, Proteus dice cuántos, y activar ese deslizador puede hacer que la ropa vuelva a atravesarse en algunos sitios.
 - La mayoría de las mallas con mods no tienen canal de viento. El primer trazo de viento que se guarda añade uno, y ajusta los materiales de la prenda para que el viento pueda moverla. Los materiales que vienen del juego y no del mod no se pueden ajustar.

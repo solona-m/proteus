@@ -2967,6 +2967,154 @@
     "message": "この装備を風が揺らす場所を塗ります。赤の濃さが揺れの強さです。\nモデルの2番目の頂点カラーに書き込まれます。",
     "description": ""
   },
+  "Parts.Tool.Flow": {
+    "message": "髪の流れ",
+    "description": ""
+  },
+  "Parts.Tool.Flow.Tip": {
+    "message": "髪の束に沿って根元から毛先へドラッグすると、ハイライトが毛の流れに沿います。\n髪型のモデル自体に保存され、ツヤのある髪ほどよく分かります。",
+    "description": ""
+  },
+  "Parts.Flow.Help": {
+    "message": "髪の明るいツヤの帯が、毛の流れに沿うようにします。まだ向きがない髪は「UV から設定」から始め、「ツヤ」を上げて帯を確認してください。そのあと、おかしく見える毛束をとかします。根元から毛先へとかします。Ctrl を押しながら塗ると隣の毛となじみます。向きが正反対の毛は、先にとかしてください。",
+    "description": ""
+  },
+  "Parts.Flow.Strength.Tip": {
+    "message": "一度なでるごとに毛の向きがどれだけ変わるかです。",
+    "description": ""
+  },
+  "Parts.Flow.Lines": {
+    "message": "向きを表示",
+    "description": ""
+  },
+  "Parts.Flow.Lines.Tip": {
+    "message": "線は根元から毛先へ伸び、根元側に点が付きます。\n線は目安で、髪そのものには表示されません。",
+    "description": ""
+  },
+  "Parts.Flow.FromUv": {
+    "message": "UV から設定",
+    "description": ""
+  },
+  "Parts.Flow.FromUv.Tip": {
+    "message": "ロックしていない髪の各パーツに、テクスチャの帯に沿った向きを付けます。\nそこでとかした内容は置き換わりますが、「戻す」で元に戻ります。\n上下逆になった束は、とかして直してください。",
+    "description": ""
+  },
+  "Parts.Flow.NoHair": {
+    "message": "このモデルには髪用シェーダーを使う部分がないため、毛の向きを変えても見た目は変わりません。",
+    "description": ""
+  },
+  "Parts.Flow.NoRoom": {
+    "message": "この髪のモデルファイルには、毛の向きを保存する余地がありません。",
+    "description": ""
+  },
+  "Parts.Flow.SomeNotHair": {
+    "message": "髪用シェーダーを使わないパーツはそのまま残ります。",
+    "description": ""
+  },
+  "Parts.Flow.SomeNoRoom": {
+    "message": "一部のパーツはモデルファイルに毛の向きを保存する余地がなく、とかせません。",
+    "description": ""
+  },
+  "Parts.Flow.AddsDirections": {
+    "message": "この髪の一部には、まだ向きが保存されていません。とかすと追加され、そのパーツの残りは UV に沿った向きになります。",
+    "description": ""
+  },
+  "Parts.Flow.Unreadable.Fmt": {
+    "message": "このモデルの毛の向きを読み取れませんでした：{0}",
+    "description": ""
+  },
+  "Parts.Flow.Reading": {
+    "message": "この髪の毛の向きを読み取っています…",
+    "description": ""
+  },
+  "Parts.Flow.Combed.Fmt": {
+    "message": "{0} 点をとかしました",
+    "description": ""
+  },
+  "Parts.Flow.Refused.Fmt": {
+    "message": "{0} 個のメッシュに毛の向きを追加できませんでした：余地がありません。",
+    "description": ""
+  },
+  "Parts.Flow.SizeLeftOut.Fmt": {
+    "message": "{0} には毛の向きを保存する余地がありません",
+    "description": ""
+  },
+  "Parts.Flow.Shine": {
+    "message": "ツヤ",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Tip": {
+    "message": "髪全体のツヤを強め、とかした向きに沿ってハイライトが出るようにします。\n向きのない髪はほとんど変わりません。明るい髪は暗い髪より強めにしてください。\n髪のテクスチャ自体に保存されるため、この MOD でそれを共有するオプションや髪型もすべて変わります。\n0 にすると作者のテクスチャに戻ります。ブラシの「戻す」では変わりません。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Reading": {
+    "message": "この髪のテクスチャを調べています…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Working": {
+    "message": "ツヤを適用中…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Undoing": {
+    "message": "作者のファイルに戻しています…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Busy": {
+    "message": "この MOD にほかの内容を保存中です。終わるとツヤを設定できます。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NotHair": {
+    "message": "ツヤは髪用シェーダーを使うパーツにだけ効きます。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoMask": {
+    "message": "この髪のマテリアルには、ツヤを決めるテクスチャがありません。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NotInMod": {
+    "message": "この髪のツヤはこの MOD に含まれないテクスチャで決まるため、ここでは変更できません。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.OtherUse": {
+    "message": "この髪のツヤのテクスチャは、この MOD の別の用途にも使われており、変更するとそちらが崩れます。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Unsupported": {
+    "message": "この髪のツヤのテクスチャは、ここでは変更できない形式です。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoEncoder": {
+    "message": "Proteus の高速圧縮機能を読み込めなかったため、この PC ではこの髪のテクスチャが大きすぎて圧縮できません。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.SomeLeft.Fmt": {
+    "message": "この髪のテクスチャのうち {0} 件はツヤを変更できず、そのまま残ります。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Set.Fmt": {
+    "message": "ツヤを {0}% に設定しました。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Restored": {
+    "message": "髪が作者本来のツヤに戻りました。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoBackup.Fmt": {
+    "message": "{0} の作者のコピーが見つからないため、ツヤは変更されませんでした。MOD を再インストールすると元に戻せます。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Changed.Fmt": {
+    "message": "ツヤの設定中に {0} が変更されたため、そのままにしました。もう一度設定してください。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Stuck.Fmt": {
+    "message": "{0} はツヤの設定後に更新されており、古いコピーを移動できませんでした。MOD のファイルを使用しているプログラムを閉じて、もう一度お試しください。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Failed.Fmt": {
+    "message": "{0} のツヤを変更できませんでした。MOD のファイルを使用しているプログラムを閉じて、もう一度お試しください。",
+    "description": ""
+  },
   "Parts.Tool.Move": {
     "message": "移動",
     "description": ""
@@ -3356,11 +3504,19 @@
     "description": ""
   },
   "Parts.Brush.Revert.Tip": {
-    "message": "この MOD でブラシが変更したすべてのモデルを、作者が作ったときの状態に\n正確に戻します。",
+    "message": "この MOD でブラシが変更したすべてのモデルと、ツヤで変更した髪のテクスチャを、\n作者が作ったときの状態に正確に戻します。",
     "description": ""
   },
   "Parts.Brush.Reverted.Fmt": {
-    "message": "{0} 件のモデルを作者の状態に戻しました。",
+    "message": "{0} 件のファイルを作者の状態に戻しました。",
+    "description": ""
+  },
+  "Parts.Brush.Revert.Kept.Fmt": {
+    "message": "ツヤの設定後に変更された髪のテクスチャ {0} 件は、そのまま残しました。",
+    "description": ""
+  },
+  "Parts.Brush.Revert.Stuck.Fmt": {
+    "message": "変更された髪のテクスチャ {0} 件の古いコピーを移動できませんでした。MOD のファイルを使用しているプログラムを閉じて、もう一度元に戻してください。",
     "description": ""
   },
   "Parts.Brush.Revert.Arm.Tip": {
@@ -3463,8 +3619,12 @@
     "message": "先に{0}を元に戻してください。ブラシの後に同じモデルに適用されているため、ここでブラシを戻すとそれも消えてしまいます。",
     "description": ""
   },
+  "MeshVolume.Revert.TextureStuck": {
+    "message": "ツヤの設定後に髪のテクスチャが変更されており、古いバックアップを移動できませんでした。何も変更していません。",
+    "description": ""
+  },
   "MeshVolume.Revert.NoBackups": {
-    "message": "復元する元のモデルが見つかりません。",
+    "message": "復元する元のファイルが見つかりません。",
     "description": ""
   },
   "MeshVolume.Feature.Toggles": {

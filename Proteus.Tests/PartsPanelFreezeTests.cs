@@ -19,7 +19,7 @@ public class PartsPanelFreezeTests
         var expected = new[]
         {
             PartsPanel.Tool.Inflate, PartsPanel.Tool.Deflate, PartsPanel.Tool.Relax, PartsPanel.Tool.Smooth,
-            PartsPanel.Tool.Bridge, PartsPanel.Tool.Wind, PartsPanel.Tool.Grab, PartsPanel.Tool.Move,
+            PartsPanel.Tool.Bridge, PartsPanel.Tool.Wind, PartsPanel.Tool.Flow, PartsPanel.Tool.Grab, PartsPanel.Tool.Move,
             PartsPanel.Tool.Rotate, PartsPanel.Tool.Scale,
         };
         var notFreezing = new[] { PartsPanel.Tool.Navigate, PartsPanel.Tool.Retarget, PartsPanel.Tool.Matcap };

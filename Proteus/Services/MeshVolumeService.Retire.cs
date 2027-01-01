@@ -91,27 +91,16 @@ internal static partial class MeshVolumeService
                 return new RetireOutcome(false, RecordUnreadable, 0);
             var named = record == null
                 ? []
-                : wanted.Where(r => record.Files.Contains(r, StringComparer.OrdinalIgnoreCase)
-                                    || record.Versions.ContainsKey(r) || record.Worst.ContainsKey(r)).ToList();
+                : wanted.Where(record.Names).ToList();
             if (record == null || named.Count == 0) return new RetireOutcome(true, "nothing", 0);
             if (check) return new RetireOutcome(true, "would-retire", named.Count);
 
             // What each entry was, to put back for a backup that cannot be moved out.
-            var saved = named.ToDictionary(r => r,
-                r => (Files: record.Files.Where(f => f.Equals(r, StringComparison.OrdinalIgnoreCase)).ToList(),
-                      Version: record.Versions.TryGetValue(r, out var v) ? v : (int?)null,
-                      Worst: record.Worst.TryGetValue(r, out var w) ? w : (float?)null),
-                StringComparer.OrdinalIgnoreCase);
-            foreach (var rel in named)
-            {
-                record.Files.RemoveAll(f => f.Equals(rel, StringComparison.OrdinalIgnoreCase));
-                record.Versions.Remove(rel);
-                record.Worst.Remove(rel);
-            }
+            var saved = named.ToDictionary(r => r, record.Take, StringComparer.OrdinalIgnoreCase);
             var recordPath = Path.Combine(modRoot, SidecarDiscoveryService.SidecarSubdir, RecordFile);
             try
             {
-                if (record.Files.Count == 0 && record.Versions.Count == 0 && record.Worst.Count == 0) File.Delete(recordPath);
+                if (record.IsEmpty) File.Delete(recordPath);
                 else WriteRecord(modRoot, record);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -139,13 +128,7 @@ internal static partial class MeshVolumeService
             if (notMoved.Count > 0)
             {
                 // Still in the mod: recorded again, so the record and the backups agree.
-                foreach (var rel in notMoved)
-                {
-                    var (files, version, worst) = saved[rel];
-                    record.Files.AddRange(files);
-                    if (version is { } v) record.Versions[rel] = v;
-                    if (worst is { } w) record.Worst[rel] = w;
-                }
+                foreach (var rel in notMoved) record.PutBack(rel, saved[rel]);
                 string which = string.Join(";", notMoved);
                 try { WriteRecord(modRoot, record); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

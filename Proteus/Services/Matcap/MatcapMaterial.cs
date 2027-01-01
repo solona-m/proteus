@@ -39,11 +39,27 @@ internal static class MatcapMaterial
         IReadOnlyDictionary<uint, float[]> Constants, int ColorTableBytes)
     {
         /// <summary>The texture bound to sampler <paramref name="id"/>, or null.</summary>
-        public string? TextureOf(uint id)
+        public string? TextureOf(uint id) => IndexOf(id) is >= 0 and var at ? Textures[at] : null;
+
+        /// <summary>The table index of the texture bound to sampler <paramref name="id"/>, or -1.</summary>
+        public int IndexOf(uint id)
         {
             foreach (var (sid, tex) in Samplers)
-                if (sid == id && tex >= 0 && tex < Textures.Count) return Textures[tex];
-            return null;
+                if (sid == id && tex >= 0 && tex < Textures.Count) return tex;
+            return -1;
+        }
+
+        /// <summary>Each texture's flags, in table order.</summary>
+        public IReadOnlyList<ushort> TextureFlags { get; init; } = [];
+
+        /// <summary>The path the game loads texture <paramref name="index"/> from: with flag 0x8000, "--name.tex" in the
+        /// same folder as the name written (older mods ship both).</summary>
+        public string LoadedPath(int index)
+        {
+            var path = Textures[index].Replace('\\', '/');
+            if (index >= TextureFlags.Count || (TextureFlags[index] & 0x8000) == 0) return path;
+            int name = path.LastIndexOf('/') + 1;
+            return path[..name] + "--" + path[name..];
         }
 
         public bool IsReflection => string.Equals(Shader, MatcapMaterial.Shader, StringComparison.OrdinalIgnoreCase);
@@ -88,7 +104,10 @@ internal static class MatcapMaterial
             int sampAt = constAt + consts * 8;
             var samplers = new List<(uint, int)>();
             for (int i = 0; i < samps; i++) samplers.Add((U32(b, sampAt + i * 12), b[sampAt + i * 12 + 8]));
-            return new Header(Str(shpkOff), textures, samplers, constants, cs > 0 ? dataSet : 0);
+            return new Header(Str(shpkOff), textures, samplers, constants, cs > 0 ? dataSet : 0)
+            {
+                TextureFlags = Enumerable.Range(0, tex).Select(i => U16(b, 16 + i * 4 + 2)).ToList(),
+            };
         }
         catch { return null; }
     }

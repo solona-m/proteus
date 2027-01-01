@@ -35,6 +35,12 @@ public interface IBrushSurface
     /// under way; null between strokes or where it cannot be had. What the grab brush drags along.
     /// </summary>
     (Vector3 Origin, Vector3 Dir)? MouseRay { get; }
+
+    /// <summary>
+    /// The ray under an absolute screen pixel, in the model's space as the surface lies at <see cref="Cursor"/> NOW: where a
+    /// lock crosses bones, a drag's direction has to be read through the bone under the mouse. Null off the model.
+    /// </summary>
+    (Vector3 Origin, Vector3 Dir)? RayAtHit(Vector2 pixel);
 }
 
 /// <summary>
@@ -115,6 +121,16 @@ public sealed unsafe partial class LiveBrush(IObjectTable objects, IDataManager 
     /// </summary>
     private Matrix4x4? strokeUnskin;
 
+    /// <summary>The world-to-model transform at this frame's hit; null where there is none.</summary>
+    private Matrix4x4? hitUnskin;
+
+    public (Vector3 Origin, Vector3 Dir)? RayAtHit(Vector2 pixel) => hitUnskin is { } unskin ? RayThrough(pixel, unskin) : null;
+
+    private static (Vector3 Origin, Vector3 Dir)? RayThrough(Vector2 pixel, Matrix4x4 unskin)
+        => ScreenProjection.TryScreenRay(pixel - ImGui.GetMainViewport().Pos, out var from, out var dir)
+            ? (Vector3.Transform(from, unskin), Vector3.TransformNormal(dir, unskin))
+            : null;
+
     /// <summary>Why the brush cannot paint right now, for the tab to show; null when it can.</summary>
     public string? Problem { get; private set; }
 
@@ -128,6 +144,7 @@ public sealed unsafe partial class LiveBrush(IObjectTable objects, IDataManager 
     /// <param name="modelBytes">Its bytes as the brush opened it — the file the edit's vertex order belongs to.</param>
     /// <param name="brushRadius">In the model's units (metres).</param>
     /// <param name="showWind">Draw the painted wind over the garment — while the wind brush is the tool.</param>
+    /// <param name="showFlow">Draw the strands' directions over the hair, as lines.</param>
     /// <param name="mirror">The brush also paints the mirror image across the midline: draw a second ring there.</param>
     /// <param name="partOf">Which part a vertex (ModelPartReader order) belongs to, as any stable id — lets Shift
     /// light up the whole part under the mouse; null for no part locking.</param>
@@ -177,7 +194,8 @@ public sealed unsafe partial class LiveBrush(IObjectTable objects, IDataManager 
                            IReadOnlySet<PolygonSelection.Key>? polygons = null,
                            Action<PolygonSelection.Key>? polygonClicked = null,
                            Func<PolygonSelection.Key, bool>? polygonPickable = null,
-                           float[]? moveFalloff = null, bool grabBrush = false, bool skinMoves = false)
+                           float[]? moveFalloff = null, bool grabBrush = false, bool skinMoves = false,
+                           bool showFlow = false)
     {
         if (skinMoves != this.skinMoves)
         {
@@ -207,6 +225,7 @@ public sealed unsafe partial class LiveBrush(IObjectTable objects, IDataManager 
         volume = solve;
         radius = brushRadius;
         this.showWind = showWind;
+        this.showFlow = showFlow;
         this.mirror = mirror;
         this.partOf = partOf;
         this.lockClicked = lockClicked;
@@ -292,7 +311,8 @@ public sealed unsafe partial class LiveBrush(IObjectTable objects, IDataManager 
     private const float MinRingPixels = 4f;
 
     // ── the wind wash ──
-    private bool showWind;
+    private bool showWind, showFlow;
+    private readonly HairFlowOverlay.Picker flowLines = new();
 
     /// <summary>Triangles with any painted wind, rebuilt when the wind or the mesh changes rather than per frame.</summary>
     private readonly List<int> windTriangles = [];
@@ -321,6 +341,7 @@ public sealed unsafe partial class LiveBrush(IObjectTable objects, IDataManager 
         StrokeEnded = false;
         Hovering = false;
         MouseRay = null;
+        hitUnskin = null;
         int frame = ImGui.GetFrameCount();
         bool brushArmed = brushArmedFrame >= frame - 1;
         bool pickArmed = pickArmedFrame >= frame - 1;
@@ -391,6 +412,7 @@ public sealed unsafe partial class LiveBrush(IObjectTable objects, IDataManager 
         else
         {
             if (showWind) DrawWindWash(projection, m);
+            if (showFlow) DrawFlowLines(projection, m);
             if (!hideLocked) DrawLockedWash(projection, m);
         }
 
@@ -427,9 +449,7 @@ public sealed unsafe partial class LiveBrush(IObjectTable objects, IDataManager 
         if (Painting && strokeUnskin == null && hit is { } first
             && Matrix4x4.Invert(poser.SkinAt(m, m.Triangles[first.Triangle * 3], pose.Root), out var held))
             strokeUnskin = held;
-        if ((Painting || StrokeEnded) && strokeUnskin is { } unskinRay
-            && ScreenProjection.TryScreenRay(io.MousePos - ImGui.GetMainViewport().Pos, out var rayFrom, out var rayDir))
-            MouseRay = (Vector3.Transform(rayFrom, unskinRay), Vector3.TransformNormal(rayDir, unskinRay));
+        if ((Painting || StrokeEnded) && strokeUnskin is { } unskinRay) MouseRay = RayThrough(io.MousePos, unskinRay);
         if (!Painting) strokeUnskin = null;
 
         // A grab held: the cloth it took hold of, wherever the mouse has gone — on the garment, off it, or over other cloth.
@@ -446,20 +466,29 @@ public sealed unsafe partial class LiveBrush(IObjectTable objects, IDataManager 
             return;
         }
 
+        var aim = AimAt(m, h, projection.CameraPosition);
+        Cursor = aim.Cursor;
+        hitUnskin = aim.Unskin;
+        if (aim.ToViewer is { } toViewer) ToViewer = toViewer;
+
+        DrawBrush(projection, h, m, aim.Skin);
+    }
+
+    /// <summary>A hit on the posed garment, back in the model's own space.</summary>
+    private readonly record struct Aim(Vector3 Cursor, Vector3? ToViewer, Matrix4x4 Skin, Matrix4x4? Unskin);
+
+    private Aim AimAt(SkinnedMesh m, LiveMeshHit h, Vector3 camera)
+    {
         // Back into the model through the triangle's UNSHAPED corners, which are the vertices the solve edits.
         int o = h.Triangle * 3;
         var baseTris = m.BaseTriangles;
-        Cursor = h.Interpolate(edited[baseTris[o]], edited[baseTris[o + 1]], edited[baseTris[o + 2]]);
+        var cursor = h.Interpolate(edited[baseTris[o]], edited[baseTris[o + 1]], edited[baseTris[o + 2]]);
 
         // Toward the camera, carried into the model's space through the pose at the hit.
         var skin = poser.SkinAt(m, m.Triangles[o], pose.Root);
-        if (Matrix4x4.Invert(skin, out var unskin))
-        {
-            var toCam = Vector3.TransformNormal(projection.CameraPosition - h.World, unskin);
-            if (toCam.LengthSquared() > 1e-12f) ToViewer = Vector3.Normalize(toCam);
-        }
-
-        DrawBrush(projection, h, m, skin);
+        if (!Matrix4x4.Invert(skin, out var unskin)) return new Aim(cursor, null, skin, null);
+        var toCam = Vector3.TransformNormal(camera - h.World, unskin);
+        return new Aim(cursor, toCam.LengthSquared() > 1e-12f ? Vector3.Normalize(toCam) : null, skin, unskin);
     }
 
     /// <summary>A stroke cannot continue on a garment that is no longer there to paint on.</summary>
@@ -1424,6 +1453,42 @@ public sealed unsafe partial class LiveBrush(IObjectTable objects, IDataManager 
             if (!projection.WorldToScreen(world[tris[o + 1]], out var b)) continue;
             if (!projection.WorldToScreen(world[tris[o + 2]], out var c)) continue;
             dl.AddTriangleFilled(a + origin, b + origin, c + origin, (alpha << 24) | 0x002828EBu);   // ABGR: red
+        }
+    }
+
+    /// <summary>
+    /// The strands' directions as lines over the hair, root (with a dot) to tip, spread evenly over the screen with the nearest
+    /// strand in each spot, and carried onto the pose through each strand's own bones.
+    /// </summary>
+    private void DrawFlowLines(ScreenProjection projection, SkinnedMesh m)
+    {
+        if (volume is not { FlowReady: true } solve) return;
+        var tris = m.Triangles;
+        var bases = m.BaseTriangles;
+        var camera = projection.CameraPosition;
+        flowLines.Clear();
+        int stride = Math.Max(1, m.TriangleCount / MaxWashTriangles);
+        for (int t = 0; t < m.TriangleCount; t += stride)
+        {
+            int o = t * 3;
+            if (!solve.FlowCombable(bases[o]) || (t < hiddenTriangle.Length && hiddenTriangle[t]) || LockedTriangle(m, t)) continue;
+            int a = tris[o], b = tris[o + 1], c = tris[o + 2];
+            int front = FrontOf(m, solve, t);
+            if (front != 0 && Vector3.Dot(Vector3.Cross(world[b] - world[a], world[c] - world[a]), camera - world[a]) * front < 0f) continue;
+            if (projection.WorldToScreen(world[a], out var at)) flowLines.Offer(at, Vector3.DistanceSquared(camera, world[a]), t);
+        }
+
+        var dl = ImGui.GetBackgroundDrawList();
+        var origin = ImGui.GetMainViewport().Pos;
+        foreach (int t in flowLines.Picked)
+        {
+            int v = tris[t * 3];
+            var direction = solve.FlowAt(bases[t * 3]);
+            if (direction == Vector3.Zero) continue;
+            var (root, tip) = HairFlowOverlay.Ends(world[v], Vector3.TransformNormal(direction, poser.SkinAt(m, v, pose.Root)), 0.002f);
+            if (!projection.WorldToScreen(world[v], out var sc) || !projection.WorldToScreen(root, out var sr)
+                || !projection.WorldToScreen(tip, out var st)) continue;
+            HairFlowOverlay.Draw(dl, origin + sc, origin + sr, origin + st, direction);
         }
     }
 

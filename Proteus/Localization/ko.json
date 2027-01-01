@@ -2967,6 +2967,154 @@
     "message": "바람이 이 장비를 흔드는 곳을 칠합니다. 빨간색이 흔들림의 정도입니다.\n모델의 두 번째 버텍스 컬러에 기록됩니다.",
     "description": ""
   },
+  "Parts.Tool.Flow": {
+    "message": "머릿결 방향",
+    "description": ""
+  },
+  "Parts.Tool.Flow.Tip": {
+    "message": "머리카락 가닥을 따라 뿌리에서 끝으로 드래그하면 하이라이트가 머릿결을 따라갑니다.\n헤어 모델 자체에 저장되며, 윤기 있는 머리일수록 잘 보입니다.",
+    "description": ""
+  },
+  "Parts.Flow.Help": {
+    "message": "머리카락의 밝은 윤기 띠가 결을 따라가게 합니다. 아직 방향이 없는 머리는 'UV로 설정'부터 시작하고, '윤기'를 올려 띠를 확인하세요. 그런 다음 이상해 보이는 가닥을 빗습니다. 뿌리에서 끝으로 빗습니다. Ctrl을 누르고 칠하면 이웃한 가닥과 부드럽게 이어집니다. 서로 반대를 향한 가닥은 먼저 빗어 주세요.",
+    "description": ""
+  },
+  "Parts.Flow.Strength.Tip": {
+    "message": "한 번 지나갈 때마다 머릿결이 얼마나 돌아가는지입니다.",
+    "description": ""
+  },
+  "Parts.Flow.Lines": {
+    "message": "방향 표시",
+    "description": ""
+  },
+  "Parts.Flow.Lines.Tip": {
+    "message": "선은 뿌리에서 끝으로 이어지고, 뿌리 쪽에 점이 있습니다.\n선은 안내용일 뿐 머리카락에는 나타나지 않습니다.",
+    "description": ""
+  },
+  "Parts.Flow.FromUv": {
+    "message": "UV로 설정",
+    "description": ""
+  },
+  "Parts.Flow.FromUv.Tip": {
+    "message": "잠그지 않은 머리 부위마다 텍스처 띠를 따라 방향을 줍니다.\n그곳에 빗은 내용을 대체하지만, 되돌리기로 복구됩니다.\n거꾸로 된 가닥은 빗어서 고치세요.",
+    "description": ""
+  },
+  "Parts.Flow.NoHair": {
+    "message": "이 모델에는 헤어 셰이더를 쓰는 부분이 없어, 머릿결 방향을 바꿔도 달라지지 않습니다.",
+    "description": ""
+  },
+  "Parts.Flow.NoRoom": {
+    "message": "이 머리의 모델 파일에는 머릿결 방향을 저장할 공간이 없습니다.",
+    "description": ""
+  },
+  "Parts.Flow.SomeNotHair": {
+    "message": "헤어 셰이더를 쓰지 않는 부위는 그대로 둡니다.",
+    "description": ""
+  },
+  "Parts.Flow.SomeNoRoom": {
+    "message": "일부 부위는 모델 파일에 머릿결 방향을 저장할 공간이 없어 빗을 수 없습니다.",
+    "description": ""
+  },
+  "Parts.Flow.AddsDirections": {
+    "message": "이 머리의 일부에는 아직 방향이 저장되어 있지 않습니다. 빗으면 추가되고, 그 부위의 나머지는 UV를 따릅니다.",
+    "description": ""
+  },
+  "Parts.Flow.Unreadable.Fmt": {
+    "message": "이 모델의 머릿결 방향을 읽지 못했습니다: {0}",
+    "description": ""
+  },
+  "Parts.Flow.Reading": {
+    "message": "이 머리의 머릿결 방향을 읽는 중…",
+    "description": ""
+  },
+  "Parts.Flow.Combed.Fmt": {
+    "message": "{0}개 점을 빗음",
+    "description": ""
+  },
+  "Parts.Flow.Refused.Fmt": {
+    "message": "{0}개 메시에 머릿결 방향을 추가하지 못했습니다: 공간이 없습니다.",
+    "description": ""
+  },
+  "Parts.Flow.SizeLeftOut.Fmt": {
+    "message": "{0}에는 머릿결 방향을 저장할 공간이 없습니다",
+    "description": ""
+  },
+  "Parts.Flow.Shine": {
+    "message": "윤기",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Tip": {
+    "message": "머리 전체를 더 윤기 있게 만들어, 빗은 방향을 따라 하이라이트가 나타나게 합니다.\n방향이 없는 머리는 거의 달라지지 않습니다. 밝은 머리는 어두운 머리보다 높게 설정하세요.\n머리의 텍스처 자체에 저장되므로, 이 모드에서 그 텍스처를 함께 쓰는 옵션과 헤어스타일도 모두 바뀝니다.\n0으로 두면 제작자의 텍스처로 돌아갑니다. 붓질용 되돌리기로는 바뀌지 않습니다.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Reading": {
+    "message": "이 머리의 텍스처를 찾는 중…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Working": {
+    "message": "윤기를 적용하는 중…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Undoing": {
+    "message": "제작자의 파일로 되돌리는 중…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Busy": {
+    "message": "이 모드에 다른 내용을 저장하는 중입니다. 끝나면 윤기를 설정할 수 있습니다.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NotHair": {
+    "message": "윤기는 헤어 셰이더를 쓰는 부위에만 적용됩니다.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoMask": {
+    "message": "이 머리의 재질에는 윤기를 정하는 텍스처가 없습니다.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NotInMod": {
+    "message": "이 머리의 윤기는 이 모드에 없는 텍스처에서 나오므로 여기서 바꿀 수 없습니다.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.OtherUse": {
+    "message": "이 머리의 윤기 텍스처는 이 모드의 다른 곳에도 쓰이며, 바꾸면 그쪽이 망가집니다.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Unsupported": {
+    "message": "이 머리의 윤기 텍스처는 여기서 바꿀 수 없는 형식입니다.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoEncoder": {
+    "message": "Proteus의 고속 압축기를 불러오지 못해, 이 PC에서는 이 머리의 텍스처가 너무 커서 압축할 수 없습니다.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.SomeLeft.Fmt": {
+    "message": "이 머리의 텍스처 중 {0}개는 윤기를 줄 수 없어 그대로 남습니다.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Set.Fmt": {
+    "message": "윤기를 {0}%로 설정했습니다.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Restored": {
+    "message": "머리가 제작자가 만든 윤기로 돌아왔습니다.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoBackup.Fmt": {
+    "message": "{0}의 제작자 사본이 없어 윤기를 바꾸지 않았습니다. 모드를 다시 설치하면 되찾을 수 있습니다.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Changed.Fmt": {
+    "message": "윤기를 설정하는 동안 {0}이(가) 바뀌어 그대로 두었습니다. 다시 설정하세요.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Stuck.Fmt": {
+    "message": "{0}은(는) 윤기를 설정한 뒤 업데이트되었고, 이전 사본을 옮기지 못했습니다. 모드 파일을 사용 중인 프로그램을 닫고 다시 시도하세요.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Failed.Fmt": {
+    "message": "{0}의 윤기를 바꾸지 못했습니다. 모드 파일을 사용 중인 프로그램을 닫고 다시 시도하세요.",
+    "description": ""
+  },
   "Parts.Tool.Move": {
     "message": "이동",
     "description": ""
@@ -3356,11 +3504,19 @@
     "description": ""
   },
   "Parts.Brush.Revert.Tip": {
-    "message": "이 모드에서 붓이 바꿔 놓은 모든 모델을 제작자가 만든 상태로\n정확하게 되돌립니다.",
+    "message": "이 모드에서 붓이 바꿔 놓은 모든 모델과 윤기로 바뀐 머리 텍스처를\n제작자가 만든 상태로 정확하게 되돌립니다.",
     "description": ""
   },
   "Parts.Brush.Reverted.Fmt": {
-    "message": "모델 {0}개를 제작자가 만들었던 상태로 되돌렸습니다.",
+    "message": "파일 {0}개를 제작자가 만들었던 상태로 되돌렸습니다.",
+    "description": ""
+  },
+  "Parts.Brush.Revert.Kept.Fmt": {
+    "message": "윤기를 설정한 뒤 바뀐 머리 텍스처 {0}개는 그대로 두었습니다.",
+    "description": ""
+  },
+  "Parts.Brush.Revert.Stuck.Fmt": {
+    "message": "바뀐 머리 텍스처 {0}개의 이전 사본을 옮기지 못했습니다. 모드 파일을 사용 중인 프로그램을 닫고 다시 되돌리세요.",
     "description": ""
   },
   "Parts.Brush.Revert.Arm.Tip": {
@@ -3463,8 +3619,12 @@
     "message": "먼저 {0}을 되돌리십시오. 붓 다음에 같은 모델에 적용되었으므로, 지금 붓을 되돌리면 그것도 함께 사라집니다.",
     "description": ""
   },
+  "MeshVolume.Revert.TextureStuck": {
+    "message": "윤기를 설정한 뒤 머리 텍스처가 바뀌었고, 이전 백업을 옮기지 못했습니다. 아무것도 바꾸지 않았습니다.",
+    "description": ""
+  },
   "MeshVolume.Revert.NoBackups": {
-    "message": "되돌릴 원본 모델을 하나도 찾지 못했습니다.",
+    "message": "되돌릴 원본 파일을 하나도 찾지 못했습니다.",
     "description": ""
   },
   "MeshVolume.Feature.Toggles": {

@@ -3410,6 +3410,133 @@ public sealed class PartsStrings
         "Paint where the wind moves this garment; red shows how much.\n" +
         "It is written into the model's second vertex colour.");
 
+    public readonly string ToolFlow = ProteusLoc.Localize("Parts.Tool.Flow", "Hair flow")
+                                    + "###partsToolFlow";
+
+    public readonly string ToolFlowTip = ProteusLoc.Localize("Parts.Tool.Flow.Tip",
+        "Drag along a lock of hair, root to tip, and its highlight follows the strands.\n" +
+        "It is saved in the hair's own model, and shows most on glossy hair.");
+
+    public readonly string FlowHelp = ProteusLoc.Localize("Parts.Flow.Help",
+        "This turns the bright band on the hair so it follows the strands. If the hair has no directions yet, start with Set from UVs, and raise Shine to see the band. Then comb any lock that looks wrong. Comb from root to tip. Hold Ctrl to blend strands into each other; comb strands that point opposite ways first.");
+
+    public readonly string FlowStrengthTip = ProteusLoc.Localize("Parts.Flow.Strength.Tip",
+        "How far the strands turn with each pass.");
+
+    public readonly string FlowLines = ProteusLoc.Localize("Parts.Flow.Lines", "Show directions")
+                                    + "###partsFlowLines";
+
+    public readonly string FlowLinesTip = ProteusLoc.Localize("Parts.Flow.Lines.Tip",
+        "Each line runs from root to tip, with a dot at the root.\nThe lines are only a guide and never show on the hair itself.");
+
+    public readonly string FlowFromUv = ProteusLoc.Localize("Parts.Flow.FromUv", "Set from UVs")
+                                    + "###partsFlowFromUv";
+
+    public readonly string FlowFromUvTip = ProteusLoc.Localize("Parts.Flow.FromUv.Tip",
+        "Gives every unlocked part of the hair a direction along its texture strips.\n" +
+        "It replaces what you combed there; Undo brings that back.\n" +
+        "Where a lock comes out upside down, comb it.");
+
+    public readonly string FlowNoHair = ProteusLoc.Localize("Parts.Flow.NoHair",
+        "Nothing in this model uses the hair shader, so strand directions would change nothing here.");
+
+    public readonly string FlowNoRoom = ProteusLoc.Localize("Parts.Flow.NoRoom",
+        "This hair has no room left in its model file for strand directions.");
+
+    public readonly string FlowSomeNotHair = ProteusLoc.Localize("Parts.Flow.SomeNotHair",
+        "Parts that don't use the hair shader are left alone.");
+
+    public readonly string FlowSomeNoRoom = ProteusLoc.Localize("Parts.Flow.SomeNoRoom",
+        "Some parts have no room in the model file for strand directions and can't be combed.");
+
+    public readonly string FlowAddsDirections = ProteusLoc.Localize("Parts.Flow.AddsDirections",
+        "Some of this hair stores no directions yet. They are added when you comb it, and the rest of that part follows its UVs.");
+
+    /// <summary>{0} is the error.</summary>
+    public readonly string FlowUnreadableFmt = ProteusLoc.Localize("Parts.Flow.Unreadable.Fmt",
+        "This model's strand directions couldn't be read: {0}");
+
+    public readonly string FlowReading = ProteusLoc.Localize("Parts.Flow.Reading",
+        "Reading this hair's strand directions…");
+
+    /// <summary>{0} is how many points of the hair were combed.</summary>
+    public readonly string FlowCombedFmt = ProteusLoc.Localize("Parts.Flow.Combed.Fmt", "{0} points combed");
+
+    /// <summary>{0} is how many meshes could not take directions.</summary>
+    public readonly string FlowRefusedFmt = ProteusLoc.Localize("Parts.Flow.Refused.Fmt",
+        "Strand directions couldn't be added to {0} mesh(es): there's no room there.");
+
+    /// <summary>{0} is the labels of the parts left out.</summary>
+    public readonly string FlowSizeLeftOutFmt = ProteusLoc.Localize("Parts.Flow.SizeLeftOut.Fmt",
+        "no room for strand directions on {0}");
+
+    public readonly string FlowShine = ProteusLoc.Localize("Parts.Flow.Shine",
+        "Shine")
+                                    + "###partsFlowShine";
+
+    public readonly string FlowShineTip = ProteusLoc.Localize("Parts.Flow.Shine.Tip",
+        "Makes the whole hair glossier, so the highlight follows the directions you combed.\n" +
+        "Hair with no directions changes little. Pale hair needs more than dark hair.\n" +
+        "It is saved in the hair's own texture, so every option and hairstyle in this mod that shares it changes too.\n" +
+        "0 puts the author's texture back; the Undo button for strokes doesn't change it.");
+
+    public readonly string FlowShineReading = ProteusLoc.Localize("Parts.Flow.Shine.Reading",
+        "Looking up this hair's textures…");
+
+    public readonly string FlowShineWorking = ProteusLoc.Localize("Parts.Flow.Shine.Working",
+        "Setting shine…");
+
+    public readonly string FlowShineUndoing = ProteusLoc.Localize("Parts.Flow.Shine.Undoing",
+        "Putting the author's files back…");
+
+    public readonly string FlowShineBusy = ProteusLoc.Localize("Parts.Flow.Shine.Busy",
+        "Something else is still being saved into this mod. Shine can be set once it's done.");
+
+    public readonly string FlowShineNotHair = ProteusLoc.Localize("Parts.Flow.Shine.NotHair",
+        "Shine only works on parts that use the hair shader.");
+
+    public readonly string FlowShineNoMask = ProteusLoc.Localize("Parts.Flow.Shine.NoMask",
+        "This hair's material has no texture that sets its shine.");
+
+    public readonly string FlowShineNotInMod = ProteusLoc.Localize("Parts.Flow.Shine.NotInMod",
+        "This hair's shine comes from a texture that isn't in this mod, so it can't be changed here.");
+
+    public readonly string FlowShineOtherUse = ProteusLoc.Localize("Parts.Flow.Shine.OtherUse",
+        "This hair's shine texture is also used for something else in this mod, which changing it would spoil.");
+
+    public readonly string FlowShineUnsupported = ProteusLoc.Localize("Parts.Flow.Shine.Unsupported",
+        "This hair's shine texture is in a format that can't be changed here.");
+
+    public readonly string FlowShineNoEncoder = ProteusLoc.Localize("Parts.Flow.Shine.NoEncoder",
+        "This hair's textures are too large to compress on this PC, because Proteus's fast compressor didn't load.");
+
+    /// <summary>{0} is how many of the hair's textures Shine leaves alone.</summary>
+    public readonly string FlowShineSomeLeftFmt = ProteusLoc.Localize("Parts.Flow.Shine.SomeLeft.Fmt",
+        "{0} of this hair's textures can't take shine and will stay as they are.");
+
+    /// <summary>{0} is the percentage set.</summary>
+    public readonly string FlowShineSetFmt = ProteusLoc.Localize("Parts.Flow.Shine.Set.Fmt",
+        "Shine set to {0}%.");
+
+    public readonly string FlowShineRestored = ProteusLoc.Localize("Parts.Flow.Shine.Restored",
+        "The hair has its author's own shine again.");
+
+    /// <summary>{0} is the texture's file.</summary>
+    public readonly string FlowShineNoBackupFmt = ProteusLoc.Localize("Parts.Flow.Shine.NoBackup.Fmt",
+        "The author's copy of {0} is missing, so its shine wasn't changed. Reinstall the mod to get it back.");
+
+    /// <summary>{0} is the texture's file.</summary>
+    public readonly string FlowShineChangedFmt = ProteusLoc.Localize("Parts.Flow.Shine.Changed.Fmt",
+        "{0} changed while its shine was being set, so it was left alone. Set it again.");
+
+    /// <summary>{0} is the texture's file.</summary>
+    public readonly string FlowShineStuckFmt = ProteusLoc.Localize("Parts.Flow.Shine.Stuck.Fmt",
+        "{0} was updated since its shine was set, and the old copy couldn't be moved aside. Close any program using the mod's files and try again.");
+
+    /// <summary>{0} is the texture's file.</summary>
+    public readonly string FlowShineFailedFmt = ProteusLoc.Localize("Parts.Flow.Shine.Failed.Fmt",
+        "The shine of {0} couldn't be changed. Close any program using the mod's files and try again.");
+
     public readonly string ToolMove = ProteusLoc.Localize("Parts.Tool.Move", "Move")
                                     + "###partsToolMove";
 
@@ -3849,8 +3976,8 @@ public sealed class PartsStrings
                                        + "###partsBrushRevert";
 
     public readonly string BrushRevertTip = ProteusLoc.Localize("Parts.Brush.Revert.Tip",
-        "Puts every model the brush has changed in this mod back exactly as its\n"
-      + "author made it.");
+        "Puts every model the brush has changed in this mod, and every hair texture\n"
+      + "Shine has changed, back exactly as its author made it.");
 
     public readonly string BrushApplySizes = ProteusLoc.Localize("Parts.Brush.ApplySizes", "Apply to other sizes")
                                            + "###partsBrushApplySizes";
@@ -4547,9 +4674,17 @@ public sealed class PartsStrings
     public readonly string BrushLockSkinTip = ProteusLoc.Localize("Parts.Brush.Lock.SkinOff.Tip",
         "Skin stays still while “Move skin too” is off.");
 
-    /// <summary>{0} is how many model files were put back.</summary>
+    /// <summary>{0} is how many hair textures were left as they are.</summary>
+    public readonly string BrushRevertKeptFmt = ProteusLoc.Localize("Parts.Brush.Revert.Kept.Fmt",
+        "{0} hair texture(s) changed since Shine was set, and were left as they are.");
+
+    /// <summary>{0} is how many hair textures could not be dealt with.</summary>
+    public readonly string BrushRevertStuckFmt = ProteusLoc.Localize("Parts.Brush.Revert.Stuck.Fmt",
+        "The old copies of {0} changed hair texture(s) couldn't be moved aside. Close any program using the mod's files and undo again.");
+
+    /// <summary>{0} is how many files were put back.</summary>
     public readonly string BrushRevertedFmt = ProteusLoc.Localize("Parts.Brush.Reverted.Fmt",
-        "{0} model(s) put back as the author made them.");
+        "{0} file(s) put back as the author made them.");
 
     public readonly string ShatteredFmt = ProteusLoc.Localize("Parts.Shattered.Fmt",
         "Part {0} falls into {1} separate pieces, which is more than can be listed. Click the model to pick " +

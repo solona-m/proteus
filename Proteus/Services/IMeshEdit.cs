@@ -35,4 +35,7 @@ internal interface IMeshEdit
 
     /// <summary>Vertex <paramref name="vertex"/>'s wind, 0..1. Only read when <see cref="WindEdited"/>.</summary>
     float WindAt(int vertex);
+
+    /// <summary>The hair directions that were combed, or null when none were.</summary>
+    HairFlow.HairFlowEdit? Flow => null;
 }

@@ -14,7 +14,7 @@ namespace Proteus.Tests;
 /// </summary>
 public class VertexColorWriterTests(ITestOutputHelper o)
 {
-    private static IEnumerable<(string Name, byte[] Bytes)> Models(ITestOutputHelper o)
+    internal static IEnumerable<(string Name, byte[] Bytes)> Models(ITestOutputHelper o)
     {
         var dir = Path.Combine(AppContext.BaseDirectory, "Meshes");
         if (Directory.Exists(dir))
@@ -133,7 +133,7 @@ public class VertexColorWriterTests(ITestOutputHelper o)
     /// A region the header addresses by offset (<paramref name="offsetAt"/>) and LOD size (hdr
     /// <paramref name="sizeAt"/>) holds the same bytes before and after, wherever it now starts.
     /// </summary>
-    private static void AssertSameRegion(byte[] before, byte[] after, int offsetAt, int sizeAt)
+    internal static void AssertSameRegion(byte[] before, byte[] after, int offsetAt, int sizeAt)
     {
         uint size = BitConverter.ToUInt32(before, sizeAt);
         if (size == 0) return;

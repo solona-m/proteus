@@ -39,7 +39,7 @@ public class HarnessStudioTests
     [Trait("Plan", "AC-studio-freeze-9")]
     public void ParseSet_accepts_new_tools_and_freeze_bool()
     {
-        foreach (var tool in new[] { "inflate", "deflate", "navigate" })
+        foreach (var tool in new[] { "inflate", "deflate", "flow", "navigate" })
             Assert.Equal(tool, HarnessStudio.ParseSet(Body($$"""{"tool":"{{tool}}"}""")).Request!.Tool);
         Assert.True(HarnessStudio.ParseSet(Body("""{"freeze":true}""")).Request!.Freeze);
         Assert.False(HarnessStudio.ParseSet(Body("""{"freeze":false}""")).Request!.Freeze);
@@ -54,7 +54,7 @@ public class HarnessStudioTests
         {
             var (r, error) = HarnessStudio.ParseSet(Body($$"""{"tool":"{{tool}}"}"""));
             Assert.Null(r);
-            Assert.Equal("tool must be move, rotate, scale, inflate, deflate or navigate", error);
+            Assert.Equal("tool must be move, rotate, scale, inflate, deflate, flow or navigate", error);
         }
         var (f, ferr) = HarnessStudio.ParseSet(Body("""{"freeze":"yes"}"""));
         Assert.Null(f);
@@ -71,6 +71,7 @@ public class HarnessStudioTests
         Assert.Equal(PartsPanel.Tool.Inflate, HarnessStudio.HarnessTool("inflate"));
         Assert.Equal(PartsPanel.Tool.Deflate, HarnessStudio.HarnessTool("deflate"));
         Assert.Equal(PartsPanel.Tool.Navigate, HarnessStudio.HarnessTool("navigate"));
+        Assert.Equal(PartsPanel.Tool.Flow, HarnessStudio.HarnessTool("flow"));
         Assert.Null(HarnessStudio.HarnessTool("matcap"));
         Assert.Null(HarnessStudio.HarnessTool(""));
         // A brush or Toggle parts is not a part tool, so a lock under it is refused wrong-tool, never mapped to Move.

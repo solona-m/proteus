@@ -795,6 +795,39 @@ internal sealed partial class HarnessChanges(IHarnessGame game, SessionNames nam
         });
     }
 
+    /// <summary>One stroke of the Hair flow tool on the session's model, saved; what it saved is recorded for put-back.</summary>
+    public ChangeResult StudioComb(StudioCombRequest request)
+    {
+        if (SessionRefusal() is { } refused) return refused;
+        var o = game.Studio!.Comb(request, studio!);
+        if (o.Refused is { } r) return ChangeResult.Fail(r.Status, r.Code, r.Message);
+        studio!.Record(o.Files, o.EditVersion);
+        static float[] xyz(System.Numerics.Vector3 v) => [v.X, v.Y, v.Z];
+        var answer = new Dictionary<string, object?>
+        {
+            ["kind"] = o.Kind, ["changed"] = o.Changed, ["meshesAdded"] = o.MeshesAdded, ["meshesRefused"] = o.MeshesRefused,
+            ["saved"] = o.Saved, ["status"] = o.Status is { } text ? new { text = Scrub(text), isError = o.StatusIsError } : null,
+            ["sample"] = o.Sample.Select(s => new { vertex = s.Vertex, before = xyz(s.Before), after = xyz(s.After) }).ToList(),
+            ["state"] = WithSession(o.State),
+        };
+        if (o.BoneTurnDeg is { } turn) answer["boneTurnDeg"] = turn;
+        return ChangeResult.Ok(answer);
+    }
+
+    /// <summary>Start the Hair flow tool's Shine job on the session's model. Null run on a refusal.</summary>
+    public (ChangeResult? Refused, int Run) StudioShine(int percent)
+    {
+        if (SessionRefusal() is { } refused) return (refused, 0);
+        var o = game.Studio!.StartShine(percent, studio!);
+        if (o.Refused is { } r) return (ChangeResult.Fail(r.Status, r.Code, r.Message), 0);
+        log?.Information("[Proteus] test harness: set the hair's shine to {0}% in {1}", percent, studio!.ModDir);
+        return (null, o.Run);
+    }
+
+    /// <summary>How that job stands. The panel records what it wrote for put-back when it ends, asked or not.</summary>
+    internal StudioShineStatus? StudioShineStatus(int run)
+        => game.Studio is { } port && studio is { } session ? port.ShineStatus(run, session) : null;
+
     /// <summary>The Matcaps tool's click preview on the session's model: a Penumbra temporary mod, never a mod write.</summary>
     public ChangeResult StudioMatcapPreview(StudioMatcapPreviewRequest request)
     {

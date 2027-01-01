@@ -100,6 +100,7 @@ The tools:
 | Grab | Press on the cloth and drag: the cloth around the brush follows the mouse like rubber, strongest in the middle, with no hard edge. Brush size sets how much cloth comes along, and Ctrl+Z takes a grab back. |
 | Bridge | Paint across a hollow, like the cleft between cheeks or a crease, to stretch the cloth straight over it instead of following the body down into it. It only ever lifts. |
 | Wind | Paints how much the game's wind sways the garment, shown in red. Hold Ctrl, or set **Amount** to 0%, to erase. |
+| Hair flow | For hair: comb along a lock from root to tip, and its highlight follows the strands. Hold Ctrl to blend strands into each other. **Set from UVs** gives the whole hair a starting direction, and **Shine** makes all of it glossier, in every option of the mod that shares its texture, so the directions show; 0 puts the author's shine back. |
 | Matcaps | Gives the parts you tick a matcap: a shiny, glassy or gem-like look painted from a picture of a sphere. See [Matcaps](#matcaps) below. |
 | Move | Drags a part, a few polygons or, with **All**, every ticked part at once, with arrows: one arrow moves it along that axis, a square across that plane. See [Moving, turning and scaling](#moving-turning-and-scaling) below. |
 | Rotate | Turns a part about its centre: drag a coloured ring to turn it about that axis, or the outer ring to turn it about your view. |
@@ -120,7 +121,7 @@ The tools:
 
 - Each stroke saves into the mod a moment after you let go. The first save copies the original model to `Proteus/meshvolume-backup/` inside the mod.
 - **Undo stroke** (or Ctrl+Z) takes back the last stroke. **Start over** discards every stroke on this model.
-- **Undo saved changes** (hold Ctrl or Shift and click) puts every model the brush changed in this mod back exactly as its author made it.
+- **Undo saved changes** (hold Ctrl or Shift and click) puts every model the brush changed in this mod back exactly as its author made it. It puts back the hair textures **Shine** changed too.
 - Part switches, hat fitting and the brush each keep their own backup. If more than one has changed the same model, undo the most recent first. Proteus tells you if you try another order.
 - A model's body sliders can't always follow an edit. When some points couldn't move with it, Proteus says how many, and turning that slider on may bring the clipping back in places.
 - Most modded meshes have no wind channel. The first wind stroke to save adds one, and sets the garment's materials so the wind can move it. Materials that come from the game rather than the mod can't be set.

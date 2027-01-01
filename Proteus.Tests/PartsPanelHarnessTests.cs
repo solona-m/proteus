@@ -80,6 +80,57 @@ public class PartsPanelHarnessTests
     }
 
     [Fact]
+    [Trait("Plan", "AC-hair-flow-brush-10")]
+    public void Comb_uses_the_tools_own_code_and_records_files_for_put_back()
+    {
+        var src = File.ReadAllText(Path.Combine(Gui(), "PartsPanel.Harness.Flow.cs"));
+        Assert.DoesNotContain("ImGui.", src);
+        var comb = Method(src, "StudioCombOutcome IStudioHarness.Comb(");
+        int touched = Index(comb, "Touched(session, root)");
+        foreach (var act in new[] { "FlowFromUv(vol)", "CombStroke(vol, stroke, request)", "EndBrushStroke(vol);", "FlushPending();" })
+            Assert.True(touched < Index(comb, act), act);
+        Assert.Contains("liveBrush.AimStroke(request.Screen)", comb);
+        Assert.Contains("SessionFiles(root, files, session)", comb);
+        // A failed save is taken back at once, never left owed.
+        Assert.True(Index(comb, "bool saved = brushChangedAt < 0;") < Index(comb, "vol.Undo();"));
+        var stroke = Method(src, "private int CombStroke(");
+        Assert.Contains("CombAlong(vol, p.Pixel, p.Cursor, p.ToViewer, p.RayAtHit, request.Smooth)", stroke);
+        Assert.Contains("(flowRadiusMm, flowStrengthPercent) = (radius, strength);", stroke);   // the user's own, put back
+        // The stroke on the character is aimed by the brush's own hit test.
+        var aim = Method(File.ReadAllText(Path.Combine(Gui(), "LiveBrush.Harness.Flow.cs")), "AimStroke(IReadOnlyList<Vector2> points)");
+        Assert.Contains("TargetHitOn(m, world, rule, origin, dir, hiddenTriangle)", aim);
+        Assert.Contains("AimAt(m, h, projection.CameraPosition)", aim);
+        Assert.Contains("[\"flow\"] = FlowView()", Harness());
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-hair-flow-brush-17")]
+    public void Shine_runs_the_tools_own_job_and_records_its_files()
+    {
+        var src = File.ReadAllText(Path.Combine(Gui(), "PartsPanel.Harness.Flow.cs"));
+        var start = Method(src, "StudioShineStart IStudioHarness.StartShine(");
+        Assert.True(Index(start, "Touched(session, root)") < Index(start, "StartShine(percent)"));
+        Assert.DoesNotContain("SetShine(", src);
+        // Recorded when the job ends, not when someone asks: a route that gave up waiting leaves nothing unrecorded.
+        var done = Method(src, "partial void ShineDone(");
+        Assert.Contains("SessionFiles(job.Root, started.Before, started.Session)", done);
+        Assert.Contains("started.Session.Record(files, started.Session.EditVersion);", done);
+        // The comb and the read wait for the directions.
+        foreach (var route in new[] { "StudioCombOutcome IStudioHarness.Comb(", "StudioFlowOutcome IStudioHarness.Flow(" })
+        {
+            var method = Method(src, route);
+            Assert.True(Index(method, "if (FlowReading") < Index(method, "!vol.FlowReady"));
+        }
+
+        // Textures are hashed afresh only at put-back, which waits for a running job.
+        var h = Harness();
+        Assert.Contains("if (atPutBack) harnessTextureHashes.Clear();", Method(h, "StudioFacts HarnessFacts("));
+        Assert.Contains("ApplyingSizes: applySizesTask != null || shineJob != null", h);
+        Assert.Single(Regex.Matches(h, @"HarnessFacts\(session, root, atPutBack: true\)"));
+        Assert.Contains("HarnessFacts(session, root, atPutBack: true)", Method(h, "StudioPutBack IStudioHarness.EndSession("));
+    }
+
+    [Fact]
     [Trait("Plan", "AC-move-all-parts-15")]
     [Trait("Plan", "EDGE-move-all-parts-36")]
     [Trait("Plan", "EDGE-move-all-parts-39")]
@@ -88,7 +139,7 @@ public class PartsPanelHarnessTests
         var h = Harness();
         var end = Method(h, "StudioPutBack IStudioHarness.EndSession(");
         // Gathered, planned and acted on in this one call.
-        Assert.True(Index(end, "HarnessFacts(session, root)") < Index(end, "HarnessStudio.PlanPutBack("));
+        Assert.True(Index(end, "HarnessFacts(session, root, atPutBack: true)") < Index(end, "HarnessStudio.PlanPutBack("));
         Assert.Contains("ReloadAfterRevert(session.ModDir, root, plan.ReloadByName)", end);
         Assert.True(Index(end, "HarnessStudio.PlanPutBack(") < Index(end, "MeshVolumeService.Revert("));
         Assert.Contains("if (plan.Files == \"changed\")", end);
@@ -198,7 +249,9 @@ public class PartsPanelHarnessTests
     public void EveryMemberSyncs_AndShowOpensTheStudioTab()
     {
         var h = Harness();
-        Assert.Contains("private void HarnessSync() => UpdateSkinMoves();", h);
+        var sync = Method(h, "private void HarnessSync()");
+        Assert.Contains("UpdateSkinMoves();", sync);
+        Assert.Contains("if (tool == Tool.Flow) EnsureFlow();", sync);
         foreach (var sig in new[] { "public bool IsOpen(", "public IReadOnlyDictionary<string, object?> View()", "StudioOpenOutcome IStudioHarness.Open(",
                                     "StudioSetOutcome IStudioHarness.Set(", "StudioDragOutcome IStudioHarness.Drag(", "StudioPutBack IStudioHarness.EndSession(" })
             Assert.StartsWith("{\n        HarnessSync();", Method(h, sig).Replace("\r\n", "\n"));
@@ -215,10 +268,18 @@ public class PartsPanelHarnessTests
     [Trait("Plan", "AC-move-all-parts-16")]
     public void HarnessPartialIsCompiledOut()
     {
-        var h = Harness().Replace("\r\n", "\n").Trim();
-        Assert.StartsWith("#if PROTEUS_TEST_HARNESS", h);
-        Assert.EndsWith("#endif", h);
-        foreach (var file in Directory.GetFiles(Gui(), "*.cs").Where(f => !f.EndsWith("PartsPanel.Harness.cs", StringComparison.Ordinal)))
+        var harness = Directory.GetFiles(Gui(), "*.Harness*.cs");
+        Assert.Contains(harness, f => f.EndsWith("PartsPanel.Harness.cs", StringComparison.Ordinal));
+        foreach (var file in harness)
+        {
+            // One block around the whole file: nothing before it, after it, or in an #else.
+            var h = File.ReadAllText(file).Replace("\r\n", "\n").Trim();
+            Assert.StartsWith("#if PROTEUS_TEST_HARNESS\n", h);
+            Assert.EndsWith("\n#endif", h);
+            Assert.Single(Regex.Matches(h, @"(?m)^\s*#\s*(if|elif|else|endif)\b.*$").Where(m => m.Value.Contains("#endif")));
+            Assert.DoesNotMatch(@"(?m)^\s*#\s*(elif|else)\b", h);
+        }
+        foreach (var file in Directory.GetFiles(Gui(), "*.cs").Except(harness))
             Assert.DoesNotContain("IStudioHarness", File.ReadAllText(file));
     }
 }

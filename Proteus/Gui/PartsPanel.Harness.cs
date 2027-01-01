@@ -38,7 +38,12 @@ public sealed partial class PartsPanel : IStudioHarness
                                           float FalloffMm);
 
     /// <summary>The per-frame state a route depends on, brought up to date: the window may be closed, and Draw not running.</summary>
-    private void HarnessSync() => UpdateSkinMoves();
+    private void HarnessSync()
+    {
+        UpdateSkinMoves();
+        if (tool == Tool.Flow) EnsureFlow();
+        if (tool == Tool.Flow) EnsureShine();
+    }
 
     private bool HarnessDragOpen => volume is { Moving: true } or { Grabbing: true } or { StrokeOpen: true };
 
@@ -90,7 +95,7 @@ public sealed partial class PartsPanel : IStudioHarness
             ["tool"] = tool switch
             {
                 Tool.Move => "move", Tool.Rotate => "rotate", Tool.Scale => "scale", Tool.Matcap => "matcap",
-                Tool.Inflate => "inflate", Tool.Deflate => "deflate", Tool.Navigate => "navigate", _ => "other",
+                Tool.Inflate => "inflate", Tool.Deflate => "deflate", Tool.Navigate => "navigate", Tool.Flow => "flow", _ => "other",
             },
             ["mode"] = moveSelect switch { MoveSelectMode.Polygons => "polygons", MoveSelectMode.All => "all", _ => "parts" },
             ["view"] = showModelView ? "model" : "character",
@@ -117,6 +122,7 @@ public sealed partial class PartsPanel : IStudioHarness
             ["status"] = status is { } text ? new StudioStatusLine(text, statusIsError) : null,
             ["matcapPreview"] = MatcapPreviewView(),
             ["freeze"] = FreezeView(),
+            ["flow"] = FlowView(),
             ["switches"] = SwitchesView(),
         };
     }
@@ -248,7 +254,7 @@ public sealed partial class PartsPanel : IStudioHarness
         static StudioOpenOutcome Refuse(int status, string code, string message) => new(new StudioRefusal(status, code, message), null, null, false, -1, null);
         if (HarnessRoot(modDir) is not { } root) return Refuse(503, "penumbra-unavailable", "Penumbra is not available");
         // Never takes the user's work: an open drag, stroke or an unsaved edit is theirs, not flushed here.
-        if (HarnessDragOpen || brushChangedAt >= 0)
+        if (HarnessDragOpen || brushChangedAt >= 0 || shineJob != null)
             return Refuse(409, "studio-busy", "the Studio has an edit under way or not saved yet");
         if (PenumbraModMeta.IsLegacyFolder(root, waitIfHeld: false))
             return Refuse(409, "legacy-mod", "the mod is a pre-v4 Penumbra mod");
@@ -307,7 +313,7 @@ public sealed partial class PartsPanel : IStudioHarness
             if (model.Parts.All(p => p.Label != label)) return Refuse(400, "invalid-field", $"no part {label} in the open model");
         // Locks are the Move tools' (Body size's holds are another set, which put-back does not keep).
         Tool? named = request.Tool is { } n ? TestHarness.HarnessStudio.HarnessTool(n) : null;
-        if (request.Tool != null && named == null) return Refuse(400, "invalid-field", "tool must be move, rotate, scale, inflate, deflate or navigate");
+        if (request.Tool != null && named == null) return Refuse(400, "invalid-field", "tool must be move, rotate, scale, inflate, deflate, flow or navigate");
         var toolAfter = named ?? tool;
         if ((request.UnlockAll || request.Lock.Count > 0 || request.Unlock.Count > 0) && !IsPartTool(toolAfter))
             return Refuse(409, "wrong-tool", "locks are set under Move, Rotate or Scale; set the tool first");
@@ -404,13 +410,15 @@ public sealed partial class PartsPanel : IStudioHarness
         for (int v = 0; v * 3 + 2 < was.Length && v * 3 + 2 < now.Length; v++)
             if (was[v * 3] != now[v * 3] || was[v * 3 + 1] != now[v * 3 + 1] || was[v * 3 + 2] != now[v * 3 + 2]) moved++;
         bool saved = savedOverride ?? (brushChangedAt < 0 && !statusIsError);
-        var files = RecordFiles(root)
-            .Where(f => !before.Contains(f) || session.Files.ContainsKey(f))
-            .Select(f => new StudioFile(f, Sha256Of(root, f) ?? ""))
-            .ToList();
         return new StudioDragOutcome(null, kind, moved > 0, moved, volume.Worst * 1000f, pivot, saved, status, statusIsError,
-                                     files, volume.EditVersion, View());
+                                     SessionFiles(root, before, session), volume.EditVersion, View());
     }
+
+    /// <summary>The record's files this session's saves wrote, hashed now: not those listed <paramref name="before"/> it began.</summary>
+    private List<StudioFile> SessionFiles(string root, HashSet<string> before, StudioSession session)
+        => [.. RecordFiles(root)
+            .Where(f => !before.Contains(f) || session.Files.ContainsKey(f))
+            .Select(f => new StudioFile(f, Sha256Of(root, f) ?? ""))];
 
     /// <summary>The click preview as <c>/studio</c> and <c>matcap-preview</c> report it.</summary>
     private object MatcapPreviewView() => new
@@ -486,7 +494,7 @@ public sealed partial class PartsPanel : IStudioHarness
             return new StudioPutBack(session.ModDir, "failed", "none", "penumbra-unavailable", true);
 
         // Gathered, planned and acted on in this one framework call: nothing can change in between.
-        var facts = HarnessFacts(session, root);
+        var facts = HarnessFacts(session, root, atPutBack: true);
         var patched = facts.Patched;
         var plan = TestHarness.HarnessStudio.PlanPutBack(facts);
 
@@ -559,14 +567,17 @@ public sealed partial class PartsPanel : IStudioHarness
     }
 
     /// <summary>What put-back (and every drag or set first) judges: the record's files and hashes now, and the model.</summary>
-    private TestHarness.HarnessStudio.StudioFacts HarnessFacts(StudioSession session, string root)
+    /// <param name="atPutBack">Hash every file afresh. Otherwise a texture whose size and write time are as they were last
+    /// time keeps the hash it had then: a drag must not read a hundred megabytes of them.</param>
+    private TestHarness.HarnessStudio.StudioFacts HarnessFacts(StudioSession session, string root, bool atPutBack = false)
     {
+        if (atPutBack) harnessTextureHashes.Clear();
         var patched = RecordFiles(root).ToDictionary(f => f, f => Sha256Of(root, f), StringComparer.OrdinalIgnoreCase);
         bool harnessModel = IsOpen(session.ModDir, session.File);
         return new TestHarness.HarnessStudio.StudioFacts(
             patched, session.Files, harnessModel, volume?.EditVersion ?? -1, session.EditVersion,
             SaveOwed: harnessModel && brushChangedAt >= 0, DragOpen: harnessModel && HarnessDragOpen,
-            ApplyingSizes: applySizesTask != null);
+            ApplyingSizes: applySizesTask != null || shineJob != null);
     }
 
     /// <summary>Why the session's model or files are not as the harness left them, or null when they are.</summary>
@@ -615,10 +626,23 @@ public sealed partial class PartsPanel : IStudioHarness
     private static HashSet<string> RecordFiles(string root)
         => new(MeshVolumeService.ReadRecord(root)?.Files ?? [], StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>A mod file's SHA-256 as on disk, hex; null when it cannot be read.</summary>
-    private static string? Sha256Of(string root, string rel)
+    /// <summary>A texture's hash, with the size and write time it was taken at, by full path.</summary>
+    private readonly Dictionary<string, (long Length, DateTime Written, string Hash)> harnessTextureHashes = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>A mod file's SHA-256 as on disk, hex; null when it cannot be read. A texture's is kept while its size and
+    /// write time stand.</summary>
+    private string? Sha256Of(string root, string rel)
     {
-        try { return Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.Combine(root, rel.Replace('/', Path.DirectorySeparatorChar))))); }
+        try
+        {
+            var file = new FileInfo(Path.Combine(root, rel.Replace('/', Path.DirectorySeparatorChar)));
+            bool texture = rel.EndsWith(".tex", StringComparison.OrdinalIgnoreCase);
+            if (texture && harnessTextureHashes.TryGetValue(file.FullName, out var had)
+                && had.Length == file.Length && had.Written == file.LastWriteTimeUtc) return had.Hash;
+            var hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file.FullName)));
+            if (texture) harnessTextureHashes[file.FullName] = (file.Length, file.LastWriteTimeUtc, hash);
+            return hash;
+        }
         catch (Exception) { return null; }
     }
 }
@@ -651,7 +675,7 @@ public sealed partial class PartsPanel
                 return Refuse(404, "unknown-part", $"no part {label} in the open model");
         var skin = request.Parts.Count(l => model.Parts.Any(p => p.Label == l && Services.Matcap.MatcapPlan.IsSkin(p)));
         var block = GateFor(request.Parts.Count, request.Parts.Count - skin, TargetIsContent, AccessoryGearModel,
-                            AccessoryEditUnsaved, accessoryJob != null,
+                            AccessoryEditUnsaved, accessoryJob != null || shineJob != null,
                             copyAwaitingEnable != null && string.Equals(copyAwaitingEnable, modDir, System.StringComparison.OrdinalIgnoreCase));
         if (HarnessCode(block) is { } refusal) return Refuse(refusal.Status, refusal.Code, AccessoryReason(block));
 

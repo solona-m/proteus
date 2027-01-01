@@ -1973,9 +1973,16 @@ internal static class PenumbraModMeta
     /// The binary form, for a mod's own files rewritten while Penumbra may be serving them.
     /// </summary>
     public static void AtomicWrite(string target, byte[] bytes, int maxRetries = 5)
-    {
-        var tmp = target + "." + Guid.NewGuid().ToString("N") + TempSuffix;
+        => MoveTemp(WriteTemp(target, bytes), target, maxRetries);
 
+    /// <summary>The name of a new temp file beside <paramref name="target"/>.</summary>
+    internal static string TempName(string target) => target + "." + Guid.NewGuid().ToString("N") + TempSuffix;
+
+    /// <summary><see cref="AtomicWrite(string, byte[], int)"/>'s first half, for a large file whose bytes are written
+    /// before a lock is taken: the temp file, flushed to the device. The caller moves it or deletes it.</summary>
+    internal static string WriteTemp(string target, byte[] bytes)
+    {
+        var tmp = TempName(target);
         try
         {
             using var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None,
@@ -1984,7 +1991,12 @@ internal static class PenumbraModMeta
             fs.Flush(flushToDisk: true);
         }
         catch { try { File.Delete(tmp); } catch { } throw; }          // a full disk: each retry would leave another
+        return tmp;
+    }
 
+    /// <summary><see cref="AtomicWrite(string, byte[], int)"/>'s second half: the temp file into place, or deleted.</summary>
+    internal static void MoveTemp(string tmp, string target, int maxRetries = 5)
+    {
         for (int i = 0; ; i++)
         {
             try { File.Move(tmp, target, overwrite: true); return; }
@@ -2021,7 +2033,8 @@ internal static class PenumbraModMeta
     /// Matched on the full <c>&lt;name&gt;.&lt;32 hex&gt;.tmp</c> shape rather than a bare <c>*.tmp</c>,
     /// so a mod that ships a .tmp of its own is never touched.
     /// </summary>
-    private static void SweepAtomicTemps(string dir)
+    /// <param name="leaf">Only the temp files of the target with this file name; null for every target's.</param>
+    private static void SweepAtomicTemps(string dir, string? leaf = null)
     {
         try
         {
@@ -2034,9 +2047,14 @@ internal static class PenumbraModMeta
                 bool hex = true;
                 for (int i = dot + 1; i < stem.Length && hex; i++) hex = Uri.IsHexDigit(stem[i]);
                 if (!hex) continue;
+                if (leaf != null && !Path.GetFileName(stem)[..^33].Equals(leaf, StringComparison.OrdinalIgnoreCase)) continue;
                 try { File.Delete(tmp); } catch { }
             }
         }
         catch { /* best effort — leftovers are inert */ }
     }
+
+    /// <summary>Delete the temp files an interrupted write of exactly <paramref name="target"/> left beside it.</summary>
+    internal static void ClearTempsOf(string target)
+        => SweepAtomicTemps(Path.GetDirectoryName(target)!, Path.GetFileName(target));
 }

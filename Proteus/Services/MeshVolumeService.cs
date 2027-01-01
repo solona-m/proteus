@@ -7,6 +7,8 @@ using System.Text.Json.Serialization;
 using CheapLoc;
 using Vec3 = Proteus.Services.SecondSkinWriter.Vec3;
 
+using Proteus.Services.HairFlow;
+
 namespace Proteus.Services;
 
 /// <summary>What the brush changed in a mod, so it can be put back.</summary>
@@ -22,7 +24,54 @@ internal sealed class MeshVolumeRecord
     /// <summary>The furthest anything was moved, in metres, per file — for the panel to report.</summary>
     [JsonPropertyName("Worst")] public Dictionary<string, float> Worst { get; set; }
         = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>What the Shine slider wrote into each hair mask; null when it wrote none.</summary>
+    [JsonPropertyName("Shine")] public Dictionary<string, ShineEntry>? Shine { get; set; }
+
+    /// <summary>Everything the record holds about one file.</summary>
+    internal readonly record struct Entry(List<string> Files, int? Version, float? Worst, ShineEntry? Shine);
+
+    [JsonIgnore] internal bool IsEmpty => Files.Count == 0 && Versions.Count == 0 && Worst.Count == 0 && Shine is not { Count: > 0 };
+
+    internal bool Names(string rel)
+        => Files.Contains(rel, StringComparer.OrdinalIgnoreCase) || Versions.ContainsKey(rel) || Worst.ContainsKey(rel)
+        || ShineOf(rel) != null;
+
+    internal ShineEntry? ShineOf(string rel) => Shine != null && Shine.TryGetValue(rel, out var s) ? s : null;
+
+    /// <summary>Take everything about <paramref name="rel"/> out of the record.</summary>
+    internal Entry Take(string rel)
+    {
+        var taken = new Entry(Files.Where(f => f.Equals(rel, StringComparison.OrdinalIgnoreCase)).ToList(),
+                              Versions.TryGetValue(rel, out var v) ? v : null, Worst.TryGetValue(rel, out var w) ? w : null, ShineOf(rel));
+        Files.RemoveAll(f => f.Equals(rel, StringComparison.OrdinalIgnoreCase));
+        Versions.Remove(rel);
+        Worst.Remove(rel);
+        Shine?.Remove(rel);
+        if (Shine is { Count: 0 }) Shine = null;
+        return taken;
+    }
+
+    /// <summary>Put back what <see cref="Take"/> took out.</summary>
+    internal void PutBack(string rel, Entry entry)
+    {
+        Files.AddRange(entry.Files);
+        if (entry.Version is { } v) Versions[rel] = v;
+        if (entry.Worst is { } w) Worst[rel] = w;
+        if (entry.Shine is { } s) SetShine(rel, s);
+    }
+
+    internal void SetShine(string rel, ShineEntry entry)
+        => (Shine ??= new(StringComparer.OrdinalIgnoreCase))[rel] = entry;
 }
+
+/// <summary>One hair mask the Shine slider wrote.</summary>
+/// <param name="Percent">The slider's value; null where it isn't known (an older Proteus dropped the entry).</param>
+/// <param name="Hash">The file's SHA-256 with that value, in hex.</param>
+/// <param name="Previous">Only while a write is under way: what the file held before it. A stop between the record and the
+/// texture then still leaves a file that is recognised as ours.</param>
+internal sealed record ShineEntry(int? Percent, string Hash,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ShineEntry? Previous = null);
 
 /// <summary>
 /// Writes a brush edit into a mod's own model file, and puts it back.
@@ -59,14 +108,18 @@ internal static partial class MeshVolumeService
     /// looks exactly like the brush having missed a patch — hence a count rather than silence.</param>
     /// <param name="WindMeshesRefused">Meshes wind could not be written to because the wind channel could not
     /// be added — every declaration slot used, or a vertex record already at the format's size limit.</param>
+    /// <param name="FlowMeshesRefused">Meshes whose combed directions were left out: the file has no room for them.</param>
+    /// <param name="TexturesKept">An undo's: hair masks left as they are, because they changed since Shine was set.</param>
+    /// <param name="TexturesStuck">An undo's: of those, how many it couldn't settle, and stay recorded.</param>
     public sealed record Outcome(bool Ok, string Message, int FilesWritten, int UnmappedSpares = 0,
-                                 int WindMeshesRefused = 0);
+                                 int WindMeshesRefused = 0, int FlowMeshesRefused = 0, int TexturesKept = 0, int TexturesStuck = 0);
 
     /// <summary>The bytes of one edited model, plus what the caller needs to warn about.</summary>
     /// <param name="UnmappedSpares">As <see cref="Outcome"/>'s: distinct spares, not the slots naming them.</param>
     /// <param name="WindChannel">What adding the wind channel did, when wind was painted; null otherwise.</param>
+    /// <param name="Flow">What writing the hair directions did, when any were combed; null otherwise.</param>
     internal sealed record Written(byte[] Model, int UnmappedSpares, bool HasOtherLods,
-                                   VertexColorWriter.Report? WindChannel = null);
+                                   VertexColorWriter.Report? WindChannel = null, HairFlowWriter.Report? Flow = null);
 
     private const int BBoxSize = 32;   // min Vec4 then max Vec4
 
@@ -136,7 +189,8 @@ internal static partial class MeshVolumeService
                 ProteusLoc.Localize("MeshVolume.Apply.Failed.Fmt", "Writing failed: {0}"), ex.Message), modelWritten ? 1 : 0);
         }
 
-        return new Outcome(true, "", 1, written.UnmappedSpares, written.WindChannel?.MeshesRefused ?? 0);
+        return new Outcome(true, "", 1, written.UnmappedSpares, written.WindChannel?.MeshesRefused ?? 0,
+                           written.Flow?.MeshesRefused ?? 0);
     }
 
     /// <summary>
@@ -223,8 +277,16 @@ internal static partial class MeshVolumeService
             wind = report;
         }
 
+        // After the wind, whose channel may have taken the room some of these needed.
+        HairFlowWriter.Report? flow = null;
+        if (solve.Flow is { } combed)
+        {
+            o = HairFlowWriter.Write(o, combed, out var report);
+            flow = report;
+        }
+
         // One byte: the next is Flags1, and reading both as a u16 called every model with a flag set multi-level.
-        return new Written(o, unmapped, mdl[src.Mh + 22] > 1, wind);
+        return new Written(o, unmapped, mdl[src.Mh + 22] > 1, wind, flow);
     }
 
     /// <summary>
@@ -668,9 +730,7 @@ internal static partial class MeshVolumeService
                     warn?.Invoke($"{rel} could not be restored ({ex.Message}); the next walk tries again");
                     continue;
                 }
-                record.Files.RemoveAll(f => f.Equals(rel, StringComparison.OrdinalIgnoreCase));
-                record.Versions.Remove(rel);
-                record.Worst.Remove(rel);
+                record.Take(rel);
                 repaired.Add(rel);
             }
             if (repaired.Count == 0) return repaired;
@@ -709,6 +769,10 @@ internal static partial class MeshVolumeService
     // ── the record, the backup and the way back ─────────────────────────────
 
     public static int PatchedCount(string modRoot) => ReadRecord(modRoot)?.Files.Count ?? 0;
+
+    /// <summary>A texture is among the files the record would put back: too much to read and write in one frame.</summary>
+    internal static bool HasTextures(string modRoot)
+        => ReadRecord(modRoot)?.Files.Any(f => f.EndsWith(".tex", StringComparison.OrdinalIgnoreCase)) == true;
 
     public static bool IsPatched(string modRoot, string rel)
         => ReadRecord(modRoot)?.Files.Contains(Rel(rel), StringComparer.OrdinalIgnoreCase) == true;
@@ -760,7 +824,7 @@ internal static partial class MeshVolumeService
                     "Undo {0} first: it was applied to the same model after the brush was, so putting the "
                   + "brush back now would also undo it."), other.Name), 0);
 
-        int restored = 0;
+        int restored = 0, kept = 0, stuck = 0, gone = 0;
         var reason = "";
         var rels = record.Files.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         // Every target and backup classified before the first write: one outside the mod is skipped, never touched.
@@ -772,21 +836,45 @@ internal static partial class MeshVolumeService
         {
             if (!at.TryGetValue(rel, out var where)) { reason = rel; continue; }
             var backup = where.Backup;
-            if (!File.Exists(backup)) { reason = rel; continue; }
             try
             {
+                // A mask updated since Shine was set is the author's: the old copy is moved out of the way, never put back
+                // over it. Before the restores, as the backup folder goes after the last one.
+                if (rel.EndsWith(".tex", StringComparison.OrdinalIgnoreCase) && File.Exists(where.File))
+                {
+                    PenumbraModMeta.ClearTempsOf(where.File);
+                    if (JudgeShine(record, rel, where.File, backup).State == ShineState.Changed)
+                    {
+                        if (!SetAside(modRoot, rel, backup)) { stuck++; continue; }
+                        record.Take(rel);
+                        kept++;
+                        continue;
+                    }
+                }
+                // A hair port's own texture, deleted with the port: nothing is left to put back, here or later.
+                if (rel.EndsWith(".tex", StringComparison.OrdinalIgnoreCase) && !File.Exists(where.File)
+                    && HairPortPlan.IsPortFile(rel))
+                {
+                    if (File.Exists(backup)) File.Delete(backup);
+                    record.Take(rel);
+                    gone++;
+                    continue;
+                }
+                if (!File.Exists(backup)) { reason = rel; continue; }
                 PenumbraModMeta.AtomicWrite(where.File, File.ReadAllBytes(backup));
-                record.Files.RemoveAll(f => f.Equals(rel, StringComparison.OrdinalIgnoreCase));
-                record.Versions.Remove(rel);
-                record.Worst.Remove(rel);
+                record.Take(rel);
                 restored++;
             }
             catch { reason = rel; }
         }
 
-        if (restored == 0)
+        if (restored == 0 && kept == 0 && gone == 0 && stuck > 0)
+            return new Outcome(false, ProteusLoc.Localize("MeshVolume.Revert.TextureStuck",
+                "A hair texture has changed since Shine was set, and its old backup could not be moved aside. Nothing was changed."),
+                0, TexturesStuck: stuck);
+        if (restored == 0 && kept == 0 && gone == 0)
             return new Outcome(false, ProteusLoc.Localize("MeshVolume.Revert.NoBackups",
-                "None of the original models could be found to restore."), 0);
+                "None of the original files could be found to restore."), 0);
 
         // The record goes only when it has nothing left to describe, and the backups go LAST — a throw
         // between the two would otherwise leave a record naming backups that no longer exist.
@@ -804,7 +892,7 @@ internal static partial class MeshVolumeService
         ModelBackupOrder.ForgetUndone(modRoot, BackupSubdir);
 
         _ = reason;
-        return new Outcome(true, "", restored);
+        return new Outcome(true, "", restored, TexturesKept: kept, TexturesStuck: stuck);
     }
 
     /// <summary>Copy the author's file aside, ONCE — a second pass must not overwrite the pristine copy.</summary>
@@ -841,10 +929,30 @@ internal static partial class MeshVolumeService
                                              .ToDictionary(kv => Rel(kv.Key), kv => kv.Value, StringComparer.OrdinalIgnoreCase);
             record.Worst = record.Worst.Where(kv => Inside(Rel(kv.Key)))
                                        .ToDictionary(kv => Rel(kv.Key), kv => kv.Value, StringComparer.OrdinalIgnoreCase);
+            record.Shine = CleanShine(record, Inside);
             ModPath.NoteDropped("brush", modRoot, dropped);
             return record;
         }
         catch { return null; }
+    }
+
+    /// <summary>The record's Shine entries that can be ours: a texture inside the mod that the record also names as a
+    /// changed file, with a hash, its percentage in range. Null when none are left.</summary>
+    private static Dictionary<string, ShineEntry>? CleanShine(MeshVolumeRecord record, Func<string, bool> inside)
+    {
+        if (record.Shine == null) return null;
+        static int? Clamped(int? percent) => percent is { } p ? Math.Clamp(p, 0, 100) : null;
+        var clean = new Dictionary<string, ShineEntry>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, entry) in record.Shine)
+        {
+            var rel = Rel(key);
+            if (!inside(rel) || entry?.Hash is not { Length: > 0 } || !rel.EndsWith(".tex", StringComparison.OrdinalIgnoreCase)
+                || !record.Files.Contains(rel, StringComparer.OrdinalIgnoreCase))
+                continue;
+            var previous = entry.Previous is { Hash.Length: > 0 } p ? new ShineEntry(Clamped(p.Percent), p.Hash) : null;
+            clean[rel] = new ShineEntry(Clamped(entry.Percent), entry.Hash, previous);
+        }
+        return clean.Count > 0 ? clean : null;
     }
 
     private static void WriteRecord(string modRoot, MeshVolumeRecord record)
