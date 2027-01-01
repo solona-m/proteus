@@ -130,7 +130,11 @@ codebase. Fill per project:
 - **Identifier exemptions**: mod names, item names and game file paths
   (`chara/...`) are public by design.
 - **Privacy tests**: `Proteus.Tests/LogAnonymizerTests.cs` covers the log
-  anonymizer used by `LogExportService`. Anything new written to an exported
+  anonymizer used by `LogExportService`; `SettingsReportTests` what Copy Logs'
+  settings file may print (a new string setting fails there until reviewed);
+  `GameScreenshotTests` that its picture is taken only with the HUD hidden;
+  `SettingsReportWiringTests` that no log line names a design or a preset (ids
+  only: people name them after characters). Anything new written to an exported
   log or a shared file (presets, exported mods) needs a by-hand check that it
   doesn't carry character names or local paths.
 

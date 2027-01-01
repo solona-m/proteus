@@ -3672,7 +3672,7 @@
     "description": ""
   },
   "Settings.Diag.CopyLogs.Tip": {
-    "message": "Lance une actualisation complète et enregistre tout ce que Proteus journalise pendant ce temps, et ce qu'il a journalisé\ndans les 10 minutes précédentes, dans un fichier texte sur votre bureau. Joignez ce fichier lorsque vous signalez un problème.",
+    "message": "Lance une actualisation complète et enregistre un zip sur votre bureau : ce que Proteus journalise pendant ce temps et a journalisé dans l'heure précédente,\nvos paramètres, liaisons et mods activés, et une capture d'écran du jeu sans son interface. Joignez-le lorsque vous signalez un problème.\nRegardez la capture d'écran avant de la publier : elle peut montrer votre propre personnage et d'autres joueurs.",
     "description": ""
   },
   "Settings.Diag.Reach.EffectsOnly.Fmt": {

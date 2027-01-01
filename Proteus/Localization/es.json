@@ -3672,7 +3672,7 @@
     "description": ""
   },
   "Settings.Diag.CopyLogs.Tip": {
-    "message": "Ejecuta una actualización completa y guarda todo lo que Proteus registra mientras tanto, y lo que registró en\nlos 10 minutos anteriores, en un archivo de texto en tu escritorio. Adjúntalo cuando informes de un problema.",
+    "message": "Ejecuta una actualización completa y guarda un zip en tu escritorio: lo que Proteus registra mientras tanto y lo que registró en la hora anterior,\ntus ajustes, vinculaciones y mods activados, y una captura de pantalla del juego sin su interfaz. Adjúntalo cuando informes de un problema.\nMira la captura de pantalla antes de publicarla: puede mostrar a tu propio personaje y a otros jugadores.",
     "description": ""
   },
   "Settings.Diag.Reach.EffectsOnly.Fmt": {

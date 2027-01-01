@@ -2082,8 +2082,9 @@ public sealed class SettingsStrings
         ProteusLoc.Localize("Settings.Diag.CopyLogs.Busy", "Refreshing and capturing…") + "###copyLogs";
 
     public readonly string CopyLogsTip = ProteusLoc.Localize("Settings.Diag.CopyLogs.Tip",
-        "Run a full refresh and save everything Proteus logs while it runs, and what it logged in\n" +
-        "the 10 minutes before, to a text file on your desktop. Attach that file when you report a problem.");
+        "Run a full refresh and save a zip on your desktop: what Proteus logs while it runs and logged in the hour before,\n" +
+        "your settings, bindings and enabled mods, and a screenshot of the game without its HUD. Attach it when you report a problem.\n" +
+        "Look at the screenshot before you post it: it can show your own character and other players.");
 
     public readonly string CopyLogsSaved = ProteusLoc.Localize("Settings.Diag.CopyLogs.Saved", "Saved:");
 

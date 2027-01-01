@@ -328,16 +328,9 @@ internal sealed class GameHarnessAdapter : IHarnessGame, IDisposable
 
     public async Task<RawFrame> CaptureRaw(uint viewportId, bool includeUi, CancellationToken ct)
     {
-        var wrap = await textures.CreateFromImGuiViewportAsync(
-            new ImGuiViewportTextureArgs { ViewportId = viewportId, TakeBeforeImGuiRender = !includeUi, KeepTransparency = false },
-            "proteus-test-harness", ct).ConfigureAwait(false);
         // Disposed here, however the readback ends (a cancelled token included), rather than trusting the readback to.
-        using (wrap)
-        {
-            var (spec, data) = await readback.GetRawImageAsync(wrap, new TextureModificationArgs { DxgiFormat = FramePng.B8G8R8A8Unorm },
-                                                              leaveWrapOpen: true, ct).ConfigureAwait(false);
-            return new RawFrame(spec.Width, spec.Height, spec.Pitch, spec.DxgiFormat, data);
-        }
+        using var frame = await ViewportCapture.Take(textures, readback, viewportId, includeUi, ct).ConfigureAwait(false);
+        return await frame.Read(null, ct).ConfigureAwait(false);
     }
 
     // ── design binding ──────────────────────────────────────────────────────
