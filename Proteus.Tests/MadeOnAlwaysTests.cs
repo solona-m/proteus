@@ -61,7 +61,35 @@ public class MadeOnAlwaysTests
         Assert.True(SizeSetRefit.NeedsAcross(["tbse"], "Body A"));
         Assert.False(SizeSetRefit.NeedsAcross([hs, "tbse"], null));
         Assert.False(SizeSetRefit.NeedsAcross([hers, "rue"], "Body A"));
-        Assert.True(SizeSetRefit.NeedsAcross(["tbse" + SizeSetRefit.AcrossSuffix], null));
+        Assert.True(SizeSetRefit.NeedsAcross(["tbse" + SizeSetKey.ForMenSuffix], null));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-made-on-always-11")]
+    [Trait("Plan", "EDGE-made-on-always-29")]
+    public void A_run_gets_skeletons_for_every_feature_that_needs_them() // [AC-made-on-always-11] [EDGE-made-on-always-29]
+    {
+        void Needs(bool want, string? madeOn, params string[] keys)
+        {
+            Assert.Equal(want, SizeSetRefit.NeedsAcross(keys, madeOn));
+            var prepared = SizeSetLaunch.Prepare(new Dictionary<string, string>(), @"C:\mods", _ => new Dictionary<string, string?>(),
+                                                 @"C:\mods\Outfit", keys, true, false, true, false, false, madeOn, null!, _ => null,
+                                                 NSubstitute.Substitute.For<Dalamud.Plugin.Services.IPluginLog>());
+            Assert.Equal(want, prepared.Request.Across != null);
+        }
+        Needs(true, null, "rue@men");
+        Needs(true, null, "tbse@women");
+        Needs(true, "Body A", "tbse");
+        Needs(true, "Body A", "tbse", "rue@men");
+        Needs(false, "Body A", "tbse@men", "rue");   // no such tick
+        Needs(false, null, "tbse", "rue");
+        // A body's folder may be called anything.
+        foreach (string suffix in new[] { SizeSetKey.ForMenSuffix, SizeSetKey.ForWomenSuffix })
+        {
+            Needs(true, "Body A", DerivedBodies.KeyOf("Body" + suffix, true));
+            Needs(false, null, DerivedBodies.KeyOf("Body" + suffix, true));
+            Needs(false, "Body A", DerivedBodies.KeyOf("Body" + suffix, false));
+        }
     }
 
     [Fact]

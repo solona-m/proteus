@@ -24,6 +24,7 @@ public sealed partial class LocalizationTests
         Assert.Contains(always, t["SizeSet.MadeOn.Tip"].Message, StringComparison.Ordinal);
         string bullet = ReadmeText(lang).Split('\n').Single(l => l.StartsWith("- " + Bold(t, "SizeSet.MadeOn"), StringComparison.Ordinal));
         Assert.Contains(always, bullet, StringComparison.Ordinal);
+        Assert.Contains(Bold(t, "SizeSet.MadeOnSize"), bullet, StringComparison.Ordinal);
     }
 
     [Theory]

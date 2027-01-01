@@ -364,7 +364,7 @@ internal static partial class SizeSetRefit
             if (!group.Save(target.Dir, src.FromLabel,
                             [new BodyRetargetWriter.Refit(option, made!.Saved!.Model, made.Target.Label,
                                                           Materials: made.Saved.Materials)],
-                            sourceOption: null, notes, manipulations: MensManipulations(job.Route, job.Est, save)))
+                            sourceOption: null, notes, manipulations: VersionManipulations(job.Route, job.Est, save)))
             {
                 Out(SizeStatus.Failed, Codes.SaveFailed, notes[^1], target.Dir);
                 continue;

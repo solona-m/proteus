@@ -249,7 +249,7 @@ public class SizeSetMadeOnBootsLocalTests(ITestOutputHelper output, OopsBootsRun
         var boots = BootsOf(oops.Without);
         var boot = Assert.Single(boots);
         Assert.Equal(Codes.Unreadable, boot.ReasonCode);
-        Assert.Equal(string.Format(Strings.SizeSet.UnreadableFmt, boot.Piece), boot.Reason);
+        Assert.Equal(string.Format(Strings.SizeSet.NoSkinChooseFmt, boot.Piece), boot.Reason);
         Assert.Equal(AuthorSizes, Data.Shape(oops.Plain).Single(g => g.Group == Group).Options);
     }
 

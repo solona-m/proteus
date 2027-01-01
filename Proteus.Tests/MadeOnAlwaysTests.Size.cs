@@ -169,6 +169,15 @@ public sealed class MadeOnAlwaysSizeTests(ITestOutputHelper output) : IDisposabl
     }
 
     [Fact]
+    [Trait("Plan", "EDGE-made-on-always-28")]
+    public void The_sizes_offered_for_a_mens_piece_with_a_womens_model_are_the_womens() // [EDGE-made-on-always-28]
+    {
+        var mens = new SizeSetRefit.Piece(MenLegs, "_dwn", "Size", [("Gold", "m.mdl")], "Legs", "Legs", "0101");
+        var hers = mens with { GamePath = PieceLegs, Race = "0201", Options = [("Gold", "w.mdl")] };
+        Assert.Equal(["S", "M", "L"], SizeSetRefit.MadeOnSizes(new("Bibo+", "Bibo+", Bibo), SizeSetRefit.Basis([mens, hers])));
+    }
+
+    [Fact]
     [Trait("Plan", "AC-made-on-always-5")]
     [Trait("Plan", "EDGE-made-on-always-7")]
     public void Only_a_guess_is_called_one() // [AC-made-on-always-5] [EDGE-made-on-always-7]

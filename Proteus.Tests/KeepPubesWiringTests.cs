@@ -120,7 +120,7 @@ public class KeepPubesWiringTests
         // [AC-refit-keep-pubes-9]
         string adapter = Code("Proteus/TestHarness/GameHarnessAdapter.cs");
         Assert.Matches(@"public RefitOptions Options\(bool remake\)[^;]*config\.SizeSetPubes\)", adapter);
-        Assert.Matches(@"SizeSetLaunch\.Prepare\([^;]*pubes: options\.Pubes\)", adapter);
+        Assert.Matches(@"SizeSetLaunch\.Prepare\([^;]*pubes: options\.Pubes[,)]", adapter);
     }
 
     [Fact]
@@ -152,7 +152,7 @@ public class KeepPubesWiringTests
         foreach (string route in new[] { refit, auto })
         {
             Assert.DoesNotMatch(@"[Cc]onfig\.\w+\s*=[^=]", Uncommented(route));
-            Assert.Matches(@"JsonBody\(request,[^)]*""pubes""\)", route);
+            Assert.Matches(@"JsonBody\(request,[^)]*""pubes""[^)]*\)", route);
         }
     }
 

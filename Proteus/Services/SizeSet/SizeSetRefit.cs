@@ -62,9 +62,10 @@ internal static partial class SizeSetRefit
     /// <see cref="Configuration.SizeSetPubes"/>. Off by default.</param>
     /// <param name="MadeOnSize">The size of <paramref name="MadeOn"/> a chest or legs piece — or a skinless shoe, on its
     /// legs (<see cref="EndByName"/>), or a glove-slot or lone wrists-slot jacket, on its chest
-    /// (<see cref="PlaceJacketOnMadeOn"/>, <see cref="WristsMadeOnBody"/>), never a plain glove — was made on, for a piece with too little skin to read and no option name giving a size
-    /// (<see cref="TrustOnOrGiven"/>): the CLI's
-    /// --made-on-size. Headless only; null in game, where the Studio never sets it.</param>
+    /// (<see cref="PlaceJacketOnMadeOn"/>, <see cref="WristsMadeOnBody"/>), never a plain glove — was made on, for a piece
+    /// that doesn't show its size and whose option names give none of that body's (<see cref="TrustOnOrGiven"/>, and
+    /// <see cref="ForcedOn"/> where there is skin but it places none of the piece's sizes): the size chosen beside
+    /// "Made on" in the Studio, or the CLI's --made-on-size. It holds for every such piece of the mod. Null for none.</param>
     /// <param name="Accessories">Size garments modded onto the wrists slot as the chest or legs they cover
     /// (SizeSetRefit.Accessories.cs) — one covering the chest with no chest piece in the mod placed on
     /// <paramref name="MadeOn"/>'s chest as a glove-slot jacket is. The CLI's only, on unless --no-accessories; false in
@@ -152,7 +153,10 @@ internal static partial class SizeSetRefit
                                               && string.Equals(c.Option, o.Option, StringComparison.OrdinalIgnoreCase)).ToList();
             return chests.Count > 0 && chests.All(c => c.ReasonCode is Codes.AuthorsOwn or Codes.AlreadyThere);
         }
-        if (log.Sizes.Count > 0 && log.Sizes.All(Nothing)) return Summary.HadEverySize;
+        // Nothing but the size it was made on, and a note naming it: the mod has no such size, its Original is it.
+        bool onlyOriginal = log.Notes.Count > 0 && log.Sizes.Any(o => o.ReasonCode == Codes.MadeOnIt)
+                            && !log.Sizes.Any(o => o.ReasonCode is Codes.AlreadyThere or Codes.AuthorsOwn);
+        if (log.Sizes.Count > 0 && log.Sizes.All(Nothing) && !onlyOriginal) return Summary.HadEverySize;
         return log.Notes.Count > 0 ? Summary.SeeLeftOut : Summary.SeeLog;
     }
 
@@ -226,10 +230,13 @@ internal static partial class SizeSetRefit
     /// </param>
     /// <param name="Models">The model's name <see cref="GroupName"/> is formed from, in every language Proteus ships
     /// ("Hands — e0633", "Mains — e0633"): the author's option label as it is, or the slot named in each language.</param>
+    /// <param name="Shared">Set on a women's piece made of a men's shoe or glove women borrow
+    /// (<c>SizeSetRefit.SharedEnds.cs</c>): the women's models it is sized from in place of its files, and where the author
+    /// gives those. Null for every piece the mod itself has.</param>
     internal sealed record Piece(string GamePath, string Slot, string? Group,
                                  IReadOnlyList<(string? Option, string File)> Options, string Label, string GroupName,
                                  string Race, bool FollowsChest = false, bool FollowsLegs = false, bool Unpaired = false,
-                                 IReadOnlyList<string>? Models = null);
+                                 IReadOnlyList<string>? Models = null, SharedBake? Shared = null);
 
     /// <summary>
     /// The chest and legs models of a mod, each with the group its sizes are switched in. A model only a refit of ours
@@ -669,6 +676,9 @@ internal static partial class SizeSetRefit
             // A cancelled run's report still says what the pin did to the pieces it reached.
             runLog.Warnings.AddRange(legsPin.Warnings());
         }
+        // The women's sizes of the shoes and gloves they borrow from the men's model, apart from the mod's own pieces: never
+        // among them, or they would be offered men's versions of themselves.
+        made += RunSharedEnds(request, all, uvRemap, log, progress, runLog, readings, madeOnReadings, ct);
         // The women's chest and legs pieces' men's versions, after every piece's own sizes.
         made += RunAcross(request, pieces, all, uvRemap, log, progress, runLog, ct);
         return made;
@@ -710,8 +720,10 @@ internal static partial class SizeSetRefit
                                                      : SupportedBodies.Of(k, "_top", false)?.Race)
                                         .OfType<string>().Distinct())
                 gameBodies[race] = VanillaBodyCatalog.Read(race, readGameFile);
-            // A women's shoe or glove made a men's may have been made on the game's women's body.
-            if (MensKeys(keys.ToList()).Count > 0 && !gameBodies.ContainsKey("0201"))
+            // A women's shoe or glove made a men's may have been made on the game's women's body, and a men's one women
+            // borrow is read on it once baked.
+            if (keys.Any(k => SizeSetKey.Parse(k) is { Kind: not SizeSetKeyKind.Own, IsKnown: true })
+                && !gameBodies.ContainsKey("0201"))
                 gameBodies["0201"] = VanillaBodyCatalog.Read("0201", readGameFile);
         }
         return gameBodies;
@@ -1295,14 +1307,16 @@ internal static partial class SizeSetRefit
         /// the ones carried from the old (see <see cref="BodyRetargetWriter.Save"/>).</param>
         /// <param name="manipulations">Metadata the sizes carry: the EQDP (and Est) entries a men's version needs.</param>
         /// <param name="garmentRel">The author's file the size is cut from, recorded so the automatic refit can trace the
-        /// size back to it. None for a men's version of a women's piece: that file is not served where the size is.</param>
+        /// size back to it. None for a men's version of a women's piece: that file is not served where the size is. A
+        /// shared shoe's women's size names the men's file it was baked from: enough for the automatic refit to know a
+        /// size cut from the shoe being worn, though it can't trace a size worn now back to it.</param>
         internal bool Save(string targetDir, string from, List<BodyRetargetWriter.Refit> refits, string? sourceOption,
                            List<string> notes, bool sourceFilesWin = false, IReadOnlyList<object>? manipulations = null,
                            string? garmentRel = null)
         {
             var outcome = BodyRetargetWriter.Save(root, Name, gamePath, targetDir, from, refits,
                                                   piece.Group != null ? sourceOption : null, manipulations,
-                                                  fromGame: RefitCore.IsGameGear(root, piece.GamePath),
+                                                  fromGame: RefitCore.IsGameGear(root, piece.Shared?.DrawnPath ?? piece.GamePath),
                                                   sourceFilesWin: sourceFilesWin, onFirstWrite: runLog.Touch,
                                                   retireBrushTo: retireBrushTo, garmentRel: garmentRel);
             if (!outcome.Ok)

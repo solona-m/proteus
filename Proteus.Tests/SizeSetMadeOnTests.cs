@@ -290,6 +290,99 @@ public class SizeSetMadeOnTests
     public void Made_on_tooltip_says_the_choice_is_always_used() // [AC-size-set-made-on-9]
         => Assert.Contains("always used, even with very little skin", Strings.SizeSet.MadeOnTip);
 
+    [Fact]
+    [Trait("Plan", "AC-shared-model-womens-sizes-4")]
+    [Trait("Plan", "EDGE-shared-model-womens-sizes-12")]
+    public void Made_on_size_is_per_mod_and_body() // [AC-shared-model-womens-sizes-4] [EDGE-shared-model-womens-sizes-12]
+    {
+        var madeOn = new SizeSetMadeOn();
+        madeOn.Open("Boots");
+        madeOn.OfferSizes(["S", "M"]);
+        Assert.Empty(madeOn.Sizes);          // no body, no sizes
+        madeOn.ChooseSize("M");
+        Assert.Null(madeOn.Size);
+
+        void ChooseM()
+        {
+            madeOn.Choose("Bibo+");
+            madeOn.OfferSizes(["S", "M", "L"]);
+            madeOn.ChooseSize("M");
+            Assert.Equal("M", madeOn.Size);
+        }
+        ChooseM();
+        madeOn.Open("boots");
+        madeOn.Choose("bibo+");
+        madeOn.Prune(["Bibo+"]);
+        Assert.Equal("M", madeOn.Size);
+        madeOn.Choose("Rue+");
+        Assert.Null(madeOn.Size);
+        ChooseM();
+        madeOn.Open("Another mod");
+        Assert.Null(madeOn.Size);
+        ChooseM();
+        madeOn.Prune(["Neolithe"]);
+        Assert.Null(madeOn.Size);
+        ChooseM();
+        madeOn.OfferSizes(["WC"]);
+        Assert.Null(madeOn.Size);
+
+        // Given to the run from the panel.
+        Assert.Contains("madeOnSize: madeOn.Size", SourceText.Read("Proteus/Gui/SizeSetPanel.cs"));
+    }
+
+    private static BodyModIndex.Entry Installed(string name, params (string Key, string Slot)[] tables)
+        => new(name, name, new BodySizeCatalog("<body>", tables.SelectMany(t => SupportedBodies.Of(t.Key, t.Slot, false)!.Sizes
+            .Select(s => new BodyOption("Size", "", s.Rel, s.Rel, $"chara/equipment/e0000/model/c0201e0000{t.Slot}.mdl", t.Slot))).ToList()));
+
+    [Fact]
+    [Trait("Plan", "EDGE-shared-model-womens-sizes-23")]
+    public void Size_list_holds_only_this_mods_tables() // [EDGE-shared-model-womens-sizes-23]
+    {
+        var rue = Installed("Rue+", ("rue", "_top"), ("rue", "_dwn"));
+        var bibo = Installed("Bibo+", ("bibo", "_top"), ("bibo", "_dwn"));
+        // A men's boot women borrow: its own table is the men's, the one it is sized from the women's legs.
+        var boot = new SizeSetRefit.OfferBasis(new HashSet<string> { "0101" }, new HashSet<(string, string)> { ("0101", "_dwn") }, false,
+                                               [("Feet", "_dwn")]);
+        Assert.Equal(["WC"], SizeSetRefit.MadeOnSizes(rue, boot));
+        Assert.Equal(["S", "M", "L"], SizeSetRefit.MadeOnSizes(bibo, boot));
+        var outfit = new SizeSetRefit.OfferBasis(new HashSet<string> { "0201" },
+                                                 new HashSet<(string, string)> { ("0201", "_top"), ("0201", "_dwn") }, true);
+        var both = SizeSetRefit.MadeOnSizes(rue, outfit);
+        Assert.Contains("WC", both);
+        Assert.Contains("M", both);
+        // A body with no named size for these pieces: no list at all.
+        Assert.Empty(SizeSetRefit.MadeOnSizes(Installed("Rosaline", ("rosaline", "_dwn")), boot));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-shared-model-womens-sizes-13")]
+    public void Option_names_win_over_the_chosen_size() // [EDGE-shared-model-womens-sizes-13]
+    {
+        var bibo = Installed("Bibo+", ("bibo", "_dwn"));
+        SizeSetRefit.EndMadeOnRead Place(string? option, string?[] options)
+            => SizeSetRefit.PlaceEndOnMadeOn(null, option, bibo, "0201", yas: false, followsChest: false, _ => (300, 0, 0.002f),
+                                             pieceOptions: options, madeOnSize: "M");
+        Assert.Equal("S", Place("Small", ["Small", "Large"]).Own!.Size);
+        // No name says: the chosen one.
+        Assert.Equal("M", Place("Gold", ["Gold", "Silver"]).Own!.Size);
+        Assert.Equal("M", Place(null, [null]).Own!.Size);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-shared-model-womens-sizes-24")]
+    public void The_chosen_size_places_an_ordinary_mods_skinless_piece() // [EDGE-shared-model-womens-sizes-24]
+    {
+        // Women's loose trousers with no skin and no size names, with the same request the Studio now makes.
+        var bibo = Installed("Bibo+", ("bibo", "_dwn"));
+        var table = SupportedBodies.Of("bibo", "_dwn", false);
+        var (trusted, fit, _) = SizeSetRefit.TrustOnOrGiven("Black", ["Black", "White"], "L", table, bibo.Catalog, "_dwn", "0201", false);
+        Assert.Equal(("L", true), (trusted!.Size, trusted.Given));
+        Assert.Equal(SizeSetRefit.MadeOnFit.Trusted, fit);
+        // Only where the piece had nothing to say for itself.
+        Assert.False(SizeSetRefit.Trusts(Confidence.Exact, SizeSetRefit.MadeOnFit.NoEvidence));
+        Assert.False(SizeSetRefit.Trusts(Confidence.TooLittle, SizeSetRefit.MadeOnFit.TooFar));
+    }
+
     // ── the strings ───────────────────────────────────────────────────────────────────────────────────────────────
 
     private static readonly string[] NewKeys =

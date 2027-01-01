@@ -279,6 +279,26 @@ internal static partial class RefitCore
     }
 
     /// <summary>
+    /// The group of ours already holding a model at the path an up bake is saved to, where a new group's name would
+    /// otherwise be made up: the name hangs on the language and on the option worn, so one piece would end up in two of
+    /// our groups. The latest recorded one still in the mod, never an author's. Null for any other route.
+    /// </summary>
+    /// <param name="wornPath">Where the garment is drawn.</param>
+    /// <param name="singleGroups">The mod's single-choice groups now: what ours are.</param>
+    internal static string? OwnGroupAt(BodyRetargetWriter.Record? record, RacialModelBake.Route route, string wornPath,
+                                       IReadOnlyCollection<string> singleGroups)
+    {
+        if (record == null || !route.BakesUp) return null;
+        string savePath = route.SavePath(wornPath);
+        for (int i = record.Options.Count - 1; i >= 0; i--)
+            if (record.Options[i] is { InAuthorGroup: false } e
+                && string.Equals(Normal(e.GamePath), Normal(savePath), StringComparison.Ordinal)
+                && singleGroups.FirstOrDefault(g => string.Equals(g, record.GroupOf(e), StringComparison.OrdinalIgnoreCase)) is { } group)
+                return group;
+        return null;
+    }
+
+    /// <summary>
     /// What to tick in <paramref name="group"/> to wear a refit saved as <paramref name="option"/>. In a single-choice
     /// group, just that. In a multi-choice group, everything already ticked stays ticked — the choker, the jacket —
     /// except the option the refit was cut from, which it replaces: both ticked would draw two models of one piece.
@@ -793,11 +813,19 @@ internal static partial class RefitCore
     internal static BodyRetarget.Planned WithBodySkin(BodyRetarget.Planned plan, IReadOnlyList<string> targetPaths,
                                                       IPluginLog log)
     {
-        var model = RacialModelBake.SkinLikeBody(plan.Model, targetPaths.Select(File.ReadAllBytes).ToList(), out var renamed);
-        if (renamed.Count == 0) return plan;
+        var model = WithBodySkin(plan.Model, targetPaths, log);
+        return ReferenceEquals(model, plan.Model) ? plan : plan with { Model = model };
+    }
+
+    /// <inheritdoc cref="WithBodySkin(BodyRetarget.Planned, IReadOnlyList{string}, IPluginLog)"/>
+    /// <returns>The model, or the very same array when there was nothing to rename.</returns>
+    internal static byte[] WithBodySkin(byte[] model, IReadOnlyList<string> targetPaths, IPluginLog log)
+    {
+        var drawn = RacialModelBake.SkinLikeBody(model, targetPaths.Select(File.ReadAllBytes).ToList(), out var renamed);
+        if (renamed.Count == 0) return model;
         log.Information("[Proteus] retarget: baked garment's own skin {0} drawn with the body's",
                         string.Join(", ", renamed));
-        return plan with { Model = model };
+        return drawn;
     }
 
     /// <summary>

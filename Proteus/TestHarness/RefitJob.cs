@@ -30,8 +30,12 @@ internal static class RefitJob
     /// never saved; null runs with the saved choice.</param>
     /// <param name="Pubes">The request's override of the size set's saved "Keep the new bodies' pubes" for this run
     /// alone, never saved; null runs with the saved choice.</param>
+    /// <param name="Ends">The request's override of the saved "Include shoes and gloves", for this run alone.</param>
+    /// <param name="MadeOn">The "Made on" body's folder for this run; null finds it automatically.</param>
+    /// <param name="MadeOnSize">That body's size; null goes by the option names.</param>
     internal sealed record Args(string ModDir, string ModRoot, IReadOnlyList<string> Keys, bool Remake, ModList Mods,
-                                bool? KeepHiddenSkin = null, bool? Pubes = null);
+                                bool? KeepHiddenSkin = null, bool? Pubes = null, bool? Ends = null, string? MadeOn = null,
+                                string? MadeOnSize = null);
 
     internal static async Task Run(HarnessJobs jobs, HarnessJob job, Args args)
     {
@@ -45,12 +49,24 @@ internal static class RefitJob
             return;
         }
 
+        var options = game.Options(args.Remake);
+        // Before the nothing-to-make answer too, so every result reports the choice the run would use.
+        if (args.KeepHiddenSkin is { } keepSkin) options = options with { KeepHiddenSkin = keepSkin };
+        if (args.Pubes is { } pubes) options = options with { Pubes = pubes };
+        if (args.Ends is { } ends) options = options with { Ends = ends };
+        options = options with { MadeOn = args.MadeOn, MadeOnSize = args.MadeOnSize };
+
         job.Progress("reading the mod's pieces");
         IReadOnlyList<(string Key, string Body)> offered;
         IReadOnlySet<string> installed;
         try
         {
-            offered = game.OfferedKeys(args.ModRoot, args.Mods, args.Keys);
+            if (args.MadeOn is { } madeOn && game.CheckMadeOn(args.Mods, madeOn, args.MadeOnSize) is { } wrong)
+            {
+                job.Fail(wrong);
+                return;
+            }
+            offered = game.OfferedKeys(args.ModRoot, args.Mods, args.Keys, options.Ends);
             installed = game.InstalledKeys(args.Mods, args.Keys);
         }
         catch (PenumbraModMeta.ManifestInUseException e)
@@ -73,10 +89,6 @@ internal static class RefitJob
             else if (!installed.Contains(hit.Body)) skipped.Add(new SkippedBody(key, "not-installed"));
             else keys.Add(key);
         }
-        var options = game.Options(args.Remake);
-        // Before the nothing-to-make answer too, so every result reports the choice the run would use.
-        if (args.KeepHiddenSkin is { } keepSkin) options = options with { KeepHiddenSkin = keepSkin };
-        if (args.Pubes is { } pubes) options = options with { Pubes = pubes };
         if (keys.Count == 0)
         {
             job.SetResult(new
@@ -158,7 +170,8 @@ internal static class RefitJob
         if (outcome != null)
         {
             var r = outcome.Result;
-            var batch = new SizeSetBatch.Outcome(keys, null, null, null, cancelled, [], [], outcome.Seconds, 0, 0, null);
+            var batch = new SizeSetBatch.Outcome(keys, null, null, null, cancelled, [], [], outcome.Seconds, 0, 0,
+                                                 MadeOn: options.MadeOn, MadeOnSize: options.MadeOnSize);
             object? report = null;
             try
             {

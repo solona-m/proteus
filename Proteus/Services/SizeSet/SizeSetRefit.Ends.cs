@@ -64,11 +64,12 @@ internal static partial class SizeSetRefit
     }
 
     /// <summary>One of the author's sizes of a shoe or glove, read: what its sizes may be cut from.</summary>
+    /// <param name="File">The author's file it was read from.</param>
     /// <param name="MadeOn">How a skinless shoe's size was placed on the "Made on" body (<c>SizeSetRefit.MadeOnEnds.cs</c>);
     /// null for one read off the shoe itself.</param>
     /// <param name="Jacket">A glove-slot jacket placed on the "Made on" body's chest sizes (<c>SizeSetRefit.MadeOnJacket.cs</c>):
     /// sized onto every chest size, each cut from the nearest of its placed sizes.</param>
-    private sealed record EndSource(string? Option, byte[] Bytes, ModelParts Garment, HashSet<string> Bones,
+    private sealed record EndSource(string? Option, string File, byte[] Bytes, ModelParts Garment, HashSet<string> Bones,
                                     KeepEnds.Reading Reading, KeepEnds.Found Found, SiblingPiece.Candidate? Sibling,
                                     EndMadeOnRead? MadeOn = null, bool Jacket = false)
     {
@@ -158,8 +159,7 @@ internal static partial class SizeSetRefit
             EndFile? read = null;
             try
             {
-                string path = BodySizeCatalog.ResolveCaseInsensitive(root, file);
-                if (File.Exists(path) && File.ReadAllBytes(path) is var bytes && ModelPartReader.Read(bytes) is { } garment
+                if (PieceBytes(root, piece, file) is { } bytes && ModelPartReader.Read(bytes) is { } garment
                     && KeepEnds.Read(piece.Slot, garment, bytes) is { } reading)
                 {
                     anyRead = true;
@@ -209,7 +209,7 @@ internal static partial class SizeSetRefit
             {
                 string fileKey = EndSourceKey(file, option, byName: false);
                 if (endSources.TryGetValue(fileKey, out var had)) return had;
-                return endSources[fileKey] = new EndSource(option, f.Bytes, f.Garment, f.Bones, f.Reading, found,
+                return endSources[fileKey] = new EndSource(option, file, f.Bytes, f.Garment, f.Bones, f.Reading, found,
                                                            found.Route == KeepEnds.Route.Sibling ? f.Siblings[0] : null);
             }
             var onBody = body!;
@@ -228,7 +228,7 @@ internal static partial class SizeSetRefit
                 return endSources[key] = null;
             }
             var pick = new AutoRefitDecisions.Pick(onBody.Dir, placed.On!, placed.Confidence, true);
-            return endSources[key] = new EndSource(option, f.Bytes, f.Garment, f.Bones, f.Reading,
+            return endSources[key] = new EndSource(option, file, f.Bytes, f.Garment, f.Bones, f.Reading,
                                                    new KeepEnds.Found(KeepEnds.Route.Cloth, pick), null, placed);
         }
 
@@ -294,8 +294,11 @@ internal static partial class SizeSetRefit
         }
         if (src == null)
         {
+            // Nothing chosen, asked of the request itself: a chosen body that went unused is no reason to say "choose one".
+            bool chooseOne = request.MadeOn == null && piece.Slot == "_sho"
+                             && fileReads.Values.Any(f => f?.Found.Route == KeepEnds.Route.NoSkin);
             var (said, code) = EndsUnplaced(piece.Label, anyRead, madeOnUsed == null ? null : request.MadeOn, madeOnUsed?.Name,
-                                            madeOnFits.Values);
+                                            madeOnFits.Values, chooseOne);
             runLog.Note(said, piece, SizeStatus.Skipped, code, piece.Group ?? piece.GroupName);
             return 0;
         }
@@ -352,6 +355,16 @@ internal static partial class SizeSetRefit
                          string? cutFrom = null)
                     => runLog.Add(piece, status, code, reason, group.Name, option, key, target!.Dir, body!.Yas, from: from, cutFrom: cutFrom,
                                   measures: measures, seconds: status == SizeStatus.Made ? clock.Elapsed.TotalSeconds : null);
+                // A shared piece names no size of its own, so the user is told which one Original is, and that a size an
+                // earlier run made there from another "Made on" stays as it was.
+                void OriginalIs(string why)
+                {
+                    bool stale = piece.Shared != null && group.Ours.Contains(option);
+                    if (piece.Shared != null)
+                        notes.Add(string.Format(stale ? Strings.SizeSet.OriginalIsItStaleFmt : Strings.SizeSet.OriginalIsItFmt,
+                                                piece.Label, option, BodyRetargetWriter.OriginalOption));
+                    Out(SizeStatus.Skipped, stale ? Codes.MadeOnItStale : Codes.MadeOnIt, why);
+                }
                 if (group.AlreadyThere(option, request.Remake))
                 {
                     log.Information("[Proteus] size set: {0}: \"{1}\" already there", piece.Label, option);
@@ -407,7 +420,7 @@ internal static partial class SizeSetRefit
                     if (PlacedOnTarget(jackets.Select(j => j.Found.Pick!), target.Dir, jacketTo))
                     {
                         log.Information("[Proteus] size set: {0}: {1} is the size it was made on", piece.Label, option);
-                        Out(SizeStatus.Skipped, Codes.MadeOnIt, "the size it was made on");
+                        OriginalIs("the size it was made on");
                         continue;
                     }
                     if (jackets.Count > 1)
@@ -466,6 +479,11 @@ internal static partial class SizeSetRefit
                 }
 
                 progress(string.Format(Strings.SizeSet.WorkingFmt, piece.Label, option));
+                // The file the size is cut from, by what was read: outside a size group no option name tells two files
+                // apart. A shared piece's metadata goes with that file, and without it the game would never draw the size.
+                string cutFile = sourceOption == null || piece.Shared != null
+                    ? from.File : SourceFileOf(piece, redirects, group.Name, sourceOption) ?? from.File;
+                var manipulations = piece.Shared?.Models[RefitCore.Normal(from.File)].Manipulations;
                 string fromLabel = RefitCore.LabelFrom(across ? sourceName : null, [fromPick.Option.Label]);
                 if (skinOnly)
                 {
@@ -476,6 +494,19 @@ internal static partial class SizeSetRefit
                         continue;
                     }
                     var model = RefitCore.MatchSkinToBody(from.Bytes, sourcePath, targetCat.PathOf(end), uvRemap, male, log);
+                    // A baked shoe's leftover skin takes the body's material before the two are compared: the bake names it
+                    // after the women's race, where no such material may exist.
+                    if (piece.Shared != null)
+                    {
+                        model = RefitCore.WithBodySkin(model, [targetCat.PathOf(end)], log);
+                        if (RefitCore.ForeignSkin(model, [targetCat.PathOf(end)]) is { Count: > 0 } foreign)
+                        {
+                            string left = string.Format(Strings.Parts.RetargetForeignSkinFmt, string.Join(", ", foreign));
+                            notes.Add(string.Format(Strings.SizeSet.RefusedFmt, piece.Label, option, left));
+                            Out(SizeStatus.Refused, Codes.RefusedPair, left);
+                            continue;
+                        }
+                    }
                     if (ReferenceEquals(model, from.Bytes))
                     {
                         log.Information("[Proteus] size set: {0}: its skin already matches {1}", piece.Label, option);
@@ -485,7 +516,7 @@ internal static partial class SizeSetRefit
                     log.Information("[Proteus] size set: {0}: skin drawn like {1}", piece.Label, option);
                     ct.ThrowIfCancellationRequested();
                     if (group.Save(target.Dir, fromLabel, [new BodyRetargetWriter.Refit(option, model, KeepEnds.SkinOnlyLabel)],
-                                   sourceOption, notes, garmentRel: SourceFileOf(piece, redirects, group.Name, sourceOption)))
+                                   sourceOption, notes, manipulations: manipulations, garmentRel: cutFile))
                         Out(SizeStatus.Made, null, null, fromLabel, Measures.SkinOnlyEnd, sourceOption);
                     else
                         Out(SizeStatus.Failed, Codes.SaveFailed, notes[^1]);
@@ -498,14 +529,14 @@ internal static partial class SizeSetRefit
                 if (AutoRefitDecisions.SameFile(fromPick.Dir, fromPick.Option, target.Dir, to!))
                 {
                     log.Information("[Proteus] size set: {0}: {1} is the size it was made on", piece.Label, option);
-                    Out(SizeStatus.Skipped, Codes.MadeOnIt, "the size it was made on");
+                    OriginalIs("the size it was made on");
                     continue;
                 }
                 if (!across && KeepEnds.SameShape(from.Reading.LimbView, fromPick.Option, to!, sourceCat, from.Bones, fromPick.FromCloth))
                 {
                     log.Information("[Proteus] size set: {0}: {1} is the same shape as the size it was made on",
                                     piece.Label, option);
-                    Out(SizeStatus.Skipped, Codes.MadeOnIt, "the same shape as the size it was made on");
+                    OriginalIs("the same shape as the size it was made on");
                     continue;
                 }
                 if ((AuthorHas(authorSizes, targetCat, to!, limb, race)
@@ -569,6 +600,18 @@ internal static partial class SizeSetRefit
                                     limb == "_top" ? "chest" : "legs", partner!.RefittedRel, plan.Report.Layered,
                                     plan.Report.LayerResidual * 1000f);
                 plan = RefitCore.MatchSkinToBody(plan, sourcePath, targetCat.PathOf(to!), uvRemap, male, log);
+                if (piece.Shared != null)
+                {
+                    List<string> onto = endTo == null ? [targetCat.PathOf(to!)] : [targetCat.PathOf(to!), targetCat.PathOf(endTo)];
+                    var (finished, left) = FinishShared(plan, onto, log);
+                    if (finished == null)
+                    {
+                        notes.Add(string.Format(Strings.SizeSet.RefusedFmt, piece.Label, option, left));
+                        Out(SizeStatus.Refused, Codes.RefusedPair, left);
+                        continue;
+                    }
+                    plan = finished;
+                }
                 var (seamEdges, stretched) = KeepEnds.SeamStretch(from.Garment, from.Reading.Ends, plan);
                 // The cloth count the report carries (#102), the solver's own welded count under its own label.
                 int folded = CrossSexRefit.ClothFolded(from.Bytes, plan,
@@ -600,7 +643,7 @@ internal static partial class SizeSetRefit
                                [new BodyRetargetWriter.Refit(option, plan.Model, to!.Label,
                                                              outfit != null ? OutfitPartners.LayersOf(root, partner!) : null,
                                                              plan.Materials)],
-                               sourceOption, notes, garmentRel: SourceFileOf(piece, redirects, group.Name, sourceOption)))
+                               sourceOption, notes, manipulations: manipulations, garmentRel: cutFile))
                 {
                     Out(SizeStatus.Made, null, null, fromLabel, Measures.Of(plan, folded), sourceOption);
                     if (from.MadeOn is { } placed)
@@ -670,7 +713,7 @@ internal static partial class SizeSetRefit
                 continue;
             }
             var pick = new AutoRefitDecisions.Pick(madeOn.Dir, read.On!, read.Confidence, false);
-            placed.Add(new EndSource(option, f.Bytes, f.Garment, f.Bones, f.Reading,
+            placed.Add(new EndSource(option, file, f.Bytes, f.Garment, f.Bones, f.Reading,
                                      new KeepEnds.Found(KeepEnds.Route.Cloth, pick), null, read, Jacket: true));
         }
         return (placed, fits, covers);
@@ -711,9 +754,7 @@ internal static partial class SizeSetRefit
         foreach (var (option, file) in piece.Options)
         {
             if (option == null || ours.Contains(option)) continue;
-            string path = BodySizeCatalog.ResolveCaseInsensitive(root, file);
-            if (!File.Exists(path)) continue;
-            byte[] bytes = File.ReadAllBytes(path);
+            if (PieceBytes(root, piece, file) is not { } bytes) continue;
             if (ModelPartReader.Read(bytes) is not { } model || KeepEnds.Read(piece.Slot, model, bytes) is not { } reading)
                 continue;
             sizes.Add(new AuthorSize(option, reading.LimbView, BodySizeMatch.ProbeKeys(reading.LimbView),

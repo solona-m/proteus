@@ -26,14 +26,14 @@ internal static partial class SizeSetRefit
     /// </summary>
     internal const double TwinLikeness = 0.90;
 
-    /// <summary>Whether the request needs the men's wearer's inputs (<see cref="AcrossInputs"/>): men's versions are
-    /// ticked, or a men's body is while "Made on" is set (<see cref="CrossesByMadeOn"/> may then cross). One rule for the
-    /// Studio, the harness and the CLI.</summary>
+    /// <summary>Whether the request needs the other sex's wearer's inputs (<see cref="AcrossInputs"/>): a known body is
+    /// ticked "for men" or "for women", or a men's body is while "Made on" is set (<see cref="CrossesByMadeOn"/> may then
+    /// cross) — one without a table too, which no list knows. One rule for the Studio, the harness and the CLI.</summary>
     internal static bool NeedsAcross(IReadOnlyList<string> keys, string? madeOn)
-        => MensKeys(keys).Count > 0
-           || madeOn != null && keys.Any(k => !k.EndsWith(AcrossSuffix, StringComparison.Ordinal)
-                                              && (DerivedBodies.IsKey(k) ? DerivedBodies.RaceOf(k)
-                                                  : SupportedBodies.Of(k, "_top", false)?.Race) == $"{CrossSexRefit.Men:D4}");
+        => keys.Select(SizeSetKey.Parse).Any(k => k.Kind != SizeSetKeyKind.Own
+            ? k.IsKnown
+            : madeOn != null && (DerivedBodies.IsKey(k.Body) ? DerivedBodies.RaceOf(k.Body)
+                                 : SupportedBodies.Of(k.Body, "_top", false)?.Race) == $"{CrossSexRefit.Men:D4}");
 
     /// <summary>
     /// Whether a piece none of whose sizes could be read is sized from its women's model: a men's chest or legs, and a
@@ -321,7 +321,7 @@ internal static partial class SizeSetRefit
                                 [new BodyRetargetWriter.Refit(option, made!.Saved!.Model, made.Target.Label,
                                                               Materials: made.Saved.Materials)],
                                 c.Option, runLog.Notes, sourceFilesWin: request.Remake && lead,
-                                manipulations: MensManipulations(best.Result.Route, best.Result.Est, piece.GamePath)))
+                                manipulations: VersionManipulations(best.Result.Route, best.Result.Est, piece.GamePath)))
                 {
                     Out(SizeStatus.Failed, Codes.SaveFailed, runLog.Notes[^1]);
                     continue;

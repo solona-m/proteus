@@ -702,7 +702,8 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
 
     /// <summary>
     /// The body keys, as the size set's table names them, in the order asked: each through
-    /// <see cref="SizeSetBatch.ParseKeys"/>, with <c>@women</c> allowed only on a men's body.
+    /// <see cref="SizeSetBatch.ParseKeys"/>, with <c>@women</c> allowed only on a men's body and <c>@men</c> only on a
+    /// women's (<see cref="SizeSetKey"/>).
     /// </summary>
     internal static (List<string>? Keys, string? Error) ParseBodies(JsonElement bodies)
     {
@@ -713,15 +714,17 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
         {
             if (item.ValueKind != JsonValueKind.String || item.GetString() is not { Length: > 0 } raw)
                 return (null, "every body must be a non-empty string");
-            bool across = raw.EndsWith(SizeSetRefit.AcrossSuffix, StringComparison.OrdinalIgnoreCase);
-            string baseKey = across ? raw[..^SizeSetRefit.AcrossSuffix.Length] : raw;
+            string lower = raw.ToLowerInvariant();
+            string suffix = new[] { SizeSetKey.ForMenSuffix, SizeSetKey.ForWomenSuffix }
+                .FirstOrDefault(s => lower.EndsWith(s, StringComparison.Ordinal)) ?? "";
+            string baseKey = raw[..^suffix.Length];
             if (baseKey.Equals("all", StringComparison.OrdinalIgnoreCase) || baseKey.Contains(','))
                 return (null, $"'{raw}' is not one body key");
             var parsed = SizeSetBatch.ParseKeys(baseKey, out var error);
             if (parsed is not [var key]) return (null, error ?? $"'{raw}' is not one body key");
-            if (across && !SupportedBodies.Choices.Any(c => c.Key == key && c.Male))
-                return (null, $"'{raw}': {SizeSetRefit.AcrossSuffix} is only for a men's body");
-            string full = across ? key + SizeSetRefit.AcrossSuffix : key;
+            string full = key + suffix;
+            if (suffix.Length > 0 && !(SizeSetKey.Parse(full) is { Kind: not SizeSetKeyKind.Own, IsKnown: true }))
+                return (null, $"'{raw}': {suffix} is only for a known {(suffix == SizeSetKey.ForMenSuffix ? "men's" : "women's")} body");
             if (!keys.Contains(full)) keys.Add(full);
         }
         return (keys, null);
@@ -745,7 +748,7 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
 
     private async Task<HarnessResponse> Refit(HarnessRequest request)
     {
-        var (body, bad) = JsonBody(request, "mod", "bodies", "remake", "keepHiddenSkin", "pubes");
+        var (body, bad) = JsonBody(request, "mod", "bodies", "remake", "keepHiddenSkin", "pubes", "ends", "madeOn", "madeOnSize");
         if (bad != null) return bad;
         string? mod = OptionalString(body, "mod", out bad);
         if (bad != null) return bad;
@@ -775,6 +778,19 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
                 return HarnessResponse.Error(400, "invalid-field", "pubes must be true or false");
             pubes = pubesValue.GetBoolean();
         }
+        bool? ends = null;
+        if (body.TryGetProperty("ends", out var endsValue))
+        {
+            if (endsValue.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                return HarnessResponse.Error(400, "invalid-field", "ends must be true or false");
+            ends = endsValue.GetBoolean();
+        }
+        string? madeOn = OptionalString(body, "madeOn", out bad);
+        if (bad != null) return bad;
+        string? madeOnSize = OptionalString(body, "madeOnSize", out bad);
+        if (bad != null) return bad;
+        if (madeOnSize != null && madeOn == null)
+            return HarnessResponse.Error(400, "invalid-field", "madeOnSize needs madeOn");
 
         if (!jobs.TryReserve()) return HarnessResponse.Error(409, "busy", "a job is already running");
         bool started = false;
@@ -784,7 +800,8 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
             if (error != null) return error;
             if (HairBusy("refit", Path.Combine(mods!.ModsRoot, dir!)) is { } hairBusy) return hairBusy;
             var job = new HarnessJob(HarnessJobs.NewJobId(), "refit", dir!);
-            var args = new RefitJob.Args(dir!, Path.Combine(mods!.ModsRoot, dir!), keys, remake, mods, keepHiddenSkin, pubes);
+            var args = new RefitJob.Args(dir!, Path.Combine(mods!.ModsRoot, dir!), keys, remake, mods, keepHiddenSkin, pubes,
+                                         ends, madeOn, madeOnSize);
             _ = jobs.Start(job, j => RefitJob.Run(jobs, j, args));
             started = true;
             return HarnessResponse.Json(202, new { job = job.Id, modDir = dir, state = "queued" });
