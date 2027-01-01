@@ -74,8 +74,8 @@ internal static class HairShineFiles
                 serving.Add(MatcapMaterial.ReadHeader(drawn));
             foreach (var header in serving)
                 if (header != null && Is(header.Shader, CharacterShaderUpgrade.Hair)
-                    && header.TextureOf(MatcapMaterial.SamplerMask) is { Length: > 0 } mask)
-                    paths.Add(mask.Replace('\\', '/'));
+                    && header.IndexOf(MatcapMaterial.SamplerMask) is >= 0 and var at && header.Textures[at].Length > 0)
+                    paths.Add(header.LoadedPath(at));
         }
         if (paths.Count == 0) return new Found([], [], Reason.NoMask);
 
@@ -95,7 +95,7 @@ internal static class HairShineFiles
                 if (texture < 0 || texture >= header.Textures.Count) continue;
                 bool mask = id == MatcapMaterial.SamplerMask;
                 if (mask && !Is(header.Shader, CharacterShaderUpgrade.Legacy)) continue;
-                foreach (var rel in served[header.Textures[texture].Replace('\\', '/')])
+                foreach (var rel in served[header.LoadedPath(texture)])
                     wrong[rel] = mask ? LeftWhy.LegacyMask : LeftWhy.OtherUse;
             }
         }

@@ -853,7 +853,7 @@ internal static partial class MeshVolumeService
                 }
                 // A hair port's own texture, deleted with the port: nothing is left to put back, here or later.
                 if (rel.EndsWith(".tex", StringComparison.OrdinalIgnoreCase) && !File.Exists(where.File)
-                    && rel.StartsWith(HairPortPlan.Folder + "/", StringComparison.OrdinalIgnoreCase))
+                    && HairPortPlan.IsPortFile(rel))
                 {
                     if (File.Exists(backup)) File.Delete(backup);
                     record.Take(rel);

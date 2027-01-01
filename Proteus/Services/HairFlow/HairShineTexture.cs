@@ -53,7 +53,7 @@ internal static class HairShineTexture
     internal static bool IsCompressed(uint format) => format is Bc3 or Bc7;
 
     /// <summary>The red and green every author value becomes at <paramref name="percent"/>; the same values at 0. The top is
-    /// for pale hair: on dark hair it turns the highlight nearly white, and about 20% is plenty.</summary>
+    /// for pale hair: on dark hair it turns the highlight nearly white.</summary>
     internal static (byte[] Red, byte[] Green) Curve(int percent)
     {
         float f = Math.Clamp(percent, 0, 100) / 100f;

@@ -89,6 +89,49 @@ public sealed class HairShineFilesTests : IDisposable
         Assert.Equal(Reason.None, found.Why);
     }
 
+    /// <summary>Flag 0x8000 on a material's texture: the game loads "--name.tex" beside the name written.</summary>
+    private static byte[] Flagged(byte[] material, params int[] textures)
+    {
+        foreach (int i in textures) material[16 + i * 4 + 3] |= 0x80;
+        return material;
+    }
+
+    private const string DashedMask = "chara/human/c0201/obj/hair/h0001/texture/--c0201h0001_hir_mask.tex";
+
+    [Fact]
+    public void A_material_that_loads_the_dashed_name_has_that_file_changed()
+    {
+        Mod(new() { [Model] = "hair.mdl", [At(Name)] = "a.mtrl", [MaskPath] = "old.tex", [DashedMask] = "drawn.tex" });
+        Put("old.tex", Texture());
+        Put("drawn.tex", Texture());
+
+        Put("a.mtrl", Material());
+        Assert.Equal(["old.tex"], Find().Files);
+        Put("a.mtrl", Flagged(Material(), 1));
+        Assert.Equal(["drawn.tex"], Find().Files);
+        Put("a.mtrl", Flagged(Material(), 0));   // the normal's flag says nothing of the mask
+        Assert.Equal(["old.tex"], Find().Files);
+    }
+
+    [Fact]
+    public void A_dashed_mask_the_mod_does_not_ship_is_not_in_the_mod()
+    {
+        Mod(new() { [Model] = "hair.mdl", [At(Name)] = "a.mtrl", [MaskPath] = "old.tex" });
+        Put("old.tex", Texture());
+        Put("a.mtrl", Flagged(Material(), 1));
+        Assert.Equal(Reason.NotInMod, Find().Why);
+    }
+
+    [Fact]
+    public void Another_use_of_the_dashed_file_is_seen()
+    {
+        Mod(new() { [Model] = "hair.mdl", [At(Name)] = "a.mtrl", [DashedMask] = "drawn.tex", ["chara/x/other.mtrl"] = "other.mtrl" });
+        Put("drawn.tex", Texture());
+        Put("a.mtrl", Flagged(Material(), 1));
+        Put("other.mtrl", Flagged(Material(normal: MaskPath, mask: "chara/x/none.tex"), 0));
+        Assert.Equal(new Left("drawn.tex", LeftWhy.OtherUse), Assert.Single(Find().Left));
+    }
+
     [Fact]
     [Trait("Plan", "EDGE-hair-flow-brush-35")]
     public void Mask_outside_the_mod_gives_a_reason()
