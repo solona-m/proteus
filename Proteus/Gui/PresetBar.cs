@@ -360,7 +360,8 @@ public class PresetBar
                 }
                 catch (Exception ex)
                 {
-                    log.Warning(ex, "[Proteus] preset: export failed");
+                    // The type only: the message can hold the path, whose file name is the preset's name.
+                    log.Warning("[Proteus] preset: export failed ({0})", ex.GetType().Name);
                     SetNotice(entry, string.Format(ps.ExportFailedFmt, ex.Message), warning: true);
                 }
             },

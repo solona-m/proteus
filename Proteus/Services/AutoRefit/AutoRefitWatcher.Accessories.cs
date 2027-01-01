@@ -268,7 +268,7 @@ public sealed partial class AutoRefitWatcher
             return;
 
         // ── where it goes: sized with other pieces in one of the author's groups, into their refit, or not at all ──
-        if (WhereItGoes(r, g, lead, redirects, item) is not { } where) return;
+        if (WhereItGoes(r, g, lead, redirects, item, RacialModelBake.Route.None) is not { } where) return;
         var (saveRoot, group, cutFrom) = where;
         var onBodies = covered.Where(sources.ContainsKey).Select(s => (Body: placed[s].Body.Name, placed[s].To.Label)).ToList();
         var labels = onBodies.Select(p => p.Label).ToList();

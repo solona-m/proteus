@@ -57,6 +57,9 @@ public partial class UVRemapService
             return null;
         if (SkinLayouts.GroupOf(n.Substring(4, 2)) != 'M') return null;
         if (n.EndsWith("_b.mtrl", StringComparison.OrdinalIgnoreCase)) return TbseSpace;
+        // A men's body mod drawn in TBSE's layout, which SkinMaterialBodyType reads as skin: unknown here, a shell holding
+        // such a part beside a _b one would have no men's layout, and a woman's art would be pasted on him in hers.
+        if (n.EndsWith("_ftmse.mtrl", StringComparison.OrdinalIgnoreCase)) return TbseSpace;
         if (n.EndsWith("_a.mtrl", StringComparison.OrdinalIgnoreCase)) return MaleVanillaSpace;
         return null;
     }

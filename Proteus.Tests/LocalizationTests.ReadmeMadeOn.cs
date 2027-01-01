@@ -8,6 +8,25 @@ namespace Proteus.Tests;
 /// <b>Check in game</b> says so — in its own language's labels.</summary>
 public sealed partial class LocalizationTests
 {
+    /// <summary>"Always used", as each language's README and tooltip say it.</summary>
+    public static TheoryData<string, string> Always => new()
+    {
+        { "en", "always used" }, { "de", "wird immer verwendet" }, { "es", "se usa siempre" }, { "fr", "est toujours utilisé" },
+        { "ja", "必ず使います" }, { "ko", "항상 사용합니다" }, { "ru", "используется всегда" }, { "zh", "始终使用" },
+    };
+
+    [Theory]
+    [MemberData(nameof(Always))]
+    [Trait("Plan", "AC-made-on-always-8")]
+    public void Made_on_is_said_to_be_always_used(string lang, string always) // [AC-made-on-always-8]
+    {
+        var t = Load(lang);
+        Assert.Contains(always, t["SizeSet.MadeOn.Tip"].Message, StringComparison.Ordinal);
+        string bullet = ReadmeText(lang).Split('\n').Single(l => l.StartsWith("- " + Bold(t, "SizeSet.MadeOn"), StringComparison.Ordinal));
+        Assert.Contains(always, bullet, StringComparison.Ordinal);
+        Assert.Contains(Bold(t, "SizeSet.MadeOnSize"), bullet, StringComparison.Ordinal);
+    }
+
     [Theory]
     [MemberData(nameof(AllLocales))]
     [Trait("Plan", "AC-kan-6-skinless-made-on-9")]

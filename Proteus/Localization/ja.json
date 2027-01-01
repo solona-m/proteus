@@ -2563,6 +2563,38 @@
     "message": "このMODのストラップや衣服の縁に対するアンビエントオクルージョンの影と\nSkindentingのノーマル凹みです。被覆を肌に押し当てられた布として扱うため、\nタトゥーや肌のディテールには適しません。そのため既定ではオフです。\n\n{0} = パックの宣言に従います（metadata.jsonの「AmbientOcclusion」。\n記載がなければオフ）。\nオン／オフ = このMODに対するあなた自身の設定で、パックの指定より優先されます。\n\n（全体の強さのスライダーは設定にあります。）",
     "description": ""
   },
+  "Mods.BindAll.Btn": {
+    "message": "すべてに紐付け",
+    "description": ""
+  },
+  "Mods.BindAll.CopyFailed.Fmt": {
+    "message": "{0} は保存されていません。先に紐付けファイルのコピーを作成できませんでした。",
+    "description": ""
+  },
+  "Mods.BindAll.Done.Fmt": {
+    "message": "{0} を保存しました。デザインの紐付け：{1}。装備の紐付け：{2}。",
+    "description": ""
+  },
+  "Mods.BindAll.Nothing.Tip": {
+    "message": "このMODを保存できる紐付けがまだありません。",
+    "description": ""
+  },
+  "Mods.BindAll.Restoring.Tip": {
+    "message": "Proteusが見た目を復元しています。少し待ってからもう一度お試しください。",
+    "description": ""
+  },
+  "Mods.BindAll.SaveFailed.Fmt": {
+    "message": "{0} の一部をディスクに書き込めませんでした。次の保存時にもう一度試します。詳細はログにあります。",
+    "description": ""
+  },
+  "Mods.BindAll.Tip.Fmt": {
+    "message": "このMODの今の状態（オン／オフ、優先度、オプション、カラー）を\n紐付けに保存し、これまでの内容を置き換えます。\nデザインの紐付け：{0}。このMODを伴う装備の紐付け：{1}。\n画面上の見た目は変わりません。元に戻すことはできません。",
+    "description": ""
+  },
+  "Mods.BindAll.Unreadable.Fmt": {
+    "message": "{0} についてPenumbraから応答がなかったため、何も保存していません。もう一度お試しください。",
+    "description": ""
+  },
   "Mods.Col.Colors": {
     "message": "カラー",
     "description": ""
@@ -3640,7 +3672,7 @@
     "description": ""
   },
   "Settings.Diag.CopyLogs.Tip": {
-    "message": "完全な更新を実行し、その間とその前の10分間にProteusが記録したログをすべて\nデスクトップのテキストファイルに保存します。問題を報告するときに添付してください。",
+    "message": "完全な更新を実行し、デスクトップにzipを保存します。中身は、その間とその前の1時間にProteusが記録したログ、\n設定、バインド、有効なMod、HUDなしのゲームのスクリーンショットです。問題を報告するときに添付してください。\n投稿する前にスクリーンショットを確認してください。自分のキャラクターや他のプレイヤーが写っていることがあります。",
     "description": ""
   },
   "Settings.Diag.Reach.EffectsOnly.Fmt": {
@@ -5840,7 +5872,7 @@
     "description": ""
   },
   "SizeSet.EndsLeftOut.Fmt": {
-    "message": "除外された靴と手袋（{0}）：サイズと男性版を作るには「靴と手袋も含める」をチェックしてください。",
+    "message": "除外された靴と手袋（{0}）。サイズを作るには「靴と手袋も含める」をチェックしてください。",
     "description": ""
   },
   "SizeSet.AuthorsMens.Fmt": {
@@ -5927,6 +5959,14 @@
     "message": "サイズは追加されませんでした。理由は下の「作成しなかったもの」にあります。",
     "description": ""
   },
+  "SizeSet.OriginalIsIt.Fmt": {
+    "message": "{0}：{1}の形に合わせて作られているため、作るものはありませんでした。{1}には、作者が作ったままの靴や手袋を使ってください（MODにその選択肢があれば「{2}」）。",
+    "description": ""
+  },
+  "SizeSet.OriginalIsIt.Stale.Fmt": {
+    "message": "{0}：{1}の形に合わせて作られていますが、以前「元のボディ」を別の設定にして作った{1}がMODに残っており、そのままにしました。{1}には、作者が作ったままの靴や手袋を使ってください（MODにその選択肢があれば「{2}」）。",
+    "description": ""
+  },
   "SizeSet.NothingAdded.SeeLog": {
     "message": "サイズは追加されませんでした。各サイズの理由はDalamudのログ（/xllog）にあります。",
     "description": ""
@@ -5944,7 +5984,7 @@
     "description": ""
   },
   "SizeSet.MadeOn.Tip": {
-    "message": "このModの胴と脚が作られたボディMod。Proteusが自分で判別できないサイズにだけ使います。たとえば、古いリリースのボディ（Dawntrail以前のBibo+など）で作られたModです。Proteusが判別できなかったと表示しない限り、「自動で判別」のままにしてください。",
+    "message": "このModが作られたボディMod。胴と脚には、肌がほとんどなくても、選んだボディを必ず使います。肌が明らかに別のボディのものであるサイズだけはそのボディ用のまま扱い、「ゲーム内で確認」にそう表示します。肌のないブーツのサイズにも使います。わからない場合は「自動で判別」のままにしてください。",
     "description": ""
   },
   "SizeSet.UnreadableMadeOn.Fmt": {
@@ -5968,7 +6008,7 @@
     "description": ""
   },
   "SizeSet.MadeOnNoSizeName.Fmt": {
-    "message": "{0}：サイズを見分けるだけの肌がなく、オプション名のどれも{1}のサイズを示していないため、サイズは作られませんでした。",
+    "message": "{0}：サイズを見分けるだけの肌がなく、オプション名のどれも{1}のサイズを示していないため、サイズは作られませんでした。「元のボディ」で作られたサイズも選び、もう一度サイズを追加してください。",
     "description": ""
   },
   "SizeSet.MadeOnNoSizeTable.Fmt": {
@@ -5980,8 +6020,40 @@
     "description": ""
   },
   "SizeSet.MadeOnGiven.Fmt": {
-    "message": "{0}：サイズを見分けるだけの肌がなく、オプション名もサイズを示していないため、--made-on-size の指定どおり {1} の {2} サイズで作られたものとして扱われました。",
+    "message": "{0}：サイズを見分けるだけの肌がなく、オプション名もサイズを示していないため、選択された {1} の {2} サイズで作られたものとして扱われました。",
     "description": ""
+  },
+  "SizeSet.MadeOnFromWomens.Fmt": {
+    "message": "{0}：男性用の名前になっていますが中身は女性用モデルのため、男性用サイズは{1}用の女性用モデルから作りました。",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\". Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnSameBuild.Fmt": {
+    "message": "{0}：「{1}」は{3}ではなく{2}を元に作りました。同じ体格で、新しいボディと一致する部分がより多いためです。",
+    "description": "{0} is the piece, {1} the size made, {2} the body size used, {3} the body size it was read as. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnNoTwin.Fmt": {
+    "message": "{0}：{1}にはこの部位の女性用モデルしかなく、MODにも元にできる女性用モデルが一緒に入っていないため、サイズを作りませんでした。",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnOtherShape.Fmt": {
+    "message": "{0}：{1}にはこの部位の女性用モデルしかなく、この男性用モデルは一緒に入っている女性用モデルと形が違うため、サイズを作りませんでした。元になった男性のボディを選んでください。",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnNoModels.Fmt": {
+    "message": "{0}：{1}にはこの性別のこの部位のモデルがないため、サイズを作りませんでした。「元のボディ」で選んだボディを確認してください。",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnForced.Fmt": {
+    "message": "{0}：「{1}」は{2}のどのサイズ用か判別できないため、最も近いと思われる{3}として扱いました。",
+    "description": "{0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnForcedStated.Fmt": {
+    "message": "{0}：「{1}」は{2}のどのサイズ用か判別できないため、{3}として扱いました。",
+    "description": "The same as SizeSet.MadeOnForced.Fmt, when the size is the one the option's name gives or the one chosen: no guess. {0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size."
+  },
+  "SizeSet.MadeOnForcedOwn.Fmt": {
+    "message": "{0}：「{1}」をそのサイズとして扱ったため、「{2}」は作りませんでした。「{1}」が合わない場合は、別のサイズ用に作られています。",
+    "description": "{0} is the piece, {1} the author's size, {2} the size not made. Said under \"Check in game\"."
   },
   "SizeSet.LeftOut": {
     "message": "作成しなかったもの：",
@@ -6050,6 +6122,30 @@
   "SizeSet.ForMen.Tip.Fmt": {
     "message": "このMODの女性用の胴・脚パーツに{0}の男性版を作ります。ボディマップ（初めて必要になったときにダウンロードされます）を通してミッドランダー男性向けに調整し、それぞれ男性の形に曲げた体が彼の体に最も近い作者のサイズから作ります。専用のグループ「{1}」に保存されるので、女性用サイズはそのままです。「靴と手袋も含める」がオンなら、女性用の靴と手袋にも脚や腕を通して調整した男性版が作られます。作者がすでに男性用に作ったパーツはそれが使われます。",
     "description": "Tooltip. {0} is a men's body (\"TBSE\"), {1} the group the men's versions go into."
+  },
+  "SizeSet.ForWomen.Fmt": {
+    "message": "{0}（女性向け）"
+  },
+  "SizeSet.ForWomen.Tip.Fmt": {
+    "message": "{1}には女性用モデルがないため、女性も男性用モデルを着用しています。チェックすると、{0}の各サイズの女性用モデルを追加します。男性は作者のモデルのままです。ボディを見分けるための肌がない場合は、先に「元のボディ」で、作られたボディとサイズを選んでください。"
+  },
+  "SizeSet.ForWomen.NoGameData": {
+    "message": "ゲームのデータを読み込めなかったため、このModの男性用の靴や手袋を女性も着用するかどうか判別できません。女性用サイズは表示されません。"
+  },
+  "SizeSet.GroupTaken.Fmt": {
+    "message": "{0}：このModにはすでに作者の「{1}」というグループがあるため、女性用サイズは作られませんでした。Penumbraでそのグループの名前を変えてから、もう一度サイズを追加してください。"
+  },
+  "SizeSet.NoSkinChoose.Fmt": {
+    "message": "{0}：どのボディ用に作られたか見分けるための肌がないため、サイズを作りませんでした。「元のボディ」でそのボディとサイズを選び、もう一度サイズを追加してください。"
+  },
+  "SizeSet.MadeOnSize": {
+    "message": "そのサイズ"
+  },
+  "SizeSet.MadeOnSize.Names": {
+    "message": "オプション名から判別"
+  },
+  "SizeSet.MadeOnSize.Tip": {
+    "message": "このModが作られた、そのボディのサイズ。革のブーツのように、パーツ自体からサイズがわからず、オプション名にもそのボディのサイズがないパーツすべてに使われます。ほかのパーツは、自身の肌かオプション名で判別されます。"
   },
   "SizeSet.MensGroup": {
     "message": "男性の体",

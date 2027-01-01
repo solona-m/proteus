@@ -270,15 +270,25 @@ internal sealed class GameHarnessAdapter : IHarnessGame, IDisposable
 
     public bool IsLegacyFolder(string modRoot) => PenumbraModMeta.IsLegacyFolder(modRoot);
 
-    public IReadOnlyList<(string Key, string Body)> OfferedKeys(string modRoot, ModList mods, IReadOnlyList<string> asked)
+    public IReadOnlyList<(string Key, string Body)> OfferedKeys(string modRoot, ModList mods, IReadOnlyList<string> asked,
+                                                                bool ends)
     {
-        var (pieces, _, _) = SizeSetRefit.ReadPieces(modRoot, readGameFile, config.SizeSetEnds);
+        var (pieces, _, _) = SizeSetRefit.ReadPieces(modRoot, readGameFile, ends);
         // The body index only when a body without a table is asked for: a run of known bodies reads nothing more.
         IReadOnlyList<BodyModIndex.Entry> bodies = asked.Any(DerivedBodies.IsKey)
             ? autoRefit.Index.RefreshState(mods.Mods, mods.ModsRoot).List : [];
-        return SizeSetRefit.Offered(SizeSetRefit.Basis(pieces, modRoot), SizeSetBatch.AskedListed(asked, bodies),
+        return SizeSetRefit.Offered(SizeSetRefit.Basis(pieces, modRoot, readGameFile), SizeSetBatch.AskedListed(asked, bodies),
                                     excludeDir: System.IO.Path.GetFileName(modRoot.TrimEnd('\\', '/')), installed: bodies)
                            .Select(c => (c.Key, c.Body)).ToList();
+    }
+
+    public JobError? CheckMadeOn(ModList mods, string madeOn, string? size)
+    {
+        var body = autoRefit.Index.RefreshState(mods.Mods, mods.ModsRoot).List
+                            .FirstOrDefault(b => string.Equals(b.Dir, madeOn, StringComparison.OrdinalIgnoreCase));
+        if (body == null) return new JobError("made-on-not-a-body", $"{madeOn} is not an installed body mod");
+        return size != null && SizeSetBatch.MadeOnSize(size, body, out var error, "madeOnSize") == null
+            ? new JobError("made-on-size-unknown", error!) : null;
     }
 
     public IReadOnlySet<string> InstalledKeys(ModList mods, IReadOnlyList<string> asked)
@@ -295,9 +305,9 @@ internal sealed class GameHarnessAdapter : IHarnessGame, IDisposable
 
     public SizeSetLaunch.Prepared PrepareSizeSet(string modRoot, IReadOnlyList<string> keys, RefitOptions options, ModList mods)
         => SizeSetLaunch.Prepare(mods.Mods, mods.ModsRoot, penumbra.ResolvePlayerPaths, modRoot, keys, options.Yas,
-                                 options.Remake, options.Ends, options.Piercings, options.KeepHiddenSkin, null,
+                                 options.Remake, options.Ends, options.Piercings, options.KeepHiddenSkin, options.MadeOn,
                                  SizeSetLaunch.RetiredBrushFolder(Plugin.PluginInterface.ConfigDirectory.FullName, modRoot),
-                                 readGameFile, log, pubes: options.Pubes);
+                                 readGameFile, log, pubes: options.Pubes, madeOnSize: options.MadeOnSize);
 
     public Task<SizeSetLaunch.Outcome> RunSizeSet(SizeSetLaunch.Prepared prepared, Action<string> progress, Action afterChange,
                                                   Action<string> notReloaded, Action<Action> postToFramework, CancellationToken ct)
@@ -318,16 +328,9 @@ internal sealed class GameHarnessAdapter : IHarnessGame, IDisposable
 
     public async Task<RawFrame> CaptureRaw(uint viewportId, bool includeUi, CancellationToken ct)
     {
-        var wrap = await textures.CreateFromImGuiViewportAsync(
-            new ImGuiViewportTextureArgs { ViewportId = viewportId, TakeBeforeImGuiRender = !includeUi, KeepTransparency = false },
-            "proteus-test-harness", ct).ConfigureAwait(false);
         // Disposed here, however the readback ends (a cancelled token included), rather than trusting the readback to.
-        using (wrap)
-        {
-            var (spec, data) = await readback.GetRawImageAsync(wrap, new TextureModificationArgs { DxgiFormat = FramePng.B8G8R8A8Unorm },
-                                                              leaveWrapOpen: true, ct).ConfigureAwait(false);
-            return new RawFrame(spec.Width, spec.Height, spec.Pitch, spec.DxgiFormat, data);
-        }
+        using var frame = await ViewportCapture.Take(textures, readback, viewportId, includeUi, ct).ConfigureAwait(false);
+        return await frame.Read(null, ct).ConfigureAwait(false);
     }
 
     // ── design binding ──────────────────────────────────────────────────────

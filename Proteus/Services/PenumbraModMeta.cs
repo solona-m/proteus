@@ -1976,12 +1976,14 @@ internal static class PenumbraModMeta
     {
         var tmp = target + "." + Guid.NewGuid().ToString("N") + TempSuffix;
 
-        using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None,
-                   bufferSize: 4096, FileOptions.WriteThrough))
+        try
         {
+            using var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None,
+                bufferSize: 4096, FileOptions.WriteThrough);
             fs.Write(bytes, 0, bytes.Length);
             fs.Flush(flushToDisk: true);
         }
+        catch { try { File.Delete(tmp); } catch { } throw; }          // a full disk: each retry would leave another
 
         for (int i = 0; ; i++)
         {

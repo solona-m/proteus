@@ -29,13 +29,11 @@ public sealed class Plugin : IDalamudPlugin
     /// <summary>Which conditions the character is in: the character freeze lets go while busy, and the QA test
     /// harness's emote route refuses an emote under some.</summary>
     [PluginService] public static ICondition Condition { get; private set; } = null!;
-#if PROTEUS_TEST_HARNESS
-    /// <summary>The QA test harness's screenshot readback (dev builds only).</summary>
+    /// <summary>Reads Copy Logs' screenshot back from the GPU (and the test harness's).</summary>
     [PluginService] public static ITextureReadbackProvider TextureReadback { get; private set; } = null!;
-#endif
 
     /// <summary>Hand-maintained; bump it for in-game testing. <see cref="BuildStamp"/> is the one that can't go stale.</summary>
-    public const int BuildNumber = 1607;
+    public const int BuildNumber = 1616;
 
     /// <summary>
     /// Which set of release notes is current. Raise it when a release has something new to say: the window
@@ -82,6 +80,8 @@ public sealed class Plugin : IDalamudPlugin
     private readonly Gui.PartViewport partViewport;
     private readonly Gui.PartsPanel partsPanel;
     private readonly CharacterFreeze characterFreeze;
+    private readonly GameScreenshot screenshot;
+    private readonly LogExportService logExport;
     private readonly HatCompatWatcher hatCompat;
     private readonly HairPortWatcher hairPort;
     private readonly ShaderUpgradeWatcher shaderUpgrade;
@@ -310,15 +310,21 @@ public sealed class Plugin : IDalamudPlugin
         modMoves = new ModMoveService(penumbra, config, presets, designBindings, gearBindings, compositor, hatCompat, hairPort,
                                       autoRefit, log);
 
+        screenshot = new GameScreenshot(new ScreenshotGame(framework, pluginInterface.UiBuilder, ClientState, ObjectTable,
+                                                           Condition, TextureProvider, TextureReadback));
+        logExport = new LogExportService(capture, compositor, penumbra, config, dataDir,
+            // The names Copy Logs must keep out of the files, read where ObjectTable may be read.
+            () => Framework.RunOnFrameworkThread(() => (
+                (IReadOnlyCollection<string>?)penumbra.GetCollections()?.Values.ToList() ?? [],
+                ObjectTable.LocalPlayer?.Name.TextValue)),
+            new SettingsReport(config, compositor, designBindings, gearBindings, presets, discovery, penumbra, framework, log).ReadAsync,
+            screenshot.TakeAsync);
+
         statusWindow = new StatusWindow(compositor, discovery, penumbra, config, designBindings, gearBindings,
             presets, editRouter, uvMapDl, uvRemap,
             modCreation, onionImport, contentImport, luminisImport, emissiveImport, eyeImport, modExport,
             textureLoader, partsPanel, hatCompat, hairPort, autoRefit, shaderUpgrade, variantRepoint, modMoves,
-            new LogExportService(capture, compositor, penumbra, config, dataDir,
-                // The names Copy Logs must keep out of the file, read where ObjectTable may be read.
-                () => Framework.RunOnFrameworkThread(() => (
-                    (IReadOnlyCollection<string>?)penumbra.GetCollections()?.Values.ToList() ?? [],
-                    ObjectTable.LocalPlayer?.Name.TextValue))));
+            logExport);
 
         liveMesh = new Gui.LiveMeshOverlay(ObjectTable, DataManager, penumbra, ChatGui, log);
 
@@ -346,6 +352,7 @@ public sealed class Plugin : IDalamudPlugin
 
         pluginInterface.UiBuilder.DisableGposeUiHide = true;
         pluginInterface.UiBuilder.Draw += DrawUi;
+        Framework.Update += PollDevCommand;
         pluginInterface.UiBuilder.OpenMainUi += OpenMainUi;
         pluginInterface.UiBuilder.OpenConfigUi += OpenConfigUi;
 
@@ -437,7 +444,6 @@ public sealed class Plugin : IDalamudPlugin
     {
         // Before the window system, and unconditionally: Dalamud stops calling a CLOSED window's Draw, which would strand an import.
         statusWindow.TickImport();
-        PollDevCommand();
         liveMesh.Draw();
         // Before the windows: the Studio tab reads this frame's stroke from it.
         liveBrush.Update();
@@ -449,9 +455,10 @@ public sealed class Plugin : IDalamudPlugin
     /// <summary>
     /// Dev builds only: a <c>/proteus</c> command left in <c>%TEMP%\proteus-dev-command.txt</c> is run and the file
     /// deleted, one line per command — so a tool outside the game can ask for a pose dump without typing into chat.
-    /// Polled at most twice a second from the draw, which is the main thread the commands expect.
+    /// Polled at most twice a second on the framework thread, the main thread the commands expect; not from the draw, which
+    /// Dalamud stops while the game's HUD is hidden.
     /// </summary>
-    private void PollDevCommand()
+    private void PollDevCommand(IFramework _)
     {
         if (!PluginInterface.IsDev) return;
         long now = Environment.TickCount64;
@@ -467,8 +474,8 @@ public sealed class Plugin : IDalamudPlugin
         }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
         {
-            // Still being written, or a file this process may not delete: never out of Draw, which would stop every
-            // window drawing. A file that stays stuck is said once every ten seconds rather than twice a second.
+            // Still being written, or a file this process may not delete: never thrown out of the
+            // update. A file that stays stuck is said once every ten seconds rather than twice a second.
             Log.Warning("[Proteus] dev command file unreadable: {0}", ex.Message);
             nextDevPoll = now + 10_000;
             return;
@@ -597,6 +604,19 @@ public sealed class Plugin : IDalamudPlugin
             ChatGui.Print(said);
             return;
         }
+
+        // "/proteus copylogs": the Settings tab's Copy Logs button, for QA. The path stays out of the log: it holds the
+        // Windows user name.
+        if (a == "copylogs")
+        {
+            _ = logExport.ExportAsync().ContinueWith(t =>
+            {
+                if (t.Exception is { } failed)
+                    Log.Warning("[Proteus] copylogs: failed ({0})", failed.GetBaseException().GetType().Name);
+                else Log.Information("[Proteus] copylogs: saved");
+            }, System.Threading.Tasks.TaskScheduler.Default);
+            return;
+        }
 #endif
 
         // "/proteus refresh [full] [silent]": the tab bar's Refresh button, and its shift-click, from a macro.
@@ -650,6 +670,9 @@ public sealed class Plugin : IDalamudPlugin
         try { harness.Dispose(); } catch { /* tearing down — never block the unload */ }
 #endif
 
+        // Before anything that could throw or take long: a HUD it has hidden comes back.
+        try { screenshot.Dispose(); } catch { /* tearing down — never block the unload */ }
+
         // After the harness (which may still read it), before anything else: the character's own speed is handed back.
         try { characterFreeze.Dispose(); } catch { /* tearing down — never block the unload */ }
 
@@ -667,6 +690,7 @@ public sealed class Plugin : IDalamudPlugin
 
         CommandManager.RemoveHandler(CommandName);
         PluginInterface.UiBuilder.Draw -= DrawUi;
+        Framework.Update -= PollDevCommand;
         PluginInterface.UiBuilder.OpenMainUi -= OpenMainUi;
         PluginInterface.UiBuilder.OpenConfigUi -= OpenConfigUi;
 

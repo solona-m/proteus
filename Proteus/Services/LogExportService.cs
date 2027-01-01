@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -10,10 +11,10 @@ using Proteus.Interop;
 namespace Proteus.Services;
 
 /// <summary>
-/// Copy Logs: runs a full refresh, records everything logged while it runs, and writes that to a file on the
-/// desktop. The file carries the Proteus lines dalamud.log holds from the 10 minutes before the press (what led up to
-/// the problem), the Proteus lines at every level from the refresh, plus the slice of dalamud.log from the same window,
-/// which is where Penumbra's "Failed to load" lines land.
+/// Copy Logs: takes a picture of the game and reads every setting as they are at the press, runs a full refresh, records
+/// everything logged while it runs, and writes it all to one zip on the desktop. The log carries the Proteus lines
+/// dalamud.log holds from the hour before the press (what led up to the problem), the Proteus lines at every level from the
+/// refresh, plus what Penumbra (its "Failed to load" lines) and Dalamud's loader wrote to dalamud.log in the same window.
 /// </summary>
 public sealed class LogExportService
 {
@@ -35,18 +36,29 @@ public sealed class LogExportService
     private readonly Configuration config;
     private readonly string dalamudLogPath;
     private readonly Func<Task<(IReadOnlyCollection<string> Collections, string? Character)>> namesNow;
+    private readonly Func<Task<string>> settingsNow;
+    private readonly Func<Task<(byte[]? Png, string? Why)>> screenshotNow;
+
+    private readonly object runGate = new();
+    private Task<string>? running;   // under runGate
 
     /// <param name="namesNow">The Penumbra collection names and the logged-in character's name, read on the framework
-    /// thread: what the exported file must not contain.</param>
+    /// thread: what the exported texts must not contain.</param>
+    /// <param name="settingsNow">The settings' text (<see cref="SettingsReport.ReadAsync"/>): never throws, bounded in time.</param>
+    /// <param name="screenshotNow">The picture, or why there is none (<see cref="GameScreenshot.TakeAsync"/>): never throws,
+    /// bounded in time.</param>
     public LogExportService(CapturingPluginLog capture, CompositorService compositor, PenumbraBridge penumbra,
         Configuration config, string configDirectory,
-        Func<Task<(IReadOnlyCollection<string> Collections, string? Character)>> namesNow)
+        Func<Task<(IReadOnlyCollection<string> Collections, string? Character)>> namesNow,
+        Func<Task<string>> settingsNow, Func<Task<(byte[]? Png, string? Why)>> screenshotNow)
     {
         this.capture = capture;
         this.compositor = compositor;
         this.penumbra = penumbra;
         this.config = config;
         this.namesNow = namesNow;
+        this.settingsNow = settingsNow;
+        this.screenshotNow = screenshotNow;
         // ConfigDirectory is XIVLauncher\pluginConfigs\Proteus; dalamud.log sits in XIVLauncher.
         dalamudLogPath = Path.GetFullPath(Path.Combine(configDirectory, "..", "..", "dalamud.log"));
     }
@@ -69,15 +81,28 @@ public sealed class LogExportService
         return extra;
     }
 
-    /// <summary>Returns the written file's path. Throws only on a failed write.</summary>
-    public async Task<string> ExportAsync()
+    /// <summary>Returns the written zip's path. Throws only on a failed write. Asked for while one runs, it is that one: two
+    /// captures at once would cut each other short.</summary>
+    public Task<string> ExportAsync() => JoinOrStart(RunExportAsync);
+
+    internal Task<string> JoinOrStart(Func<Task<string>> run)
+    {
+        lock (runGate)
+            return running is { IsCompleted: false } already ? already : running = Task.Run(run);
+    }
+
+    private async Task<string> RunExportAsync()
     {
         var started = DateTime.Now;
+        // First, and the settings before the refresh: the refresh may put right what is being reported.
+        var (png, noPicture) = await screenshotNow().ConfigureAwait(false);
         var dalamudStart = DalamudLogLength();
         // Read before the capture starts, ending where the "same window" slice begins, so no line is in both.
-        var prior = ReadProteusBefore(dalamudLogPath, dalamudStart, new DateTimeOffset(started));
+        var prior = ReadProteusBefore(dalamudLogPath, dalamudStart, new DateTimeOffset(started),
+                                      oldPath: Path.ChangeExtension(dalamudLogPath, ".old.log"));
         // Read at the start and again at the end, so a character or collection switched to mid-capture is scrubbed too.
         var names = await GatherNamesAsync(namesNow, null, NamesTimeout).ConfigureAwait(false);
+        var settings = await settingsNow().ConfigureAwait(false);
 
         capture.BeginCapture();
         string outcome;
@@ -100,25 +125,66 @@ public sealed class LogExportService
         var lines = capture.EndCapture();
         names = await GatherNamesAsync(namesNow, names, NamesTimeout).ConfigureAwait(false);
 
+        var build = $"Build:     #{Plugin.BuildNumber} ({Plugin.BuildStamp}), v{typeof(Plugin).Assembly.GetName().Version}";
         var header = new StringBuilder();
         header.AppendLine("Proteus log");
-        header.AppendLine($"Build:     #{Plugin.BuildNumber} ({Plugin.BuildStamp}), v{typeof(Plugin).Assembly.GetName().Version}");
+        header.AppendLine(build);
         header.AppendLine($"Captured:  {started:yyyy-MM-dd HH:mm:ss} to {DateTime.Now:HH:mm:ss}");
         header.AppendLine($"Enabled:   {config.PluginEnabled}   Auto redraw: {config.AutoRedraw}"
                     + (compositor.AutoRedrawOn != config.AutoRedraw ? $" (effective {compositor.AutoRedrawOn}, test harness override)" : "")
                     + $"   Penumbra: {(penumbra.IsAvailable ? "available" : "unavailable")}");
         header.AppendLine($"Refresh:   {outcome}");
+        header.Append(ContentsHeader(png != null, noPicture, names.Collections.Count > 0));
 
         var dir = DesktopFolder.Path() ?? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-        var path = Path.Combine(dir, $"Proteus-log-{started:yyyyMMdd-HHmmss}.txt");
+        var path = Path.Combine(dir, $"Proteus-log-{started:yyyyMMdd-HHmmss}.zip");
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var text = ComposeExport(header.ToString(), prior, lines, DalamudLogSince(dalamudStart),
-                                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), names.Collections, names.Characters);
-        await File.WriteAllTextAsync(path, text).ConfigureAwait(false);
+                                 profile, names.Collections, names.Characters);
+        var settingsText = ComposeSettings($"{build}{Environment.NewLine}Captured:  {started:yyyy-MM-dd HH:mm:ss}{Environment.NewLine}",
+                                           settings, profile, names.Collections, names.Characters);
+        PenumbraModMeta.AtomicWrite(path, ZipBytes(text, settingsText, png));
         return path;
     }
 
+    internal const string LogEntry = "proteus-log.txt", SettingsEntry = "settings.txt", ScreenshotEntry = "screenshot.png";
+
+    /// <summary>The log header's lines about what is beside it, and a warning when no name could be read to scrub: Penumbra
+    /// always has a collection, so none means the read failed.</summary>
+    internal static string ContentsHeader(bool picture, string? noPicture, bool namesRead)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"Settings:   {SettingsEntry}, as they were when the button was pressed");
+        sb.AppendLine($"Screenshot: {(picture ? $"{ScreenshotEntry}, taken when the button was pressed" : $"none ({noPicture ?? "unknown"})")}");
+        if (!namesRead) sb.AppendLine("Names:      could not be read; character and collection names may still be in these files");
+        return sb.ToString();
+    }
+
+    /// <summary>The settings file, scrubbed of the same names as the log.</summary>
+    internal static string ComposeSettings(string header, string settings, string? profileDir,
+                                           IEnumerable<string> collections, IEnumerable<string> characters)
+        => LogAnonymizer.Scrub($"Proteus settings{Environment.NewLine}{header}{Environment.NewLine}{settings}", profileDir, collections, characters);
+
+    /// <summary>The exported zip: the two texts and, when there is one, the picture.</summary>
+    internal static byte[] ZipBytes(string log, string settings, byte[]? png)
+    {
+        using var ms = new MemoryStream();
+        using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            void Add(string name, byte[] bytes, CompressionLevel level)
+            {
+                using var s = zip.CreateEntry(name, level).Open();
+                s.Write(bytes);
+            }
+            Add(LogEntry, Encoding.UTF8.GetBytes(log), CompressionLevel.Optimal);
+            Add(SettingsEntry, Encoding.UTF8.GetBytes(settings), CompressionLevel.Optimal);
+            if (png != null) Add(ScreenshotEntry, png, CompressionLevel.NoCompression);   // compressed already
+        }
+        return ms.ToArray();
+    }
+
     /// <summary>
-    /// The whole exported file: <paramref name="header"/>, the Proteus lines dalamud.log holds from the
+    /// The whole log: <paramref name="header"/>, the Proteus lines dalamud.log holds from the
     /// <see cref="PriorWindow"/> before the press, the captured Proteus lines and the dalamud.log slice, in that order under
     /// their headings — scrubbed as a whole, the slice included. The file is meant to be posted, so neither the Windows user
     /// name nor the character's or any collection's name leaves the machine in it
@@ -179,7 +245,7 @@ public sealed class LogExportService
     }
 
     /// <summary>How far before the press Copy Logs reaches back into dalamud.log for Proteus's own lines.</summary>
-    internal static readonly TimeSpan PriorWindow = TimeSpan.FromMinutes(10);
+    internal static readonly TimeSpan PriorWindow = TimeSpan.FromHours(1);
 
     /// <summary>The most lines that section keeps (the newest), as <see cref="CapturingPluginLog"/> caps the capture.</summary>
     internal const int PriorMaxLines = 50_000;
@@ -272,31 +338,68 @@ public sealed class LogExportService
     /// <paramref name="end"/> (where the export's "same window" slice begins), verbatim and in file order — the newest
     /// <paramref name="maxLines"/> of them — and a one-line note when there is something to say: the log is missing or
     /// unreadable, it rolled over since <paramref name="end"/> was read, its timestamps are not trusted, or earlier lines
-    /// were dropped. Streams the window, holding only the kept
-    /// lines. Never throws.
+    /// were dropped. Streams the window, holding only the kept lines. Never throws.
+    /// <para>
+    /// Dalamud moves the log's newest 10 MB to dalamud.old.log at each game start. With <paramref name="oldPath"/>, a log that
+    /// begins inside the window is continued backwards from there, and the note says so or that nothing earlier was found.
+    /// </para>
     /// </summary>
     internal static (List<string> Lines, string? Note) ReadProteusBefore(string path, long? end, DateTimeOffset started,
-                                                                        int maxLines = PriorMaxLines, int chunk = ScanChunk)
+                                                                        int maxLines = PriorMaxLines, int chunk = ScanChunk,
+                                                                        string? oldPath = null)
     {
         if (end is not { } stop) return ([], $"(not found at {path})");
+        var now = ReadWindow(path, stop, started, maxLines, chunk);
+        if (now.Problem != null) return ([], now.Problem);
+
+        static string Dropped(int n) => $"(… {n} earlier Proteus lines dropped)";
+        if (oldPath == null || now.Begins is not { } begins) return (now.Lines, now.Dropped > 0 ? Dropped(now.Dropped) : null);
+
+        var old = ReadWindow(oldPath, null, started, maxLines, chunk);
+        if (old.Lines.Count == 0)
+            return (now.Lines, $"(dalamud.log begins at {Clock(begins)}; nothing earlier was found)"
+                             + (now.Dropped > 0 ? " " + Dropped(now.Dropped) : ""));
+        // One cap over both: the oldest go first.
+        int keep = Math.Min(old.Lines.Count, maxLines - now.Lines.Count);
+        int dropped = now.Dropped + old.Dropped + old.Lines.Count - keep;
+        var note = $"({keep} of these are from dalamud.old.log, before the game restarted at {Clock(begins)}"
+                 + (old.Begins is { } back ? $"; it goes back only to {Clock(back)})" : ")")
+                 + (dropped > 0 ? " " + Dropped(dropped) : "");
+        return ([.. old.Lines.GetRange(old.Lines.Count - keep, keep), .. now.Lines], note);
+    }
+
+    private static string Clock(DateTimeOffset at) => at.ToString("HH:mm", CultureInfo.InvariantCulture);
+
+    /// <summary>One log's part of the window.</summary>
+    /// <param name="Begins">The log's first entry, when all of the log lies inside the window; else null.</param>
+    /// <param name="Problem">Why nothing was read, or null.</param>
+    private readonly record struct Window(List<string> Lines, int Dropped, DateTimeOffset? Begins, string? Problem);
+
+    /// <param name="end">Where to stop; null reads to the end.</param>
+    private static Window ReadWindow(string path, long? end, DateTimeOffset started, int maxLines, int chunk)
+    {
         try
         {
             // ReadWrite share: Dalamud's writer holds the file open.
             using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            long stop = end ?? fs.Length;
             // Shorter than before means it rolled over since the length was read: the "same window" slice then takes all of
             // the new file, so reading any of it here would list its lines twice.
-            if (fs.Length < stop) return ([], "(dalamud.log rolled over)");
+            if (fs.Length < stop) return new([], 0, null, "(dalamud.log rolled over)");
             var since = started - PriorWindow;
             if (WindowStart(fs, stop, since, started, chunk) is not { } start)
-                return ([], "(dalamud.log timestamps not readable)");
+                return new([], 0, null, "(dalamud.log timestamps not readable)");
             fs.Seek(start, SeekOrigin.Begin);
             using var reader = new StreamReader(new BoundedStream(fs, stop - start), new UTF8Encoding(false),
                                                 detectEncodingFromByteOrderMarks: true);
             var kept = new Queue<string>();
             int dropped = 0;
             bool keeping = false;
+            DateTimeOffset? first = null;
             while (reader.ReadLine() is { } line)
             {
+                if (first == null && EntryLine.Match(line) is { Success: true } m && TryParseTimestamp(m.Groups["ts"].Value, out var at))
+                    first = at;
                 if (!KeepLine(line, since, ref keeping)) continue;
                 kept.Enqueue(line);
                 if (kept.Count > maxLines)
@@ -305,11 +408,11 @@ public sealed class LogExportService
                     dropped++;
                 }
             }
-            return ([.. kept], dropped > 0 ? $"(… {dropped} earlier Proteus lines dropped)" : null);
+            return new([.. kept], dropped, start == 0 && first >= since ? first : null, null);
         }
         catch (Exception ex)
         {
-            return ([], $"(could not read {path}: {ex.Message})");
+            return new([], 0, null, $"(could not read {path}: {ex.Message})");
         }
     }
 
@@ -337,6 +440,44 @@ public sealed class LogExportService
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
+    // Whose entries the same-window slice keeps. A list of the wanted, as any other plugin may log other players' names and
+    // what they said (messengers, sync, player trackers; Glamourer names whoever it touches), which no scrubber can know.
+    private static readonly HashSet<string> SliceSources = new(StringComparer.Ordinal)
+        { "Proteus", "Penumbra", "HITCH", "LocalPlugin", "PluginManager" };
+
+    private static readonly Regex EntrySource = new(
+        @"^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3} [+-][0-9]{2}:[0-9]{2} \[(?<level>[A-Z]{3})\] (?:\[(?<source>[^\]]+)\])?",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// The entries of a dalamud.log slice that may be posted, each with its continuation lines, and a count of the lines left
+    /// out. Of Penumbra's only the warnings and errors ("Failed to load"), and none about a temporary collection or mod: its
+    /// everyday lines name the players a sync plugin makes those for, or their sync ids.
+    /// </summary>
+    internal static string SliceForPosting(string slice)
+    {
+        var sb = new StringBuilder();
+        int left = 0;
+        bool keeping = false;
+        using var reader = new StringReader(slice);
+        while (reader.ReadLine() is { } line)
+        {
+            if (EntrySource.Match(line) is { Success: true } m)
+            {
+                var source = m.Groups["source"].Value;
+                keeping = SliceSources.Contains(source)
+                       && (source != "Penumbra"
+                           || (m.Groups["level"].Value is "WRN" or "ERR" or "FTL"
+                               && !line.Contains("temporary collection", StringComparison.OrdinalIgnoreCase)
+                               && !line.Contains("temporary mod", StringComparison.OrdinalIgnoreCase)));
+            }
+            if (keeping) sb.AppendLine(line);
+            else if (line.Length > 0) left++;
+        }
+        if (left > 0) sb.AppendLine($"({left} lines left out: they can name other players)");
+        return sb.ToString();
+    }
+
     private long? DalamudLogLength()
     {
         try { return File.Exists(dalamudLogPath) ? new FileInfo(dalamudLogPath).Length : null; }
@@ -353,7 +494,7 @@ public sealed class LogExportService
             // Shorter than before means the log rolled over mid-capture; take all of the new one.
             fs.Seek(fs.Length < from ? 0 : from, SeekOrigin.Begin);
             using var reader = new StreamReader(fs, Encoding.UTF8);
-            return reader.ReadToEnd();
+            return SliceForPosting(reader.ReadToEnd());
         }
         catch (Exception ex)
         {

@@ -303,7 +303,7 @@ public class SizeSetMadeOnSizeTests
 
     [Fact]
     [Trait("Plan", "AC-refit-made-on-size-1")]
-    public void Given_warning_names_the_flag_and_is_chosen_by_Given() // [AC-refit-made-on-size-1]
+    public void Given_warning_says_the_size_was_chosen() // [AC-refit-made-on-size-1]
     {
         var byName = Given("Small", ["Small"], null).Trusted!;
         var given = Given(null, [null], "S").Trusted!;
@@ -311,7 +311,7 @@ public class SizeSetMadeOnSizeTests
                      SizeSetRefit.TrustedWarning("Pants — Legs", "Bibo+", byName));
         string text = SizeSetRefit.TrustedWarning("Pants — Legs", "Bibo+", given);
         Assert.Equal(string.Format(Strings.SizeSet.MadeOnGivenFmt, "Pants — Legs", "Bibo+", "S"), text);
-        Assert.Contains("--made-on-size", text);
+        Assert.Contains("the one chosen", text);   // in the Studio or on the command line: neither is named
         var log = new SizeSetRefit.RunLog();
         SizeSetRefit.AddWarningOnce(log, text);
         SizeSetRefit.AddWarningOnce(log, text);
@@ -335,7 +335,7 @@ public class SizeSetMadeOnSizeTests
 
     [Fact]
     [Trait("Plan", "AC-refit-made-on-size-5")]
-    public void The_panel_never_sets_a_made_on_size() // [AC-refit-made-on-size-5]
+    public void A_run_without_a_chosen_size_has_none() // [AC-refit-made-on-size-5]
     {
         var prepared = SizeSetLaunch.Prepare(new Dictionary<string, string>(), @"C:\mods", _ => null, @"C:\mods\Outfit", ["rue"],
                                              yas: true, remake: false, ends: false, piercings: false, keepHiddenSkin: false,
@@ -372,14 +372,14 @@ public class SizeSetMadeOnSizeTests
                                                                    .Select(m => m.Value).Distinct().OrderBy(h => h));
         var en = Messages("en");
         Assert.Equal("{0},{1},{2}", Holes(en[Key]));
-        Assert.Contains("--made-on-size", en[Key]);
+        Assert.DoesNotContain("--made-on-size", en[Key]);
         foreach (string lang in new[] { "de", "es", "fr", "ja", "ko", "ru", "zh" })
         {
             var other = Messages(lang);
             Assert.True(other.ContainsKey(Key), $"{lang}.json has no {Key}");
             Assert.NotEqual(en[Key], other[Key]);
             Assert.Equal(Holes(en[Key]), Holes(other[Key]));
-            Assert.Contains("--made-on-size", other[Key]);
+            Assert.DoesNotContain("--made-on-size", other[Key]);
         }
     }
 }

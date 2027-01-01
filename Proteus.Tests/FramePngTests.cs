@@ -1,8 +1,8 @@
-using Proteus.TestHarness;
+using Proteus.Services;
 using StbImageSharp;
 using Xunit;
 
-namespace Proteus.Tests.TestHarness;
+namespace Proteus.Tests;
 
 public class FramePngTests
 {

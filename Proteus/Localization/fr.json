@@ -2563,6 +2563,38 @@
     "message": "Ombre d'occlusion ambiante + creux de normale Skindenting pour les bords des sangles\net vêtements de ce mod. Cela traite la couverture comme du tissu pressé dans la peau,\nce qui est faux pour les tatouages et les détails de peau — c'est donc désactivé sauf\ndemande explicite.\n\n{0} = ce que le pack déclare (« AmbientOcclusion » dans son\nmetadata.json ; absent = désactivé).\nOui / Non = votre propre réglage pour ce mod, prioritaire sur le pack.\n\n(Les curseurs d'intensité globaux sont dans les Paramètres.)",
     "description": ""
   },
+  "Mods.BindAll.Btn": {
+    "message": "Lier à tout",
+    "description": ""
+  },
+  "Mods.BindAll.CopyFailed.Fmt": {
+    "message": "Rien n'a été enregistré pour {0} : Proteus n'a pas pu copier d'abord votre fichier de liaisons.",
+    "description": ""
+  },
+  "Mods.BindAll.Done.Fmt": {
+    "message": "{0} enregistré. Liaisons de design : {1}. Liaisons d'équipement : {2}.",
+    "description": ""
+  },
+  "Mods.BindAll.Nothing.Tip": {
+    "message": "Il n'y a encore aucune liaison où enregistrer ce mod.",
+    "description": ""
+  },
+  "Mods.BindAll.Restoring.Tip": {
+    "message": "Proteus restaure encore votre apparence. Réessayez dans un instant.",
+    "description": ""
+  },
+  "Mods.BindAll.SaveFailed.Fmt": {
+    "message": "Tout n'a pas été écrit sur le disque pour {0}. Proteus réessaiera au prochain enregistrement. Les détails sont dans le journal.",
+    "description": ""
+  },
+  "Mods.BindAll.Tip.Fmt": {
+    "message": "Enregistre ce mod tel qu'il est maintenant (activé ou non, priorité, options et couleurs)\ndans vos liaisons, à la place de ce qu'elles contiennent pour lui.\nLiaisons de design : {0}. Liaisons d'équipement qui apportent ce mod : {1}.\nRien ne change à l'écran. Cette action est irréversible.",
+    "description": ""
+  },
+  "Mods.BindAll.Unreadable.Fmt": {
+    "message": "Penumbra n'a pas répondu pour {0}, rien n'a donc été enregistré. Réessayez.",
+    "description": ""
+  },
   "Mods.Col.Colors": {
     "message": "Couleurs",
     "description": ""
@@ -3640,7 +3672,7 @@
     "description": ""
   },
   "Settings.Diag.CopyLogs.Tip": {
-    "message": "Lance une actualisation complète et enregistre tout ce que Proteus journalise pendant ce temps, et ce qu'il a journalisé\ndans les 10 minutes précédentes, dans un fichier texte sur votre bureau. Joignez ce fichier lorsque vous signalez un problème.",
+    "message": "Lance une actualisation complète et enregistre un zip sur votre bureau : ce que Proteus journalise pendant ce temps et a journalisé dans l'heure précédente,\nvos paramètres, liaisons et mods activés, et une capture d'écran du jeu sans son interface. Joignez-le lorsque vous signalez un problème.\nRegardez la capture d'écran avant de la publier : elle peut montrer votre propre personnage et d'autres joueurs.",
     "description": ""
   },
   "Settings.Diag.Reach.EffectsOnly.Fmt": {
@@ -5840,7 +5872,7 @@
     "description": ""
   },
   "SizeSet.EndsLeftOut.Fmt": {
-    "message": "Chaussures et gants laissés de côté ({0}) : cochez « Inclure les chaussures et les gants » pour faire leurs tailles et leurs versions pour hommes.",
+    "message": "Chaussures et gants laissés de côté ({0}). Cochez « Inclure les chaussures et les gants » pour en faire des tailles.",
     "description": ""
   },
   "SizeSet.AuthorsMens.Fmt": {
@@ -5927,6 +5959,14 @@
     "message": "Aucune taille n'a été ajoutée. La raison est indiquée plus bas, sous « Laissées de côté ».",
     "description": ""
   },
+  "SizeSet.OriginalIsIt.Fmt": {
+    "message": "{0} : cette pièce a été faite sur la forme de {1}, il n'y avait donc rien à faire. Pour {1}, utilisez la botte ou le gant tel que l'auteur l'a fait (« {2} », si le mod a cette option).",
+    "description": ""
+  },
+  "SizeSet.OriginalIsIt.Stale.Fmt": {
+    "message": "{0} : cette pièce a été faite sur la forme de {1}, mais le mod contient encore une taille {1} faite auparavant avec un autre choix sous « Fait pour », et elle a été laissée telle quelle. Pour {1}, utilisez la botte ou le gant tel que l'auteur l'a fait (« {2} », si le mod a cette option).",
+    "description": ""
+  },
   "SizeSet.NothingAdded.SeeLog": {
     "message": "Aucune taille n'a été ajoutée. Le journal de Dalamud (/xllog) en donne la raison pour chaque taille.",
     "description": ""
@@ -5944,7 +5984,7 @@
     "description": ""
   },
   "SizeSet.MadeOn.Tip": {
-    "message": "Le mod de corps pour lequel le torse et les jambes de ce mod ont été faits. Utilisé seulement pour les tailles que Proteus ne sait pas reconnaître lui-même, comme un mod fait pour une ancienne version d'un corps (Bibo+ d'avant Dawntrail, par exemple). Laissez « Détecter » sauf si Proteus indique qu'il n'a pas pu le savoir.",
+    "message": "Le mod de corps pour lequel ce mod a été fait. Pour le torse et les jambes, votre choix est toujours utilisé, même s'il y a très peu de peau ; seule une taille dont la peau est clairement celle d'un autre corps reste sur celui-ci, et « À vérifier en jeu » le dit. Il sert aussi pour les tailles d'une botte sans peau. Laissez « Détecter » si vous ne savez pas.",
     "description": ""
   },
   "SizeSet.UnreadableMadeOn.Fmt": {
@@ -5968,7 +6008,7 @@
     "description": ""
   },
   "SizeSet.MadeOnNoSizeName.Fmt": {
-    "message": "{0} : il n'a pas assez de peau pour distinguer ses tailles, et aucun nom de ses options ne donne l'une des tailles de {1}, donc aucune taille n'en a été faite.",
+    "message": "{0} : il n'a pas assez de peau pour distinguer ses tailles, et aucun nom de ses options ne donne l'une des tailles de {1}, donc aucune taille n'en a été faite. Choisissez aussi sous « Fait pour » la taille pour laquelle il a été fait, puis ajoutez de nouveau les tailles.",
     "description": ""
   },
   "SizeSet.MadeOnNoSizeTable.Fmt": {
@@ -5980,8 +6020,40 @@
     "description": ""
   },
   "SizeSet.MadeOnGiven.Fmt": {
-    "message": "{0} : il n'a pas assez de peau pour reconnaître ses tailles et aucun nom de ses options n'indique une taille ; il a donc été pris comme fait sur la taille {2} de {1}, comme l'indique --made-on-size.",
+    "message": "{0} : il n'a pas assez de peau pour reconnaître ses tailles et aucun nom de ses options n'indique une taille ; il a donc été pris comme fait sur la taille {2} de {1}, celle choisie.",
     "description": ""
+  },
+  "SizeSet.MadeOnFromWomens.Fmt": {
+    "message": "{0} : c'est le modèle pour femmes sous le nom de celui pour hommes, donc ses tailles pour hommes ont été faites à partir du modèle pour femmes, comme fait pour {1}.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\". Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnSameBuild.Fmt": {
+    "message": "{0} : « {1} » a été fait comme à partir de {2} au lieu de {3} : la même morphologie, et elle correspond davantage au nouveau corps.",
+    "description": "{0} is the piece, {1} the size made, {2} the body size used, {3} the body size it was read as. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnNoTwin.Fmt": {
+    "message": "{0} : {1} n'a que des modèles pour femmes pour lui, et le mod n'a pas à côté de modèle pour femmes dont le tirer, donc aucune taille n'en a été faite.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnOtherShape.Fmt": {
+    "message": "{0} : {1} n'a que des modèles pour femmes pour lui, et ce modèle pour hommes a une autre forme que celui pour femmes à côté, donc aucune taille n'en a été faite. Choisissez le corps d'homme pour lequel il a été fait.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnNoModels.Fmt": {
+    "message": "{0} : {1} n'a pas de modèle pour cette partie du corps de ce sexe, donc aucune taille n'en a été faite. Vérifiez le corps choisi sous « Fait pour ».",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnForced.Fmt": {
+    "message": "{0} : « {1} » ne montre pas pour laquelle des tailles de {2} il a été fait, donc {3} a été utilisée comme meilleure estimation.",
+    "description": "{0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnForcedStated.Fmt": {
+    "message": "{0} : « {1} » ne montre pas pour laquelle des tailles de {2} il a été fait, donc {3} a été utilisée.",
+    "description": "The same as SizeSet.MadeOnForced.Fmt, when the size is the one the option's name gives or the one chosen: no guess. {0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size."
+  },
+  "SizeSet.MadeOnForcedOwn.Fmt": {
+    "message": "{0} : « {2} » n'a pas été fait, car « {1} » a été pris pour cette taille. Si « {1} » ne lui va pas, il a été fait pour une autre taille.",
+    "description": "{0} is the piece, {1} the author's size, {2} the size not made. Said under \"Check in game\"."
   },
   "SizeSet.LeftOut": {
     "message": "Laissées de côté :",
@@ -6050,6 +6122,30 @@
   "SizeSet.ForMen.Tip.Fmt": {
     "message": "Les pièces de torse et de jambes pour femmes de ce mod reçoivent une version pour hommes sur {0} : réajustées pour les hommes Midlander par les cartes de corps, téléchargées la première fois qu'il en faut, chacune depuis la taille de l'auteur dont le corps, plié en forme d'homme, est le plus proche du sien. Elles sont enregistrées dans un groupe à part, « {1} », donc les tailles pour femmes restent telles quelles. Ses chaussures et gants pour femmes reçoivent aussi une version pour hommes, réajustée par leurs jambes ou leurs bras, tant que « Inclure les chaussures et les gants » est cochée, et une pièce que l'auteur a déjà faite pour hommes garde la sienne.",
     "description": "Tooltip. {0} is a men's body (\"TBSE\"), {1} the group the men's versions go into."
+  },
+  "SizeSet.ForWomen.Fmt": {
+    "message": "{0} (pour femmes)"
+  },
+  "SizeSet.ForWomen.Tip.Fmt": {
+    "message": "Les femmes portent le modèle pour hommes de {1}, car il n'y en a pas pour femmes. Cochez ceci pour en ajouter des modèles pour femmes aux tailles de {0}. Les hommes gardent le modèle de l'auteur. S'il n'a pas de peau permettant de reconnaître son corps, choisissez d'abord sous « Fait pour » le corps et la taille pour lesquels il a été fait."
+  },
+  "SizeSet.ForWomen.NoGameData": {
+    "message": "Les données du jeu n'ont pas pu être lues, donc Proteus ne peut pas savoir si les femmes portent les chaussures ou les gants pour hommes de ce mod. Aucune taille pour femmes n'en est proposée."
+  },
+  "SizeSet.GroupTaken.Fmt": {
+    "message": "{0} : le mod a déjà un groupe de l'auteur nommé « {1} », donc aucune taille pour femmes n'en a été faite. Renommez ce groupe dans Penumbra et ajoutez de nouveau les tailles."
+  },
+  "SizeSet.NoSkinChoose.Fmt": {
+    "message": "{0} : il n'a pas de peau permettant de savoir pour quel corps il a été fait, donc aucune taille n'en a été faite. Choisissez ce corps et sa taille sous « Fait pour », puis ajoutez de nouveau les tailles."
+  },
+  "SizeSet.MadeOnSize": {
+    "message": "Sa taille"
+  },
+  "SizeSet.MadeOnSize.Names": {
+    "message": "D'après les noms des options"
+  },
+  "SizeSet.MadeOnSize.Tip": {
+    "message": "La taille de ce corps pour laquelle ce mod a été fait. Utilisée pour toutes les pièces qui ne montrent pas leur taille elles-mêmes et dont les noms d'options ne donnent aucune taille de ce corps, comme une botte en cuir. Les autres suivent leur propre peau ou les noms de leurs options."
   },
   "SizeSet.MensGroup": {
     "message": "Corps d'homme",

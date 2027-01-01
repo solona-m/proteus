@@ -296,6 +296,9 @@ public static partial class SecondSkinWriter
         if (n.EndsWith("_bibo.mtrl", StringComparison.OrdinalIgnoreCase)) return "bibo";
         if (n.EndsWith("_eve.mtrl", StringComparison.OrdinalIgnoreCase)) return "gen3";
         if (n.EndsWith("_b.mtrl", StringComparison.OrdinalIgnoreCase)) return "gen3";
+        // A men's body mod drawn in TBSE's own layout (Fabulous Trans Men's legs: uvs equal TBSE's at p99). Said as TBSE
+        // for a man by UVRemapService.LayoutOfPartMaterial: the two must know the same names.
+        if (n.EndsWith("_ftmse.mtrl", StringComparison.OrdinalIgnoreCase)) return "gen3";
         if (n.EndsWith("_a.mtrl", StringComparison.OrdinalIgnoreCase)) return "gen2";
         return null;   // _neolithe_undies, _nails, _piercings, _bibopube, … — not skin
     }

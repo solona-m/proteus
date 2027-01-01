@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using Dalamud.Plugin.Services;
+using Proteus.Services;
 
 namespace Proteus.TestHarness;
 

@@ -557,6 +557,28 @@ public class GearBindingServiceTickTests
         Assert.Equal(GearTickMode.Running, w.Tick.Mode);
     }
 
+    /// <summary>Bind to All waits for the worn pieces' colours, and never for ones that aren't coming.</summary>
+    [Fact]
+    [Trait("Plan", "EDGE-bind-to-all-19")]
+    public void Baselining_ends_with_the_baseline_or_when_it_gives_up()
+    {
+        var t = new TickRig(settled: false);
+        t.Host.Wear(Shorts);
+        Assert.True(t.Tick.Baselining);
+        t.Host.FeatureOn = false;
+        Assert.False(t.Tick.Baselining);
+        t.Host.FeatureOn = true;
+        t.Settle();
+        Assert.False(t.Tick.Baselining);
+
+        var u = new TickRig(settled: false);
+        u.Host.Wear(Shorts);
+        u.R.Port.SettingsUnreadable = true;
+        for (int i = 0; i < 40 && u.Tick.Baselining; i++) u.Settle();
+        Assert.Equal(GearTickMode.FirstBaseline, u.Tick.Mode);
+        Assert.False(u.Tick.Baselining);
+    }
+
     [Fact]
     [Trait("Plan", "EDGE-gear-bindings-23")]
     public void Empty_diff_reads_no_mods_or_settings()
