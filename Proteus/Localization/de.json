@@ -6580,7 +6580,7 @@
     "description": ""
   },
   "HairPort.EarsSwitch.LeftAlone.Fmt": {
-    "message": "die Optionsgruppe „{0}“ wurde geändert, oder eine andere heißt genauso; sie blieb deshalb unverändert",
+    "message": "die Optionsgruppe „{0}“ wurde geändert, oder eine andere heißt genauso; sie blieb deshalb unverändert. Ihr Off kann die Ohren weiter ausblenden: Stelle sie auf On oder lösche sie in Penumbra",
     "description": ""
   },
   "HairPort.Studio.NoEars": {

@@ -334,8 +334,16 @@ internal sealed class HairPortPanel(Func<string, byte[]?> readGameFile, IPluginL
                                                     Action<int, int>? progress)
     {
         string Target(ushort race) => HairPortPlan.HairPath(race, HairPortPlan.Parse(source)?.Id ?? 0);
-        var owners = HairPortPlan.ReadOwners(modRoot) ?? [];
+        var owners = HairPortPlan.ReadOwners(modRoot);
         var record = HairPortRecord.Read(modRoot);
+        // What a race has can't be told from a file held for a moment: Build's own read may work, and would then replace it.
+        // (A legacy folder has no owners to read either; Build says so.)
+        if ((owners == null || record.Unreadable) && !PenumbraModMeta.IsLegacyFolder(modRoot))
+        {
+            string why = owners == null ? HairPortWriter.Unreadable : HairPortRecord.UnreadableMessage;
+            return new HairPortBuilder.Plan([], ticks.Keys.ToDictionary(r => r, _ => why), new HashSet<ushort>(), Unreadable: true);
+        }
+        owners ??= [];
         var lines = ticks.ToDictionary(t => t.Key, t => t.Value | HairEarsSwitch.LinesOf(owners, record, source, Target(t.Key)));
         var plan = HairPortBuilder.Build(modRoot, source, ticks.Keys, pbd, readGame, withSharers: false, ct, progress,
                                          lines.ToDictionary(l => l.Key, l => l.Value.HasFlag(HairLines.Ears)));

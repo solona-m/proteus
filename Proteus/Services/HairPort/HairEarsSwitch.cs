@@ -175,16 +175,15 @@ internal static class HairEarsSwitch
                         changed = true;
                     }
 
-            bool mine = ours.Count == 1 && name.Length > 0
-                        && string.Equals(PenumbraModMeta.TypeOf(group), "Single", StringComparison.OrdinalIgnoreCase)
-                        && raw.Count(g => string.Equals(NameOf(g), name, StringComparison.OrdinalIgnoreCase)) == 1;
-            if (!mine)
-                return changed || added.Count > 0
-                    ? new Result(name, [], false, string.Format(ProteusLoc.Localize("HairPort.EarsSwitch.LeftAlone.Fmt",
-                        "the option group \"{0}\" was changed, or another has the same name, so it was left alone"), name))
-                    : null;
+            bool works = ours.Count == 1 && name.Length > 0
+                         && string.Equals(PenumbraModMeta.TypeOf(group), "Single", StringComparison.OrdinalIgnoreCase);
             // Entries left from before (an older build took the ports out) work again: nothing to write, but worth saying.
-            if (!changed) return added.Count > 0 ? new Result(name, added, false, null, MayBeOff: true) : null;
+            if (!changed && (works || added.Count == 0))
+                return added.Count > 0 ? new Result(name, added, false, null, MayBeOff: true) : null;
+            bool mine = works && raw.Count(g => string.Equals(NameOf(g), name, StringComparison.OrdinalIgnoreCase)) == 1;
+            if (!mine)
+                return new Result(name, [], false, string.Format(ProteusLoc.Localize("HairPort.EarsSwitch.LeftAlone.Fmt",
+                    "the option group \"{0}\" was changed, or another has the same name, so it was left alone. Its Off may still hide the ears: set it to On, or delete it in Penumbra"), name));
 
             BeforeWrite?.Invoke();
             PenumbraModMeta.WriteFileOptionGroup(modRoot, name, _ => NumberOf(group, "Priority"), write, defaultIndex);

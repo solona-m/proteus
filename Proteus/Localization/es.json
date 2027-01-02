@@ -6580,7 +6580,7 @@
     "description": ""
   },
   "HairPort.EarsSwitch.LeftAlone.Fmt": {
-    "message": "el grupo de opciones «{0}» se modificó, o hay otro con el mismo nombre, así que no se tocó",
+    "message": "el grupo de opciones «{0}» se modificó, o hay otro con el mismo nombre, así que no se tocó. Su Off aún puede ocultar las orejas: ponlo en On o elimínalo en Penumbra",
     "description": ""
   },
   "HairPort.Studio.NoEars": {

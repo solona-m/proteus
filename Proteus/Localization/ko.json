@@ -6580,7 +6580,7 @@
     "description": ""
   },
   "HairPort.EarsSwitch.LeftAlone.Fmt": {
-    "message": "옵션 그룹 \"{0}\"이(가) 변경되었거나 같은 이름의 그룹이 또 있어 그대로 두었습니다",
+    "message": "옵션 그룹 \"{0}\"이(가) 변경되었거나 같은 이름의 그룹이 또 있어 그대로 두었습니다. Off이면 귀가 계속 숨겨질 수 있으니 Penumbra에서 On으로 바꾸거나 삭제하세요",
     "description": ""
   },
   "HairPort.Studio.NoEars": {

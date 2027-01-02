@@ -6580,7 +6580,7 @@
     "description": ""
   },
   "HairPort.EarsSwitch.LeftAlone.Fmt": {
-    "message": "选项组“{0}”已被改动，或另有同名的选项组，因此未作更改",
+    "message": "选项组“{0}”已被改动，或另有同名的选项组，因此未作更改。其 Off 仍可能隐藏耳朵：请在 Penumbra 中将其设为 On 或删除",
     "description": ""
   },
   "HairPort.Studio.NoEars": {

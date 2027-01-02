@@ -425,6 +425,11 @@ public class HairEarsSwitchTests
         Press(mod, HairLines.Both, TwoStyles());
         AppendGroup(mod, "Miqo'te ears");
         LeftAlone(mod);
+
+        // Left alone with its entries in, it switches the first hairstyle again once that is ported: no failure.
+        var saved = Press(mod, HairLines.Both, TwoStyles());
+        Assert.True(saved.Switch is { Written: false, MayBeOff: true, Error: null, Added: [801] });
+        Assert.Equal(HairLines.Both, HairEarsSwitch.LinesOf(mod.Owners, HairPortRecord.Read(mod.Root), Source, Target));
     }
 
     [Theory]
@@ -454,6 +459,7 @@ public class HairEarsSwitchTests
         var removed = HairPortWriter.Undo(mod.Root, _ => true, decline: false);
         Assert.True(removed.Ok);
         Assert.Contains("left alone", removed.Message);
+        Assert.Contains("may still hide the ears", removed.Message);
         Assert.Equal(groups, string.Join("\n", Groups(mod).Skip(1).Select(g => g!.ToJsonString())));
     }
 
@@ -516,6 +522,44 @@ public class HairEarsSwitchTests
         Port(mod, ears: true);
         Assert.Equal(EarsOnly, States(mod));
         Assert.Equal(Pair(HairEarsSwitch.Neutral), Entries(Switch(mod)));
+    }
+
+    /// <summary>A file held only while the race's lines are read: refused, or the plain line would replace the ears.</summary>
+    [Theory]
+    [Trait("Plan", "EDGE-hair-ears-toggle-18")]
+    [InlineData("Proteus/hairport.json")]
+    [InlineData("meta.json")]
+    public void A_file_held_for_the_first_read_only_replaces_nothing(string file)
+    {
+        using var mod = HairMod();
+        Press(mod, HairLines.Ears);
+        HairPortBuilder.Plan plan;
+        using (var held = new FileStream(Path.Combine(mod.Root, file), FileMode.Open, FileAccess.Read, FileShare.None))
+            plan = HairPortPanel.PlanByHand(mod.Root, Source, new Released(held) { [Miqo] = HairLines.Plain }, Pbd(), Game(), default, null);
+        Assert.True(plan.Unreadable);
+        Assert.Empty(plan.Writes);
+        Assert.True(plan.Refused.ContainsKey(Miqo));
+        Assert.Equal(EarsOnly, States(mod));
+    }
+
+    /// <summary>Ticks that let go of a file as soon as they are looked at.</summary>
+    private sealed class Released(FileStream held) : Dictionary<ushort, HairLines>, IReadOnlyDictionary<ushort, HairLines>,
+                                                     IEnumerable<KeyValuePair<ushort, HairLines>>
+    {
+        IEnumerator<KeyValuePair<ushort, HairLines>> IEnumerable<KeyValuePair<ushort, HairLines>>.GetEnumerator()
+        {
+            held.Dispose();
+            return base.GetEnumerator();
+        }
+
+        IEnumerable<ushort> IReadOnlyDictionary<ushort, HairLines>.Keys
+        {
+            get
+            {
+                held.Dispose();
+                return base.Keys;
+            }
+        }
     }
 
     [Fact]
