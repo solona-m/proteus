@@ -33,8 +33,17 @@ public class OwnModEditTests
             .SelectMany(f => Regex.Matches(File.ReadAllText(f), @"\.ExpectOwnModEdit\(([^;]*)\);").Select(m => (f, m.Groups[1].Value)))
             .ToList();
         Assert.True(calls.Count >= 13, $"found {calls.Count} calls");
-        foreach (var (f, args) in calls)
+        // The shared walk names the stage that wrote the mod; what that comes to is checked below.
+        var walk = Assert.Single(calls, c => c.Item2 == "dir, root.Owner");
+        Assert.Equal("VariantRepointWatcher.cs", Path.GetFileName(walk.f));
+        foreach (var (f, args) in calls.Where(c => c != walk))
             Assert.Matches(@",\s*""[^""]+""\s*$", args);   // a second, literal "who" argument
+
+        var wrote = new System.Collections.Generic.Dictionary<string, int> { ["A"] = 1 };
+        string Owner(VariantRepointPlan.StageResult stage) => Assert.Single(VariantRepointPlan.PlanReload([stage]).Roots).Owner;
+        Assert.Equal("gear variants", Owner(VariantRepointPlan.GearResult(VariantRepointPlan.RunKind.Repoint, true, wrote, [])));
+        Assert.Equal("old Bibo skin", Owner(VariantRepointPlan.OldBiboResult(VariantRepointPlan.RunKind.Repoint, true, wrote)));
+        Assert.Equal("show accessories", Owner(new VariantRepointPlan.StageResult(VariantRepointPlan.ShowLabel, wrote, Reveal.None)));
 
         Assert.Contains("ExpectOwnModEdit(modDir, \"the test harness\")", Source("TestHarness/GameHarnessAdapter.cs"));
         Assert.Contains("ExpectOwnModEdit(modDir, \"the hair watcher\")", Source("Services/HairPort/HairPortWatcher.cs"));
