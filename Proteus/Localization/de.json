@@ -6560,11 +6560,27 @@
     "description": ""
   },
   "HairPort.Studio.PortedWithEars": {
-    "message": "mit Ohren portiert – diese zu portieren ersetzt sie",
+    "message": "mit Ohren portiert – diese auch portieren, um einen Schalter zu bekommen",
     "description": ""
   },
   "HairPort.Studio.PortedWithoutEars": {
-    "message": "ohne Ohren portiert – diese zu portieren ersetzt sie",
+    "message": "ohne Ohren portiert – diese auch portieren, um einen Schalter zu bekommen",
+    "description": ""
+  },
+  "HairPort.Studio.EarsSwitch.Fmt": {
+    "message": "Die Ohren schaltest du mit „{0}“ in den Optionen dieses Mods in Penumbra ein und aus.",
+    "description": ""
+  },
+  "HairPort.Studio.EarsSwitchOff": {
+    "message": "Dort kann noch „Off“ gewählt sein.",
+    "description": ""
+  },
+  "HairPort.Studio.EarsSwitchFailed.Fmt": {
+    "message": "Der Schalter für die Ohren konnte nicht geändert werden: {0}",
+    "description": ""
+  },
+  "HairPort.EarsSwitch.LeftAlone.Fmt": {
+    "message": "die Optionsgruppe „{0}“ wurde geändert, oder eine andere heißt genauso; sie blieb deshalb unverändert. Ihr Off kann die Ohren weiter ausblenden: Stelle sie in Penumbra auf On",
     "description": ""
   },
   "HairPort.Studio.NoEars": {

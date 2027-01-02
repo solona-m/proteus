@@ -112,22 +112,73 @@ public class HairPortPanelTests
 
     [Fact]
     [Trait("Plan", "AC-miqote-ears-4")]
-    public void Ticks_hold_one_form_per_race_and_ears_are_never_default()
+    public void Ears_are_never_ticked_by_default()
     {
         using var mod = EarsFixtures.HairMod();
-        Assert.False(HairPortPanel.DefaultTicks(EarsFixtures.Rows(mod))[801]);
+        Assert.Equal(HairLines.Plain, HairPortPanel.DefaultTicks(EarsFixtures.Rows(mod))[801]);
         EarsFixtures.Port(mod, ears: true);
         Assert.DoesNotContain((ushort)801, HairPortPanel.DefaultTicks(EarsFixtures.Rows(mod)).Keys);
         // Out of date: the eared line, and only it.
         mod.Put("long.mdl", HairModelOf(201, Id, 0.103f));
-        Assert.True(HairPortPanel.DefaultTicks(EarsFixtures.Rows(mod))[801]);
+        Assert.Equal(HairLines.Ears, HairPortPanel.DefaultTicks(EarsFixtures.Rows(mod))[801]);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-hair-ears-toggle-16")]
+    public void An_out_of_date_switched_race_ticks_both()
+    {
+        using var mod = EarsFixtures.HairMod();
+        EarsFixtures.Press(mod, HairLines.Both);
+        mod.Put("long.mdl", HairModelOf(201, Id, 0.103f));
+        var rows = EarsFixtures.Rows(mod);
+        Assert.All(rows.Where(r => r.Race == 801), r => Assert.Equal(HairPortPanel.State.Stale, r.State));
+        Assert.Equal(HairLines.Both, HairPortPanel.DefaultTicks(rows)[801]);
+        EarsFixtures.Press(mod, HairLines.Both);
+        Assert.All(EarsFixtures.Rows(mod).Where(r => r.Race == 801), r => Assert.Equal(HairPortPanel.State.Ported, r.State));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-hair-ears-toggle-12")]
+    public void A_default_tick_of_a_mixed_race_adds_no_switch()
+    {
+        using var mod = EarsFixtures.HairMod(["Long", "Short"]);
+        EarsFixtures.Port(mod, ears: false);
+        Assert.True(HairPortWriter.Save(mod.Root, [.. EarsFixtures.Plan(mod, ears: true).Writes.Where(w => w.Into.Option == "Long")], auto: false).Ok);
+        mod.Put("short.mdl", HairModelOf(201, Id, 0.105f));
+        var saved = EarsFixtures.Press(mod, HairPortPanel.DefaultTicks(EarsFixtures.Rows(mod))[801]);
+        Assert.Null(saved.Switch);
+        Assert.Null(HairEarsSwitch.GroupOf(mod.Owners));
+        Assert.All(new[] { "Long", "Short" }, o => Assert.Equal(HairEars.Version, EarsFixtures.Entry(mod, o).Ears));
+    }
+
+    /// <summary>What the panel says once the switch is there, and when it could not be written.</summary>
+    [Fact]
+    [Trait("Plan", "AC-hair-ears-toggle-8")]
+    [Trait("Plan", "EDGE-hair-ears-toggle-17")]
+    public void The_result_names_the_switch()
+    {
+        var s = Strings.HairPort;
+        var plan = new HairPortBuilder.Plan([], new Dictionary<ushort, string>(), new HashSet<ushort>());
+        HairPortWriter.Outcome Of(HairEarsSwitch.Result? r) => new(true, "", 0, [], Switch: r);
+        string where = string.Format(s.EarsSwitchFmt, "Miqo'te ears");
+        Assert.Contains("\"Miqo'te ears\"", where);
+        Assert.Equal((where, false, false), HairPortPanel.ResultOf(plan, Of(new("Miqo'te ears", [801], true, null)), false));
+        Assert.Equal(($"{where} {s.EarsSwitchOff}", false, false), HairPortPanel.ResultOf(plan, Of(new("Miqo'te ears", [801], true, null, true)), false));
+        Assert.Equal((HairEarsSwitch.Failed("no"), false, true), HairPortPanel.ResultOf(plan, Of(new("Miqo'te ears", [], false, "no")), false));
+        Assert.Equal((s.NothingToDo, false, false), HairPortPanel.ResultOf(plan, Of(null), false));
+
+        using var mod = EarsFixtures.HairMod();
+        var ask = EarsFixtures.Ask(mod, HairLines.Both);
+        var saved = HairPortPanel.SaveByHand(mod.Root, ask, null);
+        Assert.Equal((string.Format(s.DoneFmt, 1) + "\n" + where, false, false), HairPortPanel.ResultOf(ask, saved, false));
     }
 
     [Theory]
     [Trait("Plan", "AC-miqote-ears-5")]
     [InlineData(true)]
     [InlineData(false)]
-    public void The_other_form_says_it_replaces_the_port(bool eared)
+    [Trait("Plan", "AC-hair-ears-toggle-8")]
+    public void The_other_line_says_it_can_be_added(bool eared)
     {
         using var mod = EarsFixtures.HairMod();
         EarsFixtures.Port(mod, eared);
@@ -137,6 +188,7 @@ public class HairPortPanelTests
         Assert.Equal((HairPortPanel.State.Ported, false), (has.State, HairPortPanel.CanTick(has)));
         Assert.Equal((HairPortPanel.State.PortedOtherEars, true), (other.State, HairPortPanel.CanTick(other)));
         Assert.Equal(eared ? Strings.HairPort.RacePortedWithEars : Strings.HairPort.RacePortedWithoutEars, HairPortPanel.StateText(other));
+        Assert.EndsWith("port this one too to get a switch", HairPortPanel.StateText(other));
     }
 
     [Theory]
@@ -163,11 +215,12 @@ public class HairPortPanelTests
     /// <summary>The author covers the other sex after an eared port was made there: left as it is, whichever line.</summary>
     [Fact]
     [Trait("Plan", "EDGE-miqote-ears-20")]
+    [Trait("Plan", "EDGE-hair-ears-toggle-19")]
     public void An_eared_port_of_an_authored_sex_is_not_tickable()
     {
         string man = HairPortPlan.HairPath(101, Id);
         using var mod = EarsFixtures.HairMod(source: man);
-        EarsFixtures.Port(mod, ears: true, source: man);
+        EarsFixtures.Press(mod, HairLines.Both, source: man);
         CrossSexFixtures.AddFile(mod, "Long", HairPortPlan.HairPath(401, Id), "woman.mdl", HairModel(401));
         var rows = EarsFixtures.Rows(mod, source: man).Where(r => r.Race == 801).ToList();
         Assert.Equal(2, rows.Count);
@@ -176,15 +229,18 @@ public class HairPortPanelTests
 
     [Theory]
     [Trait("Plan", "EDGE-miqote-ears-24")]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void A_refused_eared_port_marks_only_its_own_line(bool asked)
+    [Trait("Plan", "EDGE-hair-ears-toggle-14")]
+    [InlineData(HairLines.Plain)]
+    [InlineData(HairLines.Ears)]
+    [InlineData(HairLines.Both)]
+    public void A_refusal_marks_the_lines_asked_for(object lines)
     {
+        var asked = (HairLines)lines;
         var refused = new Dictionary<ushort, string> { [801] = "why" };
-        var asks = new Dictionary<ushort, bool> { [801] = asked };
+        var asks = new Dictionary<ushort, HairLines> { [801] = asked };
         var plain = new HairPortPanel.Row(801, HairPortPanel.State.Open);
-        Assert.Equal(asked ? null : "why", HairPortPanel.RefusalFor(plain, refused, asks));
-        Assert.Equal(asked ? "why" : null, HairPortPanel.RefusalFor(plain with { Ears = true }, refused, asks));
+        Assert.Equal(asked.HasFlag(HairLines.Plain) ? "why" : null, HairPortPanel.RefusalFor(plain, refused, asks));
+        Assert.Equal(asked.HasFlag(HairLines.Ears) ? "why" : null, HairPortPanel.RefusalFor(plain with { Ears = true }, refused, asks));
         Assert.Null(HairPortPanel.RefusalFor(new HairPortPanel.Row(401, HairPortPanel.State.Open), refused, asks));
     }
 
@@ -200,7 +256,7 @@ public class HairPortPanelTests
         if (stale) mod.Put("short.mdl", HairModelOf(201, Id, 0.105f));
         var rows = EarsFixtures.Rows(mod);
         Assert.Equal([nameof(HairPortPanel.State.PortedOtherEars), state], rows.Where(r => r.Race == 801).Select(r => r.State.ToString()).ToArray());
-        Assert.Equal(stale, HairPortPanel.DefaultTicks(rows).TryGetValue(801, out bool ears) && ears);
+        Assert.Equal(stale ? HairLines.Ears : HairLines.None, HairPortPanel.DefaultTicks(rows).GetValueOrDefault((ushort)801));
     }
 
     [Fact]
@@ -213,7 +269,7 @@ public class HairPortPanelTests
         var rows = EarsFixtures.Rows(mod);
         Assert.DoesNotContain(rows, r => r.Ears);
         Assert.Equal(HairPortPanel.State.Stale, rows.Single(r => r.Race == 801).State);
-        Assert.False(HairPortPanel.DefaultTicks(rows)[801]);
+        Assert.Equal(HairLines.Plain, HairPortPanel.DefaultTicks(rows)[801]);
     }
 
     [Theory]

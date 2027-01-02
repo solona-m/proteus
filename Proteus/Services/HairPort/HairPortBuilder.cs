@@ -30,10 +30,13 @@ internal static class HairPortBuilder
     /// (<see cref="HairPortBaker.Result.Warning"/>) — with what.</param>
     /// <param name="Replaced">Races whose write replaces a port another hairstyle of the mod made in the same place
     /// (#71), with that hairstyle's game path.</param>
+    /// <param name="Switches">Targets (game paths) asked for both with and without ears, whose ears get the mod's switch
+    /// (<see cref="HairEarsSwitch"/>) — one already ported needs no write for it. Only ever asked for by hand.</param>
     public sealed record Plan(IReadOnlyList<HairPortWriter.PortWrite> Writes, IReadOnlyDictionary<ushort, string> Refused,
                               IReadOnlySet<ushort> Current, bool Unreadable = false, IReadOnlySet<ushort>? EditBlocked = null,
                               IReadOnlyDictionary<ushort, string>? Warnings = null,
-                              IReadOnlyDictionary<ushort, string>? Replaced = null)
+                              IReadOnlyDictionary<ushort, string>? Replaced = null,
+                              IReadOnlyList<string>? Switches = null)
     {
         /// <summary>Whether a race's refusal is the model's own verdict, which the same model would get again.</summary>
         public bool IsVerdict(ushort race) => !Unreadable && EditBlocked?.Contains(race) != true;

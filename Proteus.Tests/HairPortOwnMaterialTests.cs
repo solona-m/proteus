@@ -39,7 +39,7 @@ public class HairPortOwnMaterialTests
     private static HairPortFixtures.Mod WomensMod(string[]? options = null) => CrossSexFixtures.WomensMod(Id, options: options);
 
     private static HairPortBuilder.Plan Hand(HairPortFixtures.Mod mod, params ushort[] targets)
-        => HairPortPanel.PlanByHand(mod.Root, Source, targets.ToDictionary(r => r, _ => false), CrossSexFixtures.Pbd(), Game(), default, null);
+        => HairPortPanel.PlanByHand(mod.Root, Source, targets.ToDictionary(r => r, _ => HairLines.Plain), CrossSexFixtures.Pbd(), Game(), default, null);
 
     private static void HandPort(HairPortFixtures.Mod mod, params ushort[] targets)
     {

@@ -1124,9 +1124,13 @@ public sealed class HairPortStrings
         "ported from hairstyle {0} — porting this one replaces it");
     public readonly string WithEarsFmt = ProteusLoc.Localize("HairPort.Studio.WithEars.Fmt", "{0} with ears");
     public readonly string RacePortedWithEars = ProteusLoc.Localize("HairPort.Studio.PortedWithEars",
-        "ported with ears — porting this one replaces it");
+        "ported with ears — port this one too to get a switch");
     public readonly string RacePortedWithoutEars = ProteusLoc.Localize("HairPort.Studio.PortedWithoutEars",
-        "ported without ears — porting this one replaces it");
+        "ported without ears — port this one too to get a switch");
+    /// <summary>{0} is the option group's name in the mod, "Miqo'te ears".</summary>
+    public readonly string EarsSwitchFmt = ProteusLoc.Localize("HairPort.Studio.EarsSwitch.Fmt",
+        "To turn the ears on or off, use \"{0}\" in this mod's options in Penumbra.");
+    public readonly string EarsSwitchOff = ProteusLoc.Localize("HairPort.Studio.EarsSwitchOff", "It may still be set to Off.");
     public readonly string RaceNoEars = ProteusLoc.Localize("HairPort.Studio.NoEars", "the game's own hairstyle has no ears");
 
     /// <summary>{0} is the race number, {1} the other hairstyle, e.g. c0201h0108.</summary>

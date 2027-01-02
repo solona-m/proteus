@@ -19,6 +19,7 @@ public sealed class HairEarsSweepLocalTests(ITestOutputHelper o)
     /// shared-folder one, of each sex.</summary>
     [LocalDataFact(LocalData.GameData)]
     [Trait("Plan", "AC-miqote-ears-2")]
+    [Trait("Plan", "AC-hair-ears-toggle-3")]
     public void Sample_ears_join_real_ports()
     {
         var game = HairPortLocalTests.Load();
@@ -153,6 +154,16 @@ public sealed class HairEarsSweepLocalTests(ITestOutputHelper o)
         Assert.Equal(vertices, Vertices(joined!, first, b => b));
         Assert.Equal(ModelMeshAppendWriterTests.Skinning(host, 0, first), ModelMeshAppendWriterTests.Skinning(joined!, 0, first));
         Assert.NotNull(ModelPartReader.Read(joined!));
+
+        // The ears are tagged for the switch, every part of them, and nothing of the hair is.
+        var src = SecondSkinWriter.Parse(joined!);
+        uint tag = 1u << Array.IndexOf(src.AttrNames, HairEarsSwitch.Attribute(race, id));
+        for (int m = 0; m < src.MeshCount; m++)
+        {
+            int mo = src.MeshStart + m * 36;
+            for (int s = 0; s < BitConverter.ToUInt16(joined!, mo + 12); s++)
+                Assert.Equal(m >= first, (BitConverter.ToUInt32(joined!, src.SubmeshStart + (BitConverter.ToUInt16(joined!, mo + 10) + s) * 16 + 8) & tag) != 0);
+        }
         return true;
     }
 

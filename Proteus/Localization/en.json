@@ -6568,12 +6568,28 @@
     "description": "Label of a second line for a Miqo'te race in the Studio port list: the same port, with the cat ears of the game's own hairstyle added. {0} is the race as the list names it."
   },
   "HairPort.Studio.PortedWithEars": {
-    "message": "ported with ears — porting this one replaces it",
-    "description": "Per-race status in the Studio port list, on the plain line: this race's port was made with ears, and porting without them replaces it."
+    "message": "ported with ears — port this one too to get a switch",
+    "description": "Per-race status in the Studio port list, on the plain line: this race's port was made with ears; porting this line too adds an on/off option for the ears to the mod."
   },
   "HairPort.Studio.PortedWithoutEars": {
-    "message": "ported without ears — porting this one replaces it",
-    "description": "Per-race status in the Studio port list, on the \"with ears\" line: this race's port was made without ears, and porting with them replaces it."
+    "message": "ported without ears — port this one too to get a switch",
+    "description": "Per-race status in the Studio port list, on the \"with ears\" line: this race's port was made without ears; porting this line too adds them, and an on/off option for them to the mod."
+  },
+  "HairPort.Studio.EarsSwitch.Fmt": {
+    "message": "To turn the ears on or off, use \"{0}\" in this mod's options in Penumbra.",
+    "description": "Shown after porting a Miqo'te race both with and without ears. {0} is the option group's name in the mod, \"Miqo'te ears\", always English."
+  },
+  "HairPort.Studio.EarsSwitchOff": {
+    "message": "It may still be set to Off.",
+    "description": "Follows HairPort.Studio.EarsSwitch.Fmt when the mod already had the option group, which the user may have set to Off. \"Off\" is the option's name, always English."
+  },
+  "HairPort.Studio.EarsSwitchFailed.Fmt": {
+    "message": "The switch for the ears could not be changed: {0}",
+    "description": "Warning in the Studio when the option group for the ears could not be written; the ports themselves are saved. {0} is the reason."
+  },
+  "HairPort.EarsSwitch.LeftAlone.Fmt": {
+    "message": "the option group \"{0}\" was changed, or another has the same name, so it was left alone. Its Off may still hide the ears: set it to On in Penumbra",
+    "description": "A reason, for {0} of HairPort.Studio.EarsSwitchFailed.Fmt. {0} is the option group's name."
   },
   "HairPort.Studio.NoEars": {
     "message": "the game's own hairstyle has no ears",

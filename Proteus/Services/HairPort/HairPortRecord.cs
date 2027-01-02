@@ -54,7 +54,8 @@ internal sealed class HairPortRecord
         /// hairstyle's own number — where the race may not load it (<see cref="HairPortSkeleton.Current"/>).</summary>
         [JsonPropertyName("SkeletonFrom")] public int SkeletonFrom { get; set; }
         /// <summary>The port has the ears of the game's own Miqo'te hairstyle on it: the <see cref="HairEars.Version"/> they
-        /// were made with, 0 for none. A build without it drops it on writing; see <see cref="Read"/>.</summary>
+        /// were made with (1: untagged, so no option can hide them), 0 for none. A build without it drops it on writing; see
+        /// <see cref="Read"/>.</summary>
         [JsonPropertyName("Ears")] public int Ears { get; set; }
         /// <summary>Made on equip rather than in Studio.</summary>
         [JsonPropertyName("Auto")] public bool Auto { get; set; }
@@ -117,7 +118,7 @@ internal sealed class HairPortRecord
         ModPath.NoteDropped("hair ports", modRoot, dropped);
 
         // A build from before ports had ears writes the record back without that: told again from the ears' own material,
-        // which only such a port of this race has, in a file of ours. Any version: the first.
+        // which only such a port of this race has, in a file of ours. Which version is not known: the first, so it is remade.
         foreach (var e in record.Ports)
         {
             e.Ears = Math.Max(0, e.Ears);
