@@ -358,13 +358,13 @@ public partial class CompositorService
     /// <summary>
     /// The user's undo hid an accessory slot, and its piece has unloaded: composite so an overlay drawn there takes another
     /// slot. The composite reloads the character itself with Auto redraw on; off, its reload is withheld, and the button the
-    /// user pressed is what allows this one redraw. False when no composite finished in time.
+    /// user pressed is what allows this one redraw. False when no composite finished in time, or it failed.
     /// </summary>
     internal async Task<bool> RehostAfterAccessoriesHidden(TimeSpan timeout, CancellationToken stop)
     {
         var (result, _) = await AwaitCompositeAsync(
             () => TriggerRecomposite("accessories hidden", 0, skinFingerprintAuthoritative: true), timeout, stop).ConfigureAwait(false);
-        if (result == null) return false;
+        if (result is not { Success: true }) return false;
         if (!AutoRedrawOn) RedrawForChangedModel("show accessories");
         return true;
     }

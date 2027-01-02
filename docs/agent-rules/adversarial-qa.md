@@ -811,8 +811,10 @@ emote: keep it to what the check needs.
   It sets EQP Body bits 0x0800 (necklace) and 0x1000 (bracelets) in the mod's own entries. **It is ON by default**, so a
   worn piece may already be edited. Copy the mod's `meta.json` first. An automatic run must never raise `redraws.count`:
   at most one in-place reload, and whether that loads a skipped accessory is an open question to record (`awaitingLoad`
-  empties on the next walk if it did). After an undo with an overlay hosted on `nek` or `wrs`, wait for `rehost` to leave
-  `running`. **Clean up:** while wearing the piece POST `{"enabled":false}`, then `{"undoWorn":true,"decline":false}`, check
+  empties on the next walk if it did). `lastRun` keeps the last run that changed something or that a button started: an
+  automatic walk that changed nothing does not replace it, so go by `atUtc`. Its `reveal` is the whole walk's, so a
+  `redraw` on a `repoint` run is another stage's. After an undo with an overlay hosted on `nek` or `wrs`, wait for
+  `rehost` to leave `running`. **Clean up:** while wearing the piece POST `{"enabled":false}`, then `{"undoWorn":true,"decline":false}`, check
   `meta.json` is as before and no `Proteus/showaccessories.json` remains, then put the switch back as you found it.
 - **Gear variants — it WRITES INTO THE WORN MODS' MANIFESTS.** `/state` `variantRepoint` is
   `{enabled, busy, waiting: none|penumbra, awaitingRedraw,

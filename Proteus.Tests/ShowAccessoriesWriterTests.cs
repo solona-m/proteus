@@ -214,6 +214,58 @@ public class ShowAccessoriesWriterTests
         Same(after, k.Text);
     }
 
+    [Fact] // [AC-show-accessories-6] [EDGE-show-accessories-12]
+    public void Undo_cut_short_after_the_manifest_landed_stays_undone()
+    {
+        using var k = new ShowAccessoriesKit(ShowAccessoriesKit.Manifest(""));
+        var before = k.Text;
+        k.Show();
+        // The game dies between the two writes.
+        Assert.Throws<OperationCanceledException>(() => ShowAccessoriesWriter.UndoItem(k.Root, ShowAccessoriesKit.Set, true,
+            ShowAccessoriesKit.Game, out _, out _, out _, landed: () => throw new OperationCanceledException()));
+        Same(before, k.Text);
+        k.Reconcile();
+        Assert.True(ShowAccessoriesWriter.TryReadRecord(k.Root, out var r));
+        Assert.Empty(r!.Items);
+        Assert.True(r.IsDeclined(ShowAccessoriesKit.Set));   // or the next walk would write it again
+    }
+
+    [Fact] // [AC-show-accessories-6] [EDGE-show-accessories-12]
+    public void Undo_whose_record_cannot_be_settled_still_reports_what_it_put_back()
+    {
+        using var k = new ShowAccessoriesKit(ShowAccessoriesKit.Manifest(""));
+        var before = k.Text;
+        k.Show();
+        FileStream? held = null;
+        try
+        {
+            Assert.Equal(ShowAccessoriesWriter.Undone.Restored, ShowAccessoriesWriter.UndoItem(k.Root, ShowAccessoriesKit.Set, true,
+                ShowAccessoriesKit.Game, out var removed, out var kept, out _,
+                landed: () => held = new FileStream(k.RecordFile, FileMode.Open, FileAccess.Read, FileShare.Read)));
+            Assert.Equal((1, 0), (removed, kept));           // so the walk reloads the mod
+            Assert.NotNull(held);
+        }
+        finally { held?.Dispose(); }
+        Same(before, k.Text);
+        k.Reconcile();
+        Assert.True(ShowAccessoriesWriter.TryReadRecord(k.Root, out var r));
+        Assert.Empty(r!.Items);
+        Assert.True(r.IsDeclined(ShowAccessoriesKit.Set));
+    }
+
+    [Fact] // [AC-show-accessories-6] [EDGE-show-accessories-11]
+    public void Undo_refused_by_the_manifest_leaves_the_record_as_it_was()
+    {
+        using var k = new ShowAccessoriesKit(ShowAccessoriesKit.Manifest(""));
+        k.Show();
+        var record = File.ReadAllText(k.RecordFile);
+        // Readable, but not to be replaced.
+        using (new FileStream(k.Meta, FileMode.Open, FileAccess.Read, FileShare.Read))
+            Assert.Equal((ShowAccessoriesWriter.Undone.Failed, 0, 0), k.Undo());
+        Assert.Equal(record, File.ReadAllText(k.RecordFile));
+        Assert.Equal((ShowAccessoriesWriter.Undone.Restored, 1, 0), k.Undo());
+    }
+
     [Theory] // [EDGE-show-accessories-13]
     [InlineData("{ not json")]
     [InlineData("""{"Version":2,"Items":[],"Declined":[]}""")]
@@ -251,6 +303,21 @@ public class ShowAccessoriesWriterTests
         Assert.Equal((ShowAccessoriesWriter.Undone.Restored, 1, 1), k.Undo());
         Assert.Equal(ShowAccessoriesKit.Vanilla, k.At());                       // theirs, kept
         Assert.Equal(ShowAccessoriesKit.Vanilla, k.At("Size", "Small"));        // ours, put back
+    }
+
+    [Fact] // [EDGE-show-accessories-14] [EDGE-show-accessories-28]
+    public void User_change_stands_when_proteus_adds_files_later()
+    {
+        using var k = new ShowAccessoriesKit(ShowAccessoriesKit.Manifest("", ShowAccessoriesKit.Sizes("", "")));
+        k.Show();
+        k.Edit(m => SetDefault(m, ShowAccessoriesKit.Vanilla));                 // hidden again by hand
+        Assert.Contains(ShowAccessoriesKit.Set, k.Reconcile().ChangedSince);
+        Refit(k, "Rue+ — Small");                                               // the mod's files change after that
+        Assert.Contains(ShowAccessoriesKit.Set, k.Reconcile().ChangedSince);
+        Assert.Contains(ShowAccessoriesKit.Set, k.Reconcile().ChangedSince);
+        ShowAccessoriesWriter.AskAgain(k.Root, ShowAccessoriesKit.Set);         // until they ask for it
+        Assert.Empty(k.Reconcile().ChangedSince);
+        Assert.Equal(ShowAccessoriesWriter.Applied.Written, k.Show(ShowAccessoriesKit.Vanilla));
     }
 
     [Fact] // [EDGE-show-accessories-15]
@@ -328,6 +395,8 @@ public class ShowAccessoriesWriterTests
             ShowAccessoriesKit.Sizes(ShowAccessoriesKit.Eqp(ShowAccessoriesKit.Vanilla), ShowAccessoriesKit.Eqp(ShowAccessoriesKit.Vanilla))));
         k.Show();
         k.Edit(RemoveSmall);
+        k.Reconcile();                                       // the walk the change brings, and the one after it
+        k.Reconcile();
         Assert.Equal((ShowAccessoriesWriter.Undone.Restored, 2, 1), k.Undo());
         Assert.Equal(ShowAccessoriesKit.Vanilla, k.At("Size", "Large"));
         Assert.Null(k.At());

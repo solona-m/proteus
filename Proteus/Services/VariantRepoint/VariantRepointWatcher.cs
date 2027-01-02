@@ -109,7 +109,15 @@ public sealed class VariantRepointWatcher : IDisposable
     /// <param name="Rehost">Moving an overlay off a slot an undo hid: none, running, done or timed-out.</param>
     internal sealed record ShowRunInfo(string Kind, int ModsChanged = 0, int EntriesWritten = 0, int Removed = 0, int Kept = 0,
                                        int Refused = 0, bool Reloaded = false, Reveal Reveal = Reveal.None, bool EntrySeen = true,
-                                       string Rehost = "none", bool NothingRecorded = false, DateTime AtUtc = default, string Message = "");
+                                       string Rehost = "none", bool NothingRecorded = false, DateTime AtUtc = default, string Message = "")
+    {
+        /// <summary>
+        /// The run to show after <paramref name="run"/>: an automatic walk that changed nothing keeps the one before, or the
+        /// walk our own reload brings would wipe what a button just did.
+        /// </summary>
+        internal static ShowRunInfo After(ShowRunInfo? before, ShowRunInfo run)
+            => before != null && run.ModsChanged == 0 && run.Kind == KindName(RunKind.Repoint) ? before : run;
+    }
 
     /// <summary>What the show accessories stage shows the panel and the harness, replaced wholesale.</summary>
     internal sealed record ShowView(
@@ -122,9 +130,20 @@ public sealed class VariantRepointWatcher : IDisposable
         public IReadOnlyList<ShowAccessories.ShowAccessoriesStage.ShownRow> ShownList => Shown ?? [];
         public IReadOnlyList<ShowAccessories.ShowAccessoriesStage.LeftRow> LeftList => Left ?? [];
         public IReadOnlyList<(string Slot, string By)> StillHiddenList => StillHidden ?? [];
+
+        /// <summary>How moving the overlay ended, told only of the undo that asked for it.</summary>
+        internal ShowView Rehosted(ShowRunInfo? undo, string result)
+            => undo != null && ReferenceEquals(LastRun, undo) ? this with { LastRun = undo with { Rehost = result } } : this;
+
+        /// <summary>The worn pieces changed and no walk will look at them: nothing is known of them any more.</summary>
+        internal ShowView Outdated() => this with { AwaitingLoad = null, Shown = null, Left = null, StillHidden = null };
     }
 
     private volatile ShowView show = new();
+    private readonly object showGate = new();
+
+    /// <summary>Replace the view: a run, the overlay's move after it and the game's events all do.</summary>
+    private void UpdateShow(Func<ShowView, ShowView> change) { lock (showGate) show = change(show); }
 
     internal ShowView ShowAccessoriesCurrent => show with
     {
@@ -218,6 +237,8 @@ public sealed class VariantRepointWatcher : IDisposable
 
     private void OnEquip()
     {
+        // With the switch off no walk refreshes what a button found.
+        if (!ShowOn) UpdateShow(v => v.Outdated());
         oldBiboStage.Memo.ClearGates();
         Request(ShaderUpgradePlan.Signal.Equip);
     }
@@ -238,6 +259,7 @@ public sealed class VariantRepointWatcher : IDisposable
         // The reload and redraw after our own write have landed: the collection's entries can be judged again.
         // The old Bibo skin memos stay: the walk after our own redraw makes no IPC (decision 18).
         Interlocked.Increment(ref redraws);
+        if (!ShowOn) UpdateShow(v => v with { AwaitingLoad = null });
         lock (refreshPending) refreshPending.Clear();
         awaitingRedraw = false;
         oldBiboAwaitingRedraw = false;
@@ -501,7 +523,7 @@ public sealed class VariantRepointWatcher : IDisposable
                 oldBibo = oldBibo with { LastRun = new RunInfo(KindName(kind), 0, 0, 0, 0, 0, false, false, DateTime.UtcNow,
                                                                Strings.Settings.OldBiboSkinWaiting) };
             else if (kind != RunKind.Repoint)
-                show = show with { LastRun = new ShowRunInfo(KindName(kind), AtUtc: DateTime.UtcNow, Message: Strings.Settings.GearVariantsWaiting) };
+                UpdateShow(v => v with { LastRun = new ShowRunInfo(KindName(kind), AtUtc: DateTime.UtcNow, Message: Strings.Settings.GearVariantsWaiting) });
             return null;
         }
 
@@ -521,12 +543,12 @@ public sealed class VariantRepointWatcher : IDisposable
         }
         if (stopped) return null;
 
-        long redrawsBefore = Interlocked.Read(ref redraws);
-        var brought = WalkReveal.BringOn(PlanReload(runs.Select(x => x.Result).ToList()), shown?.Taken, button: kind != RunKind.Repoint,
-                                         new RevealSteps(this, worn.ModNames));
+        var steps = new RevealSteps(this, worn.ModNames);
+        var brought = WalkReveal.BringOn(PlanReload(runs.Select(x => x.Result).ToList()), shown?.Taken, button: kind != RunKind.Repoint, steps);
         foreach (var x in runs) x.Publish(brought);
-        return kind == RunKind.ShowUndoWorn && shown is { HidesDrawn: true } && brought.Redrew && compositor.SecondSkinActive
-            ? () => Rehost(redrawsBefore) : null;
+        // The run just published says whether an overlay is to move.
+        var undo = show.LastRun;
+        return kind == RunKind.ShowUndoWorn && undo is { Rehost: "running" } ? () => Rehost(undo, steps.RedrawsBefore) : null;
     }
 
     /// <summary>
@@ -726,10 +748,21 @@ public sealed class VariantRepointWatcher : IDisposable
         public long NowMs => Environment.TickCount64;
         public void Sleep(int ms) => Thread.Sleep(ms);
 
+        /// <summary>How many redraws had landed when ours was asked for: the next one is ours.</summary>
+        internal long RedrawsBefore { get; private set; }
+
+        private void Redraw(string cause)
+        {
+            RedrawsBefore = Interlocked.Read(ref w.redraws);
+            w.compositor.RedrawForChangedModel(cause);
+        }
+
+        // Each hop looks again: the plugin may have unloaded while it was queued.
         public bool Reload(IReadOnlyList<RootReload> roots, string? redrawCause) => w.OnFramework(() =>
         {
+            if (w.stopped) return false;
             bool ok = w.ReloadMods(roots, names);
-            if (redrawCause != null) w.compositor.RedrawForChangedModel(redrawCause);
+            if (redrawCause != null) Redraw(redrawCause);
             return ok;
         }, "reload");
 
@@ -737,13 +770,22 @@ public sealed class VariantRepointWatcher : IDisposable
 
         public bool ReloadInPlace()
         {
-            if (!w.OnFramework(() => w.compositor.ReloadGearInPlace(ShowLabel, InPlaceEchoMs), "reveal")) return false;
+            if (!w.OnFramework(() =>
+                {
+                    if (w.stopped) return false;
+                    return w.compositor.ReloadGearInPlace(ShowLabel, InPlaceEchoMs);
+                }, "reveal")) return false;
             // The next walk sees whether the piece loaded; a redraw would bring that walk by itself.
             w.Request(ShaderUpgradePlan.Signal.Redraw);
             return true;
         }
 
-        public void Redraw() => w.OnFramework(() => { w.compositor.RedrawForChangedModel(ShowLabel); return true; }, "reveal");
+        public void Redraw() => w.OnFramework(() =>
+        {
+            if (w.stopped) return false;
+            Redraw(ShowLabel);
+            return true;
+        }, "reveal");
     }
 
     /// <summary>How long our own in-place reload's echo is ignored: a change of gear right after it must be seen.</summary>
@@ -824,27 +866,27 @@ public sealed class VariantRepointWatcher : IDisposable
     private void PublishShow(RunKind kind, ShowAccessories.ShowAccessoriesStage.Outcome o, Brought b)
     {
         bool undo = kind == RunKind.ShowUndoWorn;
-        show = new ShowView(
-            AwaitingLoad: o.AwaitingLoad, Shown: o.Shown, Left: o.Left, StillHidden: o.StillHidden,
-            LastRun: new ShowRunInfo(KindName(kind), o.Changed.Count, undo ? 0 : o.Changed.Values.Sum(), o.Restored, o.Kept, o.Refused,
-                                     b.Reloaded, b.Revealed, b.EntrySeen,
-                                     undo && o.HidesDrawn && b.Redrew && compositor.SecondSkinActive ? "running" : "none",
-                                     undo && o.NothingRecorded, DateTime.UtcNow, o.Message));
+        var run = new ShowRunInfo(KindName(kind), o.Changed.Count, undo ? 0 : o.Changed.Values.Sum(), o.Restored, o.Kept, o.Refused,
+                                  b.Reloaded, b.Revealed, b.EntrySeen,
+                                  undo && o.HidesDrawn && b.Redrew && compositor.SecondSkinActive ? "running" : "none",
+                                  undo && o.NothingRecorded, DateTime.UtcNow, o.Message);
+        // A redraw loads what was waiting; a walk after it, where there is one, says if something still isn't there.
+        UpdateShow(v => new ShowView(AwaitingLoad: b.Redrew ? [] : o.AwaitingLoad, Shown: o.Shown, Left: o.Left,
+                                     StillHidden: o.StillHidden, LastRun: ShowRunInfo.After(v.LastRun, run)));
     }
 
     /// <summary>
     /// After an undo hid a slot an overlay may be drawn on: once the redraw has unloaded the piece, composite afresh so the
     /// overlay takes another slot. Runs with the walk no longer busy.
     /// </summary>
-    private void Rehost(long redrawsBefore)
+    private void Rehost(ShowRunInfo undo, long redrawsBefore)
     {
         var result = WalkReveal.Rehost(
             landed: () => Interlocked.Read(ref redraws) != redrawsBefore,
             rehost: () => compositor.RehostAfterAccessoriesHidden(TimeSpan.FromSeconds(60), stop.Token).GetAwaiter().GetResult(),
             new RevealSteps(this, []));
         if (result == null) return;
-        var now = show;
-        if (now.LastRun is { Rehost: "running" } run) show = now with { LastRun = run with { Rehost = result } };
+        UpdateShow(v => v.Rehosted(undo, result));
         if (result != "done") log.Warning("[Proteus] show accessories: the overlay had not moved to another slot in time; it returns at the next redraw");
     }
 

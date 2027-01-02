@@ -21,7 +21,7 @@ public class ShowAccessoriesWalkTests
     private static Seen Before(RunKind kind, bool autoRedraw, Dictionary<string, int>? counts, Dictionary<string, int>? biboCounts,
                                IEnumerable<string> changed, IEnumerable<string> reconciled)
     {
-        var modRoots = ReloadSet(changed, reconciled, false);
+        var modRoots = changed.Union(reconciled, StringComparer.OrdinalIgnoreCase).ToList();
         var roots = new List<(string, string, bool, string)>();
         foreach (var root in modRoots)
         {

@@ -104,6 +104,10 @@ public class ShowAccessoriesPlanTests
         v = Judged(Vanilla, null, new Own(Default, ShowsBoth, true));
         Assert.Empty(v.Left);
         Assert.Equal(Both, v.Written);
+        // Once Penumbra has had time to read the edit, the old value is another mod's that holds the same one.
+        v = Judge(Set, Vanilla, Vanilla, [new Own(Default, ShowsBoth, true, Vanilla)], Clear, settled: true);
+        Assert.Empty(v.Edits);
+        Assert.Equal((Reason.OtherMod, 0ul), (ReasonFor(v, "nek"), v.Written));
         // Written, but another mod wins: said.
         Assert.Equal(Reason.OtherMod, ReasonFor(Judged(Vanilla, 0x0100, new Own(Default, ShowsBoth, true)), "nek"));
     }

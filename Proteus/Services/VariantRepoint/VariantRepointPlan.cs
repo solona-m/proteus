@@ -546,13 +546,6 @@ internal static class VariantRepointPlan
         }
     }
 
-    /// <summary>
-    /// The mods to reload after a run: those whose manifest a write or a reconcile changed. None once disposed: there is
-    /// no framework hop to make.
-    /// </summary>
-    public static List<string> ReloadSet(IEnumerable<string> written, IEnumerable<string> reconciled, bool disposed)
-        => disposed ? [] : written.Union(reconciled, StringComparer.OrdinalIgnoreCase).ToList();
-
     /// <summary>Whether X's own folder is X's: at least one of its names there resolves into X (N2).</summary>
     public static bool ServesOwnFolder(Candidate c, IReadOnlyDictionary<string, string?> resolved, Inputs inp)
         => NamesIn(c, c.Folder).Any(p => resolved.TryGetValue(p, out var r) && SameMod(r, c.ModRoot, inp.ModsRoot));

@@ -75,13 +75,14 @@ public class ShowAccessoriesStageTests
         internal int Gloves, Hat;
         internal string? Managed, Resolved;
         internal bool Pack, NoTop;
+        internal long NowMs = 1000;
 
         internal Scene(string? manifest = null)
         {
             Kit = new ShowAccessoriesKit(manifest ?? ShowAccessoriesKit.Manifest(""));
             Resolved = Path.Combine(Kit.Root, "top.mdl");
             File.WriteAllText(Resolved, "");
-            Stage = new ShowAccessoriesStage(Io, null);
+            Stage = new ShowAccessoriesStage(Io, null, () => NowMs);
         }
 
         internal ShowAccessoriesStage.Inputs Inputs => new(Kit.Mods, Managed, _ => Pack,
@@ -235,6 +236,27 @@ public class ShowAccessoriesStageTests
         Assert.Equal((meta, record), (s.Kit.Text, File.ReadAllText(s.Kit.RecordFile)));
     }
 
+    [Fact] // [EDGE-show-accessories-10] [EDGE-show-accessories-42]
+    public void Another_mod_holding_the_same_value_is_named_once_penumbra_has_had_time()
+    {
+        // Another mod with more say also carries the game's entry over: after our edit Penumbra goes on serving that value.
+        using var s = new Scene(ShowAccessoriesKit.Manifest(ShowAccessoriesKit.Eqp(ShowAccessoriesKit.Vanilla)));
+        s.Served(ShowAccessoriesKit.Vanilla);
+        Assert.NotEmpty(s.Walk().Changed);
+        s.NowMs += 400;
+        var o = s.Walk();                                     // maybe only not read yet
+        Assert.Empty(o.Left);
+        Assert.Single(o.Shown);
+        s.NowMs += WalkReveal.TakenTimeoutMs;
+        o = s.Walk();
+        Assert.Equal(["other-mod"], s.Reasons(o));
+        Assert.Empty(o.Shown);
+        Assert.Empty(o.AwaitingLoad);
+        Assert.Empty(o.Changed);
+        s.Served();                                           // ours decides again
+        Assert.Empty(s.Walk().Left);
+    }
+
     [Fact] // [EDGE-show-accessories-17]
     public void Gloves_or_hat_still_hiding_it_are_named_and_nothing_reloads()
     {
@@ -344,7 +366,7 @@ public class ShowAccessoriesStageTests
 /// <summary>The order in which a walk's changes reach the character (<see cref="WalkReveal"/>), on a fake clock.</summary>
 public class ShowAccessoriesRevealTests
 {
-    private sealed class Steps : WalkReveal.ISteps
+    internal sealed class Steps : WalkReveal.ISteps
     {
         internal readonly List<string> Did = [];
         internal int TakenAfterMs = int.MaxValue;
@@ -442,6 +464,55 @@ public class ShowAccessoriesRevealTests
         Assert.Null(WalkReveal.Rehost(() => false, () => throw new InvalidOperationException("must not run"), s));
     }
 
+    [Theory] // [AC-show-accessories-6] [AC-show-accessories-7] [EDGE-show-accessories-43]
+    [InlineData("done")]
+    [InlineData("timed-out")]
+    public void Undo_result_outlives_the_walk_its_own_redraw_brings(string result)
+    {
+        var undo = new VariantRepointWatcher.ShowRunInfo("undo-worn", 1, Removed: 2, Kept: 1, Rehost: "running");
+        var view = new VariantRepointWatcher.ShowView(LastRun: VariantRepointWatcher.ShowRunInfo.After(null, undo));
+        // The undo's own reload and redraw bring an automatic walk, which finds the piece declined.
+        view = view with { LastRun = VariantRepointWatcher.ShowRunInfo.After(view.LastRun, new("repoint")) };
+        Assert.Same(undo, view.LastRun);
+        view = view.Rehosted(undo, result);
+        Assert.Equal(undo with { Rehost = result }, view.LastRun);
+
+        // A run that wrote, or a button, is the new one; the earlier undo's overlay no longer speaks for it.
+        var wrote = new VariantRepointWatcher.ShowRunInfo("repoint", 1, 1);
+        Assert.Same(wrote, VariantRepointWatcher.ShowRunInfo.After(undo, wrote));
+        var again = undo with { Removed = 3 };
+        Assert.Same(again, VariantRepointWatcher.ShowRunInfo.After(undo, again));
+        Assert.Same(again, new VariantRepointWatcher.ShowView(LastRun: again).Rehosted(undo, result).LastRun);
+        var nothing = new VariantRepointWatcher.ShowRunInfo("show-worn-now");
+        Assert.Same(nothing, VariantRepointWatcher.ShowRunInfo.After(undo, nothing));
+    }
+
+    [Fact] // [AC-show-accessories-5] [AC-show-accessories-8]
+    public void With_the_switch_off_the_panel_does_not_go_on_about_an_earlier_piece()
+    {
+        var run = new VariantRepointWatcher.ShowRunInfo("show-worn-now", 1, 1);
+        var view = new VariantRepointWatcher.ShowView(AwaitingLoad: ["nek"], Shown: [new("Dress", "e0330 Body", true, true)],
+            Left: [new("Dress", "e0330 Body", "wrs", "other-mod")], StillHidden: [("wrs", "gloves")], LastRun: run).Outdated();
+        Assert.Equal((0, 0, 0, 0), (view.AwaitingList.Count, view.ShownList.Count, view.LeftList.Count, view.StillHiddenList.Count));
+        Assert.Same(run, view.LastRun);
+        var watcher = Src("Proteus/Services/VariantRepoint/VariantRepointWatcher.cs");
+        Assert.Contains("if (!ShowOn) UpdateShow(v => v.Outdated());", Method(watcher, "private void OnEquip("));
+        Assert.Contains("if (!ShowOn) UpdateShow(v => v with { AwaitingLoad = null });", Method(watcher, "private void OnRedrawn("));
+        Assert.Contains("AwaitingLoad: b.Redrew ? [] : o.AwaitingLoad", Method(watcher, "private void PublishShow("));
+    }
+
+    [Fact] // [EDGE-show-accessories-16]
+    public void Every_hop_that_reaches_the_character_looks_again_for_an_unload()
+    {
+        var steps = Src("Proteus/Services/VariantRepoint/VariantRepointWatcher.cs");
+        steps = steps[steps.IndexOf("private sealed class RevealSteps(", StringComparison.Ordinal)..steps.IndexOf("private const int InPlaceEchoMs", StringComparison.Ordinal)];
+        Assert.Equal(3, steps.Split("if (w.stopped) return false;").Length - 1);
+        // Ours is the first redraw to land after this count, so it is taken with the redraw, not before the wait.
+        int count = steps.IndexOf("RedrawsBefore = Interlocked.Read(ref w.redraws);", StringComparison.Ordinal);
+        Assert.True(count > 0 && count < steps.IndexOf("w.compositor.RedrawForChangedModel(cause);", StringComparison.Ordinal));
+        Assert.Equal(2, steps.Split("RedrawForChangedModel(").Length);
+    }
+
     private static string Src(string rel) => File.ReadAllText(OldBiboSkinStageTests.SourcePath(rel)).Replace("\r\n", "\n");
 
     private static string Method(string src, string from)
@@ -458,6 +529,8 @@ public class ShowAccessoriesRevealTests
         int composite = rehost.IndexOf("TriggerRecomposite(\"accessories hidden\", 0, skinFingerprintAuthoritative: true)", StringComparison.Ordinal);
         int redraw = rehost.IndexOf("if (!AutoRedrawOn) RedrawForChangedModel(\"show accessories\");", StringComparison.Ordinal);
         Assert.True(composite > 0 && redraw > composite);
+        int failed = rehost.IndexOf("if (result is not { Success: true }) return false;", StringComparison.Ordinal);
+        Assert.True(failed > composite && failed < redraw);   // a failed composite moved nothing, and redraws nothing
         // The first newer result counts, so a composite that superseded ours does too; unloading ends the wait.
         var wait = Method(Src("Proteus/Services/CompositorService.Trigger.cs"), "AwaitCompositeAsync(Action trigger");
         Assert.Contains("r.Epoch > startEpoch", wait);
@@ -467,7 +540,7 @@ public class ShowAccessoriesRevealTests
         // Only after the walk has let go of busy.
         var start = Method(watcher, "private bool Start(RunKind kind");
         Assert.True(start.IndexOf("after?.Invoke()", StringComparison.Ordinal) > start.IndexOf("Interlocked.Exchange(ref busy, 0)", StringComparison.Ordinal));
-        Assert.Contains("brought.Redrew && compositor.SecondSkinActive", watcher);
+        Assert.Contains("undo && o.HidesDrawn && b.Redrew && compositor.SecondSkinActive ? \"running\" : \"none\"", watcher);
         Assert.Contains("stop.Cancel();", Method(watcher, "public void Dispose()"));
     }
 
@@ -476,7 +549,7 @@ public class ShowAccessoriesRevealTests
     {
         var watcher = Src("Proteus/Services/VariantRepoint/VariantRepointWatcher.cs");
         Assert.DoesNotContain("TriggerRecomposite", watcher);
-        Assert.Contains("return kind == RunKind.ShowUndoWorn && shown is { HidesDrawn: true }", watcher);   // the one rehost
+        Assert.Contains("return kind == RunKind.ShowUndoWorn && undo is { Rehost: \"running\" }", watcher);   // the one rehost
         Assert.DoesNotContain("Recomposite", Src("Proteus/Services/ShowAccessories/ShowAccessoriesStage.cs"));
     }
 
@@ -506,11 +579,12 @@ public class ShowAccessoriesRevealTests
     [Fact] // [EDGE-show-accessories-19]
     public void Walk_waits_for_other_writers()
     {
-        // One walk for the three stages, so one gate: auto refit and the shader upgrade go first, buttons included.
+        // One walk for the three stages, so one gate: auto refit and the shader upgrade go first. A button waits only for
+        // the walk itself, as its siblings' do; the manifest lock keeps its write apart from the others'.
         Assert.False(VariantRepointPlan.MayWalk(true, 0, false, false, false));
         Assert.False(VariantRepointPlan.MayWalk(false, 0, false, false, true));
         var watcher = Src("Proteus/Services/VariantRepoint/VariantRepointWatcher.cs");
         Assert.Contains("if (!MayWalk(", Method(watcher, "private void OnFrameworkUpdate("));
-        Assert.Contains("Start(RunKind.ShowNow)", watcher);
+        Assert.Contains("Interlocked.CompareExchange(ref busy, 1, 0) != 0) return false;", Method(watcher, "private bool Start(RunKind kind"));
     }
 }

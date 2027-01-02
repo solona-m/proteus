@@ -12,7 +12,7 @@ namespace Proteus.Services.ShowAccessories;
 /// correct its mod. Worker side; what it needs of the game comes in <see cref="Inputs"/> and <see cref="IIo"/>. It reloads
 /// and redraws nothing: it says what should appear (<see cref="Outcome.Wants"/>), and the walk does it.
 /// </summary>
-internal sealed class ShowAccessoriesStage(ShowAccessoriesStage.IIo io, IPluginLog? log)
+internal sealed class ShowAccessoriesStage(ShowAccessoriesStage.IIo io, IPluginLog? log, Func<long>? nowMs = null)
 {
     internal interface IIo
     {
@@ -51,6 +51,15 @@ internal sealed class ShowAccessoriesStage(ShowAccessoriesStage.IIo io, IPluginL
 
     /// <summary>Slots shown by an edit whose piece had not loaded when last looked at.</summary>
     private HashSet<string> waiting = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>When each piece was last written this session. The walk waits this long for Penumbra to read an edit
+    /// (<see cref="WalkReveal.TakenTimeoutMs"/>); after that, what it serves is its answer.</summary>
+    private readonly Dictionary<string, long> wroteAt = new(StringComparer.OrdinalIgnoreCase);
+
+    private readonly Func<long> clock = nowMs ?? (() => Environment.TickCount64);
+
+    private bool Settled(string root, int setId)
+        => !wroteAt.TryGetValue(root + "|" + setId, out var at) || clock() - at >= WalkReveal.TakenTimeoutMs;
 
     private ulong? GameBody(int setId)
         => io.GameTable() is { } table && EqpVisibility.VanillaEntry(table, setId) is { } v ? v & EqpVisibility.BodyMask : null;
@@ -125,7 +134,7 @@ internal sealed class ShowAccessoriesStage(ShowAccessoriesStage.IIo io, IPluginL
             else
             {
                 var verdict = Judge(top.SetId, game, effective, ShowAccessoriesWriter.OwnEntries(mod, record, top.SetId),
-                                    PenumbraModMeta.AmbiguousContainers(root!));
+                                    PenumbraModMeta.AmbiguousContainers(root!), Settled(root!, top.SetId));
                 foreach (var (slot, why) in verdict.Left) left.Add(new LeftRow(modDir, top.Label, slot, ReasonName(why)));
                 body |= verdict.Written;
                 if (verdict.Edits.Count > 0)
@@ -133,6 +142,7 @@ internal sealed class ShowAccessoriesStage(ShowAccessoriesStage.IIo io, IPluginL
                     {
                         case ShowAccessoriesWriter.Applied.Written:
                             written = verdict.Bits;
+                            wroteAt[root! + "|" + top.SetId] = clock();
                             changed[root!] = verdict.Edits.Count;
                             body |= written;
                             log?.Information("[Proteus] show accessories: {0} in {1} now shows {2} ({3} entr(y/ies))", top.Label, modDir,
@@ -171,15 +181,15 @@ internal sealed class ShowAccessoriesStage(ShowAccessoriesStage.IIo io, IPluginL
 
         Func<string?, bool>? taken = written == 0 ? null
             : blob => OverrideOf(EqpVisibility.ParsePenumbraEqp(blob), top.SetId) is { } now && (now & written) == written;
-        return new Outcome(changed, ShownRows(root, modDir, top, game), left, StillHidden(body, hidden), [.. waiting], reveal, taken,
+        return new Outcome(changed, ShownRows(root, modDir, top, game, body), left, StillHidden(body, hidden), [.. waiting], reveal, taken,
                            Message: message);
     }
 
-    /// <summary>The worn piece as recorded: which accessories Proteus made it show.</summary>
-    private static List<ShownRow> ShownRows(string? root, string modDir, Top top, ulong game)
+    /// <summary>The worn piece as recorded: which accessories Proteus made it show, as far as it does (<paramref name="body"/>).</summary>
+    private static List<ShownRow> ShownRows(string? root, string modDir, Top top, ulong game, ulong body)
     {
         if (root == null || !ShowAccessoriesWriter.TryReadRecord(root, out var r) || r?.Find(top.SetId) is not { } item) return [];
-        ulong bits = Gained(item, game);
+        ulong bits = Gained(item, game) & body;
         return bits == 0 ? [] : [new ShownRow(modDir, top.Label, (bits & Necklace) != 0, (bits & Bracelets) != 0)];
     }
 

@@ -62,13 +62,15 @@ internal static class ShowAccessoriesPlan
     /// <param name="vanilla">The game's entry for the set, masked to the body.</param>
     /// <param name="effective">Penumbra's override for the set in the player's collection; null when it has none.</param>
     /// <param name="unclear">Containers a write by name cannot tell apart.</param>
+    /// <param name="settled">Penumbra has had time to read our last edit: what it serves now is no longer the value before it,
+    /// so a mod that holds that same value decides.</param>
     internal static Verdict Judge(int setId, ulong vanilla, ulong? effective, IReadOnlyList<Own> own,
-                                  IReadOnlySet<PenumbraModMeta.ContainerRef> unclear)
+                                  IReadOnlySet<PenumbraModMeta.ContainerRef> unclear, bool settled = false)
     {
         vanilla &= EqpVisibility.BodyMask;
         ulong now = (effective ?? vanilla) & EqpVisibility.BodyMask;
         // The blob names no source mod, so values are compared: ours now, or ours before an edit Penumbra has not read yet.
-        bool otherMod = effective != null && !own.Any(o => Body(o.Entry) == now || (o.Recorded && Body(o.Before ?? vanilla) == now));
+        bool otherMod = effective != null && !own.Any(o => Body(o.Entry) == now || (!settled && o.Recorded && Body(o.Before ?? vanilla) == now));
         ulong Judged(Own o) => Body(o.Recorded ? o.Before ?? vanilla : o.Entry);
 
         ulong bits = 0, written = 0;

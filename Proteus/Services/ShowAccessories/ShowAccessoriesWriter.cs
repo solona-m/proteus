@@ -23,7 +23,7 @@ internal static class ShowAccessoriesWriter
     internal sealed class Record
     {
         public int Version { get; set; } = RecordVersion;
-        /// <summary>The mod's <see cref="VariantRepointPlan.Fingerprint"/> when every recorded entry was last seen intact.</summary>
+        /// <summary>The mod's <see cref="VariantRepointPlan.Fingerprint"/> when the record was last settled against it.</summary>
         public string Fingerprint { get; set; } = "";
         public List<ItemEntry> Items { get; set; } = [];
         /// <summary>Pieces the user undid (<see cref="KeyOf"/>): left alone until "Show for what I'm wearing now".</summary>
@@ -38,6 +38,11 @@ internal static class ShowAccessoriesWriter
         public int SetId { get; set; }
         /// <summary>The record is ahead of the manifest: the next reconcile settles which of the two writes landed.</summary>
         public bool Pending { get; set; }
+        /// <summary>Someone changed an entry of ours: theirs stands, whatever files the mod gains afterwards, until "Show for
+        /// what I'm wearing now".</summary>
+        public bool ChangedSince { get; set; }
+        /// <summary>Entries of ours whose option or container is gone: an undo counts them as not put back.</summary>
+        public int Dropped { get; set; }
         public List<EqpRecord> Entries { get; set; } = [];
     }
 
@@ -49,6 +54,8 @@ internal static class ShowAccessoriesWriter
         /// <summary>What the entry held; null when Proteus added it.</summary>
         public ulong? Before { get; set; }
         public ulong After { get; set; }
+        /// <summary>A body refit copied it from ours: when the size goes, nothing of the mod's own is lost.</summary>
+        public bool Adopted { get; set; }
 
         [JsonIgnore] public PenumbraModMeta.ContainerRef Ref => new(Group, Option, Index);
 
@@ -119,13 +126,14 @@ internal static class ShowAccessoriesWriter
     /// <summary>How the recorded pieces stand against the mod as it is now.</summary>
     /// <param name="Readable">False when the record or the manifest could not be read: nothing was changed.</param>
     /// <param name="ChangedSince">Recorded sets with an entry someone changed since.</param>
-    /// <param name="Dropped">Per set, recorded entries whose option or container is gone.</param>
+    /// <param name="Dropped">Per set, recorded entries this pass found without their option or container.</param>
     internal sealed record Reconciled(bool Readable, IReadOnlySet<int> ChangedSince, IReadOnlyDictionary<int, int> Dropped);
 
     /// <summary>
     /// Settle the record against the manifest; never edits the manifest. An entry still as written stays, one whose container
     /// is gone is dropped, one changed since marks its piece. A piece with no entry left as written is forgotten when the
-    /// mod's content changed too (an author's update: judged afresh). A size Proteus refitted from a corrected option carries
+    /// mod's content changed with it (an author's update: judged afresh), but not once it was seen changed on its own: that
+    /// was someone's choice, and the files Proteus itself adds later don't undo it. A size Proteus refitted from a corrected option carries
     /// the corrected entry, and is adopted so Undo covers it. Written only when something changed.
     /// </summary>
     /// <param name="vanillaBody">The game's Body entry for a set, or null when its table cannot be read.</param>
@@ -151,6 +159,8 @@ internal static class ShowAccessoriesWriter
                     if (!mod.Containers.Any(c => c.SameAs(e.Ref)))
                     {
                         item.Entries.Remove(e);
+                        if (e.Adopted) continue;
+                        item.Dropped++;
                         dropped[item.SetId] = dropped.GetValueOrDefault(item.SetId) + 1;
                         continue;
                     }
@@ -164,11 +174,12 @@ internal static class ShowAccessoriesWriter
                 }
                 item.Pending = false;
                 if (item.Entries.Count == 0) { r.Items.Remove(item); continue; }
-                if (intact == 0 && print.Length > 0 && print != r.Fingerprint) { r.Items.Remove(item); continue; }
+                if (intact == 0 && !item.ChangedSince && print.Length > 0 && print != r.Fingerprint) { r.Items.Remove(item); continue; }
+                item.ChangedSince = other > 0;
                 if (other > 0) changed.Add(item.SetId);
                 Adopt(modRoot, item, mod, vanillaBody);
             }
-            if (changed.Count == 0 && print.Length > 0) r.Fingerprint = print;
+            if (print.Length > 0) r.Fingerprint = print;
             if (JsonSerializer.Serialize(r, RecordJson) != was) WriteRecord(modRoot, r);
             return new Reconciled(true, changed, dropped);
         }
@@ -191,7 +202,9 @@ internal static class ShowAccessoriesWriter
             if (!refits.Options.Any(o => x.Container.SameAs(new PenumbraModMeta.ContainerRef(refits.GroupOf(o), o.Name)))) continue;
             if (item.Entries.FirstOrDefault(e => e.After == x.Entry) is not { } source) continue;
             if ((source.Before ?? vanillaBody(item.SetId)) is not { } before) continue;
-            item.Entries.Add(EqpRecord.From(x.Container, x.Entry & ~(x.Entry & ~before & Both), x.Entry));
+            var adopted = EqpRecord.From(x.Container, x.Entry & ~(x.Entry & ~before & Both), x.Entry);
+            adopted.Adopted = true;
+            item.Entries.Add(adopted);
         }
     }
 
@@ -267,10 +280,12 @@ internal static class ShowAccessoriesWriter
     /// <summary>
     /// Put back, in one write, every entry of a piece that is still as Proteus left it, then forget the piece and (by
     /// default) decline it. <paramref name="kept"/> counts the entries changed since or whose option is gone. An unreadable
-    /// record or manifest changes nothing.
+    /// record or manifest changes nothing. The record written before the manifest already holds the decline, so a crash, or a
+    /// record that cannot be written afterwards, never brings the edit back.
     /// </summary>
+    /// <param name="landed">For tests: called once the manifest is written and the record is not yet settled.</param>
     internal static Undone UndoItem(string modRoot, int setId, bool decline, Func<int, ulong?> vanillaBody,
-                                    out int removed, out int kept, out string message)
+                                    out int removed, out int kept, out string message, Action? landed = null)
     {
         removed = kept = 0;
         message = "";
@@ -282,6 +297,8 @@ internal static class ShowAccessoriesWriter
                 return Undone.Failed;
             }
             if (r?.Find(setId) == null) return Undone.NothingRecorded;
+            string? snapshot = null;
+            bool writing = false;
             try
             {
                 var rc = Reconcile(modRoot, vanillaBody);
@@ -290,38 +307,46 @@ internal static class ShowAccessoriesWriter
                     message = Unreadable(Path.GetFileName(modRoot));
                     return Undone.Failed;
                 }
-                kept = rc.Dropped.GetValueOrDefault(setId);
                 if (!TryReadRecord(modRoot, out r)) { message = Unreadable(Path.GetFileName(modRoot)); return Undone.Failed; }
                 r ??= new Record();
-                if (r.Find(setId) is { } item)
-                {
-                    var ours = item.Entries.Where(e => EntryAt(mod, e.Ref, setId) == e.After).ToList();
-                    kept += item.Entries.Count - ours.Count;
-                    if (ours.Count > 0)
-                    {
-                        // Pending first: a crash between the two writes is settled by the next reconcile either way.
-                        item.Pending = true;
-                        WriteRecord(modRoot, r);
-                        if (!PenumbraModMeta.EditEqp(modRoot,
-                                ours.Select(e => new PenumbraModMeta.EqpEdit(e.Ref, setId, BodySlot, e.After, e.Before)).ToList()))
-                        {
-                            item.Pending = false;
-                            WriteRecord(modRoot, r);
-                            message = Unreadable(Path.GetFileName(modRoot));
-                            return Undone.Failed;
-                        }
-                    }
-                    removed = ours.Count;
-                    r.Items.Remove(item);
-                }
                 if (decline && !r.IsDeclined(setId)) r.Declined.Add(KeyOf(setId));
-                WriteRecord(modRoot, r);
+                if (r.Find(setId) is not { } item)
+                {
+                    kept = rc.Dropped.GetValueOrDefault(setId);
+                    WriteRecord(modRoot, r);
+                    return Undone.Restored;
+                }
+                var ours = item.Entries.Where(e => EntryAt(mod, e.Ref, setId) == e.After).ToList();
+                int notOurs = item.Dropped + item.Entries.Count - ours.Count;
+                if (ours.Count > 0)
+                {
+                    // Pending first: a crash between the two writes is settled by the next reconcile either way.
+                    snapshot = File.ReadAllText(RecordPath(modRoot));
+                    writing = true;
+                    item.Pending = true;
+                    WriteRecord(modRoot, r);
+                    if (!PenumbraModMeta.EditEqp(modRoot,
+                            ours.Select(e => new PenumbraModMeta.EqpEdit(e.Ref, setId, BodySlot, e.After, e.Before)).ToList()))
+                    {
+                        Restore(modRoot, snapshot);
+                        message = Unreadable(Path.GetFileName(modRoot));
+                        return Undone.Failed;
+                    }
+                    writing = false;
+                    landed?.Invoke();
+                }
+                r.Items.Remove(item);
+                try { WriteRecord(modRoot, r); }
+                // The manifest is back, and the mod must be reloaded: the record stays pending, and the next reconcile settles it.
+                catch (Exception ex) when (ours.Count > 0 && ex is (IOException or UnauthorizedAccessException)) { }
+                (removed, kept) = (ours.Count, notOurs);
                 return Undone.Restored;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException
                                            or JsonException or PenumbraModMeta.LegacyFolderException)
             {
                 message = ex.Message;
+                if (writing) Restore(modRoot, snapshot);
                 return Undone.Failed;
             }
         }
@@ -338,7 +363,10 @@ internal static class ShowAccessoriesWriter
             if (!TryReadRecord(modRoot, out var r) || r == null) return;
             bool changed = r.Declined.RemoveAll(k => string.Equals(k, KeyOf(setId), StringComparison.OrdinalIgnoreCase)) > 0;
             if (r.Find(setId) is { Pending: false } item && PenumbraModMeta.TryReadContainerEqp(modRoot) is { } mod)
-                changed |= item.Entries.RemoveAll(e => EntryAt(mod, e.Ref, setId) != e.After) > 0;
+            {
+                changed |= item.Entries.RemoveAll(e => EntryAt(mod, e.Ref, setId) != e.After) > 0 || item.ChangedSince;
+                item.ChangedSince = false;
+            }
             if (!changed) return;
             try { WriteRecord(modRoot, r); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* stays as it was */ }
