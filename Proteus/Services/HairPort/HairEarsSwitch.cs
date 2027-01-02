@@ -183,7 +183,7 @@ internal static class HairEarsSwitch
             bool mine = works && raw.Count(g => string.Equals(NameOf(g), name, StringComparison.OrdinalIgnoreCase)) == 1;
             if (!mine)
                 return new Result(name, [], false, string.Format(ProteusLoc.Localize("HairPort.EarsSwitch.LeftAlone.Fmt",
-                    "the option group \"{0}\" was changed, or another has the same name, so it was left alone. Its Off may still hide the ears: set it to On, or delete it in Penumbra"), name));
+                    "the option group \"{0}\" was changed, or another has the same name, so it was left alone. Its Off may still hide the ears: set it to On in Penumbra"), name));
 
             BeforeWrite?.Invoke();
             PenumbraModMeta.WriteFileOptionGroup(modRoot, name, _ => NumberOf(group, "Priority"), write, defaultIndex);

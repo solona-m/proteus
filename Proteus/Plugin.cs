@@ -33,7 +33,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] public static ITextureReadbackProvider TextureReadback { get; private set; } = null!;
 
     /// <summary>Hand-maintained; bump it for in-game testing. <see cref="BuildStamp"/> is the one that can't go stale.</summary>
-    public const int BuildNumber = 1626;
+    public const int BuildNumber = 1627;
 
     /// <summary>
     /// Which set of release notes is current. Raise it when a release has something new to say: the window

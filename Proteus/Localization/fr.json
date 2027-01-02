@@ -6580,7 +6580,7 @@
     "description": ""
   },
   "HairPort.EarsSwitch.LeftAlone.Fmt": {
-    "message": "le groupe d'options « {0} » a été modifié, ou un autre porte le même nom ; il a donc été laissé tel quel. Son Off peut encore masquer les oreilles : mettez-le sur On ou supprimez-le dans Penumbra",
+    "message": "le groupe d'options « {0} » a été modifié, ou un autre porte le même nom ; il a donc été laissé tel quel. Son Off peut encore masquer les oreilles : mettez-le sur On dans Penumbra",
     "description": ""
   },
   "HairPort.Studio.NoEars": {

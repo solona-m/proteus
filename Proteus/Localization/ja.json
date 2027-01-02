@@ -6580,7 +6580,7 @@
     "description": ""
   },
   "HairPort.EarsSwitch.LeftAlone.Fmt": {
-    "message": "オプショングループ「{0}」が変更されているか、同じ名前のグループがほかにあるため、そのままにしました。Offのままだと耳が隠れることがあります。PenumbraでOnにするか、削除してください",
+    "message": "オプショングループ「{0}」が変更されているか、同じ名前のグループがほかにあるため、そのままにしました。Offのままだと耳が隠れることがあります。PenumbraでOnにしてください",
     "description": ""
   },
   "HairPort.Studio.NoEars": {
