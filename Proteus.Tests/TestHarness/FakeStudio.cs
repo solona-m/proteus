@@ -120,6 +120,53 @@ internal sealed class FakeStudio(Action<string> fw) : IStudioHarness
                                      DragFiles, EditVersion, View());
     }
 
+    public List<StudioCombRequest> Combs = [];
+    public StudioRefusal? CombRefusal;
+    public List<StudioFlowRequest> FlowReads = [];
+    public StudioRefusal? FlowRefusal;
+
+    public StudioCombOutcome Comb(StudioCombRequest request, StudioSession session)
+    {
+        fw(nameof(Comb));
+        var refused = Touched != null ? new StudioRefusal(409, "studio-changed", Touched) : CombRefusal;
+        if (refused != null)
+            return new StudioCombOutcome(refused, request.Kind, 0, 0, 0, false, null, false, [], null, [], EditVersion + 100, null);
+        Combs.Add(request);
+        EditVersion++;
+        return new StudioCombOutcome(null, request.Kind, 40, 1, 0, Saved, Status, StatusIsError,
+                                     [new StudioCombSample(7, Vector3.UnitX, Vector3.UnitY)], request.Kind == "screen" ? 21.5f : null,
+                                     DragFiles, EditVersion, View());
+    }
+
+    public StudioFlowOutcome Flow(StudioFlowRequest request)
+    {
+        fw(nameof(Flow));
+        FlowReads.Add(request);
+        return FlowRefusal != null ? new StudioFlowOutcome(FlowRefusal, null)
+             : new StudioFlowOutcome(null, new { part = request.Part, sample = new[] { new { vertex = 7, flow = new[] { 0f, 1f, 0f }, stored = true, set = true } } });
+    }
+
+    public List<int> Shines = [];
+    public StudioRefusal? ShineRefusal;
+    public int ShineRun;
+    /// <summary>What <see cref="ShineStatus"/> answers for the latest run: null result while "running".</summary>
+    public StudioShineResult? ShineResult;
+
+    public StudioShineStart StartShine(int percent, StudioSession session)
+    {
+        fw(nameof(StartShine));
+        if (ShineRefusal != null) return new StudioShineStart(ShineRefusal, 0);
+        Shines.Add(percent);
+        return new StudioShineStart(null, ++ShineRun);
+    }
+
+    public StudioShineStatus? ShineStatus(int run, StudioSession session)
+    {
+        fw(nameof(ShineStatus));
+        if (ShineResult is { } done) session.Record(done.Files, session.EditVersion);   // as the panel does when its job ends
+        return run != ShineRun || run == 0 ? null : new StudioShineStatus(ShineResult == null, ShineResult);
+    }
+
     public StudioPutBack EndSession(StudioSession session, bool refreshGame)
     {
         fw(nameof(EndSession));

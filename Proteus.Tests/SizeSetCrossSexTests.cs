@@ -485,11 +485,11 @@ public sealed class SizeSetCrossSexTests : IDisposable
         var route = new RacialModelBake.Route(CrossSexRefit.Women, CrossSexRefit.Men, Down: false, Lowered: true) { ByAlias = true };
         string Json(object m) => System.Text.Json.JsonSerializer.Serialize(m);
 
-        var plain = SizeSetRefit.MensManipulations(route, EstPlan.NotNeeded, MenTop);
+        var plain = SizeSetRefit.VersionManipulations(route, EstPlan.NotNeeded, MenTop);
         var eqdp = Assert.Single(plain);
         Assert.Contains("Eqdp", Json(eqdp));
 
-        var carried = SizeSetRefit.MensManipulations(route, new EstPlan(EstOutcome.Carry, Entry: 7), MenTop);
+        var carried = SizeSetRefit.VersionManipulations(route, new EstPlan(EstOutcome.Carry, Entry: 7), MenTop);
         Assert.Equal(2, carried.Count);
         string est = Json(carried[1]);
         Assert.Contains("Est", est);

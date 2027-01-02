@@ -765,6 +765,70 @@ public class HarnessServerTests : IDisposable
     }
 
     [Fact]
+    [Trait("Plan", "AC-shared-model-womens-sizes-8")]
+    public async Task Refit_takes_ends_made_on_and_size_for_one_run()
+    {
+        // [AC-shared-model-womens-sizes-8] The run's own, to the offer and the request; the next run has the saved ones.
+        f.AddMod();
+        f.Game.Offered = [("rue@men", "rue")];
+        f.Game.Installed = new System.Collections.Generic.HashSet<string> { "rue" };
+        var (status, b) = await f.Post("/actions/refit",
+            """{"mod":"Outfit","bodies":["RUE@men"],"ends":false,"madeOn":"Bibo+","madeOnSize":"M"}""");
+        Assert.Equal(202, status);
+        var job = await f.WaitJob(b.GetProperty("job").GetString()!);
+        Assert.Equal(["rue@men"], f.Game.AskedKeys);
+        Assert.False(f.Game.OfferedEnds);
+        Assert.False(f.Game.LastOptions!.Ends);
+        Assert.Equal(("Bibo+", "M"), (f.Game.LastPrepared!.Request.MadeOn, f.Game.LastPrepared.Request.MadeOnSize));
+        var options = job.GetProperty("result").GetProperty("options");
+        Assert.False(options.GetProperty("ends").GetBoolean());
+        Assert.Equal("Bibo+", options.GetProperty("madeOn").GetString());
+        Assert.Equal("M", options.GetProperty("madeOnSize").GetString());
+        var report = job.GetProperty("result").GetProperty("report");
+        Assert.Equal("Bibo+", report.GetProperty("madeOn").GetString());
+        Assert.Equal("M", report.GetProperty("madeOnSize").GetString());
+
+        (_, b) = await f.Post("/actions/refit", """{"mod":"Outfit","bodies":["rue@men"]}""");
+        await f.WaitJob(b.GetProperty("job").GetString()!);
+        Assert.True(f.Game.OfferedEnds);
+        Assert.Null(f.Game.LastPrepared!.Request.MadeOn);
+    }
+
+    [Theory]
+    [Trait("Plan", "AC-shared-model-womens-sizes-8")]
+    [InlineData("\"bodies\":[\"tbse@men\"]")]
+    [InlineData("\"bodies\":[\"mod:women:Shape@men\"]")]
+    [InlineData("\"bodies\":[\"rue\"],\"ends\":1")]
+    [InlineData("\"bodies\":[\"rue\"],\"madeOn\":5")]
+    [InlineData("\"bodies\":[\"rue\"],\"madeOnSize\":\"M\"")]
+    public async Task Refit_rejects_bad_made_on_and_suffix(string fields)
+    {
+        // [AC-shared-model-womens-sizes-8] Before anything is reserved or backed up.
+        f.AddMod();
+        var (status, b) = await f.Post("/actions/refit", "{\"mod\":\"Outfit\"," + fields + "}");
+        Assert.Equal(400, status);
+        Assert.Equal("invalid-field", b.GetProperty("error").GetProperty("code").GetString());
+        Assert.Empty(f.Backups.List("Outfit"));
+    }
+
+    [Theory]
+    [Trait("Plan", "AC-shared-model-womens-sizes-8")]
+    [InlineData("made-on-not-a-body")]
+    [InlineData("made-on-size-unknown")]
+    public async Task Refit_wrong_made_on_fails_before_the_backup(string code)
+    {
+        // [AC-shared-model-womens-sizes-8]
+        f.AddMod();
+        f.Game.MadeOnWrong = new JobError(code, "one of: S, M, L");
+        var (_, b) = await f.Post("/actions/refit", """{"mod":"Outfit","bodies":["rue"],"madeOn":"Nope"}""");
+        var job = await f.WaitJob(b.GetProperty("job").GetString()!);
+        Assert.Equal(code, job.GetProperty("error").GetProperty("code").GetString());
+        Assert.Empty(f.Backups.List("Outfit"));
+        Assert.Null(f.Game.LastOptions);
+    }
+
+
+    [Fact]
     public async Task UnknownField_400()
     {
         // [EDGE-qa-harness-33]

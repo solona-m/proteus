@@ -30,12 +30,12 @@ internal static class SizeSetBatch
     /// <param name="MensSkeleton">A men's base skeleton file the men's versions are made for; null for the game's own.</param>
     /// <param name="ModDirs">The folders under <paramref name="ModsRoot"/> to look for bodies in; null for all of them.
     /// For tests.</param>
-    /// <param name="MadeOn">The body mod's folder under <paramref name="ModsRoot"/> the chest and legs were made on, for the
-    /// sizes the automatic reading cannot place (<see cref="SizeSetRefit.Request.MadeOn"/>); null for none.</param>
-    /// <param name="MadeOnSize">The size of <paramref name="MadeOn"/> a skinless chest, legs or shoe piece, or a glove-slot
-    /// jacket, with no size in its
-    /// option names was made on (<see cref="SizeSetRefit.Request.MadeOnSize"/>), checked by <see cref="MadeOnSize"/>; null
-    /// for none. Unused without <paramref name="MadeOn"/>.</param>
+    /// <param name="MadeOn">The body mod's folder under <paramref name="ModsRoot"/> the chest and legs were made on,
+    /// always used (<see cref="SizeSetRefit.Request.MadeOn"/>); null for none.</param>
+    /// <param name="MadeOnSize">The size of <paramref name="MadeOn"/> a chest or legs piece, a skinless shoe or a
+    /// glove-slot jacket that shows none itself, and has none in its option names, was made on
+    /// (<see cref="SizeSetRefit.Request.MadeOnSize"/>), checked by <see cref="MadeOnSize"/>; null for none. Unused
+    /// without <paramref name="MadeOn"/>.</param>
     /// <param name="Remake">Make again the sizes the mod already has (<see cref="SizeSetRefit.Request.Remake"/>), as the
     /// Studio's "Remake" does; false skips them, and a mod with every size reports it.</param>
     /// <param name="Accessories">Size wrists garments too (<see cref="SizeSetRefit.Request.Accessories"/>).</param>
@@ -74,7 +74,7 @@ internal static class SizeSetBatch
     /// The bodies asked for, in the order the size set runs them (<see cref="SupportedBodies.Ordered"/>): the table's keys
     /// in its order, then <c>mod:women:&lt;folder&gt;</c> and <c>mod:men:&lt;folder&gt;</c> by folder. Case, spaces and
     /// repeats do not matter; "all" is every known women's body. Null, with why, when a key is neither, a body key is
-    /// malformed (an empty folder, a separator, "." or "..", "@women" on a folder's), or none is given.
+    /// malformed (an empty folder, a separator, "." or "..", "@women" or "@men" on a folder's), or none is given.
     /// </summary>
     internal static IReadOnlyList<string>? ParseKeys(string list, out string? error)
     {
@@ -91,7 +91,7 @@ internal static class SizeSetBatch
         foreach (string k in asked)
         {
             if (SupportedBodies.Choices.Any(c => c.Key == k)) keys.Add(k);
-            else if (DerivedBodies.TryParse(k, out string race, out string folder) && !folder.EndsWith(SizeSetRefit.AcrossSuffix, StringComparison.Ordinal))
+            else if (DerivedBodies.TryParse(k, out string race, out string folder) && !SizeSetKey.HasSuffix(folder))
                 keys.Add(DerivedBodies.KeyOf(folder, race == "0101"));
             else unknown.Add(k);
         }
@@ -109,7 +109,8 @@ internal static class SizeSetBatch
     /// Bibo+'s S, "Rue S" is not. Null, with why naming the body's sizes, for any other — or when Proteus knows no named
     /// sizes of it.
     /// </summary>
-    internal static string? MadeOnSize(string size, BodyModIndex.Entry body, out string? error)
+    /// <param name="field">What the caller calls the size, for the error.</param>
+    internal static string? MadeOnSize(string size, BodyModIndex.Entry body, out string? error, string field = "--made-on-size")
     {
         error = null;
         string given = size.Trim();
@@ -122,13 +123,13 @@ internal static class SizeSetBatch
                      .ToList();
         if (tables.Count == 0)
         {
-            error = $"--made-on-size {given}: Proteus knows no named sizes of {body.Name}";
+            error = $"{field} {given}: Proteus knows no named sizes of {body.Name}";
             return null;
         }
         if (tables.Any(t => SupportedBodies.SizeNamed(given, t) != null)) return given;
         var names = tables.SelectMany(t => t.Sizes).Select(s => s.Name).Where(n => n.Length > 0)
                           .Distinct(StringComparer.OrdinalIgnoreCase);
-        error = $"--made-on-size {given} is no size of {body.Name}; one of: {string.Join(", ", names)}";
+        error = $"{field} {given} is no size of {body.Name}; one of: {string.Join(", ", names)}";
         return null;
     }
 
@@ -197,9 +198,10 @@ internal static class SizeSetBatch
             foreach (var (key, _, _) in SupportedBodies.Choices.Where(c => c.Male))
             {
                 wanted.Add(key);
-                wanted.Add(key + SizeSetRefit.AcrossSuffix);
+                wanted.Add(new SizeSetKey(key, SizeSetKeyKind.ForMen).ToString());
             }
         var bodies = AskedListed(asked, installed ?? []);
+        // No game reader: "for women" can't be asked for here, so which shoes women borrow need not be found out.
         return SizeSetRefit.Offered(SizeSetRefit.Basis(pieces, modRoot), bodies, installed: installed ?? [])
                            .Select(c => c.Key).Where(wanted.Contains).ToList();
     }
@@ -278,7 +280,7 @@ internal static class SizeSetBatch
         var (pieces, endsLeftOut, _) = SizeSetRefit.ReadPieces(root, inputs.ReadGameFile, inputs.Ends, dropped.Add,
                                                                 accessories: inputs.Accessories);
         var keys = RunKeys(pieces, inputs.Keys, inputs.Men, root, bodies);
-        var bodyKeys = keys.Select(k => k.Replace(SizeSetRefit.AcrossSuffix, "", StringComparison.Ordinal)).Distinct().ToList();
+        var bodyKeys = keys.Select(k => SizeSetKey.Parse(k).Body).Distinct().ToList();
         var bodyMods = BodyModsOf(bodyKeys, bodies);
         var missing = bodyKeys.Where(k => !SupportedBodies.Installed(k, bodies)).ToList();
         // A folder asked for that is a known body's: said which key to ask for instead — only when that key finds its
@@ -335,7 +337,7 @@ internal static class SizeSetBatch
     {
         var gameBodies = SizeSetRefit.GameBodies(keys, inputs.ReadGameFile, inputs.Ends);
         string mensBase = OtherRaceWearer.BaseSkeletonPath(CrossSexRefit.Men);
-        var across = SizeSetRefit.MensKeys(keys).Count > 0
+        var across = SizeSetRefit.NeedsAcross(keys, inputs.MadeOn)
             ? new SizeSetRefit.AcrossInputs(path => inputs.MensSkeleton != null
                                                     && string.Equals(path, mensBase, StringComparison.OrdinalIgnoreCase)
                                                     ? inputs.MensSkeleton : null)

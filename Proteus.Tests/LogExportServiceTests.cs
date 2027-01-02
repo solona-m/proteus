@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using System.Threading;
@@ -32,7 +33,7 @@ public class LogExportServiceTests
         Assert.Contains("[Proteus] drew <CHARACTER>", text);
         Assert.Contains(@"Penumbra: <CHARACTER> in <COLLECTION> from C:\Users\<USER>\AppData", text);
         var nl = Environment.NewLine;
-        Assert.StartsWith(header + nl + "==== Proteus in dalamud.log, the 10 minutes before (0 lines) ====" + nl + nl
+        Assert.StartsWith(header + nl + "==== Proteus in dalamud.log, the 60 minutes before (0 lines) ====" + nl + nl
                           + "==== Proteus, all levels (2 lines) ====" + nl, text);
         Assert.True(text.IndexOf("==== Proteus, all levels", StringComparison.Ordinal)
                     < text.IndexOf("==== dalamud.log, same window ====", StringComparison.Ordinal));
@@ -42,7 +43,33 @@ public class LogExportServiceTests
                                           (IReadOnlyList<string> Lines, string? Note)? prior = null)
         => LogExportService.ComposeExport(header, prior ?? ([], null), lines, slice, null, ["Rue Mod"], ["Jane Doe"]);
 
-    // ---- copy-logs-prior: the Proteus lines dalamud.log holds from the 10 minutes before the press ----
+    // Other plugins log other players' names and messages, which the scrubber can't know: only the wanted sources are kept.
+    [Fact]
+    public void The_same_window_slice_keeps_only_entries_that_name_no_other_player()
+    {
+        var text = LogExportService.SliceForPosting(string.Join("\n",
+            "the rest of a line cut in half: Ann Other",
+            L(3, "VRB", "[Messenger] Have read line: Ann Other@World: hello"),
+            "a second line from Ann Other",
+            L(3, "WRN", "[Penumbra] Failed to load chara/x.mdl"),
+            "   at Penumbra.Somewhere()",
+            L(2, "VRB", "[Penumbra] Assigned temporary collection 1a2b to Ann Other (World)."),
+            L(2, "INF", "[Penumbra] Post-Processed a file with Mare_Ann Other"),
+            L(2, "WRN", "[Penumbra] Removing temporary mod with tag PS_Ann Other_Files"),
+            L(2, "ERR", "[Penumbra] Could not use temporary collection Mare_Ann Other"),
+            L(2, "DBG", "[Glamourer] [MetaService] Hide Hat triggered for Ann Other."),
+            L(2, "INF", "Ann Other, from a line with no source"),
+            L(1, "WRN", "[HITCH] Long UiBuilder(Proteus) detected"),
+            L(1, "INF", "[PenumbraLike] Ann Other"),
+            L(1, "INF", "[Proteus] [Proteus] Recomposite DONE")));
+        Assert.DoesNotContain("Ann Other", text);
+        foreach (var kept in new[] { "Failed to load chara/x.mdl", "   at Penumbra.Somewhere()", "[HITCH] Long", "Recomposite DONE" })
+            Assert.Contains(kept, text);
+        Assert.Contains("(10 lines left out", text);
+        Assert.Equal("", LogExportService.SliceForPosting(""));
+    }
+
+    // ---- copy-logs-prior: the Proteus lines dalamud.log holds from the hour before the press ----
 
     private static readonly DateTimeOffset Started = new(2026, 12, 10, 12, 0, 0, TimeSpan.FromHours(-5));
     private static readonly DateTimeOffset Since = Started - LogExportService.PriorWindow;
@@ -70,8 +97,8 @@ public class LogExportServiceTests
     /// A mixed log: old Proteus, other plugins with continuation text, Proteus with a stack trace, Dalamud's own.
     private static readonly string[] Mixed =
     [
-        L(30, "INF", "[Proteus] long ago"),
-        L(12, "DBG", "[Proteus] still too old"),
+        L(90, "INF", "[Proteus] long ago"),
+        L(72, "DBG", "[Proteus] still too old"),
         "   at Old.Trace()",
         L(9, "INF", "[MareSempiterne] User online, Message = Some Player is now online"),
         L(8, "VRB", "[Messenger] Message parts: "),
@@ -97,6 +124,173 @@ public class LogExportServiceTests
 
     private static long LengthOf(string path) => new FileInfo(path).Length;
 
+    // ---- copy-logs-settings: the hour, the old log, and the zip ----
+
+    // [AC-copy-logs-settings-1]
+    [Fact]
+    public void Prior_window_is_one_hour()
+    {
+        string inside = L(59, "INF", "[Proteus] in"), outside = L(61, "INF", "[Proteus] out");
+        var path = TempLog([outside, inside]);
+        try
+        {
+            var prior = LogExportService.ReadProteusBefore(path, LengthOf(path), Started);
+            Assert.Equal([inside], prior.Lines);
+            Assert.Contains("the 60 minutes before (1 lines)", ComposeExportOf("h", [], "", (prior.Lines, prior.Note)));
+        }
+        finally { Delete(path); }
+    }
+
+    private static (List<string> Lines, string? Note) WithOld(IEnumerable<string> now, IEnumerable<string>? old, int maxLines = 1000)
+    {
+        string path = TempLog(now), oldPath = old == null ? path + ".none" : TempLog(old);
+        try { return LogExportService.ReadProteusBefore(path, LengthOf(path), Started, maxLines, oldPath: oldPath); }
+        finally { Delete(path); Delete(oldPath); }
+    }
+
+    // [EDGE-copy-logs-settings-20] [AC-copy-logs-settings-1]
+    [Fact]
+    public void Lines_from_before_a_restart_are_read_from_the_old_log()
+    {
+        string tooOld = L(80, "INF", "[Proteus] too old"), a = L(50, "INF", "[Proteus] a"), b = L(40, "INF", "[Proteus] b"),
+               c = L(30, "INF", "[Proteus] c"), d = L(20, "INF", "[Proteus] d");
+        // The old log is trimmed by size, so it begins in the middle of a line.
+        Assert.Equal(([a, b, c, d], "(2 of these are from dalamud.old.log, before the game restarted at 11:30)"),
+                     Flat(WithOld([c, d], ["g] cut first line", tooOld, a, b])), PriorEqual);
+        Assert.Equal(([a, b, c, d], "(2 of these are from dalamud.old.log, before the game restarted at 11:30; it goes back only to 11:10)"),
+                     Flat(WithOld([c, d], ["g] cut first line", a, b])), PriorEqual);
+        // One cap over both files, and one count of what it dropped.
+        Assert.Equal(([b, c, d], "(1 of these are from dalamud.old.log, before the game restarted at 11:30) (… 1 earlier Proteus lines dropped)"),
+                     Flat(WithOld([c, d], [tooOld, a, b], maxLines: 3)), PriorEqual);
+        Assert.Equal(([d], "(0 of these are from dalamud.old.log, before the game restarted at 11:30) (… 2 earlier Proteus lines dropped)"),
+                     Flat(WithOld([c, d], [tooOld, b], maxLines: 1)), PriorEqual);
+        // The log itself reaches back past the window: the old one is not asked.
+        Assert.Equal(([c, d], null), Flat(WithOld([tooOld, c, d], [a, b])), PriorEqual);
+    }
+
+    private static (string[] Lines, string? Note) Flat((List<string> Lines, string? Note) p) => ([.. p.Lines], p.Note);
+
+    private static bool PriorEqual((string[] Lines, string? Note) x, (string[] Lines, string? Note) y)
+        => x.Lines.SequenceEqual(y.Lines) && x.Note == y.Note;
+
+    // [EDGE-copy-logs-settings-21]
+    [Fact]
+    public void No_usable_old_log_is_one_note()
+    {
+        string c = L(30, "INF", "[Proteus] c");
+        const string note = "(dalamud.log begins at 11:30; nothing earlier was found)";
+        foreach (var old in new IEnumerable<string>?[]
+                 {
+                     null, [L(3 * 24 * 60, "INF", "[Proteus] stale")], ["no times here"], [L(40, "INF", "[Other] not ours")], [L(90, "INF", "[Proteus] before the hour")],
+                 })
+            Assert.Equal(([c], note), Flat(WithOld([c], old)), PriorEqual);
+
+        string path = TempLog([c]), locked = TempLog([L(40, "INF", "[Proteus] locked away")]);
+        try
+        {
+            using var hold = new FileStream(locked, FileMode.Open, FileAccess.Read, FileShare.None);
+            Assert.Equal(([c], note), Flat(LogExportService.ReadProteusBefore(path, LengthOf(path), Started, oldPath: locked)), PriorEqual);
+        }
+        finally { Delete(path); Delete(locked); }
+    }
+
+    private static LogExportService Bare()
+        => new(null!, null!, null!, null!, Path.GetTempPath(), () => throw new InvalidOperationException(), null!, null!);
+
+    // [EDGE-copy-logs-settings-18]
+    [Fact]
+    public async Task A_second_export_joins_the_running_one()
+    {
+        var service = Bare();
+        int runs = 0;
+        var open = new TaskCompletionSource<string>();
+        Task<string> Run() { Interlocked.Increment(ref runs); return open.Task; }
+
+        var first = service.JoinOrStart(Run);
+        var joined = new Task<string>[8];
+        Parallel.For(0, joined.Length, i => joined[i] = service.JoinOrStart(Run));
+        Assert.All(joined, t => Assert.Same(first, t));
+        Assert.Same(first, service.JoinOrStart(Run));
+        open.SetResult("a.zip");
+        Assert.Equal("a.zip", await first);
+        Assert.Equal(1, runs);
+
+        var failing = service.JoinOrStart(() => throw new IOException("full"));
+        await Assert.ThrowsAsync<IOException>(() => failing);
+        Assert.Equal("b.zip", await service.JoinOrStart(() => Task.FromResult("b.zip")));
+    }
+
+    // [EDGE-copy-logs-settings-27] [AC-copy-logs-settings-8] [AC-copy-logs-settings-6]
+    [Fact]
+    public void The_header_says_what_is_beside_the_log_and_what_is_missing()
+    {
+        var whole = LogExportService.ContentsHeader(true, null, namesRead: true);
+        Assert.Contains("Settings:   settings.txt, as they were when the button was pressed", whole);
+        Assert.Contains("Screenshot: screenshot.png, taken when the button was pressed", whole);
+        Assert.DoesNotContain("Names:", whole);
+        var less = LogExportService.ContentsHeader(false, "the game was minimised", namesRead: false);
+        Assert.Contains("Screenshot: none (the game was minimised)", less);
+        Assert.Contains("Names:      could not be read", less);
+    }
+
+    // [AC-copy-logs-settings-6] [AC-copy-logs-settings-7]
+    [Fact]
+    public void Both_texts_are_scrubbed_with_the_same_names()
+    {
+        var nl = Environment.NewLine;
+        const string leak = @"Jane Doe in Rue Mod at C:\Users\jane\x";
+        string[] collections = ["Rue Mod"], characters = ["Jane Doe"];
+        var log = LogExportService.ComposeExport("h" + nl, ([], null), [leak], "", @"C:\Users\jane", collections, characters);
+        var settings = LogExportService.ComposeSettings("Build: 1" + nl, leak, @"C:\Users\jane", collections, characters);
+        foreach (var text in new[] { log, settings })
+        {
+            Assert.DoesNotContain("Jane Doe", text);
+            Assert.DoesNotContain("Rue Mod", text);
+            Assert.DoesNotContain(@"\jane\", text);
+        }
+        Assert.StartsWith("Proteus settings" + nl + "Build: 1" + nl + nl, settings);
+    }
+
+    // [AC-copy-logs-settings-11]
+    [Fact]
+    public void The_zip_holds_the_log_the_settings_and_the_picture()
+    {
+        byte[] png = [1, 2, 3];
+        using (var zip = new ZipArchive(new MemoryStream(LogExportService.ZipBytes("the log ✓", "the settings", png))))
+        {
+            Assert.Equal(["proteus-log.txt", "settings.txt", "screenshot.png"], zip.Entries.Select(e => e.FullName));
+            Assert.Equal("", zip.Comment);
+            Assert.Equal("the log ✓", Text(zip.Entries[0]));
+            Assert.Equal("the settings", Text(zip.Entries[1]));
+            using var ms = new MemoryStream();
+            using (var s = zip.Entries[2].Open()) s.CopyTo(ms);
+            Assert.Equal(png, ms.ToArray());
+        }
+        using var two = new ZipArchive(new MemoryStream(LogExportService.ZipBytes("a", "b", null)));
+        Assert.Equal(["proteus-log.txt", "settings.txt"], two.Entries.Select(e => e.FullName));
+
+        static string Text(ZipArchiveEntry e)
+        {
+            using var r = new StreamReader(e.Open(), Encoding.UTF8);
+            return r.ReadToEnd();
+        }
+    }
+
+    // [EDGE-copy-logs-settings-35]
+    [Fact]
+    public void A_failed_write_leaves_nothing_behind()
+    {
+        var dir = Directory.CreateTempSubdirectory("proteus-zip-").FullName;
+        try
+        {
+            var target = Path.Combine(dir, "Proteus-log-x.zip");
+            Directory.CreateDirectory(target);   // the write cannot replace a folder
+            Assert.ThrowsAny<Exception>(() => PenumbraModMeta.AtomicWrite(target, LogExportService.ZipBytes("a", "b", null), maxRetries: 0));
+            Assert.Equal([target], Directory.GetFileSystemEntries(dir));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     // [AC-copy-logs-prior-1]
     [Fact]
     public void ComposeExportPutsPriorSectionBeforeTheTrace()
@@ -106,7 +300,7 @@ public class LogExportServiceTests
         string a = L(3, "INF", "[Proteus] one"), b = L(2, "INF", "[Proteus] two");
         var text = ComposeExportOf(header, ["[Proteus] traced"], "slice", ([a, b], null));
 
-        Assert.StartsWith(header + nl + "==== Proteus in dalamud.log, the 10 minutes before (2 lines) ====" + nl
+        Assert.StartsWith(header + nl + "==== Proteus in dalamud.log, the 60 minutes before (2 lines) ====" + nl
                           + a + nl + b + nl + nl + "==== Proteus, all levels (1 lines) ====" + nl, text);
         int prior = text.IndexOf("==== Proteus in dalamud.log", StringComparison.Ordinal);
         int all = text.IndexOf("==== Proteus, all levels", StringComparison.Ordinal);
@@ -115,7 +309,7 @@ public class LogExportServiceTests
 
         // A note is not counted as a line.
         var noted = ComposeExportOf(header, [], "", ([a, b], "(… 4 earlier Proteus lines dropped)"));
-        Assert.Contains("the 10 minutes before (2 lines) ====" + nl + "(… 4 earlier Proteus lines dropped)" + nl + a, noted);
+        Assert.Contains("the 60 minutes before (2 lines) ====" + nl + "(… 4 earlier Proteus lines dropped)" + nl + a, noted);
     }
 
     // [AC-copy-logs-prior-2]
@@ -163,8 +357,8 @@ public class LogExportServiceTests
     [Fact]
     public void ProteusLinesSinceWindowBoundaryIsInclusive()
     {
-        var justBefore = L(10 + 1.0 / 60_000, "INF", "[Proteus] 1 ms too early");
-        var atSince = L(10, "INF", "[Proteus] exactly at the start");
+        var justBefore = L(60 + 1.0 / 60_000, "INF", "[Proteus] 1 ms too early");
+        var atSince = L(60, "INF", "[Proteus] exactly at the start");
         var kept = LogExportService.ProteusLinesSince([justBefore, "   continuation of too early", atSince], Since);
         Assert.Equal([atSince], kept);
     }
@@ -181,7 +375,7 @@ public class LogExportServiceTests
         var lines = new List<string>();
         for (int i = 0; i < 300; i++)
         {
-            lines.Add(L(20 - i * 0.06, i % 3 == 0 ? "INF" : "DBG", (i % 2 == 0 ? "[Proteus] " : "[Other] ") + new string('x', i % 37)));
+            lines.Add(L(120 - i * 0.36, i % 3 == 0 ? "INF" : "DBG", (i % 2 == 0 ? "[Proteus] " : "[Other] ") + new string('x', i % 37)));
             if (i % 7 == 0) lines.Add("   at Trace" + i);
         }
         var bytes = Encoding.UTF8.GetBytes(string.Join("\n", lines) + "\n");
@@ -231,7 +425,7 @@ public class LogExportServiceTests
         Assert.StartsWith("(not found at", prior.Note);
 
         var text = ComposeExportOf("h" + Environment.NewLine, [], "", (prior.Lines, prior.Note));
-        Assert.Contains("the 10 minutes before (0 lines) ====" + Environment.NewLine + "(not found at", text);
+        Assert.Contains("the 60 minutes before (0 lines) ====" + Environment.NewLine + "(not found at", text);
     }
 
     // [AC-copy-logs-prior-5][EDGE-copy-logs-prior-7]
@@ -256,7 +450,7 @@ public class LogExportServiceTests
             Assert.Null(prior.Note);
             var nl = Environment.NewLine;
             var text = ComposeExportOf("h" + nl, ["[Proteus] traced"], "slice", (prior.Lines, prior.Note));
-            Assert.Contains("the 10 minutes before (0 lines) ====" + nl + nl + "==== Proteus, all levels (1 lines) ====" + nl
+            Assert.Contains("the 60 minutes before (0 lines) ====" + nl + nl + "==== Proteus, all levels (1 lines) ====" + nl
                             + "[Proteus] traced", text);
             Assert.Contains("==== dalamud.log, same window ====" + nl + "slice", text);
         }
@@ -273,7 +467,7 @@ public class LogExportServiceTests
         try
         {
             var all = File.ReadAllText(path);
-            // Past the tag: a line cut inside its timestamp or tag is not yet recognisable, and shows up whole-ish in the slice.
+            // Past the tag: a line cut inside its timestamp or tag is not yet recognisable, and is left out of both.
             long end = Encoding.UTF8.GetByteCount(all[..(all.IndexOf(cut, StringComparison.Ordinal) + 55)]);
 
             var (lines, note) = LogExportService.ReadProteusBefore(path, end, Started);
@@ -323,8 +517,8 @@ public class LogExportServiceTests
     [Fact]
     public void ProteusLinesSinceComparesInstantsAcrossOffsets()
     {
-        // 9 minutes before at -04:00 is still 9 minutes before; 11 minutes before at UTC is still too early.
-        string inside = L(9, "INF", "[Proteus] in", TimeSpan.FromHours(-4)), outside = L(11, "INF", "[Proteus] out", TimeSpan.Zero);
+        // 9 minutes before at -04:00 is still 9 minutes before; 61 minutes before at UTC is still too early.
+        string inside = L(9, "INF", "[Proteus] in", TimeSpan.FromHours(-4)), outside = L(61, "INF", "[Proteus] out", TimeSpan.Zero);
         Assert.Equal([inside], LogExportService.ProteusLinesSince([outside, inside], Since.ToUniversalTime()));
     }
 
@@ -362,7 +556,7 @@ public class LogExportServiceTests
             var prior = LogExportService.ReadProteusBefore(path, LengthOf(path), Started, maxLines: 3);
             Assert.Equal(five[2..], prior.Lines);
             Assert.Equal("(… 2 earlier Proteus lines dropped)", prior.Note);
-            Assert.Contains("the 10 minutes before (3 lines) ====", ComposeExportOf("h", [], "", (prior.Lines, prior.Note)));
+            Assert.Contains("the 60 minutes before (3 lines) ====", ComposeExportOf("h", [], "", (prior.Lines, prior.Note)));
         }
         finally { Delete(path); }
     }

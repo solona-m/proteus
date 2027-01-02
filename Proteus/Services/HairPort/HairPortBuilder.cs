@@ -30,10 +30,13 @@ internal static class HairPortBuilder
     /// (<see cref="HairPortBaker.Result.Warning"/>) — with what.</param>
     /// <param name="Replaced">Races whose write replaces a port another hairstyle of the mod made in the same place
     /// (#71), with that hairstyle's game path.</param>
+    /// <param name="Switches">Targets (game paths) asked for both with and without ears, whose ears get the mod's switch
+    /// (<see cref="HairEarsSwitch"/>) — one already ported needs no write for it. Only ever asked for by hand.</param>
     public sealed record Plan(IReadOnlyList<HairPortWriter.PortWrite> Writes, IReadOnlyDictionary<ushort, string> Refused,
                               IReadOnlySet<ushort> Current, bool Unreadable = false, IReadOnlySet<ushort>? EditBlocked = null,
                               IReadOnlyDictionary<ushort, string>? Warnings = null,
-                              IReadOnlyDictionary<ushort, string>? Replaced = null)
+                              IReadOnlyDictionary<ushort, string>? Replaced = null,
+                              IReadOnlyList<string>? Switches = null)
     {
         /// <summary>Whether a race's refusal is the model's own verdict, which the same model would get again.</summary>
         public bool IsVerdict(ushort race) => !Unreadable && EditBlocked?.Contains(race) != true;
@@ -52,9 +55,11 @@ internal static class HairPortBuilder
     /// automatic path's mark for races of the other sex: none gets a new port, and one the Studio made is remade only in
     /// the places that already have it (<see cref="HasPrior"/>); by hand, the other sex may be ported to.</param>
     /// <param name="progress">Called with (done, total) after each race.</param>
+    /// <param name="ears">By hand: per race, whether its port gets the game's own ears ("Miqo'te with ears"); a race not
+    /// listed gets none. Null, the automatic path only: each place keeps the form it has (<see cref="EarsFor"/>).</param>
     public static Plan Build(string modRoot, string sourceGamePath, IEnumerable<ushort> targets, PbdFile pbd,
                              Func<string, byte[]?> readGame, bool withSharers, CancellationToken ct = default,
-                             Action<int, int>? progress = null)
+                             Action<int, int>? progress = null, IReadOnlyDictionary<ushort, bool>? ears = null)
     {
         var writes = new List<HairPortWriter.PortWrite>();
         var refused = new Dictionary<ushort, string>();
@@ -104,6 +109,9 @@ internal static class HairPortBuilder
         var sourceHead = FirstFile(HairPortPlan.HeadPaths(from), readGame);
         // Read once, and only when a port needs to know which skeleton a race loads.
         var table = HairSkeletonTable.Lazy(readGame);
+        // Whether each source draws ears of its own, read only for a race that has them.
+        var eared = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        bool drawsEars(string rel) => eared.TryGetValue(rel, out var e) ? e : eared[rel] = HairEars.DrawsEars(sources[rel]!);
         bool noVerdict = false;
         var editBlocked = new HashSet<ushort>();
         int done = 0;
@@ -164,6 +172,10 @@ internal static class HairPortBuilder
             var targetHead = FirstFile(HairPortPlan.HeadPaths(to), readGame);
 
             var made = new Dictionary<string, HairPortBaker.Result>(StringComparer.OrdinalIgnoreCase);
+            // The game's ears for the race, and each bend with them on: taken once, whatever number of places want them.
+            HairEars.Donor? donor = null;
+            var withEars = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+            bool? asked = ears == null ? null : ears.GetValueOrDefault(to);
             bool anyCurrent = false;
             string? why = null;
             // The slot a carried skeleton of this target went to: every place's port of it uses the same one.
@@ -176,7 +188,8 @@ internal static class HairPortBuilder
                 // By hand, another hairstyle's port of the target in this place is replaced, whatever its bytes (#71):
                 // its bend followed another race's chain, and the user asked for this one.
                 bool otherSource = was != null && !SamePath(was.SourceGamePath, sourceGamePath);
-                if (was != null && !(otherSource && !withSharers)
+                bool wantsEars = HairPortBaker.HasEars(to) && EarsFor(record, owner, target, drawsEars(rel), asked);
+                if (was != null && !(otherSource && !withSharers) && was.Ears > 0 == wantsEars
                     && !IsOutOfDate(modRoot, was, bytes, owners, record.Ports, readGame, table)) { anyCurrent = true; continue; }
                 // A remake by the automatic path goes only where the Studio put a port across the sexes before.
                 if (withSharers && cross && !HasPrior(record, owner, target, sourceGamePath)) continue;
@@ -221,17 +234,31 @@ internal static class HairPortBuilder
 
                 var materials = Materials(modRoot, owners, owner, bytes, from, to, id, readGame, out var missing);
                 if (missing != null) { why = missing; break; }
+                var model = result.Model;
+                if (wantsEars)
+                {
+                    donor ??= HairEars.Take(to, id, readGame, out why);
+                    if (donor == null) break;
+                    if (!withEars.TryGetValue(key, out var joined))
+                    {
+                        joined = HairEars.AddTo(result.Model, donor, out why);
+                        if (joined == null) break;
+                        withEars[key] = joined;
+                    }
+                    (model, why) = (joined, null);
+                    materials.AddRange(donor.Files);
+                }
                 // A material of the port's own name is a file the game does not ship: published nowhere the port is on,
                 // the hair draws invisible. Refused for its race instead.
-                if (OwnMaterialUnpublishable(owners, owner, record, result.Model, to, id, materials) is { } covered)
+                if (OwnMaterialUnpublishable(owners, owner, record, model, to, id, materials) is { } covered)
                 {
                     why = HairPortWriter.Covered(covered);
                     break;
                 }
                 writes.Add(new HairPortWriter.PortWrite(owner, sourceGamePath, rel, HairPortPlan.Sha8(bytes), target,
-                                                        result.Model, [.. materials, .. skeletonFiles], result.Millis, est,
+                                                        model, [.. materials, .. skeletonFiles], result.Millis, est,
                                                         skeletonFrom, Pushed: result.Pushed, PushWorst: result.PushWorst,
-                                                        NoScalp: result.NoScalp));
+                                                        NoScalp: result.NoScalp, Ears: wantsEars ? HairEars.Version : 0));
                 if (otherSource) replaced[to] = was!.SourceGamePath;
                 if (result.Warning is { } warning) warnings[to] = warning;
             }
@@ -266,6 +293,21 @@ internal static class HairPortBuilder
         foreach (var to in refused.Keys) replaced.Remove(to);
         return new Plan(writes, refused, current, Unreadable: noVerdict, EditBlocked: editBlocked, Warnings: warnings,
                         Replaced: replaced);
+    }
+
+    /// <summary>
+    /// Whether the port of <paramref name="target"/> in <paramref name="owner"/> gets the game's own ears — the one place
+    /// that is decided. Never for a source that draws its own (<paramref name="drawsEars"/>): the port keeps those. Else what
+    /// was asked for by hand; on the automatic path (null), what the place's port has, or, in a place without one, what any
+    /// other port of the race has — so an option the author adds later follows the Studio's choice, and nothing else ever
+    /// gets ears by itself.
+    /// </summary>
+    internal static bool EarsFor(HairPortRecord record, HairPortPlan.Owner owner, string target, bool drawsEars, bool? asked)
+    {
+        if (drawsEars) return false;
+        if (asked is { } choice) return choice;
+        var ports = record.Ports.Where(e => SamePath(e.TargetGamePath, target)).ToList();
+        return ports.FirstOrDefault(e => HairPortPlan.Same(e.Owner, owner)) is { } own ? own.Ears > 0 : ports.Any(e => e.Ears > 0);
     }
 
     /// <summary>
@@ -396,7 +438,8 @@ internal static class HairPortBuilder
     /// <summary>
     /// The first own-named material (<see cref="HairMaterialPath.IsOwnName"/>) the port's model names that would be
     /// published nowhere it is on — not redirected among <paramref name="materials"/>, or not publishable from
-    /// <paramref name="owner"/> while the default data does not publish it either — or null when every one will be.
+    /// <paramref name="owner"/> while the default data does not publish it either — or null when every one will be. The
+    /// ears' textures count too, which only their material names.
     /// </summary>
     internal static string? OwnMaterialUnpublishable(IReadOnlyList<HairPortPlan.Owner> owners, HairPortPlan.Owner owner,
                                                      HairPortRecord record, byte[] model, ushort to, int id,
@@ -406,10 +449,11 @@ internal static class HairPortBuilder
         {
             if (!HairMaterialPath.IsOwnName(name) || HairMaterialPath.GamePath(to, id, name) is not { } path) continue;
             if (!materials.Any(m => m.GamePath.Equals(path, StringComparison.OrdinalIgnoreCase))) return path;
-            if (!HairPortWriter.MayPublish(owners, owner, record, path) && !HairPortWriter.PublishedByDefaults(owners, owner, path))
+            if (!HairPortWriter.MayPublish(owners, owner, record, path) && !HairPortWriter.MayBorrow(owners, owner, path))
                 return path;
         }
-        return null;
+        return materials.FirstOrDefault(m => HairMaterialPath.IsEarsName(m.GamePath)
+                                             && !HairPortWriter.MayPublish(owners, owner, record, m.GamePath))?.GamePath;
     }
 
     /// <summary>Why the automatic path makes no port across the sexes.</summary>
@@ -525,6 +569,8 @@ internal static class HairPortBuilder
     {
         if (CrossSexVerdict(modRoot, entry, owners, ports, readGame, table) is { } settled) return settled;
         if (HairPortPlan.IsStale(entry, source)) return true;
+        // Ears made by an older build: an eared port alone is made again for them.
+        if (entry.Ears > 0 && entry.Ears < HairEars.Version) return true;
         if (owners?.FirstOrDefault(o => HairPortPlan.Same(o, entry.Owner)) is not { } owner) return false;
         if (HairPortPlan.Parse(entry.SourceGamePath) is not { } src || HairPortPlan.Parse(entry.TargetGamePath) is not { } dst)
             return false;

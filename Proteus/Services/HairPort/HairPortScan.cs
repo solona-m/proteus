@@ -254,6 +254,7 @@ internal static class HairPortScan
             host.Log($"{modDir} was not saved — {outcome.Message}");
             return new Ported([], false, outcome.Message);
         }
+        if (outcome.Switch?.Error is { } left) host.Log($"{modDir}: {HairEarsSwitch.Failed(left)}");
         var saved = outcome.SavedWrites;
         // Every strip skipped — its port undone or remade since the plan: nothing changed.
         if (saved.Count == 0)

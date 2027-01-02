@@ -383,6 +383,10 @@ public class Configuration : IPluginConfiguration
     /// On by default; a config saved before it existed has no such key and keeps this default (no migration).</summary>
     public bool StudioFreezeCharacter { get; set; } = true;
 
+    /// <summary>A model picked in the Studio's list is put on the character (<see cref="Services.StudioWear"/>). On by
+    /// default; a config saved before it existed has no such key and keeps this default (no migration).</summary>
+    public bool StudioWearPicks { get; set; } = true;
+
     /// <summary>With <see cref="SizeSetBodies"/>, bring each new body's piercings in with its skin. Off by default; a
     /// config saved before it existed has no such key and reads false (no migration). Nails come in either way.</summary>
     public bool SizeSetPiercings { get; set; }

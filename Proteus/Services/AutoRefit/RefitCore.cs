@@ -279,6 +279,26 @@ internal static partial class RefitCore
     }
 
     /// <summary>
+    /// The group of ours already holding a model at the path an up bake is saved to, where a new group's name would
+    /// otherwise be made up: the name hangs on the language and on the option worn, so one piece would end up in two of
+    /// our groups. The latest recorded one still in the mod, never an author's. Null for any other route.
+    /// </summary>
+    /// <param name="wornPath">Where the garment is drawn.</param>
+    /// <param name="singleGroups">The mod's single-choice groups now: what ours are.</param>
+    internal static string? OwnGroupAt(BodyRetargetWriter.Record? record, RacialModelBake.Route route, string wornPath,
+                                       IReadOnlyCollection<string> singleGroups)
+    {
+        if (record == null || !route.BakesUp) return null;
+        string savePath = route.SavePath(wornPath);
+        for (int i = record.Options.Count - 1; i >= 0; i--)
+            if (record.Options[i] is { InAuthorGroup: false } e
+                && string.Equals(Normal(e.GamePath), Normal(savePath), StringComparison.Ordinal)
+                && singleGroups.FirstOrDefault(g => string.Equals(g, record.GroupOf(e), StringComparison.OrdinalIgnoreCase)) is { } group)
+                return group;
+        return null;
+    }
+
+    /// <summary>
     /// What to tick in <paramref name="group"/> to wear a refit saved as <paramref name="option"/>. In a single-choice
     /// group, just that. In a multi-choice group, everything already ticked stays ticked — the choker, the jacket —
     /// except the option the refit was cut from, which it replaces: both ticked would draw two models of one piece.
@@ -793,11 +813,19 @@ internal static partial class RefitCore
     internal static BodyRetarget.Planned WithBodySkin(BodyRetarget.Planned plan, IReadOnlyList<string> targetPaths,
                                                       IPluginLog log)
     {
-        var model = RacialModelBake.SkinLikeBody(plan.Model, targetPaths.Select(File.ReadAllBytes).ToList(), out var renamed);
-        if (renamed.Count == 0) return plan;
+        var model = WithBodySkin(plan.Model, targetPaths, log);
+        return ReferenceEquals(model, plan.Model) ? plan : plan with { Model = model };
+    }
+
+    /// <inheritdoc cref="WithBodySkin(BodyRetarget.Planned, IReadOnlyList{string}, IPluginLog)"/>
+    /// <returns>The model, or the very same array when there was nothing to rename.</returns>
+    internal static byte[] WithBodySkin(byte[] model, IReadOnlyList<string> targetPaths, IPluginLog log)
+    {
+        var drawn = RacialModelBake.SkinLikeBody(model, targetPaths.Select(File.ReadAllBytes).ToList(), out var renamed);
+        if (renamed.Count == 0) return model;
         log.Information("[Proteus] retarget: baked garment's own skin {0} drawn with the body's",
                         string.Join(", ", renamed));
-        return plan with { Model = model };
+        return drawn;
     }
 
     /// <summary>
@@ -814,7 +842,8 @@ internal static partial class RefitCore
     /// <c>_b</c>, which gen3 uses too — so the layout is read off the body the garment was MADE on, whose mesh its
     /// author copied. Where that differs from the new body's, the kept skin's texture coordinates are converted first;
     /// where they cannot be, it is left exactly as it was, since a renamed material over unconverted coordinates draws
-    /// the wrong part of the sheet. A material only a skin by the shape of its name is touched: an author's own skin
+    /// the wrong part of the sheet. Converted skin is then split at the new layout's seams and lit along it
+    /// (<see cref="ModelSkinSeamWriter"/>), so the model can come back with more vertices than it had. A material only a skin by the shape of its name is touched: an author's own skin
     /// material (a tattoo baked into it) is not a body-skin name, and stands.
     /// </summary>
     /// <param name="sourcePath">The body the garment was made on (its own slot's).</param>
@@ -881,9 +910,10 @@ internal static partial class RefitCore
                         .ToHashSet(StringComparer.Ordinal);
             if (drawn.Count > 0 && !string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
             {
+                var meshes = new List<FaceUvRewriter.ConvertedMesh>();
+                void Say(string m) => log.Information("[Proteus] retarget: {0}", m);
                 if (uvRemap?.UvConverter(from, to, unmirror: true) is not { } convert
-                    || FaceUvRewriter.RewriteFaceUv0(model, drawn.Contains, convert, out var stats,
-                                                     m => log.Information("[Proteus] retarget: {0}", m), tiled: true)
+                    || FaceUvRewriter.RewriteFaceUv0(model, drawn.Contains, convert, out var stats, Say, tiled: true, meshes)
                        is not { } converted)
                 {
                     log.Information("[Proteus] retarget: left the garment's own skin {0} as it is — no way to convert {1} "
@@ -893,6 +923,19 @@ internal static partial class RefitCore
                 model = converted;
                 log.Information("[Proteus] retarget: the garment's own skin converted {0} → {1} ({2} vertices)", from, to,
                                 stats.VerticesWritten);
+                // Each vertex went to its own place on the new sheet: a triangle across one of its seams is smeared over the
+                // sheet, and the lighting still follows the old one. (Into a mirrored layout half the skin is not converted
+                // at all, so there is no new layout to follow.)
+                if (!BodyRetarget.Tuned.NoSkinSeams && UVRemapService.DoubledSpaceOf(to) == null
+                    && uvRemap.UvConverter(from, to, unmirror: true, remember: false) is { } walk)
+                {
+                    var took = System.Diagnostics.Stopwatch.StartNew();
+                    model = ModelSkinSeamWriter.Finish(model, meshes, walk, UVRemapService.DoubledSpaceOf(from) != null, Say,
+                                                       out var seams);
+                    log.Information("[Proteus] retarget: {0} triangles across the new layout's seams, {1} vertices added, {2} "
+                                  + "triangles left smeared; {3} vertices relit, {4} of them from their neighbours ({5} ms)",
+                                    seams.Split, seams.Added, seams.Left, seams.Relit, seams.Filled, took.ElapsedMilliseconds);
+                }
             }
             foreach (string name in left) model = ModelAttributeWriter.RenameMaterial(model, name, bodySkins[0]);
             log.Information("[Proteus] retarget: the garment's own skin {0} now drawn with the body's {1}",

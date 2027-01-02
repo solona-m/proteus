@@ -442,3 +442,33 @@ gear bindings use, and the equip goes through the harness's own `equip`, so the 
 too. A mod under a temporary setting is refused (409 `held`), as a hold is not recorded. No new
 IPC and no new threat class: both were already within reach of `matcap`'s select and `equip`.
 Compiled out of every CI build like the rest of the harness.
+
+**Amendment (2027-01-01, women's sizes of men's shoes).** `refit`'s `bodies` also take a
+women's body with `@men` ("rue@men"): women's models of the shoes and gloves women borrow
+from the men's model, as the Studio's "for women" rows make them. Three more optional
+fields hold for that one run and are never saved: `ends` overrides "Include shoes and
+gloves", `madeOn` names the "Made on" body's folder and `madeOnSize` its size. They are
+checked before the backup (`made-on-not-a-body`, `made-on-size-unknown`), and what the run
+writes is restored from that backup as any refit is.
+
+**Amendment (2027-01-01, Copy Logs' screenshot).** Copy Logs now takes a picture of the
+game in every build, so the capture code the harness used moved out of `Proteus/TestHarness/`:
+`CaptureGate` and `FramePng` to `Proteus/Services/`, the viewport read to
+`Proteus/Interop/ViewportCapture.cs`. These ship by design. The harness still does not: no
+production code needs a type in the `Proteus.TestHarness` namespace, and the release guard is
+unchanged. The harness build also takes the word `copylogs` (`/proteus copylogs`, or a line in
+the dev-command file), which runs the Settings tab's Copy Logs; it opens no new network surface.
+
+**Amendment (2027-01-01, hair flow and shine).** `studio-comb`, `GET /studio/flow` and
+`studio-shine` drive the Studio's Hair flow tool on the harness session's model (plan
+hair-flow-brush). `studio-comb` runs one stroke, or Set from UVs, through the tool's own
+code and saves it into the model as a drag does. `studio-shine` starts the tool's own job,
+which rewrites the hair's mask textures in the mod in place behind the brush's backups.
+The threat: a local caller with the token can rewrite a hair mod's model and its masks.
+Mitigations: the token; local builds only; only the mod the harness opened, refused once
+the model or its files changed since; the texture paths come from the tool's own lookup,
+never from the body, and go through the same containment check (`ModPath`). Both are
+recorded with the session and undone by put-back through Undo saved changes, which waits
+for a running job. Between actions a texture whose size and write time stand is not hashed
+again; put-back always hashes. No new IPC and no new threat class. Compiled out of every CI
+build like the rest of the harness.

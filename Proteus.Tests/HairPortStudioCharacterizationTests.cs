@@ -105,7 +105,7 @@ public class HairPortStudioCharacterizationTests
         ushort[] races = [401, 101];
 
         var (_, was) = FrozenStudio.Port(frozen.Root, source, races, CrossSexFixtures.Pbd(), game);
-        var plan = HairPortPanel.PlanByHand(now.Root, source, races, CrossSexFixtures.Pbd(), game, CancellationToken.None, null);
+        var plan = HairPortPanel.PlanByHand(now.Root, source, races.ToDictionary(r => r, _ => HairLines.Plain), CrossSexFixtures.Pbd(), game, CancellationToken.None, null);
         var outcome = HairPortPanel.SaveByHand(now.Root, plan, null);
 
         Assert.True(was.Ok, was.Message);

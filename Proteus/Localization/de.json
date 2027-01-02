@@ -2563,6 +2563,38 @@
     "message": "Ambient-Occlusion-Schatten + Skindenting-Normalenvertiefung für die Riemen- und\nKleidungskanten dieses Mods. Es behandelt Bedeckung als in die Haut gedrückten Stoff,\nwas für Tattoos und Hautdetails falsch ist — daher ist es aus, sofern nicht angefordert.\n\n{0} = was das Paket angibt („AmbientOcclusion“ in seiner\nmetadata.json; fehlt es, gilt aus).\nAn / Aus = deine eigene Einstellung für diesen Mod, die das Paket überschreibt.\n\n(Die globalen Stärke-Regler stehen in den Einstellungen.)",
     "description": ""
   },
+  "Mods.BindAll.Btn": {
+    "message": "An alle binden",
+    "description": ""
+  },
+  "Mods.BindAll.CopyFailed.Fmt": {
+    "message": "Für {0} wurde nichts gespeichert: Proteus konnte deine Bindungsdatei vorher nicht kopieren.",
+    "description": ""
+  },
+  "Mods.BindAll.Done.Fmt": {
+    "message": "{0} gespeichert. Design-Bindungen: {1}. Ausrüstungs-Bindungen: {2}.",
+    "description": ""
+  },
+  "Mods.BindAll.Nothing.Tip": {
+    "message": "Es gibt noch keine Bindung, in der dieser Mod gespeichert werden kann.",
+    "description": ""
+  },
+  "Mods.BindAll.Restoring.Tip": {
+    "message": "Proteus stellt deinen Look noch wieder her. Versuche es gleich noch einmal.",
+    "description": ""
+  },
+  "Mods.BindAll.SaveFailed.Fmt": {
+    "message": "Für {0} wurde nicht alles auf die Festplatte geschrieben. Proteus versucht es beim nächsten Speichern erneut. Einzelheiten stehen im Log.",
+    "description": ""
+  },
+  "Mods.BindAll.Tip.Fmt": {
+    "message": "Speichert diesen Mod, wie er jetzt ist (an oder aus, Priorität, Optionen und Farben),\nin deine Bindungen und ersetzt, was sie für ihn enthalten.\nDesign-Bindungen: {0}. Ausrüstungs-Bindungen, die diesen Mod mitbringen: {1}.\nAuf dem Bildschirm ändert sich nichts. Das lässt sich nicht rückgängig machen.",
+    "description": ""
+  },
+  "Mods.BindAll.Unreadable.Fmt": {
+    "message": "Penumbra hat für {0} nicht geantwortet, daher wurde nichts gespeichert. Versuche es noch einmal.",
+    "description": ""
+  },
   "Mods.Col.Colors": {
     "message": "Farben",
     "description": ""
@@ -2933,6 +2965,154 @@
   },
   "Parts.Tool.Wind.Tip": {
     "message": "Male, wo der Wind dieses Kleidungsstück bewegt; Rot zeigt, wie stark.\nEs wird in die zweite Vertexfarbe des Modells geschrieben.",
+    "description": ""
+  },
+  "Parts.Tool.Flow": {
+    "message": "Haarrichtung",
+    "description": ""
+  },
+  "Parts.Tool.Flow.Tip": {
+    "message": "Ziehe an einer Strähne entlang, vom Ansatz zur Spitze, und ihr Glanz folgt den Haaren.\nEs wird im Modell der Frisur gespeichert und fällt bei glänzendem Haar am meisten auf.",
+    "description": ""
+  },
+  "Parts.Flow.Help": {
+    "message": "Damit folgt der helle Lichtstreifen auf dem Haar den Strähnen. Hat das Haar noch keine Richtungen, beginne mit „Aus UVs setzen“ und erhöhe den Glanz, um den Streifen zu sehen. Kämme dann jede Strähne, die falsch aussieht. Kämme vom Ansatz zur Spitze. Halte Strg, um Strähnen ineinander übergehen zu lassen; kämme Strähnen, die in entgegengesetzte Richtungen zeigen, zuerst.",
+    "description": ""
+  },
+  "Parts.Flow.Strength.Tip": {
+    "message": "Wie weit sich die Haare mit jedem Zug drehen.",
+    "description": ""
+  },
+  "Parts.Flow.Lines": {
+    "message": "Richtungen anzeigen",
+    "description": ""
+  },
+  "Parts.Flow.Lines.Tip": {
+    "message": "Jede Linie verläuft vom Ansatz zur Spitze, mit einem Punkt am Ansatz.\nDie Linien sind nur eine Hilfe und erscheinen nie auf dem Haar selbst.",
+    "description": ""
+  },
+  "Parts.Flow.FromUv": {
+    "message": "Aus UVs setzen",
+    "description": ""
+  },
+  "Parts.Flow.FromUv.Tip": {
+    "message": "Gibt jedem nicht gesperrten Teil der Haare eine Richtung entlang seiner Texturstreifen.\nDas ersetzt, was du dort gekämmt hast; Rückgängig holt es zurück.\nIst eine Strähne verkehrt herum, kämme sie.",
+    "description": ""
+  },
+  "Parts.Flow.NoHair": {
+    "message": "Nichts in diesem Modell verwendet den Haar-Shader, daher würden Haarrichtungen hier nichts ändern.",
+    "description": ""
+  },
+  "Parts.Flow.NoRoom": {
+    "message": "In der Modelldatei dieser Frisur ist kein Platz mehr für Haarrichtungen.",
+    "description": ""
+  },
+  "Parts.Flow.SomeNotHair": {
+    "message": "Teile, die den Haar-Shader nicht verwenden, bleiben unverändert.",
+    "description": ""
+  },
+  "Parts.Flow.SomeNoRoom": {
+    "message": "Für einige Teile ist in der Modelldatei kein Platz für Haarrichtungen; sie lassen sich nicht kämmen.",
+    "description": ""
+  },
+  "Parts.Flow.AddsDirections": {
+    "message": "Ein Teil dieser Haare speichert noch keine Richtungen. Sie werden beim Kämmen hinzugefügt; der Rest des Teils folgt seinen UVs.",
+    "description": ""
+  },
+  "Parts.Flow.Unreadable.Fmt": {
+    "message": "Die Haarrichtungen dieses Modells konnten nicht gelesen werden: {0}",
+    "description": ""
+  },
+  "Parts.Flow.Reading": {
+    "message": "Die Haarrichtungen werden gelesen…",
+    "description": ""
+  },
+  "Parts.Flow.Combed.Fmt": {
+    "message": "{0} Punkte gekämmt",
+    "description": ""
+  },
+  "Parts.Flow.Refused.Fmt": {
+    "message": "Haarrichtungen konnten {0} Mesh(es) nicht hinzugefügt werden: Dort ist kein Platz.",
+    "description": ""
+  },
+  "Parts.Flow.SizeLeftOut.Fmt": {
+    "message": "kein Platz für Haarrichtungen auf {0}",
+    "description": ""
+  },
+  "Parts.Flow.Shine": {
+    "message": "Glanz",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Tip": {
+    "message": "Macht die ganzen Haare glänzender, sodass der Glanz den gekämmten Richtungen folgt.\nHaare ohne Richtungen ändern sich kaum. Helle Haare brauchen mehr als dunkle.\nEs wird in der Textur der Haare gespeichert, daher ändern sich auch alle Optionen und Frisuren in diesem Mod, die sie mitbenutzen.\n0 stellt die Textur des Autors wieder her; Rückgängig für Pinselstriche ändert daran nichts.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Reading": {
+    "message": "Texturen dieser Haare werden gesucht…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Working": {
+    "message": "Glanz wird gesetzt…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Undoing": {
+    "message": "Die Dateien des Autors werden wiederhergestellt…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Busy": {
+    "message": "In diesen Mod wird gerade noch etwas anderes gespeichert. Danach lässt sich der Glanz einstellen.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NotHair": {
+    "message": "Glanz wirkt nur auf Teile mit dem Haar-Shader.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoMask": {
+    "message": "Das Material dieser Haare hat keine Textur, die den Glanz bestimmt.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NotInMod": {
+    "message": "Der Glanz dieser Haare kommt aus einer Textur, die nicht in diesem Mod liegt. Er lässt sich hier nicht ändern.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.OtherUse": {
+    "message": "Die Glanztextur dieser Haare wird in diesem Mod auch für etwas anderes verwendet, das dadurch verdorben würde.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Unsupported": {
+    "message": "Die Glanztextur dieser Haare hat ein Format, das hier nicht geändert werden kann.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoEncoder": {
+    "message": "Die Texturen dieser Haare sind zu groß, um sie auf diesem PC zu komprimieren, weil der schnelle Kompressor von Proteus nicht geladen wurde.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.SomeLeft.Fmt": {
+    "message": "{0} Textur(en) dieser Haare können keinen Glanz annehmen und bleiben, wie sie sind.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Set.Fmt": {
+    "message": "Glanz auf {0} % gesetzt.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Restored": {
+    "message": "Die Haare haben wieder den Glanz des Autors.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoBackup.Fmt": {
+    "message": "Die Kopie des Autors von {0} fehlt, daher wurde der Glanz nicht geändert. Installiere den Mod neu, um sie zurückzubekommen.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Changed.Fmt": {
+    "message": "{0} hat sich währenddessen geändert und wurde nicht angetastet. Stelle den Glanz noch einmal ein.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Stuck.Fmt": {
+    "message": "{0} wurde aktualisiert, seit der Glanz gesetzt wurde, und die alte Kopie ließ sich nicht beiseitelegen. Schließe alle Programme, die die Dateien des Mods verwenden, und versuche es erneut.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Failed.Fmt": {
+    "message": "Der Glanz von {0} konnte nicht geändert werden. Schließe alle Programme, die die Dateien des Mods verwenden, und versuche es erneut.",
     "description": ""
   },
   "Parts.Tool.Move": {
@@ -3324,11 +3504,19 @@
     "description": ""
   },
   "Parts.Brush.Revert.Tip": {
-    "message": "Stellt jedes Modell, das der Pinsel in diesem Mod verändert hat, genau so\nwieder her, wie sein Autor es gemacht hat.",
+    "message": "Stellt jedes Modell, das der Pinsel in diesem Mod verändert hat, und jede\nvom Glanz veränderte Haartextur genau so wieder her, wie sein Autor es gemacht hat.",
     "description": ""
   },
   "Parts.Brush.Reverted.Fmt": {
-    "message": "{0} Modell(e) wiederhergestellt, wie der Autor sie gemacht hat.",
+    "message": "{0} Datei(en) wiederhergestellt, wie der Autor sie gemacht hat.",
+    "description": ""
+  },
+  "Parts.Brush.Revert.Kept.Fmt": {
+    "message": "{0} Haartextur(en) haben sich seit dem Setzen des Glanzes geändert und bleiben, wie sie sind.",
+    "description": ""
+  },
+  "Parts.Brush.Revert.Stuck.Fmt": {
+    "message": "Die alten Kopien von {0} geänderten Haartextur(en) ließen sich nicht beiseitelegen. Schließe alle Programme, die die Dateien des Mods verwenden, und nimm es erneut zurück.",
     "description": ""
   },
   "Parts.Brush.Revert.Arm.Tip": {
@@ -3431,8 +3619,12 @@
     "message": "Nimm zuerst {0} zurück: es wurde nach dem Pinsel auf dasselbe Modell angewendet, also würde das Zurücknehmen des Pinsels es mit aufheben.",
     "description": ""
   },
+  "MeshVolume.Revert.TextureStuck": {
+    "message": "Eine Haartextur hat sich seit dem Setzen des Glanzes geändert, und ihre alte Sicherung ließ sich nicht beiseitelegen. Es wurde nichts geändert.",
+    "description": ""
+  },
   "MeshVolume.Revert.NoBackups": {
-    "message": "Keines der Originalmodelle war zum Wiederherstellen zu finden.",
+    "message": "Keine der Originaldateien war zum Wiederherstellen zu finden.",
     "description": ""
   },
   "MeshVolume.Feature.Toggles": {
@@ -3640,7 +3832,7 @@
     "description": ""
   },
   "Settings.Diag.CopyLogs.Tip": {
-    "message": "Führt eine vollständige Aktualisierung aus und speichert alles, was Proteus dabei protokolliert, und was es in den\n10 Minuten davor protokolliert hat, in einer Textdatei auf deinem Desktop. Hänge sie an, wenn du ein Problem meldest.",
+    "message": "Führt eine vollständige Aktualisierung aus und speichert eine Zip-Datei auf deinem Desktop: was Proteus dabei und in der Stunde davor protokolliert hat,\ndeine Einstellungen, Bindungen und aktivierten Mods sowie einen Screenshot des Spiels ohne HUD. Hänge sie an, wenn du ein Problem meldest.\nSieh dir den Screenshot an, bevor du ihn postest: Er kann deinen eigenen Charakter und andere Spieler zeigen.",
     "description": ""
   },
   "Settings.Diag.Reach.EffectsOnly.Fmt": {
@@ -3701,6 +3893,14 @@
   },
   "Settings.General.InPlaceReload.Tip": {
     "message": "Aktualisiert Texturen über Glamourers Ausrüstungs-Neuladen an Ort und Stelle statt\nüber ein vollständiges Neuzeichnen und vermeidet so das Flackern beim Ent- und\nWiedererscheinen. Fällt automatisch auf ein vollständiges Neuzeichnen zurück, wenn\nGlamourer es nicht bedienen kann.",
+    "description": ""
+  },
+  "Settings.General.StudioWear.Label": {
+    "message": "Im Studio Gewähltes anziehen",
+    "description": ""
+  },
+  "Settings.General.StudioWear.Tip": {
+    "message": "Wählst du im Studio ein Modell in der Liste, zieht dein Charakter es an: Seine Option wird in Penumbra\neingeschaltet (und der Mod, falls er aus war), und ein Gegenstand, der es nutzt, wird angelegt, wenn du das Teil nicht trägst.\nAus: Die Auswahl öffnet das Modell nur, deine Ausrüstung und deine Penumbra-Einstellungen bleiben, wie sie sind.",
     "description": ""
   },
   "Settings.Hosting.InvisibleGlasses.Label": {
@@ -5840,7 +6040,7 @@
     "description": ""
   },
   "SizeSet.EndsLeftOut.Fmt": {
-    "message": "Ausgelassene Schuhe und Handschuhe ({0}): Hake „Schuhe und Handschuhe einbeziehen“ an, um ihre Größen und Männerversionen zu machen.",
+    "message": "Ausgelassene Schuhe und Handschuhe ({0}). Hake „Schuhe und Handschuhe einbeziehen“ an, um Größen davon zu machen.",
     "description": ""
   },
   "SizeSet.AuthorsMens.Fmt": {
@@ -5927,6 +6127,14 @@
     "message": "Keine Größen hinzugefügt. Warum, steht unten unter „Ausgelassen“.",
     "description": ""
   },
+  "SizeSet.OriginalIsIt.Fmt": {
+    "message": "{0}: Es wurde auf der Form von {1} erstellt, daher gab es nichts zu erstellen. Nimm für {1} den Schuh oder Handschuh so, wie der Autor ihn gemacht hat („{2}“, falls der Mod diese Option hat).",
+    "description": ""
+  },
+  "SizeSet.OriginalIsIt.Stale.Fmt": {
+    "message": "{0}: Es wurde auf der Form von {1} erstellt, aber der Mod enthält noch ein {1}, das früher mit einer anderen Angabe unter „Gemacht für“ gemacht wurde. Es blieb, wie es war. Nimm für {1} den Schuh oder Handschuh so, wie der Autor ihn gemacht hat („{2}“, falls der Mod diese Option hat).",
+    "description": ""
+  },
   "SizeSet.NothingAdded.SeeLog": {
     "message": "Keine Größen hinzugefügt. Das Dalamud-Log (/xllog) nennt für jede Größe den Grund.",
     "description": ""
@@ -5944,7 +6152,7 @@
     "description": ""
   },
   "SizeSet.MadeOn.Tip": {
-    "message": "Der Körper-Mod, für den Brust und Beine dieses Mods gemacht wurden. Wird nur für Größen verwendet, die Proteus nicht selbst erkennen kann, etwa bei einem Mod für eine ältere Version eines Körpers (zum Beispiel Bibo+ vor Dawntrail). Lass es auf „Selbst erkennen“, außer Proteus meldet, dass es den Körper nicht erkennen konnte.",
+    "message": "Der Körper-Mod, für den dieser Mod gemacht wurde. Für Brust und Beine gilt: Deine Wahl wird immer verwendet, auch wenn kaum Haut vorhanden ist; nur eine Größe, deren Haut eindeutig zu einem anderen Körper gehört, bleibt bei diesem, und „Im Spiel prüfen“ sagt das. Auch die Größen eines Stiefels ohne Haut werden danach bestimmt. Lass es auf „Selbst erkennen“, wenn du es nicht weißt.",
     "description": ""
   },
   "SizeSet.UnreadableMadeOn.Fmt": {
@@ -5968,7 +6176,7 @@
     "description": ""
   },
   "SizeSet.MadeOnNoSizeName.Fmt": {
-    "message": "{0}: Es hat nicht genug Haut, um seine Größen daran zu erkennen, und keiner seiner Optionsnamen nennt eine der Größen von {1}, daher wurden keine Größen davon erstellt.",
+    "message": "{0}: Es hat nicht genug Haut, um seine Größen daran zu erkennen, und keiner seiner Optionsnamen nennt eine der Größen von {1}, daher wurden keine Größen davon erstellt. Wähle unter „Gemacht für“ auch die Größe, für die es gemacht wurde, und füge die Größen erneut hinzu.",
     "description": ""
   },
   "SizeSet.MadeOnNoSizeTable.Fmt": {
@@ -5980,8 +6188,40 @@
     "description": ""
   },
   "SizeSet.MadeOnGiven.Fmt": {
-    "message": "{0}: Es hat zu wenig Haut, um seine Größen zu erkennen, und keiner seiner Optionsnamen nennt eine Größe; daher wurde es wie mit --made-on-size angegeben als auf der Größe {2} von {1} gemacht behandelt.",
+    "message": "{0}: Es hat zu wenig Haut, um seine Größen zu erkennen, und keiner seiner Optionsnamen nennt eine Größe; daher wurde es als auf der gewählten Größe {2} von {1} gemacht behandelt.",
     "description": ""
+  },
+  "SizeSet.MadeOnFromWomens.Fmt": {
+    "message": "{0}: Es ist das Frauenmodell unter dem Männernamen, daher wurden seine Männergrößen aus dem Frauenmodell erstellt, als für {1} gemacht.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\". Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnSameBuild.Fmt": {
+    "message": "{0}: „{1}“ wurde wie aus {2} statt {3} erstellt: gleicher Körperbau, und mehr davon passt zum neuen Körper.",
+    "description": "{0} is the piece, {1} the size made, {2} the body size used, {3} the body size it was read as. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnNoTwin.Fmt": {
+    "message": "{0}: {1} hat dafür nur Frauenmodelle, und die Mod enthält daneben kein Frauenmodell, aus dem es erstellt werden könnte, daher wurden keine Größen davon erstellt.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnOtherShape.Fmt": {
+    "message": "{0}: {1} hat dafür nur Frauenmodelle, und dieses Männermodell hat eine andere Form als das Frauenmodell daneben, daher wurden keine Größen davon erstellt. Wähle den Männerkörper, für den es gemacht wurde.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnNoModels.Fmt": {
+    "message": "{0}: {1} hat keine Modelle für diesen Teil des Körpers dieses Geschlechts, daher wurden keine Größen davon erstellt. Prüfe den unter „Gemacht für“ gewählten Körper.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnForced.Fmt": {
+    "message": "{0}: „{1}“ lässt nicht erkennen, für welche Größe von {2} es gemacht wurde, daher wurde {3} als beste Schätzung verwendet.",
+    "description": "{0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnForcedStated.Fmt": {
+    "message": "{0}: „{1}“ lässt nicht erkennen, für welche Größe von {2} es gemacht wurde, daher wurde {3} verwendet.",
+    "description": "The same as SizeSet.MadeOnForced.Fmt, when the size is the one the option's name gives or the one chosen: no guess. {0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size."
+  },
+  "SizeSet.MadeOnForcedOwn.Fmt": {
+    "message": "{0}: „{2}“ wurde nicht erstellt, weil „{1}“ als diese Größe behandelt wurde. Wenn „{1}“ nicht darauf passt, wurde es für eine andere Größe gemacht.",
+    "description": "{0} is the piece, {1} the author's size, {2} the size not made. Said under \"Check in game\"."
   },
   "SizeSet.LeftOut": {
     "message": "Ausgelassen:",
@@ -6050,6 +6290,30 @@
   "SizeSet.ForMen.Tip.Fmt": {
     "message": "Die Oberteile und Hosen dieses Mods für Frauen bekommen eine Männerversion auf {0}: über die Körperkarten, die beim ersten Bedarf heruntergeladen werden, für Midlander-Männer angepasst, jeweils von der Größe des Autors, deren Körper – in Männerform gebogen – seinem am nächsten liegt. Sie werden in einer eigenen Gruppe „{1}“ gespeichert, die Frauengrößen bleiben also, wie sie sind. Auch seine Schuhe und Handschuhe für Frauen bekommen Männerversionen, über ihre Beine oder Arme angepasst, solange „Schuhe und Handschuhe einbeziehen“ angehakt ist, und ein Teil, das der Autor schon für Männer gemacht hat, behält seins.",
     "description": "Tooltip. {0} is a men's body (\"TBSE\"), {1} the group the men's versions go into."
+  },
+  "SizeSet.ForWomen.Fmt": {
+    "message": "{0} (für Frauen)"
+  },
+  "SizeSet.ForWomen.Tip.Fmt": {
+    "message": "Frauen tragen das Männermodell von {1}, weil es keins für Frauen gibt. Hake dies an, um Frauenmodelle davon in den Größen von {0} hinzuzufügen. Männer behalten das Modell des Autors. Hat es keine Haut, an der sich sein Körper erkennen lässt, wähle zuerst unter „Gemacht für“ den Körper und die Größe, für die es gemacht wurde."
+  },
+  "SizeSet.ForWomen.NoGameData": {
+    "message": "Die Spieldaten konnten nicht gelesen werden, daher kann Proteus nicht erkennen, ob Frauen die Männerschuhe oder -handschuhe dieses Mods tragen. Frauengrößen davon werden nicht angeboten."
+  },
+  "SizeSet.GroupTaken.Fmt": {
+    "message": "{0}: Der Mod hat schon eine Gruppe des Autors namens „{1}“, daher wurden keine Frauengrößen davon erstellt. Benenne diese Gruppe in Penumbra um und füge die Größen erneut hinzu."
+  },
+  "SizeSet.NoSkinChoose.Fmt": {
+    "message": "{0}: Es hat keine Haut, an der sich erkennen ließe, für welchen Körper es gemacht wurde, daher wurden keine Größen davon erstellt. Wähle diesen Körper und seine Größe unter „Gemacht für“ und füge die Größen erneut hinzu."
+  },
+  "SizeSet.MadeOnSize": {
+    "message": "Größe davon"
+  },
+  "SizeSet.MadeOnSize.Names": {
+    "message": "Aus den Optionsnamen"
+  },
+  "SizeSet.MadeOnSize.Tip": {
+    "message": "Die Größe dieses Körpers, für die der Mod gemacht wurde. Gilt für jedes Teil, das seine Größe nicht selbst erkennen lässt und in seinen Optionsnamen keine Größe dieses Körpers nennt, etwa einen Lederstiefel. Alle anderen Teile richten sich nach ihrer eigenen Haut oder ihren Optionsnamen."
   },
   "SizeSet.MensGroup": {
     "message": "Männerkörper",
@@ -6297,6 +6561,50 @@
   },
   "HairPort.Studio.PortedFrom.Fmt": {
     "message": "von Frisur {0} portiert – diese zu portieren ersetzt sie",
+    "description": ""
+  },
+  "HairPort.Studio.WithEars.Fmt": {
+    "message": "{0} mit Ohren",
+    "description": ""
+  },
+  "HairPort.Studio.PortedWithEars": {
+    "message": "mit Ohren portiert – diese auch portieren, um einen Schalter zu bekommen",
+    "description": ""
+  },
+  "HairPort.Studio.PortedWithoutEars": {
+    "message": "ohne Ohren portiert – diese auch portieren, um einen Schalter zu bekommen",
+    "description": ""
+  },
+  "HairPort.Studio.EarsSwitch.Fmt": {
+    "message": "Die Ohren schaltest du mit „{0}“ in den Optionen dieses Mods in Penumbra ein und aus.",
+    "description": ""
+  },
+  "HairPort.Studio.EarsSwitchOff": {
+    "message": "Dort kann noch „Off“ gewählt sein.",
+    "description": ""
+  },
+  "HairPort.Studio.EarsSwitchFailed.Fmt": {
+    "message": "Der Schalter für die Ohren konnte nicht geändert werden: {0}",
+    "description": ""
+  },
+  "HairPort.EarsSwitch.LeftAlone.Fmt": {
+    "message": "die Optionsgruppe „{0}“ wurde geändert, oder eine andere heißt genauso; sie blieb deshalb unverändert. Ihr Off kann die Ohren weiter ausblenden: Stelle sie in Penumbra auf On",
+    "description": ""
+  },
+  "HairPort.Studio.NoEars": {
+    "message": "die Frisur des Spiels hat keine Ohren",
+    "description": ""
+  },
+  "HairPort.Refused.NoEars.Fmt": {
+    "message": "die Frisur {1} des Spiels für c{0:D4} hat keine Ohren zum Hinzufügen",
+    "description": ""
+  },
+  "HairPort.Refused.EarsUnreadable.Fmt": {
+    "message": "{0}, das ihre Ohren brauchen, konnte nicht aus dem Spiel gelesen werden",
+    "description": ""
+  },
+  "HairPort.Refused.EarsAppend.Fmt": {
+    "message": "die Ohren des Spiels konnten nicht hinzugefügt werden: {0}",
     "description": ""
   },
   "HairPort.Replaced.Fmt": {

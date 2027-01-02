@@ -2563,6 +2563,38 @@
     "message": "Sombra de oclusión ambiental + hendidura de normales Skindenting para los bordes de\ncorreas y prendas de este mod. Trata la cobertura como tela presionada contra la piel,\nlo cual es incorrecto para tatuajes y detalles de piel, así que está desactivado salvo\nque se pida.\n\n{0} = lo que declare el paquete («AmbientOcclusion» en su\nmetadata.json; si falta, desactivado).\nSí / No = tu propio ajuste para este mod, que prevalece sobre el paquete.\n\n(Los deslizadores de intensidad globales están en Ajustes.)",
     "description": ""
   },
+  "Mods.BindAll.Btn": {
+    "message": "Vincular a todos",
+    "description": ""
+  },
+  "Mods.BindAll.CopyFailed.Fmt": {
+    "message": "No se guardó nada de {0}: Proteus no pudo copiar antes tu archivo de vínculos.",
+    "description": ""
+  },
+  "Mods.BindAll.Done.Fmt": {
+    "message": "{0} guardado. Vínculos de diseño: {1}. Vínculos de equipo: {2}.",
+    "description": ""
+  },
+  "Mods.BindAll.Nothing.Tip": {
+    "message": "Todavía no hay ningún vínculo en el que guardar este mod.",
+    "description": ""
+  },
+  "Mods.BindAll.Restoring.Tip": {
+    "message": "Proteus todavía está restaurando tu aspecto. Inténtalo de nuevo en un momento.",
+    "description": ""
+  },
+  "Mods.BindAll.SaveFailed.Fmt": {
+    "message": "No todo lo de {0} se escribió en el disco. Proteus lo intentará de nuevo la próxima vez que guarde. Los detalles están en el registro.",
+    "description": ""
+  },
+  "Mods.BindAll.Tip.Fmt": {
+    "message": "Guarda este mod tal como está ahora (activado o no, prioridad, opciones y colores)\nen tus vínculos y sustituye lo que tienen de él.\nVínculos de diseño: {0}. Vínculos de equipo que traen este mod: {1}.\nNo cambia nada en pantalla. No se puede deshacer.",
+    "description": ""
+  },
+  "Mods.BindAll.Unreadable.Fmt": {
+    "message": "Penumbra no respondió por {0}, así que no se guardó nada. Inténtalo de nuevo.",
+    "description": ""
+  },
   "Mods.Col.Colors": {
     "message": "Colores",
     "description": ""
@@ -2933,6 +2965,154 @@
   },
   "Parts.Tool.Wind.Tip": {
     "message": "Pinta dónde el viento mueve esta prenda; el rojo indica cuánto.\nSe escribe en el segundo color de vértice del modelo.",
+    "description": ""
+  },
+  "Parts.Tool.Flow": {
+    "message": "Dirección del pelo",
+    "description": ""
+  },
+  "Parts.Tool.Flow.Tip": {
+    "message": "Arrastra a lo largo de un mechón, de la raíz a la punta, y su brillo sigue el pelo.\nSe guarda en el propio modelo del peinado y se nota más en pelo brillante.",
+    "description": ""
+  },
+  "Parts.Flow.Help": {
+    "message": "Esto hace que la banda de luz del pelo siga los mechones. Si el pelo aún no tiene direcciones, empieza con «Tomar de las UV» y sube el Brillo para ver la banda. Después peina los mechones que se vean mal. Peina de la raíz a la punta. Mantén Ctrl para fundir unos mechones con otros; peina antes los que apunten en sentidos opuestos.",
+    "description": ""
+  },
+  "Parts.Flow.Strength.Tip": {
+    "message": "Cuánto gira el pelo con cada pasada.",
+    "description": ""
+  },
+  "Parts.Flow.Lines": {
+    "message": "Mostrar direcciones",
+    "description": ""
+  },
+  "Parts.Flow.Lines.Tip": {
+    "message": "Cada línea va de la raíz a la punta, con un punto en la raíz.\nLas líneas son solo una guía y nunca aparecen en el pelo.",
+    "description": ""
+  },
+  "Parts.Flow.FromUv": {
+    "message": "Tomar de las UV",
+    "description": ""
+  },
+  "Parts.Flow.FromUv.Tip": {
+    "message": "Da a cada pieza del pelo sin bloquear una dirección a lo largo de sus tiras de textura.\nSustituye lo que hayas peinado ahí; Deshacer lo recupera.\nSi un mechón sale al revés, péinalo.",
+    "description": ""
+  },
+  "Parts.Flow.NoHair": {
+    "message": "Nada en este modelo usa el shader de pelo, así que las direcciones no cambiarían nada aquí.",
+    "description": ""
+  },
+  "Parts.Flow.NoRoom": {
+    "message": "El archivo de modelo de este pelo no tiene espacio para las direcciones.",
+    "description": ""
+  },
+  "Parts.Flow.SomeNotHair": {
+    "message": "Las piezas que no usan el shader de pelo no se tocan.",
+    "description": ""
+  },
+  "Parts.Flow.SomeNoRoom": {
+    "message": "Algunas piezas no tienen espacio en el archivo de modelo para las direcciones y no se pueden peinar.",
+    "description": ""
+  },
+  "Parts.Flow.AddsDirections": {
+    "message": "Parte de este pelo aún no guarda direcciones. Se añaden al peinarlo, y el resto de esa pieza sigue sus UV.",
+    "description": ""
+  },
+  "Parts.Flow.Unreadable.Fmt": {
+    "message": "No se pudieron leer las direcciones del pelo de este modelo: {0}",
+    "description": ""
+  },
+  "Parts.Flow.Reading": {
+    "message": "Leyendo las direcciones de este pelo…",
+    "description": ""
+  },
+  "Parts.Flow.Combed.Fmt": {
+    "message": "{0} puntos peinados",
+    "description": ""
+  },
+  "Parts.Flow.Refused.Fmt": {
+    "message": "No se pudieron añadir direcciones a {0} malla(s): no hay espacio.",
+    "description": ""
+  },
+  "Parts.Flow.SizeLeftOut.Fmt": {
+    "message": "sin espacio para direcciones en {0}",
+    "description": ""
+  },
+  "Parts.Flow.Shine": {
+    "message": "Brillo",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Tip": {
+    "message": "Hace todo el pelo más brillante, para que el brillo siga las direcciones que has peinado.\nEl pelo sin direcciones apenas cambia. El pelo claro necesita más que el oscuro.\nSe guarda en la propia textura del pelo, así que también cambian todas las opciones y peinados de este mod que la comparten.\nCon 0 vuelve la textura del autor; el botón Deshacer de los trazos no lo cambia.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Reading": {
+    "message": "Buscando las texturas de este pelo…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Working": {
+    "message": "Aplicando el brillo…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Undoing": {
+    "message": "Devolviendo los archivos del autor…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Busy": {
+    "message": "Todavía se está guardando otra cosa en este mod. Podrás ajustar el brillo cuando termine.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NotHair": {
+    "message": "El brillo solo funciona en piezas que usan el shader de pelo.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoMask": {
+    "message": "El material de este pelo no tiene ninguna textura que defina su brillo.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NotInMod": {
+    "message": "El brillo de este pelo viene de una textura que no está en este mod, así que aquí no se puede cambiar.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.OtherUse": {
+    "message": "La textura de brillo de este pelo también se usa para otra cosa en este mod, y cambiarla la estropearía.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Unsupported": {
+    "message": "La textura de brillo de este pelo está en un formato que aquí no se puede cambiar.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoEncoder": {
+    "message": "Las texturas de este pelo son demasiado grandes para comprimirlas en este PC, porque el compresor rápido de Proteus no se cargó.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.SomeLeft.Fmt": {
+    "message": "{0} textura(s) de este pelo no admiten brillo y se quedarán como están.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Set.Fmt": {
+    "message": "Brillo ajustado al {0} %.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Restored": {
+    "message": "El pelo vuelve a tener el brillo de su autor.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoBackup.Fmt": {
+    "message": "Falta la copia del autor de {0}, así que no se cambió su brillo. Reinstala el mod para recuperarla.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Changed.Fmt": {
+    "message": "{0} cambió mientras se ajustaba su brillo, así que no se tocó. Ajústalo otra vez.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Stuck.Fmt": {
+    "message": "{0} se actualizó después de ajustar su brillo y no se pudo apartar la copia antigua. Cierra los programas que usen los archivos del mod e inténtalo de nuevo.",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Failed.Fmt": {
+    "message": "No se pudo cambiar el brillo de {0}. Cierra los programas que usen los archivos del mod e inténtalo de nuevo.",
     "description": ""
   },
   "Parts.Tool.Move": {
@@ -3324,11 +3504,19 @@
     "description": ""
   },
   "Parts.Brush.Revert.Tip": {
-    "message": "Devuelve cada modelo que el pincel ha cambiado en este mod exactamente\ncomo lo hizo su autor.",
+    "message": "Devuelve cada modelo que el pincel ha cambiado en este mod, y cada textura\nde pelo que el brillo ha cambiado, exactamente como lo hizo su autor.",
     "description": ""
   },
   "Parts.Brush.Reverted.Fmt": {
-    "message": "{0} modelo(s) devueltos tal como los hizo el autor.",
+    "message": "{0} archivo(s) devueltos tal como los hizo el autor.",
+    "description": ""
+  },
+  "Parts.Brush.Revert.Kept.Fmt": {
+    "message": "{0} textura(s) de pelo cambiaron después de ajustar el brillo y se dejaron como están.",
+    "description": ""
+  },
+  "Parts.Brush.Revert.Stuck.Fmt": {
+    "message": "No se pudieron apartar las copias antiguas de {0} textura(s) de pelo cambiadas. Cierra los programas que usen los archivos del mod y deshaz de nuevo.",
     "description": ""
   },
   "Parts.Brush.Revert.Arm.Tip": {
@@ -3431,8 +3619,12 @@
     "message": "Deshaz primero {0}: se aplicó al mismo modelo después del pincel, así que deshacer el pincel ahora también lo desharia.",
     "description": ""
   },
+  "MeshVolume.Revert.TextureStuck": {
+    "message": "Una textura de pelo cambió después de ajustar el brillo y no se pudo apartar su copia antigua. No se cambió nada.",
+    "description": ""
+  },
   "MeshVolume.Revert.NoBackups": {
-    "message": "No se encontró ninguno de los modelos originales para restaurar.",
+    "message": "No se encontró ninguno de los archivos originales para restaurar.",
     "description": ""
   },
   "MeshVolume.Feature.Toggles": {
@@ -3640,7 +3832,7 @@
     "description": ""
   },
   "Settings.Diag.CopyLogs.Tip": {
-    "message": "Ejecuta una actualización completa y guarda todo lo que Proteus registra mientras tanto, y lo que registró en\nlos 10 minutos anteriores, en un archivo de texto en tu escritorio. Adjúntalo cuando informes de un problema.",
+    "message": "Ejecuta una actualización completa y guarda un zip en tu escritorio: lo que Proteus registra mientras tanto y lo que registró en la hora anterior,\ntus ajustes, vinculaciones y mods activados, y una captura de pantalla del juego sin su interfaz. Adjúntalo cuando informes de un problema.\nMira la captura de pantalla antes de publicarla: puede mostrar a tu propio personaje y a otros jugadores.",
     "description": ""
   },
   "Settings.Diag.Reach.EffectsOnly.Fmt": {
@@ -3701,6 +3893,14 @@
   },
   "Settings.General.InPlaceReload.Tip": {
     "message": "Actualiza las texturas mediante la recarga de equipo in situ de Glamourer en lugar de\nun redibujado completo, evitando el parpadeo de desaparición/reaparición. Recurre\nautomáticamente a un redibujado completo cuando Glamourer no puede atenderlo.",
+    "description": ""
+  },
+  "Settings.General.StudioWear.Label": {
+    "message": "Ponerme lo que elija en el Estudio",
+    "description": ""
+  },
+  "Settings.General.StudioWear.Tip": {
+    "message": "Elegir un modelo en la lista del Estudio se lo pone a tu personaje: su opción se activa en Penumbra\n(y el mod, si estaba desactivado) y, si no llevas la pieza, se equipa un objeto que lo usa.\nDesactivado, elegir solo abre el modelo: tu equipo y tus ajustes de Penumbra se quedan como están.",
     "description": ""
   },
   "Settings.Hosting.InvisibleGlasses.Label": {
@@ -5840,7 +6040,7 @@
     "description": ""
   },
   "SizeSet.EndsLeftOut.Fmt": {
-    "message": "Zapatos y guantes dejados fuera ({0}): marca «Incluir zapatos y guantes» para hacer sus tallas y sus versiones de hombre.",
+    "message": "Zapatos y guantes dejados fuera ({0}). Marca «Incluir zapatos y guantes» para hacer tallas de ellos.",
     "description": ""
   },
   "SizeSet.AuthorsMens.Fmt": {
@@ -5927,6 +6127,14 @@
     "message": "No se añadieron tallas. El motivo aparece abajo, en «Omitidas».",
     "description": ""
   },
+  "SizeSet.OriginalIsIt.Fmt": {
+    "message": "{0}: se hizo sobre la forma de {1}, así que no había nada que hacer. Para {1}, usa la bota o el guante tal como lo hizo el autor («{2}», si el mod tiene esa opción).",
+    "description": ""
+  },
+  "SizeSet.OriginalIsIt.Stale.Fmt": {
+    "message": "{0}: se hizo sobre la forma de {1}, pero el mod aún tiene una talla {1} hecha antes con otra elección en «Hecho para», y se dejó como estaba. Para {1}, usa la bota o el guante tal como lo hizo el autor («{2}», si el mod tiene esa opción).",
+    "description": ""
+  },
   "SizeSet.NothingAdded.SeeLog": {
     "message": "No se añadieron tallas. El registro de Dalamud (/xllog) indica el motivo de cada talla.",
     "description": ""
@@ -5944,7 +6152,7 @@
     "description": ""
   },
   "SizeSet.MadeOn.Tip": {
-    "message": "El mod de cuerpo para el que se hicieron el torso y las piernas de este mod. Solo se usa para las tallas que Proteus no puede identificar por sí mismo, como un mod hecho para una versión antigua de un cuerpo (por ejemplo, Bibo+ antes de Dawntrail). Déjalo en «Detectarlo» salvo que Proteus diga que no pudo saberlo.",
+    "message": "El mod de cuerpo para el que se hizo este mod. Para el torso y las piernas, lo que elijas se usa siempre, aunque haya muy poca piel; solo una talla cuya piel es claramente la de otro cuerpo se queda en ese, y «Revisar en el juego» lo dice. También se usa para las tallas de una bota sin piel. Déjalo en «Detectarlo» si no lo sabes.",
     "description": ""
   },
   "SizeSet.UnreadableMadeOn.Fmt": {
@@ -5968,7 +6176,7 @@
     "description": ""
   },
   "SizeSet.MadeOnNoSizeName.Fmt": {
-    "message": "{0}: no tiene suficiente piel para distinguir sus tallas, y ninguno de los nombres de sus opciones da una de las tallas de {1}, así que no se hizo ninguna talla.",
+    "message": "{0}: no tiene suficiente piel para distinguir sus tallas, y ninguno de los nombres de sus opciones da una de las tallas de {1}, así que no se hizo ninguna talla. Elige en «Hecho para» también la talla para la que se hizo y vuelve a añadir las tallas.",
     "description": ""
   },
   "SizeSet.MadeOnNoSizeTable.Fmt": {
@@ -5980,8 +6188,40 @@
     "description": ""
   },
   "SizeSet.MadeOnGiven.Fmt": {
-    "message": "{0}: no tiene piel suficiente para distinguir sus tallas y ningún nombre de sus opciones indica una talla, así que se tomó como hecho sobre la talla {2} de {1}, como indica --made-on-size.",
+    "message": "{0}: no tiene piel suficiente para distinguir sus tallas y ningún nombre de sus opciones indica una talla, así que se tomó como hecho sobre la talla {2} de {1}, la elegida.",
     "description": ""
+  },
+  "SizeSet.MadeOnFromWomens.Fmt": {
+    "message": "{0}: es el modelo de mujer con el nombre del de hombre, así que sus tallas de hombre se hicieron a partir del modelo de mujer, como hecho para {1}.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\". Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnSameBuild.Fmt": {
+    "message": "{0}: «{1}» se hizo como a partir de {2} en lugar de {3}: la misma complexión, y coincide más con el cuerpo nuevo.",
+    "description": "{0} is the piece, {1} the size made, {2} the body size used, {3} the body size it was read as. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnNoTwin.Fmt": {
+    "message": "{0}: {1} solo tiene modelos de mujer para ella, y el mod no trae junto a esta un modelo de mujer del que hacerla, así que no se hicieron tallas de ella.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnOtherShape.Fmt": {
+    "message": "{0}: {1} solo tiene modelos de mujer para ella, y este modelo de hombre tiene otra forma que el de mujer que lo acompaña, así que no se hicieron tallas de ella. Elige el cuerpo de hombre para el que se hizo.",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnNoModels.Fmt": {
+    "message": "{0}: {1} no tiene modelos para esta parte del cuerpo de este sexo, así que no se hicieron tallas de ella. Revisa el cuerpo elegido en «Hecho para».",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnForced.Fmt": {
+    "message": "{0}: «{1}» no muestra para cuál de las tallas de {2} se hizo, así que se usó {3} como mejor suposición.",
+    "description": "{0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnForcedStated.Fmt": {
+    "message": "{0}: «{1}» no muestra para cuál de las tallas de {2} se hizo, así que se usó {3}.",
+    "description": "The same as SizeSet.MadeOnForced.Fmt, when the size is the one the option's name gives or the one chosen: no guess. {0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size."
+  },
+  "SizeSet.MadeOnForcedOwn.Fmt": {
+    "message": "{0}: no se hizo «{2}», porque «{1}» se tomó como esa talla. Si «{1}» no le queda bien, se hizo para otra talla.",
+    "description": "{0} is the piece, {1} the author's size, {2} the size not made. Said under \"Check in game\"."
   },
   "SizeSet.LeftOut": {
     "message": "Omitidas:",
@@ -6050,6 +6290,30 @@
   "SizeSet.ForMen.Tip.Fmt": {
     "message": "Las piezas de torso y piernas de mujer de este mod reciben una versión de hombre en {0}: reajustadas para hombres Midlander a través de los mapas de cuerpo, que se descargan la primera vez que hacen falta, cada una desde la talla del autor cuyo cuerpo, doblado a forma de hombre, queda más cerca del suyo. Se guardan en un grupo propio, «{1}», así que las tallas de mujer quedan como están. Sus zapatos y guantes de mujer también reciben versión de hombre, reajustados por sus piernas o brazos, mientras «Incluir zapatos y guantes» esté marcada, y una pieza que el autor ya hizo para hombres conserva la suya.",
     "description": "Tooltip. {0} is a men's body (\"TBSE\"), {1} the group the men's versions go into."
+  },
+  "SizeSet.ForWomen.Fmt": {
+    "message": "{0} (para mujeres)"
+  },
+  "SizeSet.ForWomen.Tip.Fmt": {
+    "message": "Las mujeres llevan el modelo de hombre de {1}, porque no hay uno de mujer. Marca esto para añadir modelos de mujer en las tallas de {0}. Los hombres conservan el modelo del autor. Si no tiene piel por la que reconocer su cuerpo, elige antes en «Hecho para» el cuerpo y la talla para los que se hizo."
+  },
+  "SizeSet.ForWomen.NoGameData": {
+    "message": "No se pudieron leer los datos del juego, así que Proteus no puede saber si las mujeres llevan los zapatos o guantes de hombre de este mod. No se ofrecen tallas de mujer de ellos."
+  },
+  "SizeSet.GroupTaken.Fmt": {
+    "message": "{0}: el mod ya tiene un grupo del autor llamado «{1}», así que no se hicieron tallas de mujer de ella. Cambia el nombre de ese grupo en Penumbra y añade las tallas de nuevo."
+  },
+  "SizeSet.NoSkinChoose.Fmt": {
+    "message": "{0}: no tiene piel por la que saber para qué cuerpo se hizo, así que no se hicieron tallas de ella. Elige ese cuerpo y su talla en «Hecho para» y vuelve a añadir las tallas."
+  },
+  "SizeSet.MadeOnSize": {
+    "message": "Su talla"
+  },
+  "SizeSet.MadeOnSize.Names": {
+    "message": "Según los nombres de las opciones"
+  },
+  "SizeSet.MadeOnSize.Tip": {
+    "message": "La talla de ese cuerpo para la que se hizo este mod. Se usa para todas las piezas que no muestran su talla por sí mismas y no tienen ninguna talla de ese cuerpo en los nombres de sus opciones, como una bota de cuero. Las demás se guían por su propia piel o por los nombres de sus opciones."
   },
   "SizeSet.MensGroup": {
     "message": "Cuerpo de hombre",
@@ -6297,6 +6561,50 @@
   },
   "HairPort.Studio.PortedFrom.Fmt": {
     "message": "adaptado desde el peinado {0}: adaptar este lo sustituye",
+    "description": ""
+  },
+  "HairPort.Studio.WithEars.Fmt": {
+    "message": "{0} con orejas",
+    "description": ""
+  },
+  "HairPort.Studio.PortedWithEars": {
+    "message": "adaptado con orejas: adapta también este para tener un interruptor",
+    "description": ""
+  },
+  "HairPort.Studio.PortedWithoutEars": {
+    "message": "adaptado sin orejas: adapta también este para tener un interruptor",
+    "description": ""
+  },
+  "HairPort.Studio.EarsSwitch.Fmt": {
+    "message": "Para mostrar u ocultar las orejas, usa «{0}» en las opciones de este mod en Penumbra.",
+    "description": ""
+  },
+  "HairPort.Studio.EarsSwitchOff": {
+    "message": "Puede que siga en «Off».",
+    "description": ""
+  },
+  "HairPort.Studio.EarsSwitchFailed.Fmt": {
+    "message": "No se pudo cambiar el interruptor de las orejas: {0}",
+    "description": ""
+  },
+  "HairPort.EarsSwitch.LeftAlone.Fmt": {
+    "message": "el grupo de opciones «{0}» se modificó, o hay otro con el mismo nombre, así que no se tocó. Su Off aún puede ocultar las orejas: ponlo en On en Penumbra",
+    "description": ""
+  },
+  "HairPort.Studio.NoEars": {
+    "message": "el peinado del juego no tiene orejas",
+    "description": ""
+  },
+  "HairPort.Refused.NoEars.Fmt": {
+    "message": "el peinado {1} del juego para c{0:D4} no tiene orejas que añadir",
+    "description": ""
+  },
+  "HairPort.Refused.EarsUnreadable.Fmt": {
+    "message": "no se pudo leer del juego {0}, que sus orejas necesitan",
+    "description": ""
+  },
+  "HairPort.Refused.EarsAppend.Fmt": {
+    "message": "no se le pudieron añadir las orejas del juego: {0}",
     "description": ""
   },
   "HairPort.Replaced.Fmt": {

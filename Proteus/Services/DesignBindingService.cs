@@ -107,6 +107,7 @@ public partial class DesignBindingService : IDisposable
         new() { WriteIndented = true, PropertyNameCaseInsensitive = true, Encoder = ProteusJson.Encoder };
 
     private readonly string storePath;
+    private readonly PendingJsonFile file;
     private readonly object gate = new();
     private DesignBindingStore store = new();
 
@@ -162,6 +163,7 @@ public partial class DesignBindingService : IDisposable
             compositor.SetActiveColorOverride, compositor.SetActiveGearOverride, compositor.SetActiveStackOverride);
 
         storePath = Path.Combine(pluginInterface.ConfigDirectory.FullName, "design_bindings.json");
+        file = new PendingJsonFile(storePath, (what, ex) => log.Warning(ex, "[Proteus] design bindings: the file's {0} failed.", what));
         Load();
 
         glamourer.LocalPlayerStateFinalized += OnGlamourerStateFinalized;
@@ -203,6 +205,7 @@ public partial class DesignBindingService : IDisposable
         sweepCts.Dispose();
         Volatile.Write(ref bootRestoreDone, 1);
         framework.Update -= OnBootRestoreTick;   // idempotent; safe when it was never subscribed
+        file.Flush();                            // only a save still owed: a failed or background one
     }
 
     // ── UI / accessors ─────────────────────────────────────────────────────────
@@ -352,14 +355,10 @@ public partial class DesignBindingService : IDisposable
     {
         framework.RunOnFrameworkThread(() =>
         {
-            string? name;
             lock (gate)
-            {
-                if (!store.Bindings.TryGetValue(designId, out var b)) return;
-                name = b.DesignName;
-            }
+                if (!store.Bindings.ContainsKey(designId)) return;
             RemoveBinding(designId);
-            log.Information("[Proteus] Removed binding for deleted Glamourer design {0}.", name ?? designId.ToString());
+            log.Information("[Proteus] Removed binding for deleted Glamourer design {0}.", designId);
         });
     }
 
@@ -433,7 +432,7 @@ public partial class DesignBindingService : IDisposable
             AdoptOverrides(binding, designId, suppressEcho: false);
             compositor.TriggerRecomposite($"design-capture:{designId}");
 
-            log.Information("[Proteus] Captured Proteus state for design {0} ({1} mods).", name ?? designId.ToString(), mods.Count);
+            log.Information("[Proteus] Captured Proteus state for design {0} ({1} mods).", designId, mods.Count);
         }
         catch (Exception ex)
         {
@@ -540,17 +539,77 @@ public partial class DesignBindingService : IDisposable
         var options  = settings?.Options is { } o
             ? o.ToDictionary(kv => kv.Key, kv => new List<string>(kv.Value))
             : new Dictionary<string, List<string>>();
+        return CaptureMod(e, e.Enabled, e.Priority, options);
+    }
 
-        return new ProteusModBinding
+    private ProteusModBinding CaptureMod(OverlayEntry e, bool enabled, int priority, Dictionary<string, List<string>> options) => new()
+    {
+        ModDirectory = e.ModDirectory,
+        Enabled      = enabled,
+        Priority     = priority,
+        Options      = options,
+        Colors       = CaptureColors(e),
+        Gear         = CaptureGear(e),
+        StackOrder   = CaptureStackOrder(e.ModDirectory),
+    };
+
+    // ── Bind to All (the Mods tab; framework thread) ────────────────────────────
+
+    /// <summary>
+    /// <see cref="CaptureMod(OverlayEntry, Guid)"/> for Bind to All, or null when Penumbra doesn't answer for the mod: a
+    /// failed read there is an empty option list, which would wipe the mod's options in every binding. What the row shows is
+    /// what is taken, temporary settings included, except the priority of a mod Proteus itself holds: that one is raised
+    /// above every other mod for the held look, so the hold's own record has the real one.
+    /// </summary>
+    public ProteusModBinding? TryCaptureMod(string modDir)
+    {
+        if (penumbra.GetPlayerCollectionId() is not { } collId) return null;
+        var entry = discovery.DiscoverAll().FirstOrDefault(e => string.Equals(e.ModDirectory, modDir, StringComparison.OrdinalIgnoreCase));
+        if (entry == null) return null;
+        if (BindToAll.LiveState(penumbra.ReadModSettings(collId, entry.ModDirectory)) is not { } live) return null;
+
+        int priority = heldTemporary.ContainsKey(modDir) && HeldNowCore(collId, out _, out _).TryGetValue(modDir, out var held)
+            ? held.Priority
+            : live.Priority;
+        return CaptureMod(entry, live.Enabled, priority, live.Options.ToDictionary(kv => kv.Key, kv => new List<string>(kv.Value)));
+    }
+
+    /// <summary>Whether <see cref="SetModInAll"/> would change a binding.</summary>
+    internal bool BindAllChanges(ProteusModBinding record, string modName)
+    {
+        lock (gate) return BindToAll.DesignsDiffer(store, record, modName);
+    }
+
+    /// <summary>Copy the bindings file as it is on disk aside. False when the copy failed.</summary>
+    internal bool KeepBindAllCopy() => file.KeepCopy(storePath + BindToAll.CopySuffix);
+
+    /// <summary>
+    /// Put one mod's record into every design binding and save, whether or not design bindings are on. Saves only: no
+    /// Penumbra write, no recomposite, and pinned presets stay. With no binding nothing is saved: the store is also empty
+    /// when its file could not be read, and saving that would replace the player's file.
+    /// </summary>
+    internal BindAllPart SetModInAll(ProteusModBinding record, string modName)
+    {
+        BindAllPart part;
+        bool live;
+        lock (gate)
         {
-            ModDirectory = e.ModDirectory,
-            Enabled      = e.Enabled,
-            Priority     = e.Priority,
-            Options      = options,
-            Colors       = CaptureColors(e),
-            Gear         = CaptureGear(e),
-            StackOrder   = CaptureStackOrder(e.ModDirectory),
-        };
+            var put = BindToAll.PutInDesigns(store, record, modName);
+            if (put.Count == 0) return new BindAllPart(0, true);
+            if (put.Changed || file.Missed)
+            {
+                var saved = Save();
+                part = new BindAllPart(put.Count, saved);
+            }
+            else part = new BindAllPart(put.Count, file.Flush(PendingJsonFile.FrameworkRetries));   // a failed save still owed
+            live = (activeDesignId ?? suspendedDesignId) is { } id && store.Bindings.ContainsKey(id);
+        }
+
+        // Outside `gate`: the bag has its own lock, and the two must never nest.
+        if (FeatureOn && live) BindToAll.PutLive(overrides, record);
+        log.Information("[Proteus] bind to all: {0} put into {1} design binding(s){2}", record.ModDirectory, part.Count,
+            part.Saved ? "" : "; not written to disk yet");
+        return part;
     }
 
     // Snapshot every discovered Proteus mod's current live state into fresh binding entries.
@@ -748,7 +807,7 @@ public partial class DesignBindingService : IDisposable
 
         compositor.TriggerRecomposite($"design-restore:{designId}");
         var prioritiesSet = collId != null ? VerifyPriorityWrites(collId.Value, priorityWrites) : [];
-        log.Information("[Proteus] Restored Proteus state for design {0}{1}.", b.DesignName ?? designId.ToString(),
+        log.Information("[Proteus] Restored Proteus state for design {0}{1}.", designId,
             prioritiesSet.Count > 0 ? $" — priorities set: {string.Join(", ", prioritiesSet)}" : "");
     }
 
@@ -1343,7 +1402,7 @@ public partial class DesignBindingService : IDisposable
         compositor.TriggerRecomposite($"design-restore:{designId}");
         log.Information(
             "[Proteus] design-restore: {0} — holding {1} mod(s) (offset +{2}); Proteus mods: {3} temporary cleared, {4} switched off, {5} option group(s), {6} priorit(ies), {7} enable change(s){8}.",
-            b.DesignName ?? designId.ToString(), held, plan.PriorityOffset, plan.ClearTemporary.Count, plan.Disable.Count,
+            designId, held, plan.PriorityOffset, plan.ClearTemporary.Count, plan.Disable.Count,
             plan.SetOptions.Count, plan.SetPriority.Count, plan.SetEnabled.Count,
             plan.Missing.Count > 0 ? $"; not installed: {string.Join(", ", plan.Missing)}" : "");
 
@@ -1838,6 +1897,9 @@ public partial class DesignBindingService : IDisposable
     //
     // Thin delegations to the shared OverlayOverrideBag, which presets use too.
 
+    /// <summary>The active design's live look, for <see cref="SettingsReport"/> to read.</summary>
+    internal OverlayOverrideBag Overrides => overrides;
+
     /// <summary>True when a binding is active and supplies colors for this mod.</summary>
     public bool IsOverrideActiveFor(string modDir) => overrides.Governs(modDir);
 
@@ -1980,7 +2042,7 @@ public partial class DesignBindingService : IDisposable
         PresetsSuperseded?.Invoke();
 
         compositor.TriggerRecomposite($"design-binding-update:{id}");
-        log.Information("[Proteus] Updated binding for design {0} from current state.", name ?? id.ToString());
+        log.Information("[Proteus] Updated binding for design {0} from current state.", id);
         return true;
     }
 
@@ -2275,22 +2337,21 @@ public partial class DesignBindingService : IDisposable
             // binding by re-applying (only a design save or Update writes one). Anything else re-asserting it keeps them.
             var isReapply = explicitApply && GetDesignCached(pick.Value) is { } activeDesign
                          && IsReapplyOfActive(activeDesign, preApply, state, carriers);
-            var name = DesignNameOf(pick.Value);
             switch (DecideActiveApply(explicitApply, isReapply, unequipUnset))
             {
                 case ActiveApplyAction.Restore:
-                    log.Information("[Proteus] design-binding: {0} re-applied — restoring its binding; unsaved edits dropped.", name);
+                    log.Information("[Proteus] design-binding: {0} re-applied — restoring its binding; unsaved edits dropped.", pick.Value);
                     Restore(pick.Value, stripImported: unequipUnset);
                     break;
                 case ActiveApplyAction.KeepAndStripPacks:
                     if (explicitApply)
-                        log.Information("[Proteus] design-binding: another design applied over {0} — keeping unsaved edits.", name);
+                        log.Information("[Proteus] design-binding: another design applied over {0} — keeping unsaved edits.", pick.Value);
                     // Already applied, so no restore runs, but packs switched on since still have to come off.
                     DisableUnboundImportedPacks(pick.Value);
                     break;
                 default:
                     if (explicitApply)
-                        log.Information("[Proteus] design-binding: another design applied over {0} — keeping unsaved edits.", name);
+                        log.Information("[Proteus] design-binding: another design applied over {0} — keeping unsaved edits.", pick.Value);
                     break;
             }
             return;
@@ -2346,12 +2407,6 @@ public partial class DesignBindingService : IDisposable
         => previous?["LastEdit"] is not { Type: not JTokenType.Null } before
         || current["LastEdit"] is not { Type: not JTokenType.Null } after
         || !JToken.DeepEquals(before, after);
-
-    /// <summary>The stored binding's design name for the log, else the GUID.</summary>
-    private string DesignNameOf(Guid id)
-    {
-        lock (gate) return store.Bindings.TryGetValue(id, out var b) && b.DesignName != null ? b.DesignName : id.ToString();
-    }
 
     /// <summary>What an apply signal does when its best match is the design already active.</summary>
     internal enum ActiveApplyAction { Keep, KeepAndStripPacks, Restore }
@@ -2584,19 +2639,15 @@ public partial class DesignBindingService : IDisposable
 
         foreach (var id in candidates.Take(NoMatchReportCandidates))
         {
-            string? name;
-            lock (gate) name = store.Bindings.TryGetValue(id, out var b) ? b.DesignName : null;
-            name ??= id.ToString();
-
             if (GetDesignCached(id) is not { } design)
             {
-                log.Debug("[Proteus] design-binding: {0} rejected — gone from Glamourer.", name);
+                log.Debug("[Proteus] design-binding: {0} rejected — gone from Glamourer.", id);
                 continue;
             }
 
             string? why = null;
             StateMatches(StripCarriers(design, carriers), state, out _, r => why ??= r);
-            log.Debug("[Proteus] design-binding: {0} rejected — {1}", name, why ?? "(no reason reported)");
+            log.Debug("[Proteus] design-binding: {0} rejected — {1}", id, why ?? "(no reason reported)");
         }
     }
 
@@ -2752,7 +2803,7 @@ public partial class DesignBindingService : IDisposable
             }
             else if (GetDesignCached(lastId) is not { } design)
             {
-                ReportStep1Once($"design {b.DesignName ?? lastId.ToString()} is gone from Glamourer");
+                ReportStep1Once($"design {lastId} is gone from Glamourer");
             }
             else
             {
@@ -2761,7 +2812,7 @@ public partial class DesignBindingService : IDisposable
                 if (BootIdStillApplies(design, state, r => why ??= r))
                 {
                     AdoptRemembered(b, lastId);
-                    FinishBootRestore($"adopted last active design {b.DesignName ?? lastId.ToString()} ({b.Mods.Count} mods)");
+                    FinishBootRestore($"adopted last active design {lastId} ({b.Mods.Count} mods)");
                     Rehold(b, lastId);
                     return;
                 }
@@ -2770,11 +2821,11 @@ public partial class DesignBindingService : IDisposable
                 if (!final)
                 {
                     log.Debug("[Proteus] boot restore: {0} does not match yet ({1}) — state may still be settling.",
-                        b.DesignName ?? lastId.ToString(), why ?? "no reason reported");
+                        lastId, why ?? "no reason reported");
                     return;
                 }
                 log.Information("[Proteus] boot restore: {0} no longer matches the character ({1}) — trying every binding.",
-                    b.DesignName ?? lastId.ToString(), why ?? "no reason reported");
+                    lastId, why ?? "no reason reported");
             }
         }
 
@@ -2793,7 +2844,7 @@ public partial class DesignBindingService : IDisposable
 
         if (!BootMatchMayRestore(bootAtLogin, config.DesignBindingFollowsAutomation))
         {
-            FinishBootRestore($"{picked.DesignName ?? pick.ToString()} matched at login, but following Glamourer's "
+            FinishBootRestore($"{pick} matched at login, but following Glamourer's "
                             + "automation is off — leaving Proteus as it is");
             return;
         }
@@ -2803,7 +2854,7 @@ public partial class DesignBindingService : IDisposable
         // settings, so adopting alone would put this look's colours on that look's mods. Restore in full, as the
         // live apply path would have. Before FinishBootRestore, which releases the holds when nothing is active.
         Restore(pick);
-        FinishBootRestore($"restored matched design {picked.DesignName ?? pick.ToString()}");
+        FinishBootRestore($"restored matched design {pick}");
     }
 
     /// <summary>
@@ -3095,32 +3146,17 @@ public partial class DesignBindingService : IDisposable
         {
             log.Warning(ex, "[Proteus] Failed to load design bindings; starting empty.");
             store = new();
+            file.Unread = true;
         }
     }
 
-    // Latest serialized store awaiting a write, and the gate that keeps writes from interleaving.
-    private readonly object writeGate = new();
-    private string? pendingJson;
-
     /// <summary>
     /// Serialize now (the caller holds <c>gate</c>) but write off the calling thread, since the file reaches tens of
-    /// MB. The newest snapshot wins; superseded flushes find nothing and skip.
+    /// MB. The newest snapshot wins.
     /// </summary>
     private void SaveDeferred()
     {
-        try { Interlocked.Exchange(ref pendingJson, JsonSerializer.Serialize(store, JsonOpts)); }
-        catch (Exception ex) { log.Warning(ex, "[Proteus] Failed to serialize design bindings."); return; }
-
-        Task.Run(() =>
-        {
-            lock (writeGate)
-            {
-                var json = Interlocked.Exchange(ref pendingJson, null);
-                if (json == null) return;   // a later flush already wrote a newer snapshot
-                try { File.WriteAllText(storePath, json); }
-                catch (Exception ex) { log.Warning(ex, "[Proteus] Failed to save design bindings."); }
-            }
-        });
+        file.Later(Serialized());
     }
 
     /// <summary>
@@ -3153,16 +3189,13 @@ public partial class DesignBindingService : IDisposable
                 oldDir, newDir, records, look ? ", live override moved" : "", held ? ", temporary hold moved" : "");
     }
 
-    private void Save()
+    /// <summary>Serialize and write now (the caller holds <c>gate</c>). False when it isn't on disk.</summary>
+    private bool Save() => file.Now(Serialized());
+
+    private string? Serialized()
     {
-        try
-        {
-            File.WriteAllText(storePath, JsonSerializer.Serialize(store, JsonOpts));
-        }
-        catch (Exception ex)
-        {
-            log.Warning(ex, "[Proteus] Failed to save design bindings.");
-        }
+        try { return JsonSerializer.Serialize(store, JsonOpts); }
+        catch (Exception ex) { log.Warning(ex, "[Proteus] Failed to serialize design bindings."); return null; }
     }
 
     private static Dictionary<string, OverlayGearOverride> CloneGear(IEnumerable<ProteusModBinding> mods)

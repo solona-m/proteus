@@ -109,7 +109,7 @@ public class SuiteBudgetTests
         "OutfitOrderLocalTests.Geometrics_jacket_stays_outside_the_bras_refit_on_Rue",
         "CrossSexNudeLegsLocalTests.Nude_legs_reach_tbse_gen_a",
         "OtherRaceRefitLocalTests.A_midlander_refit_of_the_highlander_shirt_has_no_new_folds",
-        "SizeSetMadeOnLocalTests.Made_on_is_only_a_fallback_for_This_Old_Thing",
+        "SizeSetMadeOnLocalTests.This_Old_Things_own_sizes_stay_theirs_whatever_is_chosen",
         "SizeSetSourceTests.A_covered_bust_garment_is_chosen_by_its_body",
     };
 

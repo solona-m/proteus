@@ -1631,7 +1631,7 @@ public class TextureLoader
     /// <summary>Encode an RGBA8 buffer to raw BC5/BC7 blocks (mip 0 only), linear block order — the layout
     /// FFXIV/Lumina expect on read-back. BC5 keeps only R,G; callers pick it only where B/A carry no data.
     /// Uses the native SIMD shim when available; falls back to managed BCnEncoder.Net otherwise.</summary>
-    private byte[] EncodeBlockCompressed(byte[] rgba, int width, int height, TexEncoding encoding)
+    internal byte[] EncodeBlockCompressed(byte[] rgba, int width, int height, TexEncoding encoding)
     {
         if (_nativeAvailable)
         {

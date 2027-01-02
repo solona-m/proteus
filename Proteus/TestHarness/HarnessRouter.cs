@@ -27,7 +27,7 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
         ("POST", "/actions/variant-repoint"), ("POST", "/actions/hair-port"), ("POST", "/actions/equip"),
         ("POST", "/actions/mod-settings"), ("POST", "/actions/put-back"), ("GET", "/bindings"),
         ("POST", "/actions/glamourer-apply"), ("POST", "/actions/binding-edit"), ("GET", "/jobs/{id}"),
-        ("GET", "/studio"), ("GET", "/studio/pick-probe"), ("POST", "/actions/studio-open"), ("POST", "/actions/studio-set"), ("POST", "/actions/studio-drag"), ("POST", "/actions/studio-accessory"), ("POST", "/actions/studio-reconcile"), ("POST", "/actions/studio-switch"),
+        ("GET", "/studio"), ("GET", "/studio/pick-probe"), ("POST", "/actions/studio-open"), ("POST", "/actions/studio-set"), ("POST", "/actions/studio-drag"), ("POST", "/actions/studio-comb"), ("GET", "/studio/flow"), ("POST", "/actions/studio-shine"), ("POST", "/actions/studio-accessory"), ("POST", "/actions/studio-reconcile"), ("POST", "/actions/studio-switch"),
         ("GET", "/matcaps"), ("POST", "/actions/matcap-image"), ("POST", "/actions/matcap"), ("POST", "/actions/matcap-preview"),
         ("POST", "/actions/boot-rearm"), ("POST", "/actions/sidecar-edit"), ("GET", "/sidecar"), ("POST", "/actions/auto-refit"),
         ("POST", "/actions/output-lock"), ("POST", "/actions/shell-fault"), ("POST", "/actions/auto-redraw"),
@@ -71,6 +71,9 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
                 "/actions/studio-open" => await StudioOpen(request),
                 "/actions/studio-set" => await StudioSet(request),
                 "/actions/studio-drag" => await StudioDrag(request),
+                "/actions/studio-comb" => await StudioComb(request),
+                "/studio/flow" => await StudioFlow(request),
+                "/actions/studio-shine" => await StudioShine(request),
                 "/actions/studio-accessory" => await StudioAccessoryAction(request),
                 "/actions/studio-reconcile" => await StudioPartsAction(request, StudioPartsJob.Kind.Reconcile),
                 "/actions/studio-switch" => await StudioPartsAction(request, StudioPartsJob.Kind.Switch),
@@ -282,10 +285,10 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
         => hair is { Length: > 0 } && HairPortPlan.Parse(hair.Replace('\\', '/')) != null ? hair : null;
 
     /// <summary>The races asked for, as playable race codes "c0101", de-duplicated in the order asked.</summary>
-    internal static (List<ushort>? Races, string? Error) ParseRaces(JsonElement races)
+    internal static (List<ushort>? Races, string? Error) ParseRaces(JsonElement races, string field = "races")
     {
         if (races.ValueKind != JsonValueKind.Array || races.GetArrayLength() == 0)
-            return (null, "races must be a non-empty array of race codes like \"c0101\"");
+            return (null, $"{field} must be a non-empty array of race codes like \"c0101\"");
         var list = new List<ushort>();
         foreach (var item in races.EnumerateArray())
         {
@@ -300,12 +303,12 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
     }
 
     /// <summary>
-    /// The Studio's Port (<c>races</c>, or its default ticks) or Remove ports (<c>remove: true</c>) for a mod's hairstyle,
+    /// The Studio's Port (<c>races</c>, those also in <c>ears</c> on their line "with ears" and those in <c>both</c> on both, or its default ticks) or Remove ports (<c>remove: true</c>) for a mod's hairstyle,
     /// as a job, after a backup.
     /// </summary>
     private async Task<HarnessResponse> HairPortAction(HarnessRequest request)
     {
-        var (body, bad) = JsonBody(request, "mod", "hair", "races", "remove");
+        var (body, bad) = JsonBody(request, "mod", "hair", "races", "ears", "both", "remove");
         if (bad != null) return bad;
         string? mod = OptionalString(body, "mod", out bad);
         if (bad != null) return bad;
@@ -318,6 +321,21 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
         {
             (races, var error) = ParseRaces(racesValue);
             if (races == null) return HarnessResponse.Error(400, "invalid-field", error!);
+        }
+        var lines = races?.ToDictionary(r => r, _ => HairLines.Plain);
+        foreach (var (field, line) in new[] { ("ears", HairLines.Ears), ("both", HairLines.Both) })
+        {
+            if (!body.TryGetProperty(field, out var value)) continue;
+            var (list, error) = ParseRaces(value, field);
+            if (list == null) return HarnessResponse.Error(400, "invalid-field", error!);
+            foreach (ushort r in list)
+            {
+                if (!HairPortBaker.HasEars(r) || lines?.ContainsKey(r) != true)
+                    return HarnessResponse.Error(400, "invalid-field", $"{field}: c{r:D4} must be a Miqo'te race that is also in races");
+                if (lines[r] != HairLines.Plain)
+                    return HarnessResponse.Error(400, "invalid-field", $"{field}: c{r:D4} is in ears already; give one or the other");
+                lines[r] = line;
+            }
         }
         bool remove = false;
         if (body.TryGetProperty("remove", out var removeValue))
@@ -336,7 +354,7 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
             string modRoot = Path.Combine(mods!.ModsRoot, dir!);
             if (HairBusy("hair-port", modRoot) is { } busy) return busy;
             var job = new HarnessJob(HarnessJobs.NewJobId(), remove ? "hair-remove" : "hair-port", dir!);
-            var args = new HairPortJob.Args(dir!, modRoot, hair, races, remove);
+            var args = new HairPortJob.Args(dir!, modRoot, hair, lines, remove);
             _ = jobs.Start(job, j => HairPortJob.Run(jobs, j, args));
             started = true;
             return HarnessResponse.Json(202, new { job = job.Id, modDir = dir, state = "queued" });
@@ -702,7 +720,8 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
 
     /// <summary>
     /// The body keys, as the size set's table names them, in the order asked: each through
-    /// <see cref="SizeSetBatch.ParseKeys"/>, with <c>@women</c> allowed only on a men's body.
+    /// <see cref="SizeSetBatch.ParseKeys"/>, with <c>@women</c> allowed only on a men's body and <c>@men</c> only on a
+    /// women's (<see cref="SizeSetKey"/>).
     /// </summary>
     internal static (List<string>? Keys, string? Error) ParseBodies(JsonElement bodies)
     {
@@ -713,15 +732,17 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
         {
             if (item.ValueKind != JsonValueKind.String || item.GetString() is not { Length: > 0 } raw)
                 return (null, "every body must be a non-empty string");
-            bool across = raw.EndsWith(SizeSetRefit.AcrossSuffix, StringComparison.OrdinalIgnoreCase);
-            string baseKey = across ? raw[..^SizeSetRefit.AcrossSuffix.Length] : raw;
+            string lower = raw.ToLowerInvariant();
+            string suffix = new[] { SizeSetKey.ForMenSuffix, SizeSetKey.ForWomenSuffix }
+                .FirstOrDefault(s => lower.EndsWith(s, StringComparison.Ordinal)) ?? "";
+            string baseKey = raw[..^suffix.Length];
             if (baseKey.Equals("all", StringComparison.OrdinalIgnoreCase) || baseKey.Contains(','))
                 return (null, $"'{raw}' is not one body key");
             var parsed = SizeSetBatch.ParseKeys(baseKey, out var error);
             if (parsed is not [var key]) return (null, error ?? $"'{raw}' is not one body key");
-            if (across && !SupportedBodies.Choices.Any(c => c.Key == key && c.Male))
-                return (null, $"'{raw}': {SizeSetRefit.AcrossSuffix} is only for a men's body");
-            string full = across ? key + SizeSetRefit.AcrossSuffix : key;
+            string full = key + suffix;
+            if (suffix.Length > 0 && !(SizeSetKey.Parse(full) is { Kind: not SizeSetKeyKind.Own, IsKnown: true }))
+                return (null, $"'{raw}': {suffix} is only for a known {(suffix == SizeSetKey.ForMenSuffix ? "men's" : "women's")} body");
             if (!keys.Contains(full)) keys.Add(full);
         }
         return (keys, null);
@@ -745,7 +766,7 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
 
     private async Task<HarnessResponse> Refit(HarnessRequest request)
     {
-        var (body, bad) = JsonBody(request, "mod", "bodies", "remake", "keepHiddenSkin", "pubes");
+        var (body, bad) = JsonBody(request, "mod", "bodies", "remake", "keepHiddenSkin", "pubes", "ends", "madeOn", "madeOnSize");
         if (bad != null) return bad;
         string? mod = OptionalString(body, "mod", out bad);
         if (bad != null) return bad;
@@ -775,6 +796,19 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
                 return HarnessResponse.Error(400, "invalid-field", "pubes must be true or false");
             pubes = pubesValue.GetBoolean();
         }
+        bool? ends = null;
+        if (body.TryGetProperty("ends", out var endsValue))
+        {
+            if (endsValue.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                return HarnessResponse.Error(400, "invalid-field", "ends must be true or false");
+            ends = endsValue.GetBoolean();
+        }
+        string? madeOn = OptionalString(body, "madeOn", out bad);
+        if (bad != null) return bad;
+        string? madeOnSize = OptionalString(body, "madeOnSize", out bad);
+        if (bad != null) return bad;
+        if (madeOnSize != null && madeOn == null)
+            return HarnessResponse.Error(400, "invalid-field", "madeOnSize needs madeOn");
 
         if (!jobs.TryReserve()) return HarnessResponse.Error(409, "busy", "a job is already running");
         bool started = false;
@@ -784,7 +818,8 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
             if (error != null) return error;
             if (HairBusy("refit", Path.Combine(mods!.ModsRoot, dir!)) is { } hairBusy) return hairBusy;
             var job = new HarnessJob(HarnessJobs.NewJobId(), "refit", dir!);
-            var args = new RefitJob.Args(dir!, Path.Combine(mods!.ModsRoot, dir!), keys, remake, mods, keepHiddenSkin, pubes);
+            var args = new RefitJob.Args(dir!, Path.Combine(mods!.ModsRoot, dir!), keys, remake, mods, keepHiddenSkin, pubes,
+                                         ends, madeOn, madeOnSize);
             _ = jobs.Start(job, j => RefitJob.Run(jobs, j, args));
             started = true;
             return HarnessResponse.Json(202, new { job = job.Id, modDir = dir, state = "queued" });

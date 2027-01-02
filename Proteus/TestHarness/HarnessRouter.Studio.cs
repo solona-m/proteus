@@ -92,6 +92,66 @@ internal sealed partial class HarnessRouter
         return StudioAnswer(result);
     }
 
+    /// <summary><c>POST /actions/studio-comb</c>: a stroke of the Hair flow tool, saved; undone as a drag is.</summary>
+    private async Task<HarnessResponse> StudioComb(HarnessRequest request)
+    {
+        var (body, bad) = JsonBody(request, HarnessStudio.CombFields);
+        if (bad != null) return bad;
+        var (comb, error) = HarnessStudio.ParseComb(body);
+        if (comb == null) return HarnessResponse.Error(400, "invalid-field", error!);
+        var result = await OnFramework(() => changes.Gate(jobs.Busy, Game.AutoRefit().Busy) ?? changes.StudioComb(comb));
+        return StudioAnswer(result);
+    }
+
+    /// <summary><c>GET /studio/flow</c>: a part's strand directions. Read-only, so not gated.</summary>
+    private async Task<HarnessResponse> StudioFlow(HarnessRequest request)
+    {
+        var (flow, error) = HarnessStudio.ParseFlow(request.Query);
+        if (flow == null) return HarnessResponse.Error(400, "invalid-field", error!);
+        var result = await OnFramework(() =>
+        {
+            if (Game.Studio is not { } port) return ChangeResult.Fail(503, "studio-unavailable", "the Studio is not available");
+            var outcome = port.Flow(flow);
+            return outcome.Refused is { } r ? ChangeResult.Fail(r.Status, r.Code, r.Message) : ChangeResult.Ok(outcome.Body!);
+        });
+        return StudioAnswer(result);
+    }
+
+    /// <summary>
+    /// <c>POST /actions/studio-shine</c> <c>{percent}</c>: the Hair flow tool's Shine slider, as a job. The textures it
+    /// writes are recorded with the session and put back with it.
+    /// </summary>
+    private async Task<HarnessResponse> StudioShine(HarnessRequest request)
+    {
+        var (body, bad) = JsonBody(request, "percent");
+        if (bad != null) return bad;
+        var (percent, error) = HarnessStudio.ParseShine(body);
+        if (percent is not { } wanted) return HarnessResponse.Error(400, "invalid-field", error!);
+        if (changes.Stopping) return HarnessResponse.Error(503, "harness-stopping", "the test harness is stopping");
+
+        if (!jobs.TryReserve()) return HarnessResponse.Error(409, "busy", "a job is already running");
+        bool started = false;
+        try
+        {
+            var (refused, run, dir) = await OnFramework(() =>
+            {
+                if (Game.AutoRefit().Busy)
+                    return (ChangeResult.Fail(409, "auto-refit-busy", "auto refit is working; wait for /state autoRefit.busy == false"), 0, (string?)null);
+                var (r, n) = changes.StudioShine(wanted);
+                return (r, n, changes.StudioSessionNow?.ModDir);
+            });
+            if (refused != null) return StudioAnswer(refused);
+            var job = new HarnessJob(HarnessJobs.NewJobId(), "studio-shine", dir ?? "");
+            _ = jobs.Start(job, j => StudioShineJob.Run(jobs, j, new StudioShineJob.Args(run, changes)));
+            started = true;
+            return HarnessResponse.Json(202, new { job = job.Id, state = "queued" });
+        }
+        finally
+        {
+            if (!started) jobs.Release();
+        }
+    }
+
     /// <summary>
     /// <c>POST /actions/studio-accessory</c> <c>{parts, name?}</c>: "Save the selected parts to an accessory mod" on the
     /// session's model, as a job. The source mod is never written; the new mod is kept, never put back (as install-mod's).

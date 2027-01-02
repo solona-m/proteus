@@ -300,6 +300,17 @@ public static class GearBindingPlanner
         return entry.TurnsOff && dropped ? moved with { TurnsOff = false, HandSet = false, Original = live } : moved;
     }
 
+    /// <summary>
+    /// Bind to All saved the mod as on for a worn piece that last wrote it off, and it is on now: the record takes that over,
+    /// so the mod goes off with the piece. Left alone it would read as the player's own change and stay on. Every other
+    /// record already gives the right departure, and taking the live value there would write the old settings over the
+    /// player's. A mod known to have been on before the piece is never taken over.
+    /// </summary>
+    /// <param name="bringsOn">The owner's binding, as it is now, has the mod on (<see cref="BringsOn"/>).</param>
+    public static bool RebindAdopts(LedgerEntry entry, bool bringsOn, ModSettingState live)
+        => entry.Kind == ClaimKind.Explicit && !entry.Written.Enabled && (entry.TurnsOff || !entry.Original.Enabled)
+        && bringsOn && live.Enabled;
+
     /// <summary>The mod is set as the binding captured it; a captured group the mod no longer has is ignored.</summary>
     public static bool AsCaptured(ProteusModBinding captured, ModSettingState live)
         => captured.Enabled == live.Enabled && captured.Priority == live.Priority

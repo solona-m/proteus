@@ -94,6 +94,22 @@ public class SizeSetLaunchTests
         Assert.Null(prepared.Request.Across);
     }
 
+    [Fact]
+    [Trait("Plan", "AC-shared-model-womens-sizes-4")]
+    public void Prepare_carries_made_on_size_and_asks_for_skeletons_for_womens_versions() // [AC-shared-model-womens-sizes-4]
+    {
+        SizeSetLaunch.Prepared With(string? madeOn, string? size, params string[] keys)
+            => SizeSetLaunch.Prepare(NoMods, @"C:\mods", _ => new Dictionary<string, string?>(), @"C:\mods\Outfit", keys, true, false,
+                                     true, false, false, madeOn, null, _ => null, Log, madeOnSize: size);
+        var r = With("Bibo+", "M", "rue@men").Request;
+        Assert.Equal(("Bibo+", "M"), (r.MadeOn, r.MadeOnSize));
+        Assert.NotNull(r.Across);
+        Assert.Null(With(null, "M", "rue").Request.MadeOnSize);   // never a size without its body
+        Assert.Null(With("Bibo+", null, "rue").Request.Across);
+        Assert.Null(With("Bibo+", null, "tbse@men").Request.Across);
+    }
+
+
     private sealed class Posts
     {
         public int Count;

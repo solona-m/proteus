@@ -27,8 +27,8 @@ namespace Proteus.Tests;
 internal static class SyntheticModel
 {
     // Vertex element types and usages, as the model format numbers them (see SecondSkinWriter.ReadTyped).
-    private const byte Float2 = 1, Float3 = 2, UByte4 = 5, Half4 = 14;
-    private const byte UsePosition = 0, UseBlendWeight = 1, UseBlendIndices = 2, UseNormal = 3, UseUV = 4;
+    private const byte Float2 = 1, Float3 = 2, UByte4 = 5, UByte4n = 8, Half2 = 13, Half4 = 14;
+    private const byte UsePosition = 0, UseBlendWeight = 1, UseBlendIndices = 2, UseNormal = 3, UseUV = 4, UseFlow = 5, UseBinormal = 6;
 
     /// <summary>A skinned model's stream 0: position, four blend weights, four blend indices — the game's own layout.</summary>
     private const int SkinnedStride = 20;
@@ -518,7 +518,23 @@ internal static class SyntheticModel
     /// <param name="Weights">Per vertex, the bones it follows (at most four); null entries follow <c>n_root</c>.</param>
     /// <param name="Submeshes">Each submesh's attribute mask and its triangles, as indices into this mesh's vertices.</param>
     internal sealed record SurfaceMesh(string Material, Vector3[] Positions, Vector3[] Normals, Vector2[] Uv,
-                                       (string Bone, float W)[]?[] Weights, (uint AttrMask, int[] Triangles)[] Submeshes);
+                                       (string Bone, float W)[]?[] Weights, (uint AttrMask, int[] Triangles)[] Submeshes)
+    {
+        /// <summary>Per vertex, the stored binormal (-1..1, with its handedness), as bodies carry one; null for none.</summary>
+        internal Vector4[]? Binormals { get; init; }
+
+        /// <summary>Shape keys on this mesh: each value re-points one of its index slots to another of its vertices.</summary>
+        internal (string Name, (ushort Slot, ushort Replace)[] Values)[] Shapes { get; init; } = [];
+
+        /// <summary>Per vertex, a flow direction (usage 5) after the binormal, as anisotropic models carry; null for none.</summary>
+        internal Vector4[]? Flow { get; init; }
+
+        /// <summary>Store uv0 as two halves, as many game models do.</summary>
+        internal bool HalfUv { get; init; }
+
+        internal int UvBytes => HalfUv ? 4 : UvStride;
+        internal int Stride1 => UvBytes + (Binormals != null ? 4 : 0) + (Flow != null ? 4 : 0);
+    }
 
     /// <summary>Stream 0 of a <see cref="BuildSurface"/> model: position, normal, blend weights, blend indices.</summary>
     private const int SurfaceStride = 32;
@@ -554,6 +570,9 @@ internal static class SyntheticModel
         var attrOff = Intern(attrNames);
         var boneOff = Intern(bones);
         var matOff = Intern(materials);
+        var shapeList = meshes.SelectMany((m, i) => m.Shapes.Select(s => (Mesh: i, s.Name, s.Values))).ToList();
+        var shapeOff = Intern(shapeList.Select(s => s.Name));
+        var meshStarts = new List<uint>();
         var strings = strMs.ToArray();
 
         var vBuf = new MemoryStream();
@@ -568,6 +587,7 @@ internal static class SyntheticModel
                 throw new ArgumentException("a mesh's vertices must fit 16-bit indices");
             uint meshVtxOffset = (uint)vBuf.Position;
             uint meshStartIndex = indexCursor;
+            meshStarts.Add(meshStartIndex);
             for (int i = 0; i < mesh.Positions.Length; i++)
             {
                 var vtx = new byte[SurfaceStride];
@@ -595,10 +615,14 @@ internal static class SyntheticModel
                 vBuf.Write(vtx);
             }
             uint meshUvOffset = (uint)vBuf.Position;
-            foreach (var uv in mesh.Uv)
+            for (int i = 0; i < mesh.Uv.Length; i++)
             {
-                vBuf.Write(BitConverter.GetBytes(uv.X));
-                vBuf.Write(BitConverter.GetBytes(uv.Y));
+                var uv = mesh.Uv[i];
+                vBuf.Write(mesh.HalfUv ? BitConverter.GetBytes((Half)uv.X) : BitConverter.GetBytes(uv.X));
+                vBuf.Write(mesh.HalfUv ? BitConverter.GetBytes((Half)uv.Y) : BitConverter.GetBytes(uv.Y));
+                static byte Stored(float f) => (byte)MathF.Round((f * 0.5f + 0.5f) * 255f);
+                foreach (var frame in new[] { mesh.Binormals, mesh.Flow })
+                    if (frame != null) vBuf.Write([Stored(frame[i].X), Stored(frame[i].Y), Stored(frame[i].Z), Stored(frame[i].W)]);
             }
 
             int meshIndices = 0;
@@ -626,7 +650,7 @@ internal static class SyntheticModel
             W32(mo, 20, meshVtxOffset);
             W32(mo, 24, meshUvOffset);
             mo[32] = SurfaceStride;
-            mo[33] = UvStride;
+            mo[33] = (byte)mesh.Stride1;
             mo[35] = 2;
             meshBytes.Add(mo);
         }
@@ -639,10 +663,17 @@ internal static class SyntheticModel
         WriteElem(decl, 1, 0, 12, Float3, UseNormal, 0);
         WriteElem(decl, 2, 0, 24, UByte4, UseBlendWeight, 0);
         WriteElem(decl, 3, 0, 28, UByte4, UseBlendIndices, 0);
-        WriteElem(decl, 4, 1, 0, Float2, UseUV, 0);
-        for (int m = 0; m < meshes.Length; m++) ms.Write(decl);
+        foreach (var mesh in meshes)
+        {
+            WriteElem(decl, 4, 1, 0, mesh.HalfUv ? Half2 : Float2, UseUV, 0);
+            if (mesh.Binormals != null) WriteElem(decl, 5, 1, (byte)mesh.UvBytes, UByte4n, UseBinormal, 0);
+            else decl.AsSpan(5 * 8, 8).Fill(0xFF);
+            if (mesh.Flow != null) WriteElem(decl, 6, 1, (byte)(mesh.Stride1 - 4), UByte4n, UseFlow, 0);
+            else decl.AsSpan(6 * 8, 8).Fill(0xFF);
+            ms.Write(decl);
+        }
 
-        ms.Write(U32((uint)(attrNames.Count + bones.Length + materials.Count)));
+        ms.Write(U32((uint)(attrNames.Count + bones.Length + materials.Count + shapeList.Count)));
         ms.Write(U32((uint)strings.Length));
         ms.Write(strings);
 
@@ -654,6 +685,9 @@ internal static class SyntheticModel
         W16(mh, 10, (ushort)materials.Count);
         W16(mh, 12, (ushort)bones.Length);
         W16(mh, 14, 1);
+        W16(mh, 16, (ushort)shapeList.Count);
+        W16(mh, 18, (ushort)shapeList.Count);
+        W16(mh, 20, (ushort)shapeList.Sum(s => s.Values.Length));
         mh[22] = 1;
         BitConverter.GetBytes(1f).CopyTo(mh, 28);
         BitConverter.GetBytes(1f).CopyTo(mh, 32);
@@ -672,6 +706,25 @@ internal static class SyntheticModel
         ms.Write(U16Bytes((ushort)bones.Length));
         for (int b = 0; b < bones.Length; b++) ms.Write(U16Bytes((ushort)b));
         if (bones.Length % 2 == 1) ms.Write(U16Bytes(0));
+
+        for (int i = 0; i < shapeList.Count; i++)
+        {
+            var shape = new byte[16];
+            W32(shape, 0, shapeOff[i]);
+            W16(shape, 4, (ushort)i);
+            W16(shape, 10, 1);
+            ms.Write(shape);
+        }
+        uint valueStart = 0;
+        foreach (var shape in shapeList)
+        {
+            ms.Write(U32(meshStarts[shape.Mesh]));
+            ms.Write(U32((uint)shape.Values.Length));
+            ms.Write(U32(valueStart));
+            valueStart += (uint)shape.Values.Length;
+        }
+        foreach (var shape in shapeList)
+            foreach (var (slot, replace) in shape.Values) { ms.Write(U16Bytes(slot)); ms.Write(U16Bytes(replace)); }
 
         ms.Write(U32((uint)(subTotal * bones.Length * 2)));
         for (int i = 0; i < subTotal; i++)

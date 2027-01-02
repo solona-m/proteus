@@ -2,7 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Proteus.TestHarness;
+namespace Proteus.Services;
 
 /// <summary>Another screenshot is still being taken.</summary>
 internal sealed class CaptureBusyException() : Exception("a screenshot is already being taken");

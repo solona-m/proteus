@@ -58,7 +58,7 @@ public class HairPortOtherSourceTests
         Assert.Equal(HairPortPanel.State.PortedElsewhere, row.State);
         Assert.Equal(Miqo, row.PortedFrom, StringComparer.OrdinalIgnoreCase);
         Assert.True(HairPortPanel.CanTick(row));
-        Assert.DoesNotContain((ushort)201, HairPortPanel.DefaultTicks(ReadRows(mod, AuRa)));
+        Assert.DoesNotContain((ushort)201, HairPortPanel.DefaultTicks(ReadRows(mod, AuRa)).Keys);
         Assert.Contains($"c0801h{Id:D4}", HairPortPanel.StateText(row));
     }
 

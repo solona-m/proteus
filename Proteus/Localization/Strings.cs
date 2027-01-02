@@ -377,7 +377,7 @@ public sealed class SizeSetStrings
 
     /// <summary>{0} is the shoes and gloves left out, as pieces are named ("Feet — e6116"), joined with ", ".</summary>
     public readonly string EndsLeftOutFmt = ProteusLoc.Localize("SizeSet.EndsLeftOut.Fmt",
-        "Shoes and gloves left out ({0}): tick “Include shoes and gloves” to size them and make their men's versions.");
+        "Shoes and gloves left out ({0}). Tick “Include shoes and gloves” to make sizes of them.");
 
     /// <summary>{0} is a women's piece ("Hands — e0613").</summary>
     public readonly string AuthorsMensFmt = ProteusLoc.Localize("SizeSet.AuthorsMens.Fmt",
@@ -466,6 +466,16 @@ public sealed class SizeSetStrings
     public readonly string NothingAddedSeeLeftOut = ProteusLoc.Localize("SizeSet.NothingAdded.SeeLeftOut",
         "No sizes were added. Why is listed under \"Left out\" below.");
 
+    /// <summary>{0} is the piece, {1} the size, {2} the group's Original option.</summary>
+    public readonly string OriginalIsItFmt = ProteusLoc.Localize("SizeSet.OriginalIsIt.Fmt",
+        "{0}: it was made on {1}'s shape, so there was nothing to make. For {1}, use the boot or glove as the author made it "
+      + "(\"{2}\", if the mod has that option).");
+
+    /// <summary>{0} is the piece, {1} the size, {2} the group's Original option.</summary>
+    public readonly string OriginalIsItStaleFmt = ProteusLoc.Localize("SizeSet.OriginalIsIt.Stale.Fmt",
+        "{0}: it was made on {1}'s shape, but the mod still has a {1} made earlier from another \"Made on\", and that one was "
+      + "left as it was. For {1}, use the boot or glove as the author made it (\"{2}\", if the mod has that option).");
+
     public readonly string NothingAddedSeeLog = ProteusLoc.Localize("SizeSet.NothingAdded.SeeLog",
         "No sizes were added. The Dalamud log (/xllog) says why for each size.");
 
@@ -478,9 +488,9 @@ public sealed class SizeSetStrings
     public readonly string MadeOnAuto = ProteusLoc.Localize("SizeSet.MadeOn.Auto", "Find it for me");
 
     public readonly string MadeOnTip = ProteusLoc.Localize("SizeSet.MadeOn.Tip",
-        "The body mod this mod's chest and legs were made on. Used only for sizes Proteus can't read itself, such as a "
-      + "mod made on an older release of a body (Bibo+ before Dawntrail, say). Leave it as Find it for me unless Proteus "
-      + "says it couldn't tell.");
+        "The body mod this mod was made on. For its chest and legs it is always used, even with very little "
+      + "skin to go by; only a size whose skin is clearly another body's stays on that one, and Check in game "
+      + "says so. A boot with no skin is sized on it too. Leave it as Find it for me if you don't know.");
 
     /// <summary>{0} is the piece.</summary>
     public readonly string UnreadableMadeOnFmt = ProteusLoc.Localize("SizeSet.UnreadableMadeOn.Fmt",
@@ -506,8 +516,9 @@ public sealed class SizeSetStrings
     /// <summary>{0} is the piece, {1} the body chosen under "Made on". Its option names give none of that body's sizes
     /// (KAN-6).</summary>
     public readonly string MadeOnNoSizeNameFmt = ProteusLoc.Localize("SizeSet.MadeOnNoSizeName.Fmt",
-        "{0}: it hasn't enough skin to tell its sizes by, and none of its option names gives one of {1}'s sizes, so no "
-      + "sizes were made of it.");
+        "{0}: it hasn't enough skin to tell its sizes by, and none of its option names gives one of {1}'s "
+      + "sizes, so no sizes were made of it. Choose the size it was made on under \"Made on\", and add the "
+      + "sizes again.");
 
     /// <summary>{0} is the piece, {1} the body chosen under "Made on". Proteus knows no named sizes of that body for the
     /// piece's slot (KAN-6).</summary>
@@ -520,11 +531,43 @@ public sealed class SizeSetStrings
         "{0}: it hasn't enough skin to tell its sizes by, so its sizes were taken as the {1} sizes their names give (Small "
       + "as S, and so on); any whose name gives none weren't used.");
 
-    /// <summary>{0} is the piece, {1} the body chosen under "Made on", {2} the size the CLI's --made-on-size gave. Said
-    /// under "Check in game"; headless only.</summary>
+    /// <summary>{0} is the piece, {1} the body chosen under "Made on", {2} the size chosen with it. Said under
+    /// "Check in game".</summary>
     public readonly string MadeOnGivenFmt = ProteusLoc.Localize("SizeSet.MadeOnGiven.Fmt",
-        "{0}: it hasn't enough skin to tell its sizes by and none of its option names gives a size, so it was taken as "
-      + "made on {1}'s {2} size, as --made-on-size says.");
+        "{0}: it hasn't enough skin to tell its sizes by and none of its option names gives a size, so it "
+      + "was taken as made on {1}'s {2} size, the one chosen.");
+
+    /// <summary>{0} is the piece, {1} the body chosen under "Made on". Said under "Check in game".</summary>
+    public readonly string MadeOnFromWomensFmt = ProteusLoc.Localize("SizeSet.MadeOnFromWomens.Fmt",
+        "{0}: it's the women's model under the men's name, so its men's sizes were made from the women's model, as made on {1}.");
+
+    /// <summary>{0} is the piece, {1} the size made, {2} the body size used, {3} the body size it was read as. Said under "Check in game".</summary>
+    public readonly string MadeOnSameBuildFmt = ProteusLoc.Localize("SizeSet.MadeOnSameBuild.Fmt",
+        "{0}: \"{1}\" was made as from {2} instead of {3}: the same build, and more of it matches the new body.");
+
+    /// <summary>{0} is the piece, {1} the body chosen under "Made on".</summary>
+    public readonly string MadeOnNoTwinFmt = ProteusLoc.Localize("SizeSet.MadeOnNoTwin.Fmt",
+        "{0}: {1} has only women's models for it, and the mod has no women's model beside this one to make it from, so no sizes were made of it.");
+
+    /// <summary>{0} is the piece, {1} the body chosen under "Made on".</summary>
+    public readonly string MadeOnOtherShapeFmt = ProteusLoc.Localize("SizeSet.MadeOnOtherShape.Fmt",
+        "{0}: {1} has only women's models for it, and this men's model is a different shape from the women's one beside it, so no sizes were made of it. Choose the men's body it was made on.");
+
+    /// <summary>{0} is the piece, {1} the body chosen under "Made on".</summary>
+    public readonly string MadeOnNoModelsFmt = ProteusLoc.Localize("SizeSet.MadeOnNoModels.Fmt",
+        "{0}: {1} has no models for this part of this sex's body, so no sizes were made of it. Check the body chosen under \"Made on\".");
+
+    /// <summary>{0} is the piece, {1} the author's size, {2} the body chosen under "Made on", {3} that body's size. Said under "Check in game".</summary>
+    public readonly string MadeOnForcedFmt = ProteusLoc.Localize("SizeSet.MadeOnForced.Fmt",
+        "{0}: \"{1}\" doesn't show which of {2}'s sizes it was made on, so {3} was used as a best guess.");
+
+    /// <summary>The same, when the size is the one its option name gives or the one chosen: no guess.</summary>
+    public readonly string MadeOnForcedStatedFmt = ProteusLoc.Localize("SizeSet.MadeOnForcedStated.Fmt",
+        "{0}: \"{1}\" doesn't show which of {2}'s sizes it was made on, so {3} was used.");
+
+    /// <summary>{0} is the piece, {1} the author's size, {2} the size not made. Said under "Check in game".</summary>
+    public readonly string MadeOnForcedOwnFmt = ProteusLoc.Localize("SizeSet.MadeOnForcedOwn.Fmt",
+        "{0}: \"{2}\" wasn't made, because \"{1}\" was taken as that size. If \"{1}\" doesn't fit it, it was made on another size.");
 
     public readonly string LeftOut = ProteusLoc.Localize("SizeSet.LeftOut", "Left out:");
 
@@ -588,6 +631,41 @@ public sealed class SizeSetStrings
       + "once bent to a man's shape. They're saved in a group of their own, \"{1}\", so the women's sizes stay as they "
       + "are. Its women's shoes and gloves get men's versions too, refitted through their legs or arms, while “Include "
       + "shoes and gloves” is ticked, and a piece the author already made for men keeps theirs.");
+
+    /// <summary>{0} is a women's body ("Rue").</summary>
+    public readonly string ForWomenFmt = ProteusLoc.Localize("SizeSet.ForWomen.Fmt",
+        "{0} (for women)");
+
+    /// <summary>{0} is a women's body ("Rue"), {1} the shoes and gloves women borrow, joined with ", ".</summary>
+    public readonly string ForWomenTipFmt = ProteusLoc.Localize("SizeSet.ForWomen.Tip.Fmt",
+        "Women wear the men's model of {1}, because there is no women's one. Tick this to add women's models "
+      + "of it in {0}'s sizes. Men keep the author's model. If it has no skin to tell its body by, choose "
+      + "the body it was made on, and its size, under \"Made on\" first.");
+
+    public readonly string ForWomenNoGameData = ProteusLoc.Localize("SizeSet.ForWomen.NoGameData",
+        "The game's data couldn't be read, so Proteus can't tell whether women wear this mod's men's shoes "
+      + "or gloves. No women's sizes of them are offered.");
+
+    /// <summary>{0} is the piece, {1} the group's name.</summary>
+    public readonly string GroupTakenFmt = ProteusLoc.Localize("SizeSet.GroupTaken.Fmt",
+        "{0}: the mod already has a group of the author's called \"{1}\", so no women's sizes were made of it. "
+      + "Rename that group in Penumbra and add the sizes again.");
+
+    /// <summary>{0} is the piece: a shoe with no skin, and nothing chosen under "Made on".</summary>
+    public readonly string NoSkinChooseFmt = ProteusLoc.Localize("SizeSet.NoSkinChoose.Fmt",
+        "{0}: it has no skin to tell which body it was made on, so no sizes were made of it. Choose that "
+      + "body and its size under \"Made on\", and add the sizes again.");
+
+    public readonly string MadeOnSize = ProteusLoc.Localize("SizeSet.MadeOnSize",
+        "Its size") + "###sizeSetMadeOnSize";
+
+    public readonly string MadeOnSizeNames = ProteusLoc.Localize("SizeSet.MadeOnSize.Names",
+        "From the option names");
+
+    public readonly string MadeOnSizeTip = ProteusLoc.Localize("SizeSet.MadeOnSize.Tip",
+        "The size of that body this mod was made on. Used for every piece that doesn't show its size itself "
+      + "and has none of that body's sizes in its option names, such as a leather boot. Every other piece "
+      + "goes by its own skin or its option names.");
 
     /// <summary>The group a women's mod's men's versions are saved into.</summary>
     public readonly string MensGroup = ProteusLoc.Localize("SizeSet.MensGroup", "Men's body");
@@ -1044,6 +1122,16 @@ public sealed class HairPortStrings
     /// <summary>{0} is the other hairstyle, e.g. c0201h0108.</summary>
     public readonly string RacePortedFromFmt = ProteusLoc.Localize("HairPort.Studio.PortedFrom.Fmt",
         "ported from hairstyle {0} — porting this one replaces it");
+    public readonly string WithEarsFmt = ProteusLoc.Localize("HairPort.Studio.WithEars.Fmt", "{0} with ears");
+    public readonly string RacePortedWithEars = ProteusLoc.Localize("HairPort.Studio.PortedWithEars",
+        "ported with ears — port this one too to get a switch");
+    public readonly string RacePortedWithoutEars = ProteusLoc.Localize("HairPort.Studio.PortedWithoutEars",
+        "ported without ears — port this one too to get a switch");
+    /// <summary>{0} is the option group's name in the mod, "Miqo'te ears".</summary>
+    public readonly string EarsSwitchFmt = ProteusLoc.Localize("HairPort.Studio.EarsSwitch.Fmt",
+        "To turn the ears on or off, use \"{0}\" in this mod's options in Penumbra.");
+    public readonly string EarsSwitchOff = ProteusLoc.Localize("HairPort.Studio.EarsSwitchOff", "It may still be set to Off.");
+    public readonly string RaceNoEars = ProteusLoc.Localize("HairPort.Studio.NoEars", "the game's own hairstyle has no ears");
 
     /// <summary>{0} is the race number, {1} the other hairstyle, e.g. c0201h0108.</summary>
     public readonly string ReplacedFmt = ProteusLoc.Localize("HairPort.Replaced.Fmt",
@@ -1257,6 +1345,35 @@ public sealed class ModsStrings
     // here rather than at the call site so the concatenation happens once per language instead of once
     // per frame.
     public readonly string ColColors   = ProteusLoc.Localize("Mods.Col.Colors", "Colors") + "###modColors";
+
+    // Another bare header, naming the tab the button saves into.
+    public readonly string ColBindAll  = ProteusLoc.Localize("Tab.Bindings", "Bindings") + "###modBindAll";
+
+    public readonly string BindAllBtn = ProteusLoc.Localize("Mods.BindAll.Btn", "Bind to All");
+
+    /// <summary>{0} is how many design bindings there are; {1} how many gear bindings bring this mod.</summary>
+    public readonly string BindAllTipFmt = ProteusLoc.Localize("Mods.BindAll.Tip.Fmt",
+        "Save this mod as it is now (on or off, priority, options and colors)\ninto your bindings, replacing what they hold for it.\n" +
+        "Design bindings: {0}. Gear bindings that bring this mod: {1}.\nNothing on screen changes. There is no undo.");
+
+    public readonly string BindAllNothingTip = ProteusLoc.Localize("Mods.BindAll.Nothing.Tip",
+        "There is no binding to save this mod into yet.");
+
+    public readonly string BindAllRestoringTip = ProteusLoc.Localize("Mods.BindAll.Restoring.Tip",
+        "Proteus is still restoring your look. Try again in a moment.");
+
+    /// <summary>{0} is the mod's name; {1} and {2} the design and gear bindings saved.</summary>
+    public readonly string BindAllDoneFmt = ProteusLoc.Localize("Mods.BindAll.Done.Fmt",
+        "Saved {0}. Design bindings: {1}. Gear bindings: {2}.");
+
+    public readonly string BindAllUnreadableFmt = ProteusLoc.Localize("Mods.BindAll.Unreadable.Fmt",
+        "Penumbra didn't answer for {0}, so nothing was saved. Try again.");
+
+    public readonly string BindAllCopyFailedFmt = ProteusLoc.Localize("Mods.BindAll.CopyFailed.Fmt",
+        "Nothing was saved for {0}: Proteus couldn't copy your bindings file first.");
+
+    public readonly string BindAllSaveFailedFmt = ProteusLoc.Localize("Mods.BindAll.SaveFailed.Fmt",
+        "Not everything for {0} was written to disk. Proteus tries again at the next save. Details are in the log.");
 
     // The per-mod AO/Skindent combo's label in the colour panel. Keeps the key it had as a Mods column
     // header so the existing translations carry over.
@@ -1928,6 +2045,14 @@ public sealed class SettingsStrings
         "redraw, avoiding the despawn/respawn flicker. Falls back to a full redraw\n" +
         "automatically when Glamourer can't service it.");
 
+    public readonly string StudioWear =
+        ProteusLoc.Localize("Settings.General.StudioWear.Label", "Wear what I pick in the Studio") + "###studioWear";
+
+    public readonly string StudioWearTip = ProteusLoc.Localize("Settings.General.StudioWear.Tip",
+        "Picking a model in the Studio's list puts it on your character: its option is switched on in Penumbra\n" +
+        "(and the mod, if it was off), and an item that uses it is equipped when you aren't wearing the piece.\n" +
+        "Off, picking only opens the model: your gear and your Penumbra settings stay as they are.");
+
     public readonly string GlowLibrary =
         ProteusLoc.Localize("Settings.General.GlowLibrary.Btn", "Glow Effect Textures") + "###glowLibrary";
 
@@ -2007,8 +2132,9 @@ public sealed class SettingsStrings
         ProteusLoc.Localize("Settings.Diag.CopyLogs.Busy", "Refreshing and capturing…") + "###copyLogs";
 
     public readonly string CopyLogsTip = ProteusLoc.Localize("Settings.Diag.CopyLogs.Tip",
-        "Run a full refresh and save everything Proteus logs while it runs, and what it logged in\n" +
-        "the 10 minutes before, to a text file on your desktop. Attach that file when you report a problem.");
+        "Run a full refresh and save a zip on your desktop: what Proteus logs while it runs and logged in the hour before,\n" +
+        "your settings, bindings and enabled mods, and a screenshot of the game without its HUD. Attach it when you report a problem.\n" +
+        "Look at the screenshot before you post it: it can show your own character and other players.");
 
     public readonly string CopyLogsSaved = ProteusLoc.Localize("Settings.Diag.CopyLogs.Saved", "Saved:");
 
@@ -3296,6 +3422,133 @@ public sealed class PartsStrings
         "Paint where the wind moves this garment; red shows how much.\n" +
         "It is written into the model's second vertex colour.");
 
+    public readonly string ToolFlow = ProteusLoc.Localize("Parts.Tool.Flow", "Hair flow")
+                                    + "###partsToolFlow";
+
+    public readonly string ToolFlowTip = ProteusLoc.Localize("Parts.Tool.Flow.Tip",
+        "Drag along a lock of hair, root to tip, and its highlight follows the strands.\n" +
+        "It is saved in the hair's own model, and shows most on glossy hair.");
+
+    public readonly string FlowHelp = ProteusLoc.Localize("Parts.Flow.Help",
+        "This turns the bright band on the hair so it follows the strands. If the hair has no directions yet, start with Set from UVs, and raise Shine to see the band. Then comb any lock that looks wrong. Comb from root to tip. Hold Ctrl to blend strands into each other; comb strands that point opposite ways first.");
+
+    public readonly string FlowStrengthTip = ProteusLoc.Localize("Parts.Flow.Strength.Tip",
+        "How far the strands turn with each pass.");
+
+    public readonly string FlowLines = ProteusLoc.Localize("Parts.Flow.Lines", "Show directions")
+                                    + "###partsFlowLines";
+
+    public readonly string FlowLinesTip = ProteusLoc.Localize("Parts.Flow.Lines.Tip",
+        "Each line runs from root to tip, with a dot at the root.\nThe lines are only a guide and never show on the hair itself.");
+
+    public readonly string FlowFromUv = ProteusLoc.Localize("Parts.Flow.FromUv", "Set from UVs")
+                                    + "###partsFlowFromUv";
+
+    public readonly string FlowFromUvTip = ProteusLoc.Localize("Parts.Flow.FromUv.Tip",
+        "Gives every unlocked part of the hair a direction along its texture strips.\n" +
+        "It replaces what you combed there; Undo brings that back.\n" +
+        "Where a lock comes out upside down, comb it.");
+
+    public readonly string FlowNoHair = ProteusLoc.Localize("Parts.Flow.NoHair",
+        "Nothing in this model uses the hair shader, so strand directions would change nothing here.");
+
+    public readonly string FlowNoRoom = ProteusLoc.Localize("Parts.Flow.NoRoom",
+        "This hair has no room left in its model file for strand directions.");
+
+    public readonly string FlowSomeNotHair = ProteusLoc.Localize("Parts.Flow.SomeNotHair",
+        "Parts that don't use the hair shader are left alone.");
+
+    public readonly string FlowSomeNoRoom = ProteusLoc.Localize("Parts.Flow.SomeNoRoom",
+        "Some parts have no room in the model file for strand directions and can't be combed.");
+
+    public readonly string FlowAddsDirections = ProteusLoc.Localize("Parts.Flow.AddsDirections",
+        "Some of this hair stores no directions yet. They are added when you comb it, and the rest of that part follows its UVs.");
+
+    /// <summary>{0} is the error.</summary>
+    public readonly string FlowUnreadableFmt = ProteusLoc.Localize("Parts.Flow.Unreadable.Fmt",
+        "This model's strand directions couldn't be read: {0}");
+
+    public readonly string FlowReading = ProteusLoc.Localize("Parts.Flow.Reading",
+        "Reading this hair's strand directions…");
+
+    /// <summary>{0} is how many points of the hair were combed.</summary>
+    public readonly string FlowCombedFmt = ProteusLoc.Localize("Parts.Flow.Combed.Fmt", "{0} points combed");
+
+    /// <summary>{0} is how many meshes could not take directions.</summary>
+    public readonly string FlowRefusedFmt = ProteusLoc.Localize("Parts.Flow.Refused.Fmt",
+        "Strand directions couldn't be added to {0} mesh(es): there's no room there.");
+
+    /// <summary>{0} is the labels of the parts left out.</summary>
+    public readonly string FlowSizeLeftOutFmt = ProteusLoc.Localize("Parts.Flow.SizeLeftOut.Fmt",
+        "no room for strand directions on {0}");
+
+    public readonly string FlowShine = ProteusLoc.Localize("Parts.Flow.Shine",
+        "Shine")
+                                    + "###partsFlowShine";
+
+    public readonly string FlowShineTip = ProteusLoc.Localize("Parts.Flow.Shine.Tip",
+        "Makes the whole hair glossier, so the highlight follows the directions you combed.\n" +
+        "Hair with no directions changes little. Pale hair needs more than dark hair.\n" +
+        "It is saved in the hair's own texture, so every option and hairstyle in this mod that shares it changes too.\n" +
+        "0 puts the author's texture back; the Undo button for strokes doesn't change it.");
+
+    public readonly string FlowShineReading = ProteusLoc.Localize("Parts.Flow.Shine.Reading",
+        "Looking up this hair's textures…");
+
+    public readonly string FlowShineWorking = ProteusLoc.Localize("Parts.Flow.Shine.Working",
+        "Setting shine…");
+
+    public readonly string FlowShineUndoing = ProteusLoc.Localize("Parts.Flow.Shine.Undoing",
+        "Putting the author's files back…");
+
+    public readonly string FlowShineBusy = ProteusLoc.Localize("Parts.Flow.Shine.Busy",
+        "Something else is still being saved into this mod. Shine can be set once it's done.");
+
+    public readonly string FlowShineNotHair = ProteusLoc.Localize("Parts.Flow.Shine.NotHair",
+        "Shine only works on parts that use the hair shader.");
+
+    public readonly string FlowShineNoMask = ProteusLoc.Localize("Parts.Flow.Shine.NoMask",
+        "This hair's material has no texture that sets its shine.");
+
+    public readonly string FlowShineNotInMod = ProteusLoc.Localize("Parts.Flow.Shine.NotInMod",
+        "This hair's shine comes from a texture that isn't in this mod, so it can't be changed here.");
+
+    public readonly string FlowShineOtherUse = ProteusLoc.Localize("Parts.Flow.Shine.OtherUse",
+        "This hair's shine texture is also used for something else in this mod, which changing it would spoil.");
+
+    public readonly string FlowShineUnsupported = ProteusLoc.Localize("Parts.Flow.Shine.Unsupported",
+        "This hair's shine texture is in a format that can't be changed here.");
+
+    public readonly string FlowShineNoEncoder = ProteusLoc.Localize("Parts.Flow.Shine.NoEncoder",
+        "This hair's textures are too large to compress on this PC, because Proteus's fast compressor didn't load.");
+
+    /// <summary>{0} is how many of the hair's textures Shine leaves alone.</summary>
+    public readonly string FlowShineSomeLeftFmt = ProteusLoc.Localize("Parts.Flow.Shine.SomeLeft.Fmt",
+        "{0} of this hair's textures can't take shine and will stay as they are.");
+
+    /// <summary>{0} is the percentage set.</summary>
+    public readonly string FlowShineSetFmt = ProteusLoc.Localize("Parts.Flow.Shine.Set.Fmt",
+        "Shine set to {0}%.");
+
+    public readonly string FlowShineRestored = ProteusLoc.Localize("Parts.Flow.Shine.Restored",
+        "The hair has its author's own shine again.");
+
+    /// <summary>{0} is the texture's file.</summary>
+    public readonly string FlowShineNoBackupFmt = ProteusLoc.Localize("Parts.Flow.Shine.NoBackup.Fmt",
+        "The author's copy of {0} is missing, so its shine wasn't changed. Reinstall the mod to get it back.");
+
+    /// <summary>{0} is the texture's file.</summary>
+    public readonly string FlowShineChangedFmt = ProteusLoc.Localize("Parts.Flow.Shine.Changed.Fmt",
+        "{0} changed while its shine was being set, so it was left alone. Set it again.");
+
+    /// <summary>{0} is the texture's file.</summary>
+    public readonly string FlowShineStuckFmt = ProteusLoc.Localize("Parts.Flow.Shine.Stuck.Fmt",
+        "{0} was updated since its shine was set, and the old copy couldn't be moved aside. Close any program using the mod's files and try again.");
+
+    /// <summary>{0} is the texture's file.</summary>
+    public readonly string FlowShineFailedFmt = ProteusLoc.Localize("Parts.Flow.Shine.Failed.Fmt",
+        "The shine of {0} couldn't be changed. Close any program using the mod's files and try again.");
+
     public readonly string ToolMove = ProteusLoc.Localize("Parts.Tool.Move", "Move")
                                     + "###partsToolMove";
 
@@ -3735,8 +3988,8 @@ public sealed class PartsStrings
                                        + "###partsBrushRevert";
 
     public readonly string BrushRevertTip = ProteusLoc.Localize("Parts.Brush.Revert.Tip",
-        "Puts every model the brush has changed in this mod back exactly as its\n"
-      + "author made it.");
+        "Puts every model the brush has changed in this mod, and every hair texture\n"
+      + "Shine has changed, back exactly as its author made it.");
 
     public readonly string BrushApplySizes = ProteusLoc.Localize("Parts.Brush.ApplySizes", "Apply to other sizes")
                                            + "###partsBrushApplySizes";
@@ -4433,9 +4686,17 @@ public sealed class PartsStrings
     public readonly string BrushLockSkinTip = ProteusLoc.Localize("Parts.Brush.Lock.SkinOff.Tip",
         "Skin stays still while “Move skin too” is off.");
 
-    /// <summary>{0} is how many model files were put back.</summary>
+    /// <summary>{0} is how many hair textures were left as they are.</summary>
+    public readonly string BrushRevertKeptFmt = ProteusLoc.Localize("Parts.Brush.Revert.Kept.Fmt",
+        "{0} hair texture(s) changed since Shine was set, and were left as they are.");
+
+    /// <summary>{0} is how many hair textures could not be dealt with.</summary>
+    public readonly string BrushRevertStuckFmt = ProteusLoc.Localize("Parts.Brush.Revert.Stuck.Fmt",
+        "The old copies of {0} changed hair texture(s) couldn't be moved aside. Close any program using the mod's files and undo again.");
+
+    /// <summary>{0} is how many files were put back.</summary>
     public readonly string BrushRevertedFmt = ProteusLoc.Localize("Parts.Brush.Reverted.Fmt",
-        "{0} model(s) put back as the author made them.");
+        "{0} file(s) put back as the author made them.");
 
     public readonly string ShatteredFmt = ProteusLoc.Localize("Parts.Shattered.Fmt",
         "Part {0} falls into {1} separate pieces, which is more than can be listed. Click the model to pick " +

@@ -368,6 +368,171 @@ public class HarnessStudioRouteTests : IDisposable
         Assert.All(f.Game.Calls, c => Assert.Equal(f.Dispatcher.ThreadId, c.Thread));
     }
 
+    // ── hair flow ───────────────────────────────────────────────────────────
+
+    [Fact]
+    [Trait("Plan", "AC-hair-flow-brush-10")]
+    public async Task Comb_smooth_uv_undo_and_read_back()
+    {
+        await Open();
+        Assert.Equal(200, (await f.Post("/actions/studio-set", """{"tool":"flow"}""")).Status);
+        foreach (var json in new[]
+                 {
+                     """{"points":[[0,1.6,0.1],[0,1.5,0.1]],"radiusMm":15,"strength":60,"toViewer":[0,0,2]}""",
+                     """{"points":[[0,1.6,0.1]],"radiusMm":15,"strength":60,"toViewer":[0,0,1],"smooth":true}""",
+                     """{"fromUv":true}""",
+                 })
+        {
+            var (status, body) = await f.Post("/actions/studio-comb", json);
+            Assert.Equal(200, status);
+            foreach (var field in new[] { "kind", "changed", "meshesAdded", "meshesRefused", "saved", "status", "sample", "state" })
+                Assert.True(body.TryGetProperty(field, out _), field);
+            Assert.False(body.TryGetProperty("boneTurnDeg", out _));
+        }
+        var (_, screen) = await f.Post("/actions/studio-comb", """{"screen":[[100,100],[100,140]],"radiusMm":15,"strength":60}""");
+        Assert.Equal(21.5f, screen.GetProperty("boneTurnDeg").GetSingle());
+        Assert.Equal(1f, screen.GetProperty("sample")[0].GetProperty("after")[1].GetSingle());
+        Assert.Equal(["points", "points", "uv", "screen"], studio.Combs.Select(c => c.Kind));
+        Assert.Equal(System.Numerics.Vector3.UnitZ, studio.Combs[0].ToViewer);   // unit length
+        Assert.True(studio.Combs[1].Smooth);
+
+        // Recorded as a drag is, so put-back takes it out again; undo is the drag route's.
+        Assert.Equal("AA", f.Changes.StudioSessionNow!.Files["chara/model/top.mdl"]);
+        Assert.Equal(studio.EditVersion, f.Changes.StudioSessionNow.EditVersion);
+        Assert.Equal(200, (await f.Post("/actions/studio-drag", """{"undo":true}""")).Status);
+
+        var (read, flow) = await f.Get("/studio/flow?part=1.1&count=5");
+        Assert.Equal(200, read);
+        Assert.True(flow.GetProperty("sample")[0].GetProperty("set").GetBoolean());
+        Assert.Equal(new StudioFlowRequest("1.1", 5), Assert.Single(studio.FlowReads));
+    }
+
+    [Theory]
+    [Trait("Plan", "EDGE-hair-flow-brush-24")]
+    [InlineData("""{}""")]
+    [InlineData("""{"points":[[0,1,0]],"radiusMm":15,"strength":60,"toViewer":[0,0,1]}""")]
+    [InlineData("""{"points":[[0,1,0],["NaN",1,0]],"radiusMm":15,"strength":60,"toViewer":[0,0,1]}""")]
+    [InlineData("""{"points":[[0,1,0],[1e300,1,0]],"radiusMm":15,"strength":60,"toViewer":[0,0,1]}""")]
+    [InlineData("""{"points":[[0,1,0],[0,2,0]],"radiusMm":15,"strength":60}""")]
+    [InlineData("""{"points":[[0,1,0],[0,2,0]],"radiusMm":15,"strength":60,"toViewer":[0,0,0]}""")]
+    [InlineData("""{"points":[[0,1,0],[0,2,0]],"radiusMm":0,"strength":60,"toViewer":[0,0,1]}""")]
+    [InlineData("""{"points":[[0,1,0],[0,2,0]],"radiusMm":15,"strength":101,"toViewer":[0,0,1]}""")]
+    [InlineData("""{"screen":[[1,1],[2,2]],"radiusMm":15,"strength":60,"toViewer":[0,0,1]}""")]
+    [InlineData("""{"screen":[[-1,1],[2,2]],"radiusMm":15,"strength":60}""")]
+    [InlineData("""{"screen":[[1,1],[2,2]],"radiusMm":15,"strength":60,"smooth":1}""")]
+    [InlineData("""{"fromUv":false}""")]
+    [InlineData("""{"fromUv":true,"radiusMm":15}""")]
+    [InlineData("""{"fromUv":true,"other":1}""")]
+    public async Task Comb_refuses_bad_input_before_changing_anything(string json)
+    {
+        await Open();
+        var (status, body) = await f.Post("/actions/studio-comb", json);
+        Assert.Equal((400, "invalid-field"), (status, Code(body)));
+        Assert.Empty(studio.Combs);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-hair-flow-brush-24")]
+    public async Task Comb_takes_256_points_and_no_more_and_refusals_record_nothing()
+    {
+        await Open();
+        string Stroke(int n) => "{\"screen\":[" + string.Join(",", Enumerable.Range(0, n).Select(i => $"[{i},1]")) + "],\"radiusMm\":15,\"strength\":60}";
+        Assert.Equal(400, (await f.Post("/actions/studio-comb", Stroke(257))).Status);
+        Assert.Equal(200, (await f.Post("/actions/studio-comb", Stroke(256))).Status);
+
+        int version = f.Changes.StudioSessionNow!.EditVersion;
+        foreach (var code in new[] { "wrong-tool", "not-hair", "off-model", "nothing-combed", "not-ready" })
+        {
+            studio.CombRefusal = new StudioRefusal(409, code, "no");
+            Assert.Equal(code, Code((await f.Post("/actions/studio-comb", """{"fromUv":true}""")).Body));
+        }
+        Assert.Equal(version, f.Changes.StudioSessionNow.EditVersion);
+        foreach (var query in new[] { "", "?part=", "?part=1.1&count=0", "?part=1.1&count=257", "?part=1.1&x=1" })
+            Assert.Equal(400, (await f.Get("/studio/flow" + query)).Status);
+        Assert.Empty(studio.FlowReads);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-hair-flow-brush-24")]
+    public void A_stroke_in_the_model_reaches_the_comb_as_it_was_given()
+    {
+        foreach (var eye in new[] { new System.Numerics.Vector3(0, 0, 1), new(0, 1, 0), new(1, -2, 0.5f) })
+        {
+            var (pixel, ray) = HarnessStudio.FlatView(eye);
+            var (a, b) = (new System.Numerics.Vector3(0.02f, 1.6f, 0.1f), new System.Numerics.Vector3(-0.03f, 1.5f, 0.12f));
+            var (ra, rb) = (ray(pixel(a))!.Value, ray(pixel(b))!.Value);
+            var n = System.Numerics.Vector3.Normalize(eye);
+            var flat = (b - a) - n * System.Numerics.Vector3.Dot(b - a, n);
+            Assert.True(((rb.Origin - ra.Origin) - flat).Length() < 1e-5f);
+            Assert.True(System.Numerics.Vector3.Dot(ra.Dir, n) < -0.999f);
+        }
+        var turned = System.Numerics.Matrix4x4.CreateRotationX(MathF.PI / 6f);
+        Assert.Equal(30f, HarnessStudio.TurnDegrees(System.Numerics.Matrix4x4.Identity, turned), 2);
+        Assert.Equal([0, 2, 4], HarnessStudio.Spread([0, 1, 2, 3, 4, 5], 3));
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-hair-flow-brush-17")]
+    public async Task Shine_sets_reads_back_and_is_put_back()
+    {
+        await Open();
+        studio.ShineResult = new StudioShineResult(60, [new StudioFile("chara/hair_m.tex", "CC")],
+                                                   [new StudioShineSkip("chara/hair_n.tex", "OtherUse")], [], null);
+        int version = f.Changes.StudioSessionNow!.EditVersion;
+        var (status, body) = await f.Post("/actions/studio-shine", """{"percent":60}""");
+        Assert.Equal(202, status);
+        var job = await f.WaitJob(body.GetProperty("job").GetString()!);
+        Assert.Equal("studio-shine", job.GetProperty("kind").GetString());
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, job.GetProperty("error").ValueKind);
+        var result = job.GetProperty("result");
+        Assert.Equal(60, result.GetProperty("percent").GetInt32());
+        Assert.Equal("OtherUse", result.GetProperty("left")[0].GetProperty("reason").GetString());
+        Assert.Equal([60], studio.Shines);
+
+        // Recorded before the job ends, so put-back takes the texture out again; the model's own edit is as it was.
+        Assert.Equal("CC", f.Changes.StudioSessionNow.Files["chara/hair_m.tex"]);
+        Assert.Equal(version, f.Changes.StudioSessionNow.EditVersion);
+        await f.Post("/actions/put-back", "{}");
+        Assert.Equal("CC", Assert.Single(studio.Ended).Files["chara/hair_m.tex"]);
+    }
+
+    [Theory]
+    [Trait("Plan", "EDGE-hair-flow-brush-50")]
+    [InlineData("""{}""")]
+    [InlineData("""{"percent":-1}""")]
+    [InlineData("""{"percent":101}""")]
+    [InlineData("""{"percent":50.5}""")]
+    [InlineData("""{"percent":"50"}""")]
+    [InlineData("""{"percent":50,"file":"x.tex"}""")]
+    public async Task Shine_refuses_bad_input_before_changing_anything(string json)
+    {
+        await Open();
+        var (status, body) = await f.Post("/actions/studio-shine", json);
+        Assert.Equal((400, "invalid-field"), (status, Code(body)));
+        Assert.Empty(studio.Shines);
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-hair-flow-brush-50")]
+    public async Task Shine_refusals_free_the_job_and_a_failed_texture_fails_it()
+    {
+        Assert.Equal("no-studio-session", Code((await f.Post("/actions/studio-shine", """{"percent":50}""")).Body));
+        await Open();
+        foreach (var code in new[] { "wrong-tool", "not-hair", "no-mask", "studio-busy" })
+        {
+            studio.ShineRefusal = new StudioRefusal(409, code, "no");
+            Assert.Equal(code, Code((await f.Post("/actions/studio-shine", """{"percent":50}""")).Body));
+        }
+        Assert.Empty(f.Changes.StudioSessionNow!.Files);
+
+        studio.ShineRefusal = null;
+        studio.ShineResult = new StudioShineResult(50, [], [], [new StudioShineSkip("chara/hair_m.tex", "BackupMissing")], null);
+        var (_, body) = await f.Post("/actions/studio-shine", """{"percent":50}""");
+        var job = await f.WaitJob(body.GetProperty("job").GetString()!);
+        Assert.Equal("write-failed", job.GetProperty("error").GetProperty("code").GetString());
+        Assert.Equal("BackupMissing", job.GetProperty("result").GetProperty("failed")[0].GetProperty("reason").GetString());
+    }
+
     // ── put back ────────────────────────────────────────────────────────────
 
     [Fact]

@@ -347,11 +347,11 @@ internal static class MatcapStudio
         for (int si = 0; si < sources.Count; si++)
         {
             string name = names[si];
-            var sourceMtrl = SourceMaterial(modRoot, target, sources[si], redirects, env, modelRel);
+            var sourceMtrl = SourceMaterial(modRoot, target, sources[si], redirects, env.ReadGameFile, env.WornFolder, modelRel);
             var sh = sourceMtrl != null ? MatcapMaterial.ReadHeader(sourceMtrl) : null;
             var normal = sh?.TextureOf(MatcapMaterial.SamplerNormal);
             float? alpha = sh?.AlphaThreshold;
-            alphaTested |= alpha is > 0f || string.Equals(sh?.Shader, "hair.shpk", StringComparison.OrdinalIgnoreCase);
+            alphaTested |= alpha is > 0f || string.Equals(sh?.Shader, CharacterShaderUpgrade.Hair, StringComparison.OrdinalIgnoreCase);
             if (string.IsNullOrEmpty(normal))
             {
                 if (flatTemp == null)
@@ -462,7 +462,7 @@ internal static class MatcapStudio
     {
         if (MatcapPlan.TargetOf(modelGamePath, out _) is not { } target) return null;
         var redirects = PenumbraModMeta.ReadAllRedirects(modRoot);
-        if (SourceMaterial(modRoot, target, materialName, redirects, env, modelRel) is not { } mtrl) return null;
+        if (SourceMaterial(modRoot, target, materialName, redirects, env.ReadGameFile, env.WornFolder, modelRel) is not { } mtrl) return null;
         if (GearMaterialWriter.ReadRows(mtrl) is not { } rows) return null;
         var leaf = materialName.Replace('\\', '/');
         leaf = leaf[(leaf.LastIndexOf('/') + 1)..];
@@ -529,8 +529,8 @@ internal static class MatcapStudio
     internal static bool IsAlphaTested(string modRoot, MatcapPlan.Target target, string name,
                                        List<PenumbraModMeta.Redirect> redirects, Environment env, string? modelRel = null)
     {
-        var sh = SourceMaterial(modRoot, target, name, redirects, env, modelRel) is { } m ? MatcapMaterial.ReadHeader(m) : null;
-        return sh?.AlphaThreshold is > 0f || string.Equals(sh?.Shader, "hair.shpk", StringComparison.OrdinalIgnoreCase);
+        var sh = SourceMaterial(modRoot, target, name, redirects, env.ReadGameFile, env.WornFolder, modelRel) is { } m ? MatcapMaterial.ReadHeader(m) : null;
+        return sh?.AlphaThreshold is > 0f || string.Equals(sh?.Shader, CharacterShaderUpgrade.Hair, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -539,15 +539,17 @@ internal static class MatcapStudio
     /// first: a hair port of a race sharing a hair folder reads the author's file at another race's path, where only the
     /// game's own material has the port's name.
     /// </summary>
-    private static byte[]? SourceMaterial(string modRoot, MatcapPlan.Target target, string name,
-                                          List<PenumbraModMeta.Redirect> redirects, Environment env, string? modelRel = null)
+    /// <param name="wornFolder">The material folder the worn variant uses (gear), when known.</param>
+    internal static byte[]? SourceMaterial(string modRoot, MatcapPlan.Target target, string name,
+                                           List<PenumbraModMeta.Redirect> redirects, Func<string, byte[]?> readGameFile,
+                                           int? wornFolder, string? modelRel = null)
     {
         // At a path the model reads: the model's own option first (options often ship their own material there), then
         // the default data, then any option.
         var own = modelRel == null ? new HashSet<string>(StringComparer.Ordinal)
             : redirects.Where(r => PenumbraModMeta.SameFile(r.File, modelRel)).Select(r => r.Source).ToHashSet(StringComparer.Ordinal);
         int Rank(PenumbraModMeta.Redirect r) => own.Contains(r.Source) ? 0 : r.Source.Length == 0 ? 1 : 2;
-        IEnumerable<int>? readFolders = target.Kind == MatcapPlan.Kind.Gear ? [env.WornFolder ?? 1] : null;
+        IEnumerable<int>? readFolders = target.Kind == MatcapPlan.Kind.Gear ? [wornFolder ?? 1] : null;
         foreach (var gp in MatcapPlan.MaterialGamePaths(target, name, [], readFolders))
             foreach (var r in redirects.Where(r => string.Equals(r.GamePath.Replace('\\', '/'), gp, StringComparison.OrdinalIgnoreCase))
                                        .OrderBy(Rank))
@@ -573,7 +575,7 @@ internal static class MatcapStudio
             catch { }
         }
         foreach (var gp in MatcapPlan.MaterialGamePaths(target, name, [], readFolders))
-            if (env.ReadGameFile(gp) is { } bytes) return bytes;
+            if (readGameFile(gp) is { } bytes) return bytes;
         return null;
     }
 

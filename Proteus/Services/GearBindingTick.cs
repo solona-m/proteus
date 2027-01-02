@@ -85,6 +85,10 @@ public sealed class GearBindingTick
     /// <summary>A settle is due or waiting (D25).</summary>
     public bool Pending => host.FeatureOn && Mode != GearTickMode.Held && DueAt != 0;
 
+    /// <summary>The bound pieces already worn don't show their colours yet: the first baseline hasn't run, and is still
+    /// trying to.</summary>
+    public bool Baselining => host.FeatureOn && Mode == GearTickMode.FirstBaseline && !gaveUpWaiting;
+
     public bool IsWorn(GearKey key)
         => baseline != null && baseline.TryGetValue(key.Slot, out var id) && id == key.ItemId && id != 0;
 

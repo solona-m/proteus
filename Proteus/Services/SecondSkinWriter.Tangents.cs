@@ -142,7 +142,7 @@ public static partial class SecondSkinWriter
     }
 
     /// <summary>Encode a signed 4-vector into a vertex element. False for a type this can't write.</summary>
-    private static bool WriteVec4Typed(byte[] a, int off, byte type, float x, float y, float z, float w)
+    internal static bool WriteVec4Typed(byte[] a, int off, byte type, float x, float y, float z, float w)
     {
         static byte B(float v) => (byte)Math.Clamp((int)MathF.Round((v * 0.5f + 0.5f) * 255f), 0, 255);
         switch (type)

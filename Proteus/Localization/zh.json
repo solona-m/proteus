@@ -2563,6 +2563,38 @@
     "message": "针对此模组绑带／衣物边缘的环境光遮蔽阴影与 Skindenting 法线凹陷。\n它将覆盖区域视为压入皮肤的布料，这对纹身和皮肤细节而言并不合适——\n因此除非明确要求，否则默认关闭。\n\n{0} = 按包的声明（其 metadata.json 中的“AmbientOcclusion”；\n未声明即视为关闭）。\n开／关 = 你为此模组设定的值，会覆盖包的声明。\n\n（全局强度滑块位于设置中。）",
     "description": ""
   },
+  "Mods.BindAll.Btn": {
+    "message": "绑定到全部",
+    "description": ""
+  },
+  "Mods.BindAll.CopyFailed.Fmt": {
+    "message": "{0} 未保存：Proteus 无法先复制你的绑定文件。",
+    "description": ""
+  },
+  "Mods.BindAll.Done.Fmt": {
+    "message": "已保存 {0}。设计绑定：{1}。装备绑定：{2}。",
+    "description": ""
+  },
+  "Mods.BindAll.Nothing.Tip": {
+    "message": "还没有可以保存此模组的绑定。",
+    "description": ""
+  },
+  "Mods.BindAll.Restoring.Tip": {
+    "message": "Proteus 仍在恢复你的外观。请稍后再试。",
+    "description": ""
+  },
+  "Mods.BindAll.SaveFailed.Fmt": {
+    "message": "{0} 的内容没有全部写入磁盘。Proteus 会在下次保存时重试。详情见日志。",
+    "description": ""
+  },
+  "Mods.BindAll.Tip.Fmt": {
+    "message": "将此模组现在的状态（开关、优先级、选项和颜色）\n保存到你的绑定中，替换其中已有的内容。\n设计绑定：{0}。带有此模组的装备绑定：{1}。\n画面不会有任何变化。此操作无法撤销。",
+    "description": ""
+  },
+  "Mods.BindAll.Unreadable.Fmt": {
+    "message": "Penumbra 没有返回 {0} 的信息，因此什么都没有保存。请再试一次。",
+    "description": ""
+  },
   "Mods.Col.Colors": {
     "message": "颜色",
     "description": ""
@@ -2933,6 +2965,154 @@
   },
   "Parts.Tool.Wind.Tip": {
     "message": "绘制风吹动这件服装的位置；红色越深摆动越强。\n写入模型的第二个顶点颜色。",
+    "description": ""
+  },
+  "Parts.Tool.Flow": {
+    "message": "头发走向",
+    "description": ""
+  },
+  "Parts.Tool.Flow.Tip": {
+    "message": "沿着一缕头发从发根拖到发梢，高光就会顺着发丝走。\n保存在发型自己的模型里，头发越有光泽越明显。",
+    "description": ""
+  },
+  "Parts.Flow.Help": {
+    "message": "让头发上的亮带顺着发丝走。如果头发还没有走向，请先点“按 UV 设置”，再调高“光泽”以看清亮带，然后梳理看起来不对的发束。从发根梳到发梢。按住 Ctrl 可让相邻发丝平滑过渡；方向正好相反的发丝请先梳顺。",
+    "description": ""
+  },
+  "Parts.Flow.Strength.Tip": {
+    "message": "每梳一遍，发丝转动多少。",
+    "description": ""
+  },
+  "Parts.Flow.Lines": {
+    "message": "显示走向",
+    "description": ""
+  },
+  "Parts.Flow.Lines.Tip": {
+    "message": "每条线从发根指向发梢，圆点在发根一端。\n这些线只是参考，不会显示在头发上。",
+    "description": ""
+  },
+  "Parts.Flow.FromUv": {
+    "message": "按 UV 设置",
+    "description": ""
+  },
+  "Parts.Flow.FromUv.Tip": {
+    "message": "让每个未锁定的头发部件沿其贴图条带获得走向。\n会替换你在那里梳过的内容，撤销可恢复。\n如果某缕方向反了，梳一下即可。",
+    "description": ""
+  },
+  "Parts.Flow.NoHair": {
+    "message": "这个模型没有任何部分使用头发着色器，设置发丝走向不会有变化。",
+    "description": ""
+  },
+  "Parts.Flow.NoRoom": {
+    "message": "这个发型的模型文件没有空间存放发丝走向。",
+    "description": ""
+  },
+  "Parts.Flow.SomeNotHair": {
+    "message": "不使用头发着色器的部件保持不变。",
+    "description": ""
+  },
+  "Parts.Flow.SomeNoRoom": {
+    "message": "部分部件在模型文件中没有空间存放走向，无法梳理。",
+    "description": ""
+  },
+  "Parts.Flow.AddsDirections": {
+    "message": "这头发有一部分还没有存储走向。梳理时会自动添加，该部件其余部分沿 UV 走向。",
+    "description": ""
+  },
+  "Parts.Flow.Unreadable.Fmt": {
+    "message": "无法读取此模型的发丝走向：{0}",
+    "description": ""
+  },
+  "Parts.Flow.Reading": {
+    "message": "正在读取这头发的发丝走向…",
+    "description": ""
+  },
+  "Parts.Flow.Combed.Fmt": {
+    "message": "已梳理 {0} 个点",
+    "description": ""
+  },
+  "Parts.Flow.Refused.Fmt": {
+    "message": "无法为 {0} 个网格添加发丝走向：没有空间。",
+    "description": ""
+  },
+  "Parts.Flow.SizeLeftOut.Fmt": {
+    "message": "{0} 没有空间存放发丝走向",
+    "description": ""
+  },
+  "Parts.Flow.Shine": {
+    "message": "光泽",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Tip": {
+    "message": "让整个头发更有光泽，使高光沿着你梳理的走向。\n没有走向的头发变化很小。浅色头发需要比深色头发调得更高。\n它保存在头发自己的贴图里，因此这个模组中共用该贴图的所有选项和发型都会一起改变。\n设为 0 可恢复作者的贴图；笔画的撤销按钮不会影响它。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Reading": {
+    "message": "正在查找这头发的贴图…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Working": {
+    "message": "正在设置光泽…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Undoing": {
+    "message": "正在恢复作者的文件…",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Busy": {
+    "message": "还有其他内容正在保存到这个模组，完成后即可设置光泽。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NotHair": {
+    "message": "光泽只对使用头发着色器的部件有效。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoMask": {
+    "message": "这头发的材质没有决定光泽的贴图。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NotInMod": {
+    "message": "这头发的光泽来自不在此模组中的贴图，无法在这里修改。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.OtherUse": {
+    "message": "这头发的光泽贴图在此模组中还有其他用途，修改会破坏那部分。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Unsupported": {
+    "message": "这头发的光泽贴图格式无法在这里修改。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoEncoder": {
+    "message": "Proteus 的快速压缩组件未能加载，这头发的贴图太大，无法在这台电脑上压缩。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.SomeLeft.Fmt": {
+    "message": "这头发有 {0} 张贴图无法设置光泽，将保持原样。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Set.Fmt": {
+    "message": "光泽已设为 {0}%。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Restored": {
+    "message": "头发已恢复作者原本的光泽。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.NoBackup.Fmt": {
+    "message": "找不到 {0} 的作者原件，因此未更改其光泽。重新安装模组即可找回。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Changed.Fmt": {
+    "message": "{0} 在设置光泽时发生了变化，因此未改动。请重新设置。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Stuck.Fmt": {
+    "message": "{0} 在设置光泽后已更新，旧副本无法移开。请关闭正在使用该模组文件的程序后重试。",
+    "description": ""
+  },
+  "Parts.Flow.Shine.Failed.Fmt": {
+    "message": "无法更改 {0} 的光泽。请关闭正在使用该模组文件的程序后重试。",
     "description": ""
   },
   "Parts.Tool.Move": {
@@ -3324,11 +3504,19 @@
     "description": ""
   },
   "Parts.Brush.Revert.Tip": {
-    "message": "把笔刷在这个模组中修改过的每个模型，完全恢复为作者制作时的样子。",
+    "message": "把笔刷在这个模组中修改过的每个模型，以及光泽修改过的每张头发贴图，\n完全恢复为作者制作时的样子。",
     "description": ""
   },
   "Parts.Brush.Reverted.Fmt": {
-    "message": "已将 {0} 个模型恢复为作者制作时的样子。",
+    "message": "已将 {0} 个文件恢复为作者制作时的样子。",
+    "description": ""
+  },
+  "Parts.Brush.Revert.Kept.Fmt": {
+    "message": "有 {0} 张头发贴图在设置光泽后发生了变化，已保持原样。",
+    "description": ""
+  },
+  "Parts.Brush.Revert.Stuck.Fmt": {
+    "message": "有 {0} 张已变化的头发贴图的旧副本无法移开。请关闭正在使用该模组文件的程序后再次撤销。",
     "description": ""
   },
   "Parts.Brush.Revert.Arm.Tip": {
@@ -3431,8 +3619,12 @@
     "message": "请先撤销{0}：它是在笔刷之后应用到同一个模型上的，现在撤销笔刷会连带把它一起撤销。",
     "description": ""
   },
+  "MeshVolume.Revert.TextureStuck": {
+    "message": "头发贴图在设置光泽后发生了变化，旧备份无法移开。未做任何更改。",
+    "description": ""
+  },
   "MeshVolume.Revert.NoBackups": {
-    "message": "找不到任何可供恢复的原始模型。",
+    "message": "找不到任何可供恢复的原始文件。",
     "description": ""
   },
   "MeshVolume.Feature.Toggles": {
@@ -3640,7 +3832,7 @@
     "description": ""
   },
   "Settings.Diag.CopyLogs.Tip": {
-    "message": "执行一次完整刷新，并把期间以及此前 10 分钟内 Proteus 记录的所有日志保存到\n桌面上的文本文件中。报告问题时请附上该文件。",
+    "message": "执行一次完整刷新，并在桌面上保存一个 zip：期间以及此前 1 小时内 Proteus 记录的日志、\n你的设置、绑定和已启用的模组，以及一张不含界面的游戏截图。报告问题时请附上它。\n发布前请先看一下截图：其中可能有你自己的角色和其他玩家。",
     "description": ""
   },
   "Settings.Diag.Reach.EffectsOnly.Fmt": {
@@ -3701,6 +3893,14 @@
   },
   "Settings.General.InPlaceReload.Tip": {
     "message": "通过 Glamourer 的原地装备重载来刷新贴图，而不是完整重绘，从而避免\n消失/重现的闪烁。当 Glamourer 无法处理时会自动回退到完整重绘。",
+    "description": ""
+  },
+  "Settings.General.StudioWear.Label": {
+    "message": "穿上我在工作室中选择的模型",
+    "description": ""
+  },
+  "Settings.General.StudioWear.Tip": {
+    "message": "在工作室的列表中选择模型，角色就会穿上它：它的选项会在 Penumbra 中开启\n（模组原本关闭时也会一并开启），如果你没有穿着该部件，还会装备一件使用它的物品。\n关闭后，选择只会打开模型：你的装备和 Penumbra 设置都保持不变。",
     "description": ""
   },
   "Settings.Hosting.InvisibleGlasses.Label": {
@@ -5840,7 +6040,7 @@
     "description": ""
   },
   "SizeSet.EndsLeftOut.Fmt": {
-    "message": "已略过的鞋子和手套（{0}）：勾选“包括鞋子和手套”即可为它们制作尺码和男性版本。",
+    "message": "已略过的鞋子和手套（{0}）。勾选“包括鞋子和手套”即可为它们制作尺码。",
     "description": ""
   },
   "SizeSet.AuthorsMens.Fmt": {
@@ -5927,6 +6127,14 @@
     "message": "没有添加任何尺码。原因见下方“未制作”。",
     "description": ""
   },
+  "SizeSet.OriginalIsIt.Fmt": {
+    "message": "{0}：它就是按 {1} 的形状制作的，所以没有需要制作的尺码。{1} 请直接使用作者原版的鞋子或手套（如果模组有该选项，则选“{2}”）。",
+    "description": ""
+  },
+  "SizeSet.OriginalIsIt.Stale.Fmt": {
+    "message": "{0}：它是按 {1} 的形状制作的，但模组里还留有之前用另一个“制作所用体型”选择制作的 {1}，该尺码保持原样。{1} 请直接使用作者原版的鞋子或手套（如果模组有该选项，则选“{2}”）。",
+    "description": ""
+  },
   "SizeSet.NothingAdded.SeeLog": {
     "message": "没有添加任何尺码。每个尺码的原因见 Dalamud 日志（/xllog）。",
     "description": ""
@@ -5944,7 +6152,7 @@
     "description": ""
   },
   "SizeSet.MadeOn.Tip": {
-    "message": "此模组的上衣和腿部所基于的体型模组。只用于 Proteus 自己无法判断的尺码，例如基于旧版体型（比如 Dawntrail 之前的 Bibo+）制作的模组。除非 Proteus 提示无法判断，否则请保持“自动判断”。",
+    "message": "此模组所基于的体型模组。对于上衣和腿部，即使皮肤很少，也始终使用你选择的体型；只有皮肤明显属于另一体型的尺码才保留在那个体型上，“请在游戏中检查”会说明这一点。没有皮肤的靴子也按它确定尺码。如果不知道，请保持“自动判断”。",
     "description": ""
   },
   "SizeSet.UnreadableMadeOn.Fmt": {
@@ -5968,7 +6176,7 @@
     "description": ""
   },
   "SizeSet.MadeOnNoSizeName.Fmt": {
-    "message": "{0}：它没有足够的皮肤来分辨尺码，且其选项名称都不对应 {1} 的任何尺码，因此未制作任何尺码。",
+    "message": "{0}：它没有足够的皮肤来分辨尺码，且其选项名称都不对应 {1} 的任何尺码，因此未制作任何尺码。请在“制作所用体型”中同时选择它所基于的尺码，然后重新添加尺码。",
     "description": ""
   },
   "SizeSet.MadeOnNoSizeTable.Fmt": {
@@ -5980,8 +6188,40 @@
     "description": ""
   },
   "SizeSet.MadeOnGiven.Fmt": {
-    "message": "{0}：皮肤太少，无法分辨其尺码，且其选项名称都没有给出尺码，因此按 --made-on-size 的指定，视为基于 {1} 的 {2} 尺码制作。",
+    "message": "{0}：皮肤太少，无法分辨其尺码，且其选项名称都没有给出尺码，因此视为基于所选的 {1} 的 {2} 尺码制作。",
     "description": ""
+  },
+  "SizeSet.MadeOnFromWomens.Fmt": {
+    "message": "{0}：它其实是以男性名称提供的女性模型，因此男性尺码是用女性模型按基于 {1} 制作的。",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\". Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnSameBuild.Fmt": {
+    "message": "{0}：“{1}”是按 {2} 而不是 {3} 制作的：体型相同，且与新身体吻合的部分更多。",
+    "description": "{0} is the piece, {1} the size made, {2} the body size used, {3} the body size it was read as. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnNoTwin.Fmt": {
+    "message": "{0}：{1} 对该部位只有女性模型，而模组中也没有可用来制作它的女性模型，因此没有制作它的尺码。",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnOtherShape.Fmt": {
+    "message": "{0}：{1} 对该部位只有女性模型，而这个男性模型与旁边的女性模型形状不同，因此没有制作它的尺码。请选择它制作时所用的男性体型。",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnNoModels.Fmt": {
+    "message": "{0}：{1} 没有该性别这一部位的模型，因此没有制作它的尺码。请检查“制作所用体型”中选择的体型。",
+    "description": "{0} is the piece, {1} the body chosen under \"Made on\"."
+  },
+  "SizeSet.MadeOnForced.Fmt": {
+    "message": "{0}：无法从“{1}”看出它基于 {2} 的哪个尺码制作，因此按最可能的 {3} 处理。",
+    "description": "{0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size. Said under \"Check in game\"."
+  },
+  "SizeSet.MadeOnForcedStated.Fmt": {
+    "message": "{0}：无法从“{1}”看出它基于 {2} 的哪个尺码制作，因此按 {3} 处理。",
+    "description": "The same as SizeSet.MadeOnForced.Fmt, when the size is the one the option's name gives or the one chosen: no guess. {0} is the piece, {1} the author's size, {2} the body chosen under \"Made on\", {3} that body's size."
+  },
+  "SizeSet.MadeOnForcedOwn.Fmt": {
+    "message": "{0}：未制作“{2}”，因为“{1}”被当作该尺码。如果“{1}”并不合身，说明它是按其他尺码制作的。",
+    "description": "{0} is the piece, {1} the author's size, {2} the size not made. Said under \"Check in game\"."
   },
   "SizeSet.LeftOut": {
     "message": "未制作：",
@@ -6050,6 +6290,30 @@
   "SizeSet.ForMen.Tip.Fmt": {
     "message": "此模组的女性上身和腿部部件会在 {0} 上获得男性版本：通过身体映射（首次需要时下载）为中原之民男性调整，每件都取自作者的某个尺码——其身体弯成男性形状后最接近他的身体。它们保存在单独的组“{1}”中，因此女性尺码保持不变。勾选“包括鞋子和手套”时，它的女性鞋子和手套也会得到通过腿或手臂调整的男性版本；作者已为男性制作的部件保留作者的版本。",
     "description": "Tooltip. {0} is a men's body (\"TBSE\"), {1} the group the men's versions go into."
+  },
+  "SizeSet.ForWomen.Fmt": {
+    "message": "{0}（女性用）"
+  },
+  "SizeSet.ForWomen.Tip.Fmt": {
+    "message": "{1}没有女性模型，因此女性穿的是男性模型。勾选后会按 {0} 的各个尺码为它添加女性模型。男性仍使用作者的模型。如果它没有可用来判断体型的皮肤，请先在“制作所用体型”中选择它所基于的体型和尺码。"
+  },
+  "SizeSet.ForWomen.NoGameData": {
+    "message": "无法读取游戏数据，因此 Proteus 无法判断女性是否会穿戴此模组的男性鞋子或手套。不提供它们的女性尺码。"
+  },
+  "SizeSet.GroupTaken.Fmt": {
+    "message": "{0}：此模组已有作者的“{1}”组，因此未制作它的女性尺码。请在 Penumbra 中重命名该组，然后再次添加尺码。"
+  },
+  "SizeSet.NoSkinChoose.Fmt": {
+    "message": "{0}：它没有可用来判断所基于体型的皮肤，因此没有制作它的尺码。请在“制作所用体型”中选择该体型及其尺码，然后重新添加尺码。"
+  },
+  "SizeSet.MadeOnSize": {
+    "message": "该体型的尺码"
+  },
+  "SizeSet.MadeOnSize.Names": {
+    "message": "根据选项名称判断"
+  },
+  "SizeSet.MadeOnSize.Tip": {
+    "message": "此模组所基于的该体型的尺码。用于所有自身看不出尺码，且选项名称中没有该体型尺码的部件，例如皮靴。其他部件按自身皮肤或选项名称判断。"
   },
   "SizeSet.MensGroup": {
     "message": "男性身体",
@@ -6297,6 +6561,50 @@
   },
   "HairPort.Studio.PortedFrom.Fmt": {
     "message": "已从发型 {0} 移植 — 移植这个会替换它",
+    "description": ""
+  },
+  "HairPort.Studio.WithEars.Fmt": {
+    "message": "{0}（带耳朵）",
+    "description": ""
+  },
+  "HairPort.Studio.PortedWithEars": {
+    "message": "已移植为带耳朵 — 把这个也移植，就能开关耳朵",
+    "description": ""
+  },
+  "HairPort.Studio.PortedWithoutEars": {
+    "message": "已移植为不带耳朵 — 把这个也移植，就能开关耳朵",
+    "description": ""
+  },
+  "HairPort.Studio.EarsSwitch.Fmt": {
+    "message": "要开关耳朵，请在 Penumbra 中使用此 Mod 的选项“{0}”。",
+    "description": ""
+  },
+  "HairPort.Studio.EarsSwitchOff": {
+    "message": "它可能仍处于“Off”。",
+    "description": ""
+  },
+  "HairPort.Studio.EarsSwitchFailed.Fmt": {
+    "message": "无法更改耳朵的开关：{0}",
+    "description": ""
+  },
+  "HairPort.EarsSwitch.LeftAlone.Fmt": {
+    "message": "选项组“{0}”已被改动，或另有同名的选项组，因此未作更改。其 Off 仍可能隐藏耳朵：请在 Penumbra 中将其设为 On",
+    "description": ""
+  },
+  "HairPort.Studio.NoEars": {
+    "message": "游戏自带的发型没有耳朵",
+    "description": ""
+  },
+  "HairPort.Refused.NoEars.Fmt": {
+    "message": "游戏为 c{0:D4} 提供的发型 {1} 没有可添加的耳朵",
+    "description": ""
+  },
+  "HairPort.Refused.EarsUnreadable.Fmt": {
+    "message": "无法从游戏读取其耳朵所需的 {0}",
+    "description": ""
+  },
+  "HairPort.Refused.EarsAppend.Fmt": {
+    "message": "无法为其添加游戏的耳朵：{0}",
     "description": ""
   },
   "HairPort.Replaced.Fmt": {

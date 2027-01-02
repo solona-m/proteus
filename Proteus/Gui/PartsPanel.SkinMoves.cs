@@ -36,7 +36,7 @@ public sealed partial class PartsPanel
         LogGuardLeftovers();
         if (moveSkin && volume is { FollowReady: false } && followTask == null && followError == null) StartFollow();
 
-        bool now = SkinMovePolicy.Applies(moveSkin, tool is Tool.Bridge or Tool.Wind, volume?.FollowReady == true)
+        bool now = SkinMovePolicy.Applies(moveSkin, tool is Tool.Bridge or Tool.Wind or Tool.Flow, volume?.FollowReady == true)
                    && (PaintTool || PartTool);
         if (volume != null) volume.MoveSkin = now;
         viewport.SkinMoves = now;
@@ -108,9 +108,11 @@ public sealed partial class PartsPanel
         if (!moveSkin && parts != null) SkinMovePolicy.DropSkinLocks(LockSet(lockedParts), parts.Parts);
     }
 
-    /// <summary>The checkbox, under the brush's settings and the Move tools' alike.</summary>
+    /// <summary>The checkbox, under the brush's settings and the Move tools' alike. Not under Hair flow, which moves
+    /// nothing: there it would only raise the question of what it does.</summary>
     private void DrawSkinMoves()
     {
+        if (tool == Tool.Flow) return;
         var ps = Strings.Parts;
         bool notThisBrush = tool is Tool.Bridge or Tool.Wind;
         bool busy = volume is { Moving: true } or { Grabbing: true } or { StrokeOpen: true };

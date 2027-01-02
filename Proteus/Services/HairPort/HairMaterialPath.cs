@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace Proteus.Services;
@@ -84,8 +87,35 @@ internal static partial class HairMaterialPath
     public static string PortName(string name, ushort from, ushort to, int hairId)
         => CrossSexRefit.CrossesSex(from, to) && IsShared(to, hairId) ? OwnName(name, to) : RenameRace(name, to);
 
-    /// <summary>Whether a material name or game path is a port's own (<see cref="OwnName"/>): its file name ends in
-    /// <c>_portNNNN.mtrl</c>.</summary>
+    /// <summary>
+    /// The name of the ears' own material on a port "with ears" (<see cref="HairEars"/>):
+    /// <c>/mt_c0801h0130_hir_a.mtrl</c> is <c>/mt_c0801h0130_hir_a_ears0801.mtrl</c>. A marker of its own beside
+    /// <see cref="OwnName"/>'s, whose rules ask for a port across the sexes; the game reads it the same way.
+    /// </summary>
+    public static string EarsName(string name, ushort race)
+        => ShortName().IsMatch(name) && name.EndsWith(".mtrl", StringComparison.OrdinalIgnoreCase)
+            ? $"{RenameRace(name, race)[..^".mtrl".Length]}{EarsMarker}{race:D4}.mtrl" : name;
+
+    /// <summary>A game path for the ears' copy of <paramref name="texture"/>, in the texture folder of the hairstyle whose
+    /// material folder <paramref name="race"/> reads, that none of <paramref name="taken"/> is.</summary>
+    public static string EarsTexture(ushort race, int hairId, string texture, IReadOnlyCollection<string> taken)
+    {
+        string stem = Path.GetFileNameWithoutExtension(texture);
+        for (int n = 1; ; n++)
+        {
+            string path = $"{Folder(race, hairId)}/texture/{stem}{(n > 1 ? $"_{n}" : "")}{EarsMarker}{race:D4}.tex";
+            if (!taken.Contains(path, StringComparer.OrdinalIgnoreCase)) return path;
+        }
+    }
+
+    /// <summary>Whether a material name or game path is the ears' own (<see cref="EarsName"/>, <see cref="EarsTexture"/>).</summary>
+    public static bool IsEarsName(string nameOrPath) => EarsFile().IsMatch(nameOrPath);
+
+    /// <summary>The game's folder of the hairstyle whose materials <paramref name="race"/> reads.</summary>
+    public static string Folder(ushort race, int hairId) => $"chara/human/c{Race(race, hairId):D4}/obj/hair/h{hairId:D4}";
+
+    /// <summary>Whether a material name or game path is a port's own (<see cref="OwnName"/>, <see cref="EarsName"/>): its
+    /// file name ends in <c>_portNNNN</c> or <c>_earsNNNN</c>.</summary>
     public static bool IsOwnName(string nameOrPath) => OwnMarker().IsMatch(nameOrPath);
 
     /// <summary>The race an own name was made for, or 0 for any other name.</summary>
@@ -100,15 +130,18 @@ internal static partial class HairMaterialPath
     public static bool ReadBy(ushort race, int hairId, string gamePath)
     {
         if (IsOwnName(gamePath)) return false;
-        string folder = $"chara/human/c{Race(race, hairId):D4}/obj/hair/h{hairId:D4}/material/";
+        string folder = $"{Folder(race, hairId)}/material/";
         return gamePath.Replace('\\', '/').StartsWith(folder, StringComparison.OrdinalIgnoreCase);
     }
 
-    private const string PortMarker = "_port";
+    private const string PortMarker = "_port", EarsMarker = "_ears";
 
     [GeneratedRegex(@"^/mt_c\d{4}")]
     private static partial Regex ShortName();
 
-    [GeneratedRegex(@"_port(\d{4})\.mtrl$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"_(?:port|ears)(\d{4})\.(?:mtrl|tex)$", RegexOptions.IgnoreCase)]
     private static partial Regex OwnMarker();
+
+    [GeneratedRegex(@"_ears\d{4}\.(?:mtrl|tex)$", RegexOptions.IgnoreCase)]
+    private static partial Regex EarsFile();
 }

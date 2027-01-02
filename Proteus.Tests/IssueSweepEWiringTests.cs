@@ -193,7 +193,7 @@ public class IssueSweepEWiringTests
     public void BeforeRun_FlushesAndBlocks()
     {
         // [AC-issue-sweep-e-14] The waiting edit is saved before a size set reads the models; failing that, no run.
-        Assert.Contains("sizeSet.Draw(root, dir, () => applySizesTask == null && FlushPending(),", Source("Gui/PartsPanel.cs"));
+        Assert.Contains("sizeSet.Draw(root, dir, () => applySizesTask == null && shineJob == null && FlushPending(),", Source("Gui/PartsPanel.cs"));
         Assert.Contains("&& beforeRun()) Start(", Member(Source("Gui/SizeSetPanel.cs"), "public void Draw("));
     }
 

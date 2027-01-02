@@ -245,6 +245,14 @@ internal static class LocalData
     /// (Bibo+ / Rue+). Tests copy it to a temp folder and never write the original.</summary>
     internal const string EnaretosMod = Mods + ":charmed - by solona";
 
+    /// <summary><c>PROTEUS_FLOW_HAIR</c>: one worn hair model (<c>c0201h0119_hir.mdl</c>, named as the game names it), read by
+    /// the on-demand pack that compares it with and without hair directions in game (plan hair-flow-brush).</summary>
+    internal const string FlowHair = "PROTEUS_FLOW_HAIR";
+
+    /// <summary><c>PROTEUS_FLOW_MATERIAL</c>: that hair's own <c>hair.shpk</c> material. The pack draws every part with a
+    /// darkened copy of it: on white hair in the sun the highlight cannot be seen, whatever the directions say.</summary>
+    internal const string FlowMaterial = "PROTEUS_FLOW_MATERIAL";
+
     /// <summary>
     /// The uv transfer maps, which live in the repository (<c>Proteus/uvmaps</c>) but through Git LFS, so a checkout
     /// may hold only their pointers. Not a variable: found by walking up from the test binaries. <see cref="Path"/> gives

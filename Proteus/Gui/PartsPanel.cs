@@ -13,6 +13,7 @@ using Dalamud.Plugin.Services;
 using Proteus.Interop;
 using Proteus.Localization;
 using Proteus.Services;
+using Proteus.Services.HairFlow;
 
 namespace Proteus.Gui;
 
@@ -155,6 +156,9 @@ public sealed partial class PartsPanel
 
         /// <summary>Tick parts and give them a matcap material of their own — see <see cref="MatcapPanel"/>.</summary>
         Matcap,
+
+        /// <summary>Comb the direction strands of hair run in, which their highlight follows — see <see cref="PumpFlow"/>.</summary>
+        Flow,
     }
 
     /// <summary>The tools whose part rows tick parts (rather than lock them or choose one to move).</summary>
@@ -170,8 +174,8 @@ public sealed partial class PartsPanel
     /// Toggle parts, Body size and Matcaps pick whole parts with a click, which a little sway does not spoil.
     /// </summary>
     internal static bool FreezesCharacter(Tool t)
-        => t is Tool.Inflate or Tool.Deflate or Tool.Relax or Tool.Smooth or Tool.Bridge or Tool.Wind or Tool.Grab
-             or Tool.Move or Tool.Rotate or Tool.Scale;
+        => t is Tool.Inflate or Tool.Deflate or Tool.Relax or Tool.Smooth or Tool.Bridge or Tool.Wind or Tool.Flow
+             or Tool.Grab or Tool.Move or Tool.Rotate or Tool.Scale;
 
     /// <summary>Why a freezing tool's character is not frozen, under the snowflake toggle; null when there is nothing to say.</summary>
     internal static string? FreezeStatusLine(FreezeState s) => s switch
@@ -192,7 +196,7 @@ public sealed partial class PartsPanel
     /// silently starts feeding strokes to the next tool added.
     /// </summary>
     private bool PaintTool => tool is Tool.Inflate or Tool.Deflate or Tool.Relax or Tool.Smooth or Tool.Bridge or Tool.Wind
-                                   or Tool.Grab;
+                                   or Tool.Flow or Tool.Grab;
 
     /// <summary>The handle Scale drags — the part itself — shared by the model view and the character.</summary>
     private readonly PartScaleDrag scaleDrag = new();
@@ -269,6 +273,7 @@ public sealed partial class PartsPanel
         {
             if (tool == Tool.Bridge) return ref bridgeRadiusMm;
             if (tool == Tool.Wind) return ref windRadiusMm;
+            if (tool == Tool.Flow) return ref flowRadiusMm;
             if (tool == Tool.Grab) return ref grabRadiusMm;
             return ref brushRadiusMm;
         }
@@ -312,6 +317,7 @@ public sealed partial class PartsPanel
 
     /// <summary>The open model's wind lookup for the viewer's wash, made once per model rather than per frame.</summary>
     private Func<int, float>? windAt;
+    private Func<int, Vector3>? flowShownFn;
 
     /// <summary>The wind brush's own size — see <see cref="windAmountPercent"/>.</summary>
     private float windRadiusMm = 15f;
@@ -377,7 +383,8 @@ public sealed partial class PartsPanel
 
     /// <summary>
     /// Put the open model on the character: the player picked it in the list. Called for that click (and the test harness's
-    /// stand-in for it) alone — never for a model the Studio opens by itself, which must not change what is worn.
+    /// stand-in for it) alone — never for a model the Studio opens by itself, which must not change what is worn. Does nothing
+    /// while <see cref="Configuration.StudioWearPicks"/> is off.
     /// </summary>
     private StudioWear.Result? WearPicked(Func<string, ulong, string?>? equip = null)
     {
@@ -470,6 +477,7 @@ public sealed partial class PartsPanel
     public void Refresh()
     {
         mods = null;
+        ForgetShine(newModel: false);
         reconcilePending = true;
         userRefresh = true;
     }
@@ -751,13 +759,18 @@ public sealed partial class PartsPanel
                                    polygonClicked: moving && movePolygons ? polyClickedFn : null,
                                    polygonPickable: moving && movePolygons ? polyPickableFn : null,
                                    moveFalloff: MoveFalloffNow(), grabBrush: tool == Tool.Grab,
-                                   skinMoves: SkinMovesNow);
+                                   skinMoves: SkinMovesNow, showFlow: tool == Tool.Flow && flowLines);
                 // Only while the brush is armed on a drawn model. On the first armed frame Problem has not been worked
                 // out yet (the next LiveBrush.Update does that); a single wanted frame is absorbed by the 250 ms lapse.
                 if (FreezesCharacter(tool) && liveBrush.Problem == null) freeze.Want();
             }
         }
 
+        if (tool == Tool.Flow)
+        {
+            EnsureFlow();
+            EnsureShine();
+        }
         frame.Mark("arm live brush");
         PumpMove();
         PumpBrush();
@@ -1014,6 +1027,7 @@ public sealed partial class PartsPanel
     {
         // Torn down with an accessory still being written: its output is rolled back rather than registered later.
         if (!refreshGame && accessoryJob != null) accessoryCancelled = true;
+        if (!refreshGame) shineTornDown = true;   // a texture being written is finished or not begun; nothing follows it
         FinishMove(refreshGame);   // a drag cut off by leaving still counts, and still undoes
         FlushPending(refreshGame);
         EndLivePreview(refreshGame);
@@ -1237,7 +1251,7 @@ public sealed partial class PartsPanel
     private void HandleUndoShortcut()
     {
         bool pressed = undoKey.Poll();   // every frame — see HeldKey
-        if (!pressed || !PaintTool || volume is not { CanUndo: true } vol || Editing) return;
+        if (!pressed || !PaintTool || volume is not { CanUndo: true } vol || Editing || UndoRunning) return;
         var io = ImGui.GetIO();
         if (!io.KeyCtrl || !ShortcutsHaveTheKeyboard()) return;
 
@@ -1570,9 +1584,9 @@ public sealed partial class PartsPanel
     {
         editBeforeRefitSave = false;
         if (vanilla != null) return true;
-        if (applySizesTask != null)
+        if (applySizesTask != null || shineJob != null)
         {
-            status = Strings.Parts.BrushApplySizesRunning;
+            status = applySizesTask != null ? Strings.Parts.BrushApplySizesRunning : Strings.Parts.FlowShineWorking;
             statusIsError = true;
             return false;
         }
@@ -1810,7 +1824,7 @@ public sealed partial class PartsPanel
                 using (ImRaii.PushColor(ImGuiCol.Text, ProteusStyle.Ok, worn))
                     picked = ImGui.Selectable(modelLabels[i] + "##m" + i, i == modelIndex);
                 if (!picked) continue;
-                // The one already open too: its waiting edit is saved, and it is put on.
+                // The one already open too: its waiting edit is saved, and it is put on (while the setting is on).
                 if (i != modelIndex) SelectModel(i);
                 else FlushPending();
                 WearPicked();
@@ -1903,6 +1917,7 @@ public sealed partial class PartsPanel
         // A pending edit belongs to the model being replaced, so the waiting flag is dropped even if its save fails.
         FinishMove();
         FlushPending();
+        ForgetShine(newModel: true);
         reopenModelPending = false;
         EndLivePreview(refreshGame: true);
         brushChangedAt = -1;
@@ -2509,7 +2524,7 @@ public sealed partial class PartsPanel
     /// </summary>
     private void PumpMove()
     {
-        if (volume == null || !PartTool) return;
+        if (volume == null || !PartTool || UndoRunning) return;
         int frame = tool switch
         {
             Tool.Move   => moveGizmo.Frame,
@@ -2842,6 +2857,7 @@ public sealed partial class PartsPanel
         viewport.GizmoCapture = gizmoCaptureFn;
         viewport.BrushRadius = !PaintTool || grabHeld != null ? 0f : ActiveRadiusMm / 1000f;
         viewport.VertexScalar = tool == Tool.Wind ? windAt : null;
+        viewport.VertexDirection = tool == Tool.Flow ? flowShownFn ??= FlowShownAt : null;
         // The falloff is an array already: handed over as it is, not read back through a call per vertex.
         viewport.VertexScalarValues = tool == Tool.Wind ? null : falloff;
         viewport.ScalarRainbow = falloff != null;
@@ -2865,6 +2881,7 @@ public sealed partial class PartsPanel
         }
         ApplyRowHover();
 
+        if (tool == Tool.Flow && flowLines) viewport.DrawDirectionLines();
         if (PartTool && movePolygons) DrawPolygonsOverModel();
 
         // Right after the image, so the gizmo is drawn over it, in the same window's draw list.
@@ -3225,6 +3242,7 @@ public sealed partial class PartsPanel
             (Tool.Grab,     FontAwesomeIcon.HandRock,          ps.ToolGrab,     ps.ToolGrabTip),
             (Tool.Bridge,  FontAwesomeIcon.Archway,           ps.ToolBridge,   ps.ToolBridgeTip),
             (Tool.Wind,     FontAwesomeIcon.Wind,              ps.ToolWind,     ps.ToolWindTip),
+            (Tool.Flow,     FontAwesomeIcon.Stream,            ps.ToolFlow,     ps.ToolFlowTip),
             (Tool.Matcap,   FontAwesomeIcon.Gem,               Strings.Matcap.Tool, Strings.Matcap.ToolTip),
             (Tool.Retarget, FontAwesomeIcon.PeopleArrows,      ps.ToolRetarget, ps.ToolRetargetTip),
             (Tool.Navigate, FontAwesomeIcon.MousePointer,      ps.ToolNavigate, ps.ToolNavigateTip),
@@ -3377,7 +3395,7 @@ public sealed partial class PartsPanel
         // stale across a tool or view change and lost a press, or took a held button for one.
         bool pressed = Surface.Painting && !sawPainting;
         sawPainting = Surface.Painting;
-        if (volume == null || !PaintTool) return;
+        if (volume == null || !PaintTool || UndoRunning) return;
         var surface = Surface;
 
         if (tool == Tool.Grab)
@@ -3385,6 +3403,13 @@ public sealed partial class PartsPanel
             // A stroke an earlier brush left open is ended here too, not left without its undo until the next grab.
             if (!surface.Painting && volume.StrokeOpen) EndBrushStroke(volume);
             PumpGrab(volume, surface, pressed);
+            return;
+        }
+        if (tool == Tool.Flow)
+        {
+            // A stroke an earlier brush left open is ended as its own, not combed into.
+            if (pressed && volume.StrokeOpen) EndBrushStroke(volume);
+            PumpFlow(volume, surface);
             return;
         }
 
@@ -3590,6 +3615,7 @@ public sealed partial class PartsPanel
                 ImGui.TextColored(ProteusStyle.Warn, ps.WindFirstColorNotWhite);
             ImGui.PopTextWrapPos();
         }
+        else if (tool == Tool.Flow) DrawFlowSettings();
         else
         {
             // The old 0.01–1 mm a dab, as time: 0.15–15 mm a quarter second. Logarithmic, as the range spans a hundredfold.
@@ -3599,10 +3625,10 @@ public sealed partial class PartsPanel
             if (ImGui.IsItemHovered()) ImGui.SetTooltip(ps.BrushStrengthTip);
         }
 
-        // Every brush the limit holds — all but wind and grab, which goes where it is dragged, as Move does — so it is
+        // Every brush the limit holds — all but wind, hair flow and grab, which goes where it is dragged, as Move does — so it is
         // never in force where it cannot be seen. On the solve, not the panel: each model opens at its own default,
         // hair further than cloth.
-        if (tool is not (Tool.Wind or Tool.Grab) && volume != null)
+        if (tool is not (Tool.Wind or Tool.Flow or Tool.Grab) && volume != null)
         {
             float limitMm = volume.MaxDisplacement * 1000f;
             ImGui.SetNextItemWidth(w);
@@ -3648,6 +3674,7 @@ public sealed partial class PartsPanel
         {
             ImGui.Spacing();
             ImGui.TextDisabled(!vol.Dirty ? ps.BrushUntouched
+                : tool == Tool.Flow ? string.Format(ps.FlowCombedFmt, vol.FlowSetCount)
                 : PartTool || tool == Tool.Grab ? string.Format(ps.MoveMovedFmt, vol.Worst * 1000f)
                 : string.Format(ps.BrushMovedFmt, vol.Worst * 1000f, vol.MaxDisplacement * 1000f));
 
@@ -3656,7 +3683,7 @@ public sealed partial class PartsPanel
             if (OtherSizes().Count > 0)
             {
                 bool applying = applySizesTask != null;
-                using (ImRaii.Disabled(!vol.Dirty || applying || sizeSet.RunningOn(modDir) || retarget.SavingInto(modDir)))
+                using (ImRaii.Disabled(!vol.Dirty || applying || shineJob != null || sizeSet.RunningOn(modDir) || retarget.SavingInto(modDir)))
                     if (ImGui.Button(ps.BrushApplySizes, FullWidth())) ApplyToOtherSizes();
                 ProteusStyle.ReasonTooltip(ps.BrushApplySizesTip);
                 if (applying) ImGui.TextDisabled(ps.BrushApplySizesRunning);
@@ -3664,7 +3691,7 @@ public sealed partial class PartsPanel
 
             // Not under an open drag or stroke, which holds snapshots from before the undo and would put back what it
             // took away; Ctrl+Z waits the same way (see Editing).
-            bool open = vol.Moving || vol.Grabbing || vol.StrokeOpen;
+            bool open = vol.Moving || vol.Grabbing || vol.StrokeOpen || UndoRunning;
             using (ImRaii.Disabled(!vol.CanUndo || open))
                 if (ImGui.Button(PartTool ? ps.MoveUndo : ps.BrushUndo, FullWidth()))
                 { vol.Undo(); AfterBrushEdit(); SaveBrush(); }
@@ -3688,8 +3715,10 @@ public sealed partial class PartsPanel
             {
                 ImGui.Spacing();
                 if (ProteusStyle.ArmedButton(ps.BrushRevert, ps.BrushRevertTip,
-                                             blocked: sizeSet.RunningOn(modDir) || retarget.SavingInto(modDir),
-                                             blockedTip: ps.RetargetWorking, size: FullWidth())) RevertBrush();
+                                             blocked: shineJob != null || sizeSet.RunningOn(modDir) || retarget.SavingInto(modDir),
+                                             blockedTip: UndoRunning ? ps.FlowShineUndoing : shineJob != null ? ps.FlowShineWorking : ps.RetargetWorking,
+                                             size: FullWidth())) RevertBrush();
+                if (UndoRunning) ImGui.TextDisabled(ps.FlowShineUndoing);
             }
         }
     }
@@ -3716,6 +3745,12 @@ public sealed partial class PartsPanel
         {
             brushChangedAt = Environment.TickCount64;
             log.Debug("[Proteus] brush: {0} not saved while a refit is being saved into the mod", rel);
+            return;
+        }
+        // Nor onto files an undo is putting back.
+        if (UndoRunning)
+        {
+            brushChangedAt = Environment.TickCount64;
             return;
         }
 
@@ -3778,6 +3813,13 @@ public sealed partial class PartsPanel
             status += "\n" + string.Format(Strings.Parts.WindRefusedFmt, result.WindMeshesRefused);
             log.Warning("[Proteus] brush: wind channel could not be added to {0} mesh(es) of {1}",
                         result.WindMeshesRefused, rel);
+        }
+
+        if (result.FlowMeshesRefused > 0)
+        {
+            status += "\n" + string.Format(Strings.Parts.FlowRefusedFmt, result.FlowMeshesRefused);
+            log.Warning("[Proteus] brush: strand directions could not be added to {0} mesh(es) of {1}",
+                        result.FlowMeshesRefused, rel);
         }
 
         // Counted, not silent: a spare left behind puts the author's slots back when that body slider is enabled.
@@ -3851,17 +3893,19 @@ public sealed partial class PartsPanel
     {
         // Not beside a size set or a refit's save making these files: the old backup could land on a model just made
         // again (#182, #249).
-        if (sizeSet.RunningOn(modDir) || retarget.SavingInto(modDir) || ModRoot() is not { } root) return;
+        if (shineJob != null || Editing || sizeSet.RunningOn(modDir) || retarget.SavingInto(modDir)
+            || modDir is not { } dir || ModRoot() is not { } root) return;
         brushChangedAt = -1;   // an edit waiting to save must not land on top of the restore
         lastSave = null;
         knownFile = null;
         EndLivePreview(refreshGame: false);   // the redraw below replaces it with the restored file
 
-        var result = MeshVolumeService.Revert(root);
-        statusIsError = !result.Ok;
-        status = result.Ok
-            ? string.Format(Strings.Parts.BrushRevertedFmt, result.FilesWritten)
-            : result.Message;
+        if (MeshVolumeService.HasTextures(root))
+        {
+            StartUndoJob(root, dir);
+            return;
+        }
+        (status, statusIsError) = HairFlowPolicy.UndoStatus(MeshVolumeService.Revert(root));
 
         AfterModChange(root);   // redraws, so the character drops the cached brushed model
     }
@@ -3914,7 +3958,7 @@ public sealed partial class PartsPanel
     private void ApplyToOtherSizes()
     {
         // Nor while a size set or a refit's save is making the very files this would write.
-        if (applySizesTask != null || sizeSet.RunningOn(modDir) || retarget.SavingInto(modDir)) return;
+        if (applySizesTask != null || shineJob != null || sizeSet.RunningOn(modDir) || retarget.SavingInto(modDir)) return;
         if (volume == null || parts == null || modDir == null || ModRoot() is not { } root) return;
         FlushPending();   // the open model is saved first, so every size in the mod agrees
         // The open model was made again: the edit on screen is of the old one, and has no business on the other sizes.
@@ -3940,6 +3984,7 @@ public sealed partial class PartsPanel
         var source = parts;
         var modRedirects = redirects;
         var bases = sizeBases;
+        var gamePath = models[modelIndex].GamePath;
         var dir = modDir;
         var ps = Strings.Parts;
 
@@ -3967,7 +4012,9 @@ public sealed partial class PartsPanel
                         continue;
                     }
 
-                    var target = BrushTransfer.Transfer(edit, source, targetParts);
+                    (HairFlowData Data, IReadOnlyDictionary<int, HairFlowMeshes.Answer> Answers)? flow = edit.Flow == null ? null
+                        : FlowOf(bytes, targetParts, root, t.Rel, gamePath, path => textureLoader.LoadRawFile(null, path), edit.WindPainted);
+                    var target = BrushTransfer.Transfer(edit, source, targetParts, flow);
                     if (target.SkinStillOutside > 0)
                         log.Information("[Proteus] brush: skin follow: {0} skin points still outside the cloth on {1}", target.SkinStillOutside, t.Rel);
                     var result = MeshVolumeService.Apply(root, t.Rel, bytes, target, writeUntouched: true);
@@ -3982,6 +4029,8 @@ public sealed partial class PartsPanel
                             root, targetParts.Parts.Where(p => !IsSkin(p)).Select(p => p.Material), modRedirects);
                     applied++;
                     wornChanged |= t.Worn;
+                    if (flow is { } f && FlowLeftOut(targetParts, f.Answers) is { } leftOut)
+                        problems.Add(string.Format(ps.BrushApplySizesProblemFmt, t.Label, leftOut));
                 }
                 catch (Exception ex)
                 {
@@ -4043,6 +4092,8 @@ public sealed partial class PartsPanel
     private void DrawRetarget()
     {
         var ps = Strings.Parts;
+        // Every way this tool writes into the mod, its undo and the hair ports included, waits for a hair texture job.
+        using var held = ImRaii.Disabled(shineJob != null);
         retarget.DrawGuide();
         bool vanillaOpen = vanilla != null;
         if (parts == null || brushBase == null || modelIndex < 0 || modelIndex >= models.Count
@@ -4088,7 +4139,7 @@ public sealed partial class PartsPanel
             ProteusStyle.WarnWrapped(Strings.AutoRefit.OriginalBody);
             ImGui.Spacing();
             // A waiting brush edit goes in before the run reads the models; the run may then make them again.
-            sizeSet.Draw(root, dir, () => applySizesTask == null && FlushPending(), changed =>
+            sizeSet.Draw(root, dir, () => applySizesTask == null && shineJob == null && FlushPending(), changed =>
             {
                 compositor.ExpectOwnModEdit(changed, "the Studio");
                 penumbra.ReloadModDirectory(changed);
@@ -4441,6 +4492,12 @@ public sealed partial class PartsPanel
     private void Revert()
     {
         if (ModRoot() is not { } root) return;
+        if (shineJob != null)
+        {
+            status = Strings.Parts.WriteBusy;
+            statusIsError = true;
+            return;
+        }
 
         // Same reason as Commit: a pending brush edit flushed after the restore would put the switches back.
         // If the save fails, nothing is restored.

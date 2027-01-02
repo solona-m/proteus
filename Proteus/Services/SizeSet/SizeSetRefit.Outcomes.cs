@@ -91,6 +91,8 @@ internal static partial class SizeSetRefit
         internal const string AlreadyThere = "already-there";
         internal const string AuthorsOwn = "authors-own";
         internal const string MadeOnIt = "made-on-it";
+        /// <summary>As <see cref="MadeOnIt"/>, but an earlier run made that size from another "Made on": it is left.</summary>
+        internal const string MadeOnItStale = "made-on-it-stale";
         internal const string NoChestOption = "no-chest-option";
         internal const string NoOwnLegs = "no-own-legs";
         internal const string NoSource = "no-source";
@@ -104,6 +106,10 @@ internal static partial class SizeSetRefit
         internal const string NoBodies = "no-bodies";
         internal const string NoBodyForRace = "no-body-for-race";
         internal const string MenGroupTaken = "men-group-taken";
+        /// <summary>An author's group has the name the sizes' own group would get (<c>SizeSetRefit.SharedEnds.cs</c>).</summary>
+        internal const string GroupTaken = "group-taken";
+        /// <summary>A men's shoe or glove women borrow could not be made a women's model.</summary>
+        internal const string NotBaked = "not-baked";
         internal const string MenMapsMissing = "men-maps-missing";
         internal const string NoGameData = "no-game-data";
         internal const string SameSkin = "same-skin";

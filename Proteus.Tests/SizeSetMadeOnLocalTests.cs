@@ -273,7 +273,7 @@ public class SizeSetMadeOnLocalTests(ITestOutputHelper output, ObliqueRun obliqu
             string tbse = SizeSetBatch.ScanBodies(LocalData.Path(LocalData.Mods), [Data.Folder(Data.Tbse)])[0].Name;
             foreach (var piece in SizeSetRefit.PiecesOf(copy, readGame))
             {
-                Assert.Contains(string.Format(Strings.SizeSet.NotMadeOnFmt, piece.Label, tbse), log.Notes);
+                Assert.Contains(string.Format(Strings.SizeSet.MadeOnNoModelsFmt, piece.Label, tbse), log.Notes);
                 Assert.Contains(log.Sizes, s => s.GamePath == piece.GamePath && s.ReasonCode == SizeSetRefit.Codes.NotMadeOn);
             }
         }
@@ -322,7 +322,7 @@ public class SizeSetMadeOnLocalTests(ITestOutputHelper output, ObliqueRun obliqu
             => log.Sizes.Any(s => s.Status == SizeStatus.Made && s.GamePath.Equals(gamePath, StringComparison.OrdinalIgnoreCase));
 
         // As measured: on Neolithe 9 of Oblique's 10 tops are taken (XLarge Tummy unclear), and its Small legs and Small
-        // Tummy legs; on Rosaline 3 tops, and no legs at all.
+        // Tummy legs; on Rosaline 3 tops, and no legs at all, so one is put there by best guess (made-on-always).
         var (neolithe, neoTop, neoLegs) = Run(Data.Neolithe);
         Assert.Equal((9, 1), neoTop);
         Assert.Equal((2, 4), neoLegs);
@@ -333,13 +333,11 @@ public class SizeSetMadeOnLocalTests(ITestOutputHelper output, ObliqueRun obliqu
         Assert.Equal((3, 7), rosTop);
         Assert.Equal((0, 6), rosLegs);
         Assert.True(Made(rosaline, ObliqueTop));
-        Assert.False(Made(rosaline, ObliqueLegs));
+        Assert.True(Made(rosaline, ObliqueLegs));
         string name = SizeSetBatch.ScanBodies(LocalData.Path(LocalData.Mods), [Data.Folder(Data.Rosaline)])[0].Name;
-        Assert.Contains(rosaline.Sizes, s => s.GamePath.Equals(ObliqueLegs, StringComparison.OrdinalIgnoreCase)
-                                             && s.ReasonCode == SizeSetRefit.Codes.NotMadeOn);
-        Assert.Contains(rosaline.Notes, n => n == string.Format(Strings.SizeSet.MadeOnUnclearFmt,
-                                                                rosaline.Sizes.First(s => s.ReasonCode == SizeSetRefit.Codes.NotMadeOn).Piece,
-                                                                name));
+        Assert.DoesNotContain(rosaline.Sizes, s => s.ReasonCode == SizeSetRefit.Codes.NotMadeOn);
+        string guessed = string.Format(Strings.SizeSet.MadeOnForcedFmt, "|", "|", name, "|").Split('|')[2];
+        Assert.Contains(rosaline.Warnings, w => w.Contains(guessed, StringComparison.Ordinal));
     }
 
     [LocalDataFact(Data.ObliquePack, Data.Bibo, LocalData.GameData, LocalData.UvMaps)]
@@ -550,7 +548,7 @@ public class SizeSetMadeOnLocalTests(ITestOutputHelper output, ObliqueRun obliqu
     [Trait("Plan", "EDGE-size-set-made-on-20")]
     [Trait("Speed", "Slow")]
     [Trait("Suite", "Diagnostic")]
-    public void Made_on_is_only_a_fallback_for_This_Old_Thing() // [AC-size-set-made-on-6] [AC-size-set-made-on-10] [EDGE-size-set-made-on-20]
+    public void This_Old_Things_own_sizes_stay_theirs_whatever_is_chosen() // [AC-size-set-made-on-6] [AC-size-set-made-on-10] [EDGE-size-set-made-on-20]
     {
         string[] bodies = [Data.Neolithe, Data.Rue, Data.Bibo, Data.Rosaline];
         var readGame = Data.Game();
@@ -597,14 +595,13 @@ public class SizeSetMadeOnLocalTests(ITestOutputHelper output, ObliqueRun obliqu
         static List<string> Outcomes(SizeSetRefit.RunLog log)
             => log.Sizes.Select(s => $"{s.GamePath}|{s.Option}|{s.Status}|{s.CutFrom}|{s.From}").ToList();
 
-        // Any "Made on" reads every size as before, none of them on the body chosen: only what cannot be read falls back.
+        // Any "Made on" leaves every size as before: each one's skin is plainly the body's it reads on (made-on-always).
         // The inexact ones read on another body than the one chosen are said, once per option a size was cut from.
         var (plain, _, _) = Run(null);
         foreach (string madeOn in new[] { Data.Neolithe, Data.Bibo })
         {
             var (run, said, again) = Run(Data.Folder(madeOn));
             Assert.Equal(Outcomes(plain), Outcomes(run));
-            Assert.DoesNotContain(" read on ", said, StringComparison.Ordinal);
             string name = installed.First(b => b.Dir == Data.Folder(madeOn)).Name;
             var expected = run.Sizes.Where(s => s.Status == SizeStatus.Made && s.CutFrom != null
                                                 && s.Slot is "_top" or "_dwn"
@@ -677,8 +674,9 @@ public class SizeSetMadeOnLocalTests(ITestOutputHelper output, ObliqueRun obliqu
             var men = log.Sizes.Where(s => s.GamePath.Contains("c0101", StringComparison.Ordinal)).ToList();
             Assert.Contains(men, s => s.Body == "tbse-x" && s.Status == SizeStatus.Made);
             Assert.DoesNotContain(men, s => s.ReasonCode == SizeSetRefit.Codes.NotMadeOn);
-            Assert.DoesNotContain(log.Warnings, w => w.Contains("Made on", StringComparison.Ordinal)
-                                                     && w.StartsWith(men[0].Piece, StringComparison.Ordinal));
+            // Said, the body chosen being otherwise always used (EDGE-made-on-always-8).
+            Assert.Single(log.Warnings, w => w.Contains("Made on", StringComparison.Ordinal)
+                                             && w.StartsWith(men[0].Piece, StringComparison.Ordinal));
         }
         finally { Data.Delete(root); }
     }
