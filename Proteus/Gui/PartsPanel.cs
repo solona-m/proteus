@@ -1824,7 +1824,7 @@ public sealed partial class PartsPanel
                 using (ImRaii.PushColor(ImGuiCol.Text, ProteusStyle.Ok, worn))
                     picked = ImGui.Selectable(modelLabels[i] + "##m" + i, i == modelIndex);
                 if (!picked) continue;
-                // The one already open too: its waiting edit is saved, and it is put on.
+                // The one already open too: its waiting edit is saved, and it is put on (while the setting is on).
                 if (i != modelIndex) SelectModel(i);
                 else FlushPending();
                 WearPicked();

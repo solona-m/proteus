@@ -227,6 +227,7 @@ public sealed class StudioWearTests : IDisposable
         // The state is one a pick would act on or warn about.
         var on = Pick();
         Assert.NotEmpty(state == "worn" ? game.Did : on.Codes);
+        if (state == "mod off, not worn") game.On = false;   // that pick switched it on
         game.Did.Clear();
 
         var r = new StudioWear(game, () => false).Put(root, new Redirect(Top, "m.mdl", "Size / M"));
