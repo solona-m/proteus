@@ -3895,6 +3895,14 @@
     "message": "Actualiza las texturas mediante la recarga de equipo in situ de Glamourer en lugar de\nun redibujado completo, evitando el parpadeo de desaparición/reaparición. Recurre\nautomáticamente a un redibujado completo cuando Glamourer no puede atenderlo.",
     "description": ""
   },
+  "Settings.General.StudioWear.Label": {
+    "message": "Ponerme lo que elija en el Estudio",
+    "description": ""
+  },
+  "Settings.General.StudioWear.Tip": {
+    "message": "Elegir un modelo en la lista del Estudio se lo pone a tu personaje: su opción se activa en Penumbra\n(y el mod, si estaba desactivado) y, si no llevas la pieza, se equipa un objeto que lo usa.\nDesactivado, elegir solo abre el modelo: tu equipo y tus ajustes de Penumbra se quedan como están.",
+    "description": ""
+  },
   "Settings.Hosting.InvisibleGlasses.Label": {
     "message": "Alojar en gafas invisibles (dejar los anillos libres)",
     "description": ""

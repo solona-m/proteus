@@ -60,6 +60,7 @@ public class HarnessStudioWearTests : IDisposable
 
     [Fact]
     [Trait("Plan", "EDGE-body-size-ease-12")]
+    [Trait("Plan", "EDGE-studio-wear-option-7")]
     public async Task A_held_mod_is_refused_before_anything_opens()
     {
         f.Game.Temporary[(f.Game.Collection!.Value, "Outfit")] = new PenumbraBridge.TemporaryHold(true, false, "Glamourer", true, 0);

@@ -3895,6 +3895,14 @@
     "message": "전체 다시 그리기 대신 Glamourer의 제자리 장비 다시 불러오기로 텍스처를\n새로 고쳐, 사라졌다 나타나는 깜빡임을 피합니다. Glamourer가 처리할 수 없을\n때는 자동으로 전체 다시 그리기로 되돌아갑니다.",
     "description": ""
   },
+  "Settings.General.StudioWear.Label": {
+    "message": "스튜디오에서 고른 것 입기",
+    "description": ""
+  },
+  "Settings.General.StudioWear.Tip": {
+    "message": "스튜디오 목록에서 모델을 고르면 캐릭터가 그것을 입습니다. Penumbra에서 그 옵션이 켜지고\n(모드가 꺼져 있었다면 모드도), 그 장비를 입고 있지 않으면 그 모델을 쓰는 아이템이 착용됩니다.\n끄면 모델을 골라도 열리기만 하고, 장비와 Penumbra 설정은 그대로입니다.",
+    "description": ""
+  },
   "Settings.Hosting.InvisibleGlasses.Label": {
     "message": "투명 안경에 얹기 (반지를 비워 둠)",
     "description": ""

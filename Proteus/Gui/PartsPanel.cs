@@ -383,7 +383,8 @@ public sealed partial class PartsPanel
 
     /// <summary>
     /// Put the open model on the character: the player picked it in the list. Called for that click (and the test harness's
-    /// stand-in for it) alone — never for a model the Studio opens by itself, which must not change what is worn.
+    /// stand-in for it) alone — never for a model the Studio opens by itself, which must not change what is worn. Does nothing
+    /// while <see cref="Configuration.StudioWearPicks"/> is off.
     /// </summary>
     private StudioWear.Result? WearPicked(Func<string, ulong, string?>? equip = null)
     {
@@ -1823,7 +1824,7 @@ public sealed partial class PartsPanel
                 using (ImRaii.PushColor(ImGuiCol.Text, ProteusStyle.Ok, worn))
                     picked = ImGui.Selectable(modelLabels[i] + "##m" + i, i == modelIndex);
                 if (!picked) continue;
-                // The one already open too: its waiting edit is saved, and it is put on.
+                // The one already open too: its waiting edit is saved, and it is put on (while the setting is on).
                 if (i != modelIndex) SelectModel(i);
                 else FlushPending();
                 WearPicked();

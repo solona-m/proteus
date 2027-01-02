@@ -3895,6 +3895,14 @@
     "message": "Aktualisiert Texturen über Glamourers Ausrüstungs-Neuladen an Ort und Stelle statt\nüber ein vollständiges Neuzeichnen und vermeidet so das Flackern beim Ent- und\nWiedererscheinen. Fällt automatisch auf ein vollständiges Neuzeichnen zurück, wenn\nGlamourer es nicht bedienen kann.",
     "description": ""
   },
+  "Settings.General.StudioWear.Label": {
+    "message": "Im Studio Gewähltes anziehen",
+    "description": ""
+  },
+  "Settings.General.StudioWear.Tip": {
+    "message": "Wählst du im Studio ein Modell in der Liste, zieht dein Charakter es an: Seine Option wird in Penumbra\neingeschaltet (und der Mod, falls er aus war), und ein Gegenstand, der es nutzt, wird angelegt, wenn du das Teil nicht trägst.\nAus: Die Auswahl öffnet das Modell nur, deine Ausrüstung und deine Penumbra-Einstellungen bleiben, wie sie sind.",
+    "description": ""
+  },
   "Settings.Hosting.InvisibleGlasses.Label": {
     "message": "Auf unsichtbarer Brille hosten (Ringe frei halten)",
     "description": ""

@@ -3895,6 +3895,14 @@
     "message": "Refresh textures via Glamourer's in-place equipment reload instead of a full\nredraw, avoiding the despawn/respawn flicker. Falls back to a full redraw\nautomatically when Glamourer can't service it.",
     "description": "Tooltip. \"Glamourer\" is another plugin's name - never translate it. Contains deliberate line breaks - keep the same number, moving them where your language needs."
   },
+  "Settings.General.StudioWear.Label": {
+    "message": "Wear what I pick in the Studio",
+    "description": "Checkbox in Settings > General. \"Studio\" is the tab's name."
+  },
+  "Settings.General.StudioWear.Tip": {
+    "message": "Picking a model in the Studio's list puts it on your character: its option is switched on in Penumbra\n(and the mod, if it was off), and an item that uses it is equipped when you aren't wearing the piece.\nOff, picking only opens the model: your gear and your Penumbra settings stay as they are.",
+    "description": "Tooltip of \"Wear what I pick in the Studio\". \"Penumbra\" is another plugin's name - never translate it. Contains deliberate line breaks - keep the same number, moving them where your language needs."
+  },
   "Settings.Hosting.InvisibleGlasses.Label": {
     "message": "Host on invisible glasses (keep rings free)",
     "description": "Checkbox in Settings > Hosting."

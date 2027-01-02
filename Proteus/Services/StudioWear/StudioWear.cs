@@ -41,10 +41,12 @@ internal interface IStudioWearGame
 
 /// <summary>
 /// Puts a model picked in the Studio on the character: its option ticked, its mod switched on when it was off, and an item
-/// that wears it equipped when none is. Only ever for a click of the player's. It changes nothing it cannot be sure of — a
+/// that wears it equipped when none is. Only ever for a click of the player's, and only while
+/// <see cref="Configuration.StudioWearPicks"/> is on. It changes nothing it cannot be sure of — a
 /// mod another plugin holds, an option it cannot tell — never a mod's priority, and says what kept the pick from showing.
 /// </summary>
-internal sealed class StudioWear(IStudioWearGame game, Dalamud.Plugin.Services.IPluginLog? log = null)
+/// <param name="enabled">The player's setting, read at each pick.</param>
+internal sealed class StudioWear(IStudioWearGame game, Func<bool> enabled, Dalamud.Plugin.Services.IPluginLog? log = null)
 {
     /// <param name="Message">What the player should know; empty when the pick simply shows.</param>
     /// <param name="Showing">The pick's file is the one drawn for its game path now.</param>
@@ -70,6 +72,12 @@ internal sealed class StudioWear(IStudioWearGame game, Dalamud.Plugin.Services.I
             return new Result(string.Join(" ", said), showing, codes);
         }
 
+        // The player switched this off in Settings: nothing is asked of the game, and auto refit isn't held off either.
+        if (!enabled())
+        {
+            codes.Add("setting-off");
+            return Done(false);
+        }
         if (game.Collection() is not { } collection)
         {
             Say("no-penumbra", ProteusLoc.Localize("Parts.Wear.NoPenumbra", "Penumbra isn't available, so this size wasn't switched on."));

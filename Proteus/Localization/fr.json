@@ -3895,6 +3895,14 @@
     "message": "Actualise les textures via le rechargement d'équipement sur place de Glamourer plutôt\nqu'un redessin complet, évitant le clignotement de disparition/réapparition. Bascule\nautomatiquement sur un redessin complet quand Glamourer ne peut pas le traiter.",
     "description": ""
   },
+  "Settings.General.StudioWear.Label": {
+    "message": "Porter ce que je choisis dans le Studio",
+    "description": ""
+  },
+  "Settings.General.StudioWear.Tip": {
+    "message": "Choisir un modèle dans la liste du Studio le met sur votre personnage : son option est activée dans Penumbra\n(et le mod, s'il était désactivé) et, si vous ne portez pas la pièce, un objet qui l'utilise est équipé.\nDésactivé, choisir ouvre seulement le modèle : votre équipement et vos réglages Penumbra restent tels quels.",
+    "description": ""
+  },
   "Settings.Hosting.InvisibleGlasses.Label": {
     "message": "Héberger sur des lunettes invisibles (garder les bagues libres)",
     "description": ""

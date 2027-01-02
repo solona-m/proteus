@@ -169,7 +169,7 @@ public sealed class StudioWearTests : IDisposable
     }
 
     private StudioWear.Result Pick(string file = "l.mdl", string source = "Size / L", string path = Top)
-        => new StudioWear(game).Put(root, new Redirect(path, file, source));
+        => new StudioWear(game, () => true).Put(root, new Redirect(path, file, source));
 
     /// <summary>Draws what the ticks publish, as Penumbra would.</summary>
     private sealed class Game(string root) : IStudioWearGame
@@ -181,7 +181,8 @@ public sealed class StudioWearTests : IDisposable
         public IReadOnlyList<Item>? Wearing = [new(77, 1, "Coat", new HashSet<int> { 4 }, false, true)];
         public List<string> Did = [];
 
-        public Guid? Collection() => Guid.Empty;
+        public Guid? InCollection = Guid.Empty;
+        public Guid? Collection() => InCollection;
         public PenumbraBridge.ModSettingsSnapshot? Settings(Guid c, string mod)
             => new(Held ? HeldOn : On, 0, new() { ["Size"] = [Held ? HeldTicked : Ticked] }, false, Held);
         public IReadOnlyDictionary<string, List<string>>? TickedBeneath(Guid c, string mod) => new Dictionary<string, List<string>> { ["Size"] = [Ticked] };
@@ -205,8 +206,55 @@ public sealed class StudioWearTests : IDisposable
         public void Redraw() => Did.Add("redraw");
     }
 
+    [Theory]
+    [Trait("Plan", "AC-studio-wear-option-2")]
+    [Trait("Plan", "EDGE-studio-wear-option-3")]
+    [Trait("Plan", "EDGE-studio-wear-option-6")]
+    [InlineData("worn")]
+    [InlineData("mod off, not worn")]
+    [InlineData("held by another plugin")]
+    [InlineData("unreadable")]
+    [InlineData("no collection")]
+    public void With_the_setting_off_a_pick_changes_nothing(string state)
+    {
+        switch (state)
+        {
+            case "mod off, not worn": game.On = false; game.Drawn = []; break;
+            case "held by another plugin": game.Held = true; break;
+            case "unreadable": File.WriteAllText(Path.Combine(root, PenumbraModMeta.MetaFile), "{ half written"); break;
+            case "no collection": game.InCollection = null; break;
+        }
+        // The state is one a pick would act on or warn about.
+        var on = Pick();
+        Assert.NotEmpty(state == "worn" ? game.Did : on.Codes);
+        if (state == "mod off, not worn") game.On = false;   // that pick switched it on
+        game.Did.Clear();
+
+        var r = new StudioWear(game, () => false).Put(root, new Redirect(Top, "m.mdl", "Size / M"));
+        Assert.Empty(game.Did);
+        Assert.Equal("", r.Message);
+        Assert.False(r.Showing);
+        Assert.Equal(["setting-off"], r.Codes);
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-studio-wear-option-1")]
+    [Trait("Plan", "EDGE-studio-wear-option-4")]
+    public void The_setting_is_read_at_each_pick()
+    {
+        bool setting = false;
+        var wear = new StudioWear(game, () => setting);
+        var row = new Redirect(Top, "l.mdl", "Size / L");
+        wear.Put(root, row);
+        Assert.Empty(game.Did);
+        setting = true;
+        Assert.True(wear.Put(root, row).Showing);
+        Assert.Equal(["leave Outfit", "option L", "redraw"], game.Did);
+    }
+
     [Fact]
     [Trait("Plan", "AC-body-size-ease-9")]
+    [Trait("Plan", "AC-studio-wear-option-1")]
     public void A_worn_piece_changes_size_and_is_not_equipped_again()
     {
         var r = Pick();
@@ -249,7 +297,7 @@ public sealed class StudioWearTests : IDisposable
         foreach (var (ours, on) in new[] { (false, true), (true, false) })   // another plugin's; ours, with the mod off
         {
             var held = new Game(root) { Held = true, HeldByUs = ours, HeldOn = on };
-            var r = new StudioWear(held).Put(root, new Redirect(Top, "l.mdl", "Size / L"));
+            var r = new StudioWear(held, () => true).Put(root, new Redirect(Top, "l.mdl", "Size / L"));
             Assert.False(r.Showing);
             Assert.Equal(["held"], r.Codes);
             Assert.Contains("Glamourer", r.Message);
@@ -430,6 +478,8 @@ public class StudioWearWiringTests
     [Fact]
     [Trait("Plan", "EDGE-body-size-ease-11")]
     [Trait("Plan", "EDGE-body-size-ease-19")]
+    [Trait("Plan", "EDGE-studio-wear-option-5")]
+    [Trait("Plan", "EDGE-studio-wear-option-7")]
     public void Only_the_click_and_the_harness_wear_a_pick()
     {
         static int Count(string text, string part) => text.Split(part).Length - 1;
@@ -438,6 +488,34 @@ public class StudioWearWiringTests
         string picker = SourceText.Method(Panel, "private void DrawModelPicker()");
         // A click on the row already open wears it as well.
         Assert.Matches(@"if \(!picked\) continue;[^;]*\n\s*if \(i != modelIndex\) SelectModel\(i\);\s*else FlushPending\(\);\s*WearPicked\(\);", picker);
+    }
+
+    [Fact]
+    [Trait("Plan", "AC-studio-wear-option-3")]
+    public void The_setting_is_on_the_Settings_page_and_reaches_the_pick()
+    {
+        string general = SourceText.Method("Proteus/Gui/SettingsTab.cs", "private void DrawGeneralToggles()");
+        Assert.Matches(@"if \(ImGui\.Checkbox\(s\.StudioWear, ref studioWear\)\)\s*\{\s*config\.StudioWearPicks = studioWear;\s*config\.Save\(\);\s*\}"
+                       + @"\s*if \(ImGui\.IsItemHovered\(\)\)\s*ImGui\.SetTooltip\(s\.StudioWearTip\);", general);
+        Assert.Matches(@"new StudioWear\(new StudioWearGame\([^;]*\(\) => config\.StudioWearPicks, log\)\);", SourceText.Read("Proteus/Plugin.cs"));
+    }
+
+    [Fact]
+    [Trait("Plan", "EDGE-studio-wear-option-2")]
+    public void A_pick_with_nothing_to_say_takes_the_last_message_down()
+        => Assert.Contains("else if (status != null && status == wearSaid) status = null;",
+                           SourceText.Method(Panel, "private StudioWear.Result? WearPicked("));
+
+    [Fact]
+    [Trait("Plan", "AC-studio-wear-option-2")]
+    [Trait("Plan", "EDGE-studio-wear-option-5")]
+    public void Opening_another_model_saves_the_waiting_edit_whatever_the_setting()
+    {
+        string select = SourceText.Method(Panel, "private void SelectModel(");
+        Assert.Matches(@"ResetForNewModel\(\);[^}]*modelIndex = index;", select);
+        string reset = SourceText.Method(Panel, "private void ResetForNewModel()");
+        Assert.Matches(@"FlushPending\(\);[^}]*EndLivePreview\(refreshGame: true\);", reset);
+        Assert.DoesNotContain("StudioWearPicks", select + reset);
     }
 
     [Theory]
