@@ -334,7 +334,7 @@ internal sealed class LiveBrushPreview(PenumbraBridge penumbra, CompositorServic
 
                     // The gear reloads in place to pick the new file up — see ReloadGearInPlace.
                     if (reload == Reload.Redraw) compositor.RedrawForChangedModel("matcap preview");
-                    else if (!compositor.ReloadGearInPlace())
+                    else if (!compositor.ReloadGearInPlace("live brush", 1000))
                     {
                         if (!Unsupported) log.Warning("[Proteus] live brush: Glamourer cannot reload gear in place; previews fall back to redraws");
                         Unsupported = true;

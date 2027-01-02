@@ -420,6 +420,16 @@ Many gear mods replace an item's model but ship its material for one variant onl
 - **Undo for what I'm wearing** (hold Ctrl or Shift and click) takes Proteus's entries back out and leaves those pieces alone until you repoint them. An entry someone changed since is kept.
 - Turning it off stops further changes but doesn't undo them.
 
+##### Necklaces and bracelets
+
+The game hides your necklace or bracelets with some chest pieces, and a mod for such a piece usually keeps that even when its own model leaves room for them. **Show necklaces and bracelets with worn chest pieces**, on by default, corrects the mod as you put the piece on, so they show. The change keeps working with Proteus turned off and travels with the mod if you export it.
+
+- A piece whose author hid them on purpose is left alone, and so are the game's own pieces, gloves and hats. Hover the count to see why something stays hidden.
+- Proteus never redraws your character for this by itself. If a necklace or bracelet doesn't appear at once, it does at the next redraw, or when you take it off and put it back on.
+- **Show for what I'm wearing now** looks at your chest piece afresh, even if you undid it before, and redraws you if something should appear.
+- **Undo for what I'm wearing** (hold Ctrl or Shift and click) puts the piece back as it was and leaves it alone until you show it again. An entry someone changed since is kept.
+- Turning it off stops further changes but doesn't undo them.
+
 ### Presets
 
 A **preset** is a named look for **one mod**: which of its options are ticked, all its colors, and its glow and layer settings. Complex packs — bodysuits, stockings — ship a dozen groups, and finding a combination worth wearing means poking at checkboxes until something clicks. A preset keeps that combination.

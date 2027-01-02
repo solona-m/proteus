@@ -46,7 +46,9 @@ public sealed class VariantRepointWatcher : IDisposable
     /// <summary>Something was written with no redraw after it (Auto redraw off): until the next redraw, the status says so.</summary>
     private volatile bool awaitingRedraw;
     private bool wasEnabled;
-    private bool wasGear, wasBibo;   // each stage's switch last frame: either one turned on walks (decision 14)
+    private Stages wasOn;   // the stages' switches last frame: any one turned on walks (decision 14)
+    private long redraws;   // the player's redraws seen, for waiting on one of our own
+    private readonly CancellationTokenSource stop = new();
     private int busy, blanks;
     private long walkDueAt, firstRequestAt;
 
@@ -103,6 +105,55 @@ public sealed class VariantRepointWatcher : IDisposable
         Enabled = BiboOn, Busy = Volatile.Read(ref busy) != 0, Waiting = current.Waiting, AwaitingRedraw = oldBiboAwaitingRedraw,
     };
 
+    /// <summary>What the last run of "Show necklaces and bracelets" did.</summary>
+    /// <param name="Rehost">Moving an overlay off a slot an undo hid: none, running, done or timed-out.</param>
+    internal sealed record ShowRunInfo(string Kind, int ModsChanged = 0, int EntriesWritten = 0, int Removed = 0, int Kept = 0,
+                                       int Refused = 0, bool Reloaded = false, Reveal Reveal = Reveal.None, bool EntrySeen = true,
+                                       string Rehost = "none", bool NothingRecorded = false, DateTime AtUtc = default, string Message = "")
+    {
+        /// <summary>
+        /// The run to show after <paramref name="run"/>: an automatic walk that changed nothing keeps the one before, or the
+        /// walk our own reload brings would wipe what a button just did. "Nothing recorded" speaks of the piece worn then, and
+        /// reloaded nothing: any walk after it may be about another piece.
+        /// </summary>
+        internal static ShowRunInfo After(ShowRunInfo? before, ShowRunInfo run)
+            => before is { NothingRecorded: false } && run.ModsChanged == 0 && run.Kind == KindName(RunKind.Repoint) ? before : run;
+    }
+
+    /// <summary>What the show accessories stage shows the panel and the harness, replaced wholesale.</summary>
+    internal sealed record ShowView(
+        bool Enabled = false, bool Busy = false, string Waiting = "none", IReadOnlyList<string>? AwaitingLoad = null,
+        IReadOnlyList<ShowAccessories.ShowAccessoriesStage.ShownRow>? Shown = null,
+        IReadOnlyList<ShowAccessories.ShowAccessoriesStage.LeftRow>? Left = null,
+        IReadOnlyList<(string Slot, string By)>? StillHidden = null, ShowRunInfo? LastRun = null)
+    {
+        public IReadOnlyList<string> AwaitingList => AwaitingLoad ?? [];
+        public IReadOnlyList<ShowAccessories.ShowAccessoriesStage.ShownRow> ShownList => Shown ?? [];
+        public IReadOnlyList<ShowAccessories.ShowAccessoriesStage.LeftRow> LeftList => Left ?? [];
+        public IReadOnlyList<(string Slot, string By)> StillHiddenList => StillHidden ?? [];
+
+        /// <summary>How moving the overlay ended, told only of the undo that asked for it.</summary>
+        internal ShowView Rehosted(ShowRunInfo? undo, string result)
+            => undo != null && ReferenceEquals(LastRun, undo) ? this with { LastRun = undo with { Rehost = result } } : this;
+
+        /// <summary>The worn pieces changed and no walk will look at them: nothing is known of them any more.</summary>
+        internal ShowView Outdated() => this with { AwaitingLoad = null, Shown = null, Left = null, StillHidden = null };
+    }
+
+    private volatile ShowView show = new();
+    private readonly object showGate = new();
+
+    /// <summary>Replace the view: a run, the overlay's move after it and the game's events all do.</summary>
+    private void UpdateShow(Func<ShowView, ShowView> change) { lock (showGate) show = change(show); }
+
+    internal ShowView ShowAccessoriesCurrent => show with
+    {
+        Enabled = ShowOn, Busy = Volatile.Read(ref busy) != 0, Waiting = current.Waiting,
+    };
+
+    private readonly ShowAccessories.ShowAccessoriesStage showStage;
+    private readonly HashSet<string> showAnnounced = new(StringComparer.OrdinalIgnoreCase);
+
     private readonly OldBiboSkin.OldBiboSkinStage oldBiboStage;
     private readonly HashSet<string> oldBiboAnnounced = new(StringComparer.OrdinalIgnoreCase);
 
@@ -115,6 +166,7 @@ public sealed class VariantRepointWatcher : IDisposable
             new OldBiboSkin.OldBiboSkinFileIo(uvRemap),
             new OldBiboSkin.OldBiboSkinPenumbraIo(penumbra, p => Plugin.DataManager?.FileExists(p) == true),
             hop => OnFramework(hop, "old Bibo skin hop"), log);
+        showStage = new ShowAccessories.ShowAccessoriesStage(new ShowIo(compositor, readGameFile), log);
         this.settings = settings;
         this.compositor = compositor;
         this.penumbra = penumbra;
@@ -145,6 +197,7 @@ public sealed class VariantRepointWatcher : IDisposable
     {
         // A run checks this before every item and before its reload hop, and writes nothing more.
         stopped = true;
+        stop.Cancel();
         Plugin.Framework.Update -= OnFrameworkUpdate;
         glamourer.LocalPlayerEquipmentChanged -= OnEquip;
         glamourer.LocalPlayerStateChangedAny -= OnStateChangedAny;
@@ -155,14 +208,19 @@ public sealed class VariantRepointWatcher : IDisposable
         penumbra.ModMoved -= OnModMoved;
     }
 
-    /// <summary>Whether the walk is scheduled at all: either stage's switch is on (decision 14).</summary>
-    private bool Enabled => GearOn || BiboOn;
+    /// <summary>Whether the walk is scheduled at all: any stage's switch is on (decision 14).</summary>
+    private bool Enabled => SwitchedOn != Stages.None;
+
+    private Stages SwitchedOn => (GearOn ? Stages.Gear : 0) | (BiboOn ? Stages.OldBibo : 0) | (ShowOn ? Stages.Show : 0);
 
     /// <summary>Gear variants' own switch: its step, its loop and its writes obey only this.</summary>
     private bool GearOn => config.PluginEnabled && config.AutoRepointVariants;
 
     /// <summary>The old Bibo skin stage's own switch.</summary>
     private bool BiboOn => config.PluginEnabled && config.AutoOldBiboSkin;
+
+    /// <summary>The show accessories stage's own switch.</summary>
+    private bool ShowOn => config.PluginEnabled && config.AutoShowAccessories;
 
     // ── signals ─────────────────────────────────────────────────────────────
 
@@ -180,6 +238,8 @@ public sealed class VariantRepointWatcher : IDisposable
 
     private void OnEquip()
     {
+        // With the switch off no walk refreshes what a button found.
+        if (!ShowOn) UpdateShow(v => v.Outdated());
         oldBiboStage.Memo.ClearGates();
         Request(ShaderUpgradePlan.Signal.Equip);
     }
@@ -190,6 +250,9 @@ public sealed class VariantRepointWatcher : IDisposable
             or Glamourer.Api.Enums.StateChangeType.Design or Glamourer.Api.Enums.StateChangeType.Reset
             or Glamourer.Api.Enums.StateChangeType.BonusItem or Glamourer.Api.Enums.StateChangeType.Other)
         {
+            // A design or a reset dresses the character without an equip event.
+            if (!ShowOn && change is (Glamourer.Api.Enums.StateChangeType.Design or Glamourer.Api.Enums.StateChangeType.Reset))
+                UpdateShow(v => v.Outdated());
             oldBiboStage.Memo.ClearGates();
             Request(ShaderUpgradePlan.Signal.Equip);
         }
@@ -199,6 +262,8 @@ public sealed class VariantRepointWatcher : IDisposable
     {
         // The reload and redraw after our own write have landed: the collection's entries can be judged again.
         // The old Bibo skin memos stay: the walk after our own redraw makes no IPC (decision 18).
+        Interlocked.Increment(ref redraws);
+        if (!ShowOn) UpdateShow(v => v with { AwaitingLoad = null });
         lock (refreshPending) refreshPending.Clear();
         awaitingRedraw = false;
         oldBiboAwaitingRedraw = false;
@@ -240,16 +305,15 @@ public sealed class VariantRepointWatcher : IDisposable
                 break;
             case ShaderUpgradePlan.TransitionKind.Stop:
                 wasEnabled = false;   // stops: nothing already written is touched
-                wasGear = wasBibo = false;
+                wasOn = Stages.None;
                 return;
         }
         if (!enabled) return;
         // One stage switched on while the other was already on: no walk-wide transition, but that stage looks at
         // what is worn now, as it would on its own.
-        bool gear = GearOn, bibo = BiboOn;
-        if (SwitchRose(wasGear, wasBibo, gear, bibo)) Request(ShaderUpgradePlan.Signal.Enabled);
-        wasGear = gear;
-        wasBibo = bibo;
+        var on = SwitchedOn;
+        if (SwitchRose(wasOn, on)) Request(ShaderUpgradePlan.Signal.Enabled);
+        wasOn = on;
 
         long due = Interlocked.Read(ref walkDueAt);
         if (due == 0 || Environment.TickCount64 < due) return;
@@ -285,15 +349,24 @@ public sealed class VariantRepointWatcher : IDisposable
     /// <summary>"Undo for what I'm wearing" (old Bibo skin): puts the worn files back and (by default) declines them.</summary>
     internal bool UndoOldBiboSkinWorn(bool decline = true) => Start(RunKind.OldBiboUndoWorn, decline);
 
+    /// <summary>"Show for what I'm wearing now": lifts the decline, corrects the worn chest piece and brings the pieces on.</summary>
+    internal bool ShowAccessoriesWornNow() => Start(RunKind.ShowNow);
+
+    /// <summary>"Undo for what I'm wearing" (show accessories): puts its entries back and (by default) declines it.</summary>
+    internal bool UndoShowAccessoriesWorn(bool decline = true) => Start(RunKind.ShowUndoWorn, decline);
+
     private bool Start(RunKind kind, bool decline = true)
     {
         if (stopped || Volatile.Read(ref busy) != 0) return false;
         if (Interlocked.CompareExchange(ref busy, 1, 0) != 0) return false;
         Task.Run(() =>
         {
-            try { Run(kind, decline); }
+            Action? after = null;
+            try { after = Run(kind, decline); }
             catch (Exception ex) { log.Error(ex, "[Proteus] gear variants: a {0} run failed", kind); }
             finally { Interlocked.Exchange(ref busy, 0); }
+            try { after?.Invoke(); }
+            catch (Exception ex) { log.Error(ex, "[Proteus] gear variants: what follows a {0} run failed", kind); }
         });
         return true;
     }
@@ -424,15 +497,20 @@ public sealed class VariantRepointWatcher : IDisposable
                      .Where(r => r != null).Select(r => r!)
                      .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
-    private void Run(RunKind kind, bool decline)
+    /// <summary>What one stage did, and how it publishes once the mods are reloaded and the change brought on.</summary>
+    private sealed record StageRun(StageResult Result, Action<Brought> Publish);
+
+    /// <returns>What is left to do once the walk no longer counts as busy; null for nothing.</returns>
+    private Action? Run(RunKind kind, bool decline)
     {
-        if (stopped) return;
+        if (stopped) return null;
         // Decision 14: each stage obeys its own switch; Gear variants' reconcile and counter run only with its step.
-        bool gearStep = RunsGearStep(kind, GearOn);
-        bool biboStep = RunsOldBiboStep(kind, BiboOn);
-        if (!gearStep && !biboStep) return;
+        var stages = StagesFor(kind, SwitchedOn);
+        bool gearStep = stages.HasFlag(Stages.Gear), biboStep = stages.HasFlag(Stages.OldBibo), showStep = stages.HasFlag(Stages.Show);
+        if (stages == Stages.None) return null;
         if (gearStep) Io?.Count(IoCounters.GearVariantsRuns);
         if (biboStep) Io?.Count(IoCounters.OldBiboSkinRuns);
+        if (showStep) Io?.Count(IoCounters.ShowAccessoriesRuns);
         var worn = ReadWorn();
         // A button pressed mid-redraw (or before Penumbra is up) waits for the character rather than doing nothing.
         for (int tries = 0; worn == null && kind != RunKind.Repoint && tries < BlanksBeforeNone && !stopped; tries++)
@@ -445,18 +523,43 @@ public sealed class VariantRepointWatcher : IDisposable
             if (kind is RunKind.RepointNow or RunKind.UndoWorn)
                 current = current with { LastRun = new RunInfo(KindName(kind), 0, 0, 0, 0, 0, false, false, DateTime.UtcNow,
                                                                Strings.Settings.GearVariantsWaiting) };
-            else if (kind != RunKind.Repoint)
+            else if (kind is RunKind.OldBiboFixNow or RunKind.OldBiboUndoWorn)
                 oldBibo = oldBibo with { LastRun = new RunInfo(KindName(kind), 0, 0, 0, 0, 0, false, false, DateTime.UtcNow,
                                                                Strings.Settings.OldBiboSkinWaiting) };
-            return;
+            else if (kind != RunKind.Repoint)
+                UpdateShow(v => v with { LastRun = new ShowRunInfo(KindName(kind), AtUtc: DateTime.UtcNow, Message: Strings.Settings.GearVariantsWaiting) });
+            return null;
         }
 
-        if (kind is RunKind.OldBiboFixNow or RunKind.OldBiboUndoWorn || !gearStep)
+        // Penumbra's metadata, as it was before this walk wrote anything: fetched once, by the first stage that asks.
+        var meta = new Lazy<string?>(() => OnFramework(penumbra.GetPlayerMetaManipulations, "meta"));
+        var runs = new List<StageRun>();
+        if (gearStep && GearStep(kind, worn, decline, meta) is { } gear) runs.Add(gear);
+        if (stopped) return null;
+        // The other stages, on the same worn read.
+        if (biboStep) runs.Add(OldBiboStep(kind, worn, decline));
+        if (stopped) return null;
+        ShowAccessories.ShowAccessoriesStage.Outcome? shown = null;
+        if (showStep)
         {
-            RunOldBibo(kind, worn, decline);
-            return;
+            shown = ShowStep(kind, worn, decline, meta);
+            runs.Add(new StageRun(ShowResult(kind, shown), b => PublishShow(kind, shown, b)));
         }
+        if (stopped) return null;
 
+        var steps = new RevealSteps(this, worn.ModNames);
+        var brought = WalkReveal.BringOn(PlanReload(runs.Select(x => x.Result).ToList()), shown?.Taken, button: kind != RunKind.Repoint, steps);
+        foreach (var x in runs) x.Publish(brought);
+        // The run just published says whether an overlay is to move.
+        var undo = show.LastRun;
+        return kind == RunKind.ShowUndoWorn && undo is { Rehost: "running" } ? () => Rehost(undo, steps.RedrawsBefore) : null;
+    }
+
+    /// <summary>
+    /// Gear variants' step: reconcile the worn mods, then copy what is missing (or undo). Null when it was stopped.
+    /// </summary>
+    private StageRun? GearStep(RunKind kind, WornState worn, bool decline, Lazy<string?> meta)
+    {
         var inputs = InputsFor(worn.ModsRoot);
         var roots = WornModRoots(worn, inputs);
         // Mods whose manifest the reconcile changed (entries for a folder no longer shipped taken out): reloaded with the
@@ -465,7 +568,7 @@ public sealed class VariantRepointWatcher : IDisposable
         int forgotten = 0;   // replaced entries of the WORN pieces only, counted as kept by an undo
         foreach (var root in roots)
         {
-            if (stopped) return;
+            if (stopped) return null;
             try
             {
                 var rc = VariantRepointWriter.Reconcile(root);
@@ -488,7 +591,7 @@ public sealed class VariantRepointWatcher : IDisposable
             }
         }
 
-        if (kind == RunKind.UndoWorn) { RunUndo(worn, inputs, decline, reconciled, forgotten); return; }
+        if (kind == RunKind.UndoWorn) return RunUndo(worn, inputs, decline, reconciled, forgotten);
         if (kind == RunKind.RepointNow)
             foreach (var root in roots)
                 VariantRepointWriter.ClearDeclines(root, worn.Items.Select(w => w.Item));
@@ -498,7 +601,7 @@ public sealed class VariantRepointWatcher : IDisposable
         IReadOnlyDictionary<string, string?> resolved = new Dictionary<string, string?>();
         if (candidates.Count > 0)
         {
-            effective = PenumbraMetaImc.Parse(OnFramework(penumbra.GetPlayerMetaManipulations, "meta"));
+            effective = PenumbraMetaImc.Parse(meta.Value);
             if (effective != null)
             {
                 var requests = ResolveRequests(candidates, effective);
@@ -529,21 +632,18 @@ public sealed class VariantRepointWatcher : IDisposable
                                 string.Join(", ", folders.Select(f => $"v{f:D4}")), string.Join(", ", variants));
             if (outcome.ChangedAny) changed[mod.ModRoot] = outcome.Written.Sum(x => x.Folders.Count);
         }
-        if (stopped) return;
+        if (stopped) return null;
 
-        // The old Bibo skin stage, on the same worn read, when its switch is on (an automatic walk).
-        OldBiboSkin.OldBiboSkinStage.Outcome? bibo = null;
-        if (biboStep && kind == RunKind.Repoint) bibo = OldBiboStageRun(kind, worn);
-        if (stopped) return;
-
-        var reload = ReloadSet(changed.Keys.Union(bibo?.Changed.Keys ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase), reconciled,
-                               stopped);
-        var (reloaded, redrew) = OnFramework(() => ReloadChanged(reload, kind, worn.ModNames, changed, bibo?.Changed), "reload");
-        if (changed.Count > 0 && !redrew) awaitingRedraw = true;
-        Publish(worn, inputs, effective, left, new RunInfo(KindName(kind), changed.Count, changed.Values.Sum(), 0, 0, 0,
-                                                           reloaded, redrew, DateTime.UtcNow));
-        if (bibo != null) PublishOldBibo(kind, bibo, reloaded, redrew);
+        return new StageRun(GearResult(kind, config.AutoRedraw, changed, reconciled, GearChat), b =>
+        {
+            if (changed.Count > 0 && !b.Redrew) awaitingRedraw = true;
+            Publish(worn, inputs, effective, left, new RunInfo(KindName(kind), changed.Count, changed.Values.Sum(), 0, 0, 0,
+                                                               b.Reloaded, b.Redrew, DateTime.UtcNow));
+        });
     }
+
+    private static string GearChat(int count, string mod) => string.Format(Strings.Settings.GearVariantsChatFmt, count, mod);
+    private static string OldBiboChat(int count, string mod) => string.Format(Strings.Settings.OldBiboSkinChatFmt, count, mod);
 
     // ── the old Bibo skin stage ─────────────────────────────────────────────
 
@@ -569,8 +669,8 @@ public sealed class VariantRepointWatcher : IDisposable
         }
     }
 
-    /// <summary>A walk with the old Bibo skin stage alone: its buttons, or the automatic walk with Gear variants off.</summary>
-    private void RunOldBibo(RunKind kind, WornState worn, bool decline)
+    /// <summary>The old Bibo skin stage's run or undo.</summary>
+    private StageRun OldBiboStep(RunKind kind, WornState worn, bool decline)
     {
         OldBiboSkin.OldBiboSkinStage.Outcome outcome;
         if (kind == RunKind.OldBiboUndoWorn)
@@ -584,20 +684,12 @@ public sealed class VariantRepointWatcher : IDisposable
             }
             log.Information("[Proteus] old Bibo skin: undo for what is worn — {0} restored, {1} kept as changed since, "
                           + "{2} refused", outcome.Restored, outcome.Kept, outcome.Refused);
-        }
-        else outcome = OldBiboStageRun(kind, worn);
-        if (stopped) return;
-
-        var reload = ReloadSet(outcome.Changed.Keys, [], stopped);
-        var (reloaded, redrew) = OnFramework(
-            () => ReloadChanged(reload, kind, worn.ModNames, null, kind == RunKind.OldBiboUndoWorn ? null : outcome.Changed),
-            "reload");
-        if (kind == RunKind.OldBiboUndoWorn)
-        {
             // What is worn now, after the undo: judged afresh on the next walk, listed from the records meanwhile.
             outcome = outcome with { Renamed = [] };
         }
-        PublishOldBibo(kind, outcome, reloaded, redrew);
+        else outcome = OldBiboStageRun(kind, worn);
+        return new StageRun(OldBiboResult(kind, config.AutoRedraw, outcome.Changed, OldBiboChat),
+                            b => PublishOldBibo(kind, outcome, b.Reloaded, b.Redrew));
     }
 
     private void PublishOldBibo(RunKind kind, OldBiboSkin.OldBiboSkinStage.Outcome outcome, bool reloaded, bool redrew)
@@ -610,7 +702,7 @@ public sealed class VariantRepointWatcher : IDisposable
     }
 
     /// <param name="forgotten">Entries the reconcile just forgot as replaced by someone: kept, and counted so.</param>
-    private void RunUndo(WornState worn, Inputs inputs, bool decline, ISet<string> reconciled, int forgotten)
+    private StageRun? RunUndo(WornState worn, Inputs inputs, bool decline, ISet<string> reconciled, int forgotten)
     {
         // Copies forgotten as repointed are released and counted as kept by UndoItem itself.
         int removed = 0, kept = 0, refused = 0;
@@ -619,7 +711,7 @@ public sealed class VariantRepointWatcher : IDisposable
         var changed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var w in worn.Items)
         {
-            if (stopped) return;
+            if (stopped) return null;
             if (w.Glasses || w.ModelResolved == null
                 || !HatCompatService.InMods(ShaderUpgradePlan.StripPenumbraPrefix(w.ModelResolved), worn.ModsRoot,
                                             out var root, out _))
@@ -641,67 +733,167 @@ public sealed class VariantRepointWatcher : IDisposable
                     break;
             }
         }
-        if (stopped) return;
+        if (stopped) return null;
         log.Information("[Proteus] gear variants: undo for what is worn — {0} removed, {1} kept as changed since, {2} refused",
                         removed, kept, refused);
-        var reload = ReloadSet(changed, reconciled, stopped);
-        var (reloaded, redrew) = OnFramework(() => ReloadChanged(reload, RunKind.UndoWorn, worn.ModNames, null), "reload");
-        Publish(worn, inputs, null, Candidates(worn.Items, inputs).Left,
-                new RunInfo(KindName(RunKind.UndoWorn), changed.Count, 0, removed, kept, refused, reloaded, redrew,
-                            DateTime.UtcNow, string.Join(" ", messages.Distinct()), NothingRecorded: !anyRecorded));
+        return new StageRun(
+            GearResult(RunKind.UndoWorn, config.AutoRedraw, changed.ToDictionary(c => c, _ => 1, StringComparer.OrdinalIgnoreCase), reconciled),
+            b => Publish(worn, inputs, null, Candidates(worn.Items, inputs).Left,
+                new RunInfo(KindName(RunKind.UndoWorn), changed.Count, 0, removed, kept, refused, b.Reloaded, b.Redrew,
+                            DateTime.UtcNow, string.Join(" ", messages.Distinct()), NothingRecorded: !anyRecorded)));
     }
+
+    // ── bringing a walk's changes on ────────────────────────────────────────
+
+    /// <summary>The game's side of <see cref="WalkReveal"/>; called from a run's worker.</summary>
+    private sealed class RevealSteps(VariantRepointWatcher w, Dictionary<string, string> names) : WalkReveal.ISteps
+    {
+        public bool Stopped => w.stopped;
+        public long NowMs => Environment.TickCount64;
+        public void Sleep(int ms) => Thread.Sleep(ms);
+
+        /// <summary>How many redraws had landed when ours was asked for: the next one is ours.</summary>
+        internal long RedrawsBefore { get; private set; }
+
+        private void Redraw(string cause)
+        {
+            RedrawsBefore = Interlocked.Read(ref w.redraws);
+            w.compositor.RedrawForChangedModel(cause);
+        }
+
+        // Each hop looks again: the plugin may have unloaded while it was queued.
+        public bool Reload(IReadOnlyList<RootReload> roots, string? redrawCause) => w.OnFramework(() =>
+        {
+            if (w.stopped) return false;
+            bool ok = w.ReloadMods(roots, names);
+            if (redrawCause != null) Redraw(redrawCause);
+            return ok;
+        }, "reload");
+
+        public string? MetaBlob() => w.OnFramework(w.penumbra.GetPlayerMetaManipulations, "meta");
+
+        public bool ReloadInPlace()
+        {
+            if (!w.OnFramework(() =>
+                {
+                    if (w.stopped) return false;
+                    return w.compositor.ReloadGearInPlace(ShowLabel, InPlaceEchoMs);
+                }, "reveal")) return false;
+            // The next walk sees whether the piece loaded; a redraw would bring that walk by itself.
+            w.Request(ShaderUpgradePlan.Signal.Redraw);
+            return true;
+        }
+
+        public void Redraw() => w.OnFramework(() =>
+        {
+            if (w.stopped) return false;
+            Redraw(ShowLabel);
+            return true;
+        }, "reveal");
+    }
+
+    /// <summary>How long our own in-place reload's echo is ignored: a change of gear right after it must be seen.</summary>
+    private const int InPlaceEchoMs = 250;
 
     /// <summary>
-    /// Reload each changed mod (marked as our own edit), say so in chat once per mod per session, and redraw once when
-    /// allowed. Framework thread.
+    /// Reload each changed mod (marked as our own edit) and say so in chat once per mod, stage and session. Framework thread.
     /// </summary>
-    /// <param name="counts">Gear variants' folders written per mod root (null: an undo, or no Gear variants step).</param>
-    /// <param name="biboCounts">The old Bibo skin stage's files renamed per mod root (null: none or an undo).</param>
-    private (bool Reloaded, bool Redrew) ReloadChanged(List<string> modRoots, RunKind kind, Dictionary<string, string> names,
-                                                       Dictionary<string, int>? counts,
-                                                       Dictionary<string, int>? biboCounts = null)
+    private bool ReloadMods(IReadOnlyList<RootReload> roots, Dictionary<string, string> names)
     {
-        if (stopped || modRoots.Count == 0) return (false, false);
         bool reloaded = true;
-        foreach (var root in modRoots)
+        foreach (var root in roots)
         {
-            var dir = Path.GetFileName(root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-            bool bibo = biboCounts?.ContainsKey(root) == true || kind is RunKind.OldBiboFixNow or RunKind.OldBiboUndoWorn;
-            if (bibo && counts?.ContainsKey(root) != true) compositor.ExpectOwnModEdit(dir, "old Bibo skin");
-            else compositor.ExpectOwnModEdit(dir, "gear variants");
-            var ec = penumbra.ReloadModDirectory(dir);
-            reloaded &= ec == PenumbraApiEc.Success;
-            // Every root a Gear variants step reloaded (a reconcile-only one too) waits for Penumbra's refresh; a root
-            // only the old Bibo skin stage changed has no manifest change to wait for.
-            if (counts != null && (counts.ContainsKey(root) || biboCounts?.ContainsKey(root) != true))
-            {
-                lock (refreshPending) refreshPending.Add(ShaderUpgradePlan.NormalPath(root));
-                if (counts.TryGetValue(root, out var n) && ShaderUpgradePlan.ShouldAnnounce(announced, dir))
-                    Announce(n, names.TryGetValue(dir, out var name) ? name : dir);
-            }
-            if (biboCounts != null && biboCounts.TryGetValue(root, out var files) && files > 0
-                && ShaderUpgradePlan.ShouldAnnounce(oldBiboAnnounced, dir))
-                Announce(files, names.TryGetValue(dir, out var name) ? name : dir, Strings.Settings.OldBiboSkinChatFmt);
+            var dir = Path.GetFileName(root.Root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            compositor.ExpectOwnModEdit(dir, root.Owner);
+            reloaded &= penumbra.ReloadModDirectory(dir) == PenumbraApiEc.Success;
+            if (root.JoinsRefreshPending)
+                lock (refreshPending) refreshPending.Add(ShaderUpgradePlan.NormalPath(root.Root));
+            foreach (var (stage, count) in root.Chats)
+                if (ShaderUpgradePlan.ShouldAnnounce(AnnouncedBy(stage.Label), dir))
+                    Announce(stage.ChatLine!(count, names.TryGetValue(dir, out var name) ? name : dir));
         }
-        bool redraw = RedrawAfter(kind, config.AutoRedraw, true);
-        // Named after what changed the models: an automatic walk where only the old Bibo stage wrote is its redraw.
-        bool biboOnly = kind is RunKind.OldBiboFixNow or RunKind.OldBiboUndoWorn
-                        || (biboCounts is { Count: > 0 } && (counts == null || counts.Count == 0));
-        if (redraw) compositor.RedrawForChangedModel(biboOnly ? "old Bibo skin" : "gear variants");
-        return (reloaded, redraw);
+        return reloaded;
     }
 
-    private void Announce(int count, string modName, string? format = null)
+    private HashSet<string> AnnouncedBy(string label)
+        => label == ShowLabel ? showAnnounced : label == "old Bibo skin" ? oldBiboAnnounced : announced;
+
+    private void Announce(string text)
     {
-        try
-        {
-            var text = string.Format(format ?? Strings.Settings.GearVariantsChatFmt, count, modName);
-            Plugin.ChatGui.Print(new Dalamud.Game.Text.SeStringHandling.SeStringBuilder().AddUiForeground(text, 45).Build());
-        }
+        try { Plugin.ChatGui.Print(new Dalamud.Game.Text.SeStringHandling.SeStringBuilder().AddUiForeground(text, 45).Build()); }
         catch (Exception ex) { log.Warning(ex, "[Proteus] gear variants: could not announce in chat"); }
     }
 
-    /// <summary>What is worn now: each piece's mod and folders, the pieces repointed (recorded), and what was left.</summary>
+    // ── the show accessories stage ──────────────────────────────────────────
+
+    /// <summary>The stage's reads of the game; the table never changes while the game runs.</summary>
+    private sealed class ShowIo(CompositorService compositor, Func<string, byte[]?> readGameFile) : ShowAccessories.ShowAccessoriesStage.IIo
+    {
+        private byte[]? table;
+        public byte[]? GameTable() => table ??= readGameFile(EqpVisibility.VanillaEqpPath);
+        public IReadOnlyDictionary<string, bool?> Held() => CompositorService.HeldSlots(compositor.ReadAccessoryHolders());
+    }
+
+    private ShowAccessories.ShowAccessoriesStage.Inputs ShowInputs(WornState worn, Lazy<string?> meta)
+    {
+        var items = worn.Items.Where(w => !w.Glasses).ToList();
+        int SetOf(string suffix) => items.FirstOrDefault(w => w.Item.Suffix == suffix)?.Item.SetId ?? 0;
+        var top = items.FirstOrDefault(w => w.Item.Suffix == "top");
+        return new(worn.ModsRoot, compositor.ManagedModFolder, ShaderUpgradePlan.IsProteusPack,
+                   top == null ? null : new(top.Item.SetId, top.Item.Label, top.ModelGamePath, top.ModelResolved),
+                   SetOf("met"), SetOf("glv"),
+                   items.Where(w => w.ModelGamePath != null).Select(w => w.Item.Suffix).ToHashSet(StringComparer.OrdinalIgnoreCase),
+                   () => meta.Value);
+    }
+
+    private ShowAccessories.ShowAccessoriesStage.Outcome ShowStep(RunKind kind, WornState worn, bool decline, Lazy<string?> meta)
+    {
+        try
+        {
+            return kind == RunKind.ShowUndoWorn
+                ? showStage.Undo(ShowInputs(worn, meta), decline, () => !stopped)
+                : showStage.Run(ShowInputs(worn, meta), () => !stopped && (kind != RunKind.Repoint || ShowOn),
+                                showNow: kind == RunKind.ShowNow, autoRedraw: config.AutoRedraw);
+        }
+        catch (Exception ex)
+        {
+            log.Error(ex, "[Proteus] show accessories: the stage failed");
+            return ShowAccessories.ShowAccessoriesStage.Outcome.Nothing(ex.Message);
+        }
+    }
+
+    private static StageResult ShowResult(RunKind kind, ShowAccessories.ShowAccessoriesStage.Outcome outcome)
+        => new(ShowLabel, outcome.Changed, outcome.Wants,
+               ChatLine: kind == RunKind.ShowUndoWorn ? null : (_, mod) => string.Format(Strings.Settings.ShowAccessoriesChatFmt, mod),
+               YieldsToReconcile: true);
+
+    private void PublishShow(RunKind kind, ShowAccessories.ShowAccessoriesStage.Outcome o, Brought b)
+    {
+        bool undo = kind == RunKind.ShowUndoWorn;
+        var run = new ShowRunInfo(KindName(kind), o.Changed.Count, undo ? 0 : o.Changed.Values.Sum(), o.Restored, o.Kept, o.Refused,
+                                  b.Reloaded, b.Revealed, b.EntrySeen,
+                                  undo && o.HidesDrawn && b.Redrew && compositor.SecondSkinActive ? "running" : "none",
+                                  undo && o.NothingRecorded, DateTime.UtcNow, o.Message);
+        // A redraw loads what was waiting; a walk after it, where there is one, says if something still isn't there.
+        UpdateShow(v => new ShowView(AwaitingLoad: b.Redrew ? [] : o.AwaitingLoad, Shown: o.Shown, Left: o.Left,
+                                     StillHidden: o.StillHidden, LastRun: ShowRunInfo.After(v.LastRun, run)));
+    }
+
+    /// <summary>
+    /// After an undo hid a slot an overlay may be drawn on: once the redraw has unloaded the piece, composite afresh so the
+    /// overlay takes another slot. Runs with the walk no longer busy.
+    /// </summary>
+    private void Rehost(ShowRunInfo undo, long redrawsBefore)
+    {
+        var result = WalkReveal.Rehost(
+            landed: () => Interlocked.Read(ref redraws) != redrawsBefore,
+            rehost: () => compositor.RehostAfterAccessoriesHidden(TimeSpan.FromSeconds(60), stop.Token).GetAwaiter().GetResult(),
+            new RevealSteps(this, []));
+        if (result == null) return;
+        UpdateShow(v => v.Rehosted(undo, result));
+        if (result != "done") log.Warning("[Proteus] show accessories: the overlay had not moved to another slot in time; it returns at the next redraw");
+    }
+
     private void Publish(WornState worn, Inputs inputs, IReadOnlyDictionary<PenumbraMetaImc.Key, ImcEntry>? effective,
                          List<Left> left, RunInfo run)
     {
@@ -751,6 +943,13 @@ public sealed class VariantRepointWatcher : IDisposable
     internal void SetEnabled(bool enabled)
     {
         lock (config.Gate) config.AutoRepointVariants = enabled;
+        config.Save();
+    }
+
+    /// <summary>Switch "Show necklaces and bracelets", as its checkbox does.</summary>
+    internal void SetShowAccessoriesEnabled(bool enabled)
+    {
+        lock (config.Gate) config.AutoShowAccessories = enabled;
         config.Save();
     }
 

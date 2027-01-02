@@ -7950,5 +7950,137 @@
   "OldBiboSkin.Undo.OtherEditStands": {
     "message": "файл изменился после переименования, а другая правка Proteus в нём всё ещё действует; сначала отмените ту правку",
     "description": ""
+  },
+  "Settings.Section.ShowAccessories": {
+    "message": "Ожерелья и браслеты",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Auto.Label": {
+    "message": "Показывать ожерелья и браслеты с надетым верхом",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Auto.Tip": {
+    "message": "С некоторым верхом игра скрывает ожерелье или браслеты, и мод для такой вещи сохраняет это, даже если\nего собственная модель оставляет для них место. Когда вы надеваете такую вещь, Proteus исправляет\nметаданные мода, чтобы они были видны. Если автор скрыл их намеренно, всё остаётся как есть; вещи самой\nигры, перчатки и шляпы тоже не меняются. Изменение действует везде, где используется мод, включая экспорт.\nProteus никогда не перерисовывает ради этого персонажа; кнопка ниже может. Выключение останавливает\nдальнейшие изменения, но не отменяет их. «Отменить для надетого» возвращает надетую вещь как было.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Status.Fmt": {
+    "message": "{0} показано Proteus · {1} оставлено скрытыми",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Shown.Tip.Fmt": {
+    "message": "Показано Proteus:\n{0}",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Left.Tip.Fmt": {
+    "message": "Оставлено скрытыми:\n{0}",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Necklace": {
+    "message": "ожерелье",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Bracelets": {
+    "message": "браслеты",
+    "description": ""
+  },
+  "Settings.ShowAccessories.NextLoad.Fmt": {
+    "message": "Появится, когда персонаж загрузит это в следующий раз ({0}): при следующей перерисовке или если снять и снова надеть.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.HiddenByGloves": {
+    "message": "Ваши перчатки всё ещё скрывают браслеты.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.HiddenByHat": {
+    "message": "Ваша шляпа всё ещё скрывает ожерелье.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.AuthorHides": {
+    "message": "скрыто автором мода",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.AuthorChoice": {
+    "message": "его показывает один из вариантов мода",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.OtherMod": {
+    "message": "это решает другой мод",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.GameItem": {
+    "message": "вещь самой игры, мода для изменения нет",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.MetaUnreadable": {
+    "message": "не удалось прочитать метаданные",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.GameTableUnreadable": {
+    "message": "не удалось прочитать таблицу игры",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.LegacyMod": {
+    "message": "папка мода старого формата, в которую Proteus не пишет",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.ProteusPack": {
+    "message": "пакет Proteus, который Proteus не редактирует",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.UnclearOptions": {
+    "message": "два варианта или две записи мода неразличимы",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.Declined": {
+    "message": "отменено вами",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.ChangedSince": {
+    "message": "записи изменены вне Proteus",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.RecordUnreadable": {
+    "message": "не удалось прочитать запись Proteus в моде",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.WriteFailed": {
+    "message": "не удалось записать мод",
+    "description": ""
+  },
+  "Settings.ShowAccessories.ShowNow": {
+    "message": "Показать для надетого сейчас",
+    "description": ""
+  },
+  "Settings.ShowAccessories.ShowNow.Tip": {
+    "message": "Заново проверить надетый верх, даже если вы его отменяли, и перерисовать персонажа, если надетое\nожерелье или браслет теперь должны быть видны.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.UndoWorn": {
+    "message": "Отменить для надетого",
+    "description": ""
+  },
+  "Settings.ShowAccessories.UndoWorn.Tip": {
+    "message": "Вернуть то, что Proteus изменил в моде надетого верха, и не трогать его, пока вы не нажмёте «Показать\nдля надетого сейчас». Запись, изменённая кем-то с тех пор, сохраняется. Персонаж перерисуется, если\nчто-то видимое должно исчезнуть.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Result.Fmt": {
+    "message": "Отмена: {0} возвращено, {1} сохранено как изменённые с тех пор, {2} отказано.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.NothingRecorded": {
+    "message": "Proteus ничего не менял в надетом верхе.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Rehost.Running": {
+    "message": "Оверлей переносится в другой слот…",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Rehost.TimedOut": {
+    "message": "Оверлей вернётся при следующей перерисовке.",
+    "description": ""
+  },
+  "Chat.ShowAccessories.Fmt": {
+    "message": "[Proteus] «{0}» теперь не скрывает ожерелье и браслеты. Это действует везде, где используется мод, включая экспорт. Отменить: /proteus > Настройки > Ожерелья и браслеты.",
+    "description": ""
   }
 }

@@ -7950,5 +7950,137 @@
   "OldBiboSkin.Undo.OtherEditStands": {
     "message": "名前の変更後にファイルが変わっており、別の Proteus の編集がまだ残っています。先にその編集を元に戻してください",
     "description": ""
+  },
+  "Settings.Section.ShowAccessories": {
+    "message": "ネックレスとブレスレット",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Auto.Label": {
+    "message": "着ている胴装備でネックレスとブレスレットを表示する",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Auto.Tip": {
+    "message": "ゲームは一部の胴装備でネックレスやブレスレットを非表示にします。その装備のMODも、独自のモデルに\n余裕があってもこの設定を引き継ぎます。その装備を着ると、ProteusがMODのメタデータを修正して表示\nされるようにします。作者が意図的に隠したもの、ゲーム本来の装備、手袋、帽子は変更しません。変更は\nMODが使われるすべての場所(エクスポートを含む)に適用されます。このためにProteusがキャラクターを\n再描画することはありませんが、下のボタンでは再描画することがあります。オフにすると以降の変更が\n止まりますが、元には戻りません。「着ている物を元に戻す」で着ている装備を戻せます。",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Status.Fmt": {
+    "message": "Proteusが表示 {0} 個 · 非表示のまま {1} 個",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Shown.Tip.Fmt": {
+    "message": "Proteusが表示:\n{0}",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Left.Tip.Fmt": {
+    "message": "非表示のまま:\n{0}",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Necklace": {
+    "message": "ネックレス",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Bracelets": {
+    "message": "ブレスレット",
+    "description": ""
+  },
+  "Settings.ShowAccessories.NextLoad.Fmt": {
+    "message": "キャラクターが次に読み込むときに表示されます({0}):次の再描画、または外して着け直したとき。",
+    "description": ""
+  },
+  "Settings.ShowAccessories.HiddenByGloves": {
+    "message": "手袋がまだブレスレットを隠しています。",
+    "description": ""
+  },
+  "Settings.ShowAccessories.HiddenByHat": {
+    "message": "帽子がまだネックレスを隠しています。",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.AuthorHides": {
+    "message": "MODの作者が非表示にしています",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.AuthorChoice": {
+    "message": "MODのオプションで表示できます",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.OtherMod": {
+    "message": "別のMODが決めています",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.GameItem": {
+    "message": "ゲーム本来の装備で、変更するMODがありません",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.MetaUnreadable": {
+    "message": "メタデータを読み取れませんでした",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.GameTableUnreadable": {
+    "message": "ゲームのテーブルを読み取れませんでした",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.LegacyMod": {
+    "message": "Proteusが書き込まない旧形式のMODフォルダー",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.ProteusPack": {
+    "message": "Proteusが編集しないProteusパック",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.UnclearOptions": {
+    "message": "MODの2つのオプションまたは項目を区別できません",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.Declined": {
+    "message": "あなたが元に戻しました",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.ChangedSince": {
+    "message": "Proteus以外で項目が変更されました",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.RecordUnreadable": {
+    "message": "MOD内のProteusの記録を読み取れませんでした",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.WriteFailed": {
+    "message": "MODに書き込めませんでした",
+    "description": ""
+  },
+  "Settings.ShowAccessories.ShowNow": {
+    "message": "着ている物で今すぐ表示",
+    "description": ""
+  },
+  "Settings.ShowAccessories.ShowNow.Tip": {
+    "message": "今着ている胴装備を、以前元に戻したものも含めて改めて確認し、着けているネックレスやブレスレットが\n表示されるべき場合はキャラクターを再描画します。",
+    "description": ""
+  },
+  "Settings.ShowAccessories.UndoWorn": {
+    "message": "着ている物を元に戻す",
+    "description": ""
+  },
+  "Settings.ShowAccessories.UndoWorn.Tip": {
+    "message": "着ている胴装備のMODでProteusが変更した内容を元に戻し、「着ている物で今すぐ表示」を使うまで\nそのままにします。その後誰かが変更した項目は残します。見えている物が消える場合は\nキャラクターを再描画します。",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Result.Fmt": {
+    "message": "元に戻す:{0} 件を復元、{1} 件はその後変更されたため保持、{2} 件は拒否。",
+    "description": ""
+  },
+  "Settings.ShowAccessories.NothingRecorded": {
+    "message": "着ている胴装備にProteusの変更はありません。",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Rehost.Running": {
+    "message": "オーバーレイを別のスロットへ移動中…",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Rehost.TimedOut": {
+    "message": "オーバーレイは次の再描画で戻ります。",
+    "description": ""
+  },
+  "Chat.ShowAccessories.Fmt": {
+    "message": "[Proteus]「{0}」でネックレスとブレスレットが表示されるようになりました。MODが使われるすべての場所(エクスポートを含む)に適用されます。元に戻すには /proteus > 設定 > ネックレスとブレスレット。",
+    "description": ""
   }
 }

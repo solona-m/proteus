@@ -165,7 +165,7 @@ public class GlassesAdoptionWiringTests
     {
         var publish = Publish;
         Assert.Contains("return CarrierWrites.AsOwnWrite(glamourer.ReapplyPlayerState);",
-                        Method(publish, "public bool ReloadGearInPlace()"));
+                        Method(publish, "public bool ReloadGearInPlace(string cause, int echoMs)"));
         Assert.Contains("RunOnFrameworkThread(() => CarrierWrites.AsOwnWrite(glamourer.ReapplyPlayerState))", publish);
         Assert.DoesNotContain("RunOnFrameworkThread(glamourer.ReapplyPlayerState)", publish);
         Assert.DoesNotContain("return glamourer.ReapplyPlayerState();", publish);

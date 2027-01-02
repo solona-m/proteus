@@ -44,7 +44,25 @@ public partial class CompositorService
     /// </summary>
     /// <param name="keepUpstreams">Rebuild everything but keep the upstream memo: for a rebuild while a renamed copy of
     /// the managed mod still masks the real bases (see <see cref="AddManagedAlias"/>).</param>
-    public async Task<(CompositorResult? Result, string? NotRun)> FullRefreshAsync(TimeSpan timeout, bool keepUpstreams = false)
+    public Task<(CompositorResult? Result, string? NotRun)> FullRefreshAsync(TimeSpan timeout, bool keepUpstreams = false)
+        => AwaitCompositeAsync(() =>
+        {
+            if (keepUpstreams)
+            {
+                _lastCompositeFingerprint = null;
+                ForgetEmptyOutputDrawn();
+                TriggerRecomposite("managed-rebuild", 0);
+            }
+            else
+                RefreshAndRecomposite(full: true);
+        }, timeout);
+
+    /// <summary>
+    /// Run <paramref name="trigger"/> and wait for the first result of a run that started after it; one that superseded it
+    /// counts. A null result on timeout or <paramref name="stop"/>.
+    /// </summary>
+    private async Task<(CompositorResult? Result, string? NotRun)> AwaitCompositeAsync(Action trigger, TimeSpan timeout,
+                                                                                      CancellationToken stop = default)
     {
         // The same early-outs as TriggerRecomposite, which would otherwise leave this waiting out the timeout.
         if (_disposed) return (null, "plugin unloading");
@@ -60,17 +78,10 @@ public partial class CompositorService
         }
         ResultChanged += OnResult;
         // Cancelled on the way out, so a refresh that finishes early doesn't leave the timeout's timer running.
-        using var timeoutCts = new CancellationTokenSource();
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(stop);
         try
         {
-            if (keepUpstreams)
-            {
-                _lastCompositeFingerprint = null;
-                ForgetEmptyOutputDrawn();
-                TriggerRecomposite("managed-rebuild", 0);
-            }
-            else
-                RefreshAndRecomposite(full: true);
+            trigger();
             var finished = await Task.WhenAny(done.Task, Task.Delay(timeout, timeoutCts.Token)).ConfigureAwait(false);
             return (finished == done.Task ? done.Task.Result : null, null);
         }

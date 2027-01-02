@@ -345,7 +345,10 @@ internal static class AutoRefitUndo
             // A mod made fresh has no default data at all, which reads as unknown; the manifest was readable, so that
             // is empty (as RefitModService.AddGameModel reads it).
             if (PenumbraModMeta.TryReadDefaultData(root) is not { } data) return true;
-            return data.Files.Count == 0 && data.Manipulations.Count == 0;
+            // Metadata "Show necklaces and bracelets" added to it is no content of the mod's own.
+            return data.Files.Count == 0
+                && data.Manipulations.All(m => m is System.Text.Json.JsonElement e
+                                               && ShowAccessories.ShowAccessoriesWriter.AddedByUs(root, e));
         }
         catch (Exception)
         {

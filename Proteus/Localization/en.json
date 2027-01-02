@@ -7958,5 +7958,137 @@
   "OldBiboSkin.Undo.OtherEditStands": {
     "message": "the file changed since the rename while another Proteus edit of it still stands; undo that edit first",
     "description": "Settings > Old Bibo skin > Undo for what I'm wearing: why one renamed file was not put back."
+  },
+  "Settings.Section.ShowAccessories": {
+    "message": "Necklaces and bracelets",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.Auto.Label": {
+    "message": "Show necklaces and bracelets with worn chest pieces",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.Auto.Tip": {
+    "message": "The game hides your necklace or bracelets with some chest pieces, and a mod for such a piece keeps\nthat even when its own model leaves room for them. As you put the piece on, Proteus corrects the mod's\nmetadata so they show. A piece whose author hid them on purpose is left alone, and so are the game's own\npieces, gloves and hats. The change applies wherever the mod is used, exports included. Proteus never\nredraws your character for it; a button below may. Turning this off stops further changes; it does not\nundo them. \"Undo for what I'm wearing\" puts the piece you are wearing back.",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.Status.Fmt": {
+    "message": "{0} shown by Proteus · {1} left hidden",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.Shown.Tip.Fmt": {
+    "message": "Shown by Proteus:\n{0}",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.Left.Tip.Fmt": {
+    "message": "Left hidden:\n{0}",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.Necklace": {
+    "message": "necklace",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.Bracelets": {
+    "message": "bracelets",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.NextLoad.Fmt": {
+    "message": "Appears when your character next loads it ({0}): at the next redraw, or when you take it off and put it back on.",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.HiddenByGloves": {
+    "message": "Your gloves still hide your bracelets.",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.HiddenByHat": {
+    "message": "Your hat still hides your necklace.",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.Reason.AuthorHides": {
+    "message": "the mod's author hides it",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.Reason.AuthorChoice": {
+    "message": "one of the mod's options shows it",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.Reason.OtherMod": {
+    "message": "another mod decides it",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.Reason.GameItem": {
+    "message": "the game's own piece, with no mod to change",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.Reason.MetaUnreadable": {
+    "message": "the metadata could not be read",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.Reason.GameTableUnreadable": {
+    "message": "the game's own table could not be read",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.Reason.LegacyMod": {
+    "message": "an old-format mod folder Proteus does not write to",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.Reason.ProteusPack": {
+    "message": "a Proteus pack, which Proteus does not edit",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.Reason.UnclearOptions": {
+    "message": "two of the mod's options or entries can't be told apart",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.Reason.Declined": {
+    "message": "undone by you",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.Reason.ChangedSince": {
+    "message": "its entries were changed outside Proteus",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.Reason.RecordUnreadable": {
+    "message": "Proteus's record in the mod could not be read",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.Reason.WriteFailed": {
+    "message": "the mod could not be written",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.ShowNow": {
+    "message": "Show for what I'm wearing now",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.ShowNow.Tip": {
+    "message": "Look at the chest piece you are wearing now afresh, even if you undid it before, and redraw your\ncharacter if a necklace or bracelet you wear should now show.",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.UndoWorn": {
+    "message": "Undo for what I'm wearing",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.UndoWorn.Tip": {
+    "message": "Put back what Proteus changed in the mod of the chest piece you are wearing, and leave it alone until\nyou use \"Show for what I'm wearing now\". An entry changed by someone since is kept. Your character is\nredrawn if something you can see has to go.",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.Result.Fmt": {
+    "message": "Undo: {0} put back, {1} kept as changed since, {2} refused.",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.NothingRecorded": {
+    "message": "Proteus changed nothing in the chest piece you are wearing.",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.Rehost.Running": {
+    "message": "Moving your overlay to another slot…",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Settings.ShowAccessories.Rehost.TimedOut": {
+    "message": "Your overlay returns at the next redraw.",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
+  },
+  "Chat.ShowAccessories.Fmt": {
+    "message": "[Proteus] \"{0}\" now lets your necklace and bracelets show. This applies wherever the mod is used, exports included. Undo under /proteus > Settings > Necklaces and bracelets.",
+    "description": "Settings > Necklaces and bracelets: letting a worn modded chest piece show the necklace and bracelets the game hides with it."
   }
 }

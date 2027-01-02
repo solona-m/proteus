@@ -164,6 +164,7 @@ public class ArmedUndoWiringTests
     [InlineData("VariantRepointPanel.cs", "public void Draw()", "ArmedButton(s.GearVariantsUndoWorn", "view.Busy")]
     [InlineData("BodyRetargetPanel.cs", "private void DrawSaved(", "ArmedButton(ps.RetargetUndo", "saveTask != null")]
     [InlineData("OldBiboSkinPanel.cs", "public void Draw()", "ArmedButton(s.OldBiboSkinUndoWorn", "view.Busy")]
+    [InlineData("ShowAccessoriesPanel.cs", "public void Draw()", "ArmedButton(s.ShowAccessoriesUndoWorn", "view.Busy")]
     public void No_armed_site_sits_inside_a_disabled_on_its_own_blocked_condition(string file, string method, string call, string cond)
         => ArmedCallOutsideItsDisabled(Method(Gui(file), method), call, cond);
 
@@ -176,6 +177,17 @@ public class ArmedUndoWiringTests
         Assert.Single(scopes);
         Assert.Contains("FixOldBiboSkinWornNow()", draw[scopes[0].Start..scopes[0].End]);
         Assert.DoesNotContain("ImGui.Button(s.OldBiboSkinUndoWorn", draw);
+    }
+
+    [Fact] // [AC-show-accessories-6]
+    public void Show_accessories_undo_is_armed()
+    {
+        var draw = Method(Gui("ShowAccessoriesPanel.cs"), "public void Draw()");
+        Assert.Matches(@"ProteusStyle\.ArmedButton\(s\.ShowAccessoriesUndoWorn, s\.ShowAccessoriesUndoWornTip, blocked: view\.Busy,\s*blockedTip: s\.GearVariantsBusy\)\)\s*watcher\.UndoShowAccessoriesWorn\(\);", draw);
+        var scopes = DisabledScopes(draw, "view.Busy");
+        Assert.Single(scopes);
+        Assert.Contains("ShowAccessoriesWornNow()", draw[scopes[0].Start..scopes[0].End]);
+        Assert.DoesNotContain("ImGui.Button(s.ShowAccessoriesUndoWorn", draw);
     }
 
     [Fact]
@@ -263,6 +275,7 @@ public class ArmedUndoWiringTests
             "**Undo matcaps on this model**", "**Remove the last refit**", "**Undo — restore the original models**",
             "Each has its own **Undo**", "**Undo all** puts back every hairstyle", "puts the author's files back and leaves those pieces alone",
             "takes Proteus's entries back out and leaves those pieces alone", "each with its own **Undo**",
+            "puts the piece back as it was and leaves it alone",
         ];
         foreach (var n in named)
         {
@@ -271,7 +284,7 @@ public class ArmedUndoWiringTests
             Assert.Contains(EnglishMark, line);
         }
         int english = en.Sum(l => Count(l, EnglishMark));
-        Assert.Equal(10, english);
+        Assert.Equal(11, english);
 
         foreach (var (lang, mark) in Marks)
         {

@@ -472,3 +472,13 @@ recorded with the session and undone by put-back through Undo saved changes, whi
 for a running job. Between actions a texture whose size and write time stand is not hashed
 again; put-back always hashes. No new IPC and no new threat class. Compiled out of every CI
 build like the rest of the harness.
+
+**Amendment (2027-01-02, necklaces and bracelets).** `POST /actions/show-accessories` switches the
+setting (`enabled`) or runs its two Settings buttons: `showWornNow`, and `undoWorn` (optionally
+`"decline":false`, so QA leaves no decline behind) (plan show-accessories). The feature sets two
+visibility bits in the worn chest piece's mod manifest, recorded and undoable; the harness adds no
+write path of its own: it starts the same runs the buttons do, on the Gear variants walk (409 `busy`
+while that walk, the shader upgrade or auto refit is working), and every field is validated before
+anything changes. `/state.showAccessories` lists what was shown and left, by mod folder name only,
+scrubbed as the rest of `/state`. No new IPC and no new threat class. Compiled out of every CI build
+like the rest of the harness.

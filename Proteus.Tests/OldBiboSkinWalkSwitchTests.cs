@@ -22,18 +22,24 @@ public class OldBiboSkinWalkSwitchTests
     [InlineData(true, true, true, true, false)]    // nothing changed
     [InlineData(true, true, false, true, false)]   // a switch went off: nothing to look at
     public void Either_switch_turned_on_walks(bool wasGear, bool wasBibo, bool gear, bool bibo, bool walks)
-        => Assert.Equal(walks, SwitchRose(wasGear, wasBibo, gear, bibo));
+        => Assert.Equal(walks, SwitchRose(On(wasGear, wasBibo), On(gear, bibo)));
+
+    private static Stages On(bool gear, bool bibo) => (gear ? Stages.Gear : 0) | (bibo ? Stages.OldBibo : 0);
 
     [Fact] // [EDGE-old-bibo-skin-26]
     public void Rising_switch_requests_a_walk_and_reconcile_only_roots_wait_for_the_refresh()
     {
-        Assert.Contains("if (SwitchRose(wasGear, wasBibo, gear, bibo)) Request(ShaderUpgradePlan.Signal.Enabled);", Watcher);
-        Assert.Contains("counts != null && (counts.ContainsKey(root) || biboCounts?.ContainsKey(root) != true)", Watcher);
+        Assert.Contains("if (SwitchRose(wasOn, on)) Request(ShaderUpgradePlan.Signal.Enabled);", Watcher);
+        var none = new System.Collections.Generic.Dictionary<string, int>();
+        var renamed = new System.Collections.Generic.Dictionary<string, int> { ["B"] = 1 };
+        var roots = PlanReload([GearResult(RunKind.Repoint, true, none, ["A"]), OldBiboResult(RunKind.Repoint, true, renamed)]).Roots;
+        Assert.Equal([("A", true), ("B", false)], System.Linq.Enumerable.Order(System.Linq.Enumerable.Select(roots, x => (x.Root, x.JoinsRefreshPending))));
+        Assert.Contains("if (root.JoinsRefreshPending)", Watcher);
     }
 
     private static string RunBody()
     {
-        var start = Watcher.IndexOf("private void Run(RunKind kind, bool decline)", StringComparison.Ordinal);
+        var start = Watcher.IndexOf("private Action? Run(RunKind kind, bool decline)", StringComparison.Ordinal);
         var end = Watcher.IndexOf("// ── the old Bibo skin stage", start, StringComparison.Ordinal);
         return Watcher[start..end];
     }
@@ -64,30 +70,30 @@ public class OldBiboSkinWalkSwitchTests
         var run = RunBody();
         Assert.Contains("if (gearStep) Io?.Count(IoCounters.GearVariantsRuns);", run);
         Assert.Contains("if (biboStep) Io?.Count(IoCounters.OldBiboSkinRuns);", run);
-        Assert.Contains("if (!gearStep && !biboStep) return;", run);
+        Assert.Contains("if (stages == Stages.None) return null;", run);
     }
 
     [Fact] // [EDGE-old-bibo-skin-25]
     public void Gear_variants_off_runs_stage_only_no_reconcile_no_manifest_write()
     {
         var run = RunBody();
-        int branch = run.IndexOf("|| !gearStep)", StringComparison.Ordinal);
-        int stageOnly = run.IndexOf("RunOldBibo(kind, worn, decline);", StringComparison.Ordinal);
-        int reconcile = run.IndexOf("VariantRepointWriter.Reconcile(", StringComparison.Ordinal);
-        int apply = run.IndexOf("VariantRepointWriter.Apply(", StringComparison.Ordinal);
-        Assert.True(branch > 0 && stageOnly > branch, "a walk without the Gear variants step goes to the stage alone");
-        Assert.True(reconcile > stageOnly && apply > stageOnly, "before any reconcile or manifest write");
-        Assert.Contains("return;", run[stageOnly..reconcile]);
+        int step = run.IndexOf("private StageRun? GearStep(", StringComparison.Ordinal);
+        Assert.True(step > 0);
+        // Every reconcile and manifest write is inside Gear variants' own step, which only its switch or button runs.
+        Assert.Contains("if (gearStep && GearStep(kind, worn, decline, meta) is { } gear) runs.Add(gear);", run[..step]);
+        Assert.DoesNotContain("VariantRepointWriter.", run[..step]);
+        Assert.Contains("VariantRepointWriter.Reconcile(", run[step..]);
+        Assert.Contains("VariantRepointWriter.Apply(", run[step..]);
     }
 
     [Fact] // [EDGE-old-bibo-skin-26]
     public void Old_bibo_off_leaves_gear_variants_unchanged()
     {
         var run = RunBody();
-        Assert.Contains("if (biboStep && kind == RunKind.Repoint) bibo = OldBiboStageRun(kind, worn);", run);
-        // Without the stage, the reload set and the reload are Gear variants' own.
-        Assert.Contains("bibo?.Changed.Keys ?? Enumerable.Empty<string>()", run);
-        Assert.Contains("if (bibo != null) PublishOldBibo(", run);
+        // Without the stage, the reload set, the reload and what is published are Gear variants' own
+        // (ShowAccessoriesWalkTests compares the reload with how it was).
+        Assert.Contains("if (biboStep) runs.Add(OldBiboStep(kind, worn, decline));", run);
+        Assert.Contains("foreach (var x in runs) x.Publish(brought);", run);
         Assert.False(RunsOldBiboStep(RunKind.Repoint, false));
         Assert.True(RunsGearStep(RunKind.Repoint, true));
     }

@@ -387,8 +387,12 @@ public class VariantRepointPlanTests
     public void Switched_off_mid_run_still_reloads_written_mods()
     {
         // Switching off only stops further items (mayWrite); every mod written or reconciled is still reloaded.
-        Assert.Equal(["A", "B", "C"], ReloadSet(["A", "B"], ["b", "C"], disposed: false).Order());
-        Assert.Empty(ReloadSet(["A"], ["B"], disposed: true));
+        var plan = PlanReload([GearResult(RunKind.Repoint, true, new Dictionary<string, int> { ["A"] = 1, ["B"] = 1 }, ["b", "C"])]);
+        Assert.Equal(["A", "B", "C"], plan.Roots.Select(r => r.Root).Order());
+        // Once disposed there is no framework hop to make.
+        var steps = new ShowAccessoriesRevealTests.Steps { Stopped = true };
+        Assert.Equal(new Brought(false, Reveal.None, true), WalkReveal.BringOn(plan, null, false, steps));
+        Assert.Empty(steps.Did);
     }
 
     [Fact]

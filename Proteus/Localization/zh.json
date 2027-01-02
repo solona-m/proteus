@@ -7950,5 +7950,137 @@
   "OldBiboSkin.Undo.OtherEditStands": {
     "message": "重命名后文件已被更改，且另一个 Proteus 编辑仍然存在；请先撤销该编辑",
     "description": ""
+  },
+  "Settings.Section.ShowAccessories": {
+    "message": "项链和手镯",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Auto.Label": {
+    "message": "穿着上衣时显示项链和手镯",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Auto.Tip": {
+    "message": "游戏会在穿某些上衣时隐藏你的项链或手镯,而这类上衣的模组即使自己的模型留有空间,也会沿用这一设置。\n当你穿上这样的上衣时,Proteus 会修正模组的元数据,让它们显示出来。作者有意隐藏的、游戏自带的装备、\n手套和帽子都不会改动。此更改在模组被使用的任何地方都生效,包括导出。Proteus 绝不会为此重绘你的角色;\n下面的按钮则可能会。关闭只会停止之后的更改,不会撤销。\"撤销我身上穿的\"可以把你穿着的上衣恢复原样。",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Status.Fmt": {
+    "message": "Proteus 显示了 {0} 项 · {1} 项保持隐藏",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Shown.Tip.Fmt": {
+    "message": "由 Proteus 显示:\n{0}",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Left.Tip.Fmt": {
+    "message": "保持隐藏:\n{0}",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Necklace": {
+    "message": "项链",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Bracelets": {
+    "message": "手镯",
+    "description": ""
+  },
+  "Settings.ShowAccessories.NextLoad.Fmt": {
+    "message": "将在角色下次加载时出现({0}):下次重绘时,或取下后重新戴上时。",
+    "description": ""
+  },
+  "Settings.ShowAccessories.HiddenByGloves": {
+    "message": "你的手套仍然遮住了手镯。",
+    "description": ""
+  },
+  "Settings.ShowAccessories.HiddenByHat": {
+    "message": "你的帽子仍然遮住了项链。",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.AuthorHides": {
+    "message": "模组作者将其隐藏",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.AuthorChoice": {
+    "message": "模组的某个选项会显示它",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.OtherMod": {
+    "message": "由另一个模组决定",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.GameItem": {
+    "message": "游戏自带的装备,没有可更改的模组",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.MetaUnreadable": {
+    "message": "无法读取元数据",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.GameTableUnreadable": {
+    "message": "无法读取游戏自身的表",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.LegacyMod": {
+    "message": "旧格式的模组文件夹,Proteus 不会写入",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.ProteusPack": {
+    "message": "Proteus 不会编辑的 Proteus 包",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.UnclearOptions": {
+    "message": "模组中有两个选项或条目无法区分",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.Declined": {
+    "message": "已由你撤销",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.ChangedSince": {
+    "message": "其条目在 Proteus 之外被更改",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.RecordUnreadable": {
+    "message": "无法读取模组中 Proteus 的记录",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.WriteFailed": {
+    "message": "无法写入模组",
+    "description": ""
+  },
+  "Settings.ShowAccessories.ShowNow": {
+    "message": "立即为我身上穿的显示",
+    "description": ""
+  },
+  "Settings.ShowAccessories.ShowNow.Tip": {
+    "message": "重新检查你现在穿的上衣,即使之前撤销过;如果你戴着的项链或手镯现在应当显示,则重绘你的角色。",
+    "description": ""
+  },
+  "Settings.ShowAccessories.UndoWorn": {
+    "message": "撤销我身上穿的",
+    "description": ""
+  },
+  "Settings.ShowAccessories.UndoWorn.Tip": {
+    "message": "把 Proteus 在你所穿上衣的模组中更改的内容恢复原样,并在你使用\"立即为我身上穿的显示\"之前不再处理它。\n之后被他人更改的条目会保留。如果有可见的东西需要消失,会重绘你的角色。",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Result.Fmt": {
+    "message": "撤销:恢复 {0} 条,{1} 条因之后被更改而保留,{2} 条被拒绝。",
+    "description": ""
+  },
+  "Settings.ShowAccessories.NothingRecorded": {
+    "message": "Proteus 没有更改你所穿的上衣。",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Rehost.Running": {
+    "message": "正在把你的叠加层移到另一个栏位…",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Rehost.TimedOut": {
+    "message": "你的叠加层会在下次重绘时恢复。",
+    "description": ""
+  },
+  "Chat.ShowAccessories.Fmt": {
+    "message": "[Proteus] \"{0}\" 现在会显示你的项链和手镯。此更改在模组被使用的任何地方都生效,包括导出。撤销:/proteus > 设置 > 项链和手镯。",
+    "description": ""
   }
 }

@@ -7950,5 +7950,137 @@
   "OldBiboSkin.Undo.OtherEditStands": {
     "message": "le fichier a changé depuis le renommage alors qu'une autre modification Proteus de ce fichier subsiste ; annule d'abord cette modification",
     "description": ""
+  },
+  "Settings.Section.ShowAccessories": {
+    "message": "Colliers et bracelets",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Auto.Label": {
+    "message": "Afficher colliers et bracelets avec les hauts portés",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Auto.Tip": {
+    "message": "Le jeu masque ton collier ou tes bracelets avec certains hauts, et un mod pour un tel haut garde ce\nréglage même si son propre modèle leur laisse la place. Quand tu enfiles la pièce, Proteus corrige les\nmétadonnées du mod pour qu'ils s'affichent. Si l'auteur les a masqués exprès, rien ne change, pas plus que\npour les pièces du jeu lui-même, les gants et les chapeaux. Le changement s'applique partout où le mod est\nutilisé, exports compris. Proteus ne redessine jamais ton personnage pour cela ; un bouton ci-dessous le\npeut. Désactiver arrête les changements suivants sans les annuler. « Annuler pour ce que je porte » remet\nla pièce que tu portes comme avant.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Status.Fmt": {
+    "message": "{0} affiché(s) par Proteus · {1} laissé(s) masqué(s)",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Shown.Tip.Fmt": {
+    "message": "Affichés par Proteus :\n{0}",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Left.Tip.Fmt": {
+    "message": "Laissés masqués :\n{0}",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Necklace": {
+    "message": "collier",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Bracelets": {
+    "message": "bracelets",
+    "description": ""
+  },
+  "Settings.ShowAccessories.NextLoad.Fmt": {
+    "message": "Apparaît au prochain chargement par ton personnage ({0}) : au prochain redessin, ou si tu l'enlèves puis le remets.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.HiddenByGloves": {
+    "message": "Tes gants masquent encore tes bracelets.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.HiddenByHat": {
+    "message": "Ton chapeau masque encore ton collier.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.AuthorHides": {
+    "message": "l'auteur du mod le masque",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.AuthorChoice": {
+    "message": "une option du mod l'affiche",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.OtherMod": {
+    "message": "un autre mod en décide",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.GameItem": {
+    "message": "une pièce du jeu lui-même, sans mod à modifier",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.MetaUnreadable": {
+    "message": "les métadonnées n'ont pas pu être lues",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.GameTableUnreadable": {
+    "message": "la table du jeu n'a pas pu être lue",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.LegacyMod": {
+    "message": "un dossier de mod à l'ancien format où Proteus n'écrit pas",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.ProteusPack": {
+    "message": "un pack Proteus, que Proteus ne modifie pas",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.UnclearOptions": {
+    "message": "deux options ou entrées du mod sont impossibles à distinguer",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.Declined": {
+    "message": "annulé par toi",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.ChangedSince": {
+    "message": "ses entrées ont été modifiées hors de Proteus",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.RecordUnreadable": {
+    "message": "l'enregistrement de Proteus dans le mod n'a pas pu être lu",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.WriteFailed": {
+    "message": "le mod n'a pas pu être écrit",
+    "description": ""
+  },
+  "Settings.ShowAccessories.ShowNow": {
+    "message": "Afficher pour ce que je porte maintenant",
+    "description": ""
+  },
+  "Settings.ShowAccessories.ShowNow.Tip": {
+    "message": "Réexamine le haut que tu portes maintenant, même si tu l'avais annulé, et redessine ton personnage\nsi un collier ou un bracelet que tu portes doit maintenant s'afficher.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.UndoWorn": {
+    "message": "Annuler pour ce que je porte",
+    "description": ""
+  },
+  "Settings.ShowAccessories.UndoWorn.Tip": {
+    "message": "Remet ce que Proteus a changé dans le mod du haut que tu portes, et le laisse tranquille jusqu'à\n« Afficher pour ce que je porte maintenant ». Une entrée modifiée depuis par quelqu'un est conservée. Ton\npersonnage est redessiné si quelque chose de visible doit disparaître.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Result.Fmt": {
+    "message": "Annulation : {0} remises, {1} conservées car modifiées depuis, {2} refusées.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.NothingRecorded": {
+    "message": "Proteus n'a rien changé au haut que tu portes.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Rehost.Running": {
+    "message": "Déplacement de ta superposition vers un autre emplacement…",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Rehost.TimedOut": {
+    "message": "Ta superposition revient au prochain redessin.",
+    "description": ""
+  },
+  "Chat.ShowAccessories.Fmt": {
+    "message": "[Proteus] « {0} » laisse désormais voir ton collier et tes bracelets. Cela s'applique partout où le mod est utilisé, exports compris. Annuler : /proteus > Réglages > Colliers et bracelets.",
+    "description": ""
   }
 }

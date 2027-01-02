@@ -166,6 +166,17 @@ internal sealed class GameHarnessAdapter : IHarnessGame, IDisposable
     public bool StartVariantRepointRun(bool undoWorn, bool decline)
         => undoWorn ? variantRepoint.UndoWorn(decline) : variantRepoint.RepointWornNow();
 
+    public VariantRepointWatcher.ShowView ShowAccessories() => variantRepoint.ShowAccessoriesCurrent;
+
+    public bool SetShowAccessories(bool enabled)
+    {
+        variantRepoint.SetShowAccessoriesEnabled(enabled);
+        return config.AutoShowAccessories;
+    }
+
+    public bool StartShowAccessoriesRun(bool undoWorn, bool decline)
+        => undoWorn ? variantRepoint.UndoShowAccessoriesWorn(decline) : variantRepoint.ShowAccessoriesWornNow();
+
     public VariantRepointWatcher.OldBiboView OldBiboSkin() => variantRepoint.OldBiboSkinCurrent;
 
     public bool SetOldBiboSkin(bool enabled)
@@ -489,6 +500,7 @@ internal sealed class GameHarnessAdapter : IHarnessGame, IDisposable
         if (config.AutoUpgradeLegacyShaders) on.Add("gear shader upgrade");
         if (config.AutoRepointVariants) on.Add("Gear variants");
         if (config.AutoOldBiboSkin) on.Add("old Bibo skin");
+        if (config.AutoShowAccessories) on.Add("show accessories");
         if (config.AutoHairPort) on.Add("auto hair port");
         if (config.AutoHatCompat) on.Add("auto hat compat");
         return on;

@@ -32,7 +32,7 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
         ("POST", "/actions/boot-rearm"), ("POST", "/actions/sidecar-edit"), ("GET", "/sidecar"), ("POST", "/actions/auto-refit"),
         ("POST", "/actions/output-lock"), ("POST", "/actions/shell-fault"), ("POST", "/actions/auto-redraw"),
         ("POST", "/actions/emote"), ("POST", "/actions/camera"), ("POST", "/actions/posedump"), ("POST", "/actions/install-mod"),
-        ("POST", "/actions/old-bibo-skin"), ("GET", "/bindings/gear"), ("POST", "/actions/gear-binding"),
+        ("POST", "/actions/old-bibo-skin"), ("POST", "/actions/show-accessories"), ("GET", "/bindings/gear"), ("POST", "/actions/gear-binding"),
     ];
 
     private IHarnessGame Game => jobs.Game;
@@ -61,6 +61,7 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
                 "/actions/shader-upgrade" => await ShaderUpgradeAction(request),
                 "/actions/variant-repoint" => await VariantRepointAction(request),
                 "/actions/old-bibo-skin" => await OldBiboSkinAction(request),
+                "/actions/show-accessories" => await ShowAccessoriesAction(request),
                 "/hair-port" => await HairPortView(request),
                 "/actions/hair-port" => await HairPortAction(request),
                 "/actions/equip" => await Equip(request),
@@ -176,6 +177,7 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
             shaderUpgrade = ShaderUpgradeBlock(Game.ShaderUpgrade(), names),
             variantRepoint = VariantRepointBlock(Game.VariantRepoint()),
             oldBiboSkin = OldBiboSkinBlock(Game.OldBiboSkin()),
+            showAccessories = ShowAccessoriesBlock(Game.ShowAccessories()),
             hairPort = HairPortBlock(Game.HairPort(), names),
             job = jobs.Current?.View(),
             gear = GearBlock(s.Gear),
@@ -612,6 +614,76 @@ internal sealed partial class HarnessRouter(HarnessJobs jobs, LogRing ring, Sess
                 : HarnessResponse.Error(409, "busy", "the Gear variants walk (old Bibo skin), the shader upgrade or auto refit is working; wait for /state oldBiboSkin.busy == false");
         }
         var now = await OnFramework(() => Game.SetOldBiboSkin(enabled!.Value));
+        return HarnessResponse.Json(200, new { enabled = now });
+    }
+
+    /// <summary>"Show necklaces and bracelets" in <c>/state</c>: read-only, mod folder names only.</summary>
+    internal static object ShowAccessoriesBlock(VariantRepointWatcher.ShowView v) => new
+    {
+        enabled = v.Enabled, busy = v.Busy, waiting = v.Waiting, awaitingLoad = v.AwaitingList,
+        shown = v.ShownList.Select(s => new { modDir = s.ModDir, item = s.Item, necklace = s.Necklace, bracelets = s.Bracelets }),
+        left = v.LeftList.Select(l => new { modDir = l.ModDir, item = l.Item, slot = l.Slot, reason = l.Reason }),
+        stillHidden = v.StillHiddenList.Select(h => new { slot = h.Slot, by = h.By }),
+        lastRun = v.LastRun is { } r
+            ? new { kind = r.Kind, modsChanged = r.ModsChanged, entriesWritten = r.EntriesWritten, removed = r.Removed,
+                    kept = r.Kept, refused = r.Refused, reloaded = r.Reloaded,
+                    reveal = r.Reveal switch { Reveal.InPlace => "in-place", Reveal.Redraw => "redraw", _ => "none" },
+                    entrySeen = r.EntrySeen, rehost = r.Rehost, nothingRecorded = r.NothingRecorded, atUtc = r.AtUtc,
+                    message = r.Message }
+            : null,
+    };
+
+    /// <summary>
+    /// "Show necklaces and bracelets", for QA: switch it, or start "Undo for what I'm wearing" (optionally without declining)
+    /// or "Show for what I'm wearing now". It shares the Gear variants walk, so it answers 409 while that runs. Every field is
+    /// validated before anything changes.
+    /// </summary>
+    private async Task<HarnessResponse> ShowAccessoriesAction(HarnessRequest request)
+    {
+        var (body, bad) = JsonBody(request, "enabled", "undoWorn", "decline", "showWornNow");
+        if (bad != null) return bad;
+        bool? enabled = null;
+        bool undoWorn = false, showNow = false, decline = true;
+        if (body.TryGetProperty("enabled", out var e))
+        {
+            if (e.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                return HarnessResponse.Error(400, "invalid-field", "enabled must be true or false");
+            enabled = e.GetBoolean();
+        }
+        if (body.TryGetProperty("undoWorn", out var u))
+        {
+            if (u.ValueKind != JsonValueKind.True) return HarnessResponse.Error(400, "invalid-field", "undoWorn must be true");
+            undoWorn = true;
+        }
+        if (body.TryGetProperty("showWornNow", out var n))
+        {
+            if (n.ValueKind != JsonValueKind.True) return HarnessResponse.Error(400, "invalid-field", "showWornNow must be true");
+            showNow = true;
+        }
+        if (body.TryGetProperty("decline", out var d))
+        {
+            if (!undoWorn) return HarnessResponse.Error(400, "invalid-field", "decline goes with undoWorn");
+            if (d.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                return HarnessResponse.Error(400, "invalid-field", "decline must be true or false");
+            decline = d.GetBoolean();
+        }
+        if (undoWorn && showNow) return HarnessResponse.Error(400, "invalid-field", "give undoWorn or showWornNow, not both");
+        if (enabled == null && !undoWorn && !showNow)
+            return HarnessResponse.Error(400, "invalid-field", "give enabled, undoWorn or showWornNow");
+
+        if (undoWorn || showNow)
+        {
+            var started = await OnFramework(() =>
+            {
+                if (Game.AutoRefit().Busy || Game.VariantRepointBlocked()) return false;
+                if (enabled is { } on) Game.SetShowAccessories(on);
+                return Game.StartShowAccessoriesRun(undoWorn, decline);
+            });
+            return started
+                ? HarnessResponse.Json(202, new { started = true })
+                : HarnessResponse.Error(409, "busy", "the Gear variants walk (show accessories), the shader upgrade or auto refit is working; wait for /state showAccessories.busy == false");
+        }
+        var now = await OnFramework(() => Game.SetShowAccessories(enabled!.Value));
         return HarnessResponse.Json(200, new { enabled = now });
     }
 

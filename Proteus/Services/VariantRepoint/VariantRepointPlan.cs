@@ -546,13 +546,6 @@ internal static class VariantRepointPlan
         }
     }
 
-    /// <summary>
-    /// The mods to reload after a run: those whose manifest a write or a reconcile changed. None once disposed: there is
-    /// no framework hop to make.
-    /// </summary>
-    public static List<string> ReloadSet(IEnumerable<string> written, IEnumerable<string> reconciled, bool disposed)
-        => disposed ? [] : written.Union(reconciled, StringComparer.OrdinalIgnoreCase).ToList();
-
     /// <summary>Whether X's own folder is X's: at least one of its names there resolves into X (N2).</summary>
     public static bool ServesOwnFolder(Candidate c, IReadOnlyDictionary<string, string?> resolved, Inputs inp)
         => NamesIn(c, c.Folder).Any(p => resolved.TryGetValue(p, out var r) && SameMod(r, c.ModRoot, inp.ModsRoot));
@@ -660,24 +653,114 @@ internal static class VariantRepointPlan
         => ShaderUpgradePlan.MayWalk(refitRunning, refitQueued, refitWalkDue, refitUndoing) && !shaderBusy;
 
     /// <summary>A walk: the automatic one runs every stage whose switch is on; the buttons run one stage each.</summary>
-    internal enum RunKind { Repoint, RepointNow, UndoWorn, OldBiboFixNow, OldBiboUndoWorn }
+    internal enum RunKind { Repoint, RepointNow, UndoWorn, OldBiboFixNow, OldBiboUndoWorn, ShowNow, ShowUndoWorn }
+
+    /// <summary>The stages of one walk, in running order; each obeys its own switch.</summary>
+    [Flags]
+    internal enum Stages { None = 0, Gear = 1, OldBibo = 2, Show = 4 }
+
+    /// <summary>The stages a walk of <paramref name="kind"/> runs, given those switched on: a button runs its own alone.</summary>
+    internal static Stages StagesFor(RunKind kind, Stages on) => kind switch
+    {
+        RunKind.Repoint => on,
+        RunKind.RepointNow or RunKind.UndoWorn => Stages.Gear,
+        RunKind.OldBiboFixNow or RunKind.OldBiboUndoWorn => Stages.OldBibo,
+        _ => Stages.Show,
+    };
 
     /// <summary>Whether a walk of <paramref name="kind"/> runs Gear variants' step (with its reconcile and counter).</summary>
     internal static bool RunsGearStep(RunKind kind, bool gearOn)
-        => kind is RunKind.RepointNow or RunKind.UndoWorn || (kind == RunKind.Repoint && gearOn);
+        => StagesFor(kind, gearOn ? Stages.Gear : Stages.None).HasFlag(Stages.Gear);
 
     /// <summary>Whether a walk of <paramref name="kind"/> runs the old Bibo skin stage.</summary>
     internal static bool RunsOldBiboStep(RunKind kind, bool biboOn)
-        => kind is RunKind.OldBiboFixNow or RunKind.OldBiboUndoWorn || (kind == RunKind.Repoint && biboOn);
+        => StagesFor(kind, biboOn ? Stages.OldBibo : Stages.None).HasFlag(Stages.OldBibo);
 
-    /// <summary>Whether either stage's own switch went from off to on since the last frame: that stage then looks at what is
-    /// worn, even when the walk as a whole was already on for the other stage.</summary>
-    internal static bool SwitchRose(bool wasGear, bool wasBibo, bool gear, bool bibo)
-        => (!wasGear && gear) || (!wasBibo && bibo);
+    /// <summary>Whether any stage's own switch went from off to on since the last frame: that stage then looks at what is
+    /// worn, even when the walk as a whole was already on for another.</summary>
+    internal static bool SwitchRose(Stages was, Stages now) => (now & ~was) != 0;
 
     /// <summary>An automatic repoint follows auto redraw; the user's buttons always redraw.</summary>
     public static bool RedrawAfter(RunKind kind, bool autoRedraw, bool changedAny)
         => changedAny && (kind != RunKind.Repoint || autoRedraw);
+
+    // ── the stages of one walk, and what is reloaded after them ─────────────
+
+    /// <summary>
+    /// What one stage of a walk did to the mods on disk: all the reload needs to know of it. Stages are given in their
+    /// running order (Gear variants, old Bibo skin, show accessories).
+    /// </summary>
+    /// <param name="Label">The stage's name, in the log and as the maker of the edit.</param>
+    /// <param name="Roots">Each mod root to reload, with how much was written; 0 for one only reconciled.</param>
+    /// <param name="Wants">How what it changed is brought onto the character.</param>
+    /// <param name="JoinsRefreshPending">Its mods get no "outranked" verdict until the next redraw (Gear variants).</param>
+    /// <param name="ChatLine">The stage's chat line for a count and a mod name; null says nothing (an undo).</param>
+    /// <param name="YieldsToReconcile">A mod it wrote keeps another stage's name when that stage reconciled it.</param>
+    internal sealed record StageResult(string Label, IReadOnlyDictionary<string, int> Roots, Reveal Wants,
+                                       bool JoinsRefreshPending = false, Func<int, string, string>? ChatLine = null,
+                                       bool YieldsToReconcile = false);
+
+    /// <summary>The show accessories stage's name: what only it asks for waits for Penumbra (<see cref="WalkReveal"/>).</summary>
+    internal const string ShowLabel = "show accessories";
+
+    /// <summary>Gear variants' result: the mods it wrote (folders copied into) and those its reconcile alone changed.</summary>
+    internal static StageResult GearResult(RunKind kind, bool autoRedraw, IReadOnlyDictionary<string, int> written,
+                                           IEnumerable<string> reconciled, Func<int, string, string>? chat = null)
+    {
+        var roots = new Dictionary<string, int>(written, StringComparer.OrdinalIgnoreCase);
+        foreach (var root in reconciled) roots.TryAdd(root, 0);
+        bool undo = kind == RunKind.UndoWorn;
+        return new StageResult("gear variants", roots, WantsFor(kind, autoRedraw, roots.Count > 0), !undo, undo ? null : chat);
+    }
+
+    /// <summary>The old Bibo skin stage's result: the mods it renamed files in, with how many.</summary>
+    internal static StageResult OldBiboResult(RunKind kind, bool autoRedraw, IReadOnlyDictionary<string, int> written,
+                                              Func<int, string, string>? chat = null)
+        => new("old Bibo skin", written, WantsFor(kind, autoRedraw, written.Count > 0),
+               ChatLine: kind == RunKind.OldBiboUndoWorn ? null : chat);
+
+    private static Reveal WantsFor(RunKind kind, bool autoRedraw, bool changedAny)
+        => RedrawAfter(kind, autoRedraw, changedAny) ? Reveal.Redraw : Reveal.None;
+
+    /// <summary>One mod to reload.</summary>
+    /// <param name="Chats">The stages that wrote it and have something to say, each with its count.</param>
+    internal sealed record RootReload(string Root, string Owner, bool JoinsRefreshPending,
+                                      IReadOnlyList<(StageResult Stage, int Count)> Chats);
+
+    /// <summary>The mods to reload, the strongest way any stage asks to bring them on, and whose change that is for.</summary>
+    internal sealed record ReloadPlan(IReadOnlyList<RootReload> Roots, Reveal Reveal, string Cause);
+
+    /// <summary>
+    /// Combine the stages: each mod is reloaded once, in the name of the first stage that wrote it (else the first that
+    /// reconciled it); every stage that wrote it has its own chat line; the strongest reveal asked for wins.
+    /// </summary>
+    internal static ReloadPlan PlanReload(IReadOnlyList<StageResult> stages)
+    {
+        var order = stages.SelectMany(s => s.Roots.Where(r => r.Value > 0)).Concat(stages.SelectMany(s => s.Roots))
+                          .Select(r => r.Key).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var roots = new List<RootReload>();
+        foreach (var root in order)
+        {
+            var on = stages.Select(s => (Stage: s, Count: CountOf(s, root))).Where(x => x.Count != null).ToList();
+            // A stage whose edits wait for no refresh never takes a mod from Gear variants' reconcile (EDGE-37).
+            var owner = on.FirstOrDefault(x => x.Count > 0 && !x.Stage.YieldsToReconcile).Stage
+                        ?? on.FirstOrDefault(x => x.Count == 0).Stage ?? on[0].Stage;
+            roots.Add(new RootReload(root, owner.Label, owner.JoinsRefreshPending,
+                                     on.Where(x => x.Count > 0 && x.Stage.ChatLine != null).Select(x => (x.Stage, x.Count!.Value)).ToList()));
+        }
+        var active = stages.Where(s => s.Roots.Count > 0 || s.Wants != Reveal.None).ToList();
+        var reveal = active.Count == 0 ? Reveal.None : active.Max(s => s.Wants);
+        var asking = active.Where(s => s.Wants == reveal).ToList();
+        var cause = asking.FirstOrDefault(s => s.Roots.Values.Any(n => n > 0)) ?? asking.FirstOrDefault();
+        return new ReloadPlan(roots, reveal, cause?.Label ?? "");
+
+        static int? CountOf(StageResult s, string root)
+        {
+            foreach (var (r, n) in s.Roots)
+                if (string.Equals(r, root, StringComparison.OrdinalIgnoreCase)) return n;
+            return null;
+        }
+    }
 
     internal static string ReasonName(RepointReason r) => r switch
     {
@@ -699,6 +782,11 @@ internal static class VariantRepointPlan
         RunKind.RepointNow => "repoint-now",
         RunKind.OldBiboFixNow => "fix-worn-now",
         RunKind.OldBiboUndoWorn => "undo-worn",
+        RunKind.ShowNow => "show-worn-now",
+        RunKind.ShowUndoWorn => "undo-worn",
         _ => "repoint",
     };
 }
+
+/// <summary>How a walk brings what it changed onto the character after reloading the mods, weakest first.</summary>
+internal enum Reveal { None, InPlace, Redraw }

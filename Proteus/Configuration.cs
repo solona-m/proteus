@@ -258,6 +258,13 @@ public class Configuration : IPluginConfiguration
     public bool AutoOldBiboSkin { get; set; } = true;
 
     /// <summary>
+    /// A worn chest piece whose mod hides necklaces or bracelets only because the game's own table does has that corrected in
+    /// its mod (<c>ShowAccessoriesStage</c>; recorded, "Undo for what I'm wearing" puts it back). Off only stops further edits.
+    /// On by default, for existing users too: a config without it reads as on.
+    /// </summary>
+    public bool AutoShowAccessories { get; set; } = true;
+
+    /// <summary>
     /// When the worn hairstyle is drawn as the game's own because its mod was made for another race only, port that
     /// race's model to the wearer's and publish it from the same option of the same mod (<c>HairPortWatcher</c>) — and
     /// do the same before it is worn for the player's hair mods (<c>HairPortScan</c>). On by default; a missing property

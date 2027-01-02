@@ -7950,5 +7950,137 @@
   "OldBiboSkin.Undo.OtherEditStands": {
     "message": "el archivo cambió desde el cambio de nombre mientras sigue en pie otra edición de Proteus sobre él; deshaz primero esa edición",
     "description": ""
+  },
+  "Settings.Section.ShowAccessories": {
+    "message": "Collares y brazaletes",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Auto.Label": {
+    "message": "Mostrar collares y brazaletes con las prendas de torso puestas",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Auto.Tip": {
+    "message": "El juego oculta el collar o los brazaletes con algunas prendas de torso, y un mod para una de ellas lo\nmantiene aunque su propio modelo deje sitio. Al ponerte la prenda, Proteus corrige los metadatos del mod\npara que se vean. Si el autor los ocultó a propósito, se deja como está, igual que las prendas del propio\njuego, los guantes y los sombreros. El cambio se aplica allí donde se use el mod, exportaciones incluidas.\nProteus nunca redibuja tu personaje por esto; un botón de abajo sí puede. Desactivarlo detiene más cambios;\nno los deshace. «Deshacer lo que llevo puesto» deja la prenda que llevas como estaba.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Status.Fmt": {
+    "message": "{0} mostrado(s) por Proteus · {1} sigue(n) oculto(s)",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Shown.Tip.Fmt": {
+    "message": "Mostrados por Proteus:\n{0}",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Left.Tip.Fmt": {
+    "message": "Siguen ocultos:\n{0}",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Necklace": {
+    "message": "collar",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Bracelets": {
+    "message": "brazaletes",
+    "description": ""
+  },
+  "Settings.ShowAccessories.NextLoad.Fmt": {
+    "message": "Aparecerá cuando tu personaje lo cargue de nuevo ({0}): en el próximo redibujado, o al quitártelo y volver a ponértelo.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.HiddenByGloves": {
+    "message": "Tus guantes siguen ocultando los brazaletes.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.HiddenByHat": {
+    "message": "Tu sombrero sigue ocultando el collar.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.AuthorHides": {
+    "message": "el autor del mod lo oculta",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.AuthorChoice": {
+    "message": "una opción del mod lo muestra",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.OtherMod": {
+    "message": "lo decide otro mod",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.GameItem": {
+    "message": "es una prenda del propio juego, sin mod que cambiar",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.MetaUnreadable": {
+    "message": "no se pudieron leer los metadatos",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.GameTableUnreadable": {
+    "message": "no se pudo leer la tabla del juego",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.LegacyMod": {
+    "message": "una carpeta de mod en formato antiguo en la que Proteus no escribe",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.ProteusPack": {
+    "message": "un paquete de Proteus, que Proteus no edita",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.UnclearOptions": {
+    "message": "no se pueden distinguir dos opciones o entradas del mod",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.Declined": {
+    "message": "deshecho por ti",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.ChangedSince": {
+    "message": "sus entradas se cambiaron fuera de Proteus",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.RecordUnreadable": {
+    "message": "no se pudo leer el registro de Proteus en el mod",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.WriteFailed": {
+    "message": "no se pudo escribir el mod",
+    "description": ""
+  },
+  "Settings.ShowAccessories.ShowNow": {
+    "message": "Mostrar con lo que llevo puesto ahora",
+    "description": ""
+  },
+  "Settings.ShowAccessories.ShowNow.Tip": {
+    "message": "Vuelve a examinar la prenda de torso que llevas ahora, aunque la hubieras deshecho, y redibuja tu\npersonaje si un collar o brazalete que llevas debería verse ya.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.UndoWorn": {
+    "message": "Deshacer lo que llevo puesto",
+    "description": ""
+  },
+  "Settings.ShowAccessories.UndoWorn.Tip": {
+    "message": "Restaura lo que Proteus cambió en el mod de la prenda de torso que llevas y la deja tal cual hasta que\nuses «Mostrar con lo que llevo puesto ahora». Una entrada cambiada después por alguien se conserva. Tu\npersonaje se redibuja si tiene que desaparecer algo visible.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Result.Fmt": {
+    "message": "Deshacer: {0} restaurada(s), {1} conservada(s) por haber cambiado, {2} rechazada(s).",
+    "description": ""
+  },
+  "Settings.ShowAccessories.NothingRecorded": {
+    "message": "Proteus no cambió nada en la prenda de torso que llevas.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Rehost.Running": {
+    "message": "Moviendo tu superposición a otra ranura…",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Rehost.TimedOut": {
+    "message": "Tu superposición volverá en el próximo redibujado.",
+    "description": ""
+  },
+  "Chat.ShowAccessories.Fmt": {
+    "message": "[Proteus] «{0}» ahora deja ver tu collar y tus brazaletes. Esto se aplica allí donde se use el mod, exportaciones incluidas. Para deshacerlo: /proteus > Ajustes > Collares y brazaletes.",
+    "description": ""
   }
 }

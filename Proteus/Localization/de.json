@@ -7950,5 +7950,137 @@
   "OldBiboSkin.Undo.OtherEditStands": {
     "message": "die Datei wurde seit der Umbenennung geändert, während eine andere Proteus-Änderung an ihr noch besteht; mache zuerst diese Änderung rückgängig",
     "description": ""
+  },
+  "Settings.Section.ShowAccessories": {
+    "message": "Halsketten und Armbänder",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Auto.Label": {
+    "message": "Halsketten und Armbänder zu getragenen Oberteilen zeigen",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Auto.Tip": {
+    "message": "Das Spiel blendet bei manchen Oberteilen Halskette oder Armbänder aus, und eine Mod für so ein Teil\nübernimmt das, auch wenn ihr eigenes Modell Platz dafür lässt. Ziehst du das Teil an, korrigiert Proteus\ndie Metadaten der Mod, sodass sie zu sehen sind. Hat der Autor sie absichtlich ausgeblendet, bleibt das so;\nauch die Teile des Spiels selbst, Handschuhe und Hüte bleiben unberührt. Die Änderung gilt überall, wo die\nMod benutzt wird, auch in Exporten. Proteus zeichnet deinen Charakter dafür nie neu; ein Knopf unten kann\nes. Ausschalten stoppt weitere Änderungen, macht sie aber nicht rückgängig. „Rückgängig für das, was ich\ntrage“ setzt das getragene Teil zurück.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Status.Fmt": {
+    "message": "{0} von Proteus gezeigt · {1} ausgeblendet belassen",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Shown.Tip.Fmt": {
+    "message": "Von Proteus gezeigt:\n{0}",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Left.Tip.Fmt": {
+    "message": "Ausgeblendet belassen:\n{0}",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Necklace": {
+    "message": "Halskette",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Bracelets": {
+    "message": "Armbänder",
+    "description": ""
+  },
+  "Settings.ShowAccessories.NextLoad.Fmt": {
+    "message": "Erscheint, sobald dein Charakter es das nächste Mal lädt ({0}): beim nächsten Neuzeichnen oder wenn du es ab- und wieder anlegst.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.HiddenByGloves": {
+    "message": "Deine Handschuhe verdecken deine Armbänder weiterhin.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.HiddenByHat": {
+    "message": "Dein Hut blendet deine Halskette weiterhin aus.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.AuthorHides": {
+    "message": "der Autor der Mod blendet es aus",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.AuthorChoice": {
+    "message": "eine Option der Mod zeigt es",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.OtherMod": {
+    "message": "eine andere Mod entscheidet darüber",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.GameItem": {
+    "message": "ein Teil des Spiels selbst, ohne Mod zum Ändern",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.MetaUnreadable": {
+    "message": "die Metadaten konnten nicht gelesen werden",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.GameTableUnreadable": {
+    "message": "die Tabelle des Spiels konnte nicht gelesen werden",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.LegacyMod": {
+    "message": "ein Mod-Ordner im alten Format, in den Proteus nicht schreibt",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.ProteusPack": {
+    "message": "ein Proteus-Paket, das Proteus nicht bearbeitet",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.UnclearOptions": {
+    "message": "zwei Optionen oder Einträge der Mod sind nicht zu unterscheiden",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.Declined": {
+    "message": "von dir rückgängig gemacht",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.ChangedSince": {
+    "message": "seine Einträge wurden außerhalb von Proteus geändert",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.RecordUnreadable": {
+    "message": "Proteus' Aufzeichnung in der Mod konnte nicht gelesen werden",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Reason.WriteFailed": {
+    "message": "die Mod konnte nicht geschrieben werden",
+    "description": ""
+  },
+  "Settings.ShowAccessories.ShowNow": {
+    "message": "Jetzt zeigen für das, was ich trage",
+    "description": ""
+  },
+  "Settings.ShowAccessories.ShowNow.Tip": {
+    "message": "Prüft das Oberteil, das du gerade trägst, erneut, auch wenn du es rückgängig gemacht hattest, und\nzeichnet deinen Charakter neu, falls eine getragene Halskette oder ein Armband jetzt zu sehen sein soll.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.UndoWorn": {
+    "message": "Rückgängig für das, was ich trage",
+    "description": ""
+  },
+  "Settings.ShowAccessories.UndoWorn.Tip": {
+    "message": "Setzt zurück, was Proteus in der Mod deines getragenen Oberteils geändert hat, und lässt es in Ruhe, bis\ndu „Jetzt zeigen für das, was ich trage“ benutzt. Ein seitdem geänderter Eintrag bleibt. Dein Charakter\nwird neu gezeichnet, wenn etwas Sichtbares verschwinden muss.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Result.Fmt": {
+    "message": "Rückgängig: {0} zurückgesetzt, {1} als seitdem geändert behalten, {2} abgelehnt.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.NothingRecorded": {
+    "message": "Proteus hat an deinem getragenen Oberteil nichts geändert.",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Rehost.Running": {
+    "message": "Dein Overlay zieht in einen anderen Slot um …",
+    "description": ""
+  },
+  "Settings.ShowAccessories.Rehost.TimedOut": {
+    "message": "Dein Overlay kehrt beim nächsten Neuzeichnen zurück.",
+    "description": ""
+  },
+  "Chat.ShowAccessories.Fmt": {
+    "message": "[Proteus] „{0}“ lässt jetzt deine Halskette und Armbänder sehen. Das gilt überall, wo die Mod benutzt wird, auch in Exporten. Rückgängig unter /proteus > Einstellungen > Halsketten und Armbänder.",
+    "description": ""
   }
 }

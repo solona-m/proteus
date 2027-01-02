@@ -414,6 +414,16 @@ Viele Ausrüstungs-Mods ersetzen das Modell eines Gegenstands, liefern sein Mate
 - **Für das Getragene rückgängig machen** (Strg oder Shift gedrückt halten und klicken) nimmt die Einträge von Proteus wieder heraus und lässt diese Teile in Ruhe, bis du sie wieder umleitest. Ein Eintrag, den seitdem jemand geändert hat, bleibt erhalten.
 - Ausschalten verhindert weitere Änderungen, macht sie aber nicht rückgängig.
 
+##### Halsketten und Armbänder
+
+Das Spiel blendet bei manchen Oberteilen deine Halskette oder deine Armbänder aus, und ein Mod für so ein Teil behält das meist bei, auch wenn sein eigenes Modell Platz dafür lässt. **Halsketten und Armbänder zu getragenen Oberteilen zeigen**, standardmäßig an, korrigiert den Mod, sobald du das Teil anlegst, sodass sie zu sehen sind. Die Änderung funktioniert weiter, wenn Proteus aus ist, und reist mit dem Mod mit, wenn du ihn exportierst.
+
+- Hat der Autor sie absichtlich ausgeblendet, bleibt das so; auch die Teile des Spiels selbst, Handschuhe und Hüte bleiben unberührt. Fahre mit der Maus über die Zahl, um zu sehen, warum etwas ausgeblendet bleibt.
+- Proteus zeichnet deinen Charakter dafür nie von selbst neu. Erscheint eine Halskette oder ein Armband nicht sofort, dann beim nächsten Neuzeichnen oder wenn du es ab- und wieder anlegst.
+- **Jetzt zeigen für das, was ich trage** prüft dein Oberteil erneut, auch wenn du es rückgängig gemacht hattest, und zeichnet dich neu, falls etwas erscheinen soll.
+- **Rückgängig für das, was ich trage** (Strg oder Shift gedrückt halten und klicken) stellt das Teil wieder her und lässt es in Ruhe, bis du es wieder zeigen lässt. Ein Eintrag, den seitdem jemand geändert hat, bleibt erhalten.
+- Ausschalten verhindert weitere Änderungen, macht sie aber nicht rückgängig.
+
 ### Presets
 
 Ein **Preset** ist ein benannter Look für **einen Mod**: welche seiner Optionen angehakt sind, all seine Farben und seine Leucht- und Ebeneneinstellungen. Aufwendige Pakete — Bodysuits, Strümpfe — bringen ein Dutzend Gruppen mit, und eine sehenswerte Kombination zu finden heißt, so lange an Kästchen herumzuklicken, bis es passt. Ein Preset bewahrt diese Kombination.
