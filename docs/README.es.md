@@ -415,6 +415,16 @@ Muchos mods de equipo sustituyen el modelo de una pieza pero solo traen su mater
 - **Deshacer en lo que llevo puesto** (mantén Ctrl o Mayús y haz clic) quita las entradas de Proteus y deja esas piezas en paz hasta que las vuelvas a reapuntar. Una entrada que alguien haya cambiado desde entonces se conserva.
 - Desactivarlo detiene los siguientes cambios, pero no los deshace.
 
+##### Collares y brazaletes
+
+El juego oculta tu collar o tus brazaletes con algunas prendas de torso, y un mod para una de ellas suele mantenerlo aunque su propio modelo deje sitio. **Mostrar collares y brazaletes con las prendas de torso puestas**, activado por defecto, corrige el mod al ponerte la prenda para que se vean. El cambio sigue funcionando con Proteus apagado y viaja con el mod si lo exportas.
+
+- Si el autor los ocultó a propósito, se deja como está, igual que las prendas del propio juego, los guantes y los sombreros. Pasa el ratón por la cuenta para ver por qué algo sigue oculto.
+- Proteus nunca redibuja tu personaje por su cuenta para esto. Si un collar o brazalete no aparece enseguida, lo hará en el próximo redibujado, o al quitártelo y volver a ponértelo.
+- **Mostrar con lo que llevo puesto ahora** vuelve a examinar tu prenda de torso, aunque la hubieras deshecho, y te redibuja si algo debería aparecer.
+- **Deshacer lo que llevo puesto** (mantén Ctrl o Mayús y haz clic) deja la prenda como estaba y no la toca hasta que la vuelvas a mostrar. Una entrada que alguien haya cambiado desde entonces se conserva.
+- Desactivarlo detiene los siguientes cambios, pero no los deshace.
+
 ### Preajustes
 
 Un **preajuste** es un aspecto con nombre para **un solo mod**: qué opciones tiene marcadas, todos sus colores y su brillo y ajustes de capa. Los paquetes complejos — monos, medias — traen una docena de grupos, y dar con una combinación que merezca la pena significa toquetear casillas hasta que algo encaje. Un preajuste conserva esa combinación.

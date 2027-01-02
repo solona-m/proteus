@@ -33,4 +33,18 @@ public class IsEmptyRefitModTests : IDisposable
         File.WriteAllText(Path.Combine(root, SidecarDiscoveryService.SidecarSubdir, "metadata.json"), "{}");
         Assert.False(AutoRefitUndo.IsEmptyRefitMod(root));
     }
+
+    [Fact] // [EDGE-show-accessories-21]
+    public void Emptied_refit_mod_is_still_empty()
+    {
+        const int set = 330;
+        var edit = new PenumbraModMeta.EqpEdit(new PenumbraModMeta.ContainerRef(""), set, "Body", null, 0x3F0B);
+        Assert.Equal(Proteus.Services.ShowAccessories.ShowAccessoriesWriter.Applied.Written,
+                     Proteus.Services.ShowAccessories.ShowAccessoriesWriter.Apply(root, set, [edit], () => true, out _));
+        Assert.True(AutoRefitUndo.IsEmptyRefitMod(root));
+
+        // An entry that isn't ours is content.
+        Assert.True(PenumbraModMeta.EditEqp(root, [edit with { SetId = 331 }]));
+        Assert.False(AutoRefitUndo.IsEmptyRefitMod(root));
+    }
 }

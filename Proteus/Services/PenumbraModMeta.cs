@@ -1408,36 +1408,7 @@ internal static class PenumbraModMeta
     private static List<ContainerRedirect>? TryReadContainerEntries(string modRoot, string property)
     {
         var found = new List<ContainerRedirect>();
-        try
-        {
-            var manifest = ReadManifest(modRoot, out bool readable, waitIfHeld: true);
-            if (!readable) return File.Exists(Path.Combine(modRoot, MetaFile)) ? null : found;
-            if (FileVersionOf(manifest) < SingleFileVersion) return found;
-            if (manifest.TryGetValue("DefaultData", out var dd)) Add(dd, new ContainerRef(""));
-            if (manifest.TryGetValue("Groups", out var groups) && groups.ValueKind == JsonValueKind.Array)
-                foreach (var g in groups.EnumerateArray())
-                {
-                    if (g.ValueKind != JsonValueKind.Object) continue;
-                    var name = g.TryGetProperty("Name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() ?? "" : "";
-                    if (g.TryGetProperty("Containers", out var cs) && cs.ValueKind == JsonValueKind.Array)
-                    {
-                        int i = 0;
-                        foreach (var c in cs.EnumerateArray()) Add(c, new ContainerRef(name, null, i++));
-                        continue;
-                    }
-                    if (g.TryGetProperty("Options", out var opts) && opts.ValueKind == JsonValueKind.Array)
-                        foreach (var o in opts.EnumerateArray())
-                            if (o.ValueKind == JsonValueKind.Object && o.TryGetProperty("Name", out var on)
-                                && on.ValueKind == JsonValueKind.String)
-                                Add(o, new ContainerRef(name, on.GetString() ?? ""));
-                }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException
-                                       or InvalidOperationException)
-        {
-            return null;   // unreadable: unknown, never "no redirects"
-        }
-        return found;
+        return TryWalkContainers(modRoot, Add) ? found : null;
 
         void Add(JsonElement owner, ContainerRef at)
         {
@@ -1448,6 +1419,180 @@ internal static class PenumbraModMeta
                 if (p.Value.ValueKind == JsonValueKind.String && p.Value.GetString() is { Length: > 0 } file)
                     found.Add(new ContainerRedirect(at, p.Name, file));
         }
+    }
+
+    /// <summary>
+    /// Visit every container of a v4 mod in manifest order: default data, every option, every Combining container. False
+    /// when the manifest is there and cannot be read; true with nothing visited for a missing manifest or a v3 folder.
+    /// </summary>
+    private static bool TryWalkContainers(string modRoot, Action<JsonElement, ContainerRef> visit)
+    {
+        try
+        {
+            var manifest = ReadManifest(modRoot, out bool readable, waitIfHeld: true);
+            if (!readable) return !File.Exists(Path.Combine(modRoot, MetaFile));
+            if (FileVersionOf(manifest) < SingleFileVersion) return true;
+            if (manifest.TryGetValue("DefaultData", out var dd)) visit(dd, new ContainerRef(""));
+            if (manifest.TryGetValue("Groups", out var groups) && groups.ValueKind == JsonValueKind.Array)
+                foreach (var g in groups.EnumerateArray())
+                {
+                    if (g.ValueKind != JsonValueKind.Object) continue;
+                    var name = g.TryGetProperty("Name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() ?? "" : "";
+                    if (g.TryGetProperty("Containers", out var cs) && cs.ValueKind == JsonValueKind.Array)
+                    {
+                        int i = 0;
+                        foreach (var c in cs.EnumerateArray()) visit(c, new ContainerRef(name, null, i++));
+                        continue;
+                    }
+                    if (g.TryGetProperty("Options", out var opts) && opts.ValueKind == JsonValueKind.Array)
+                        foreach (var o in opts.EnumerateArray())
+                            if (o.ValueKind == JsonValueKind.Object && o.TryGetProperty("Name", out var on)
+                                && on.ValueKind == JsonValueKind.String)
+                                visit(o, new ContainerRef(name, on.GetString() ?? ""));
+                }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException
+                                       or InvalidOperationException)
+        {
+            return false;   // unreadable: unknown, never "nothing there"
+        }
+        return true;
+    }
+
+    // ── EQP entries: what a piece lets show of the others ───────────────────────────────────────────
+
+    /// <summary>One EQP entry with the container it sits in. <see cref="Entry"/> is the slot's whole value.</summary>
+    public readonly record struct ContainerEqp(ContainerRef Container, int SetId, string Slot, ulong Entry);
+
+    /// <summary>A mod's containers, and every EQP entry in them (active or not), from one read.</summary>
+    public sealed record EqpSnapshot(IReadOnlyList<ContainerRef> Containers, IReadOnlyList<ContainerEqp> Entries);
+
+    /// <summary>
+    /// The EQP entries of a v4 mod with their containers. Null when the manifest is there and cannot be read; empty for a
+    /// missing manifest or a v3 folder.
+    /// </summary>
+    public static EqpSnapshot? TryReadContainerEqp(string modRoot)
+    {
+        var containers = new List<ContainerRef>();
+        var entries = new List<ContainerEqp>();
+        return TryWalkContainers(modRoot, (owner, at) =>
+        {
+            if (owner.ValueKind != JsonValueKind.Object) return;
+            containers.Add(at);
+            if (!owner.TryGetProperty("Manipulations", out var ms) || ms.ValueKind != JsonValueKind.Array) return;
+            foreach (var m in ms.EnumerateArray())
+                if (ParseEqp(m) is { } e) entries.Add(new ContainerEqp(at, e.SetId, e.Slot, e.Entry));
+        }) ? new EqpSnapshot(containers, entries) : null;
+    }
+
+    /// <summary>A manipulation as an EQP entry, or null when it is another kind. The set id may be a number or a string.</summary>
+    internal static (int SetId, string Slot, ulong Entry)? ParseEqp(JsonElement manipulation)
+    {
+        if (manipulation.ValueKind != JsonValueKind.Object
+            || !manipulation.TryGetProperty("Type", out var t) || t.ValueKind != JsonValueKind.String
+            || !string.Equals(t.GetString(), "Eqp", StringComparison.OrdinalIgnoreCase)
+            || !manipulation.TryGetProperty("Manipulation", out var m) || m.ValueKind != JsonValueKind.Object
+            || !m.TryGetProperty("SetId", out var s) || !m.TryGetProperty("Entry", out var e)
+            || !m.TryGetProperty("Slot", out var slot) || slot.ValueKind != JsonValueKind.String)
+            return null;
+        int set = 0;
+        ulong entry = 0;
+        bool ok = s.ValueKind switch
+        {
+            JsonValueKind.Number => s.TryGetInt32(out set),
+            JsonValueKind.String => int.TryParse(s.GetString(), out set),
+            _ => false,
+        } && e.ValueKind switch
+        {
+            JsonValueKind.Number => e.TryGetUInt64(out entry),
+            JsonValueKind.String => ulong.TryParse(e.GetString(), out entry),
+            _ => false,
+        };
+        return ok ? (set, slot.GetString() ?? "", entry) : null;
+    }
+
+    /// <summary>
+    /// One EQP entry to add (<see cref="Before"/> null), change, or take out (<see cref="After"/> null) in one container.
+    /// </summary>
+    public sealed record EqpEdit(ContainerRef Container, int SetId, string Slot, ulong? Before, ulong? After);
+
+    /// <summary>
+    /// Edit EQP entries in ONE manifest write, all or nothing: false, with nothing written, unless every container is there
+    /// and holds exactly what its edit expects (one entry for that set and slot with the value <see cref="EqpEdit.Before"/>,
+    /// or none when that is null). Every other key keeps its value and place, and no group is added or moved. Throws for a v3
+    /// folder or a manifest that cannot be read.
+    /// </summary>
+    public static bool EditEqp(string modRoot, IReadOnlyList<EqpEdit> edits)
+    {
+        var manifest = ReadManifestForWrite(modRoot);
+        if (manifest.Count == 0)
+            throw new InvalidOperationException(string.Format(ProteusLoc.Localize("Service.ModMeta.Unreadable.Fmt",
+                "The manifest of {0} could not be read, so it was not changed."), modRoot));
+        if (edits.Count == 0) return true;
+
+        var dd = manifest.TryGetValue("DefaultData", out var d) && d.ValueKind == JsonValueKind.Object
+            ? System.Text.Json.Nodes.JsonNode.Parse(d.GetRawText())!.AsObject()
+            : null;
+        var groups = manifest.TryGetValue("Groups", out var g) && g.ValueKind == JsonValueKind.Array
+            ? System.Text.Json.Nodes.JsonNode.Parse(g.GetRawText())!.AsArray()
+            : null;
+        bool ddChanged = false, groupsChanged = false;
+        foreach (var e in edits)
+        {
+            if (e.Before == e.After) return false;
+            System.Text.Json.Nodes.JsonObject? owner;
+            if (e.Container.IsDefault)
+            {
+                if (dd == null && e.Before == null)
+                    dd = new System.Text.Json.Nodes.JsonObject
+                    {
+                        ["Files"] = new System.Text.Json.Nodes.JsonObject(),
+                        ["FileSwaps"] = new System.Text.Json.Nodes.JsonObject(),
+                        ["Manipulations"] = new System.Text.Json.Nodes.JsonArray(),
+                    };
+                owner = dd;
+                ddChanged = true;
+            }
+            else
+            {
+                owner = FindContainer(groups, e.Container);
+                groupsChanged = true;
+            }
+            if (owner == null) return false;
+
+            var manips = owner["Manipulations"] as System.Text.Json.Nodes.JsonArray;
+            int at = -1, matches = 0;
+            for (int i = 0; manips != null && i < manips.Count; i++)
+                if (manips[i] is { } node && ParseEqp(JsonSerializer.SerializeToElement(node)) is { } have
+                    && have.SetId == e.SetId && string.Equals(have.Slot, e.Slot, StringComparison.OrdinalIgnoreCase))
+                {
+                    matches++;
+                    at = have.Entry == e.Before ? i : -1;
+                }
+            if (e.Before == null)
+            {
+                if (matches != 0) return false;
+                if (manips == null) owner["Manipulations"] = manips = [];
+                manips.Add(new System.Text.Json.Nodes.JsonObject
+                {
+                    ["Type"] = "Eqp",
+                    ["Manipulation"] = new System.Text.Json.Nodes.JsonObject
+                    {
+                        ["Entry"] = e.After!.Value, ["SetId"] = e.SetId, ["Slot"] = e.Slot,
+                    },
+                });
+                continue;
+            }
+            if (matches != 1 || at < 0) return false;
+            if (e.After is { } after) manips![at]!["Manipulation"]!["Entry"] = after;
+            else manips!.RemoveAt(at);
+        }
+
+        var replace = new Dictionary<string, System.Text.Json.Nodes.JsonNode>();
+        if (ddChanged && dd != null) replace["DefaultData"] = dd;
+        if (groupsChanged && groups != null) replace["Groups"] = groups;
+        WriteManifestKeys(modRoot, manifest, replace);
+        return true;
     }
 
     /// <summary>

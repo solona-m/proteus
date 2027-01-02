@@ -305,19 +305,22 @@ public partial class CompositorService
     private long _glamourerEchoUntil;
 
     /// <summary>
-    /// Reload the player's gear in place through Glamourer (the live brush's preview) and mark the resulting state change
-    /// as our own. Framework thread only. Called explicitly: Glamourer's own queued reapply does not arrive in game.
+    /// Reload the player's gear in place through Glamourer (the live brush's preview, a revealed accessory) and mark the
+    /// resulting state change as our own. Framework thread only. Called explicitly: Glamourer's own queued reapply does not
+    /// arrive in game.
     /// </summary>
+    /// <param name="cause">Who asks, for the line in the log.</param>
+    /// <param name="echoMs">How long Glamourer's events are taken for this reload's echo; a real change in that time is missed.</param>
     /// <returns>False when Glamourer is unavailable or refused, so the caller falls back to a redraw.</returns>
-    public bool ReloadGearInPlace()
+    public bool ReloadGearInPlace(string cause, int echoMs)
     {
         if (!glamourer.IsAvailable) return false;
-        long until = Environment.TickCount64 + 1000;
+        long until = Environment.TickCount64 + echoMs;
         Interlocked.Exchange(ref _glamourerEchoUntil, until);
         glamourer.ExpectOwnReapplyUntil(until);
         Interlocked.Exchange(ref _lastOwnReapplyTick, Environment.TickCount64);
         // Counted, but at Debug: the brush reloads once per stroke.
-        log.Debug("{0}", redrawLedger.Reloaded("live brush"));
+        log.Debug("{0}", redrawLedger.Reloaded(cause));
         // Our own write: its state-change events must not count as foreign (the stray-carrier take-over latch).
         return CarrierWrites.AsOwnWrite(glamourer.ReapplyPlayerState);
     }
@@ -347,6 +350,23 @@ public partial class CompositorService
             }
             catch (Exception ex) { log.Error(ex, "[Proteus] redraw for a changed model failed"); }
         });
+    }
+
+    /// <summary>Whether the published output holds a second skin.</summary>
+    internal bool SecondSkinActive => _secondSkinActive;
+
+    /// <summary>
+    /// The user's undo hid an accessory slot, and its piece has unloaded: composite so an overlay drawn there takes another
+    /// slot. The composite reloads the character itself with Auto redraw on; off, its reload is withheld, and the button the
+    /// user pressed is what allows this one redraw. False when no composite finished in time.
+    /// </summary>
+    internal async Task<bool> RehostAfterAccessoriesHidden(TimeSpan timeout, CancellationToken stop)
+    {
+        var (result, _) = await AwaitCompositeAsync(
+            () => TriggerRecomposite("accessories hidden", 0, skinFingerprintAuthoritative: true), timeout, stop).ConfigureAwait(false);
+        if (result == null) return false;
+        if (!AutoRedrawOn) RedrawForChangedModel("show accessories");
+        return true;
     }
 
     /// <summary>

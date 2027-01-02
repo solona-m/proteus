@@ -25,15 +25,15 @@ internal static class EqpVisibility
     private const ulong BodyShowHand = 0x0200;
     private const ulong LegsShowFoot = 0x20ul << 16;
 
-    private const ulong BodyMask = 0xFFFF;
+    internal const ulong BodyMask = 0xFFFF;
     private const ulong LegsMask = 0xFFul << 16;
     private const ulong HandsMask = 0xFFul << 24;
     private const ulong HeadMask = 0xFFFFFFul << 40;
 
     // Penumbra.GameData EqpEntry: what the worn gear lets show of the accessories (#160).
     private const ulong BodyShowHead     = 0x0400;
-    private const ulong BodyShowNecklace = 0x0800;
-    private const ulong BodyShowBracelet = 0x1000;
+    internal const ulong BodyShowNecklace = 0x0800;
+    internal const ulong BodyShowBracelet = 0x1000;
     private const ulong HandShowBracelet = 0x10ul << 24;
     private const ulong HandShowRingL    = 0x20ul << 24;
     private const ulong HandShowRingR    = 0x40ul << 24;

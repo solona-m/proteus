@@ -504,6 +504,24 @@ internal sealed partial class FakeGame : IHarnessGame
         return true;
     }
 
+    public VariantRepointWatcher.ShowView ShowAccessoriesView { get; set; } = new();
+    public VariantRepointWatcher.ShowView ShowAccessories() => ShowAccessoriesView;
+    public bool ShowAccessoriesEnabled { get; set; }
+    public bool SetShowAccessories(bool enabled)
+    {
+        Fw(nameof(SetShowAccessories));
+        ShowAccessoriesEnabled = enabled;
+        return enabled;
+    }
+    public List<(bool UndoWorn, bool Decline)> ShowAccessoriesRuns { get; } = [];
+    public bool StartShowAccessoriesRun(bool undoWorn, bool decline)
+    {
+        Fw(nameof(StartShowAccessoriesRun));
+        if (VariantRepointBusy) return false;
+        ShowAccessoriesRuns.Add((undoWorn, decline));
+        return true;
+    }
+
     public VariantRepointWatcher.OldBiboView OldBiboSkinView { get; set; } = new();
     public VariantRepointWatcher.OldBiboView OldBiboSkin() => OldBiboSkinView;
     public bool OldBiboSkinEnabled { get; set; }

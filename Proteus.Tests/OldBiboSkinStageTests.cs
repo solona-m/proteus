@@ -34,8 +34,9 @@ public class OldBiboSkinStageTests
 
             // The watcher reloads each changed mod once and announces it once per session.
             var watcher = File.ReadAllText(SourcePath("Proteus/Services/VariantRepoint/VariantRepointWatcher.cs"));
-            Assert.Contains("ShouldAnnounce(oldBiboAnnounced, dir)", watcher);
-            Assert.Contains("bibo?.Changed.Keys", watcher);
+            Assert.Contains("ShouldAnnounce(AnnouncedBy(stage.Label), dir)", watcher);
+            Assert.Contains("label == \"old Bibo skin\" ? oldBiboAnnounced", watcher);
+            Assert.Contains("OldBiboResult(kind, config.AutoRedraw, outcome.Changed, OldBiboChat)", watcher);
         }
     }
 

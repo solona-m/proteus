@@ -102,7 +102,7 @@ public class SettingsReportTests(ITestOutputHelper output)
     public void Every_setting_the_Settings_page_writes_is_printed()
     {
         var written = new[] { "SettingsTab", "BindingsTab", "GearBindingsSection", "AutoRefitPanel", "HairPortSettingsPanel", "HatCompatPanel",
-                              "ShaderUpgradePanel", "VariantRepointPanel", "OldBiboSkinPanel" }
+                              "ShaderUpgradePanel", "VariantRepointPanel", "OldBiboSkinPanel", "ShowAccessoriesPanel" }
             .SelectMany(f => Regex.Matches(SourceText.Read($"Proteus/Gui/{f}.cs"), @"\bconfig\.([A-Z]\w+) = "))
             .Select(m => m.Groups[1].Value).Distinct().ToList();
         Assert.True(written.Count >= 25, $"only {written.Count} were found");

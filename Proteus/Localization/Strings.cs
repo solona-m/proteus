@@ -1956,6 +1956,84 @@ public sealed class SettingsStrings
         "[Proteus] \"{1}\" now draws its skin with your Bibo skin ({0} model(s), each backed up). This applies wherever "
       + "the mod is used, exports included. Undo under /proteus > Settings > Old Bibo skin.");
 
+    // ── necklaces and bracelets ──────────────────────────────────────────────────────────────────────
+    public readonly string SecShowAccessories = ProteusLoc.Localize("Settings.Section.ShowAccessories",
+        "Necklaces and bracelets");
+    public readonly string ShowAccessoriesAuto = ProteusLoc.Localize("Settings.ShowAccessories.Auto.Label",
+        "Show necklaces and bracelets with worn chest pieces") + "###autoShowAccessories";
+    public readonly string ShowAccessoriesAutoTip = ProteusLoc.Localize("Settings.ShowAccessories.Auto.Tip",
+        "The game hides your necklace or bracelets with some chest pieces, and a mod for such a piece keeps\n"
+      + "that even when its own model leaves room for them. As you put the piece on, Proteus corrects the mod's\n"
+      + "metadata so they show. A piece whose author hid them on purpose is left alone, and so are the game's own\n"
+      + "pieces, gloves and hats. The change applies wherever the mod is used, exports included. Proteus never\n"
+      + "redraws your character for it; a button below may. Turning this off stops further changes; it does not\n"
+      + "undo them. \"Undo for what I'm wearing\" puts the piece you are wearing back.");
+    public readonly string ShowAccessoriesStatusFmt = ProteusLoc.Localize("Settings.ShowAccessories.Status.Fmt",
+        "{0} shown by Proteus · {1} left hidden");
+    public readonly string ShowAccessoriesShownTipFmt = ProteusLoc.Localize("Settings.ShowAccessories.Shown.Tip.Fmt",
+        "Shown by Proteus:\n"
+      + "{0}");
+    public readonly string ShowAccessoriesLeftTipFmt = ProteusLoc.Localize("Settings.ShowAccessories.Left.Tip.Fmt",
+        "Left hidden:\n"
+      + "{0}");
+    public readonly string ShowAccessoriesNecklace = ProteusLoc.Localize("Settings.ShowAccessories.Necklace",
+        "necklace");
+    public readonly string ShowAccessoriesBracelets = ProteusLoc.Localize("Settings.ShowAccessories.Bracelets",
+        "bracelets");
+    public readonly string ShowAccessoriesNextLoadFmt = ProteusLoc.Localize("Settings.ShowAccessories.NextLoad.Fmt",
+        "Appears when your character next loads it ({0}): at the next redraw, or when you take it off and put it back on.");
+    public readonly string ShowAccessoriesHiddenByGloves = ProteusLoc.Localize("Settings.ShowAccessories.HiddenByGloves",
+        "Your gloves still hide your bracelets.");
+    public readonly string ShowAccessoriesHiddenByHat = ProteusLoc.Localize("Settings.ShowAccessories.HiddenByHat",
+        "Your hat still hides your necklace.");
+    public readonly string ShowAccessoriesReasonAuthorHides = ProteusLoc.Localize("Settings.ShowAccessories.Reason.AuthorHides",
+        "the mod's author hides it");
+    public readonly string ShowAccessoriesReasonAuthorChoice = ProteusLoc.Localize("Settings.ShowAccessories.Reason.AuthorChoice",
+        "one of the mod's options shows it");
+    public readonly string ShowAccessoriesReasonOtherMod = ProteusLoc.Localize("Settings.ShowAccessories.Reason.OtherMod",
+        "another mod decides it");
+    public readonly string ShowAccessoriesReasonGameItem = ProteusLoc.Localize("Settings.ShowAccessories.Reason.GameItem",
+        "the game's own piece, with no mod to change");
+    public readonly string ShowAccessoriesReasonMetaUnreadable = ProteusLoc.Localize("Settings.ShowAccessories.Reason.MetaUnreadable",
+        "the metadata could not be read");
+    public readonly string ShowAccessoriesReasonGameTableUnreadable = ProteusLoc.Localize("Settings.ShowAccessories.Reason.GameTableUnreadable",
+        "the game's own table could not be read");
+    public readonly string ShowAccessoriesReasonLegacyMod = ProteusLoc.Localize("Settings.ShowAccessories.Reason.LegacyMod",
+        "an old-format mod folder Proteus does not write to");
+    public readonly string ShowAccessoriesReasonProteusPack = ProteusLoc.Localize("Settings.ShowAccessories.Reason.ProteusPack",
+        "a Proteus pack, which Proteus does not edit");
+    public readonly string ShowAccessoriesReasonUnclearOptions = ProteusLoc.Localize("Settings.ShowAccessories.Reason.UnclearOptions",
+        "two of the mod's options or entries can't be told apart");
+    public readonly string ShowAccessoriesReasonDeclined = ProteusLoc.Localize("Settings.ShowAccessories.Reason.Declined",
+        "undone by you");
+    public readonly string ShowAccessoriesReasonChangedSince = ProteusLoc.Localize("Settings.ShowAccessories.Reason.ChangedSince",
+        "its entries were changed outside Proteus");
+    public readonly string ShowAccessoriesReasonRecordUnreadable = ProteusLoc.Localize("Settings.ShowAccessories.Reason.RecordUnreadable",
+        "Proteus's record in the mod could not be read");
+    public readonly string ShowAccessoriesReasonWriteFailed = ProteusLoc.Localize("Settings.ShowAccessories.Reason.WriteFailed",
+        "the mod could not be written");
+    public readonly string ShowAccessoriesShowNow = ProteusLoc.Localize("Settings.ShowAccessories.ShowNow",
+        "Show for what I'm wearing now") + "###showAccessoriesNow";
+    public readonly string ShowAccessoriesShowNowTip = ProteusLoc.Localize("Settings.ShowAccessories.ShowNow.Tip",
+        "Look at the chest piece you are wearing now afresh, even if you undid it before, and redraw your\n"
+      + "character if a necklace or bracelet you wear should now show.");
+    public readonly string ShowAccessoriesUndoWorn = ProteusLoc.Localize("Settings.ShowAccessories.UndoWorn",
+        "Undo for what I'm wearing") + "###showAccessoriesUndoWorn";
+    public readonly string ShowAccessoriesUndoWornTip = ProteusLoc.Localize("Settings.ShowAccessories.UndoWorn.Tip",
+        "Put back what Proteus changed in the mod of the chest piece you are wearing, and leave it alone until\n"
+      + "you use \"Show for what I'm wearing now\". An entry changed by someone since is kept. Your character is\n"
+      + "redrawn if something you can see has to go.");
+    public readonly string ShowAccessoriesResultFmt = ProteusLoc.Localize("Settings.ShowAccessories.Result.Fmt",
+        "Undo: {0} put back, {1} kept as changed since, {2} refused.");
+    public readonly string ShowAccessoriesNothingRecorded = ProteusLoc.Localize("Settings.ShowAccessories.NothingRecorded",
+        "Proteus changed nothing in the chest piece you are wearing.");
+    public readonly string ShowAccessoriesRehosting = ProteusLoc.Localize("Settings.ShowAccessories.Rehost.Running",
+        "Moving your overlay to another slot…");
+    public readonly string ShowAccessoriesRehostTimedOut = ProteusLoc.Localize("Settings.ShowAccessories.Rehost.TimedOut",
+        "Your overlay returns at the next redraw.");
+    public readonly string ShowAccessoriesChatFmt = ProteusLoc.Localize("Chat.ShowAccessories.Fmt",
+        "[Proteus] \"{0}\" now lets your necklace and bracelets show. This applies wherever the mod is used, exports included. Undo under /proteus > Settings > Necklaces and bracelets.");
+
     public readonly string SecHosting     = ProteusLoc.Localize("Settings.Section.Hosting", "Hosting");
 
     public readonly string SecLightResponse = ProteusLoc.Localize("Settings.Section.LightResponse", "Light-sensitive glow");

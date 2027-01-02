@@ -133,6 +133,16 @@ public class IoCountersTests
 
     }
 
+    [Fact] // [AC-show-accessories-5]
+    public void Show_accessories_runs_counted_on_their_own()
+    {
+        var c = Make();
+        c.Count(IoCounters.ShowAccessoriesRuns, 2);
+        now += 61_000;
+        c.MaybeSummarise();
+        Assert.Equal(["[Proteus] idle I/O, last 61 s: show accessories runs=2"], lines);
+    }
+
     [Fact]
     [Trait("Plan", "AC-idle-disk-io-8")]
     public void ManyCallsWithin60s_EmitNothing()

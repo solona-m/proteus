@@ -645,6 +645,28 @@ To take the copies out, a user wears the pieces and presses **"Undo for what I'm
 left alone until "Repoint what I'm wearing now"). A copy someone repointed since is theirs and kept. When you ship an
 update, Proteus notices that its copies are gone and the mod changed, and looks at the pieces afresh.
 
+### Necklaces and bracelets (what it changes in a user's copy of your mod)
+
+**Settings > Necklaces and bracelets > "Show necklaces and bracelets with worn chest pieces"** is **on by default**
+(users can turn it off). The game hides the necklace or bracelets with some chest pieces, and a mod that says nothing
+about it inherits that, even when its own model leaves room. When a user puts on such a piece, Proteus corrects the
+visibility (EQP) entry in **their installed copy** of your mod:
+
+- It acts only when the game's own table hides the accessory **and** every entry of yours for that item does too. Your
+  entries then gain the "show necklace" or "show bracelet" flag, and the default data gets an entry if it has none. Every
+  other flag keeps its value, and no group or option is added.
+- **Hide them on purpose and they stay hidden.** If the game would show the accessory and you hide it, or if one of your
+  options shows it and another doesn't, that is your choice and Proteus leaves it alone.
+- To decide it yourself where the game hides them, add the EQP entry to your mod in Penumbra: an entry that shows them
+  leaves Proteus nothing to do.
+- The default-data entry applies whenever your mod is on, so the game's own top of that set shows accessories too.
+- What was written is recorded in `Proteus/showaccessories.json`.
+
+The change, its record and any "leave it alone" a user chose live inside the mod folder, so they travel with a Penumbra
+export. **Wearing your own source mods changes your working copy too**: turn the setting off while you work on a mod, or
+press **"Undo for what I'm wearing"** before you pack. Undo puts back every entry that is still as Proteus left it, and
+leaves the piece alone until "Show for what I'm wearing now".
+
 ### Distributing Your Mod
 
 Pack your mod folder as a `.zip` and rename the extension to `.pmp`. Penumbra imports `.pmp` files directly. Include everything in the mod root:

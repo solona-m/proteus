@@ -415,6 +415,16 @@ Beaucoup de mods d'équipement remplacent le modèle d'un objet mais ne fourniss
 - **Annuler pour ce que je porte** (maintenez Ctrl ou Maj et cliquez) retire les entrées de Proteus et laisse ces pièces tranquilles jusqu'à ce que vous les repointiez. Une entrée modifiée depuis par quelqu'un est conservée.
 - Le désactiver arrête les changements suivants, mais ne les annule pas.
 
+##### Colliers et bracelets
+
+Le jeu masque votre collier ou vos bracelets avec certains hauts, et un mod pour un tel haut garde en général ce réglage, même si son propre modèle leur laisse la place. **Afficher colliers et bracelets avec les hauts portés**, activé par défaut, corrige le mod quand vous mettez la pièce, pour qu'ils s'affichent. Le changement continue de fonctionner avec Proteus désactivé et suit le mod si vous l'exportez.
+
+- Si l'auteur les a masqués exprès, rien ne change, pas plus que pour les pièces du jeu lui-même, les gants et les chapeaux. Survolez le compte pour voir pourquoi quelque chose reste masqué.
+- Proteus ne redessine jamais votre personnage de lui-même pour cela. Si un collier ou un bracelet n'apparaît pas aussitôt, il apparaîtra au prochain redessin, ou si vous l'enlevez puis le remettez.
+- **Afficher pour ce que je porte maintenant** réexamine votre haut, même si vous l'aviez annulé, et vous redessine si quelque chose doit apparaître.
+- **Annuler pour ce que je porte** (maintenez Ctrl ou Maj et cliquez) remet la pièce comme avant et la laisse tranquille jusqu'à ce que vous l'affichiez de nouveau. Une entrée modifiée depuis par quelqu'un est conservée.
+- Le désactiver arrête les changements suivants, mais ne les annule pas.
+
 ### Préréglages
 
 Un **préréglage** est un look nommé pour **un seul mod** : les options cochées, toutes ses couleurs, et ses réglages de lueur et de calque. Les gros paquets — combinaisons, bas — embarquent une douzaine de groupes, et trouver une combinaison qui vaille le coup revient à cocher des cases jusqu'à ce que ça tombe juste. Un préréglage conserve cette combinaison.

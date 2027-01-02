@@ -77,7 +77,7 @@ public class SuiteBudgetTests
 
     /// <summary>Backstop: a test class named like a Sensitive Areas writer or a rule test is never Diagnostic.</summary>
     internal static readonly Regex ExemptClassPattern = new(
-        @"^(Golden|SkinTuckGolden|SecondSkinWriter|Model\w*Writer|ModelLodTrimmer|GearMaterialWriter|VertexColorWriter|RefitModService|MeshToggleService|PenumbraModMeta|ModelBackupOrder|HairPortWriter|EarlessHairWriter|ShaderUpgradeWriter|ShaderUpgradeOrdering|VariantRepointWriter|Matcap\w*Writer|MatcapReadback|Configuration|LogAnonymizer|LogExportService|Harness|PrGate|ContributorGate|SupplyChain|Localization|IpcContract)",
+        @"^(Golden|SkinTuckGolden|SecondSkinWriter|Model\w*Writer|ModelLodTrimmer|GearMaterialWriter|VertexColorWriter|RefitModService|MeshToggleService|PenumbraModMeta|ModelBackupOrder|HairPortWriter|EarlessHairWriter|ShaderUpgradeWriter|ShaderUpgradeOrdering|VariantRepointWriter|ShowAccessoriesWriter|Matcap\w*Writer|MatcapReadback|Configuration|LogAnonymizer|LogExportService|Harness|PrGate|ContributorGate|SupplyChain|Localization|IpcContract)",
         RegexOptions.CultureInvariant);
 
     /// <summary>Test classes that moved whole because their class fixture's setup measured 7.5 s or more idle

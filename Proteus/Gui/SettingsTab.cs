@@ -22,6 +22,7 @@ internal sealed class SettingsTab
     private readonly ShaderUpgradePanel shaderUpgrade;
     private readonly VariantRepointPanel variantRepoint;
     private readonly OldBiboSkinPanel oldBiboSkin;
+    private readonly ShowAccessoriesPanel showAccessories;
     private readonly LogExportService logExport;
 
     // Copy Logs: the running export, polled each frame, then the file it wrote or why it could not.
@@ -37,6 +38,7 @@ internal sealed class SettingsTab
         this.shaderUpgrade = new ShaderUpgradePanel(shaderUpgradeWatcher, config);
         this.variantRepoint = new VariantRepointPanel(variantRepointWatcher, config);
         this.oldBiboSkin = new OldBiboSkinPanel(variantRepointWatcher, config);
+        this.showAccessories = new ShowAccessoriesPanel(variantRepointWatcher, config);
         this.config = config;
         this.compositor = compositor;
         this.discovery = discovery;
@@ -119,6 +121,11 @@ internal sealed class SettingsTab
         ProteusStyle.SectionHeader(s.SecOldBiboSkin);
         using (ProteusStyle.Card())
             oldBiboSkin.Draw();
+
+        ImGui.Spacing();
+        ProteusStyle.SectionHeader(s.SecShowAccessories);
+        using (ProteusStyle.Card())
+            showAccessories.Draw();
 
         ImGui.Spacing();
         ProteusStyle.SectionHeader(s.SecSkinEffects);

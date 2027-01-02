@@ -179,6 +179,15 @@ internal interface IHarnessGame
     /// </summary>
     bool StartOldBiboSkinRun(bool undoWorn, bool decline);
 
+    /// <summary>"Show necklaces and bracelets" as its Settings section shows it. Read only.</summary>
+    VariantRepointWatcher.ShowView ShowAccessories();
+
+    /// <summary>Switch "Show necklaces and bracelets" as its checkbox does; what it is now. Framework thread.</summary>
+    bool SetShowAccessories(bool enabled);
+
+    /// <summary>Start its Undo or its "Show for what I'm wearing now"; false while the walk is busy. Framework thread.</summary>
+    bool StartShowAccessoriesRun(bool undoWorn, bool decline);
+
     /// <summary>The automatic hair path and the Hair settings. Any thread.</summary>
     HairPortInfo HairPort();
 
