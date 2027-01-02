@@ -82,7 +82,7 @@ Edits the models of **any** mod you have installed, not just Proteus ones, inclu
 
 Pick a mod, then one of its models. The tab opens on the chest piece you're wearing (or your legs if there's none), and mods and models you're wearing are listed first, in green. Clicking a garment on your character opens its mod and model, vanilla or modded. Every list in the tab can be searched: type part of a name to narrow it. When an item ships a separate model per race, each one is named with its race so you can tell them apart.
 
-Picking a model in the list puts it on your character: Proteus switches its option on in Penumbra (and the mod, if it was off) and, when you aren't wearing the piece, equips an item that uses it. If something keeps it from showing, such as another mod with a higher priority, the Studio says so. Picking only a mod changes nothing you wear.
+Picking a model in the list puts it on your character: Proteus switches its option on in Penumbra (and the mod, if it was off) and, when you aren't wearing the piece, equips an item that uses it. If something keeps it from showing, such as another mod with a higher priority, the Studio says so. Picking only a mod changes nothing you wear. To open models without putting them on, turn off **Wear what I pick in the Studio** in Settings.
 
 The tools are on the left and the chosen tool's settings beside them, with the model's parts behind a button at the top of the settings: click it to open the part list as a column beside them, pushing the model right so it stays in view. Tick **Show model view** for a third column with the model on the right.
 
@@ -325,6 +325,7 @@ The pack is a straight copy of the mod folder, so nothing is lost: options, colo
 | Auto redraw | Lets Proteus keep up on its own: it recomposites after zoning, gear changes and redraws, then reloads your character so you see the result. Off makes Proteus mostly manual. Your look stays on, but an edit won't show until something redraws you. |
 | Auto-raise mod priority | When another mod is confirmed to be overriding a skin texture Proteus composites into, raises Proteus's Penumbra priority above it and says so in chat. |
 | In-place reload | Refresh textures through Glamourer instead of a full redraw, avoiding the despawn/respawn flicker. On by default. |
+| Wear what I pick in the Studio | Picking a model in the Studio's list also puts it on your character. Off, picking only opens it. On by default. |
 | Enable Compression | Block-compress baked textures, cutting them to about a quarter of their size on disk and in VRAM. Off by default: it's the slowest thing Proteus does, and on an older PC it can hold your look back for a minute or more per change. Turn it on only if you're short of video memory. On a PC too slow for it, Proteus leaves textures uncompressed even with it ticked, and says why. |
 | Sharp alpha | Experimental. Keeps sphere maps and metalness working in gpose, at the cost of harder edges on sheer fabrics. |
 | Texture cache (MB) | How much decoded texture data to keep in memory between composites. |

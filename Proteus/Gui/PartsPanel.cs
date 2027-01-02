@@ -383,7 +383,8 @@ public sealed partial class PartsPanel
 
     /// <summary>
     /// Put the open model on the character: the player picked it in the list. Called for that click (and the test harness's
-    /// stand-in for it) alone — never for a model the Studio opens by itself, which must not change what is worn.
+    /// stand-in for it) alone — never for a model the Studio opens by itself, which must not change what is worn. Does nothing
+    /// while <see cref="Configuration.StudioWearPicks"/> is off.
     /// </summary>
     private StudioWear.Result? WearPicked(Func<string, ulong, string?>? equip = null)
     {

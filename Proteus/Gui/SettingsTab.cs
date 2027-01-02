@@ -177,6 +177,15 @@ internal sealed class SettingsTab
         if (ImGui.IsItemHovered())
             ImGui.SetTooltip(s.InPlaceReloadTip);
 
+        var studioWear = config.StudioWearPicks;
+        if (ImGui.Checkbox(s.StudioWear, ref studioWear))
+        {
+            config.StudioWearPicks = studioWear;
+            config.Save();
+        }
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip(s.StudioWearTip);
+
         // Appearance only: nothing here reaches the composite, so no recomposite follows.
         var ambient = config.AmbientBackground;
         if (ImGui.Checkbox(s.AmbientBackground, ref ambient))

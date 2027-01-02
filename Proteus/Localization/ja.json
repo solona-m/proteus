@@ -3895,6 +3895,14 @@
     "message": "完全な再描画ではなくGlamourerの装備その場再読み込みでテクスチャを更新し、\n消えて出現する際のちらつきを避けます。Glamourerが処理できない場合は\n自動的に完全な再描画に切り替わります。",
     "description": ""
   },
+  "Settings.General.StudioWear.Label": {
+    "message": "スタジオで選んだものを着る",
+    "description": ""
+  },
+  "Settings.General.StudioWear.Tip": {
+    "message": "スタジオの一覧でモデルを選ぶと、キャラクターがそれを身に着けます。Penumbraでそのオプション\n（MODがオフならMODも）がオンになり、その装備を着ていなければ、それを使うアイテムが装備されます。\nオフにすると、選んでもモデルが開くだけで、装備もPenumbraの設定もそのままです。",
+    "description": ""
+  },
   "Settings.Hosting.InvisibleGlasses.Label": {
     "message": "透明なメガネにホストする（指輪を空けておく）",
     "description": ""

@@ -33,7 +33,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] public static ITextureReadbackProvider TextureReadback { get; private set; } = null!;
 
     /// <summary>Hand-maintained; bump it for in-game testing. <see cref="BuildStamp"/> is the one that can't go stale.</summary>
-    public const int BuildNumber = 1627;
+    public const int BuildNumber = 1628;
 
     /// <summary>
     /// Which set of release notes is current. Raise it when a release has something new to say: the window
@@ -281,7 +281,7 @@ public sealed class Plugin : IDalamudPlugin
         // A size picked in the Studio is put on the character.
         partsPanel.UseWear(new StudioWear(new StudioWearGame(penumbra, glamourer, designBindings, compositor, autoRefit,
                                                              ItemNames.Wearable(DataManager, log), ObjectTable,
-                                                             PartsPanel.GameFileExists), log));
+                                                             PartsPanel.GameFileExists), () => config.StudioWearPicks, log));
         // The matcap libraries among the installed mods, cached under the config folder across sessions.
         partsPanel.UseMatcapIndex(new Services.Matcap.MatcapIndex(dataDir));
         partsPanel.UseMatcapPack(matcapPackDl);

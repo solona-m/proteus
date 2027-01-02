@@ -458,4 +458,19 @@ public class ConfigurationMigrationTests
         off.Migrate();
         Assert.False(off.StudioFreezeCharacter);
     }
+
+    [Fact]
+    [Trait("Plan", "AC-studio-wear-option-1")]
+    [Trait("Plan", "EDGE-studio-wear-option-1")]
+    public void StudioWearPicks_defaults_on_when_missing()
+    {
+        var c = Load($$"""{"Version":{{Configuration.CurrentVersion}}}""");
+        Assert.True(c.StudioWearPicks);
+        c.Migrate();
+        Assert.True(c.StudioWearPicks);
+        Assert.Equal(Configuration.CurrentVersion, c.Version);
+        var off = Load($$"""{"Version":{{Configuration.CurrentVersion}},"StudioWearPicks":false}""");
+        off.Migrate();
+        Assert.False(off.StudioWearPicks);
+    }
 }

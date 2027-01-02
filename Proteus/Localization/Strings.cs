@@ -2045,6 +2045,14 @@ public sealed class SettingsStrings
         "redraw, avoiding the despawn/respawn flicker. Falls back to a full redraw\n" +
         "automatically when Glamourer can't service it.");
 
+    public readonly string StudioWear =
+        ProteusLoc.Localize("Settings.General.StudioWear.Label", "Wear what I pick in the Studio") + "###studioWear";
+
+    public readonly string StudioWearTip = ProteusLoc.Localize("Settings.General.StudioWear.Tip",
+        "Picking a model in the Studio's list puts it on your character: its option is switched on in Penumbra\n" +
+        "(and the mod, if it was off), and an item that uses it is equipped when you aren't wearing the piece.\n" +
+        "Off, picking only opens the model: your gear and your Penumbra settings stay as they are.");
+
     public readonly string GlowLibrary =
         ProteusLoc.Localize("Settings.General.GlowLibrary.Btn", "Glow Effect Textures") + "###glowLibrary";
 

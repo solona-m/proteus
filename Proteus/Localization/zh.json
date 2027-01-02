@@ -3895,6 +3895,14 @@
     "message": "通过 Glamourer 的原地装备重载来刷新贴图，而不是完整重绘，从而避免\n消失/重现的闪烁。当 Glamourer 无法处理时会自动回退到完整重绘。",
     "description": ""
   },
+  "Settings.General.StudioWear.Label": {
+    "message": "穿上我在工作室中选择的模型",
+    "description": ""
+  },
+  "Settings.General.StudioWear.Tip": {
+    "message": "在工作室的列表中选择模型，角色就会穿上它：它的选项会在 Penumbra 中开启\n（模组原本关闭时也会一并开启），如果你没有穿着该部件，还会装备一件使用它的物品。\n关闭后，选择只会打开模型：你的装备和 Penumbra 设置都保持不变。",
+    "description": ""
+  },
   "Settings.Hosting.InvisibleGlasses.Label": {
     "message": "寄载于隐形眼镜（保持戒指空闲）",
     "description": ""

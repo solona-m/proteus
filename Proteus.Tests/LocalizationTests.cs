@@ -223,6 +223,36 @@ public sealed partial class LocalizationTests
         Assert.Contains("gear_bindings.json.before-bind-to-all.bak", text);
     }
 
+    [Theory]
+    [MemberData(nameof(Translations))]
+    [Trait("Plan", "AC-studio-wear-option-4")]
+    public void StudioWear_strings_are_translated_not_copied(string lang)
+    {
+        var en = Load(Source);
+        var tr = Load(lang);
+        foreach (string key in new[] { "Settings.General.StudioWear.Label", "Settings.General.StudioWear.Tip" })
+        {
+            Assert.True(tr.ContainsKey(key), $"[{lang}] has no {key}");
+            Assert.NotEqual(en[key].Message, tr[key].Message);
+        }
+    }
+
+    /// <summary>Each README names the setting by its label on screen: beside what a pick does, and in the Settings table.</summary>
+    [Theory]
+    [MemberData(nameof(AllLocales))]
+    [Trait("Plan", "AC-studio-wear-option-4")]
+    public void Readme_names_the_studio_wear_setting(string lang)
+    {
+        var dir = new System.IO.DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "README.md"))) dir = dir.Parent;
+        var text = System.IO.File.ReadAllText(System.IO.Path.Combine(
+            dir!.FullName, lang == Source ? "README.md" : System.IO.Path.Combine("docs", $"README.{lang}.md")));
+        string label = Load(lang)["Settings.General.StudioWear.Label"].Message;
+        Assert.Equal(2, text.Split(label).Length - 1);
+        Assert.Contains($"\n| {label} |", text);
+        Assert.Contains($"**{label}**", text);
+    }
+
     /// <summary>[AC-miqote-ears-9] The "with ears" line's texts are translated with their placeholders, and each README
     /// names the line.</summary>
     [Theory]
