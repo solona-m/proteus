@@ -518,6 +518,25 @@ public class HairEarsSwitchTests
         Assert.Equal(Pair(HairEarsSwitch.Neutral), Entries(Switch(mod)));
     }
 
+    [Fact]
+    [Trait("Plan", "AC-hair-ears-toggle-8")]
+    [Trait("Plan", "EDGE-hair-ears-toggle-7")]
+    public void Entries_left_behind_that_work_again_are_said()
+    {
+        using var mod = HairMod();
+        Press(mod, HairLines.Both);
+        string group = Groups(mod)[1]!.ToJsonString();
+        Remove(mod);
+        Edit(mod, n => n["Groups"]![1] = JsonNode.Parse(group));
+        var plan = Ask(mod, HairLines.Both);
+        var saved = HairPortPanel.SaveByHand(mod.Root, plan, null);
+        Assert.True(saved.Switch is { Written: false, MayBeOff: true, Error: null, Added: [801] });
+        Assert.Equal(BothPorted, States(mod));
+        string text = HairPortPanel.ResultOf(plan, saved, false).Text;
+        Assert.Contains("Miqo'te ears", text);
+        Assert.EndsWith(Strings.HairPort.EarsSwitchOff, text);
+    }
+
     /// <summary>The ports' record is gone, the tagged model still worn: its switch works, so another hairstyle's port leaves it.</summary>
     [Fact]
     [Trait("Plan", "EDGE-hair-ears-toggle-7")]

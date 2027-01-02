@@ -183,7 +183,8 @@ internal static class HairEarsSwitch
                     ? new Result(name, [], false, string.Format(ProteusLoc.Localize("HairPort.EarsSwitch.LeftAlone.Fmt",
                         "the option group \"{0}\" was changed, or another has the same name, so it was left alone"), name))
                     : null;
-            if (!changed) return null;
+            // Entries left from before (an older build took the ports out) work again: nothing to write, but worth saying.
+            if (!changed) return added.Count > 0 ? new Result(name, added, false, null, MayBeOff: true) : null;
 
             BeforeWrite?.Invoke();
             PenumbraModMeta.WriteFileOptionGroup(modRoot, name, _ => NumberOf(group, "Priority"), write, defaultIndex);

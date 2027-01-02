@@ -907,4 +907,6 @@ before changing her hair (others may see her). Nothing shows on another race.
    `atrx_proteus_ears_none`, `Before` still 1, no `[ERR]` in `/log`. **Deleting the group instead fails the reload**
    (Penumbra's `CollectionStorage.OnModPathChange` throws), which is why it is never deleted.
 4. Port both again (`"both":["c0801"]`): `switch.mayBeOff` is true and the group is the same one.
-5. `put-back`, then `restore` the first job. The pack stays installed: name it to the owner to delete.
+5. Never restore a `both` job's backup from before the mod had the group while the mod has saved settings: that takes the
+   group away too, and the reload fails the same way.
+6. `put-back`, then `restore` the removal's job. The pack stays installed: name it to the owner to delete.
