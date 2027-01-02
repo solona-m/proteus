@@ -168,8 +168,9 @@ internal static class ShowAccessoriesWriter
                     if (now == e.After) intact++;
                     // The manifest write never landed: it was not ours to record.
                     else if (item.Pending && now == e.Before) item.Entries.Remove(e);
-                    // Nor a second write over our first: what the first one left still stands.
-                    else if (item.Pending && now is { } n && ((n ^ e.After) & ~Both) == 0) { e.After = n; intact++; }
+                    // Nor a second write over our first: what the first one left still stands. Not on a piece someone had
+                    // changed: only an undo is pending there, and a value it did not write is theirs.
+                    else if (item.Pending && !item.ChangedSince && now is { } n && ((n ^ e.After) & ~Both) == 0) { e.After = n; intact++; }
                     else other++;
                 }
                 item.Pending = false;

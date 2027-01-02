@@ -52,14 +52,17 @@ internal sealed class ShowAccessoriesStage(ShowAccessoriesStage.IIo io, IPluginL
     /// <summary>Slots shown by an edit whose piece had not loaded when last looked at.</summary>
     private HashSet<string> waiting = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>When each piece was last written this session. The walk waits this long for Penumbra to read an edit
-    /// (<see cref="WalkReveal.TakenTimeoutMs"/>); after that, what it serves is its answer.</summary>
+    /// <summary>After this long what Penumbra serves is its answer to an edit, not the value before it: well over the walk's
+    /// own wait (<see cref="WalkReveal.TakenTimeoutMs"/>), which starts only once the mod is reloaded.</summary>
+    internal const int SettledMs = 5000;
+
+    /// <summary>When each piece was last written this session.</summary>
     private readonly Dictionary<string, long> wroteAt = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly Func<long> clock = nowMs ?? (() => Environment.TickCount64);
 
     private bool Settled(string root, int setId)
-        => !wroteAt.TryGetValue(root + "|" + setId, out var at) || clock() - at >= WalkReveal.TakenTimeoutMs;
+        => !wroteAt.TryGetValue(root + "|" + setId, out var at) || clock() - at >= SettledMs;
 
     private ulong? GameBody(int setId)
         => io.GameTable() is { } table && EqpVisibility.VanillaEntry(table, setId) is { } v ? v & EqpVisibility.BodyMask : null;

@@ -243,11 +243,11 @@ public class ShowAccessoriesStageTests
         using var s = new Scene(ShowAccessoriesKit.Manifest(ShowAccessoriesKit.Eqp(ShowAccessoriesKit.Vanilla)));
         s.Served(ShowAccessoriesKit.Vanilla);
         Assert.NotEmpty(s.Walk().Changed);
-        s.NowMs += 400;
+        s.NowMs += WalkReveal.TakenTimeoutMs + 400;           // the walk after a wait that timed out
         var o = s.Walk();                                     // maybe only not read yet
         Assert.Empty(o.Left);
         Assert.Single(o.Shown);
-        s.NowMs += WalkReveal.TakenTimeoutMs;
+        s.NowMs += ShowAccessoriesStage.SettledMs;
         o = s.Walk();
         Assert.Equal(["other-mod"], s.Reasons(o));
         Assert.Empty(o.Shown);
@@ -485,6 +485,9 @@ public class ShowAccessoriesRevealTests
         Assert.Same(again, new VariantRepointWatcher.ShowView(LastRun: again).Rehosted(undo, result).LastRun);
         var nothing = new VariantRepointWatcher.ShowRunInfo("show-worn-now");
         Assert.Same(nothing, VariantRepointWatcher.ShowRunInfo.After(undo, nothing));
+        // "Changed nothing in the piece you are wearing" is not kept for the next piece.
+        var walk = new VariantRepointWatcher.ShowRunInfo("repoint");
+        Assert.Same(walk, VariantRepointWatcher.ShowRunInfo.After(new("undo-worn", NothingRecorded: true), walk));
     }
 
     [Fact] // [AC-show-accessories-5] [AC-show-accessories-8]
@@ -497,6 +500,7 @@ public class ShowAccessoriesRevealTests
         Assert.Same(run, view.LastRun);
         var watcher = Src("Proteus/Services/VariantRepoint/VariantRepointWatcher.cs");
         Assert.Contains("if (!ShowOn) UpdateShow(v => v.Outdated());", Method(watcher, "private void OnEquip("));
+        Assert.Contains("if (!ShowOn && change is (Glamourer.Api.Enums.StateChangeType.Design or", Method(watcher, "private void OnStateChangedAny("));
         Assert.Contains("if (!ShowOn) UpdateShow(v => v with { AwaitingLoad = null });", Method(watcher, "private void OnRedrawn("));
         Assert.Contains("AwaitingLoad: b.Redrew ? [] : o.AwaitingLoad", Method(watcher, "private void PublishShow("));
     }

@@ -113,10 +113,11 @@ public sealed class VariantRepointWatcher : IDisposable
     {
         /// <summary>
         /// The run to show after <paramref name="run"/>: an automatic walk that changed nothing keeps the one before, or the
-        /// walk our own reload brings would wipe what a button just did.
+        /// walk our own reload brings would wipe what a button just did. "Nothing recorded" speaks of the piece worn then, and
+        /// reloaded nothing: any walk after it may be about another piece.
         /// </summary>
         internal static ShowRunInfo After(ShowRunInfo? before, ShowRunInfo run)
-            => before != null && run.ModsChanged == 0 && run.Kind == KindName(RunKind.Repoint) ? before : run;
+            => before is { NothingRecorded: false } && run.ModsChanged == 0 && run.Kind == KindName(RunKind.Repoint) ? before : run;
     }
 
     /// <summary>What the show accessories stage shows the panel and the harness, replaced wholesale.</summary>
@@ -249,6 +250,9 @@ public sealed class VariantRepointWatcher : IDisposable
             or Glamourer.Api.Enums.StateChangeType.Design or Glamourer.Api.Enums.StateChangeType.Reset
             or Glamourer.Api.Enums.StateChangeType.BonusItem or Glamourer.Api.Enums.StateChangeType.Other)
         {
+            // A design or a reset dresses the character without an equip event.
+            if (!ShowOn && change is (Glamourer.Api.Enums.StateChangeType.Design or Glamourer.Api.Enums.StateChangeType.Reset))
+                UpdateShow(v => v.Outdated());
             oldBiboStage.Memo.ClearGates();
             Request(ShaderUpgradePlan.Signal.Equip);
         }

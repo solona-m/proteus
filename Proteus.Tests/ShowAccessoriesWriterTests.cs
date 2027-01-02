@@ -230,6 +230,20 @@ public class ShowAccessoriesWriterTests
         Assert.True(r.IsDeclined(ShowAccessoriesKit.Set));   // or the next walk would write it again
     }
 
+    [Fact] // [EDGE-show-accessories-12] [EDGE-show-accessories-14]
+    public void Undo_cut_short_never_takes_a_hand_edited_entry_for_ours()
+    {
+        using var k = new ShowAccessoriesKit(ShowAccessoriesKit.Manifest("",
+            ShowAccessoriesKit.Sizes(ShowAccessoriesKit.Eqp(ShowAccessoriesKit.NecklaceOnly), "")));
+        k.Show();
+        k.Edit(m => m["Groups"]![0]!["Options"]![0]!["Manipulations"]![0]!["Manipulation"]!["Entry"] = ShowAccessoriesKit.Vanilla);
+        Assert.Throws<OperationCanceledException>(() => ShowAccessoriesWriter.UndoItem(k.Root, ShowAccessoriesKit.Set, true,
+            ShowAccessoriesKit.Game, out _, out _, out _, landed: () => throw new OperationCanceledException()));
+        Assert.Equal((ShowAccessoriesWriter.Undone.Restored, 0, 1), k.Undo());
+        Assert.Equal(ShowAccessoriesKit.Vanilla, k.At("Size", "Small"));        // theirs, both times
+        Assert.Null(k.At());
+    }
+
     [Fact] // [AC-show-accessories-6] [EDGE-show-accessories-12]
     public void Undo_whose_record_cannot_be_settled_still_reports_what_it_put_back()
     {
